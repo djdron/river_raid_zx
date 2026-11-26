@@ -26,6 +26,15 @@
 
 	include "vars.inc"
 
+; (display_hits.asm) The Next's BSLA DE,B as a loop: B 0-7 steps
+shl_de_b	macro
+	inc b
+	jr 2F
+1:	sla e
+	rl d
+2:	djnz 1B
+	endm
+
 	ifdef TEST			; the Atari's screen memory: the check compares it
 	define SCREEN_MEMORY		; (-DNOSCREEN: the check's build without it, to measure)
 	endif

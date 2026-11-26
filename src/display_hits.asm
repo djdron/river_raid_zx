@@ -257,7 +257,9 @@ dh_bits:
 	and (ix + 1)
 	ret
 
-; (dh_pf: dh_pf.asm, in page 12)
+	ifndef DH_PF_APART		; dh_pf (dh_pf.asm): here, or apart (the Next: page 12,
+	include "dh_pf.asm"		; river_raid.asm)
+	endif
 
 ; NZ: sprite IX touches the current object's rows (display: ds_rowp, the first on the
 ; scanline of X = ds_counter, ds_rows of them going down in memory, at the slot's X and size: IY + 22, + 33), bit
@@ -431,7 +433,7 @@ hit_line:
 	ld e,(hl)
 	ld a,(hit_sa)
 	ld b,a
-	bsla de,b
+	shl_de_b
 	ld c,d
 	ld a,(hit_kb)
 	add a,low hit_b
@@ -441,7 +443,7 @@ hit_line:
 	ld e,(hl)
 	ld a,(hit_sb)
 	ld b,a
-	bsla de,b
+	shl_de_b
 	ld a,(hit_w)
 	and c
 	and d

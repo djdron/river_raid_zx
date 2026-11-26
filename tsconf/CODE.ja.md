@@ -15,7 +15,7 @@ TS-Conf 版のコードを読みたい、あるいは速くしたい Z80 プロ�
 | | ZX Spectrum Next | TS-Conf（ZX Evolution） |
 |---|---|---|
 | プロセッサ | Z80N 28 MHz（3.5 / 7 / 14 / 28）、割り込み無効：ラスタ行のポーリングでフレームを刻む | Z80 14 MHz（3.5 / 7 / 14）、キャッシュ有効。フレーム割り込み IM 2 をイベントからイベントへフレームの下方へ動かす |
-| Z80N 命令 | `nextreg`、`mul`、`bsla de,b`、`outinb` など | なし：レジスタは `ld bc,ポート / out (c),a`。`bsla de,b` はループ（`shl_de_b`、display_hits.asm）。`mul` は不要（AY の周期は足し算で） |
+| Z80N 命令 | `nextreg`、`mul`、`bsla de,b`、`outinb` など | なし：レジスタは `ld bc,ポート / out (c),a`。`bsla de,b` はループ（`shl_de_b`、river_raid.asm）。`mul` は不要（AY の周期は足し算で） |
 | メモリ | 8K スロット（MMU、NR $50–$57） | 16K の窓（PAGE0–PAGE3）。窓 0 は書き込み可能な RAM（MEMCONFIG）なので Atari の RAM は $0000 に置ける |
 | 川 | Layer 2、320×256、8 ビット、列単位：1 行は列を下る 320 回の書き込み、10 ページを順に | 16 色、320×240、画像の 1 行 256 バイト（1 バイト 2 点）：1 行は行に沿った 160 バイト、1 ページ |
 | スクロール | NR $17、256 行のリング | GYOFFS、512 行のリング（`scroll` 9 ビット） |
@@ -122,7 +122,7 @@ $E000–$E3FF は他に使えず、$E400–$E4FF はそのレジスタです（`
 
 - `river_gen.asm`、`panel.asm`、`vars.inc`、`font.inc`、`random.inc`：変更なし。
 - `display.asm`、`display_simple.asm`、`spans.asm`：SPANS のページはマップしない（`nextreg $52,SPAN_PAGE` を削除：窓 1 は常に SPANS を持つ）。`spans.asm` には `rl_fill`/`rl_next`（Next での `render_line` の補助）がない。
-- `display_hits.asm`：`bsla de,b`（Z80N）を `shl_de_b` に、0–7 回の `sla e / rl d` のループ（`hit_line` 内：1 回の判定で最大約 100 サイクル増、1 フレーム数百）。
+- `display_hits.asm`, `river_raid.asm`：`bsla de,b`（Z80N）を `shl_de_b` に、0–7 回の `sla e / rl d` のループ（`hit_line` 内：1 回の判定で最大約 100 サイクル増、1 フレーム数百）。
 - `display_objs.asm`：`ds_obj` は `ob_list` が読むバイトだけを書く（行と `ds_objf` は書かない。Next はそれでスプライトを描き、nxcheck が比較する）。
 - `game.asm`：`tm_colour` は BORDER に書く（CRAM の 1 項目：`TM_*` はグループ 11 の 2 以降の空き、色は `tm_cram` が設定）。`TM_COLOUR` は T がオンのときだけそれを呼ぶ。`push_line` は `scroll` を 512 行のリングで動かし（9 ビット）、画像の `scroll + RIVER_TOP` 行目に描く。
 - `play.asm`：`clear_layer2_page` は TS-Conf のもの（river_raid.asm、DMA）。`read_input` には CAPS + 1（60 Hz なし）、CAPS + 2（音オフ）、2 つ目の Kempston、Mega Drive パッドがない。CAPS + 3 は独自で、3 つの速さ（14、7、3.5 MHz）を順に切り替える。

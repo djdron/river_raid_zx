@@ -16,7 +16,7 @@
 | | ZX Spectrum Next | TS-Conf (ZX Evolution) |
 |---|---|---|
 | Процесор | Z80N на 28 МГц (3,5 / 7 / 14 / 28), переривання вимкнені: кадр — опитуванням рядка растра | Z80 на 14 МГц (3,5 / 7 / 14), кеш увімкнено; кадрове INT, IM 2, що переноситься вниз по кадру від події до події |
-| Інструкції Z80N | `nextreg`, `mul`, `bsla de,b`, `outinb`… | немає: регістр — це `ld bc,порт / out (c),a`; `bsla de,b` — цикл (`shl_de_b`, display_hits.asm); `mul` не потрібен (період AY додаваннями) |
+| Інструкції Z80N | `nextreg`, `mul`, `bsla de,b`, `outinb`… | немає: регістр — це `ld bc,порт / out (c),a`; `bsla de,b` — цикл (`shl_de_b`, river_raid.asm); `mul` не потрібен (період AY додаваннями) |
 | Пам'ять | 8K-слоти (MMU, NR $50–$57) | 16K-вікна (PAGE0–PAGE3); вікно 0 — ОЗП із записом (MEMCONFIG), тож ОЗП Atari живе з $0000 |
 | Річка | Layer 2, 320×256, 8 біт, по стовпцях: рядок — 320 записів униз по стовпцях, 10 сторінок по черзі | 16 кольорів, 320×240, рядок картинки — 256 байт (2 точки в байті): рядок — 160 байт уздовж рядка, одна сторінка |
 | Прокрутка | NR $17, кільце з 256 рядків | GYOFFS, кільце з 512 рядків (`scroll` 9 біт) |
@@ -125,7 +125,7 @@
 
 - `river_gen.asm`, `panel.asm`, `vars.inc`, `font.inc`, `random.inc`: без змін.
 - `display.asm`, `display_simple.asm`, `spans.asm`: сторінка SPANS не мапиться (`nextreg $52,SPAN_PAGE` прибрано: вікно 1 тримає SPANS увесь час); у `spans.asm` немає `rl_fill`/`rl_next` (помічників `render_line` у Next).
-- `display_hits.asm`: `bsla de,b` (Z80N) замінено на `shl_de_b` — цикл з 0–7 `sla e / rl d` (у `hit_line`: до ~100 зайвих тактів на перевірку, кілька сотень за кадр).
+- `display_hits.asm`, `river_raid.asm`: `bsla de,b` (Z80N) замінено на `shl_de_b` — цикл з 0–7 `sla e / rl d` (у `hit_line`: до ~100 зайвих тактів на перевірку, кілька сотень за кадр).
 - `display_objs.asm`: `ds_obj` пише лише байти, які читає `ob_list` (без рядків і `ds_objf`, за якими малює спрайти Next і які звіряє nxcheck).
 - `game.asm`: `tm_colour` пише BORDER (комірку CRAM: `TM_*` — вільні комірки групи 11 від 2-ї, їхні кольори ставить `tm_cram`), а `TM_COLOUR` викликає його, лише поки T увімкнено; `push_line` рухає `scroll` по кільцю з 512 рядків (9 біт) і малює в рядок картинки `scroll + RIVER_TOP`.
 - `play.asm`: `clear_layer2_page` — власний у TS-Conf (river_raid.asm, DMA); у `read_input` немає CAPS + 1 (немає 60 Гц), CAPS + 2 (звук), другого Kempston і пада Mega Drive; CAPS + 3 свій: три частоти по колу (14, 7, 3,5 МГц).

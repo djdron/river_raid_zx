@@ -14,7 +14,7 @@
 | | ZX Spectrum Next | TS-Conf（ZX Evolution） |
 |---|---|---|
 | 处理器 | Z80N 28 MHz（3.5 / 7 / 14 / 28），中断关闭：轮询光栅行来定帧 | Z80 14 MHz（3.5 / 7 / 14），开启缓存；帧中断 IM 2，从一个事件移到下一个事件，沿帧向下推进 |
-| Z80N 指令 | `nextreg`、`mul`、`bsla de,b`、`outinb`…… | 没有：写寄存器是 `ld bc,端口 / out (c),a`；`bsla de,b` 改为循环（`shl_de_b`，display_hits.asm）；不需要 `mul`（AY 周期用加法） |
+| Z80N 指令 | `nextreg`、`mul`、`bsla de,b`、`outinb`…… | 没有：写寄存器是 `ld bc,端口 / out (c),a`；`bsla de,b` 改为循环（`shl_de_b`，river_raid.asm）；不需要 `mul`（AY 周期用加法） |
 | 内存 | 8K 槽（MMU，NR $50–$57） | 16K 窗口（PAGE0–PAGE3）；窗口 0 是可写 RAM（MEMCONFIG），因此 Atari 内存位于 $0000 |
 | 河流 | Layer 2，320×256，8 位，按列：一行是沿列向下的 320 次写入，10 页轮换 | 16 色，320×240，一行图像 256 字节（每字节 2 点）：一行是沿行的 160 字节，一页 |
 | 滚动 | NR $17，256 行的环 | GYOFFS，512 行的环（`scroll` 9 位） |
@@ -117,7 +117,7 @@ $E400–$E4FF 是它的寄存器（`palette_lo` 在那里，只读）。
 
 - `river_gen.asm`、`panel.asm`、`vars.inc`、`font.inc`、`random.inc`：未改动。
 - `display.asm`、`display_simple.asm`、`spans.asm`：不映射 SPANS 页（删掉 `nextreg $52,SPAN_PAGE`：窗口 1 一直放着 SPANS）；`spans.asm` 去掉 `rl_fill`/`rl_next`（Next 上 `render_line` 的辅助例程）。
-- `display_hits.asm`：`bsla de,b`（Z80N）改为 `shl_de_b`，一个 0–7 次 `sla e / rl d` 的循环（在 `hit_line` 中：每次检测最多多约 100 周期，每帧几百）。
+- `display_hits.asm`, `river_raid.asm`：`bsla de,b`（Z80N）改为 `shl_de_b`，一个 0–7 次 `sla e / rl d` 的循环（在 `hit_line` 中：每次检测最多多约 100 周期，每帧几百）。
 - `display_objs.asm`：`ds_obj` 只写 `ob_list` 读取的字节（不写各行和 `ds_objf`，Next 用它们画精灵，nxcheck 会比较它们）。
 - `game.asm`：`tm_colour` 写 BORDER（一个 CRAM 项：`TM_*` 是第 11 组从 2 起的空闲项，颜色由 `tm_cram` 设置），`TM_COLOUR` 只在 T 打开时才调用它；`push_line` 让 `scroll` 在 512 行的环中移动（9 位），并画到图像的 `scroll + RIVER_TOP` 行。
 - `play.asm`：`clear_layer2_page` 用 TS-Conf 的（river_raid.asm，DMA）；`read_input` 没有 CAPS + 1（没有 60 Hz）、CAPS + 2（关闭声音）、第二个 Kempston 和 Mega Drive 手柄；它的 CAPS + 3 在三种频率间轮流（14、7、3.5 MHz）。

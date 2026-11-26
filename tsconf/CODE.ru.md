@@ -16,7 +16,7 @@
 | | ZX Spectrum Next | TS-Conf (ZX Evolution) |
 |---|---|---|
 | Процессор | Z80N на 28 МГц (3,5 / 7 / 14 / 28), прерывания выключены: кадр — опросом строки растра | Z80 на 14 МГц (3,5 / 7 / 14), кэш включён; кадровое INT, IM 2, переносимое вниз по кадру от события к событию |
-| Инструкции Z80N | `nextreg`, `mul`, `bsla de,b`, `outinb`… | нет: регистр — это `ld bc,порт / out (c),a`; `bsla de,b` — цикл (`shl_de_b`, display_hits.asm); `mul` не нужен (период AY сложениями) |
+| Инструкции Z80N | `nextreg`, `mul`, `bsla de,b`, `outinb`… | нет: регистр — это `ld bc,порт / out (c),a`; `bsla de,b` — цикл (`shl_de_b`, river_raid.asm); `mul` не нужен (период AY сложениями) |
 | Память | 8K-слоты (MMU, NR $50–$57) | 16K-окна (PAGE0–PAGE3); окно 0 — ОЗУ с записью (MEMCONFIG), поэтому ОЗУ Atari живёт с $0000 |
 | Река | Layer 2, 320×256, 8 бит, по столбцам: строка — 320 записей вниз по столбцам, 10 страниц по очереди | 16 цветов, 320×240, строка картинки — 256 байт (2 точки в байте): строка — 160 байт вдоль строки, одна страница |
 | Прокрутка | NR $17, кольцо из 256 строк | GYOFFS, кольцо из 512 строк (`scroll` 9 бит) |
@@ -125,7 +125,7 @@ tscheck (`TSHISTALL=файл`, затем `python3 ../tools/prof.py build/test.s
 
 - `river_gen.asm`, `panel.asm`, `vars.inc`, `font.inc`, `random.inc`: без изменений.
 - `display.asm`, `display_simple.asm`, `spans.asm`: страница SPANS не мапится (`nextreg $52,SPAN_PAGE` убран: окно 1 держит SPANS всё время); в `spans.asm` нет `rl_fill`/`rl_next` (помощников `render_line` у Next).
-- `display_hits.asm`: `bsla de,b` (Z80N) заменена на `shl_de_b` — цикл из 0–7 `sla e / rl d` (в `hit_line`: до ~100 тактов лишних на проверку, несколько сотен за кадр).
+- `display_hits.asm`, `river_raid.asm`: `bsla de,b` (Z80N) заменена на `shl_de_b` — цикл из 0–7 `sla e / rl d` (в `hit_line`: до ~100 тактов лишних на проверку, несколько сотен за кадр).
 - `display_objs.asm`: `ds_obj` пишет только байты, которые читает `ob_list` (без строк и `ds_objf`, по которым рисует спрайты Next и которые сверяет nxcheck).
 - `game.asm`: `tm_colour` пишет BORDER (ячейку CRAM: `TM_*` — свободные ячейки группы 11 со 2-й, их цвета ставит `tm_cram`), а `TM_COLOUR` вызывает его, только пока T включена; `push_line` двигает `scroll` по кольцу из 512 строк (9 бит) и рисует в строку картинки `scroll + RIVER_TOP`.
 - `play.asm`: `clear_layer2_page` — свой у TS-Conf (river_raid.asm, DMA); в `read_input` нет CAPS + 1 (нет 60 Гц), CAPS + 2 (звук), второго Kempston и пада Mega Drive; CAPS + 3 свой: три частоты по кругу (14, 7, 3,5 МГц).

@@ -25,6 +25,11 @@
 
 	include "vars.inc"
 
+	define DH_PF_APART		; dh_pf in page 12 (dh_pf.asm), not in display_hits.asm
+shl_de_b	macro			; (display_hits.asm: TS-Conf's is a loop)
+	bsla de,b
+	endm
+
 	ifdef TEST			; the Atari's screen memory: the check compares it, the
 	define SCREEN_MEMORY		; beam's display list reads it; the game shows Layer 2
 	endif				; (-DNOSCREEN: the check's build without it, to measure)

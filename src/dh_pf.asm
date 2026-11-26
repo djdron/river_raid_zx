@@ -1,5 +1,6 @@
-; dh_pf, the Next's: not in page 6 (no room there) but in page 12 at P12_CODE, where the start
-; copies it from page 7 (river_raid.asm, p12_code); the same as the TS-Conf's (display_hits.asm).
+; dh_pf: on TS-Conf in display_hits.asm; on the Next apart (DH_PF_APART), in page 12 at
+; P12_CODE, where the start copies it from page 7 (river_raid.asm, p12_code): page 6 has no
+; room for it.
 
 ; (dh_pf) To `fail` unless the box (D to E) is inside one of line L's two gaps (g1: its
 ; end, then the next's start, a page on; g2 the same)

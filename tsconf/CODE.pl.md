@@ -16,7 +16,7 @@ Ta sama gra, dwa sposoby jej pokazania. Co się różni i gdzie widać to w kodz
 | | ZX Spectrum Next | TS-Conf (ZX Evolution) |
 |---|---|---|
 | Procesor | Z80N na 28 MHz (3,5 / 7 / 14 / 28), przerwania wyłączone: klatka przez odpytywanie linii rastra | Z80 na 14 MHz (3,5 / 7 / 14), pamięć podręczna włączona; przerwanie klatki, IM 2, przesuwane w dół klatki od zdarzenia do zdarzenia |
-| Instrukcje Z80N | `nextreg`, `mul`, `bsla de,b`, `outinb`… | brak: rejestr to `ld bc,port / out (c),a`; `bsla de,b` pętla (`shl_de_b`, display_hits.asm); `mul` niepotrzebne (okres AY przez dodawanie) |
+| Instrukcje Z80N | `nextreg`, `mul`, `bsla de,b`, `outinb`… | brak: rejestr to `ld bc,port / out (c),a`; `bsla de,b` pętla (`shl_de_b`, river_raid.asm); `mul` niepotrzebne (okres AY przez dodawanie) |
 | Pamięć | sloty 8K (MMU, NR $50–$57) | okna 16K (PAGE0–PAGE3); okno 0 to RAM z zapisem (MEMCONFIG), więc RAM Atari leży od $0000 |
 | Rzeka | Layer 2, 320×256, 8 bitów, kolumnami: linia to 320 zapisów w dół kolumn, 10 stron po kolei | 16 kolorów, 320×240, linia obrazu 256 bajtów (2 punkty w bajcie): linia to 160 bajtów wzdłuż wiersza, jedna strona |
 | Przewijanie | NR $17, pierścień 256 linii | GYOFFS, pierścień 512 linii (`scroll` 9 bitów) |
@@ -124,7 +124,7 @@ Skopiowane z `../src`, ten sam kod:
 
 - `river_gen.asm`, `panel.asm`, `vars.inc`, `font.inc`, `random.inc`: bez zmian.
 - `display.asm`, `display_simple.asm`, `spans.asm`: strona SPANS nie jest mapowana (`nextreg $52,SPAN_PAGE` usunięte: okno 1 trzyma SPANS cały czas); `spans.asm` bez `rl_fill`/`rl_next` (pomocników `render_line` w Next).
-- `display_hits.asm`: `bsla de,b` (Z80N) jako `shl_de_b`, pętla 0–7 `sla e / rl d` (w `hit_line`: do ~100 taktów więcej na test, kilkaset na klatkę).
+- `display_hits.asm`, `river_raid.asm`: `bsla de,b` (Z80N) jako `shl_de_b`, pętla 0–7 `sla e / rl d` (w `hit_line`: do ~100 taktów więcej na test, kilkaset na klatkę).
 - `display_objs.asm`: `ds_obj` zapisuje tylko bajty, które czyta `ob_list` (bez wierszy i `ds_objf`, według których Next rysuje sprite'y i które porównuje nxcheck).
 - `game.asm`: `tm_colour` zapisuje BORDER (wpis CRAM: `TM_*` to wolne wpisy grupy 11 od 2, ich kolory ustawia `tm_cram`), a `TM_COLOUR` wywołuje go tylko przy włączonym T; `push_line` przesuwa `scroll` w pierścieniu 512 linii (9 bitów) i rysuje do linii obrazu `scroll + RIVER_TOP`.
 - `play.asm`: `clear_layer2_page` jest z TS-Conf (river_raid.asm, DMA); `read_input` bez CAPS + 1 (brak 60 Hz), CAPS + 2 (dźwięk), drugiego Kempstona i pada Mega Drive; jego CAPS + 3 zmienia po kolei trzy taktowania (14, 7, 3,5 MHz).

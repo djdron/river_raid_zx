@@ -17,7 +17,7 @@ Dasselbe Spiel, zwei Arten, es zu zeigen. Was sich unterscheidet und wo es sich 
 | | ZX Spectrum Next | TS-Conf (ZX Evolution) |
 |---|---|---|
 | Prozessor | Z80N mit 28 MHz (3,5 / 7 / 14 / 28), Interrupts aus: das Frame durch Abfragen der Rasterzeile | Z80 mit 14 MHz (3,5 / 7 / 14), Cache an; der Frame-Interrupt, IM 2, von Ereignis zu Ereignis das Frame hinunter verschoben |
-| Z80N-Befehle | `nextreg`, `mul`, `bsla de,b`, `outinb`… | keine: ein Register ist `ld bc,port / out (c),a`; `bsla de,b` eine Schleife (`shl_de_b`, display_hits.asm); `mul` nicht nötig (die Periode des AY per Additionen) |
+| Z80N-Befehle | `nextreg`, `mul`, `bsla de,b`, `outinb`… | keine: ein Register ist `ld bc,port / out (c),a`; `bsla de,b` eine Schleife (`shl_de_b`, river_raid.asm); `mul` nicht nötig (die Periode des AY per Additionen) |
 | Speicher | 8K-Slots (MMU, NR $50–$57) | 16K-Fenster (PAGE0–PAGE3); Fenster 0 beschreibbares RAM (MEMCONFIG), also liegt das RAM des Atari bei $0000 |
 | Der Fluss | Layer 2, 320×256, 8 Bit, spaltenweise: eine Zeile sind 320 Schreibzugriffe die Spalten hinunter, 10 Seiten der Reihe nach | 16 Farben, 320×240, eine Bildzeile 256 Byte (2 Punkte pro Byte): eine Zeile sind 160 Byte entlang der Zeile, eine Seite |
 | Scrollen | NR $17, ein Ring von 256 Zeilen | GYOFFS, ein Ring von 512 Zeilen (`scroll` 9 Bit) |
@@ -127,7 +127,7 @@ Aus `../src` kopiert, derselbe Code:
 
 - `river_gen.asm`, `panel.asm`, `vars.inc`, `font.inc`, `random.inc`: unverändert.
 - `display.asm`, `display_simple.asm`, `spans.asm`: Die Seite SPANS wird nicht gemappt (`nextreg $52,SPAN_PAGE` weg: Fenster 1 hält SPANS die ganze Zeit); `spans.asm` ohne `rl_fill`/`rl_next` (die Helfer von `render_line` beim Next).
-- `display_hits.asm`: `bsla de,b` (Z80N) als `shl_de_b`, eine Schleife aus 0–7 `sla e / rl d` (in `hit_line`: bis zu ~100 Takte mehr pro Test, ein paar hundert pro Frame).
+- `display_hits.asm`, `river_raid.asm`: `bsla de,b` (Z80N) als `shl_de_b`, eine Schleife aus 0–7 `sla e / rl d` (in `hit_line`: bis zu ~100 Takte mehr pro Test, ein paar hundert pro Frame).
 - `display_objs.asm`: `ds_obj` schreibt nur die Bytes, die `ob_list` liest (nicht die Zeilen und `ds_objf`, nach denen der Next seine Sprites zeichnet und die nxcheck vergleicht).
 - `game.asm`: `tm_colour` schreibt BORDER (einen CRAM-Eintrag: `TM_*` sind die freien Einträge der Gruppe 11 ab 2, ihre Farben setzt `tm_cram`), und `TM_COLOUR` ruft es nur bei eingeschaltetem T; `push_line` bewegt `scroll` in einem Ring von 512 Zeilen (9 Bit) und zeichnet in die Bildzeile `scroll + RIVER_TOP`.
 - `play.asm`: `clear_layer2_page` ist das von TS-Conf (river_raid.asm, der DMA); `read_input` ohne CAPS + 1 (keine 60 Hz), CAPS + 2 (Ton aus), den zweiten Kempston und das Mega-Drive-Pad; sein CAPS + 3 wechselt drei Takte (14, 7, 3,5 MHz).
