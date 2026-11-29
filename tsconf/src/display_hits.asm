@@ -4,6 +4,28 @@
 ; frame (dh_lists); an object's at its reads, against its rows in ds_objs (dh_obj). A read
 ; counts a collision if its scanline is between the last HITCLR's (ds_cleared) and its own.
 
+; (ln_*) To `ins` if clocks C to B are inside one of line L's two gaps (g1: its start,
+; then its end a page on; g2 the same)
+	macro LN_INSIDE g1, g2, ins
+	ld h,high g1
+	ld a,c
+	cp (hl)
+	jr c,1F
+	inc h
+	ld a,(hl)
+	cp b
+	jr nc,ins
+1:	ld h,high g2
+	ld a,c
+	cp (hl)
+	jr c,2F
+	inc h
+	ld a,(hl)
+	cp b
+	jr nc,ins
+2:
+	endm
+
 ; The sprites (10 bytes each): their rows' base (low byte; a row of line L at base + L: the
 ; ROM's shape, as prepare puts it into player-missile memory, from the first line), mask
 ; (turned to the dots' places at the top already: the missiles' rows are all set), the
@@ -547,50 +569,26 @@ hit_test:
 
 ; ------------------------------------------------------------------------------------------
 ; A sprite's row against the playfield of line bm_line, as the C++ port's spanTouches: the
-; row's first and last dots (bits D, position E, size A) against the line's runs of edge
-; pixels (sp_edge: brown), bank pixels (sp_bank: green) or either (sp_under); a run between
-; them is a touch, no dot by dot. A = 1 (NZ): touched, else 0.
+; row's first and last dots (bits D, position E, size A) against the line's edge pixels
+; (sp_edge: brown), bank pixels (sp_bank: green) or either (sp_under); between them is a
+; touch, no dot by dot. A line is its numbers (spans.asm): its water's gaps (eg_*) and the
+; gaps between its bank's runs (bg_*); the edge is in the latter, outside the former.
+; A = 1 (NZ): touched, else 0.
 sp_edge:
 	call sp_ends
 	ret z
-	call sp_rec
-	ld a,l				; (the edge's runs: at the record's first byte's offset)
-	add a,(hl)
-	ld l,a
-	jr sp_runs
+	call sp_line
+	jp ln_edge
 sp_bank:
 	call sp_ends
 	ret z
-	call sp_rec
-	inc l				; (the bank's: from its second byte)
-	jr sp_runs
+	call sp_line
+	jp ln_bank
 sp_under:
 	call sp_ends
 	ret z
-	call sp_rec
-	push hl
-	inc l
-	call sp_runs
-	pop hl
-	ret nz
-	ld a,l
-	add a,(hl)
-	ld l,a
-; NZ (A = 1): a run (first clock, end; in order) from HL meets clocks C to B
-sp_runs:
-	ld a,(hl)			; one from past the row's last dot on: none touched
-	cp b
-	jr nc,.no
-	inc l
-	ld a,c				; one that ends before its first dot: the next
-	cp (hl)
-	inc l
-	jr nc,sp_runs
-	ld a,1				; one between: touched
-	or a
-	ret
-.no	xor a
-	ret
+	call sp_line
+	jp ln_under
 
 ; C: the row's first dot's clock, B: past its last (bits D, position E, size A: a dot 1, 2
 ; or 4 clocks for GTIA's 0 or 2, 1, 3; edge_lo, edge_hi); Z (A = 0): no dots, or past clock 255
@@ -625,11 +623,66 @@ sp_ends:
 3:	xor a
 	ret
 
-; HL: the span record of line bm_line (a river line)
-sp_rec:
+; L: line bm_line's index in the lines' numbers (a river line)
+sp_line:
 	ld a,(bm_line)
 	sub RIVER_FIRST
 	ld hl,span_top
 	add a,(hl)
-	span_rec
+	ld l,a
+	ret
+
+; Clocks C to B (B past the last) against line L's numbers: A = 1 (NZ) touched, else 0. Keep
+; L, DE. ln_edge: the edge pixels (not inside the water, and on a gap of the bank's); ln_bank:
+; the bank's (not inside a gap of its); ln_under: either (not inside the water). Only the
+; playfield's clocks (32-223) count.
+ln_edge:
+	call ln_clip
+	ret z
+	LN_INSIDE eg_e1, eg_e3, ln_no
+	ld h,high bg_s2			; on a bank's gap: its start before B, its end after C
+	ld a,c
+	cp (hl)
+	jr nc,1F
+	dec h
+	ld a,(hl)
+	cp b
+	jr c,ln_yes
+1:	ld h,high bg_s4
+	ld a,c
+	cp (hl)
+	jr nc,ln_no
+	dec h
+	ld a,(hl)
+	cp b
+	jr c,ln_yes
+ln_no:	xor a
+	ret
+ln_bank:
+	call ln_clip
+	ret z
+	LN_INSIDE bg_e1, bg_e3, ln_no
+ln_yes:	ld a,1
+	or a
+	ret
+ln_under:
+	call ln_clip
+	ret z
+	LN_INSIDE eg_e1, eg_e3, ln_no
+	jr ln_yes
+; C, B cut to the playfield's clocks; Z: none left
+ln_clip:
+	ld a,c
+	cp 32
+	jr nc,1F
+	ld c,32
+1:	ld a,b
+	cp 225
+	jr c,1F
+	ld b,224
+1:	ld a,c
+	cp b
+	ccf
+	sbc a,a
+	inc a				; (A = 1: some left, else 0)
 	ret

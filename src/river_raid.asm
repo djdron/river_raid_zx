@@ -798,6 +798,8 @@ span_class:	ds 256			; span_line: a byte's colour if its pixels are one, $FF if 
 span_masks:	ds 64			; pf_find: bits i..j of a sprite's byte at 8i + j
 span_tmp:	ds 32			; span_line: the edge's runs
 	assert high span_tmp == high (span_tmp + 31)
+span_bank:	ds 32			; span_line: the bank's runs
+	assert high span_bank == high (span_bank + 31)
 dl_seg:		ds 4 * 19		; draw_line: the line's pieces in order (byte, kind, data 2): 0
 	assert high dl_seg == high (dl_seg + 4 * 19 - 1)	; an edge (its piece in the table at
 					; $B800: the low byte), 1 bytes of one value (it), 2 a

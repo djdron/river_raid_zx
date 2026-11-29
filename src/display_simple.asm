@@ -22,7 +22,7 @@ DS_OBJS		equ 16			; the objects' rows kept for the sprites (ds_objs)
 	endm
 
 display:
-	nextreg $52,SPAN_PAGE		; the lines' runs of bank and edge (pf_under)
+	nextreg $52,SPAN_PAGE		; the lines' runs of bank and edge (ln_under)
 	call dh_lists			; the other sprites' rows, and their collisions
 	ld hl,hpos_p			; registers cleared, then as B527-B55C set them
 	ld b,regs_end - hpos_p
@@ -252,7 +252,7 @@ display:
 	endif
 
 ; The object's rows against the edge (P3PF): A = $02 if a row's span (its first dot to its
-; last) meets a run of edge pixels on its line, else 0 (the C++ port's edgeTouches). Its rows from ds_rowp (going down in memory), the first on the scanline of X =
+; last) meets the edge pixels on its line (ln_edge: the line's numbers), else 0 (the C++ port's edgeTouches). Its rows from ds_rowp (going down in memory), the first on the scanline of X =
 ; ds_counter, ds_rows of them; none past clock 255.
 ds_edge_test:
 	ld a,(iy + 22)
@@ -298,11 +298,11 @@ ds_edge_test:
 	ld a,(hl)
 .be2	cp 0
 	jr nc,.row_on
-.look	ld a,(de)			; else the row's dots against the line's runs
-	or a
+.look	ld a,(de)			; else the row's first and last dots against the line's
+	or a				; numbers (ln_edge)
 	jr z,.row_on
-	ld c,l
 	push bc
+	push hl
 	ld a,(iy + 22)			; (X, and the dots' clocks: 1, 2 or 4 a dot, sizes 0 and 2,
 	ld (.ex1 + 1),a			; 1, 3: only here)
 	ld (.ex2 + 1),a
@@ -317,14 +317,8 @@ ds_edge_test:
 	ld h,$87
 2:	ld (.s1),hl
 	ld (.s2),hl
-	ld a,c
-	span_rec
-	ld a,l
-	add a,(hl)
-	ld l,a
 	ld a,(de)			; the row's first and last dots (edge_lo, edge_hi), the
-	push hl				; clocks from X
-	ld l,a
+	ld l,a				; clocks from X
 	ld h,high edge_lo
 	ld a,(hl)
 .s1	nop
@@ -338,19 +332,11 @@ ds_edge_test:
 .ex2	add a,0
 	ld b,a				; (B: past the last dot)
 	pop hl
-.run2	ld a,(hl)			; a run past the row's last dot: none touched
-	cp b
-	jr nc,.off
-	inc l
-	ld a,c				; one that ends before its first dot: the next
-	cp (hl)
-	inc l
-	jr nc,.run2
-	pop bc				; one between: touched (the row's first and last dots decide,
-	ld a,$02			; as the C++ port's edgeTouches: no dot by dot)
+	call ln_edge			; (the C++ port's edgeTouches: no dot by dot)
+	pop bc
+	jr z,.row_on
+	ld a,$02
 	ret
-.off	pop bc
-	ld l,c
 .row_on	dec de
 	inc l
 	djnz .row

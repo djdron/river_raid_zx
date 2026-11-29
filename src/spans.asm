@@ -1,26 +1,23 @@
-; The playfield's runs, for the collisions with it (pf_find, display.asm). Each river line
-; has a record of 32 bytes in SPAN_PAGE (at $4000), in a ring of 256: river line k (from the
-; top) at span_top + k, a new line at span_top - 1. A record: the offset of its edge's runs,
-; then the runs of bank pixels (colour 1), ended by $FF, then those of edge pixels (colour 2),
-; ended by $FF. A run is the colour clock it starts at and the one after it ends (32-224:
-; pixel p is clock 32 + p), in order. Water and the background (colours 3, 0) are never
-; looked at. (The river has at most 13 runs of the two on a line: 28 bytes.)
+; The playfield of each river line, for the collisions with it, as numbers (display_simple's
+; ds_edge_test, display_hits's pf_*, dh_pf): its water's gaps (eg_*: start, end; a second
+; with an island) and the gaps between its runs of bank pixels (bg_*: the two widest), at
+; the line's index in a ring of 256: river line k (from the top) at span_top + k, a new line
+; at span_top - 1. Clocks 32-224 (pixel p is clock 32 + p). The edge pixels are in the bank's
+; gaps outside the water's; the bank's outside the bank's gaps; the water and the background
+; inside the water's. ($FF as a gap's start: none.) Over 27 000 lines (bots, attract, bridge
+; 50 on) these numbers gave every line's runs exactly.
 
-; The new line: its record, from draw_line's pieces (dl_seg), not from the line's bytes:
-; bytes of one value are one colour, a decoration's row is the bank's (as the C++ port's
-; bankRuns has it, the line without decoration); an edge's runs come ready from its piece
-; (edge_runs, made at the start): no pixel is looked at. Slot 2 is left with SPAN_PAGE.
+; The new line: its runs of bank and edge pixels, from draw_line's pieces (dl_seg), not from
+; the line's bytes: bytes of one value are one colour, a decoration's row is the bank's (as
+; the C++ port's bankRuns has it, the line without decoration); an edge's runs come ready
+; from its piece (edge_runs, made at the start): no pixel is looked at. Then its numbers.
 span_line:
 	nextreg $52,SPAN_PAGE
 	ld hl,span_top
 	dec (hl)
-	ld a,(hl)
-	span_rec
-	push hl
-	inc hl
-	ex de,hl
+	ld de,span_bank
 	ld hl,span_tmp
-	exx				; DE': where the bank's runs go, HL': the edge's (span_tmp)
+	exx				; DE': where the bank's runs go (span_bank), HL': the edge's (span_tmp)
 	ld iy,dl_seg
 	ld d,high span_class
 	ld c,0				; C: the colour of the run going on (0 none)
@@ -88,50 +85,22 @@ span_line:
 	xor a
 	call .change
 	exx
-	ld a,$FF
+	ld a,$FF			; both lists' ends
 	ld (hl),a
-	ld a,l				; B: the edge's bytes with their $FF
-	sub low span_tmp - 1
-	ld b,a
-	pop hl				; the edge's runs after the bank's
-	ld a,$FF
 	ld (de),a
-	inc de
-	ld a,e
-	and $1F
-	ld (hl),a
-	jr z,.cut			; (the bank's filled it)
-	sub 32				; C: the room left in the record (never more than it holds:
-	neg				; cut, an $FF last)
-	ld c,a
-	cp b
-	ld a,b
-	jr c,.full
-	ld c,a
-	ld b,0
-	ld hl,span_tmp
-	ldir
-	jr .done
-.full	ld b,0
-	ld hl,span_tmp
-	ldir
-.cut	dec de
-	ld a,$FF
-	ld (de),a
-.done	call .gaps
-	jp .bgaps
-; The line's water gaps (ds_edge_test): with 2 runs of edge pixels the one between them,
-; with 4 the 1st-2nd and the 3rd-4th (the island between); with none all of it; else none
-; ($FF: the runs looked at)
+	call .bgaps
+; The line's water gaps: between its runs of edge pixels, with 2 the one between them, with
+; 3 (an island's tip, edge only) the 1st-2nd and 2nd-3rd, with 4 the 1st-2nd and 3rd-4th (the
+; island between); with none the bank's gaps (bg_*); else none
 .gaps	ld a,(span_top)
 	ld l,a
 	ld de,span_tmp
 	ld a,(de)
 	cp $FF
 	jr z,.g0
-	ld h,high eg_e1
 	inc e
 	ld a,(de)			; the 1st's end
+	ld h,high eg_e1
 	ld (hl),a
 	inc e
 	ld a,(de)			; the 2nd's start
@@ -140,39 +109,56 @@ span_line:
 	inc h
 	ld (hl),a
 	inc e
+	ld a,(de)			; its end
+	ld c,a
 	inc e
-	ld a,(de)			; a 3rd?
+	ld a,(de)			; a 3rd's start
 	cp $FF
-	jr z,.g2
+	jr z,.g1
+	ld b,a
 	inc e
-	ld a,(de)
-	inc h
-	ld (hl),a			; its end
 	inc e
 	ld a,(de)			; a 4th's start
 	cp $FF
-	jr z,.gx
-	inc h
+	jr z,.g3
+	ld h,high eg_s4
 	ld (hl),a
+	dec e
+	ld a,(de)			; (the 3rd's end)
+	dec h
+	ld (hl),a
+	inc e
 	inc e
 	inc e
 	ld a,(de)			; no 5th
 	cp $FF
 	ret z
-.gx	ld h,high eg_e1			; another number of runs: the runs looked at
+.gx	ld h,high eg_e1			; another number of runs: none
 	ld (hl),$FF
-	ld h,high eg_e3
-	ld (hl),$FF
-	ret
-.g2	ld h,high eg_e3
+.g1	ld h,high eg_e3
 	ld (hl),$FF
 	ret
-.g0	ld h,high eg_e1			; none: all a gap
-	ld (hl),0
+.g3	ld h,high eg_e3			; 3: the 2nd's end to the 3rd's start
+	ld (hl),c
 	inc h
-	ld (hl),$FF
+	ld (hl),b
+	ret
+.g0	ld h,high bg_e1			; none: the bank's gaps
+	ld a,(hl)
+	ld h,high eg_e1
+	ld (hl),a
+	ld h,high bg_s2
+	ld a,(hl)
+	ld h,high eg_s2
+	ld (hl),a
+	ld h,high bg_e3
+	ld a,(hl)
 	ld h,high eg_e3
-	ld (hl),$FF
+	ld (hl),a
+	ld h,high bg_s4
+	ld a,(hl)
+	ld h,high eg_s4
+	ld (hl),a
 	ret
 
 ; the run of colour C ends at clock B, one of colour A starts there
@@ -215,8 +201,7 @@ span_line:
 ; bg_e3-bg_s4 ($FF: none)
 .bgaps	ld a,(span_top)
 	ld (.bi + 1),a
-	span_rec
-	inc l				; (the bank's runs)
+	ld hl,span_bank			; (the bank's runs)
 	ld bc,$FF00			; B: the widest's start, C: its width;
 	ld de,$FF00			; D, E: the next's
 	ld a,32				; (the gap's start: the playfield's first clock)
@@ -266,21 +251,25 @@ span_line:
 .gx2	pop hl
 	ret
 
-; Screen memory cleared: no runs on any line. Slot 2 is left with SPAN_PAGE. (The lines' gaps,
-; eg_* and bg_*, are left as they are: they only let a line be passed over, and with no runs
-; there is nothing on it to touch; span_line makes them anew with each line's runs.)
+; Screen memory cleared: nothing on any line: all its clocks a gap of both kinds
 spans_clear:
-	nextreg $52,SPAN_PAGE
-	ld hl,SPANS
-	ld de,32 - 2
+	nextreg $52,SPAN_PAGE		; (slot 2 left with it, as before)
+	ld hl,eg_e1 & $FF00
 	ld b,0
-.rec	ld (hl),2
-	inc hl
+1:	ld h,high eg_e1
+	ld (hl),0
+	inc h
 	ld (hl),$FF
-	inc hl
+	inc h
 	ld (hl),$FF
-	add hl,de
-	djnz .rec
+	ld h,high bg_e1
+	ld (hl),0
+	inc h
+	ld (hl),$FF
+	inc h
+	ld (hl),$FF
+	inc l
+	djnz 1B
 	ret
 
 ; The masks (at the start): bits i..j of a byte, bit 7 the first: ($FF >> i) & ($FF << (7 - j))
