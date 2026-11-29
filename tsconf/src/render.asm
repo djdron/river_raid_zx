@@ -29,7 +29,7 @@ render_line:
 	ld (de),a
 	inc h
 	inc e
-	endm
+	endr
 	assert bg_e1 == eg_s4 + 256 && high rl_n == high (rl_n + 7)
 	pop hl
 	ld a,h				; the page: VID_PAGE + line / 64

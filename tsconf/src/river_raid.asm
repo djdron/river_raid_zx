@@ -506,45 +506,10 @@ apply:
 	ei
 	ret
 
-; The SFILE: the river's sprites (S0), the end of S0 and of S1 (an entry with LEAP each), the
-; entries after them up to last frame's end cleared: made in spr_list, then copied by the DMA
-; (by the CPU through the FM window while the DMA is busy: a reset's clearing)
+; The SFILE: spr_list, always the same entries (sprites.asm), copied by the DMA (by the CPU
+; through the FM window while the DMA is busy: a reset's clearing)
+SFILE_BYTES	equ spr_end - spr_list
 sfile_put:
-	ld a,(sb_count)			; DE: past the river's entries (6 each)
-	ld l,a
-	ld h,0
-	add hl,hl
-	ld e,l
-	ld d,h
-	add hl,hl
-	add hl,de
-	ld de,spr_list
-	add hl,de
-	ex de,hl
-	ld hl,sf_tail			; S0's end, S1 (the panel's sprites), its end
-	ld bc,sf_tail_end - sf_tail
-	ldir
-	ld hl,(sf_end)			; this frame's end; last frame's entries after it cleared
-	ld (sf_end),de
-	or a
-	sbc hl,de
-	jr c,.put
-	jr z,.put
-	ld b,h
-	ld c,l
-	ex de,hl
-.clr	ld (hl),0
-	inc hl
-	dec bc
-	ld a,b
-	or c
-	jr nz,.clr
-	ex de,hl
-.put	ex de,hl			; HL: the end of what is copied
-	ld de,spr_list
-	or a
-	sbc hl,de
-	push hl
 	ld bc,DMACTRL
 	in a,(c)
 	rla
@@ -565,26 +530,21 @@ sfile_put:
 	out (c),a
 	dec b
 	out (c),a
-	pop hl
-	srl h				; the words (one burst: at most (SPRITES_MAX + 5) x 3)
-	rr l
-	dec l
-	ld a,l
-	ld bc,DMALEN
-	out (c),a
 	ld bc,DMANUM
-	xor a
+	out (c),a
+	ld bc,DMALEN			; its words, one burst
+	ld a,SFILE_BYTES / 2 - 1
 	out (c),a
 	ld bc,DMACTRL			; RAM to the SFILE
 	ld a,$85
 	out (c),a
 	ret
-.cpu	pop bc
-	ld hl,spr_list
+.cpu	ld hl,spr_list
 	ld de,SFILE_SHADOW
+	ld bc,SFILE_BYTES
 	ldir
 	ret
-	assert (SPRITES_MAX + 5) * SPR_SIZE / 2 <= 256 && (spr_list & 1) == 0
+	assert SFILE_BYTES / 2 <= 256 && (spr_list & 1) == 0
 
 ; The DMA's work done
 dma_wait:
@@ -879,8 +839,7 @@ init_video:
 	ld b,1
 	ld e,0
 	call cram_set
-	ld hl,spr_list
-	ld (sf_end),hl
+	call obj_cache_clear		; (the objects' sprites: none kept)
 	ld bc,HSINT
 	ld a,INT_X
 	out (c),a
@@ -975,10 +934,6 @@ pt_k:		ds 1			; the glyph's row in a tile's line 0
 pp_needle:	ds 1			; the needle's picture, the logo's
 pp_logo3:	ds 1
 pp_logo2:	ds 1
-sf_tail:	db 0, $40, 0, 0, 0, 0	; sfile_put: S0's end (LEAP),
-spr_s1:		ds 3 * SPR_SIZE		; the needle and the logo (S1),
-		db 0, $40, 0, 0, 0, 0	; its end
-sf_tail_end:
 ev_ptr:		ds 2			; the INT's next event
 ap_list:	ds 2			; apply's: the events, the palette and scroll (the frame INT
 ap_pal:		ds 1			; puts them again: a late frame)
@@ -1056,11 +1011,7 @@ ds_l2:		ds 1			; display: past the object's last line (dh_obj; 255 past the end)
 ds_rowp:	ds 2
 hit_size:	ds 1			; hit_setup (display_hits.asm): A's size; the window
 hit_win:	ds 2			; cut to the playfield (L, H), when it reaches past it
-ds_obj_n:	ds 1
-ds_obj_p:	ds 2			; ds_obj: the next object's 8 bytes in ds_objs
 ds_edge_kind:	ds 1
-sb_count:	ds 1
-sb_ptr:		ds 2			; ob_attr: the next entry (spr_list + 6 sb_count)
 pm_empty:	ds 1			; a reset cleared player-missile memory, no prepare since
 dh_desc:	ds 5 * DH_SIZE		; the sprites
 ; the sprites (sprites.asm)
@@ -1082,14 +1033,17 @@ pic_tn32_hi:	ds PIC_MAX
 pic_tn64_lo:	ds PIC_MAX		; 64
 	align 256
 pic_tn64_hi:	ds PIC_MAX
-spr_list:	ds SPR_SIZE * (SPRITES_MAX + 5)	; the SFILE as apply puts it: the river's entries,
-					; then sf_tail
-sf_end:		ds 2			; its end last frame
-ob_line:	ds 1			; ob_attr: the sprite's first line,
-ob_pat:		ds 1			; its picture,
-ob_palv:	ds 1			; its palette,
-ob_x:		ds 1
-ob_size:	ds 1
+	align 2
+sc_list:	ds SLOTS * SPR_SIZE	; the objects' cache by slot (ds_obj), its entry's SC on:
+SC		equ sc_list - spr_obj	; the shape's address, the colour's, the size ($FF: none
+					; kept), the entry's byte 1 (YS, ACT) and 3 (XS)
+spr_list:				; the SFILE as apply puts it (sfile_put), its entries fixed:
+spr_obj:	ds SLOTS * SPR_SIZE	; the objects, by slot (ds_obj),
+spr_pl:		ds 5 * SPR_SIZE		; the plane, its bullet, the tank, the missile, the shell,
+		db 0, $40, 0, 0, 0, 0	; S0's end (LEAP),
+spr_s1:		ds 3 * SPR_SIZE		; the needle and the logo (S1: panel_frame),
+		db 0, $40, 0, 0, 0, 0	; its end
+spr_end:
 op_t:		ds 1			; obj_pics (at the start): the type,
 op_k:		ds 1			; the kind,
 op_s:		ds 1			; the top row's shape byte (low; $B9xx),
@@ -1118,9 +1072,6 @@ pl_tank:	ds 8			; the tank's
 pl_shell:	ds 7			; the shell's
 pl_bullet:	ds 1			; the bullet's
 pl_missile:	ds 1			; the helicopter missile's
-pl_first:	ds 1			; build_sprites: the players' first sprite,
-pl_kept:	ds 1			; how many, last frame,
-pl_attrs:	ds SPR_SIZE * 5		; and their entries
 pokey_audf:	ds 4			; what the sound driver wrote: AUDF1-4,
 pokey_audc:	ds 4			; AUDC1-4
 ay_regs:	ds AYR			; ay_frame: the AY's registers for apply
@@ -1179,7 +1130,6 @@ init_end:
 	mmu 1,WORK_PAGE
 	org $6000
 	ds 3 * 256			; (free)
-ds_objs:	ds 8 * DS_OBJS		; display: the objects' rows (display_simple.asm)
 	align 256
 ov_exp2:	ds 2 * 256		; dh_obj: a byte's dots doubled (2 bytes: pages), and
 ov_exp4:	ds 4 * 256		; quadrupled (4)

@@ -2,18 +2,19 @@
 ; (Game::drawRiver), as the Next's sprites.asm makes them, with the TS-Conf's sprites. An
 ; Atari pixel is 2 dots, so a player's byte is 16 dots, 32 at double width, 64 at quadruple:
 ; the TS-Conf's sprites have no scale, so each picture is kept at the three widths.
-; - The objects (player 3): a sprite each, the whole picture (up to 24 rows) with its rows in
-;   their colours: dots of 1-15, the place of the row's colour in one of two palettes (CRAM
-;   groups OBJ_PAL_A, OBJ_PAL_B), made once at the start (obj_pics). The display leaves the
-;   objects' rows (ds_objs).
+; The SFILE always the same entries (spr_list): each sprite its own, a hidden one's ACT off.
+; - The objects (player 3): one entry per slot (spr_obj), the whole picture (up to 24 rows)
+;   with its rows in their colours: dots of 1-15, the place of the row's colour in one of two
+;   palettes (CRAM groups OBJ_PAL_A, OBJ_PAL_B), made once at the start (obj_pics). The
+;   display puts them in (display_objs.asm: ds_obj).
 ; - The others (one colour each): a picture per frame of the plane, the tank and the shell,
-;   the bullet and the helicopter's missile (pl_pics), 16 rows at most, one sprite each.
+;   the bullet and the helicopter's missile (pl_pics), 16 rows at most, an entry each
+;   (spr_pl).
 ; The sprites' pictures: SGPAGE's 512 x 512 dots (4 bits a dot, a line of 256 bytes), placed
 ; one after another by gfx_alloc. The river's sprites are the first of the SFILE (S0, under
 ; tile layer 0: the black above the river and below it hides what is outside it).
 
 SGPAGE		equ 24			; (a multiple of 8) 8 pages
-SPRITES_MAX	equ 60
 OBJ_ENTRIES	equ 64			; obj_lookup's entries at most
 PIC_MAX		equ 96			; pictures (pic_*)
 OBJ_PAL_A	equ 14			; CRAM groups: the objects' colours (types 12 and 15),
@@ -23,21 +24,39 @@ TANK_PAL	equ 9			; the tank,
 PLANE_PAL	equ 10			; the plane and its bullet
 SPR_SIZE	equ 6			; an SFILE entry
 
+; The objects' entries at the display's start: none shown (ds_obj puts in those drawn)
+obj_off:
+	ld hl,spr_obj + 1
+	ld de,SPR_SIZE
+	ld b,SLOTS
+1:	ld (hl),0
+	add hl,de
+	djnz 1B
+	ret
+
+; The objects' cache: nothing kept (at the start)
+obj_cache_clear:
+	ld hl,sc_list + 2
+	ld de,SPR_SIZE
+	ld b,SLOTS
+1:	ld (hl),$FF
+	add hl,de
+	djnz 1B
+	ret
+
+; The players' entries (the objects' the display put in), in the order drawRiver draws them,
+; the last on top. A reset's frames keep them as they were (player-missile memory as the last
+; prepare left it)
 build_sprites:
-	ld a,(busy)			; a reset's frame: last frame's players' entries kept first,
-	or a				; before the objects' go over them (pl_keep)
-	call nz,pl_save
-	xor a
-	ld (sb_count),a
-	ld hl,spr_list
-	ld (sb_ptr),hl
-	; in the order drawRiver draws them, the last on top
-	call ob_list			; player 3: the objects, from their rows
-	ld a,(sb_count)			; (where the players' entries start)
-	ld (pl_first),a
-	ld a,(busy)			; a reset's frames: player-missile memory as the last
-	or a				; prepare left it (none runs meanwhile): the same sprites
-	jp nz,pl_again
+	ld a,(busy)
+	or a
+	ret nz
+	ld hl,spr_pl + 1		; none shown, then those that are
+	ld de,SPR_SIZE
+	ld b,5
+1:	ld (hl),0
+	add hl,de
+	djnz 1B
 	ld a,(PLANE_FRAME)		; the plane: its frame (0-9) at $AA
 	ld hl,pl_plane
 	call pl_pattern
@@ -47,6 +66,7 @@ build_sprites:
 	ld e,a
 	ld c,PLANE_PAL
 	ld a,b
+	ld ix,spr_pl
 	call pl_sprite
 	ld a,(BULLET_Y)			; its bullet: 8 rows from bulletY (none at 1; not above $1C)
 	dec a
@@ -61,6 +81,7 @@ build_sprites:
 	ld e,a
 	ld c,PLANE_PAL
 	ld a,(pl_bullet)
+	ld ix,spr_pl + SPR_SIZE
 	call pl_sprite
 1:	ld a,(TANK_KIND)		; the tank: its kind's frame (0-7; bit 7 destroyed) at tankY
 	and $7F
@@ -75,6 +96,7 @@ build_sprites:
 	ld e,a
 	ld c,TANK_PAL
 	ld a,b
+	ld ix,spr_pl + 2 * SPR_SIZE
 	call pl_sprite
 1:	ld a,(MISSILE_Y)		; the helicopter's missile: its row (from $1C), while it has
 	cp $1C				; a position
@@ -86,10 +108,11 @@ build_sprites:
 	ld e,a
 	ld c,SHELL_PAL
 	ld a,(pl_missile)
+	ld ix,spr_pl + 3 * SPR_SIZE
 	call pl_sprite
 1:	ld a,(SHELL_FRAME)		; the shell: its frame (0-6) at shellY
 	cp 7
-	jr nc,1F
+	ret nc
 	ld hl,pl_shell
 	call pl_pattern
 	ld b,a
@@ -99,70 +122,8 @@ build_sprites:
 	ld e,a
 	ld c,SHELL_PAL
 	ld a,b
-	call pl_sprite
-1:	jp pl_keep
-
-; The players' entries this frame: how many (pl_kept, from pl_first in spr_list, where they
-; stay until the next frame's are made); copied to pl_attrs only when a reset's frame comes
-; (pl_save, build_sprites), put again from there (pl_again)
-pl_save:
-	ld a,(pl_kept)
-	or a
-	ret z
-	push af
-	ld a,(pl_first)
-	call pl_keep.addr
-	pop af
-	call pl_keep.bytes
-	ld de,pl_attrs
-	ldir
-	ret
-pl_keep:
-	ld a,(sb_count)
-	ld hl,pl_first
-	sub (hl)
-	ld (pl_kept),a
-	ret
-.bytes	ld b,a				; BC: A entries' bytes (6 each)
-	add a,a
-	add a,b
-	add a,a
-	ld c,a
-	ld b,0
-	ret
-.addr	ld l,a				; HL = spr_list + 6 A
-	ld h,0
-	ld e,l
-	ld d,h
-	add hl,hl
-	add hl,de
-	add hl,hl
-	ld de,spr_list
-	add hl,de
-	ret
-pl_again:
-	ld a,(pl_kept)
-	or a
-	ret z
-	ld b,a
-	ld a,(sb_count)
-	add a,b
-	cp SPRITES_MAX + 1
-	ret nc
-	ld c,a
-	ld a,(sb_count)
-	push bc
-	call pl_keep.addr
-	ex de,hl
-	pop bc
-	ld a,c
-	ld (sb_count),a
-	ld a,b
-	call pl_keep.bytes
-	ld hl,pl_attrs
-	ldir
-	ld (sb_ptr),de
-	ret
+	ld ix,spr_pl + 4 * SPR_SIZE
+	jr pl_sprite
 
 ; A = the picture of frame A in the table at HL
 pl_pattern:
@@ -174,8 +135,10 @@ pl_pattern:
 	ld a,(hl)
 	ret
 
-; A player's or a missile's sprite: picture A ($FF none), its first row on line D (not below
-; the river), position E, palette C, 16 dots wide
+; A player's or a missile's entry at IX: picture A ($FF none), its first row on line D (not
+; below the river), position E, palette C, 16 dots wide. Y = RIVER_TOP + the line's place in
+; the river (lines 220-255 and 0-3 above the screen: 9 bits round), X = 2 x (position - 32 -
+; 20) (9 bits)
 pl_sprite:
 	cp $FF
 	ret z
@@ -183,70 +146,42 @@ pl_sprite:
 	ld a,d
 	cp RIVER_FIRST + RIVER_LINES
 	ret nc
+	sub RIVER_FIRST - RIVER_TOP	; Y
+	ld (ix + 0),a
+	cp 216
+	ld a,0
+	adc a,0
+	xor 1
+	ld d,a
+	ld l,b				; its height (YS), ACT
+	ld h,high pic_h
+	ld a,(hl)
+	or $20
+	or d
+	ld (ix + 1),a
+	ld a,e				; X, XS 1 (16 dots)
+	sub 32 + WINDOW_FIRST
+	ld l,a
+	sbc a,a
+	ld h,a
+	add hl,hl
+	ld (ix + 2),l
+	ld a,h
+	and 1
+	or $02
+	ld (ix + 3),a
+	ld l,b				; its first tile, the palette
+	ld h,high pic_tn16_lo
+	ld a,(hl)
+	ld (ix + 4),a
+	inc h
 	ld a,c
-	ld (ob_palv),a
-	ld a,d
-	ld (ob_line),a
-	ld a,e
-	ld (ob_x),a
-	ld a,b
-	ld (ob_pat),a
-	xor a
-	ld (ob_size),a
-	jr ob_attr
-
-; The objects' sprites, from what the display left (ds_objs): each object's picture made at
-; the start (obj_pics), found by its top row's shape and colour addresses (obj_lookup); none
-; for an object whose first row is below the river.
-ob_list:
-	ld a,(ds_obj_n)
-	or a
-	ret z
-	ld b,a
-	ld hl,ds_objs
-.obj	push bc
-	ld a,(hl)
-	ld (ob_line),a
-	inc hl
-	inc hl				; (the DLI's rows: the collisions')
-	ld e,(hl)			; E: the shape's address (low; $B9xx)
-	inc hl
-	inc hl
-	ld d,(hl)			; D: the colour's ($B7xx)
-	inc hl
-	inc hl
-	ld a,(hl)
-	ld (ob_x),a
-	inc hl
-	ld a,(hl)
-	ld (ob_size),a
-	inc hl
-	push hl
-	call obj_lookup
-	or a
-	jr z,.miss
-	ld b,a
-	and $7F
-	ld (ob_pat),a
-	ld a,b
-	rla
-	ld a,OBJ_PAL_B
-	jr c,1F
-	ld a,OBJ_PAL_A
-1:	ld (ob_palv),a
-	ld a,(ob_line)			; none whose first row is below the river (no part of it
-	sub RIVER_FIRST + RIVER_LINES	; shows on the Atari; lines past 220: an object coming in
-	cp 32				; at the top, above 0)
-	call nc,ob_attr
-	jr .next
-.miss
-	ifdef TEST
-	ld hl,ob_miss			; (not the top row: a DLI slip cut it; not drawn)
-	inc (hl)
-	endif
-.next	pop hl
-	pop bc
-	djnz .obj
+	add a,a
+	add a,a
+	add a,a
+	add a,a
+	or (hl)
+	ld (ix + 5),a
 	ret
 
 ; The picture whose top row's shape byte is at $B900 + E, its colour at $B700 + D: A the
@@ -272,79 +207,6 @@ obj_lookup:
 	add a,OBJ_ENTRIES
 	ld l,a
 	ld a,(hl)
-	ret
-
-; The SFILE entry of a sprite of picture ob_pat at scanline ob_line, position ob_x, size
-; ob_size (its width: 16, 32 or 64 dots), palette ob_palv: X = 2 x (position - 32 - 20)
-; (9 bits), Y = RIVER_TOP + the line's place in the river (9 bits)
-ob_attr:
-	ld a,(sb_count)
-	cp SPRITES_MAX
-	ret nc
-	inc a
-	ld (sb_count),a
-	ld hl,(sb_ptr)			; (spr_list + 6 sb_count)
-	ld a,(ob_line)			; Y: lines 220-255 and 0-3 above the screen (9 bits round)
-	sub RIVER_FIRST - RIVER_TOP
-	ld e,a
-	cp 216
-	ld a,0
-	adc a,0
-	xor 1
-	ld d,a
-	ld (hl),e
-	inc hl
-	ld a,(ob_pat)			; the picture's height (YS) and its place
-	ld c,a
-	ld b,high pic_h
-	ld a,(bc)
-	or d
-	or $20				; ACT
-	ld (hl),a
-	inc hl
-	ld a,(ob_x)			; X
-	sub 32 + WINDOW_FIRST
-	ld e,a
-	sbc a,a
-	ld d,a
-	ex de,hl
-	add hl,hl
-	ex de,hl
-	ld (hl),e
-	inc hl
-	ld a,(ob_size)			; the width: XS, and which of the three pictures
-	and 3
-	ld b,high pic_tn16_lo
-	ld e,$02			; (16 dots: XS 1)
-	cp 1
-	jr nz,1F
-	ld b,high pic_tn32_lo
-	ld e,$06			; (32: XS 3)
-	jr 2F
-1:	cp 3
-	jr nz,2F
-	ld b,high pic_tn64_lo
-	ld e,$0E			; (64: XS 7)
-2:	ld a,d
-	and 1
-	or e
-	ld (hl),a
-	inc hl
-	ld a,(bc)			; the picture's first tile
-	ld (hl),a
-	inc hl
-	inc b
-	ld a,(bc)
-	ld e,a
-	ld a,(ob_palv)
-	add a,a
-	add a,a
-	add a,a
-	add a,a
-	or e
-	ld (hl),a
-	inc hl
-	ld (sb_ptr),hl
 	ret
 
 ; CRAM entry A x 16 + B: Atari colour E (B, C, E kept)
