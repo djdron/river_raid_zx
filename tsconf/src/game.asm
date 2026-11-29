@@ -385,7 +385,6 @@ line_done:				; the checks look at the generator here
 	ld de,RIVER_TOP
 	add hl,de
 	call render_line
-	call span_line
 	TM_COLOUR TM_LOGIC		; (back to main_loop's)
 	ret
 

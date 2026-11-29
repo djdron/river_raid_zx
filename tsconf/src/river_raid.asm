@@ -679,7 +679,6 @@ clear_layer2_page:
 	ret
 
 init_tables:
-	call edge_runs_init		; (spans.asm)
 	call dh_init			; (display_hits.asm)
 	ld hl,ov_exp2			; dh_obj's: a byte's dots twice and 4 times as wide
 .ov	ld a,l
@@ -997,9 +996,11 @@ pix_set0:	ds 4 * 256		; render_line's dots' tables for the first green (pix_sets
 lfn_space	equ pix_set0		; start load_rom's long names)
 span_class:	ds 256			; span_line: a byte's colour if its pixels are one, $FF if not
 span_masks:	ds 64			; pf_find: bits i..j of a sprite's byte at 8i + j
-sl_p:		ds 8			; span_line: its edge pieces' w, k
+sl_p:		ds 8			; draw_line (sl_piece): the line's edge pieces' w, k
 	assert high sl_p == high (sl_p + 7)
 sl_o:		ds 2			; and the first two's offsets
+sl_pp:		ds 2			; the next of sl_p
+sl_n:		ds 1			; how many
 	assert high sl_o == high (sl_o + 1)
 dl_seg:		ds 4 * 19		; draw_line: the line's pieces in order (byte, kind, data 2)
 	assert high dl_seg == high (dl_seg + 4 * 19 - 1)
@@ -1322,8 +1323,7 @@ ring_lo:	ds 256			; screen memory's 160 lines, in the order they follow
 ring_hi:	ds 256
 line_start:	ds 256			; per scanline: ANTIC's cycles at its start
 line_after_draw: ds 256			; and the cycles left after it is drawn
-pe_tab:		ds 32			; span_line: each edge piece's boundaries w, k (edge_runs_init)
-	ds 224				; (free)
+	ds 256				; (free)
 ds_objs:	ds 8 * DS_OBJS		; display: the objects' rows (display_simple.asm)
 	align 256
 ov_exp2:	ds 2 * 256		; dh_obj: a byte's dots doubled (2 bytes: pages), and

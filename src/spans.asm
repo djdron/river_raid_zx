@@ -7,80 +7,71 @@
 ; inside the water's. ($FF as a gap's start: none.) Over 27 000 lines (bots, attract, bridge
 ; 50 on) these numbers gave every line's runs exactly.
 
-; The new line's numbers, straight from the generator's values: draw_line's edge pieces
-; (dl_seg, kind 0) are where water meets land: the left bank's, an island's start and end,
-; the right bank's. Each piece's two boundaries (pe_tab, from its pixels at the start): w
-; between the water and the rest, k between the bank and the rest; a piece is cut where the
-; next one starts. A flashing line's bank (pieces from $10) is in the edge's colour: no bank;
-; a small island's (its start piece from $10) too.
-span_line:
-	nextreg $52,SPAN_PAGE
-	ld hl,span_top
-	dec (hl)
-	ld iy,dl_seg
-	exx
-	ld hl,sl_p			; HL': the pieces' w, k (sl_p)
-	exx
-	ld b,0				; B: the pieces
-.seg	ld a,(iy+0)
-	cp 48
-	jr nc,.done
-	ld a,(iy+1)
-	or a
-	jr nz,.next
-	ld a,(iy+4)			; an edge piece: up to the next one, at most 8 dots
-	cp 48
-	jr c,1F
-	ld a,48
-1:	sub (iy+0)
-	cp 2
-	ld c,8
-	jr nc,2F
-	add a,a
-	add a,a
-	ld c,a				; C: its dots
-2:
-	ld a,(iy+0)			; D: its first clock
+; The new line's numbers, straight from the generator: draw_line's edge pieces are where
+; water meets land (the left bank's, an island's start and end, the right bank's), each at
+; the generator's x (its dot within its byte: the piece's offset / 4 & 3); its edge 4 dots
+; from there (sl_piece). A left piece: the bank to x, the water from x + 4; a right one: the
+; water to x, the bank from x + 4. A flashing line's bank (pieces from $10) is in the edge's
+; colour: no bank; a small island's (its start piece from $10) too. (Over 17 000 lines no
+; piece was ever closer than its 2 bytes to the next.)
+
+; draw_line, edge piece E at byte A: its x (clocks: 32 + dot) into sl_p (w, k). Keeps all.
+sl_piece:
+	push af
+	push bc
+	push hl
 	add a,a
 	add a,a
 	add a,32
-	ld d,a
-	ld a,(iy+2)			; its offset (the first's and second's kept: flashing, small)
-	ld e,a
-	ld a,b
+	ld b,a
+	ld a,e
+	rrca
+	rrca
+	and 3
+	add a,b
+	ld b,a				; B: x
+	ld hl,(sl_pp)
+	bit 1,e
+	jr nz,.r
+	add a,4				; left: the water from x + 4, the bank to x
+	ld (hl),a
+	inc l
+	ld (hl),b
+	jr .o
+.r	ld (hl),b			; right: the water to x, the bank from x + 4
+	inc l
+	add a,4
+	ld (hl),a
+.o	inc l
+	ld (sl_pp),hl
+	ld hl,sl_n			; (the first two's offsets: flashing, small)
+	ld a,(hl)
+	inc (hl)
 	cp 2
-	jr nc,3F
+	jr nc,1F
 	ld hl,sl_o
 	add a,l
 	ld l,a
 	ld (hl),e
-3:	ld a,e
-	add a,low pe_tab
-	ld l,a
-	ld h,high pe_tab
-	ld a,(hl)			; w
-	cp c
-	jr c,4F
-	ld a,c
-4:	add a,d
-	exx
-	ld (hl),a
-	inc l
-	exx
-	inc l
-	ld a,(hl)			; k
-	cp c
-	jr c,5F
-	ld a,c
-5:	add a,d
-	exx
-	ld (hl),a
-	inc l
-	exx
-	inc b
-.next	ld de,4
-	add iy,de
-	jr .seg
+1:	pop hl
+	pop bc
+	pop af
+	ret
+
+; draw_line, at its start
+sl_start:
+	ld hl,sl_p
+	ld (sl_pp),hl
+	xor a
+	ld (sl_n),a
+	ret
+
+; draw_line, at its end: the line's numbers at its index (a new line: span_top - 1)
+span_numbers:
+	ld hl,span_top
+	dec (hl)
+	ld a,(sl_n)
+	ld b,a
 .done	ld a,(span_top)
 	ld l,a
 	ld a,b
@@ -159,24 +150,25 @@ span_line:
 	ld (hl),$FF
 	ret
 
-; Screen memory cleared: nothing on any line: all its clocks a gap of both kinds
+; Screen memory cleared: nothing on any line: all its clocks the first gap of both kinds
+; (the second never looked at then)
 spans_clear:
 	nextreg $52,SPAN_PAGE		; (slot 2 left with it, as before)
-	ld hl,eg_e1 & $FF00
-	ld b,0
-1:	ld h,high eg_e1
-	ld (hl),0
-	inc h
-	ld (hl),$FF
-	inc h
-	ld (hl),$FF
+	ld h,high eg_e1
+	xor a
+	call .fill
 	ld h,high bg_e1
-	ld (hl),0
-	inc h
-	ld (hl),$FF
-	inc h
-	ld (hl),$FF
+	call .fill
+	ld h,high eg_s2
+	dec a
+	call .fill
+	ld h,high bg_s2
+.fill	ld l,0				; page H all A
+	ld b,32
+1:	rept 8
+	ld (hl),a
 	inc l
+	endr
 	djnz 1B
 	ret
 
@@ -202,73 +194,6 @@ span_init:
 
 
 
-; At the start: each edge piece's boundaries (pe_tab, for span_line; the pieces at $B800,
-; offsets 0-30, 2 bytes of 4 dots each): w, k. A left piece (offset 0, 4, ...: land, edge,
-; water): k its first dot not of the bank, w its first of the water; a right one (2, 6, ...:
-; water, edge, land): w its first not of the water, k its first of the bank (8: none).
-edge_runs_init:
-	ld hl,ROM_EDGE_PIECES
-	ld de,pe_tab
-.ep	ld b,(hl)
-	inc l
-	ld c,(hl)
-	inc l
-	push hl
-	ld hl,$0808			; H: w, L: k (8: none yet)
-	xor a
-	ld (.px + 1),a
-1:	ld a,b				; the dot's colour
-	rlca
-	rlca
-	and 3
-	bit 1,e				; (a right piece)
-	jr nz,.right
-	cp 1				; left: k at the first not of the bank
-	jr z,2F
-	call .k
-2:	cp 3				; w at the first of the water
-	call z,.w
-	jr 3F
-.right	cp 3				; right: w at the first not of the water
-	jr z,2F
-	call .w
-2:	cp 1				; k at the first of the bank
-	call z,.k
-3:	sla c
-	rl b
-	sla c
-	rl b
-	ld a,(.px + 1)
-	inc a
-	ld (.px + 1),a
-	cp 8
-	jr c,1B
-	ld a,h
-	ld (de),a
-	inc e
-	ld a,l
-	ld (de),a
-	inc e
-	pop hl
-	ld a,l
-	cp 32
-	jr c,.ep
-	ret
-.w	push af
-	ld a,h
-	cp 8
-	jr c,9F
-.px	ld h,0
-9:	pop af
-	ret
-.k	push af
-	ld a,l
-	cp 8
-	jr c,9F
-	ld a,(.px + 1)
-	ld l,a
-9:	pop af
-	ret
 
 ; render_line's (here: page 4 is full)
 ; B bytes' columns (8 each) of colour A

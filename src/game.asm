@@ -356,7 +356,7 @@ line_done:				; the checks look at the generator here
 	ld (scroll),a
 	add a,RIVER_TOP
 	call render_line
-	call span_line
+	nextreg $52,SPAN_PAGE		; (slot 2 left with it, as span_line did)
 	TM_COLOUR TM_LOGIC		; (back to main_loop's)
 	ret
 

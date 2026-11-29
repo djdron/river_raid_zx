@@ -644,6 +644,7 @@ dl_edge:
 	ld (hl),0
 	inc l
 	ld (dl_seg_p),hl
+	call sl_piece			; (the line's numbers: spans.asm)
 	ifdef SCREEN_MEMORY
 	ld d,high ROM_EDGE_PIECES
 	ld l,a
@@ -721,10 +722,11 @@ edge_index:	macro
 draw_line:
 	ld hl,dl_seg			; no pieces yet
 	ld (dl_seg_p),hl
+	call sl_start
 	call .line
 	ld hl,(dl_seg_p)		; the end
 	ld (hl),48
-	ret
+	jp span_numbers			; (the line's numbers: spans.asm)
 .line	xor a
 	ld (DRAW_POS),a			; (no clearing: the runs are drawn one after another from
 					; byte 0, and the right bank goes to byte 48)
