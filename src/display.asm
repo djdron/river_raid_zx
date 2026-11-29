@@ -683,6 +683,7 @@ collide:					; (line bm_line)
 	ret
 .wl2	ld a,2
 	ret
+	ifdef BEAM			; (the cycle model only: the lines' runs are gone, -DBEAM keeps them)
 ; The playfield under a sprite: bits D (the first at bit 7), position E, size A (each bit 1,
 ; 2 or 4 colour clocks), on line bm_line. pf_under: 1 if a bit covers the bank, 2 the
 ; edge (both); pf_bank, pf_edge: only that one. The line's runs of bank and of edge pixels are
@@ -819,6 +820,8 @@ BITS	and 0
 pf_v1:	pf_v 0, pf_v1_bits
 pf_v2:	pf_v 1, pf_v2_bits
 pf_v4:	pf_v 2, pf_v4_bits
+
+	endif
 
 ; ------------------------------------------------------------------------------------------
 ; The DLI, frame by frame (B500-B6BC, B6C5-B727)

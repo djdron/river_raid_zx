@@ -126,8 +126,8 @@ SGPAGE_REG	equ $19AF
 CRAM_SHADOW	equ $E000		; the FM window's 512 bytes of CRAM, then the SFILE's 512
 SFILE_SHADOW	equ CRAM_SHADOW + $200	; (the writes go on to
 					; the memory under it too: a page of its own)
-SPANS		equ $4000		; (WORK_PAGE) the river lines' runs of bank and edge
-					; pixels, 32 bytes a line, a ring of 256 (spans.asm)
+SPANS		equ $4000		; (WORK_PAGE) free: load_rom's buffer at the start
+					; (the river lines' runs were here; -DBEAM's display.asm)
 
 ; HL = the record of slot A
 span_rec	macro
@@ -730,21 +730,6 @@ init_tables:
 	ld hl,$3000
 .r1	cp 160
 	jr nz,.ring
-	ld hl,span_class		; span_class: a byte's colour if its 4 pixels are one
-.sc	ld a,l				; (water and background: 0), $FF if not
-	rlca
-	rlca
-	cp l
-	ld a,$FF
-	jr nz,.sc1
-	ld a,l
-	and 3
-	cp 3
-	jr nz,.sc1
-	xor a
-.sc1	ld (hl),a
-	inc l
-	jr nz,.sc
 	ld l,0				; each byte's first and last dots (edge_lo, edge_hi; display)
 .eb	ld b,l
 	ld c,0				; C the dot (bit 7 first), D the first ($FF none yet), E the
@@ -767,7 +752,11 @@ init_tables:
 	ld (hl),e
 	inc l
 	jr nz,.eb
-	jp span_init
+	ifdef BEAM
+	jp span_init			; (-DBEAM's pf_find)
+	else
+	ret
+	endif
 ; A's bits 3-0 each twice (bit 3 first)
 .g16	and $0F
 	push hl
@@ -994,8 +983,9 @@ line_buf:	ds 256			; for screen memory only
 	endif
 pix_set0:	ds 4 * 256		; render_line's dots' tables for the first green (pix_sets; at the
 lfn_space	equ pix_set0		; start load_rom's long names)
-span_class:	ds 256			; span_line: a byte's colour if its pixels are one, $FF if not
+	ifdef BEAM
 span_masks:	ds 64			; pf_find: bits i..j of a sprite's byte at 8i + j
+	endif
 sl_p:		ds 8			; draw_line (sl_piece): the line's edge pieces' w, k
 	assert high sl_p == high (sl_p + 7)
 sl_o:		ds 2			; and the first two's offsets

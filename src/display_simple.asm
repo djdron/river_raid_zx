@@ -22,7 +22,6 @@ DS_OBJS		equ 16			; the objects' rows kept for the sprites (ds_objs)
 	endm
 
 display:
-	nextreg $52,SPAN_PAGE		; the lines' runs of bank and edge (ln_under)
 	call dh_lists			; the other sprites' rows, and their collisions
 	ld hl,hpos_p			; registers cleared, then as B527-B55C set them
 	ld b,regs_end - hpos_p

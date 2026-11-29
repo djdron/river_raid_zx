@@ -320,7 +320,6 @@ sound_init:
 	nextreg $53,INIT_PAGE		; the AY, the tables, the DMA (sound_ay.asm; its ay_quiet in
 	nextreg $52,SOUND_PAGE		; the sound's page)
 	call sound_init7
-	nextreg $52,SPAN_PAGE
 	nextreg $53,12
 	ld a,$87			; the DMA going, now that it reads the ring
 	out ($6B),a

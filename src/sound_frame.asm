@@ -1,6 +1,5 @@
 ; pokey_frame and what it calls (the samples, the AY's tones): in a page of their own
-; (SOUND_PAGE, at $4000 while pokey_frame runs: river_raid.asm's main loop maps it there and
-; SPAN_PAGE back after), as pages 4 and 6 have no room; sound.asm keeps the driver (the
+; (SOUND_PAGE, at $4000 while pokey_frame runs: river_raid.asm's main loop maps it there), as pages 4 and 6 have no room; sound.asm keeps the driver (the
 ; game's logic) and sound_init.
 
 ; ------------------------------------------------------------------------------------------

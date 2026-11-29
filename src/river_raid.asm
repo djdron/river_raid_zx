@@ -77,10 +77,12 @@ TILE_MAP	equ $4100		; and the map, 40 x 32 entries of 2 bytes
 NEEDLE_OFFSET	equ 4			; sprite palette offsets
 LOGO_OFFSET	equ 5
 SOUND_PAGE	equ 13			; at $4000 while pokey_frame runs: its code (sound_frame.asm)
-SPAN_PAGE	equ 28			; at $4000 (display, push_line): the river lines' runs of bank
-SPANS		equ $4000		; and edge pixels, 32 bytes a line, a ring of 256 (spans.asm)
+	ifdef BEAM			; (the cycle model's display.asm: the river lines' runs, gone)
+SPAN_PAGE	equ 28
+SPANS		equ $4000
+	endif
 
-; HL = the record of slot A
+; HL = the record of slot A (-DBEAM's display.asm)
 span_rec	macro
 	rrca
 	rrca
@@ -161,7 +163,6 @@ start:
 	ld de,P12_CODE - $2000
 	ld bc,P12_SIZE
 	ldir
-	nextreg $52,SPAN_PAGE
 	nextreg $53,DATA_PAGE
 	ld hl,(rnd_init)
 	ld (rnd_state),hl
@@ -251,7 +252,6 @@ main_frame:
 .sound	TM_COLOUR TM_SOUND
 	nextreg $52,SOUND_PAGE		; (the sound's code at $4000 meanwhile: sound_frame.asm)
 	call pokey_frame
-	nextreg $52,SPAN_PAGE
 	TM_COLOUR TM_IDLE		; T: the work done (the border, from apply on, shows its
 frame_done:				; parts in their colours: TM_*)
 	call wait_frame
@@ -325,22 +325,9 @@ init_tables:
 	ld hl,$3000
 .r1	cp 160
 	jr nz,.ring
-	ld hl,span_class		; span_class: a byte's colour if its 4 pixels are one
-.sc	ld a,l				; (water and background: 0), $FF if not
-	rlca
-	rlca
-	cp l
-	ld a,$FF
-	jr nz,.sc1
-	ld a,l
-	and 3
-	cp 3
-	jr nz,.sc1
-	xor a
-.sc1	ld (hl),a
-	inc l
-	jr nz,.sc
-	call span_init
+	ifdef BEAM
+	call span_init			; (-DBEAM's pf_find)
+	endif
 	xor a
 	ld (sb_count),a
 	ld (ap_shown),a
@@ -791,8 +778,9 @@ ap_shown:	ds 1
 	align 256
 line_start:	ds 256			; per scanline: ANTIC's cycles at its start
 line_after_draw: ds 256			; and the cycles left after it is drawn
-span_class:	ds 256			; span_line: a byte's colour if its pixels are one, $FF if not
+	ifdef BEAM
 span_masks:	ds 64			; pf_find: bits i..j of a sprite's byte at 8i + j
+	endif
 sl_p:		ds 8			; draw_line (sl_piece): the line's edge pieces' w, k
 	assert high sl_p == high (sl_p + 7)
 sl_o:		ds 2			; and the first two's offsets

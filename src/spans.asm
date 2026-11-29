@@ -153,7 +153,6 @@ span_numbers:
 ; Screen memory cleared: nothing on any line: all its clocks the first gap of both kinds
 ; (the second never looked at then)
 spans_clear:
-	nextreg $52,SPAN_PAGE		; (slot 2 left with it, as before)
 	ld h,high eg_e1
 	xor a
 	call .fill
@@ -172,6 +171,7 @@ spans_clear:
 	djnz 1B
 	ret
 
+	ifdef BEAM
 ; The masks (at the start): bits i..j of a byte, bit 7 the first: ($FF >> i) & ($FF << (7 - j))
 span_init:
 	ld hl,span_masks
@@ -191,6 +191,7 @@ span_init:
 	srl c
 	djnz .i
 	ret
+	endif
 
 
 
