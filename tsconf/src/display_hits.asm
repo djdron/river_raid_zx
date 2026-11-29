@@ -166,12 +166,14 @@ dh_sprites:
 	ld (hl),0
 	ret
 
-; NZ: sprites IX and IY touch on a scanline both have
+; NZ: sprites IX and IY touch on a scanline both have (IX: A, any size: the missile's; IY:
+; B, single)
 dh_pair:
 	ld b,(ix + 3)			; their boxes' clocks
 	ld c,(ix + 8)
 	ld d,(iy + 3)
 	ld e,(iy + 8)
+	ld a,(ix + 4)
 	call hit_setup
 	ret z
 	ld a,(ix + 6)			; their lines: from the later first
@@ -187,32 +189,21 @@ dh_pair:
 .l	ld a,d
 	cp e
 	jr nc,.no
-	push de
 	call dh_bits			; the first's dots
 	jr z,.n
-	ld c,(ix + 4)
-	ld de,hit_a
-	call hit_wide
-	pop de
-	push de
+	ld c,a
 	push ix
 	push iy
 	pop ix				; (IX: the second)
 	ld a,d
 	call dh_bits
-	jr z,.n2
-	ld c,(ix + 4)
-	ld de,hit_b
-	call hit_wide
 	pop ix
-	call hit_line
 	jr z,.n
-	pop de
-	or 1
-	ret
-.n2	pop ix
-.n	pop de
-	inc d
+	ld l,c
+	ld c,a
+	call hit_test
+	ret nz
+.n	inc d
 	jr .l
 .no	xor a
 	ret
@@ -294,13 +285,13 @@ dh_obj:
 1:	ld b,(iy + 22)
 	ld d,(ix + 3)
 	ld e,(ix + 8)
+	ld a,(iy + 33)
 	call hit_setup
 	pop de
 	ret z
 	ld a,d
 .l	cp e
 	jr nc,.no
-	push de
 	ld hl,ds_l1			; the object's row there: (the first) - (line - first)
 	sub (hl)
 	ld c,a
@@ -311,39 +302,74 @@ dh_obj:
 	ld a,(hl)
 	or a
 	jr z,.n
-	ld c,(iy + 33)
-	ld de,hit_a
-	call hit_wide
-	pop de
-	push de
+	ld c,a
 	ld a,d				; the sprite's
 	call dh_bits
 	jr z,.n
-	ld c,(ix + 4)
-	ld de,hit_b
-	call hit_wide
-	call hit_line
-	jr nz,.yes
-.n	pop de
-	inc d
+	ld l,c
+	ld c,a
+	call hit_test
+	ret nz
+.n	inc d
 	ld a,d
 	jr .l
-.yes	pop de
-	or 1
-	ret
 .no	xor a
 	ret
 
 ; ------------------------------------------------------------------------------------------
-; The collisions' test, for any two (an object and a sprite, two sprites): their boxes'
-; clocks first (hit_setup, once: the window where both are, on the playfield's clocks 32-223,
-; as GTIA's masks were kept; never wider than a sprite, 8), then on each line both have, their
-; dots (a clock a bit: an object's or a sprite's byte widened by its size from ov_exp2,
-; ov_exp4) shifted by the barrel shifter to the window's first clock and ANDed (hit_line).
+; The collisions' test, for any two (an object and a sprite, two sprites): A's dots (any
+; size) where they are, B's (a single sprite's byte, in every test) moved by the clocks between
+; them: D = (B's X - A's X) & 7 bits within A's byte K = (B's X - A's X) >> 3. Nothing is
+; worked out a line: the bytes come ready from tables (hit_init) in the Atari's RAM nothing
+; else uses ($0A00, $1100-$1FFF): B's byte shifted right D (page HT_LO + D) and its spill
+; into the next byte (HT_HI + D); A's bytes K and K + 1 (a single's: the byte itself, HT_IDENT,
+; else ov_exp2's, ov_exp4's pages; past its bytes HT_ZERO). The playfield's clocks (32-223)
+; only where the boxes reach past them: masks of A's two bytes (hit_test's .m0, .m1).
+HT_ZERO		equ $0A			; a page of zeros
+HT_LO		equ $10			; + D (1-7): a byte shifted right D
+HT_IDENT	equ $18			; a byte as it is (D = 0)
+HT_HI		equ $18			; + D (1-7): what a byte shifted right D leaves for the next
 
-; Z: A's clocks (from B, C wide) and B's (from D, E wide) don't meet on the playfield; else
-; the window: where it starts in A's dots and in B's (byte, bit), its clocks' bits
+; At the start (the Atari's RAM in; start_attract leaves these pages)
+hit_init:
+	ld hl,HT_ZERO << 8
+1:	ld (hl),0
+	inc l
+	jr nz,1B
+	ld h,HT_IDENT
+1:	ld (hl),l
+	inc l
+	jr nz,1B
+	ld c,1				; D
+.d	ld a,HT_LO
+	add a,c
+	ld d,a
+	ld a,HT_HI
+	add a,c
+	ld e,a
+.x	ld h,l				; byte L: H shifted right D, A what falls out
+	xor a
+	ld b,c
+1:	srl h
+	rra
+	djnz 1B
+	ld b,h
+	ld h,e
+	ld (hl),a
+	ld h,d
+	ld (hl),b
+	inc l
+	jr nz,.x
+	inc c
+	ld a,c
+	cp 8
+	jr c,.d
+	ret
+
+; Z: A's clocks (from B, C wide, size A: as GTIA's, 0 or 2 single, 1 double, 3 quadruple) and
+; B's (from D, E wide) don't meet on the playfield; else hit_test set up for them
 hit_setup:
+	ld (hit_size),a
 	ld a,d				; the boxes first: B's start before A's end, A's before B's
 	sub b
 	jr c,1F
@@ -365,123 +391,158 @@ hit_setup:
 1:	cp h
 	jr c,1F
 	ld a,h
-1:	cp 224
-	jr c,1F
-	ld a,224
 1:	ld h,a
 	ld a,b				; L: its start (the latest)
 	cp d
 	jr nc,1F
 	ld a,d
-1:	cp 32
-	jr nc,1F
-	ld a,32
 1:	ld l,a
+	ld a,$FF			; A's masks: none, unless the window reaches past the playfield
+	ld (hit_test.m0 + 1),a
+	ld (hit_test.m1 + 1),a
 	ld a,h
-	sub l
-	jr c,.none
-	jr z,.none
-	cp 8
-	jr c,1F
-	ld a,8
-1:	ld c,a				; its bits: the top C
-	ld a,8
-	sub c
-	ld c,a
-	ld a,$FF
-	inc c
-	jr 2F
-1:	add a,a
-2:	dec c
-	jr nz,1B
-	ld (hit_w),a
-	ld a,l				; in A's dots
+	cp 225
+	jr nc,.clip
+	ld a,l
+	cp 32
+	jr c,.clip
+.go	ld a,d				; D, K
 	sub b
 	ld c,a
-	rrca
-	rrca
-	rrca
-	and $1F
-	ld (hit_ka),a
-	ld a,c
 	and 7
-	ld (hit_sa),a
-	ld a,l				; in B's
-	sub d
-	ld c,a
-	rrca
-	rrca
-	rrca
-	and $1F
-	ld (hit_kb),a
+	jr z,1F
+	ld e,a
+	add a,HT_LO
+	ld (hit_test.lo + 1),a
+	ld a,e
+	add a,HT_HI
+	jr 2F
+1:	ld a,HT_IDENT
+	ld (hit_test.lo + 1),a
+	ld a,HT_ZERO
+2:	ld (hit_test.hi + 1),a
 	ld a,c
-	and 7
-	ld (hit_sb),a
+	sra a
+	sra a
+	sra a
+	ld c,a				; A's bytes K and K + 1: their pages
+	call .page
+	ld (hit_test.pk + 1),a
+	inc c
+	call .page
+	ld (hit_test.pk1 + 1),a
 	or 1
 	ret
 .none	xor a
 	ret
-
-; NZ: the dots in hit_a and hit_b meet in the window
-hit_line:
-	ld a,(hit_ka)
-	add a,low hit_a
+; The window L-H past the playfield's clocks: cut to them (none left: Z), A's bytes' masks
+.clip	ld a,h
+	cp 224
+	jr c,1F
+	ld h,224
+1:	ld a,l
+	cp 32
+	jr nc,1F
+	ld l,32
+1:	ld a,l
+	cp h
+	jr nc,.none
+	ld (hit_win),hl
+	ld a,d				; K (signed), A's byte K's first clock: B + 8K
+	sub b
+	sra a
+	sra a
+	sra a
 	ld l,a
-	ld h,high hit_a
-	ld d,(hl)
-	inc l
-	ld e,(hl)
-	ld a,(hit_sa)
-	ld b,a
-	shl_de_b1
-	ld c,d
-	ld a,(hit_kb)
-	add a,low hit_b
+	add a,a
+	sbc a,a
+	ld h,a
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	ld a,b
+	add a,l
 	ld l,a
-	ld d,(hl)
-	inc l
-	ld e,(hl)
-	ld a,(hit_sb)
-	ld b,a
-	shl_de_b
-	ld a,(hit_w)
-	and c
-	and d
-	ret
-
-; byte A's dots (size C: 1, 2 or 4 clocks a bit as GTIA's 0 or 2, 1, 3) a clock a bit into DE
-; on, a zero after
-hit_wide:
-	bit 0,c
-	jr nz,1F
-	ld (de),a
-	inc e
-	xor a
-	ld (de),a
-	ret
-1:	ld l,a
-	bit 1,c
+	adc a,h
+	sub l
+	ld h,a
+	call .mask
+	ld (hit_test.m0 + 1),a
+	ld a,l				; (HL + 8: K + 1's)
+	add a,8
+	ld l,a
+	jr nc,1F
+	inc h
+1:	call .mask
+	ld (hit_test.m1 + 1),a
+	jr .go
+; A: the bits of the 8 clocks from HL inside the window (hit_win: L, H)
+.mask	push hl
+	push de
+	push bc
+	ld bc,(hit_win)
+	ld e,8
+1:	ld a,h				; outside 0-255: not inside
+	or a
+	scf
 	jr nz,2F
-	ld h,high ov_exp2
-	ld a,(hl)
-	ld (de),a
-	inc e
-	inc h
-	ld a,(hl)
-	ld (de),a
-	inc e
-	xor a
-	ld (de),a
+	ld a,l
+	cp c
+	jr c,2F
+	cp b
+	ccf
+2:	rl d
+	inc hl
+	dec e
+	jr nz,1B
+	ld a,d
+	cpl
+	pop bc
+	pop de
+	pop hl
 	ret
-2:	ld h,high ov_exp4
-	ld b,4
-3:	ld a,(hl)
-	ld (de),a
-	inc e
-	inc h
-	djnz 3B
-	xor a
-	ld (de),a
+; A: A's byte C's page (C signed)
+.page	ld a,(hit_size)
+	rra
+	jr c,1F
+	ld a,c				; single: byte 0 itself
+	or a
+	ld a,HT_IDENT
+	ret z
+	ld a,HT_ZERO
+	ret
+1:	rra
+	ld a,c
+	jr c,1F
+	cp 2				; double: 2 bytes from ov_exp2
+	ld a,HT_ZERO
+	ret nc
+	ld a,c
+	add a,high ov_exp2
+	ret
+1:	cp 4				; quadruple: 4 from ov_exp4
+	ld a,HT_ZERO
+	ret nc
+	ld a,c
+	add a,high ov_exp4
+	ret
+
+; NZ: A's byte L and B's byte C meet (hit_setup's pages and masks). Keeps DE, IX, IY.
+hit_test:
+.pk	ld h,0
+	ld b,(hl)			; A's byte K
+.pk1	ld h,0
+	ld a,(hl)			; and K + 1
+.m1	and $FF
+	ld l,c
+.hi	ld h,0
+	and (hl)			; with what B's leaves for K + 1
+	ld c,a
+.lo	ld h,0
+	ld a,(hl)			; B's in K
+	and b
+.m0	and $FF
+	or c
 	ret
 
 ; ------------------------------------------------------------------------------------------

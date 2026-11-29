@@ -215,9 +215,14 @@ start_attract:
 	ld bc,$05FF
 	ld (hl),l
 	ldir
-	ld hl,$0A00
+	ld hl,$0A00			; (but $1100-$1FFF: the collisions' tables, hit_init)
 	ld de,$0A01
-	ld bc,$35FF
+	ld bc,$06FF
+	ld (hl),l
+	ldir
+	ld hl,$2000
+	ld de,$2001
+	ld bc,$1FFF
 	ld (hl),l
 	ldir
 	call spans_clear

@@ -26,12 +26,6 @@
 	include "vars.inc"
 
 	define DH_PF_APART		; dh_pf in page 12 (dh_pf.asm), not in display_hits.asm
-shl_de_b	macro			; (display_hits.asm: TS-Conf's is a loop)
-	bsla de,b
-	endm
-shl_de_b1	macro			; (the first of hit_line's two: TS-Conf's by a table)
-	bsla de,b
-	endm
 
 	ifdef TEST			; the Atari's screen memory: the check compares it, the
 	define SCREEN_MEMORY		; beam's display list reads it; the game shows Layer 2
@@ -390,6 +384,7 @@ tv_setup:
 	or %00000100
 .hz	nextreg $05,a
 	call init_line_tables
+	call hit_init			; (display_hits.asm)
 	ld a,(tv_pal)
 	or a
 	ld a,WAIT_LINE_NTSC
@@ -733,14 +728,8 @@ ds_row:		ds 1
 ds_l1:		ds 1
 ds_l2:		ds 1			; display: past the object's last line (dh_obj; 255 past the end)
 ds_rowp:	ds 2			; display: the object's first row's byte (its rows down from it)
-hit_ka:		ds 1			; hit_setup, hit_line (display_hits.asm): the window's first
-hit_sa:		ds 1			; clock in A's dots (byte, bit) and in B's, the window's
-hit_kb:		ds 1			; clocks (their bits)
-hit_sb:		ds 1
-hit_w:		ds 1
-hit_a:		ds 5			; a line's dots, a clock a bit (1, 2 or 4 bytes, a zero after)
-hit_b:		ds 5
-	assert high hit_a == high (hit_b + 4)
+hit_size:	ds 1			; hit_setup (display_hits.asm): A's size; the window
+hit_win:	ds 2			; cut to the playfield (L, H), when it reaches past it
 ds_le:		ds 1
 ds_bridge:	ds 1
 ds_bullet:	ds 1
