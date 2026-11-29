@@ -8,17 +8,29 @@
 WINDOW_FIRST	equ 20		; the first colour clock shown (the water never comes nearer)
 RL_CLOCK0	equ 32 + WINDOW_FIRST	; the clock of the line's byte 0
 
-; By the line's numbers (spans.asm: sl_p, sl_n, sl_o: draw_line's edge pieces), the C++ port's
-; shores: the whole line the bank's value (its colour's entry, line_bank; a flashing line's
-; the edge's), the water over it (its gaps), both by the DMA's fill (in words: a byte more
-; either side goes under an edge), then by the CPU the edges (4 dots from each piece's x), a
-; small island's inside (the edge's), and a decoration's row (draw_line: dl_deco_*) through
-; the line's set of tables. A dot a byte (both nibbles). Into the picture's line HL (0-511,
-; more wraps), through window 1 (put back to WORK_PAGE at the end); the bytes off the screen
-; (160-255) are the line's own, so a clock left of the window wraps into them.
+; By the line's numbers (spans.asm, at span_top: draw_line's; copied to rl_n): the whole line the bank's
+; value (its colour's entry, line_bank; the edge's on a flashing line: a bank gap to its end),
+; the water's gaps over it, both by the DMA's fill (in words: a byte more either side goes
+; under an edge); then by the CPU the edges (4 dots either side of each water gap), a small
+; island's inside (water gaps two, bank gaps one: the edge's), and a decoration's row
+; (dl_deco_*) through the line's set of tables. A dot a byte (both nibbles). Into the
+; picture's line HL (0-511, more wraps), through window 1 (put back to WORK_PAGE at the end);
+; the bytes off the screen (160-255) are the line's own, so a clock left of the window wraps
+; into them.
 render_line:
 	push hl
 	call line_bank
+	ld a,(span_top)			; the line's numbers into rl_n (their pages in window 1,
+	ld l,a				; where the picture goes): eg_e1-eg_s4, bg_e1-bg_s4
+	ld h,high eg_e1
+	ld de,rl_n
+	rept 8
+	ld a,(hl)
+	ld (de),a
+	inc h
+	inc e
+	endm
+	assert bg_e1 == eg_s4 + 256 && high rl_n == high (rl_n + 7)
 	pop hl
 	ld a,h				; the page: VID_PAGE + line / 64
 	and 1
@@ -28,7 +40,7 @@ render_line:
 	add hl,hl
 	ld e,h
 	and 63				; the line's place in it: (line & 63) x 256
-	ld d,a
+	ld (rl_hi),a
 	add a,$40
 	ld h,a
 	ld a,e
@@ -40,10 +52,10 @@ render_line:
 1:	in a,(c)
 	rla
 	jr c,1B
-	ld a,(sl_o)			; the bank's value: the edge's on a flashing line
-	cp $10
+	ld a,(rl_n + 5)			; the bank's value: the edge's on a flashing line (its
+	cp 224				; bank gap to the line's end)
 	ld a,$22
-	jr nc,2F
+	jr z,2F
 	ld a,(rl_sub)
 2:	ld (rl_word),a
 	ld (rl_word + 1),a
@@ -60,7 +72,8 @@ render_line:
 	ld a,(rl_page)
 	out (c),a
 	dec b
-	out (c),d
+	ld a,(rl_hi)
+	out (c),a
 	dec b
 	xor a
 	out (c),a
@@ -75,54 +88,31 @@ render_line:
 	ld a,$33			; the water's value (the fill has read the bank's)
 	ld (rl_word),a
 	ld (rl_word + 1),a
-	ld a,(sl_n)			; the water's gaps: from the first piece's (its water's start)
-	cp 2				; to the next's (its end)
-	jr c,.edges
-	ld a,(sl_p)
-	ld e,a
-	ld a,(sl_p + 2)
+	ld de,rl_n			; the water's gaps
 	call .water
-	ld a,(sl_n)
-	cp 4
-	jr c,.edges
-	ld a,(sl_p + 4)
-	ld e,a
-	ld a,(sl_p + 6)
-	call .water
-.edges	ld bc,DMACTRL			; (the fills done: the edges over their ends)
+	ld e,low (rl_n + 2)
+	ld a,(de)
+	inc a
+	call nz,.water
+	ld bc,DMACTRL			; (the fills done: the edges over their ends)
 1:	in a,(c)
 	rla
 	jr c,1B
-	ld a,(sl_n)			; each piece's 4 edge dots: from its x (a left one's second
-	or a				; byte, a right one's first)
-	jr z,.deco
-	ld b,a
-	ld de,sl_p
 	ld c,$22
-.e	ld a,(de)			; (a left one: x is its second byte)
-	inc e
-	bit 0,b
-	jr nz,1F
+	ld de,rl_n			; the edges: 4 dots either side of each gap
+	call .edges
+	ld e,low (rl_n + 2)
 	ld a,(de)
-1:	inc e
-	sub RL_CLOCK0
-	ld l,a
-	rept 3
-	ld (hl),c
-	inc l
-	endr
-	ld (hl),c
-	djnz .e
-	ld a,(sl_n)			; a small island (its first piece from $10): the edge's inside
-	cp 4
+	inc a
+	jr z,.deco
+	call .edges
+	ld a,(rl_n + 6)			; a small island (one bank gap): the edge's inside
+	inc a
 	jr nz,.deco
-	ld a,(sl_o + 1)
-	cp $10
-	jr c,.deco
-	ld a,(sl_p + 3)			; from its start's bank (x + 4) to its end's (x)
+	ld a,(rl_n + 1)
 	sub RL_CLOCK0
 	ld l,a
-	ld a,(sl_p + 5)
+	ld a,(rl_n + 2)
 	sub RL_CLOCK0
 	sub l
 	jr z,.deco
@@ -162,38 +152,65 @@ render_line:
 	ld a,WORK_PAGE
 	out (c),a
 	ret
-; the water from clock E to clock A (past it): by the DMA (the one before it done), its words
-; from the even byte at or before it to the even one at or after its end (D: the line)
-.water	sub RL_CLOCK0 - 1		; (its end: up to the next even byte)
+; the gap at DE (its start; its end the next byte): 4 edge dots (C) before its start and
+; from its end (DE kept)
+.edges	ld a,(de)
+	sub RL_CLOCK0 + 4
+	ld l,a
+	rept 4
+	ld (hl),c
+	inc l
+	endr
+	inc e
+	ld a,(de)
+	dec e
+	sub RL_CLOCK0
+	ld l,a
+	rept 3
+	ld (hl),c
+	inc l
+	endr
+	ld (hl),c
+	ret
+; the water's gap at DE (its start; its end the next byte): by the DMA (the one before it
+; done), its words from the even byte at or before its start to the even one at or after its
+; end (DE kept)
+.water	inc e
+	ld a,(de)			; (its end: up to the next even byte)
+	dec e
+	sub RL_CLOCK0 - 1
 	and $FE
 	ld c,a
-	ld a,e
+	ld a,(de)
 	sub RL_CLOCK0
 	jr nc,1F
 	xor a				; (none left of the window)
 1:	and $FE
-	ld e,a
+	ld b,a
 	ld a,c
-	sub e
+	sub b
 	ret c
 	ret z
 	rrca				; its words - 1
 	dec a
 	push af
+	push bc
 	ld bc,DMACTRL
 2:	in a,(c)
 	rla
 	jr c,2B
+	pop af				; (its first byte)
 	ld bc,DMADADDRL
-	out (c),e
+	out (c),a
 	pop af
 	ld bc,DMALEN
 	out (c),a
-	ld bc,DMASADDRL			; (the source again: its registers moved on? not a fill's)
+	ld bc,DMASADDRL
 	ld a,low rl_word
 	out (c),a
 	ld bc,DMADADDRH
-	out (c),d
+	ld a,(rl_hi)
+	out (c),a
 	ld bc,DMACTRL
 	ld a,$04
 	out (c),a

@@ -678,23 +678,6 @@ init_tables:
 	ld h,high ov_exp2
 	inc l
 	jr nz,.ov
-	ld hl,$2000			; ring_lo/hi: screen memory's lines, 80 in each block
-	ld de,ring_lo
-.ring	ld a,l
-	ld (de),a
-	inc d
-	ld a,h
-	ld (de),a
-	dec d
-	inc e
-	ld bc,48
-	add hl,bc
-	ld a,e
-	cp 80
-	jr nz,.r1
-	ld hl,$3000
-.r1	cp 160
-	jr nz,.ring
 	ld l,0				; each byte's first and last dots (edge_lo, edge_hi; display)
 .eb	ld b,l
 	ld c,0				; C the dot (bit 7 first), D the first ($FF none yet), E the
@@ -959,11 +942,6 @@ palette_lo:				; Atari colour -> CRAM word: low bytes, then high
 	include "palette_ts.inc"
 pix_set0:	ds 4 * 256		; render_line's dots' tables for the first green (pix_sets; at the
 lfn_space	equ pix_set0		; start load_rom's long names)
-sl_p:		ds 8			; draw_line: the line's edge pieces' numbers (2 each),
-	assert high sl_p == high (sl_p + 7)
-sl_o:		ds 2			; the first two's sets (from $10: flashing, small),
-sl_n:		ds 1			; how many
-	assert high sl_o == high (sl_o + 1)
 rnd_col16:	ds 3			; random_step's bit 16's column
 ; The INT's lists: 1 byte, the first event's line, 2 bytes; then the events (irq: the kind,
 ; the next one's line, the data)
@@ -1007,6 +985,8 @@ ap_pal:		ds 1			; puts them again: a late frame)
 ap_scroll:	ds 2
 frame_flag:	ds 1			; the frame INT came
 rl_page:	ds 1			; the picture's page of its line
+rl_hi:		ds 1			; its line's place in the page (x 256)
+rl_n:		ds 8			; the line's numbers (eg_*, bg_*)
 	align 2
 rl_word:	ds 2			; a run's value (twice) for the DMA's fill
 dma_zero:	dw 0			; clear_layer2_page's fill
@@ -1014,8 +994,6 @@ bh_obj_x:	ds 1
 bh_obj_size:	ds 1
 bh_island:	ds 1
 bh_gap:		ds 1
-dl_island:	ds 1			; draw_line: the island's flag,
-dl_deco_left:	ds 1			; rows of the decoration left ($FF)
 po_slot:	ds 1
 po_type:	ds 1
 po_x:		ds 1
@@ -1200,9 +1178,7 @@ init_end:
 ; The work page ($6000): buffers
 	mmu 1,WORK_PAGE
 	org $6000
-ring_lo:	ds 256			; screen memory's 160 lines, in the order they follow
-ring_hi:	ds 256
-	ds 256				; (free)
+	ds 3 * 256			; (free)
 ds_objs:	ds 8 * DS_OBJS		; display: the objects' rows (display_simple.asm)
 	align 256
 ov_exp2:	ds 2 * 256		; dh_obj: a byte's dots doubled (2 bytes: pages), and
