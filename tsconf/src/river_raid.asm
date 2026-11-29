@@ -953,9 +953,8 @@ random_columns:
 	include "display_objs.asm"
 
 	display "page $C000 end: ",$
-	assert $ <= $DB00
-	org $DB00
-rl_k1:		ds 256			; render_line: a run's value as its colour (pix_sets, line_bank)
+	assert $ <= $DC00
+	org $DC00
 pix_set1:	ds 4 * 256		; the second green's dots' tables (pix_sets)
 
 ; ------------------------------------------------------------------------------------------
@@ -976,8 +975,6 @@ sl_o:		ds 2			; and the first two's offsets
 sl_pp:		ds 2			; the next of sl_p
 sl_n:		ds 1			; how many
 	assert high sl_o == high (sl_o + 1)
-dl_seg:		ds 4 * 19		; draw_line: the line's pieces in order (byte, kind, data 2)
-	assert high dl_seg == high (dl_seg + 4 * 19 - 1)
 rnd_col16:	ds 3			; random_step's bit 16's column
 ; The INT's lists: 1 byte, the first event's line, 2 bytes; then the events (irq: the kind,
 ; the next one's line, the data)
@@ -1001,7 +998,7 @@ bank_cols:	ds BANK_COLS		; bank_init: the bank's Atari colours, in their entries
 bank_n:		ds 1			; how many
 rl_set:		ds 1			; line_bank: the line's set of tables (pix_sets: high byte), and
 rl_colour:	ds 1			; its bank colour
-rl_sub:		ds 1			; line_bank: the bank's entry (both nibbles), for .table_k
+rl_sub:		ds 1			; line_bank: the bank's entry (both nibbles)
 road_row:	ds 1			; the bridge's road row on the newest line (bit 7: none yet; $7E, $7F: past)
 pf_gx:		ds 2			; panel_frame: the scrolling line's X (T1XOFFS)
 pf_ring:	ds 1			; its text's first character in the ring
@@ -1087,7 +1084,9 @@ ds_current:	ds 1
 ds_start:	ds 1
 ds_slip:	ds 1
 ds_rows:	ds 1
-dl_seg_p:	ds 2			; draw_line: the next of dl_seg
+dl_deco_w:	ds 1			; draw_line: the line's decoration row: its bytes (0 none),
+dl_deco_pos:	ds 1			; its first byte,
+dl_deco_ptr:	ds 2			; its bitmap
 DS_BANKS	equ 48
 ds_y:		ds 1
 ds_flags:	ds 1

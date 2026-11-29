@@ -6,16 +6,17 @@
 ; line_bank only when the line's colour changes (by a bridge): nothing switched per line.
 
 WINDOW_FIRST	equ 20		; the first colour clock shown (the water never comes nearer)
+RL_CLOCK0	equ 32 + WINDOW_FIRST	; the clock of the line's byte 0
 
-WINDOW_END	equ WINDOW_FIRST / 4 + 40	; the byte after the last shown
-RL_DMA_MIN	equ 5		; a run of one value this long or longer: filled by the DMA
-
-; By draw_line's pieces (dl_seg): bytes of one value are one colour, 8 dots each; an edge's
-; bytes (from its piece in the table at $B800) and a decoration's row (from its bitmap)
-; through the line's set of tables (its values both nibbles). Into the picture's line HL (0-511,
-; more wraps), through window 1 (put back to WORK_PAGE at the end).
+; By the line's numbers (spans.asm: sl_p, sl_n, sl_o: draw_line's edge pieces), the C++ port's
+; shores: the whole line the bank's value (its colour's entry, line_bank; a flashing line's
+; the edge's), the water over it (its gaps), both by the DMA's fill (in words: a byte more
+; either side goes under an edge), then by the CPU the edges (4 dots from each piece's x), a
+; small island's inside (the edge's), and a decoration's row (draw_line: dl_deco_*) through
+; the line's set of tables. A dot a byte (both nibbles). Into the picture's line HL (0-511,
+; more wraps), through window 1 (put back to WORK_PAGE at the end); the bytes off the screen
+; (160-255) are the line's own, so a clock left of the window wraps into them.
 render_line:
-	push ix
 	push hl
 	call line_bank
 	pop hl
@@ -27,79 +28,26 @@ render_line:
 	add hl,hl
 	ld e,h
 	and 63				; the line's place in it: (line & 63) x 256
+	ld d,a
 	add a,$40
 	ld h,a
-	ld l,0
 	ld a,e
 	add a,VID_PAGE
 	ld (rl_page),a
 	ld bc,PAGE1
 	out (c),a
-	ld iy,dl_seg
-	jr .seg
-.next	ld bc,4
-	add iy,bc
-.seg	ld a,(iy+0)			; B: its first byte, C: past its last, in the window
-	cp WINDOW_END
-	jp nc,.end			; (the end: byte 48)
-	ld b,a
-	ld a,(iy+4)
-	cp WINDOW_END
-	jr c,1F
-	ld a,WINDOW_END
-1:	ld c,a
-	ld e,(iy+2)			; DE: its data
-	ld d,(iy+3)
-	ld a,b
-	sub WINDOW_FIRST / 4
-	jr nc,2F
-	neg				; (bytes before the window: past them in its data)
-	ld b,WINDOW_FIRST / 4
-	bit 0,(iy+1)
-	jr nz,2F
-	add a,e
-	ld e,a
-	jr nc,2F
-	inc d
-2:	ld a,c
-	sub b
-	jr c,.next
-	jr z,.next
-	ld c,a				; C: its bytes in the window
-	ld a,(iy+1)
-	dec a
-.kind	jp nz,.table			; (kind 1: one value, E; .table or .table_k: line_bank)
-	ld d,high rl_k1			; (its colour: the bank's the line's, line_bank)
-	ld a,(de)
-	ld b,a
-	ld a,c				; a long run by the DMA (a fill from rl_word), while it is
-	cp RL_DMA_MIN			; free (the CPU's own: the one before it, a reset's clearing)
-	jr c,.cpu
-	push bc
-	ld bc,DMACTRL
-	in a,(c)
+	ld bc,DMACTRL			; (the DMA free: a reset's clearing, the SFILE)
+1:	in a,(c)
 	rla
-	pop bc
-	jr nc,.dma
-.cpu	ld a,b
-.fill	rept 4
-	ld (hl),a
-	inc l
-	endr
-	dec c
-	jr nz,.fill
-	jp .next
-.dma	ld a,b
-	ld (rl_word),a
+	jr c,1B
+	ld a,(sl_o)			; the bank's value: the edge's on a flashing line
+	cp $10
+	ld a,$22
+	jr nc,2F
+	ld a,(rl_sub)
+2:	ld (rl_word),a
 	ld (rl_word + 1),a
-	ld a,c				; E: its words - 1, D: the low byte after it
-	add a,a
-	ld e,a
-	dec e
-	add a,a
-	add a,l
-	ld d,a
-	ld bc,DMASADDRX
+	ld bc,DMASADDRX			; the source: rl_word
 	ld a,HIGH_PAGE
 	out (c),a
 	dec b
@@ -108,30 +56,91 @@ render_line:
 	dec b
 	ld a,low rl_word
 	out (c),a
-	ld bc,DMADADDRX			; the picture's page, the line in it, the byte
+	ld bc,DMADADDRX			; the line: 80 words from its byte 0
 	ld a,(rl_page)
 	out (c),a
 	dec b
-	ld a,h
-	sub $40
-	out (c),a
+	out (c),d
 	dec b
-	out (c),l
-	ld bc,DMALEN
-	out (c),e
-	ld bc,DMANUM
 	xor a
 	out (c),a
-	ld bc,DMACTRL			; fill
+	ld bc,DMANUM
+	out (c),a
+	ld bc,DMALEN
+	ld a,79
+	out (c),a
+	ld bc,DMACTRL
 	ld a,$04
 	out (c),a
-	ld l,d
-	jp .next
-.table	ld a,(iy+1)			; an edge's bytes: in the table's page
+	ld a,$33			; the water's value (the fill has read the bank's)
+	ld (rl_word),a
+	ld (rl_word + 1),a
+	ld a,(sl_n)			; the water's gaps: from the first piece's (its water's start)
+	cp 2				; to the next's (its end)
+	jr c,.edges
+	ld a,(sl_p)
+	ld e,a
+	ld a,(sl_p + 2)
+	call .water
+	ld a,(sl_n)
+	cp 4
+	jr c,.edges
+	ld a,(sl_p + 4)
+	ld e,a
+	ld a,(sl_p + 6)
+	call .water
+.edges	ld bc,DMACTRL			; (the fills done: the edges over their ends)
+1:	in a,(c)
+	rla
+	jr c,1B
+	ld a,(sl_n)			; each piece's 4 edge dots: from its x (a left one's second
+	or a				; byte, a right one's first)
+	jr z,.deco
+	ld b,a
+	ld de,sl_p
+	ld c,$22
+.e	ld a,(de)			; (a left one: x is its second byte)
+	inc e
+	bit 0,b
+	jr nz,1F
+	ld a,(de)
+1:	inc e
+	sub RL_CLOCK0
+	ld l,a
+	rept 3
+	ld (hl),c
+	inc l
+	endr
+	ld (hl),c
+	djnz .e
+	ld a,(sl_n)			; a small island (its first piece from $10): the edge's inside
+	cp 4
+	jr nz,.deco
+	ld a,(sl_o + 1)
+	cp $10
+	jr c,.deco
+	ld a,(sl_p + 3)			; from its start's bank (x + 4) to its end's (x)
+	sub RL_CLOCK0
+	ld l,a
+	ld a,(sl_p + 5)
+	sub RL_CLOCK0
+	sub l
+	jr z,.deco
+	jr c,.deco
+	ld b,a
+2:	ld (hl),c
+	inc l
+	djnz 2B
+.deco	ld a,(dl_deco_w)		; a decoration's row: its bytes through the line's tables
 	or a
-	jr nz,.t
-	ld d,high ROM_EDGE_PIECES
-.t	ld ixl,c			; (IXL: the bytes left)
+	jr z,.end
+	ld ixl,a
+	ld a,(dl_deco_pos)		; (4 dots a byte: byte p at 4 p - WINDOW_FIRST)
+	add a,a
+	add a,a
+	sub WINDOW_FIRST
+	ld l,a
+	ld de,(dl_deco_ptr)
 	ld a,(rl_set)
 	ld ixh,a
 .byte	ld a,(de)
@@ -149,35 +158,45 @@ render_line:
 	inc l
 	dec ixl
 	jr nz,.byte
-	jp .next
-.table_k
-	ld a,(iy+1)			; a road line: an edge's bytes through the first green's set,
-	or a				; its bank dots in the road colour's entry (rl_sub)
-	jr nz,1F
-	ld d,high ROM_EDGE_PIECES
-1:	ld ixl,c
-	ld a,(rl_sub)
-	ld ixh,a
-.tkb	ld a,(de)
-	ld c,a
-	inc de
-	ld b,high pix_set0
-	rept 4
-	ld a,(bc)
-	cp $11
-	jr nz,$ + 4
-	ld a,ixh
-	ld (hl),a
-	inc l
-	inc b
-	endr
-	dec ixl
-	jr nz,.tkb
-	jp .next
 .end	ld bc,PAGE1
 	ld a,WORK_PAGE
 	out (c),a
-	pop ix
+	ret
+; the water from clock E to clock A (past it): by the DMA (the one before it done), its words
+; from the even byte at or before it to the even one at or after its end (D: the line)
+.water	sub RL_CLOCK0 - 1		; (its end: up to the next even byte)
+	and $FE
+	ld c,a
+	ld a,e
+	sub RL_CLOCK0
+	jr nc,1F
+	xor a				; (none left of the window)
+1:	and $FE
+	ld e,a
+	ld a,c
+	sub e
+	ret c
+	ret z
+	rrca				; its words - 1
+	dec a
+	push af
+	ld bc,DMACTRL
+2:	in a,(c)
+	rla
+	jr c,2B
+	ld bc,DMADADDRL
+	out (c),e
+	pop af
+	ld bc,DMALEN
+	out (c),a
+	ld bc,DMASADDRL			; (the source again: its registers moved on? not a fill's)
+	ld a,low rl_word
+	out (c),a
+	ld bc,DMADADDRH
+	out (c),d
+	ld bc,DMACTRL
+	ld a,$04
+	out (c),a
 	ret
 
 ; The bank's colour of the line just generated (the C++ port's lineBankColour): the bridge's
@@ -229,21 +248,16 @@ line_bank:
 	add a,a
 	add a,a
 	or b
-	ld (rl_k1 + $55),a		; the bank's runs in it
 	ld (rl_sub),a
-	ld a,c				; the edges' and decorations' bytes: the greens' own sets,
-	ld hl,render_line.table		; a road colour's through the first green's (.table_k)
-	ld b,high pix_set0
+	ld a,c				; a decoration's bytes: the greens' own sets (none on a road
+	ld b,high pix_set0		; line: the first's)
 	or a
 	jr z,3F
-	ld b,high pix_set1
 	dec a
-	jr z,3F
-	ld b,high pix_set0
-	ld hl,render_line.table_k
+	jr nz,3F
+	ld b,high pix_set1
 3:	ld a,b
 	ld (rl_set),a
-	ld (render_line.kind + 1),hl
 	ret
 
 ; The bank's colours into the river's palette (CRAM group 0): the two greens ($D2, $D6), then
@@ -297,8 +311,8 @@ bank_init:
 
 ; The dots' tables of the two greens (bank_cols' first two), always there: pix_set0 and
 ; pix_set1, 4 pages each: page k's byte b is b's dot k as the picture has it (both nibbles): 0,
-; 2, 3 themselves, 1 the green's entry (1, 9). rl_k1: a run's value (0, $55, $AA, $FF) as its
-; colour, the bank's set by line_bank. At the start (bank_init)
+; 2, 3 themselves, 1 the green's entry (1, 9) (a decoration's row: render_line). At the start
+; (bank_init)
 pix_sets:
 	ld e,1
 	ld h,high pix_set0
@@ -306,12 +320,6 @@ pix_sets:
 	ld e,9
 	ld h,high pix_set1
 	call .one
-	ld hl,rl_k1
-	ld (hl),0
-	ld l,$AA
-	ld (hl),$22
-	ld l,$FF
-	ld (hl),$33
 	ret
 .one	ld c,0				; C: the dot
 .page	ld l,0

@@ -601,17 +601,8 @@ dl_fill:
 	cp $81
 	ret nc
 	ld a,(DRAW_POS)
-	ld hl,(dl_seg_p)		; a piece of kind 1 from here
-	ld (hl),a
-	inc l
-	ld (hl),1
-	inc l
-	ld (hl),c
-	inc l
-	ld (hl),0
-	inc l
-	ld (dl_seg_p),hl
-	ifdef SCREEN_MEMORY		; (the line's bytes: only for screen memory)
+	ifdef SCREEN_MEMORY		; (the line's bytes: only for screen memory; the picture
+					; from the line's numbers, render_line)
 	ld l,a
 	ld h,high line_buf
 .loop	ld (hl),c
@@ -634,16 +625,6 @@ dl_fill_bank:
 dl_edge:
 	ld e,a
 	ld a,(DRAW_POS)
-	ld hl,(dl_seg_p)		; a piece of kind 0 from here
-	ld (hl),a
-	inc l
-	ld (hl),0
-	inc l
-	ld (hl),e
-	inc l
-	ld (hl),0
-	inc l
-	ld (dl_seg_p),hl
 	call sl_piece			; (the line's numbers: spans.asm)
 	ifdef SCREEN_MEMORY
 	ld d,high ROM_EDGE_PIECES
@@ -680,17 +661,10 @@ dl_deco_row:
 	ret z
 	ld b,a
 	ld de,(DECO_BITMAP)
+	ld (dl_deco_w),a		; (render_line: its row over the line)
+	ld (dl_deco_ptr),de
 	ld a,(DRAW_POS)
-	ld hl,(dl_seg_p)		; a piece of kind 2 from here
-	ld (hl),a
-	inc l
-	ld (hl),2
-	inc l
-	ld (hl),e
-	inc l
-	ld (hl),d
-	inc l
-	ld (dl_seg_p),hl
+	ld (dl_deco_pos),a
 	ifdef SCREEN_MEMORY
 	ld l,a
 	ld h,high line_buf
@@ -720,12 +694,10 @@ edge_index:	macro
 	endm
 
 draw_line:
-	ld hl,dl_seg			; no pieces yet
-	ld (dl_seg_p),hl
+	xor a				; no decoration's row yet
+	ld (dl_deco_w),a
 	call sl_start
 	call .line
-	ld hl,(dl_seg_p)		; the end
-	ld (hl),48
 	jp span_numbers			; (the line's numbers: spans.asm)
 .line	xor a
 	ld (DRAW_POS),a			; (no clearing: the runs are drawn one after another from
