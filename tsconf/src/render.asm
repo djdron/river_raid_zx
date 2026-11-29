@@ -12,8 +12,8 @@ RL_CLOCK0	equ 32 + WINDOW_FIRST	; the clock of the line's byte 0
 ; value (its colour's entry, line_bank; the edge's on a flashing line: a bank gap to its end),
 ; the water's gaps over it, both by the DMA's fill (in words: a byte more either side goes
 ; under an edge); then by the CPU the edges (4 dots either side of each water gap), a small
-; island's inside (water gaps two, bank gaps one: the edge's), and a decoration's row
-; (dl_deco_*) through the line's set of tables. A dot a byte (both nibbles). Into the
+; island's inside (water gaps two, bank gaps one: the edge's); the decorations are sprites
+; (sprites.asm). A dot a byte (both nibbles). Into the
 ; picture's line HL (0-511, more wraps), through window 1 (put back to WORK_PAGE at the end);
 ; the bytes off the screen (160-255) are the line's own, so a clock left of the window wraps
 ; into them.
@@ -104,50 +104,23 @@ render_line:
 	ld e,low (rl_n + 2)
 	ld a,(de)
 	inc a
-	jr z,.deco
+	jr z,.end
 	call .edges
 	ld a,(rl_n + 6)			; a small island (one bank gap): the edge's inside
 	inc a
-	jr nz,.deco
+	jr nz,.end
 	ld a,(rl_n + 1)
 	sub RL_CLOCK0
 	ld l,a
 	ld a,(rl_n + 2)
 	sub RL_CLOCK0
 	sub l
-	jr z,.deco
-	jr c,.deco
+	jr z,.end
+	jr c,.end
 	ld b,a
 2:	ld (hl),c
 	inc l
 	djnz 2B
-.deco	ld a,(dl_deco_w)		; a decoration's row: its bytes through the line's tables
-	or a
-	jr z,.end
-	ld ixl,a
-	ld a,(dl_deco_pos)		; (4 dots a byte: byte p at 4 p - WINDOW_FIRST)
-	add a,a
-	add a,a
-	sub WINDOW_FIRST
-	ld l,a
-	ld de,(dl_deco_ptr)
-	ld a,(rl_set)
-	ld ixh,a
-.byte	ld a,(de)
-	ld c,a
-	inc de
-	ld b,ixh
-	rept 3
-	ld a,(bc)
-	ld (hl),a
-	inc l
-	inc b
-	endr
-	ld a,(bc)
-	ld (hl),a
-	inc l
-	dec ixl
-	jr nz,.byte
 .end	ld bc,PAGE1
 	ld a,WORK_PAGE
 	out (c),a
@@ -218,8 +191,8 @@ render_line:
 
 ; The bank's colour of the line just generated (the C++ port's lineBankColour): the bridge's
 ; road colour by the row the line shows (road_row: set when the bridge is placed or put back,
-; a line on with each line, scroll_objects), else the frame's (bank_colour); rl_set its set
-; of tables (pix_sets). It changes only by a bridge: past one, the same set as the line before
+; a line on with each line, scroll_objects), else the frame's (bank_colour). It changes only
+; by a bridge: past one, the same as the line before
 line_bank:
 	ld a,(road_row)
 	cp $7F
@@ -266,15 +239,6 @@ line_bank:
 	add a,a
 	or b
 	ld (rl_sub),a
-	ld a,c				; a decoration's bytes: the greens' own sets (none on a road
-	ld b,high pix_set0		; line: the first's)
-	or a
-	jr z,3F
-	dec a
-	jr nz,3F
-	ld b,high pix_set1
-3:	ld a,b
-	ld (rl_set),a
 	ret
 
 ; The bank's colours into the river's palette (CRAM group 0): the two greens ($D2, $D6), then
@@ -301,7 +265,7 @@ bank_init:
 	pop hl
 	inc hl
 	djnz 1B
-	jr pix_sets
+	ret
 .add	ld e,a				; already there: nothing
 	ld hl,bank_cols
 	ld a,(bank_n)
@@ -325,43 +289,3 @@ bank_init:
 3:	ld b,a
 	xor a				; (group 0)
 	jp cram_set
-
-; The dots' tables of the two greens (bank_cols' first two), always there: pix_set0 and
-; pix_set1, 4 pages each: page k's byte b is b's dot k as the picture has it (both nibbles): 0,
-; 2, 3 themselves, 1 the green's entry (1, 9) (a decoration's row: render_line). At the start
-; (bank_init)
-pix_sets:
-	ld e,1
-	ld h,high pix_set0
-	call .one
-	ld e,9
-	ld h,high pix_set1
-	call .one
-	ret
-.one	ld c,0				; C: the dot
-.page	ld l,0
-.byte	ld a,l
-	ld b,c
-	inc b
-2:	rlca
-	rlca
-	djnz 2B
-	and 3
-	cp 1
-	jr nz,3F
-	ld a,e
-3:	ld d,a
-	add a,a
-	add a,a
-	add a,a
-	add a,a
-	or d
-	ld (hl),a
-	inc l
-	jr nz,.byte
-	inc h
-	inc c
-	ld a,c
-	cp 4
-	jr c,.page
-	ret

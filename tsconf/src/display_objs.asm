@@ -4,10 +4,10 @@
 ; first row, the low bytes of the first row's shape and colour addresses (E, C), its position
 ; and size. An object whose first line is at or above line 28 (the river's top) is moved up by
 ; k = start - y rows, its addresses on by k, so that its sprite is its whole shape and the
-; clip window cuts it. Its picture (obj_lookup), size and palette are put in only when the
-; slot's shape, colour or size changed (the slot's cache: SC bytes before its entry); each
-; frame its Y and X. None
-; for an object whose first row is below the river. DE, BC, IY kept.
+; clip window cuts it. Its picture from obj_pic (by kind, type and mirroring) and the entry
+; written whole every frame;
+; a hidden one only its ACT off. None for an object whose first row is below the river. DE,
+; BC, IY kept.
 ds_obj:
 	push bc
 	push de
@@ -32,7 +32,7 @@ ds_obj:
 	ld c,a
 	ld a,b
 .in	ld b,a				; B: the line, E: the shape's, C: the colour's
-	ld a,(ds_current)		; IX: its entry (its cache SC bytes before it)
+	ld a,(ds_current)		; IX: its entry
 	ld l,a
 	add a,a
 	add a,l
@@ -42,77 +42,51 @@ ds_obj:
 	ld a,0
 	adc a,high spr_obj
 	ld ixh,a
-	ld a,(iy + 33)			; D: the size
-	and 3
-	ld d,a
-	ld a,(ix + SC)			; the same shape, colour and size as kept?
-	cp e
-	jr nz,.new
-	ld a,(ix + SC + 1)
-	cp c
-	jr nz,.new
-	ld a,(ix + SC + 2)
-	cp d
-	jr z,.put
-.new	ld (ix + SC),e			; its picture into the entry and the cache
-	ld (ix + SC + 1),c
-	ld (ix + SC + 2),d
-	push bc
-	push de
-	ld d,c
-	call obj_lookup			; (E the shape, D the colour)
-	pop de
-	pop bc
-	or a
-	jr nz,.found
-	ld (ix + SC + 2),$FF		; (none: not drawn, looked up again)
-	ifdef TEST
-	ld hl,ob_miss			; (not the top row: a DLI slip cut it)
-	inc (hl)
-	endif
-	jr .off
-.found	ld c,a				; C: the picture and its palette (bit 7)
-	ld l,a
-	res 7,l
-	ld h,high pic_h			; its height (YS), ACT
-	ld a,(hl)
-	or $20
-	ld (ix + SC + 3),a
-	ld h,high pic_tn16_lo		; its width (16, 32 or 64 dots): XS, its tiles
-	ld a,$02
-	dec d
-	jr nz,1F
-	ld h,high pic_tn32_lo
-	ld a,$06
-	jr 2F
-1:	dec d
-	dec d
-	jr nz,2F
-	ld h,high pic_tn64_lo
-	ld a,$0E
-2:	ld (ix + SC + 4),a
-	ld a,(hl)			; its first tile, the palette
-	ld (ix + 4),a
-	inc h
-	ld e,(hl)
-	ld a,OBJ_PAL_A << 4
-	bit 7,c
-	jr z,3F
-	ld a,OBJ_PAL_B << 4
-3:	or e
-	ld (ix + 5),a
-.put	ld a,b				; none whose first row is below the river (no part of it
+	ld a,b				; none whose first row is below the river (no part of it
 	sub RIVER_FIRST + RIVER_LINES	; shows on the Atari; lines past 220: an object coming in
 	cp 32				; at the top, above 0)
 	jr c,.off
+	ld a,(iy + 0)			; its picture (obj_pic: obj_pics made them all): page +
+	add a,a				; mirrored, kind x 16 + type
+	add a,a
+	add a,a
+	add a,a
+	or (iy + 11)
+	ld l,a
+	ld a,(ds_flags)
+	and $08
+	rrca
+	rrca
+	rrca
+	add a,high obj_pic
+	ld h,a
+	ld a,(hl)
+	or a
+	jr nz,.found
+	ifdef TEST
+	ld hl,ob_miss			; (a kind none was made of: not drawn)
+	inc (hl)
+	endif
+.off	ld (ix + 1),0			; not shown
+	pop de
+	pop bc
+	ret
+.found	ld c,a				; C: the picture and its palette (bit 7)
+	res 7,a
+	ld e,a				; E: the picture
 	ld a,b				; Y: lines 220-255 and 0-3 above the screen (9 bits round)
 	sub RIVER_FIRST - RIVER_TOP
 	ld (ix + 0),a
+	ld d,high pic_h			; its height (YS), ACT, Y's bit 8
+	ld a,(de)
+	or $20
+	ld l,a
+	ld a,(ix + 0)
 	cp 216
-	ld a,(ix + SC + 3)
-	jr c,4F
+	ld a,l
+	jr c,1F
 	inc a
-4:	ld (ix + 1),a
+1:	ld (ix + 1),a
 	ld a,(iy + 22)			; X = 2 x (position - 32 - 20), 9 bits
 	sub 32 + WINDOW_FIRST
 	ld l,a
@@ -122,12 +96,34 @@ ds_obj:
 	ld (ix + 2),l
 	ld a,h
 	and 1
-	or (ix + SC + 4)
+	ld h,a				; H: X's bit 8
+	ld a,(iy + 33)			; its width (16, 32 or 64 dots): XS, its tiles
+	and 3
+	ld d,high pic_tn16_lo
+	ld l,$02
+	dec a
+	jr nz,2F
+	ld d,high pic_tn32_lo
+	ld l,$06
+	jr 3F
+2:	sub 2
+	jr nz,3F
+	ld d,high pic_tn64_lo
+	ld l,$0E
+3:	ld a,l
+	or h
 	ld (ix + 3),a
-	pop de
-	pop bc
-	ret
-.off	ld (ix + 1),0			; not shown
+	ld a,(de)			; its first tile, the palette
+	ld (ix + 4),a
+	inc d
+	ld a,(de)
+	ld e,a
+	ld a,OBJ_PAL_A << 4
+	bit 7,c
+	jr z,4F
+	ld a,OBJ_PAL_B << 4
+4:	or e
+	ld (ix + 5),a
 	pop de
 	pop bc
 	ret

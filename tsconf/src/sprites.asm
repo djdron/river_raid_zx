@@ -10,6 +10,9 @@
 ; - The others (one colour each): a picture per frame of the plane, the tank and the shell,
 ;   the bullet and the helicopter's missile (pl_pics), 16 rows at most, an entry each
 ;   (spr_pl).
+; - Under them the decorations on the banks (the playfield's: river_gen's dl_deco), from the
+;   first row drawn, each its picture (deco_pics) made once: two entries each (spr_deco: 64
+;   dots and the rest), in turn; each frame their Y on by the lines the river moved.
 ; The sprites' pictures: SGPAGE's 512 x 512 dots (4 bits a dot, a line of 256 bytes), placed
 ; one after another by gfx_alloc. The river's sprites are the first of the SFILE (S0, under
 ; tile layer 0: the black above the river and below it hides what is outside it).
@@ -21,7 +24,8 @@ OBJ_PAL_A	equ 14			; CRAM groups: the objects' colours (types 12 and 15),
 OBJ_PAL_B	equ 15			; (the others)
 SHELL_PAL	equ 8			; the shell and the helicopter's missile (colour 1),
 TANK_PAL	equ 9			; the tank,
-PLANE_PAL	equ 10			; the plane and its bullet
+PLANE_PAL	equ 10			; the plane and its bullet,
+DECO_PAL	equ 13			; the decorations (1 black, 2 the edge, 3 the water)
 SPR_SIZE	equ 6			; an SFILE entry
 
 ; The objects' entries at the display's start: none shown (ds_obj puts in those drawn)
@@ -34,16 +38,6 @@ obj_off:
 	djnz 1B
 	ret
 
-; The objects' cache: nothing kept (at the start)
-obj_cache_clear:
-	ld hl,sc_list + 2
-	ld de,SPR_SIZE
-	ld b,SLOTS
-1:	ld (hl),$FF
-	add hl,de
-	djnz 1B
-	ret
-
 ; The players' entries (the objects' the display put in), in the order drawRiver draws them,
 ; the last on top. A reset's frames keep them as they were (player-missile memory as the last
 ; prepare left it)
@@ -51,6 +45,7 @@ build_sprites:
 	ld a,(busy)
 	or a
 	ret nz
+	call deco_frame
 	ld hl,spr_pl + 1		; none shown, then those that are
 	ld de,SPR_SIZE
 	ld b,5
@@ -123,7 +118,227 @@ build_sprites:
 	ld c,SHELL_PAL
 	ld a,b
 	ld ix,spr_pl + 4 * SPR_SIZE
-	jr pl_sprite
+	jp pl_sprite
+
+; ------------------------------------------------------------------------------------------
+; The decorations: their entries (spr_deco, two each: the second only for a width past 8
+; bytes), Y relative to the scroll the last frame showed (deco_scroll)
+
+; A decoration's first row on this line at byte D (dl_deco; push_line moves the scroll after
+; it: the line's is scroll - 1): the next entries (the oldest's) its sprites (HL kept)
+deco_add:
+	push hl
+	push bc
+	push ix
+	xor a
+	ld (deco_new),a
+	ld b,d				; B: its byte
+	ld hl,deco_n			; IX: its entries, after the newest's (all taken: the
+	ld a,(deco_old)			; oldest's, the next one the oldest)
+	ld e,a
+	ld a,(hl)
+	cp DECO_MAX
+	jr c,1F
+	ld a,e
+	call deco_next
+	ld (deco_old),a
+	ld a,DECO_MAX - 1
+	jr 2F
+1:	inc (hl)
+2:	add a,e
+	cp DECO_MAX
+	jr c,3F
+	sub DECO_MAX
+3:	ld e,a
+	call deco_ptr
+	push hl
+	pop ix
+	ld a,(DECO_WIDTH)		; C: its width (bytes)
+	ld c,a
+	ld hl,ROM_DECO_ROWS		; its top row: the line's + RIVER_TOP - (rows - 1), less the
+	ld e,a				; scroll the last frame showed (9 bits)
+	ld d,0
+	add hl,de
+	ld a,RIVER_TOP
+	sub (hl)
+	ld l,a
+	sbc a,a
+	ld h,a
+	ld de,(scroll)
+	add hl,de
+	ld de,(deco_scroll)
+	or a
+	sbc hl,de
+	ld a,h
+	and 1
+	ld (ix + 1),a			; (Y's bit 8; the height and ACT: .entry)
+	ld (ix + SPR_SIZE + 1),a
+	ld (ix + 0),l
+	ld (ix + SPR_SIZE),l
+	ld l,b				; X = 8 x its byte - 2 x WINDOW_FIRST (9 bits)
+	ld h,0
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	ld de,-2 * WINDOW_FIRST
+	add hl,de
+	ld a,c				; its first: 64 dots at most (XS: 8 dots a byte)
+	cp 8
+	ld b,$0E
+	jr nc,2F
+	add a,a
+	sub 2
+	ld b,a
+2:	ld a,c
+	add a,low deco_pic
+	ld e,a
+	ld d,high deco_pic
+	ld a,(de)
+	call .entry
+	res 5,(ix + SPR_SIZE + 1)	; (no second, its Y kept with the first's)
+	ld a,c				; its second: 64 dots on, 8 a byte past the eighth
+	sub 8
+	jr c,3F
+	jr z,3F
+	add a,a
+	sub 2
+	ld b,a
+	ld de,64
+	add hl,de
+	ld a,c
+	add a,low deco_pic + 16
+	ld e,a
+	ld d,high deco_pic
+	ld a,(de)
+	ld de,SPR_SIZE
+	add ix,de
+	call .entry
+3:	pop ix
+	pop bc
+	pop hl
+	ret
+; the entry at IX: picture A, XS B, X HL; its height and ACT into byte 1 (with Y's bit 8)
+.entry	ld e,a
+	ld d,high pic_tn16_lo		; its first tile, the palette
+	ld a,(de)
+	ld (ix + 4),a
+	inc d
+	ld a,(de)
+	or DECO_PAL << 4
+	ld (ix + 5),a
+	ld (ix + 2),l			; X, XS
+	ld a,h
+	and 1
+	or b
+	ld (ix + 3),a
+	ld d,high pic_h			; its height (YS), ACT
+	ld a,(de)
+	or $20
+	or (ix + 1)
+	ld (ix + 1),a
+	ret
+
+; The frame's decorations (deco_n from deco_old, in turn): Y on by the lines the river moved
+; since the last frame (9 bits: above the river, under tile layer 0), both entries (the second
+; shown or not); the oldest gone when wholly below the river (Y 184 on)
+deco_frame:
+	ld hl,(deco_scroll)
+	ld de,(show_scroll)
+	ld (deco_scroll),de
+	or a
+	sbc hl,de
+	ld c,l				; C: the lines it moved (0-2)
+	ld a,c
+	or a
+	ret z
+	ld a,(deco_n)
+	or a
+	ret z
+	ld b,a
+	ld a,(deco_old)
+	ld e,a
+	call deco_ptr
+.d	call .y
+	call .y
+	ld a,e
+	call deco_next
+	ld e,a
+	or a
+	jr nz,1F
+	ld hl,spr_deco
+1:	djnz .d
+	ld a,(deco_old)			; the oldest below the river: gone
+	ld e,a
+	call deco_ptr
+	inc l
+	bit 0,(hl)
+	ret nz
+	dec l
+	ld a,(hl)
+	cp RIVER_TOP + RIVER_LINES
+	ret c
+	inc l
+	res 5,(hl)
+	ld a,l
+	add a,SPR_SIZE
+	ld l,a
+	res 5,(hl)
+	ld a,e
+	call deco_next
+	ld (deco_old),a
+	ld hl,deco_n
+	dec (hl)
+	ret
+; entry HL's Y on by C (bit 8 changes past 255); HL to the next entry
+.y	ld a,(hl)
+	add a,c
+	ld (hl),a
+	inc l
+	jr nc,1F
+	ld a,(hl)
+	xor 1
+	ld (hl),a
+1:	ld a,l
+	add a,SPR_SIZE - 1
+	ld l,a
+	ret
+
+; HL: the entries of decoration E (spr_deco + 12 E)
+deco_ptr:
+	ld a,e
+	add a,a
+	add a,e
+	add a,a
+	add a,a
+	add a,low spr_deco
+	ld l,a
+	ld h,high spr_deco
+	ret
+	assert high spr_deco == high (spr_deco + DECO_MAX * DECO_SIZE - 1)
+
+; A: the decoration after A (in turn)
+deco_next:
+	inc a
+	cp DECO_MAX
+	ret c
+	xor a
+	ret
+
+; No decoration (the start, a reset's end: gone with the picture)
+deco_clear:
+	xor a
+	ld (deco_new),a
+	ld (deco_n),a
+	ld (deco_old),a
+	ld hl,(show_scroll)
+	ld (deco_scroll),hl
+	ld hl,spr_deco + 1
+	ld de,SPR_SIZE
+	ld b,2 * DECO_MAX
+1:	res 5,(hl)
+	add hl,de
+	djnz 1B
+	ret
 
 ; A = the picture of frame A in the table at HL
 pl_pattern:
@@ -182,31 +397,6 @@ pl_sprite:
 	add a,a
 	or (hl)
 	ld (ix + 5),a
-	ret
-
-; The picture whose top row's shape byte is at $B900 + E, its colour at $B700 + D: A the
-; picture + its palette in bit 7 (OBJ_PAL_B), 0 none
-obj_lookup:
-	ld h,high obj_head
-	ld l,e
-	ld a,(hl)
-.l	or a
-	ret z
-	dec a
-	ld l,a
-	ld h,high obj_e
-	ld a,(hl)
-	cp d
-	jr z,.f
-	ld a,l
-	add a,2 * OBJ_ENTRIES
-	ld l,a
-	ld a,(hl)
-	jr .l
-.f	ld a,l
-	add a,OBJ_ENTRIES
-	ld l,a
-	ld a,(hl)
 	ret
 
 ; CRAM entry A x 16 + B: Atari colour E (B, C, E kept)

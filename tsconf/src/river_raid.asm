@@ -118,6 +118,8 @@ PAL_RIVER	equ $40			; PALSEL: the river's palette (CRAM group 0: 1 and 9-15 the
 PAL_BLACK	equ $41			; bank's colours, 2 the edge, 3 the water), or one black
 					; (group 1: the picture being cleared, the colours off);
 					; tile layer 1's groups 4-7 (the panel's characters)
+DECO_MAX	equ 6			; decorations at once (sprites.asm: spr_deco, 2 entries each)
+DECO_SIZE	equ 2 * 6
 SGPAGE_REG	equ $19AF
 CRAM_SHADOW	equ $E000		; the FM window's 512 bytes of CRAM, then the SFILE's 512
 SFILE_SHADOW	equ CRAM_SHADOW + $200	; (the writes go on to
@@ -188,6 +190,7 @@ start:
 	call obj_pics			; the sprites' pictures
 	call pl_pics
 	call panel_pics
+	call deco_pics
 	call gs_load			; the General Sound's program, if there is one
 	ld bc,PAGE0
 	ld a,ATARI_PAGE
@@ -237,6 +240,7 @@ restart:
 	ld (ap_list),hl
 	ld a,PAL_RIVER			; (the frame INT puts it in till apply's)
 	ld (ap_pal),a
+	call deco_clear			; no decoration
 	ld hl,FRAME_LINE
 	call vsint_set
 	ei
@@ -499,6 +503,16 @@ apply:
 	inc b
 	ld a,(bc)
 	ld (hl),a
+	ld hl,(CRAM_SHADOW + 4)		; the decorations' edge and water (DECO_PAL 2, 3): the
+	ld de,(CRAM_SHADOW + 6)		; river's, black with its black palette
+	ld a,(ap_pal)
+	cp PAL_BLACK
+	jr nz,1F
+	ld hl,0
+	ld d,h
+	ld e,l
+1:	ld (CRAM_SHADOW + 2 * (DECO_PAL * 16 + 2)),hl
+	ld (CRAM_SHADOW + 2 * (DECO_PAL * 16 + 3)),de
 	ld hl,ev_panel
 	di
 	ld (ap_list),hl
@@ -839,7 +853,6 @@ init_video:
 	ld b,1
 	ld e,0
 	call cram_set
-	call obj_cache_clear		; (the objects' sprites: none kept)
 	ld bc,HSINT
 	ld a,INT_X
 	out (c),a
@@ -888,9 +901,7 @@ random_columns:
 	include "display_objs.asm"
 
 	display "page $C000 end: ",$
-	assert $ <= $DC00
-	org $DC00
-pix_set1:	ds 4 * 256		; the second green's dots' tables (pix_sets)
+	assert $ <= CRAM_SHADOW
 
 ; ------------------------------------------------------------------------------------------
 ; Buffers and variables ($E000)
@@ -899,8 +910,8 @@ pix_set1:	ds 4 * 256		; the second green's dots' tables (pix_sets)
 	align 256
 palette_lo:				; Atari colour -> CRAM word: low bytes, then high
 	include "palette_ts.inc"
-pix_set0:	ds 4 * 256		; render_line's dots' tables for the first green (pix_sets; at the
-lfn_space	equ pix_set0		; start load_rom's long names)
+	align 256
+lfn_space:	ds 256			; load_rom's long names (at the start)
 rnd_col16:	ds 3			; random_step's bit 16's column
 ; The INT's lists: 1 byte, the first event's line, 2 bytes; then the events (irq: the kind,
 ; the next one's line, the data)
@@ -922,8 +933,7 @@ ev_panel:	db 0				; the panel's event: the scrolling line's X from its
 		db 0, 0
 bank_cols:	ds BANK_COLS		; bank_init: the bank's Atari colours, in their entries' order
 bank_n:		ds 1			; how many
-rl_set:		ds 1			; line_bank: the line's set of tables (pix_sets: high byte), and
-rl_colour:	ds 1			; its bank colour
+rl_colour:	ds 1			; line_bank: the line's bank colour
 rl_sub:		ds 1			; line_bank: the bank's entry (both nibbles)
 road_row:	ds 1			; the bridge's road row on the newest line (bit 7: none yet; $7E, $7F: past)
 pf_gx:		ds 2			; panel_frame: the scrolling line's X (T1XOFFS)
@@ -999,9 +1009,18 @@ ds_current:	ds 1
 ds_start:	ds 1
 ds_slip:	ds 1
 ds_rows:	ds 1
-dl_deco_w:	ds 1			; draw_line: the line's decoration row: its bytes (0 none),
-dl_deco_pos:	ds 1			; its first byte,
-dl_deco_ptr:	ds 2			; its bitmap
+deco_new:	ds 1			; a decoration begun, its first row not yet drawn (deco_add),
+deco_n:		ds 1			; the decorations shown,
+deco_old:	ds 1			; the oldest's entries (sprites.asm)
+deco_scroll:	ds 2			; the scroll the last frame showed (deco_frame)
+dp_w:		ds 1			; deco_pics (at the start): the width,
+dp_rows:	ds 1			; the rows,
+dp_bitmap:	ds 2			; the bitmap,
+dp_first:	ds 1			; a picture's first byte,
+dp_n:		ds 1			; its bytes,
+dp_row:		ds 1			; the row
+	align 32
+deco_pic:	ds 32			; the decorations' pictures by width (+ 16: the second)
 DS_BANKS	equ 48
 ds_y:		ds 1
 ds_flags:	ds 1
@@ -1016,6 +1035,8 @@ pm_empty:	ds 1			; a reset cleared player-missile memory, no prepare since
 dh_desc:	ds 5 * DH_SIZE		; the sprites
 ; the sprites (sprites.asm)
 	align 256
+obj_pic:	ds 2 * 256		; the objects' pictures (+ palette in bit 7; 0 none): page +
+					; mirrored, kind x 16 + type (obj_pics; ds_obj)
 obj_head:	ds 256			; obj_lookup: by the shape byte's address, its first entry + 1
 obj_e:		ds 3 * OBJ_ENTRIES	; the entries: colour byte's address, picture (+ palette),
 					; the next with the same shape byte + 1
@@ -1034,10 +1055,8 @@ pic_tn64_lo:	ds PIC_MAX		; 64
 	align 256
 pic_tn64_hi:	ds PIC_MAX
 	align 2
-sc_list:	ds SLOTS * SPR_SIZE	; the objects' cache by slot (ds_obj), its entry's SC on:
-SC		equ sc_list - spr_obj	; the shape's address, the colour's, the size ($FF: none
-					; kept), the entry's byte 1 (YS, ACT) and 3 (XS)
 spr_list:				; the SFILE as apply puts it (sfile_put), its entries fixed:
+spr_deco:	ds DECO_MAX * DECO_SIZE	; the decorations (sprites.asm: deco_add),
 spr_obj:	ds SLOTS * SPR_SIZE	; the objects, by slot (ds_obj),
 spr_pl:		ds 5 * SPR_SIZE		; the plane, its bullet, the tank, the missile, the shell,
 		db 0, $40, 0, 0, 0, 0	; S0's end (LEAP),
@@ -1054,6 +1073,7 @@ op_sp:		ds 2			; the next row's shape byte,
 op_cp:		ds 2			; and colour,
 op_p:		ds 1			; the next picture,
 op_bank:	ds 1			; the palette (0 A, 1 B),
+op_km:		ds 1			; the kind (+ 16 mirrored),
 op_reach:	ds 16			; the kinds the type can have,
 op_bankn:	ds 2			; the colours in each palette,
 op_bankc:	ds 32			; and which (place 1-15 in each 16)

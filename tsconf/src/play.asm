@@ -682,6 +682,8 @@ reset:
 
 ; The main loop continues after sub $B0F1.
 finish_reset:
+	call deco_clear			; (TS-Conf: the decorations gone with the picture; black
+					; while it was cleared, apply)
 	ld hl,resume
 	ld a,(hl)
 	ld (hl),0

@@ -195,6 +195,36 @@ obj_pics:
 	jr c,.type
 	ret
 
+; picture A (its palette in bit 7) in obj_pic at the kind op_km, type op_t: page + mirrored,
+; kind x 16 + type (AF, BC, HL kept)
+.table	push af
+	push bc
+	push hl
+	ld b,a
+	ld a,(op_km)
+	ld c,a
+	and 15
+	add a,a
+	add a,a
+	add a,a
+	add a,a
+	ld hl,op_t
+	or (hl)
+	ld l,a
+	ld a,c
+	and 16
+	rrca
+	rrca
+	rrca
+	rrca
+	add a,high obj_pic
+	ld h,a
+	ld (hl),b
+	pop hl
+	pop bc
+	pop af
+	ret
+
 .mark	ld l,a				; kind A can be had
 	ld h,0
 	ld de,op_reach
@@ -202,9 +232,11 @@ obj_pics:
 	ld (hl),1
 	ret
 
-; the picture of kind op_k + A (A: 0, or 16 mirrored), type op_t
+; the picture of kind op_k + A (A: 0, or 16 mirrored), type op_t; into obj_pic (by the kind,
+; the type and the mirroring: the display's sprites)
 .pic	ld hl,op_k
 	add a,(hl)
+	ld (op_km),a
 	ld l,a
 	ld h,0
 	ld de,ROM_SHAPE_OFFSET
@@ -236,7 +268,7 @@ obj_pics:
 	ld e,a
 	call obj_lookup			; (made already)
 	or a
-	ret nz
+	jr nz,.table
 	ld a,(op_t)			; its palette
 	cp 12
 	jr z,.ba
@@ -265,6 +297,7 @@ obj_pics:
 	ld a,(op_p)
 	or b
 	ld (hl),a
+	call .table
 	ld a,l
 	add a,OBJ_ENTRIES
 	ld l,a
@@ -553,6 +586,180 @@ pl_pics:
 	inc c
 	djnz .wr
 	ret
+
+; The picture whose top row's shape byte is at $B900 + E, its colour at $B700 + D: A the
+; picture + its palette in bit 7 (OBJ_PAL_B), 0 none (obj_pics: each picture once)
+obj_lookup:
+	ld h,high obj_head
+	ld l,e
+	ld a,(hl)
+.l	or a
+	ret z
+	dec a
+	ld l,a
+	ld h,high obj_e
+	ld a,(hl)
+	cp d
+	jr z,.f
+	ld a,l
+	add a,2 * OBJ_ENTRIES
+	ld l,a
+	ld a,(hl)
+	jr .l
+.f	ld a,l
+	add a,OBJ_ENTRIES
+	ld l,a
+	ld a,(hl)
+	ret
+
+; The decorations' pictures (sprites.asm: deco_add): for each width drawn (3, 4, 5, 6, 8,
+; 10 bytes; 8 dots a byte) its rows (ROM_DECO_ROWS + width of them, from the bitmap at
+; ROM_DECO_BITMAP's pointer for it, the first the lowest on the screen) from the top, 64 dots a
+; picture at most (10: 64 and 16); a dot of the bank none (the bank under it), of the
+; background colour 1 (black), the edge's 2, the water's 3 (DECO_PAL); deco_pic: by the width
+; its picture, + 16 its second (0 none)
+deco_pics:
+	ld hl,.widths
+.w	ld a,(hl)
+	or a
+	jr z,.done
+	inc hl
+	push hl
+	call .one
+	pop hl
+	jr .w
+.done	ld bc,PAGE1
+	ld a,WORK_PAGE
+	out (c),a
+	ret
+.widths	db 3, 4, 5, 6, 8, 10, 0
+.one	ld (dp_w),a
+	ld e,a
+	ld d,0
+	ld hl,ROM_DECO_ROWS
+	add hl,de
+	ld a,(hl)
+	ld (dp_rows),a
+	ld hl,ROM_DECO_BITMAP
+	add hl,de
+	add hl,de
+	ld a,(hl)
+	inc hl
+	ld h,(hl)
+	ld l,a
+	ld (dp_bitmap),hl
+	xor a				; the first: up to 8 bytes
+	ld (dp_first),a
+	ld a,(dp_w)
+	cp 9
+	jr c,1F
+	ld a,8
+1:	ld (dp_n),a
+	call .piece
+	ld b,0
+	call .store
+	ld a,(dp_w)			; the rest
+	sub 8
+	ret c
+	ret z
+	ld (dp_n),a
+	ld a,8
+	ld (dp_first),a
+	call .piece
+	ld b,16
+.store	ld a,(dp_w)			; deco_pic + width + B: the picture just made
+	add a,b
+	add a,low deco_pic
+	ld l,a
+	ld h,high deco_pic
+	ld a,(op_p)
+	dec a
+	ld (hl),a
+	ret
+; a picture of dp_n bytes from byte dp_first of each row
+.piece	ld a,(dp_n)
+	add a,a
+	add a,a
+	add a,a
+	ld c,a
+	ld b,0
+	ld a,(dp_rows)			; (its lines: a multiple of 8)
+	add a,7
+	and $F8
+	push af
+	call gfx_alloc
+	pop af
+	call pic_set
+	xor a
+	ld (dp_row),a
+.row	ld a,(dp_rows)			; picture row r: the bitmap's row rows - 1 - r
+	ld hl,dp_row
+	sub (hl)
+	dec a
+	ld b,a
+	ld hl,(dp_bitmap)
+	ld a,(dp_first)
+	ld e,a
+	ld d,0
+	add hl,de
+	ld a,(dp_w)
+	ld e,a
+	inc b
+	jr 2F
+1:	add hl,de
+2:	djnz 1B
+	push hl
+	ld a,(dp_row)			; its line: page SGPAGE + line / 64, $4000 + (line & 63)
+	ld e,a				; x 256 + x / 2
+	ld d,0
+	ld hl,(gfx_y)
+	add hl,de
+	ld a,l
+	and 63
+	add a,$40
+	ld d,a
+	add hl,hl
+	add hl,hl
+	ld a,h
+	add a,SGPAGE
+	ld bc,PAGE1
+	out (c),a
+	ld a,(gfx_x + 1)
+	rra
+	ld a,(gfx_x)
+	rra
+	ld e,a
+	pop hl
+	ld a,(dp_n)
+	ld b,a
+.byte	ld c,(hl)			; 4 dots of 2 bits: each a byte (both nibbles)
+	inc hl
+	push hl
+	push bc
+	ld b,4
+.dot	ld a,c
+	rlca
+	rlca
+	ld c,a
+	and 3
+	add a,low .map
+	ld l,a
+	ld h,high .map
+	ld a,(hl)
+	ld (de),a
+	inc e
+	djnz .dot
+	pop bc
+	pop hl
+	djnz .byte
+	ld hl,dp_row
+	inc (hl)
+	ld a,(dp_rows)
+	cp (hl)
+	jr nz,.row
+	ret
+.map	db $11, $00, $22, $33		; background, bank, edge, water
+	assert high .map == high (.map + 3)
 
 ; The panel's sprites' pictures: the needle (missile 1: 2 colour clocks, 10 rows), the logo's
 ; player 3 (quadruple width, data $FC: 48 dots) and player 2 (data $FF, a clock further left
