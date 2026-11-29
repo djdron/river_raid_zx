@@ -559,6 +559,25 @@ int main(int argc, char **argv) {
 	int errors = 0;
 	long long lastApply = -1, longestFrame = 0, applyTick = -1, workMax = 0, workSum = 0;
 	int lateFrames = 0, workMaxFrame = 0, worked = 0;
+	// Each frame's picture: the machine's last whole frame against the C++ port's of the frame
+	// whose apply it shows (NXLAG: how many of the machine's frames after that apply)
+	std::vector<std::vector<uint8_t>> history;   // the C++ port's pictures, by frame
+	std::vector<int> applySwaps;   // per frame: the machine's frames done at its apply
+	long picBad = 0, picCompared = 0;
+	const int picLag = getenv("NXLAG") ? std::atoi(getenv("NXLAG")) : 2;
+	auto shownBad = [&](const std::vector<uint8_t> &want) {
+		for (int y = 0; y < 256; y++)
+			for (int x = 0; x < 320; x++) {
+				uint8_t rgb[3] = {0, 0, 0};
+				const int r = y - kRiverTop;
+				if (r >= 0 && r < kPictureLines) rrzx::nextRgb(rrzx::nextColour(want[size_t(r) * 320 + size_t(x)]), rgb);
+				for (int h = 0; h < 2; h++) {
+					const uint8_t *p = bufimg + ((pal ? kL2Top : 0) + y) * bytesPerLine + (2 * (kL2Left + x) + h) * 4;
+					if (std::memcmp(p, rgb, 3)) return y * 1000 + x + 1;
+				}
+			}
+		return 0;
+	};
 	for (int f = 1; f <= frames; f++) {
 		if (f == switchAt) {
 			// CAPS + 1: the program starts again with the other standard; so does the C++ port,
@@ -605,6 +624,17 @@ int main(int argc, char **argv) {
 			worked++;
 			if (w > workMax) { workMax = w; workMaxFrame = f; }
 		}
+		{   // the machine's last whole frame
+			int shown = -1;
+			for (size_t i = 0; i < applySwaps.size(); i++)
+				if (applySwaps[i] == bufSwaps - picLag) shown = int(i);
+			if (shown >= 0 && size_t(shown) < history.size() && !history[size_t(shown)].empty()) {
+				picCompared++;
+				const int at = shownBad(history[size_t(shown)]);
+				if (at && picBad++ < 3)
+					std::printf("frame %d: the picture of frame %d differs from (%d, %d) on\n", f, shown + 1, (at - 1) % 1000, (at - 1) / 1000);
+			}
+		}
 		int reads = 0;
 		if (input.start && !game.busy()) {
 			games++;
@@ -615,6 +645,8 @@ int main(int argc, char **argv) {
 		game.frame(input, [&] { return reads++ ? random.read(249, 13) : pal ? random.read(191, 24) : random.read(192, 13); });
 		random.nextFrame();
 		takePicture();
+		history.push_back(rows);   // (by frame, from frame 1)
+		if (history.size() > 8) history[history.size() - 9].clear();
 		{
 			const uint8_t count = readZ80(comp, sbCount);
 			if (count > maxSprites) maxSprites = count;
@@ -929,6 +961,7 @@ int main(int argc, char **argv) {
 			if (n > longestFrame) longestFrame = n;
 		}
 		applyTick = comp->tickTotal;
+		applySwaps.push_back(bufSwaps);
 		(void)lastApply;
 	}
 	if (errors) {
@@ -994,6 +1027,7 @@ int main(int argc, char **argv) {
 	};
 	if (wavPath) writeWav(wavPath, wavZ80);
 	if (wavCppPath) writeWav(wavCppPath, wavCpp);
+	std::printf("pictures: %ld frames compared, %ld differ\n", picCompared, picBad);
 	std::printf("timing: %d frames late (the longest took %lld Next frames); a frame's work: %lld on average, "
 		"%lld at most (frame %d), in the core's ticks\n", lateFrames, longestFrame, worked ? workSum / worked : 0, workMax, workMaxFrame);
 
@@ -1047,5 +1081,9 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 	std::printf("picture: the same, pixel for pixel\n");
+	if (picBad) {
+		std::printf("FAIL: %ld frames' pictures differ\n", picBad);
+		return 1;
+	}
 	return 0;
 }
