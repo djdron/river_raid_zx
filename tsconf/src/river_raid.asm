@@ -127,21 +127,7 @@ CRAM_SHADOW	equ $E000		; the FM window's 512 bytes of CRAM, then the SFILE's 512
 SFILE_SHADOW	equ CRAM_SHADOW + $200	; (the writes go on to
 					; the memory under it too: a page of its own)
 SPANS		equ $4000		; (WORK_PAGE) free: load_rom's buffer at the start
-					; (the river lines' runs were here; -DBEAM's display.asm)
 
-; HL = the record of slot A
-span_rec	macro
-	rrca
-	rrca
-	rrca
-	ld l,a
-	and $1F
-	add a,high SPANS
-	ld h,a
-	ld a,l
-	and $E0
-	ld l,a
-	endm
 
 	mmu 2,CODE_PAGE
 	org $8000
@@ -752,11 +738,7 @@ init_tables:
 	ld (hl),e
 	inc l
 	jr nz,.eb
-	ifdef BEAM
-	jp span_init			; (-DBEAM's pf_find)
-	else
 	ret
-	endif
 ; A's bits 3-0 each twice (bit 3 first)
 .g16	and $0F
 	push hl
@@ -772,7 +754,6 @@ init_tables:
 
 ; The standard's settings: PAL only (TS-Conf's frame is 50 Hz)
 tv_setup:
-	call init_line_tables
 	call hit_init			; (display_hits.asm)
 	ld hl,random_columns_pal
 	ld (rnd_cols),hl
@@ -983,9 +964,6 @@ line_buf:	ds 256			; for screen memory only
 	endif
 pix_set0:	ds 4 * 256		; render_line's dots' tables for the first green (pix_sets; at the
 lfn_space	equ pix_set0		; start load_rom's long names)
-	ifdef BEAM
-span_masks:	ds 64			; pf_find: bits i..j of a sprite's byte at 8i + j
-	endif
 sl_p:		ds 8			; draw_line (sl_piece): the line's edge pieces' w, k
 	assert high sl_p == high (sl_p + 7)
 sl_o:		ds 2			; and the first two's offsets
@@ -1098,82 +1076,19 @@ tm_show:	ds 1			; T: the frame's work shown on the border
 tm_keys:	ds 1			; T last frame
 cpu_spd:	ds 1			; CAPS + 3: the CPU, 2 14 MHz, 1 7, 0 3.5 (SYSCONFIG's bits 0-1)
 spd_keys:	ds 1			; CAPS + 3 last frame
-; the beam (display.asm)
-bm_line:	ds 1
-bm_drawn:	ds 1
-bm_p:		ds 4
-bm_m:		ds 1
-lms_k1:		ds 2
-hpos_p:		ds 4			; registers
-hpos_m:		ds 4
-size_p:		ds 4
-size_m:		ds 1
-colour_p3:	ds 1
-regs_end:
-beam_bank:	ds 1
-coll_mpf:	ds 4			; collision registers (cleared together: 16 bytes)
-coll_ppf:	ds 4
-coll_mpl:	ds 4
-coll_ppl:	ds 4
-sp_active:	ds 1
-cl_size_m:	ds 1
-span_top:	ds 1			; the river's top line in the ring of runs (spans.asm)
-rec_bank:	ds 3
-cs_present:	ds 1
-cs_list:	ds 5 * 8
-pu_pf:		ds 1
-f_ls:		ds 1
-ov_bits:	ds 1
-ov_hpos:	ds 1
-ov_wlog:	ds 1
-	align 16
-sp_pf:		ds 1
-dl_counter:	ds 1
-dl_slot:	ds 1
-dl_current:	ds 1
-dl_start:	ds 1
-dl_flags:	ds 1
-dl_row:		ds 1
-dl_shapes:	ds 2
-dl_colours:	ds 2
-dl_sl_y:	ds 1
-dl_sl_x:	ds 1
-dl_sl_kind:	ds 1
-dl_sl_type:	ds 1
-dl_sl_size:	ds 1
-dl_touched:	ds 1
-dl_ended_b664:	ds 1
-dl_sp:		ds 2
-dl_shapes_hi:	ds 1
-dl_colours_hi:	ds 1
+bm_line:	ds 1			; dh_pf: the river line looked at
+span_top:	ds 1			; the river's top line in the ring of the lines' numbers (spans.asm)
 ; the display without the DLI's cycles (display_simple.asm)
 DS_EVENTS	equ 32
 ds_counter:	ds 1
 ds_slot:	ds 1
 ds_current:	ds 1
 ds_start:	ds 1
-ds_ended:	ds 1
 ds_slip:	ds 1
-ds_adv:		ds 1
-ds_to:		ds 1
-ds_cleared:	ds 1
-ds_end_line:	ds 1
-ds_cur_x:	ds 1
-ds_cur_size:	ds 1
-ds_cur_col:	ds 1
-ds_latch:	ds 1
 ds_rows:	ds 1
-ds_bank_last:	ds 1
-ds_cmask:	ds 2
-ds_slow:	ds 1
 dl_seg_p:	ds 2			; draw_line: the next of dl_seg
-ds_ev_next:	ds 1
 DS_BANKS	equ 48
 ds_bank_n:	ds 1
-ds_bank_ev:	ds 2 * DS_BANKS		; bank colour changes: scanline, colour
-ds_ev_n:	ds 1
-ds_ev_rd:	ds 1
-ds_ev:		ds 3 * DS_EVENTS
 ds_y:		ds 1
 ds_flags:	ds 1
 ds_row:		ds 1
@@ -1304,15 +1219,8 @@ init_end:
 ; The work page ($6000): buffers
 	mmu 1,WORK_PAGE
 	org $6000
-scan_p3:	ds 256			; per river line, as the DLI left it: player 3's byte,
-scan_x:		ds 256			; its position,
-scan_size:	ds 256			; its size,
-scan_col:	ds 256			; its colour,
-scan_bank:	ds 256			; and the bank colour
 ring_lo:	ds 256			; screen memory's 160 lines, in the order they follow
 ring_hi:	ds 256
-line_start:	ds 256			; per scanline: ANTIC's cycles at its start
-line_after_draw: ds 256			; and the cycles left after it is drawn
 	ds 256				; (free)
 ds_objs:	ds 8 * DS_OBJS		; display: the objects' rows (display_simple.asm)
 	align 256

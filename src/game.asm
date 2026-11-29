@@ -235,7 +235,6 @@ start_attract:
 	ld (colour_edge),a
 	ld a,$84
 	ld (colour_water),a
-	call draw_logo_and_needle
 	ld hl,ROM_PANEL_TEXT		; A0F0: the panel
 	ld de,PANEL
 	ld bc,60
@@ -282,42 +281,6 @@ start_attract:
 	djnz .scroll
 	jp push_line
 
-; sub $B0F1 leaves the rainbow under the logo and the fuel gauge's needle in player-missile
-; memory (the cycle model's build only: the Next's are sprites, panel_init).
-draw_logo_and_needle:			; (PAL: B133-B15C, 12 and 7 rows lower)
-	ifndef BEAM
-	ret
-	else
-	ld a,(tv_pal)
-	or a
-	ld a,$DB
-	jr z,.l
-	ld a,$E7
-.l	ld l,a
-	ld e,a
-	ld h,high PM_PLANE
-	ld d,high PM_P3
-	ld b,7
-.logo	ld (hl),$FF
-	ld a,$FC
-	ld (de),a
-	inc l
-	inc e
-	djnz .logo
-	ld a,(tv_pal)
-	or a
-	ld a,$CC
-	jr z,.n
-	ld a,$D3
-.n	ld l,a
-	ld h,high PM_MISSILES
-	ld b,10
-.needle	ld (hl),$0C
-	inc l
-	djnz .needle
-	ret
-	endif
-
 ; ------------------------------------------------------------------------------------------
 ; A new river line at the top of the screen (Game::pushLine): the generator, screen memory
 ; (the address of the top line moves up by one line), and the line on Layer 2.
@@ -361,9 +324,8 @@ line_done:				; the checks look at the generator here
 
 ; ------------------------------------------------------------------------------------------
 ; AE99-AF38, at the top of the frame: the shapes of the tank, the helicopter missile, the
-; tank shell and the plane into player-missile memory (only the cycle model's build, -DBEAM,
-; reads it: the sprites' pictures and the collisions' rows come from the ROM's shapes, at
-; the start, pl_pics, and dh_lists).
+; tank shell and the plane (the original puts them into player-missile memory; here the
+; sprites' pictures and the collisions' rows come from the ROM's shapes: pl_pics, dh_lists).
 prepare:
 	xor a				; (the collisions' rows: dh_lists)
 	ld (pm_empty),a
@@ -375,15 +337,6 @@ prepare:
 	ld (TANK_KIND),a
 	ld (TANK_Y),a
 .tank
-	ifdef BEAM
-	ld a,(TANK_KIND)
-	ld hl,ROM_TANK_SHAPE
-	call .shape
-	ld h,high PM_TANK
-	ld l,c
-	ld b,11
-	call .copy
-	endif
 	ld a,(FRAME_COUNT)		; the shell's colour
 	rrca
 	rrca
@@ -394,32 +347,6 @@ prepare:
 	ld h,high ROM_SHELL_COLOUR
 	ld a,(hl)
 	ld (shell_colour),a
-	ifdef BEAM
-	ld a,(MISSILE_Y)		; the helicopter's missile: one row, the two above cleared
-	cp $1C
-	jr c,.shell
-	ld l,a
-	ld h,high PM_MISSILES
-	dec l
-	dec l
-	ld a,(hl)
-	and $FC
-	ld (hl),a
-	inc l
-	ld a,(hl)
-	and $FC
-	ld (hl),a
-	inc l
-	ld a,(hl)
-	and $FC
-	ld b,a
-	ld a,(MISSILE_X)
-	or a
-	jr z,.m
-	ld a,3
-.m	or b
-	ld (hl),a
-	endif
 .shell	ld a,(SHELL_Y)			; the shell: gone below the screen
 	ld c,a
 	cp $BC
@@ -430,21 +357,6 @@ prepare:
 	ld (SHELL_FRAME),a
 	ld (SHELL_Y),a
 .s1
-	ifdef BEAM
-	ld a,(SHELL_FRAME)
-	ld hl,ROM_SHELL_SHAPE
-	call .shape
-	ld h,high PM_SHELL
-	ld l,c
-	ld b,16
-	call .copy
-	ld a,(PLANE_FRAME)
-	ld hl,ROM_PLANE_SHAPE
-	call .shape
-	ld hl,PM_PLANE + $AA
-	ld b,14
-	call .copy
-	endif
 	ld a,(ATTRACT_TIMER)		; AF3A-AF58: lives, bridges and score into the panel
 	or a
 	call z,show_lives

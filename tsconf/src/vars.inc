@@ -133,13 +133,6 @@ SCREEN_ON		equ $C7
 CRASH_PITCH		equ $052C
 GAME_NUMBER		equ $09
 
-; Player-missile memory, one byte per scanline
-PM_MISSILES		equ $0B00
-PM_SHELL		equ $0C00	; player 0
-PM_TANK			equ $0D00	; player 1
-PM_PLANE		equ $0E00	; player 2 (the plane's rows from $AA)
-PM_P3			equ $0F00	; player 3: every object, row by row (the DLI)
-PM_P3_ROWS		equ $0EBC	; player 3 less $44: indexed by the DLI's scanline counter
 
 ; Screen memory: a ring of two 80-line blocks, the address of the top line at $3F04
 SCREEN_TOP		equ $3F04

@@ -5,7 +5,7 @@
 ; Which rows each object shows, where each collision read and HITCLR comes, follow from that
 ; (a schedule, no scanlines gone over): the objects are drawn from their rows (ds_objs,
 ; build_sprites), the collisions come from the sprites' rows (display_hits.asm).
-; What it leaves: the objects' rows (ds_objs), the bank colour by river line (scan_bank), the
+; What it leaves: the objects' rows (ds_objs), the
 ; collisions (HIT, the slots' edge flags).
 
 DS_OBJS		equ 16			; the objects' rows kept for the sprites (ds_objs)
@@ -23,31 +23,6 @@ DS_OBJS		equ 16			; the objects' rows kept for the sprites (ds_objs)
 
 display:
 	call dh_lists			; the other sprites' rows, and their collisions
-	ld hl,hpos_p			; registers cleared, then as B527-B55C set them
-	ld b,regs_end - hpos_p
-	xor a
-.regs	ld (hl),a
-	inc hl
-	djnz .regs
-	inc a
-	ld (size_m),a			; missile 0 double width (A116)
-	ld a,(FUEL)
-	srl a
-	srl a
-	srl a
-	add a,$5C
-	ld (hpos_m + 1),a
-	ld a,(PLANE_X)
-	ld (hpos_p + 2),a
-	add a,4
-	ld (hpos_m + 2),a
-	ld a,(TANK_X)
-	ld (hpos_p + 1),a
-	ld a,(MISSILE_X)
-	ld (hpos_m),a
-	ld a,(SHELL_X)
-	ld (hpos_p),a
-	call bm_hitclr
 	xor a
 	ld (ds_slip),a
 	ld (ds_bank_n),a
@@ -143,11 +118,6 @@ display:
 	ld (ds_rowp),de
 	assert low ROM_SHAPES == 0 && low ROM_COLOURS == 0
 	call ds_obj			; (for the sprites: ds_objs)
-	ifdef BEAM			; a bridge: the road's colours by row, the bank's back after
-	ld a,(ds_flags)			; (the cycle model's scan_bank only: the bank's colour
-	and $80				; goes by line, line_bank)
-	call nz,.road
-	endif
 	ld a,(ds_edge_kind)		; P3PF: the edge, only for the kinds that turn at it
 	or a
 	call nz,ds_edge_test
@@ -203,52 +173,8 @@ display:
 	ifdef TEST
 	call test_ghost
 	endif
-	ifdef BEAM			; (scan_bank: only the beam's display reads it; the Copper's
-	jp ds_bank_fill			; list is made from ds_bank_ev, build_copper)
-	else
 	ret
-	endif
 
-	ifdef BEAM
-.road					; a bridge's rows: the road's colour from the scanline after
-	ld a,(ds_row)			; each row's, then the section's bank colour after the last
-	ld (ds_l1),a			; (unless X wrapped)
-	ld a,(ds_counter)
-	sub 69 - 1
-	ld c,a
-	ld a,(ds_rows)
-	ld b,a
-	ld d,$FF			; (D: the colour set last: a row's the same, no change)
-.rd	push bc
-	ld hl,ds_l1
-	ld a,(hl)
-	dec (hl)
-	add a,low ROM_ROAD_COLOURS
-	ld l,a
-	ld a,high ROM_ROAD_COLOURS
-	adc a,0
-	ld h,a
-	ld e,(hl)
-	ld a,e
-	cp d
-	jr z,1F
-	ld d,a
-	ld a,c
-	call ds_bank
-1:	pop bc
-	inc c
-	djnz .rd
-	ld a,(ds_counter)
-	ld hl,ds_rows
-	add a,(hl)
-	ret c
-	sub 69 - 1
-	ld c,a
-	ld a,(SECTION_BANK_COLOUR)
-	ld e,a
-	ld a,c
-	jp ds_bank
-	endif
 
 ; The object's rows against the edge (P3PF): A = $02 if a row's span (its first dot to its
 ; last) meets the edge pixels on its line (ln_edge: the line's numbers), else 0 (the C++ port's edgeTouches). Its rows from ds_rowp (going down in memory), the first on the scanline of X =
@@ -342,76 +268,3 @@ ds_edge_test:
 .none	xor a
 	ret
 
-	ifdef BEAM
-; The bank colour E from scanline A on (a bridge's road, and back; the cycle model's scan_bank)
-ds_bank:
-	push hl
-	ld l,a
-	ld a,(ds_bank_n)
-	cp DS_BANKS
-	jr nc,.full
-	inc a
-	ld (ds_bank_n),a
-	dec a
-	add a,a
-	push de
-	ld e,a
-	ld d,0
-	ld a,l
-	ld hl,ds_bank_ev
-	add hl,de
-	pop de
-	ld (hl),a
-	inc hl
-	ld (hl),e
-.full	pop hl
-	ret
-
-; The bank colour of every scanline of the river into scan_bank: the VBI's, then as the DLI
-; changed it
-ds_bank_fill:
-	ld hl,ds_bank_ev
-	ld a,(ds_bank_n)
-	ld b,a
-	ld a,(colour_bank)
-	ld c,a
-	ld a,b				; one colour all the way, as last frame: nothing to do
-	or a
-	jr nz,1F
-	ld a,(ds_bank_last)
-	cp c
-	ret z
-1:	ld a,b
-	or a
-	ld a,c
-	jr z,2F
-	ld a,$FF			; (none odd: next frame fills again)
-2:	ld (ds_bank_last),a
-	ld de,scan_bank + RIVER_FIRST
-.seg	ld a,b				; the next change (none: the river's end)
-	or a
-	ld a,RIVER_FIRST + RIVER_LINES
-	jr z,1F
-	ld a,(hl)
-	cp RIVER_FIRST + RIVER_LINES
-	jr c,1F
-	ld a,RIVER_FIRST + RIVER_LINES
-1:	sub e
-	jr c,.set
-	jr z,.set
-	push bc
-	ld b,a
-	ld a,c
-.fill	ld (de),a
-	inc e
-	djnz .fill
-	pop bc
-.set	ld a,b
-	or a
-	ret z
-	inc hl
-	ld c,(hl)
-	inc hl
-	dec b
-	jr .seg
-	endif

@@ -171,27 +171,6 @@ spans_clear:
 	djnz 1B
 	ret
 
-	ifdef BEAM
-; The masks (at the start): bits i..j of a byte, bit 7 the first: ($FF >> i) & ($FF << (7 - j))
-span_init:
-	ld hl,span_masks
-	ld c,$FF
-	ld b,8
-.i	push bc
-	ld a,$80
-	ld b,8
-.j	ld d,a
-	and c
-	ld (hl),a
-	inc l
-	ld a,d
-	sra a
-	djnz .j
-	pop bc
-	srl c
-	djnz .i
-	ret
-	endif
 
 
 

@@ -30,9 +30,6 @@
 	ifdef TEST			; the Atari's screen memory: the check compares it, the
 	define SCREEN_MEMORY		; beam's display list reads it; the game shows Layer 2
 	endif				; (-DNOSCREEN: the check's build without it, to measure)
-	ifdef BEAM
-	define SCREEN_MEMORY
-	endif
 	ifdef NOSCREEN
 	undefine SCREEN_MEMORY
 	endif
@@ -77,24 +74,7 @@ TILE_MAP	equ $4100		; and the map, 40 x 32 entries of 2 bytes
 NEEDLE_OFFSET	equ 4			; sprite palette offsets
 LOGO_OFFSET	equ 5
 SOUND_PAGE	equ 13			; at $4000 while pokey_frame runs: its code (sound_frame.asm)
-	ifdef BEAM			; (the cycle model's display.asm: the river lines' runs, gone)
-SPAN_PAGE	equ 28
-SPANS		equ $4000
-	endif
 
-; HL = the record of slot A (-DBEAM's display.asm)
-span_rec	macro
-	rrca
-	rrca
-	rrca
-	ld l,a
-	and $1F
-	add a,high SPANS
-	ld h,a
-	ld a,l
-	and $E0
-	ld l,a
-	endm
 
 	mmu 4,4
 	org $8000
@@ -325,9 +305,6 @@ init_tables:
 	ld hl,$3000
 .r1	cp 160
 	jr nz,.ring
-	ifdef BEAM
-	call span_init			; (-DBEAM's pf_find)
-	endif
 	xor a
 	ld (sb_count),a
 	ld (ap_shown),a
@@ -369,7 +346,6 @@ tv_setup:
 	jr nz,.hz
 	or %00000100
 .hz	nextreg $05,a
-	call init_line_tables
 	call hit_init			; (display_hits.asm)
 	ld a,(tv_pal)
 	or a
@@ -537,11 +513,6 @@ P12_SIZE	equ $ - p12_code
 ; Buffers (page 12)
 	mmu 3,12
 	org $6000
-scan_p3:	ds 256			; per river line, as the DLI left it: player 3's byte,
-scan_x:		ds 256			; its position,
-scan_size:	ds 256			; its size,
-scan_col:	ds 256			; its colour,
-scan_bank:	ds 256			; and the bank colour
 	ds 256				; (free)
 ring_lo:	ds 256			; screen memory's 160 lines, in the order they follow
 ring_hi:	ds 256
@@ -628,84 +599,19 @@ sl_last:	ds 1			; show_lives: the symbols printed
 fp_exploding:	ds 1
 shell_colour:	ds 1
 ms_right:	ds 1
-; the beam (display.asm)
-bm_line:	ds 1
-bm_drawn:	ds 1
-bm_p:		ds 4			; the players' and missiles' data latched for the line
-bm_m:		ds 1
-lms_k1:		ds 2
-hpos_p:		ds 4			; registers
-hpos_m:		ds 4
-size_p:		ds 4
-size_m:		ds 1
-colour_p3:	ds 1
-regs_end:
-beam_bank:	ds 1
-coll_mpf:	ds 4			; collision registers (cleared together: 16 bytes)
-coll_ppf:	ds 4
-coll_mpl:	ds 4
-coll_ppl:	ds 4
-sp_active:	ds 1
-cl_size_m:	ds 1
-span_top:	ds 1			; the river's top line in the ring of runs (spans.asm)
-rec_bank:	ds 3
-cs_present:	ds 1			; collide: the sprites on the line (bit n)
-cs_list:	ds 5 * 8		; collide: per sprite on the line: bits, position, size,
-					; end, mask made
-pu_pf:		ds 1			; pf_under
-f_ls:		ds 1			; display: ANTIC's cycles at the line's start
-ov_bits:	ds 1			; collide.overlap: the other sprite
-ov_hpos:	ds 1
-ov_wlog:	ds 1
-	align 16
-			; the bank colour's record (rec_set): value, from which line, scan page
-sp_pf:		ds 1
-dl_counter:	ds 1
-dl_slot:	ds 1
-dl_current:	ds 1
-dl_start:	ds 1
-dl_flags:	ds 1
-dl_row:		ds 1
-dl_shapes:	ds 2
-dl_colours:	ds 2
-dl_sl_y:	ds 1
-dl_sl_x:	ds 1
-dl_sl_kind:	ds 1
-dl_sl_type:	ds 1
-dl_sl_size:	ds 1
-dl_touched:	ds 1
-dl_ended_b664:	ds 1
-dl_sp:		ds 2
-dl_shapes_hi:	ds 1
-dl_colours_hi:	ds 1
+bm_line:	ds 1			; dh_pf: the river line looked at
+span_top:	ds 1			; the river's top line in the ring of the lines' numbers (spans.asm)
 ; the display without the DLI's cycles (display_simple.asm)
 DS_EVENTS	equ 32
 ds_counter:	ds 1
 ds_slot:	ds 1
 ds_current:	ds 1
 ds_start:	ds 1
-ds_ended:	ds 1
 ds_slip:	ds 1
-ds_adv:		ds 1
-ds_to:		ds 1
-ds_cleared:	ds 1
-ds_end_line:	ds 1
-ds_cur_x:	ds 1
-ds_cur_size:	ds 1
-ds_cur_col:	ds 1
-ds_latch:	ds 1
 ds_rows:	ds 1
-ds_bank_last:	ds 1
-ds_cmask:	ds 2			; ds_cover_do
-ds_slow:	ds 1			; display: the DLI fell behind this frame
 dl_seg_p:	ds 2			; draw_line: the next of dl_seg
-ds_ev_next:	ds 1
 DS_BANKS	equ 48
 ds_bank_n:	ds 1
-ds_bank_ev:	ds 2 * DS_BANKS		; bank colour changes: scanline, colour
-ds_ev_n:	ds 1
-ds_ev_rd:	ds 1
-ds_ev:		ds 3 * DS_EVENTS		; HPOSP3 / SIZEP3 writes: scanline, which, value
 ds_y:		ds 1
 ds_flags:	ds 1
 ds_row:		ds 1
@@ -714,11 +620,6 @@ ds_l2:		ds 1			; display: past the object's last line (dh_obj; 255 past the end)
 ds_rowp:	ds 2			; display: the object's first row's byte (its rows down from it)
 hit_size:	ds 1			; hit_setup (display_hits.asm): A's size; the window
 hit_win:	ds 2			; cut to the playfield (L, H), when it reaches past it
-ds_le:		ds 1
-ds_bridge:	ds 1
-ds_bullet:	ds 1
-ds_hits:	ds 1
-ds_edge:	ds 1
 ds_obj_n:	ds 1			; the objects drawn (ds_objs)
 ds_obj_p:	ds 2			; ds_obj: the next object's 8 bytes in ds_objs
 ds_obj_t:	ds 1
@@ -726,11 +627,8 @@ ds_objf:	ds DS_OBJS		; the objects' rows for the sprites (ds_obj: those past the
 					; river's end too)
 ob_fptr:	ds 2			; ob_list: the next of them
 ds_edge_kind:	ds 1			; the object is tested against the edge ($FF) or not (0)
-ds_edge_skip:	ds 1			; display's rows: no edge test (none, or P3PF set already)
 ; the sprites (sprites.asm)
 sb_count:	ds 1
-cm_count:	ds 1
-cm_shift:	ds 1
 ob_line:	ds 1			; ob_list: the sprite's first line,
 ob_pat:		ds 1			; its pattern (+ bank in bit 7),
 ob_x:		ds 1
@@ -761,8 +659,6 @@ pl_missile:	ds 1			; the helicopter missile's
 pl_first:	ds 1			; build_sprites: the players' first sprite,
 pl_kept:	ds 1			; how many, last frame,
 pl_attrs:	ds 5 * 5			; and their attributes
-bc_bank:	ds 1
-bc_p3:		ds 1
 copper_bytes:	ds 2
 cp_full:	ds 1			; the list changed: all of it to the Copper (apply)
 cp_built:	ds 1			; build_copper: the list made (tv_setup: not),
@@ -776,11 +672,6 @@ rl_sub:		ds 1			; line_bank: the bank's entry, for .table_k
 road_row:	ds 1			; the bridge's road row on the newest line (bit 7: none yet; $7E, $7F: past)
 ap_shown:	ds 1
 	align 256
-line_start:	ds 256			; per scanline: ANTIC's cycles at its start
-line_after_draw: ds 256			; and the cycles left after it is drawn
-	ifdef BEAM
-span_masks:	ds 64			; pf_find: bits i..j of a sprite's byte at 8i + j
-	endif
 sl_p:		ds 8			; draw_line (sl_piece): the line's edge pieces' w, k
 	assert high sl_p == high (sl_p + 7)
 sl_o:		ds 2			; and the first two's offsets

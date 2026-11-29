@@ -596,53 +596,17 @@ game_over_screen:
 
 ; B204-B220: the bullet and the helicopter's missile go.
 remove_plane_things:
-	xor a
-	call draw_bullet
 	ld a,NO_SLOT
 	ld (SHOOTER_SLOT),a
-	ifdef BEAM
-	ld a,(MISSILE_Y)
-	ld l,a
-	ld h,high PM_MISSILES
-	ld a,(hl)
-	and $FC
-	ld (hl),a
-	endif
 	ld a,1
 	ld (BULLET_Y),a
 	ret
 
-; sub $B221 / $B223: the bullet, A as bits, into the 8 rows of missile 2 from row BULLET_Y
-; (at least $1C); none while BULLET_Y is 1. (The cycle model's build only: dh_lists.)
-draw_bullet:
-	ifndef BEAM
-	ret
-	else
-	ld c,a
-	ld a,(BULLET_Y)
-	cp 1
-	ret z
-	cp $1C
-	jr nc,.r
-	ld a,$1C
-.r	ld l,a
-	ld h,high PM_MISSILES
-	ld b,8
-.d	ld (hl),c
-	inc hl
-	djnz .d
-	ret
-	endif
-
-; A5AA-A5B4: the bullet to row A.
+; A5AA-A5B4: the bullet to row A. (The original also draws it into missile 2's rows; here
+; dh_lists takes them from BULLET_Y.)
 move_bullet:
-	push af
-	xor a
-	call draw_bullet
-	pop af
 	ld (BULLET_Y),a
-	ld a,$20
-	jp draw_bullet
+	ret
 
 ; ------------------------------------------------------------------------------------------
 ; A688-A17E: a new game (START), or the attract mode's river starting.
@@ -700,17 +664,6 @@ reset:
 	inc a				; (the collisions see none: dh_lists)
 	ld (pm_empty),a
 	xor a
-	ifdef BEAM
-	ld h,high PM_MISSILES		; player-missile memory rows 1-$BB cleared
-.pm	ld l,1
-	ld b,$BB
-.row	ld (hl),a
-	inc l
-	djnz .row
-	inc h
-	bit 4,h				; up to page $0F
-	jr z,.pm
-	endif
 	ld (SCREEN_ON),a		; B101: colours off while clearing
 	ifdef SCREEN_MEMORY
 	call clear_screen_memory
@@ -725,7 +678,7 @@ reset:
 	ld (l2_clear),a			; one, while the river's rows are hidden (apply), as the
 	ld a,1				; C++ port's screen goes black at once (this frame still
 	ld (l2_wait),a			; shows the river: the reset came after the display)
-	jp draw_logo_and_needle
+	ret
 
 ; Screen memory ($2000-$2EFF, $3000-$3EFF) cleared
 clear_screen_memory:
