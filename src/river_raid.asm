@@ -281,9 +281,13 @@ init_tables:
 	ld h,high ov_exp2
 	inc l
 	jr nz,.ov
-	xor a
-	ld (sb_count),a
-	ld (ap_shown),a
+	call obj_off			; (no object's sprite yet: sprite_list)
+	ld hl,spr_pl + 3
+	ld de,5
+	ld b,5
+.pl	ld (hl),$40
+	add hl,de
+	djnz .pl
 	ld hl,copper_list		; no Copper list yet: the end only
 	ld (hl),$FF
 	inc hl
@@ -490,8 +494,11 @@ P12_SIZE	equ $ - p12_code
 	mmu 3,12
 	org $6000
 	ds 256				; (free)
-sprite_list:	ds 5 * SPRITES_MAX	; the sprites' attributes for apply
-ds_objs:	ds 8 * DS_OBJS		; display: the objects' rows (display_simple.asm)
+sprite_list:				; the sprites' attributes for apply, always the same ones:
+spr_obj:	ds 2 * SLOTS * 5	; the objects, two each by slot (ds_obj),
+spr_pl:		ds 5 * 5		; the plane, its bullet, the tank, the missile, the shell
+SPRITE_BYTES	equ $ - sprite_list
+	assert high sprite_list == high ($ - 1)
 	align 256
 copper_list:	ds 256			; (the panel's part and copper_start: ~140 bytes)
 pix_set1:	ds 4 * 256		; render_line's dots' tables for the second green (pix_sets)
@@ -583,20 +590,9 @@ ds_l2:		ds 1			; display: past the object's last line (dh_obj; 255 past the end)
 ds_rowp:	ds 2			; display: the object's first row's byte (its rows down from it)
 hit_size:	ds 1			; hit_setup (display_hits.asm): A's size; the window
 hit_win:	ds 2			; cut to the playfield (L, H), when it reaches past it
-ds_obj_n:	ds 1			; the objects drawn (ds_objs)
-ds_obj_p:	ds 2			; ds_obj: the next object's 8 bytes in ds_objs
-ds_obj_t:	ds 1
-ds_objf:	ds DS_OBJS		; the objects' rows for the sprites (ds_obj: those past the
-					; river's end too)
-ob_fptr:	ds 2			; ob_list: the next of them
 ds_edge_kind:	ds 1			; the object is tested against the edge ($FF) or not (0)
 ; the sprites (sprites.asm)
-sb_count:	ds 1
-ob_line:	ds 1			; ob_list: the sprite's first line,
-ob_pat:		ds 1			; its pattern (+ bank in bit 7),
-ob_x:		ds 1
-ob_size:	ds 1
-ob_left:	ds 1			; the object's rows left
+ob_b2:		ds 1			; ds_obj: its sprites' byte 2 (bank, X's bit 8)
 op_t:		ds 1			; obj_pics (at the start): the type,
 op_k:		ds 1			; the kind,
 op_s:		ds 1			; the top row's shape byte (low; $B9xx),
@@ -607,6 +603,7 @@ op_sp:		ds 2			; the next row's shape byte,
 op_cp:		ds 2			; and colour,
 op_p:		ds 1			; the next pattern,
 op_bank:	ds 1			; the bank (0 A, 1 B),
+op_km:		ds 1			; the kind (+ 16 mirrored)
 op_reach:	ds 16			; the kinds the type can have,
 op_bankn:	ds 2			; the colours in each bank,
 op_bankc:	ds 32			; and which (place 1-15 in each 16)
@@ -619,9 +616,6 @@ pl_tank:	ds 8			; the tank's
 pl_shell:	ds 7			; the shell's
 pl_bullet:	ds 1			; the bullet's
 pl_missile:	ds 1			; the helicopter missile's
-pl_first:	ds 1			; build_sprites: the players' first sprite,
-pl_kept:	ds 1			; how many, last frame,
-pl_attrs:	ds 5 * 5			; and their attributes
 copper_bytes:	ds 2
 cp_full:	ds 1			; the list changed: all of it to the Copper (apply)
 cp_built:	ds 1			; build_copper: the list made (tv_setup: not),
@@ -633,7 +627,6 @@ rl_set:		ds 1			; line_bank: the line's set of tables (pix_sets: high byte),
 rl_colour:	ds 1			; and its bank colour
 rl_sub:		ds 1			; line_bank: the bank's entry, for .table_k
 road_row:	ds 1			; the bridge's road row on the newest line (bit 7: none yet; $7E, $7F: past)
-ap_shown:	ds 1
 	align 256
 	align 256
 snd_tables:	ds 256			; the sound (sound.asm): POKEY's 5-bit counter at the ticks,
@@ -686,6 +679,8 @@ edge_hi:	ds 256			; its last dot + 1
 dh_desc:	ds 5 * DH_SIZE		; the sprites
 pm_empty:	ds 1			; a reset cleared player-missile memory, no prepare since
 	align 256
+obj_pic:	ds 2 * 256		; the objects' patterns (+ bank in bit 7; 0 none): page +
+					; mirrored, kind x 16 + type (obj_pics; ds_obj)
 obj_head:	ds 256			; obj_lookup: by the shape byte's address, its first entry + 1
 obj_e:		ds 3 * OBJ_ENTRIES	; the entries: colour byte's address, pattern (+ bank),
 					; the next with the same shape byte + 1

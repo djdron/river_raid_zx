@@ -49,7 +49,6 @@ constexpr uint16_t kScan = 0x6000; // scan_p3, scan_x, scan_size, scan_col, scan
 constexpr int kWindowFirst = 20;   // first colour clock shown
 constexpr int kRiverLines = 160;
 constexpr int kPictureLines = 216;   // Layer 2 rows 40-255 (NTSC: the panel ends at 239)
-constexpr int kSpritesMax = 60;     // SPRITES_MAX (sprites.asm)   // the river, the panel, the scrolling line
 constexpr int kRiverFirstLine = 28;
 constexpr int kRiverTop = 40;      // Layer 2 row of the river's top line
 // Where Layer 2 (320x256) is in the core's picture (360 dots x 303 lines, 2 columns a dot)
@@ -299,10 +298,7 @@ int main(int argc, char **argv) {
 	std::vector<uint8_t> poly;   // POKEY's 17-bit counter for the sound, pages 14-15
 	if (!readFile(std::string(argv[2]) + "/test_poly.bin", poly) || poly.size() != 0x4000) { std::fprintf(stderr, "cannot read test_poly.bin\n"); return 2; }
 	const int frames = std::atoi(argv[3]);
-	const uint16_t sbCount = symbol(argv[2], "sb_count");
 	const uint16_t copperBytes = symbol(argv[2], "copper_bytes"), copperList = symbol(argv[2], "copper_list");
-	static std::set<long long> objKeys;
-	const uint16_t objN = symbol(argv[2], "ds_obj_n"), objList = symbol(argv[2], "ds_objs");
 	long copperBad = 0, bankBad = 0, playfieldBad = 0;
 	const uint16_t scrollAt = symbol(argv[2], "scroll"), bankColsAt = symbol(argv[2], "bank_cols"), bankNAt = symbol(argv[2], "bank_n");
 	const uint16_t tvToggle = symbol(argv[2], "tv_toggle"), rndState = symbol(argv[2], "rnd_state");
@@ -395,7 +391,7 @@ int main(int argc, char **argv) {
 	rr::Input input = attractOnly ? rr::Input() : bot.next(game);
 	uint8_t *inputAt = sram + sramOffset(kCodePages[0]) + 12;
 	putInput(inputAt, input);
-	int gameNumbers = 0, maxSprites = 0;
+	int gameNumbers = 0;
 	long games = 0, crashes = 0, gameOvers = 0, pausedFrames = 0, busyFrames = 0, maxBridge = 0;
 	uint8_t lastState = 0xFF;
 
@@ -648,10 +644,6 @@ int main(int argc, char **argv) {
 		history.push_back(rows);   // (by frame, from frame 1)
 		if (history.size() > 8) history[history.size() - 9].clear();
 		{
-			const uint8_t count = readZ80(comp, sbCount);
-			if (count > maxSprites) maxSprites = count;
-		}
-		{
 			const rr::Plane &pl = game.plane();
 			const rr::Collisions &hit = game.hit();
 			const auto &slot = game.world().objects.slot;
@@ -730,39 +722,6 @@ int main(int argc, char **argv) {
 					}
 				}
 			}
-		}
-		{   // the objects as drawn (ds_objs: first scanline, rows, the first row's and colour's
-			// addresses, X, size; an object partly above the river may start higher, with its
-			// rows above it: compared from the C++ port's first)
-			const int n = readZ80(comp, objN);
-			const uint8_t *objs = &comp->mem->ramData[sramOffset(12) + (objList - 0x6000)];
-			if (getenv("NXOBJKEYS"))   // the 16-row pictures ob_emit asks for (shape, colour, rows)
-				for (int i = 0; i < n; i++) {
-					const uint8_t *e = objs + 8 * i;
-					const int sh = e[2] | e[3] << 8, col = e[4] | e[5] << 8;
-					const int full = readZ80(comp, uint16_t(symbol(argv[2], "ds_objf") + i));   // the sprites' rows
-					for (int k = 0; 16 * k < full; k++)
-						objKeys.insert((long long)(sh - 16 * k) << 32 | (long long)(col - 16 * k) << 8 | std::min(16, full - 16 * k));
-				}
-			if (n != int(game.drawn().size())) {
-				std::snprintf(b, sizeof b, "objects: z80 %d, c++ %zu", n, game.drawn().size());
-				diffs.push_back(b);
-			} else
-				for (int i = 0; i < n; i++) {
-					const uint8_t *e = objs + 8 * i;
-					const rr::Game::DrawnObject &o = game.drawn()[size_t(i)];
-					const int skip = o.first - e[0], rows = o.count;
-					bool same = skip >= 0 && e[1] == skip + rows && e[6] == o.x && e[7] == o.size;
-					const uint16_t sh = uint16_t(e[2] | e[3] << 8), col = uint16_t(e[4] | e[5] << 8);
-					for (int r = 0; same && r < rows; r++)
-						same = readZ80(comp, uint16_t(sh - skip - r)) == o.rows[size_t(r)] && readZ80(comp, uint16_t(col - skip - r)) == o.colours[size_t(r)];
-					if (!same) {
-						std::snprintf(b, sizeof b, "object %d (slot %d): z80 first %d rows %d x %02X size %02X, c++ first %d rows %d x %02X size %02X", i, o.slot,
-							e[0], e[1], e[6], e[7], o.first, rows, o.x, o.size);
-						diffs.push_back(b);
-						break;
-					}
-				}
 		}
 		{
 			const rr::PokeyRegs &p = game.pokey();
@@ -968,11 +927,7 @@ int main(int argc, char **argv) {
 		std::printf("FAIL: frames differ\n");
 		return 1;
 	}
-	if (getenv("NXOBJKEYS")) {
-		FILE *kf = std::fopen(getenv("NXOBJKEYS"), "w");
-		for (long long k : objKeys) std::fprintf(kf, "%04llX %04llX %lld\n", k >> 32, (k >> 8) & 0xFFFFFF, k & 0xFF);
-		std::fclose(kf);
-	}
+
 	if (histApplyPath) {
 		std::printf("apply: %lld ticks on average, %lld at most (frame %d)\n", applyN ? applySum / applyN : 0, applyMax, applyMaxFrame);
 		FILE *hf = std::fopen(histApplyPath, "w");
@@ -1001,7 +956,6 @@ int main(int argc, char **argv) {
 		if (gameNumbers >> n & 1) numbers += (numbers.empty() ? "" : ",") + std::to_string(n + 1);
 	std::printf("played: %ld games started (games %s), %ld crashes, %ld games over, up to bridge %ld; %ld frames paused, %ld of resets\n",
 		games, numbers.empty() ? "-" : numbers.c_str(), crashes, gameOvers, maxBridge, pausedFrames, busyFrames);
-	std::printf("sprites: up to %d of the %d a frame can have\n", maxSprites, kSpritesMax);
 	std::printf("Copper: %ld frames with its memory not the list; the bank's colour by line differed in %ld frames, the playfield in %ld\n", copperBad, bankBad, playfieldBad);
 	std::printf("sound: %.1f samples a frame on average; making them (pokey_frame) %lld ticks on average, %lld at most (frame %d)\n",
 		sndFrames ? double(sndSamples) / double(sndFrames) : 0.0, worked ? sndSum / worked : 0, sndMax, sndMaxFrame);

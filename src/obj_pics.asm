@@ -1,8 +1,9 @@
 ; The objects' patterns, made once at the start (page 7, called by panel_init): every
 ; picture an object can have, whole, as 4-bit patterns from OBP_FIRST on, its colours in
 ; one of two sprite palette banks (OBJ_BANK_A: types 12 and 15, OBJ_BANK_B: the others;
-; 15 and 14 colours, see NOTES.md). obj_lookup finds a picture by the addresses of its top
-; row's shape byte and colour ($B9xx, $B7xx: what ds_objs keeps).
+; 15 and 14 colours, see NOTES.md); obj_pic by the kind, the type and the mirroring (the
+; display's sprites: ds_obj). obj_lookup (here only) keeps each picture once, by the
+; addresses of its top row's shape byte and colour ($B9xx, $B7xx).
 ;
 ; The pictures: for each type 7-15 (the objects placed: river_gen's .kind) the kinds it can
 ; have: its own, those ROM_NEXT_KIND animates it into (kinds below $0C), and an explosion's
@@ -83,9 +84,11 @@ obj_pics:
 	ld (hl),1
 	ret
 
-; the picture of kind op_k + A (A: 0, or 16 mirrored), type op_t
+; the picture of kind op_k + A (A: 0, or 16 mirrored), type op_t; into obj_pic (by the kind,
+; the type and the mirroring: the display's sprites)
 .pic	ld hl,op_k
 	add a,(hl)
+	ld (op_km),a
 	ld l,a
 	ld h,0
 	ld de,ROM_SHAPE_OFFSET
@@ -117,7 +120,7 @@ obj_pics:
 	ld e,a
 	call obj_lookup			; (made already)
 	or a
-	ret nz
+	jp nz,.table
 	ld a,(op_t)			; its bank
 	cp 12
 	jr z,.ba
@@ -146,6 +149,7 @@ obj_pics:
 	ld a,(op_p)
 	or b
 	ld (hl),a
+	call .table
 	ld a,l
 	add a,OBJ_ENTRIES
 	ld l,a
@@ -221,6 +225,36 @@ obj_pics:
 	ld a,(op_left)
 	or a
 	jr nz,.chunk
+	ret
+
+; pattern A (its bank in bit 7) in obj_pic at the kind op_km, type op_t: page + mirrored,
+; kind x 16 + type (AF, BC, HL kept)
+.table	push af
+	push bc
+	push hl
+	ld b,a
+	ld a,(op_km)
+	ld c,a
+	and 15
+	add a,a
+	add a,a
+	add a,a
+	add a,a
+	ld hl,op_t
+	or (hl)
+	ld l,a
+	ld a,c
+	and 16
+	rrca
+	rrca
+	rrca
+	rrca
+	add a,high obj_pic
+	ld h,a
+	ld (hl),b
+	pop hl
+	pop bc
+	pop af
 	ret
 
 ; colour E in bank op_bank: its place (1-15), the palette entry set when new
@@ -429,3 +463,29 @@ pl_pics:
 	ld hl,op_p
 	inc (hl)
 	ret
+
+; The picture whose top row's shape byte is at $B900 + E, its colour at $B700 + D: A the
+; pattern (4-bit) + its bank in bit 7, 0 none (obj_pics: each picture once)
+obj_lookup:
+	ld h,high obj_head
+	ld l,e
+	ld a,(hl)
+.l	or a
+	ret z
+	dec a
+	ld l,a
+	ld h,high obj_e
+	ld a,(hl)
+	cp d
+	jr z,.f
+	ld a,l
+	add a,2 * OBJ_ENTRIES
+	ld l,a
+	ld a,(hl)
+	jr .l
+.f	ld a,l
+	add a,OBJ_ENTRIES
+	ld l,a
+	ld a,(hl)
+	ret
+

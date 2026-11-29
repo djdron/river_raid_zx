@@ -10,7 +10,7 @@ copper_panel_ntsc:
 	db $41, 0
 	endr
 	db $1C, 2			; the sprites' window below the river: from the line after
-	db $19, 0, $19, 159		; the lowest an object's rows reach (OBJ_LAST: ob_list shows
+	db $19, 0, $19, 159		; the lowest an object's rows reach (OBJ_LAST: ds_obj shows
 	db $19, OBJ_LAST + 1, $19, 255	; no 16-row piece below the river), the needle and the logo
 	db $80 | COPPER_WAIT_H * 2, 201 - 32 - 1
 cpn_grey:
@@ -62,7 +62,7 @@ copper_panel_pal:
 	db $41, 0
 	endr
 	db $1C, 2			; the sprites' window below the river: from the line after
-	db $19, 0, $19, 159		; the lowest an object's rows reach (OBJ_LAST: ob_list shows
+	db $19, 0, $19, 159		; the lowest an object's rows reach (OBJ_LAST: ds_obj shows
 	db $19, OBJ_LAST + 1, $19, 255	; no 16-row piece below the river), the needle and the logo
 	db $80 | COPPER_WAIT_H * 2, 201 - 32 - 1
 	db $40, 0

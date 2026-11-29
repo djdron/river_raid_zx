@@ -1,7 +1,7 @@
 ; The collisions the DLI reads, without the scanlines' registers (river_raid/port/src/display.cpp,
 ; Game::displaySimple; docs/DLI_REMOVAL.md in the C++ port). Each sprite's rows are where the
 ; game put them (dh_desc): the scanlines where its collisions happen are worked out once a
-; frame (dh_lists); an object's at its reads, against its rows in ds_objs (dh_obj). A read
+; frame (dh_lists); an object's at its reads, against its rows (dh_obj). A read
 ; counts a collision if its scanline is between the last HITCLR's (ds_cleared) and its own.
 
 ; (ln_*) To `ins` if clocks C to B are inside one of line L's two gaps (g1: its start,

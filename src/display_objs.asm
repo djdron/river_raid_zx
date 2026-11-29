@@ -1,86 +1,146 @@
 ; (page 4: display_simple.asm's page is full)
 
-; The object's rows for the sprites (build_sprites): the scanline of its first row, how many,
-; the address of the first row's byte (DE) and colour (IY), its position and size. 8 bytes
-; in ds_objs. DE, BC (the colour's address), IY (the slot's fields) kept.
+; The object's sprites: its slot's own two in sprite_list (spr_obj + 10 x slot: a pattern per
+; 16 rows, the second only for a picture past 16 rows), written whole every frame: its
+; picture from obj_pic (by kind, type and mirroring), the line of its first row, its position
+; and size. An object whose first line is at or above line 28 (the river's top) is moved up
+; by k = start - y rows, so that its sprites are its whole shape and the clip window cuts it.
+; A sprite whose first row is below the river not shown (visible off, 5 bytes kept). DE, BC,
+; IY kept.
 ds_obj:
-	ld a,(ds_obj_n)
-	cp DS_OBJS
-	ret nc				; (too many: not drawn)
-	inc a
-	ld (ds_obj_n),a
+	push bc
 	push de
-	ld hl,(ds_obj_p)		; (its 8 bytes in ds_objs: display sets it at the first)
-	push bc				; (BC: the colour's address)
 	ld a,(ds_counter)
 	sub $44
-	cp RIVER_FIRST + 1		; its first row on the river's first line or above: the rows
-	jr nc,2F			; the DLI did not get to (start - y) on the lines above, as
-	push hl				; the sprite's rows too, from the object's top row (the clip
-	ld hl,ds_start			; window hides them): the same pattern while it comes in
+	cp RIVER_FIRST + 1
+	jr nc,.in
+	ld b,a				; at the top: k rows more
 	ld a,(ds_y)
-	sub (hl)
-	neg				; (k = start - y)
+	ld d,a
+	ld a,(ds_start)
+	sub d
+	ld d,a
+	ld a,b
+	sub d
+.in	ld b,a				; B: the line
+	ld a,(ds_current)		; HL: its sprites
+	add a,a
 	ld l,a
-	ld h,0
-	add hl,de
-	ex de,hl
-	ld l,a
-	ld h,0
-	add hl,bc
-	ld b,h
-	ld c,l
-	ld l,a
-	ld a,(ds_rows)
+	add a,a
+	add a,a
 	add a,l
-	ld (ds_obj_t),a
-	ld a,(ds_counter)
-	sub $44
-	sub l
-	pop hl
-	ld (hl),a
-	inc hl
-	ld a,(ds_obj_t)
-	jr 3F
-2:	ld (hl),a
-	inc hl
-	ld a,(ds_rows)
-3:	ld (hl),a
-	push hl				; the rows for the sprites (ds_objf): all of them, also
-	push af				; those past the river's end, which the DLI did not get to
-	ld a,(ds_obj_n)			; (the sprites' window hides them: copper_panel), so an
-	add a,low (ds_objf - 1)		; object's pattern stays the same while it goes out
+	add a,low spr_obj
 	ld l,a
-	adc a,high (ds_objf - 1)
-	sub l
-	ld h,a
-	ld a,(ds_row)
-	inc a
+	ld h,high spr_obj
+	ld a,(iy + 0)			; its picture (obj_pic: obj_pics made them all): page +
+	add a,a				; mirrored, kind x 16 + type
+	add a,a
+	add a,a
+	add a,a
+	or (iy + 11)
+	ld e,a
+	ld a,(ds_flags)
+	and $08
+	rrca
+	rrca
+	rrca
+	add a,high obj_pic
+	ld d,a
+	ld a,(de)
+	or a
+	jr nz,.found
+	ifdef TEST
 	push hl
-	ld hl,ds_rows
-	sub (hl)
+	ld hl,ob_miss			; (a kind none was made of: not drawn)
+	inc (hl)
 	pop hl
-	ld (hl),a
-	pop af
-	add a,(hl)
-	ld (hl),a
-	pop hl
-	inc hl
-	ld (hl),e
-	inc hl
-	ld (hl),d
-	inc hl
-	ld (hl),c
-	inc hl
-	ld (hl),b
-	inc hl
-	pop bc
-	ld a,(iy + 22)			; (IY: the slot's fields, display)
-	ld (hl),a
-	inc hl
-	ld a,(iy + 33)
-	ld (hl),a
-	inc hl
-	ld (ds_obj_p),hl
+	endif
+	call .hide
+	call .hide
 	pop de
+	pop bc
+	ret
+.found	ld c,a				; C: the pattern, its bank in bit 7
+	ld a,(iy + 33)			; D: the scale (double 2x, quadruple 4x), 4 bits
+	and 3
+	ld d,$80
+	cp 1
+	jr nz,1F
+	ld d,$80 | %00001000
+1:	cp 3
+	jr nz,2F
+	ld d,$80 | %00010000
+2:	ld a,(iy + 22)			; E: X = 2 x (position - 32 - 20), its bit 8 the carry
+	sub 32 + WINDOW_FIRST
+	add a,a
+	ld e,a
+	sbc a,a
+	and 1
+	bit 7,c				; and the bank: its byte 2
+	jr z,3F
+	or OBJ_BANK_B << 4
+	jr 4F
+3:	or OBJ_BANK_A << 4
+4:	ld (ob_b2),a
+	call .sprite			; its first 16 rows
+	ld a,(iy + 11)			; its next 16 (a picture past 16 rows)
+	push hl
+	ld hl,ROM_OBJECT_HEIGHT
+	add a,l
+	ld l,a
+	jr nc,5F
+	inc h
+5:	ld a,(hl)
+	pop hl
+	cp 16
+	jr c,6F
+	ld a,b
+	add a,16
+	ld b,a
+	inc c
+	call .sprite
+	pop de
+	pop bc
+	ret
+6:	call .hide
+	pop de
+	pop bc
+	ret
+; the sprite at HL (HL past it): pattern C (bank: bit 7), its first row on line B, X E, byte
+; 2 ob_b2, byte 4 D but for N6; none whose first row is below the river (no part of it shows
+; on the Atari; lines past 220: an object coming in at the top, above 0)
+.sprite	ld a,b
+	sub RIVER_FIRST + RIVER_LINES
+	cp 32
+	jr c,.hide
+	ld (hl),e			; X
+	inc l
+	ld a,b				; Y = RIVER_TOP + the line's place in the river
+	add a,RIVER_TOP - RIVER_FIRST
+	ld (hl),a
+	inc l
+	ld a,(ob_b2)			; the bank, X's bit 8
+	ld (hl),a
+	inc l
+	ld a,c				; visible, 5 bytes, pattern / 2
+	and $7F
+	srl a
+	or $C0
+	ld (hl),a
+	inc l
+	ld a,c				; 4 bits, the half (N6), the scale
+	rrca
+	rrca
+	and $40
+	or d
+	ld (hl),a
+	inc l
+	ret
+; a sprite not shown at HL (HL past it)
+.hide	inc l
+	inc l
+	inc l
+	ld (hl),$40			; (not visible, its 5th byte kept)
+	inc l
+	inc l
 	ret

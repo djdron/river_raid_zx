@@ -3,12 +3,10 @@
 ; followed by scanlines: X (ds_counter) goes up by one at every STA WSYNC, so the scanline
 ; drawn while X = c is c - 69 (one more for each scanline the DLI fell behind: ds_slip).
 ; Which rows each object shows, where each collision read and HITCLR comes, follow from that
-; (a schedule, no scanlines gone over): the objects are drawn from their rows (ds_objs,
-; build_sprites), the collisions come from the sprites' rows (display_hits.asm).
-; What it leaves: the objects' rows (ds_objs), the
-; collisions (HIT, the slots' edge flags).
+; (a schedule, no scanlines gone over): each object's sprites from its rows (ds_obj: its
+; slot's own), the collisions from the sprites' rows (display_hits.asm).
+; What it leaves: the objects' sprites, the collisions (HIT, the slots' edge flags).
 
-DS_OBJS		equ 16			; the objects' rows kept for the sprites (ds_objs)
 
 ; (display) To `skip` if the object's lines (E to D) and sprite s's (dh_desc) cannot meet
 	macro TS_MEET s, skip
@@ -25,9 +23,7 @@ display:
 	call dh_lists			; the other sprites' rows, and their collisions
 	xor a
 	ld (ds_slip),a
-	ld (ds_obj_n),a
-	ld hl,ds_objs
-	ld (ds_obj_p),hl
+	call obj_off			; (the objects' sprites: ds_obj)
 	call dh_sprites			; HIT: the other sprites' collisions (bank, each other)
 	ld a,(FIRST_SLOT)
 	ld (ds_slot),a
@@ -116,7 +112,7 @@ display:
 	ld b,a
 	ld (ds_rowp),de
 	assert low ROM_SHAPES == 0 && low ROM_COLOURS == 0
-	call ds_obj			; (for the sprites: ds_objs)
+	call ds_obj			; (its sprites)
 	ld a,(ds_edge_kind)		; P3PF: the edge, only for the kinds that turn at it
 	or a
 	call nz,ds_edge_test

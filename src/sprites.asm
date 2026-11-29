@@ -5,7 +5,7 @@
 ; - The objects (player 3): each is a sprite (two when it has more than 16 rows) with its
 ;   rows in their colours, an 8-bit pattern made once and kept while it is used: pixel
 ;   128 + colour / 2, the sprites' palette 128-255 the Atari's colours (init_video). The
-;   display leaves the objects' rows (ds_objs); when the DLI fell behind, the rows on the
+;   display puts them in their slot's own sprites (ds_obj); when the DLI fell behind, the rows on the
 ;   scanlines are not all the objects' any more, and the sprites come from the scanlines.
 ; - The others (one colour each) are cut into runs of up to 16 lines at one position, one
 ;   sprite each, with a 4-bit pattern made from the lines' bytes.
@@ -18,7 +18,6 @@
 ; 4-bit 24 on the objects' (made at the start: obj_pics); 62-63 the needle and the logo
 ; (4-bit 124-127).
 
-SPRITES_MAX	equ 60
 OBP_FIRST	equ 24			; the objects' patterns (4-bit, obj_pics); the players' below
 OBJ_BANK_A	equ 14			; the objects' sprite palette banks (obj_pics)
 OBJ_BANK_B	equ 15
@@ -30,15 +29,16 @@ TANK_OFFSET	equ 2
 PLANE_OFFSET	equ 3
 
 build_sprites:
-	xor a
-	ld (sb_count),a
-	; in the order drawRiver draws them, the last on top
-	call ob_list			; player 3: the objects, from their rows
-	ld a,(sb_count)			; (where the players' attributes start)
-	ld (pl_first),a
 	ld a,(busy)			; a reset's frames: player-missile memory as the last
 	or a				; prepare left it (none runs meanwhile): the same sprites
-	jp nz,pl_again
+	jp nz,build_copper
+	ld hl,spr_pl + 3		; the players: none shown, then those that are
+	ld de,5
+	ld b,5
+1:	ld (hl),$40			; (not visible, the 5th byte kept)
+	add hl,de
+	djnz 1B
+	; in the order drawRiver draws them, the last on top (the objects' first: ds_obj)
 	ld a,(PLANE_FRAME)		; the plane: its frame (pl_pics, 0-9) at $AA
 	ld hl,pl_plane
 	call pl_pattern
@@ -48,6 +48,7 @@ build_sprites:
 	ld e,a
 	ld c,PLANE_OFFSET
 	ld a,b
+	ld hl,spr_pl
 	call pl_sprite
 	ld a,(BULLET_Y)			; its bullet: 8 rows from bulletY (none at 1; not above $1C)
 	dec a
@@ -62,6 +63,7 @@ build_sprites:
 	ld e,a
 	ld c,PLANE_OFFSET
 	ld a,(pl_bullet)
+	ld hl,spr_pl + 5
 	call pl_sprite
 1:	ld a,(TANK_KIND)		; the tank: its kind's frame (0-7; bit 7 destroyed) at tankY
 	and $7F
@@ -76,6 +78,7 @@ build_sprites:
 	ld e,a
 	ld c,TANK_OFFSET
 	ld a,b
+	ld hl,spr_pl + 10
 	call pl_sprite
 1:	ld a,(MISSILE_Y)		; the helicopter's missile: its row (from $1C), while it has
 	cp $1C				; a position
@@ -87,6 +90,7 @@ build_sprites:
 	ld e,a
 	ld c,SHELL_OFFSET
 	ld a,(pl_missile)
+	ld hl,spr_pl + 15
 	call pl_sprite
 1:	ld a,(SHELL_FRAME)		; the shell: its frame (0-6) at shellY
 	cp 7
@@ -100,67 +104,19 @@ build_sprites:
 	ld e,a
 	ld c,SHELL_OFFSET
 	ld a,b
+	ld hl,spr_pl + 20
 	call pl_sprite
-1:	call pl_keep
-	jp build_copper
+1:	jp build_copper
 
-; The players' attributes this frame kept (pl_keep), or put again (pl_again: a reset)
-pl_keep:
-	ld a,(sb_count)
-	ld hl,pl_first
-	sub (hl)
-	ld (pl_kept),a
-	ret z
-	ld b,a				; 5 bytes each
-	add a,a
-	add a,a
-	add a,b
-	ld c,a
-	ld b,0
-	push bc
-	ld a,(pl_first)
-	call .addr
-	pop bc
-	ld de,pl_attrs
-	ldir
-	ret
-.addr	ld l,a				; HL = sprite_list + 5 A
-	ld h,0
-	ld e,l
-	ld d,h
-	add hl,hl
-	add hl,hl
+; The objects' sprites at the display's start: none shown (ds_obj puts in those drawn)
+obj_off:
+	ld hl,spr_obj + 3
+	ld de,5
+	ld b,2 * SLOTS
+1:	ld (hl),$40			; (not visible, the 5th byte kept)
 	add hl,de
-	ld de,sprite_list
-	add hl,de
+	djnz 1B
 	ret
-pl_again:
-	ld a,(pl_kept)
-	or a
-	jp z,build_copper
-	ld b,a
-	ld a,(sb_count)
-	add a,b
-	cp SPRITES_MAX + 1
-	jp nc,build_copper
-	ld c,a
-	ld a,(sb_count)
-	ld e,c
-	push de
-	call pl_keep.addr
-	ex de,hl
-	ld a,b
-	add a,a
-	add a,a
-	add a,b
-	ld c,a
-	ld b,0
-	ld hl,pl_attrs
-	ldir
-	pop de
-	ld a,e
-	ld (sb_count),a
-	jp build_copper
 
 ; A = the pattern of frame A in the table at HL
 pl_pattern:
@@ -172,10 +128,10 @@ pl_pattern:
 	ld a,(hl)
 	ret
 
-; A player's or a missile's sprite: pattern A (made at the start: pl_pics; $FF none), its
-; first row on line D (not below the river), position E, palette offset C, normal width.
-; Its attributes: X = 2 * (position - 32 - 20) (9 bits, round the screen), Y = RIVER_TOP +
-; the line's place in the river
+; A player's or a missile's sprite at HL: pattern A (made at the start: pl_pics; $FF none),
+; its first row on line D (not below the river), position E, palette offset C, normal width.
+; Its attributes: X = 2 * (position - 32 - 20) (9 bits, round the screen: the doubling's
+; carry), Y = RIVER_TOP + the line's place in the river
 pl_sprite:
 	cp $FF
 	ret z
@@ -183,218 +139,37 @@ pl_sprite:
 	ld a,d
 	cp RIVER_FIRST + RIVER_LINES
 	ret nc
-	ld a,(sb_count)
-	cp SPRITES_MAX
-	ret nc
-	push bc
-	ld l,a
-	ld h,0
-	ld c,l
-	ld b,h
-	add hl,hl
-	add hl,hl
-	add hl,bc			; 5 bytes a sprite
-	ld bc,sprite_list
-	add hl,bc
-	pop bc
-	ld a,e
+	ld a,e				; X
 	sub 32 + WINDOW_FIRST
-	ld e,a
-	sbc a,a				; (borrow: negative)
-	sla e
-	rla
-	ld (hl),e			; X
-	inc hl
+	add a,a
+	ld (hl),a
+	inc l
+	sbc a,a
 	and 1
 	ld e,a
-	ld a,d
+	ld a,d				; Y
 	sub RIVER_FIRST - RIVER_TOP
-	ld (hl),a			; Y
-	inc hl
-	ld a,c
+	ld (hl),a
+	inc l
+	ld a,c				; palette offset, X bit 8
 	add a,a
 	add a,a
 	add a,a
 	add a,a
 	or e
-	ld (hl),a			; palette offset, X bit 8
-	inc hl
-	ld a,b
+	ld (hl),a
+	inc l
+	ld a,b				; visible, 5 bytes, pattern
 	srl a
 	or $C0
-	ld (hl),a			; visible, 5 bytes, pattern
-	inc hl
+	ld (hl),a
+	inc l
 	ld a,b
 	and 1
 	rrca
 	rrca				; N6 at bit 6
 	or $80				; 4-bit pattern
 	ld (hl),a
-	ld hl,sb_count
-	inc (hl)
-	ret
-
-; The objects' sprites, from what the display left (ds_objs; the rows from ds_objf): each
-; object's picture made at the start (obj_pics), found by its top row's shape and colour
-; addresses (obj_lookup); a sprite per 16 rows, none for a piece below the river (its rows
-; past the river's end the sprites' window hides: copper_panel).
-ob_list:
-	ld a,(ds_obj_n)
-	or a
-	ret z
-	ld b,a
-	ld hl,ds_objf
-	ld (ob_fptr),hl
-	ld hl,ds_objs
-.obj	push bc
-	ld a,(hl)
-	ld (ob_line),a
-	inc hl
-	inc hl				; (the DLI's rows: the collisions')
-	ld e,(hl)			; E: the shape's address (low; $B9xx)
-	inc hl
-	inc hl
-	ld d,(hl)			; D: the colour's ($B7xx)
-	inc hl
-	inc hl
-	ld a,(hl)
-	ld (ob_x),a
-	inc hl
-	ld a,(hl)
-	ld (ob_size),a
-	inc hl
-	push hl
-	ld hl,(ob_fptr)
-	ld a,(hl)
-	inc hl
-	ld (ob_fptr),hl
-	ld (ob_left),a
-	call obj_lookup
-	or a
-	jr z,.miss
-	ld (ob_pat),a
-.chunk	ld a,(ob_left)
-	or a
-	jr z,.next
-	ld a,(ob_line)			; none whose first row is below the river (no part of it
-	sub RIVER_FIRST + RIVER_LINES	; shows on the Atari; lines past 220: an object coming in
-	cp 32				; at the top, above 0)
-	jr c,.next
-	call ob_attr
-	ld hl,ob_pat
-	inc (hl)
-	ld a,(ob_left)
-	sub 16
-	jr nc,1F
-	xor a
-1:	ld (ob_left),a
-	ld a,(ob_line)
-	add a,16
-	ld (ob_line),a
-	jr .chunk
-.miss
-	ifdef TEST
-	ld hl,ob_miss			; (not the top row: a DLI slip cut it; not drawn)
-	inc (hl)
-	endif
-.next	pop hl
-	pop bc
-	djnz .obj
-	ret
-
-; The picture whose top row's shape byte is at $B900 + E, its colour at $B700 + D: A the
-; pattern (4-bit) + its bank in bit 7, 0 none
-obj_lookup:
-	ld h,high obj_head
-	ld l,e
-	ld a,(hl)
-.l	or a
-	ret z
-	dec a
-	ld l,a
-	ld h,high obj_e
-	ld a,(hl)
-	cp d
-	jr z,.f
-	ld a,l
-	add a,2 * OBJ_ENTRIES
-	ld l,a
-	ld a,(hl)
-	jr .l
-.f	ld a,l
-	add a,OBJ_ENTRIES
-	ld l,a
-	ld a,(hl)
-	ret
-
-; The attributes of a sprite of pattern ob_pat at scanline ob_line, position ob_x, size
-; ob_size: X = 2 x (position - 32 - 20) (9 bits), Y = RIVER_TOP + the line's place in the
-; river, the bank, 4 bits, the scale (double 2x, quadruple 4x)
-ob_attr:
-	ld a,(sb_count)
-	cp SPRITES_MAX
-	ret nc
-	ld l,a
-	ld h,0
-	ld e,l
-	ld d,h
-	add hl,hl
-	add hl,hl
-	add hl,de
-	ld de,sprite_list
-	add hl,de
-	ld a,(ob_x)
-	sub 32 + WINDOW_FIRST
-	ld e,a
-	sbc a,a
-	ld d,a
-	ex de,hl
-	add hl,hl
-	ex de,hl
-	ld (hl),e			; X
-	inc hl
-	ld a,(ob_line)
-	add a,RIVER_TOP - RIVER_FIRST
-	ld (hl),a			; Y
-	inc hl
-	ld a,(ob_pat)
-	rla
-	ld a,OBJ_BANK_B << 4
-	jr c,2F
-	ld a,OBJ_BANK_A << 4
-2:	ld c,a
-	ld a,d
-	and 1
-	or c
-	ld (hl),a			; the bank, X bit 8
-	inc hl
-	ld a,(ob_pat)
-	and $7F
-	ld c,a
-	srl a
-	or $C0
-	ld (hl),a			; visible, 5 bytes, pattern / 2
-	inc hl
-	ld a,c
-	rrca
-	rrca
-	and $40
-	or $80
-	ld c,a				; 4 bits, the half
-	ld a,(ob_size)
-	and 3
-	cp 1
-	ld b,%00001000
-	jr z,3F
-	cp 3
-	ld b,%00010000
-	jr z,3F
-	ld b,0
-3:	ld a,b
-	or c
-	ld (hl),a
-	ld hl,sb_count
-	inc (hl)
 	ret
 
 ; The tilemap's rows (NTSC): the panel's at 202, 211 and 219 (map rows 20, 22, 23; buffer rows
@@ -446,35 +221,13 @@ apply:
 	ld a,(l2_clip_y2)
 	nextreg $18,a
 2:
-	ld bc,$303B			; the sprites' attributes from sprite 0
-	xor a
+	ld bc,$303B			; the sprites' attributes from sprite 0: always the same
+	xor a				; ones (sprite_list)
 	out (c),a
 	ld hl,sprite_list
-	ld a,(sb_count)
-	ld e,a
-	or a
-	jr z,.hide
 	ld c,$57
-.attr	ld b,5
-	otir				; (B counts down; OTIR leaves C)
-	dec e
-	jr nz,.attr
-.hide	ld a,(sb_count)			; the sprites of the frame before that are not used now
-	ld e,a
-	ld a,(ap_shown)
-	sub e
-	jr c,.hidden
-	jr z,.hidden
-	ld b,a
-	ld c,$57
-	xor a
-.h	out (c),a
-	out (c),a
-	out (c),a
-	out (c),a
-	djnz .h
-.hidden	ld a,(sb_count)
-	ld (ap_shown),a
+	ld b,SPRITE_BYTES
+	otir
 	nextreg $43,$A0			; the colours of the shell, the tank and the plane
 	nextreg $40,SHELL_OFFSET * 16 + 1
 	ld a,(shell_colour)
