@@ -27,13 +27,6 @@
 
 	define DH_PF_APART		; dh_pf in page 12 (dh_pf.asm), not in display_hits.asm
 
-	ifdef TEST			; the Atari's screen memory: the check compares it, the
-	define SCREEN_MEMORY		; beam's display list reads it; the game shows Layer 2
-	endif				; (-DNOSCREEN: the check's build without it, to measure)
-	ifdef NOSCREEN
-	undefine SCREEN_MEMORY
-	endif
-
 ; T: the border's colour (the fallback colour) for the part of the frame that follows, while
 ; tm_show is on (A and the flags spent). The parts and their colours (Next RRRGGGBB):
 TM_APPLY	equ $F0			; orange: apply (the frame goes live)
@@ -288,23 +281,6 @@ init_tables:
 	ld h,high ov_exp2
 	inc l
 	jr nz,.ov
-	ld hl,$2000			; ring_lo/hi: screen memory's lines, 80 in each block
-	ld de,ring_lo
-.ring	ld a,l
-	ld (de),a
-	inc d
-	ld a,h
-	ld (de),a
-	dec d
-	inc e
-	ld bc,48
-	add hl,bc
-	ld a,e
-	cp 80
-	jr nz,.r1
-	ld hl,$3000
-.r1	cp 160
-	jr nz,.ring
 	xor a
 	ld (sb_count),a
 	ld (ap_shown),a
@@ -514,13 +490,10 @@ P12_SIZE	equ $ - p12_code
 	mmu 3,12
 	org $6000
 	ds 256				; (free)
-ring_lo:	ds 256			; screen memory's 160 lines, in the order they follow
-ring_hi:	ds 256
 sprite_list:	ds 5 * SPRITES_MAX	; the sprites' attributes for apply
 ds_objs:	ds 8 * DS_OBJS		; display: the objects' rows (display_simple.asm)
 	align 256
 copper_list:	ds 256			; (the panel's part and copper_start: ~140 bytes)
-rl_k1:		ds 256			; render_line: a run's value as its colour (pix_sets, line_bank)
 pix_set1:	ds 4 * 256		; render_line's dots' tables for the second green (pix_sets)
 ov_exp2:	ds 2 * 256		; dh_obj: a byte's dots doubled (2 bytes: pages), and
 ov_exp4:	ds 4 * 256		; quadrupled (4)
@@ -534,21 +507,10 @@ P12_CODE:	ds P12_SIZE		; code with no room in page 6 (dh_pf.asm): copied here fr
 ; Buffers and variables (page 1)
 	mmu 7,1
 	org $E000
-	ifdef SCREEN_MEMORY		; the generated line's bytes (48; the drawing wraps at 256),
-line_buf:	ds 256			; for screen memory only: the game draws Layer 2 and the
-	endif				; edge's runs from draw_line's pieces (dl_seg)
 bh_obj_x:	ds 1
 bh_obj_size:	ds 1
 bh_island:	ds 1
 bh_gap:		ds 1
-dl_bank_fill:	ds 1
-dl_island:	ds 1
-dl_deco_left:	ds 1
-dl_x:		ds 1
-dl_count:	ds 1
-dl_water:	ds 1
-dl_small:	ds 1
-dl_before:	ds 1
 po_slot:	ds 1
 po_type:	ds 1
 po_x:		ds 1
@@ -609,7 +571,9 @@ ds_current:	ds 1
 ds_start:	ds 1
 ds_slip:	ds 1
 ds_rows:	ds 1
-dl_seg_p:	ds 2			; draw_line: the next of dl_seg
+dl_deco_w:	ds 1			; draw_line: the line's decoration row: its bytes (0 none),
+dl_deco_pos:	ds 1			; its first byte,
+dl_deco_ptr:	ds 2			; its bitmap
 DS_BANKS	equ 48
 ds_y:		ds 1
 ds_flags:	ds 1
@@ -671,18 +635,6 @@ rl_sub:		ds 1			; line_bank: the bank's entry, for .table_k
 road_row:	ds 1			; the bridge's road row on the newest line (bit 7: none yet; $7E, $7F: past)
 ap_shown:	ds 1
 	align 256
-sl_p:		ds 8			; draw_line (sl_piece): the line's edge pieces' w, k
-	assert high sl_p == high (sl_p + 7)
-sl_o:		ds 2			; and the first two's offsets
-sl_pp:		ds 2			; the next of sl_p
-sl_n:		ds 1			; how many
-	assert high sl_o == high (sl_o + 1)
-dl_seg:		ds 4 * 19		; draw_line: the line's pieces in order (byte, kind, data 2): 0
-	assert high dl_seg == high (dl_seg + 4 * 19 - 1)	; an edge (its piece in the table at
-					; $B800: the low byte), 1 bytes of one value (it), 2 a
-					; decoration's row (its bitmap's address); ended by byte 48
-					; (render_line, span_line: the line's bytes in line_buf only
-					; with screen memory, SCREEN_MEMORY)
 	align 256
 snd_tables:	ds 256			; the sound (sound.asm): POKEY's 5-bit counter at the ticks,
 					; its 4-bit one at +$40, a bit's mask at +$80 (sound_init),

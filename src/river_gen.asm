@@ -584,354 +584,162 @@ start_decoration:
 	ret
 
 ; ------------------------------------------------------------------------------------------
-; $AA8C-$AB75: draw the line into line_buf[0..47]. Runs of whole bytes (bank, water,
-; island) with 2-byte edge pieces where they meet, plus a row of the decoration bitmap.
-; Positions x are in pixels, 4 per byte; the buffer index wraps at 256 as the original's.
-
-BANK_BYTES	equ $55
-FLASH_BYTES	equ $AA
-WATER_BYTES	equ $FF
-ISLAND_BYTES	equ $AA
-
-; B bytes of C from DRAW_POS on; nothing when B is 0 or above $80
-dl_fill:
-	ld a,b
-	or a
-	ret z
-	cp $81
-	ret nc
-	ld a,(DRAW_POS)
-	ld hl,(dl_seg_p)		; a piece of kind 1 from here
-	ld (hl),a
-	inc l
-	ld (hl),1
-	inc l
-	ld (hl),c
-	inc l
-	ld (hl),0
-	inc l
-	ld (dl_seg_p),hl
-	ifdef SCREEN_MEMORY		; (the line's bytes: only for screen memory)
-	ld l,a
-	ld h,high line_buf
-.loop	ld (hl),c
-	inc l
-	djnz .loop
-	ld a,l
-	else
-	add a,b
-	endif
-	ld (DRAW_POS),a
-	ret
-
-; B bytes of the bank
-dl_fill_bank:
-	ld a,(dl_bank_fill)
-	ld c,a
-	jr dl_fill
-
-; sub $B03B: the edge piece A (2 bytes from the table at $B800)
-dl_edge:
-	ld e,a
-	ld a,(DRAW_POS)
-	ld hl,(dl_seg_p)		; a piece of kind 0 from here
-	ld (hl),a
-	inc l
-	ld (hl),0
-	inc l
-	ld (hl),e
-	inc l
-	ld (hl),0
-	inc l
-	ld (dl_seg_p),hl
-	call sl_piece			; (the line's numbers: spans.asm)
-	ifdef SCREEN_MEMORY
-	ld d,high ROM_EDGE_PIECES
-	ld l,a
-	ld h,high line_buf
-	ld a,(de)
-	ld (hl),a
-	inc l
-	inc e
-	ld a,(de)
-	ld (hl),a
-	inc l
-	ld a,l
-	else
-	add a,2
-	endif
-	ld (DRAW_POS),a
-	ret
-
-; sub $B034: a bank edge piece; the flashing set is $10 further
-dl_bank_edge:
-	ld b,a
-	ld a,(FLASH_LINES)
-	or a
-	ld a,b
-	jr z,dl_edge
-	add a,$10
-	jr dl_edge
-
-; sub $B01A: a row of the decoration bitmap
-dl_deco_row:
-	ld a,(DECO_WIDTH)
-	or a
-	ret z
-	ld b,a
-	ld de,(DECO_BITMAP)
-	ld a,(DRAW_POS)
-	ld hl,(dl_seg_p)		; a piece of kind 2 from here
-	ld (hl),a
-	inc l
-	ld (hl),2
-	inc l
-	ld (hl),e
-	inc l
-	ld (hl),d
-	inc l
-	ld (dl_seg_p),hl
-	ifdef SCREEN_MEMORY
-	ld l,a
-	ld h,high line_buf
-.loop	ld a,(de)
-	ld (hl),a
-	inc de
-	inc l
-	djnz .loop
-	ld (DECO_BITMAP),de
-	ld a,l
-	else
-	add a,b
-	ex de,hl			; (the bitmap: the next row's)
-	ld e,b
-	ld d,0
-	add hl,de
-	ld (DECO_BITMAP),hl
-	endif
-	ld (DRAW_POS),a
-	ret
-
-; the pixel within the byte of x (A), as an edge piece index
-edge_index:	macro
-	and 3
-	add a,a
-	add a,a
-	endm
-
+; $AA8C-$AB75: the line's shores straight from the generator (the original draws them as runs
+; of bytes with 2-byte edge pieces where water meets land; the C++ port's drawLine): x the
+; generator's position (pixels), each shore's edge 4 dots from x + 28 (a left one: the bank's
+; end, then the water) or x + 32 (a right one: the water's end, then the bank), in clocks
+; (32 + the pixel). Into the line's numbers (spans.asm) at span_top - 1: the water's gaps
+; (eg_*) and the bank's (bg_*); and the decoration's row (dl_deco_*) for render_line.
 draw_line:
-	ld hl,dl_seg			; no pieces yet
-	ld (dl_seg_p),hl
-	call sl_start
-	call .line
-	ld hl,(dl_seg_p)		; the end
-	ld (hl),48
-	jp span_numbers			; (the line's numbers: spans.asm)
-.line	xor a
-	ld (DRAW_POS),a			; (no clearing: the runs are drawn one after another from
-					; byte 0, and the right bank goes to byte 48)
-	ld a,(FLASH_LINES)
-	or a
-	ld a,BANK_BYTES
-	jr z,.fill
-	ld a,FLASH_BYTES
-.fill	ld (dl_bank_fill),a
+	xor a				; no decoration's row yet
+	ld (dl_deco_w),a
+	ld hl,span_top			; L: the new line's numbers
+	dec (hl)
+	ld l,(hl)
+	ld a,(WATER_WIDTH)		; E: the water
+	ld e,a
+	ld a,(BANK)			; B: x, the left bank (without an island its width is
+	ld b,a				; bank too)
 	ld a,(ISLAND_FLAGS)
 	and $80
-	ld (dl_island),a
-	ld a,(DECO_ROWS)		; rows of the decoration left
+	jr nz,1F
+	ld a,(ISLAND_WIDTH)
+	add a,b
 	ld b,a
-	ld a,(LINE_IN_BLOCK)
-	cp b
-	sbc a,a				; $FF when lineInBlock < decoRows
-	ld (dl_deco_left),a
-
-	; the left bank up to the water; without an island the extra width is bank too
-	ld a,(BANK)
-	ld b,a
-	ld a,(dl_island)
-	or a
-	ld a,b
-	jr nz,.x
-	ld hl,ISLAND_WIDTH
-	add a,(hl)
-.x	ld (dl_x),a
-	srl a
-	srl a
-	dec a
-	ld (dl_count),a
-	ld a,(dl_island)
-	or a
-	jr nz,.left_bank
-	ld a,(DECO_FLAGS)
+1:	ld a,b				; the left shore
+	add a,28
+	ld h,high bg_e1
+	ld (hl),a
+	add a,4
+	ld h,high eg_e1
+	ld (hl),a
+	ld a,(ISLAND_FLAGS)
 	and $80
-	jr z,.left_bank
-	ld a,(dl_deco_left)
-	or a
-	jr z,.left_bank
-	ld a,(DECO_OFFSET)		; a decoration on the left bank
-	ld b,a
-	call dl_fill_bank
-	call dl_deco_row
-	ld a,(DECO_WIDTH)
-	ld b,a
-	ld a,(DECO_OFFSET)
-	ld c,a
-	ld a,(dl_count)
-	sub b
-	sbc a,c
-	ld (dl_count),a
-.left_bank
-	ld a,(dl_count)			; $AAB9
-	ld b,a
-	call dl_fill_bank
-	ld a,(dl_x)
-	edge_index
-	call dl_bank_edge
-	ld a,(WATER_WIDTH)		; water up to the right bank
-	ld (dl_water),a
-	ld a,(dl_island)
-	or a
-	jp z,.right_water
+	jr z,.one
 	ld a,(ISLAND_WIDTH)
 	cp 6
 	jr nc,.island
-	ld b,a				; too narrow to draw: the island's width is water
-	ld a,(dl_water)
-	add a,b
-	adc a,b
-	ld (dl_water),a
-	jp .right_water
-.island					; $AAD2: water, the island, water
-	ld a,(dl_water)
-	srl a
-	ld hl,dl_x
-	add a,(hl)
-	ld (hl),a
-	srl a
-	srl a
-	ld hl,DRAW_POS
-	sub (hl)
-	ld b,a
-	ld c,WATER_BYTES
-	call dl_fill
-	ld a,(ISLAND_WIDTH)
-	cp 8
-	sbc a,a				; $FF when small (< 8)
-	ld (dl_small),a
-	and $10
-	ld b,a
-	ld a,(dl_x)
-	edge_index
-	add a,2
-	add a,b
-	call dl_edge
-	ld a,(dl_x)			; $AAEF: x += 2 * island width, with its carry
-	ld b,a
-	ld a,(ISLAND_WIDTH)
-	add a,a
-	adc a,b
-	ld (dl_x),a
-	srl a
-	srl a
-	ld hl,DRAW_POS
-	sub (hl)
-	dec a
-	ld (dl_count),a
-	ld a,(dl_small)
-	or a
-	jr z,.big
-	ld a,(dl_count)
-	ld b,a
-	ld c,ISLAND_BYTES
-	call dl_fill
-	ld a,(dl_x)
-	edge_index
-	add a,$10
-	jr .island_end
-.big	ld a,(DECO_FLAGS)
-	or a
-	jr z,.island_bank
-	ld a,(dl_deco_left)
-	or a
-	jr z,.island_bank
-	ld a,(DRAW_POS)			; a decoration on the island
-	ld b,a
+	ld d,a				; too narrow to draw: its width is water
+	ld a,e
+	add a,d
+	adc a,d
+	ld e,a
+	call .right
+	jr .flash			; (no decoration with an island)
+.one	call .right
+	call .deco_rows			; a decoration on a bank: the left one's from its offset,
+	jr nz,.flash			; the right one's ending its offset from the line's end
+	ld a,(DECO_FLAGS)
+	rla
 	ld a,(DECO_OFFSET)
-	sub b
-	ld (dl_before),a
-	ld b,a
+	jr c,2F
+	ld d,a
 	ld a,(DECO_WIDTH)
-	ld c,a
-	ld a,(dl_count)
-	sub b
-	sbc a,c
-	ld (dl_count),a
-	ld a,(dl_before)
+	add a,d
+	neg
+	add a,49
+2:	call dl_deco
+	jr .flash
+.island	srl e				; half the water either side of it
+	ld a,b				; its start (a right shore)
+	add a,e
 	ld b,a
-	call dl_fill_bank
-	call dl_deco_row
-.island_bank
-	ld a,(dl_count)
-	ld b,a
-	call dl_fill_bank
-	ld a,(dl_x)
-	edge_index
-.island_end
-	call dl_edge			; $AB31
-	ld a,(WATER_WIDTH)
-	srl a
-	ld (dl_water),a
-.right_water				; $AB37: water up to the right bank
-	ld a,(dl_water)
-	ld hl,dl_x
-	add a,(hl)
+	add a,32
+	ld h,high eg_s2
 	ld (hl),a
-	srl a
-	srl a
-	ld hl,DRAW_POS
-	sub (hl)
+	add a,4
+	ld h,high bg_s2
+	ld (hl),a
+	ld a,(ISLAND_WIDTH)		; x past it (twice its width, with its carry): its end (a
+	add a,a				; left shore)
+	adc a,b
 	ld b,a
-	ld c,WATER_BYTES
-	call dl_fill
-	ld a,(dl_x)
-	edge_index
-	add a,2
-	call dl_bank_edge
-	ld a,(DRAW_POS)			; $AB4B: the right bank to the end of the line
-	ld b,a
-	ld a,48
-	sub b
-	ld (dl_count),a
-	ld a,(dl_island)
+	add a,28
+	ld h,high bg_e3
+	ld (hl),a
+	add a,4
+	ld h,high eg_e3
+	ld (hl),a
+	ld a,b				; the right bank's shore
+	add a,e
+	add a,32
+	ld h,high eg_s4
+	ld (hl),a
+	add a,4
+	ld h,high bg_s4
+	ld (hl),a
+	ld a,(ISLAND_WIDTH)		; a small one (below 8): no bank on it, one bank gap
+	cp 8
+	jr nc,.big
+	ld h,high bg_s4
+	ld a,(hl)
+	ld h,high bg_s2
+	ld (hl),a
+	ld h,high bg_e3
+	ld (hl),$FF
+	jr .flash
+.big	call .deco_rows			; a decoration on it: from its offset
+	jr nz,.flash
+	ld a,(DECO_OFFSET)
+	call dl_deco
+.flash	ld a,(FLASH_LINES)		; a flashing line: its bank in the edge's colour, no bank
 	or a
-	jr nz,.right_bank
+	ret z
+	ld h,high bg_e1
+	ld (hl),32
+	ld h,high bg_s2
+	ld (hl),224
+	ld h,high bg_e3
+	ld (hl),$FF
+	ret
+; x past the water (E): the right bank's shore, no second gap
+.right	ld a,b
+	add a,e
+	add a,32
+	ld h,high eg_s2
+	ld (hl),a
+	add a,4
+	ld h,high bg_s2
+	ld (hl),a
+	ld a,$FF
+	ld h,high eg_e3
+	ld (hl),a
+	ld h,high bg_e3
+	ld (hl),a
+	ret
+; Z: a decoration with rows left on this line (lineInBlock < decoRows)
+.deco_rows
 	ld a,(DECO_FLAGS)
 	or a
-	jr z,.right_bank
-	and $80
-	jr nz,.right_bank
-	ld a,(dl_deco_left)
-	or a
-	jr z,.right_bank
-	ld a,(DECO_OFFSET)		; a decoration on the right bank
-	ld b,a
+	jr z,1F
+	ld a,(DECO_ROWS)
+	ld d,a
+	ld a,(LINE_IN_BLOCK)
+	cp d
+	jr nc,1F
+	xor a
+	ret
+1:	or 1
+	ret
+
+; sub $B01A: the decoration's row from byte A (dl_deco_*: render_line puts it over the line),
+; the bitmap's next row (L kept)
+dl_deco:
+	ld (dl_deco_pos),a
 	ld a,(DECO_WIDTH)
-	ld c,a
-	ld a,(dl_count)
-	sub b
-	sbc a,c
-	inc a
-	ld b,a
-	call dl_fill_bank
-	call dl_deco_row
-	ld a,(DECO_OFFSET)
-	dec a
-	ld (dl_count),a
-.right_bank
-	ld a,(dl_count)
-	ld b,a
-	jp dl_fill_bank
+	or a
+	ret z
+	ld (dl_deco_w),a
+	push hl
+	ld hl,(DECO_BITMAP)
+	ld (dl_deco_ptr),hl
+	add a,l
+	ld l,a
+	jr nc,1F
+	inc h
+1:	ld (DECO_BITMAP),hl
+	pop hl
+	ret
 
 ; ------------------------------------------------------------------------------------------
 ; $AB76-$ABF2: everything moves down one line; when the lowest slot leaves the screen the
@@ -1685,7 +1493,7 @@ start_game:
 	jp restore_checkpoint
 
 ; ------------------------------------------------------------------------------------------
-; One line: line_buf[0..47] gets its bitmap.
+; One line: its shores and decoration row (draw_line), the objects a line on.
 next_line:
 	call count_lines
 	call change_island

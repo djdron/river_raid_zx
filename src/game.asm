@@ -229,8 +229,6 @@ start_attract:
 	call start_game			; the river: game 1 reset
 	ld a,$0F			; GameState()
 	ld (JOYSTICK),a
-	ld hl,$2000
-	ld (SCREEN_TOP),hl
 	ld a,$20
 	ld (colour_edge),a
 	ld a,$84
@@ -293,27 +291,6 @@ push_line:
 	TM_COLOUR TM_RIVER
 	call next_line
 line_done:				; the checks look at the generator here
-	ifdef SCREEN_MEMORY		; screen memory: only the check's build has it (nxcheck
-	ld hl,(SCREEN_TOP)		; compares it with the C++ port's); the picture is Layer 2's
-	ld a,l
-	sub 48
-	ld l,a
-	jr nc,.hi
-	dec h
-.hi	ld a,h
-	cp $20
-	jr nc,.h1
-	ld h,$3E
-.h1	cp $2F
-	jr nz,.h2
-	ld h,$2E
-.h2	ld (SCREEN_TOP),hl
-	ex de,hl
-	ld hl,line_buf
-	rept 48
-	ldi
-	endr
-	endif
 	ld a,(scroll)
 	dec a
 	ld (scroll),a

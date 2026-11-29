@@ -115,7 +115,7 @@ const struct { const char *name; uint16_t addr; } kGameFields[] = {
 	{"other.score0", 0x6E}, {"other.score1", 0x6F}, {"other.score2", 0x70},
 	{"other.checkpoint0", 0x71}, {"other.checkpoint1", 0x72}, {"other.checkpoint2", 0x73},
 	{"other.checkpoint3", 0x74}, {"other.lives", 0x75}, {"respawned", 0x79}, {"powerOnDone", 0x28},
-	{"screenOn", 0xC7}, {"screenTop.lo", 0x3F04}, {"screenTop.hi", 0x3F05},
+	{"screenOn", 0xC7},
 	{"scroller.textLo", 0x3FB3}, {"scroller.fineScroll", 0x26}, {"scroller.logoX", 0x27},
 };
 const struct { const char *name; uint16_t addr; int size; } kGameArrays[] = {
@@ -303,7 +303,7 @@ int main(int argc, char **argv) {
 	const uint16_t copperBytes = symbol(argv[2], "copper_bytes"), copperList = symbol(argv[2], "copper_list");
 	static std::set<long long> objKeys;
 	const uint16_t objN = symbol(argv[2], "ds_obj_n"), objList = symbol(argv[2], "ds_objs");
-	long copperBad = 0, bankBad = 0;
+	long copperBad = 0, bankBad = 0, playfieldBad = 0;
 	const uint16_t scrollAt = symbol(argv[2], "scroll"), bankColsAt = symbol(argv[2], "bank_cols"), bankNAt = symbol(argv[2], "bank_n");
 	const uint16_t tvToggle = symbol(argv[2], "tv_toggle"), rndState = symbol(argv[2], "rnd_state");
 	auto word = [&](int at) { return uint16_t(code[0][size_t(at)] | (code[0][size_t(at + 1)] << 8)); };
@@ -491,9 +491,12 @@ int main(int argc, char **argv) {
 			if (readZ80(comp, busyAt)) busyFrames++;
 			else {
 				for (int a = 0; a < 0x4000; a++) ram[a] = readZ80(comp, uint16_t(a));
-				// the program keeps no display list (only the top line's address, $3F04): the
-				// river's 160 lines as the original's lists them, a screen address at the top
-				// and where screen memory goes on in the other block
+				// the program keeps no screen memory (the main check compares its picture with
+				// the C++ port's): the original's, its top line's address, and its display list
+				for (int a = 0x2000; a < 0x2F00; a++) ram[a] = orig[size_t(a)];
+				for (int a = 0x3000; a < 0x3F00; a++) ram[a] = orig[size_t(a)];
+				ram[0x3F04] = orig[0x3F04];
+				ram[0x3F05] = orig[0x3F05];
 				{
 					uint16_t addr = uint16_t(ram[0x3F04] | (ram[0x3F05] << 8));
 					int pc = 0x3F03;
@@ -641,9 +644,8 @@ int main(int argc, char **argv) {
 		game.saveToRam(ref);
 		std::vector<std::string> diffs = game.world().diffWithRam(ram, true);
 		char b[120];
-		static const bool noScreen = std::getenv("NXNOSCREEN") != nullptr;  // a -DNOSCREEN build
-		for (const auto &fd : kGameFields)
-			if (ram[fd.addr] != ref[fd.addr] && !(noScreen && !std::strncmp(fd.name, "screenTop", 9))) {
+		for (const auto &fd : kGameFields)   // (no screen memory: the picture is compared instead)
+			if (ram[fd.addr] != ref[fd.addr]) {
 				std::snprintf(b, sizeof b, "%s $%02X: z80=%02X c++=%02X", fd.name, fd.addr, ram[fd.addr], ref[fd.addr]);
 				diffs.push_back(b);
 			}
@@ -653,17 +655,6 @@ int main(int argc, char **argv) {
 					std::snprintf(b, sizeof b, "%s[%d] $%04X: z80=%02X c++=%02X", ar.name, i, ar.addr + i, ram[ar.addr + i], ref[ar.addr + i]);
 					diffs.push_back(b);
 				}
-		uint16_t addr = uint16_t(ram[0x3F04] | (ram[0x3F05] << 8));
-		for (size_t k = 0; !noScreen && k < game.river().lines.size() && k < size_t(kRiverLines); k++) {
-			if (std::memcmp(ram + addr, game.river().lines[k].data(), rr::kLineBytes)) {
-				std::snprintf(b, sizeof b, "screen line %zu (at $%04X)", k, addr);
-				diffs.push_back(b);
-				break;
-			}
-			addr = uint16_t(addr + rr::kLineBytes);
-			if ((addr >> 8) == 0x2F) addr = 0x3000;
-			if ((addr >> 8) == 0x3F) addr = 0x2000;
-		}
 		{   // the bank's colour by line: each river line's bank dots in its colour's entry of Layer
 			// 2's palette (bank_colours.asm: bank_cols, entry 1 then 4..), against the C++ port's
 			// lineBank (drawRiver's colour; lines without bank dots not compared)
@@ -683,6 +674,28 @@ int main(int argc, char **argv) {
 					std::snprintf(b, sizeof b, "bank colour, river line %d: %02X (entry %d), c++ %02X", k, colour, e, game.river().lineBank[size_t(k)]);
 					diffs.push_back(b);
 					break;
+				}
+			}
+		}
+		{   // the playfield: each river line in Layer 2 (its colour clocks 20-179, 2 columns each:
+			// 0, the bank's entries (1, 4..), 2, 3) against the C++ port's line (instead of screen
+			// memory, which the program does not keep)
+			const int sc = readZ80(comp, scrollAt);
+			for (int k = 0; k < kRiverLines && size_t(k) < game.river().lines.size(); k++) {
+				const int row = (sc + kRiverTop + k) & 255;
+				const auto &line = game.river().lines[size_t(k)];
+				for (int x = 0; x < 320; x++) {
+					int c = comp->mem->ramData[sramOffset(kL2FirstPage + x / 32) + (x % 32) * 256 + row];
+					if (c >= 4) c = 1;
+					const int p = 20 + x / 2;
+					const int want = (line[size_t(p >> 2)] >> (6 - 2 * (p & 3))) & 3;
+					if (c != want) {
+						playfieldBad++;
+						std::snprintf(b, sizeof b, "playfield, river line %d (row %d), column %d: %d, c++ %d", k, row, x, c, want);
+						diffs.push_back(b);
+						k = kRiverLines;
+						break;
+					}
 				}
 			}
 		}
@@ -939,7 +952,7 @@ int main(int argc, char **argv) {
 			if (histAll[a]) std::fprintf(hf, "%04X %lld\n", a, histAll[a]);
 		std::fclose(hf);
 	}
-	std::printf("%d frames: state, screen, bank colours and objects the same\n", frames);
+	std::printf("%d frames: state, playfield, bank colours and objects the same\n", frames);
 	if (getenv("NXG4")) {   // a -DG4CHECK build: pk_g4's counters checked by stepping, and its table
 		const uint16_t bad = symbol(argv[2], "g4c_bad"), n = symbol(argv[2], "g4c_n"), tab = symbol(argv[2], "g4_tab"), st = symbol(argv[2], "snd_tables");
 		int tabBad = 0;
@@ -956,7 +969,7 @@ int main(int argc, char **argv) {
 	std::printf("played: %ld games started (games %s), %ld crashes, %ld games over, up to bridge %ld; %ld frames paused, %ld of resets\n",
 		games, numbers.empty() ? "-" : numbers.c_str(), crashes, gameOvers, maxBridge, pausedFrames, busyFrames);
 	std::printf("sprites: up to %d of the %d a frame can have\n", maxSprites, kSpritesMax);
-	std::printf("Copper: %ld frames with its memory not the list; the bank's colour by line differed in %ld frames\n", copperBad, bankBad);
+	std::printf("Copper: %ld frames with its memory not the list; the bank's colour by line differed in %ld frames, the playfield in %ld\n", copperBad, bankBad, playfieldBad);
 	std::printf("sound: %.1f samples a frame on average; making them (pokey_frame) %lld ticks on average, %lld at most (frame %d)\n",
 		sndFrames ? double(sndSamples) / double(sndFrames) : 0.0, worked ? sndSum / worked : 0, sndMax, sndMaxFrame);
 	{

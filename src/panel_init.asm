@@ -367,8 +367,8 @@ bank_init:
 
 ; The dots' tables of the two greens (bank_cols' first two), always there: pix_set0 (page 1)
 ; and pix_set1 (page 12, at $4000 while they are made), 4 pages each: page k's byte b is b's
-; dot k as Layer 2 has it: 0, 2, 3 themselves, 1 the green's entry (1, 4). rl_k1 (page 12): a
-; run's value (0, $55, $AA, $FF) as its colour, the bank's set by line_bank
+; dot k as Layer 2 has it: 0, 2, 3 themselves, 1 the green's entry (1, 4) (a decoration's
+; row: render_line)
 pix_sets:
 	nextreg $52,DATA_PAGE
 	ld e,1
@@ -376,14 +376,7 @@ pix_sets:
 	call .one
 	ld e,4
 	ld h,high pix_set1 - $20
-	call .one
-	ld hl,rl_k1 - $2000
-	ld (hl),0
-	ld l,$AA
-	ld (hl),2
-	ld l,$FF
-	ld (hl),3
-	ret
+	jp .one
 .one	ld c,0				; C: the dot
 .page	ld l,0
 .byte	ld a,l

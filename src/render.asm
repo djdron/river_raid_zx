@@ -6,112 +6,116 @@
 
 WINDOW_FIRST	equ 20		; the first colour clock shown (the water never comes nearer)
 
-WINDOW_END	equ WINDOW_FIRST / 4 + 40	; the byte after the last shown
+RL_CLOCK0	equ 32 + WINDOW_FIRST	; the clock of Layer 2's column 0
 
-; By draw_line's pieces (dl_seg), not from the line's bytes: bytes of one value are one
-; colour, 8 columns each, written without the table; an edge's bytes (from its piece in the
-; table at $B800) and a decoration's row (from its bitmap) through the line's set of tables.
+; By the line's numbers (spans.asm, at span_top: draw_line's): the whole row the bank's
+; colour (its entry, line_bank; the edge's on a flashing line: a bank gap to its end), the
+; water's gaps over it, the edges (4 clocks either side of each water gap), a small island's
+; inside (water gaps two, bank gaps one: the edge's), and a decoration's row (dl_deco_*)
+; through the line's set of tables.
 render_line:				; into Layer 2's row A (stored by columns: byte x * 256 + y,
 	push ix				; 32 columns per 8K page)
 	push af
 	call line_bank
 	pop af
-	call .go
-	pop ix
-	ret
-.go	ld (wr_row),a
-	ld l,a
-	ld h,$40
-	ld a,L2_FIRST_PAGE
-	ld (rl_page),a
-	nextreg $52,a
-	ld iy,dl_seg
-	jr .seg
-.next	ld bc,4
-	add iy,bc
-.seg	ld a,(iy+0)			; B: its first byte, C: past its last, in the window
-	cp WINDOW_END
-	ret nc				; (the end: byte 48)
+	ld l,a				; L: the row
+	ld a,(span_top)			; E: the line's numbers
+	ld e,a
+	ld d,high bg_s2			; the bank's colour: the edge's on a flashing line
+	ld a,(de)
+	cp 224
+	ld a,2
+	jr z,1F
+	ld a,(rl_sub)
+1:	ld b,RL_CLOCK0
+	ld c,RL_CLOCK0 + 160
+	call rl_cols
+	ld d,high eg_e1			; the water's gaps
+	ld a,3
+	call .gap
+	ld d,high eg_e3
+	ld a,(de)
+	inc a
+	ld a,3
+	call nz,.gap
+	ld d,high eg_e1			; the edges
+	call .edges
+	ld d,high eg_e3
+	ld a,(de)
+	inc a
+	jr z,.deco
+	call .edges
+	ld d,high bg_e3			; a small island (one bank gap): the edge's inside
+	ld a,(de)
+	inc a
+	jr nz,.deco
+	ld d,high eg_s2
+	ld a,(de)
 	ld b,a
-	ld a,(iy+4)
-	cp WINDOW_END
-	jr c,1F
-	ld a,WINDOW_END
-1:	ld c,a
-	ld e,(iy+2)			; DE: its data
-	ld d,(iy+3)
-	ld a,b
+	ld d,high eg_e3
+	ld a,(de)
+	ld c,a
+	ld a,2
+	call rl_cols
+.deco	ld a,(dl_deco_w)		; a decoration's row: its bytes through the line's tables
+	or a
+	jr z,.end
+	ld c,a				; C: its bytes
+	ld de,(dl_deco_ptr)
+	ld a,(dl_deco_pos)		; (byte p at clock 4 p: the window's from byte 5)
 	sub WINDOW_FIRST / 4
 	jr nc,2F
-	neg				; (bytes before the window: past them in its data)
-	ld b,WINDOW_FIRST / 4
-	bit 0,(iy+1)
-	jr nz,2F
-	add a,e
-	ld e,a
-	jr nc,2F
-	inc d
-2:	ld a,c
-	sub b
-	jr c,.next
-	jr z,.next
-	ld c,a				; C: its bytes in the window
-	ld a,(iy+1)
-	dec a
-.kind	jp nz,.table			; (kind 1: one value, E; .table or .table_k: line_bank)
-	ld d,high rl_k1			; (its colour: the bank's the line's, line_bank)
-	ld a,(de)
-	ld e,a				; E: the colour
-.chunk	ld a,$60			; bytes to the page's end (1-4)
-	sub h
-	rrca
-	rrca
-	rrca
+	neg				; (bytes left of the window: past them)
 	cp c
-	jr c,.part
-	ld b,c				; all of them in this page
-	ld a,e
-	call rl_fill
-	bit 5,h
-	call nz,rl_next
-	jp .next
-.part	ld b,a				; to the page's end, the rest in the next
+	jr nc,.end
+	ld b,a
 	ld a,c
 	sub b
 	ld c,a
-	ld a,e
-	call rl_fill
-	call rl_next
-	jr .chunk
-.table	ld a,(iy+1)			; an edge's bytes: in the table's page
-	or a
-	jr nz,.t
-	ld d,high ROM_EDGE_PIECES
-.t	ld ixl,c
+	ld a,b
+	add a,e
+	ld e,a
+	jr nc,3F
+	inc d
+3:	xor a
+2:	ld b,a				; (to the window's end, byte 40)
+	add a,c
+	sub 40
+	jr c,4F
+	jr z,4F
+	neg
+	add a,c
+	ld c,a
+	jr z,.end
+4:	ld a,b				; its first column: 8 x its byte, 32 a page
+	rrca
+	rrca
+	and $3F
+	add a,L2_FIRST_PAGE
+	ld (rl_page),a
+	nextreg $52,a
+	ld a,b
+	and 3
+	add a,a
+	add a,a
+	add a,a
+	add a,$40
+	ld h,a
+	ld ixl,c
 	ld a,(rl_set)
 	ld ixh,a
 .byte	ld a,(de)
 	ld c,a
 	inc de
 	ld b,ixh
+	rept 3
 	ld a,(bc)
 	ld (hl),a
 	inc h
 	ld (hl),a
 	inc h
 	inc b
-	ld a,(bc)
-	ld (hl),a
-	inc h
-	ld (hl),a
-	inc h
-	inc b
-	ld a,(bc)
-	ld (hl),a
-	inc h
-	ld (hl),a
-	inc h
-	inc b
+	endr
 	ld a,(bc)
 	ld (hl),a
 	inc h
@@ -121,32 +125,91 @@ render_line:				; into Layer 2's row A (stored by columns: byte x * 256 + y,
 	call nz,rl_next
 	dec ixl
 	jr nz,.byte
-	jp .next
-.table_k
-	ld a,(iy+1)			; a road line: an edge's bytes through the first green's set,
-	or a				; its bank dots in the road colour's entry (rl_sub)
-	jr nz,1F
-	ld d,high ROM_EDGE_PIECES
-1:	ld ixl,c
-	ld a,(rl_sub)
-	ld ixh,a
-.tkb	ld a,(de)
+.end	pop ix
+	ret
+; the gap at page D, E (its start; its end a page on) in colour A (D, E kept)
+.gap	push af
+	ld a,(de)
+	ld b,a
+	inc d
+	ld a,(de)
+	dec d
 	ld c,a
-	inc de
-	ld b,high pix_set0
-	rept 4
-	ld a,(bc)
-	cp 1
-	jr nz,$ + 4
-	ld a,ixh
-	ld (hl),a
+	pop af
+	jp rl_cols
+; 4 edge clocks before the gap at page D, E and from its end (D, E kept)
+.edges	ld a,(de)
+	ld c,a
+	sub 4
+	ld b,a
+	ld a,2
+	call rl_cols
+	inc d
+	ld a,(de)
+	dec d
+	ld b,a
+	add a,4
+	ld c,a
+	ld a,2
+	jp rl_cols
+
+; Clocks B to C (past it) of row L in colour A, cut to the window (clocks 52-211): 2 columns
+; a clock (D, E, L kept)
+rl_cols:
+	push de
+	ld e,a				; E: the colour
+	ld a,b
+	cp RL_CLOCK0
+	jr nc,1F
+	ld a,RL_CLOCK0
+1:	ld b,a
+	ld a,c
+	cp RL_CLOCK0 + 160
+	jr c,2F
+	ld a,RL_CLOCK0 + 160
+2:	sub b
+	jr c,.done
+	jr z,.done
+	ld c,a				; C: the clocks
+	ld a,b				; its first column: 2 x (clock - 52), 32 a page
+	sub RL_CLOCK0
+	ld d,a
+	rrca
+	rrca
+	rrca
+	rrca
+	and $0F
+	add a,L2_FIRST_PAGE
+	ld (rl_page),a
+	nextreg $52,a
+	ld a,d
+	and 15
+	ld d,a
+	add a,a
+	add a,$40
+	ld h,a
+	ld a,16				; D: the clocks to the page's end
+	sub d
+	ld d,a
+.chunk	ld a,c				; B: this page's
+	cp d
+	jr c,3F
+	ld a,d
+3:	ld b,a
+	ld a,c
+	sub b
+	ld c,a
+	ld a,e
+4:	ld (hl),a
 	inc h
 	ld (hl),a
 	inc h
-	inc b
-	endr
-	bit 5,h
-	call nz,rl_next
-	dec ixl
-	jr nz,.tkb
-	jp .next
+	djnz 4B
+	ld a,c
+	or a
+	jr z,.done
+	call rl_next
+	ld d,16
+	jr .chunk
+.done	pop de
+	ret

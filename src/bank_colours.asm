@@ -46,21 +46,16 @@ line_bank:
 	add a,3
 	ld b,a
 1:	ld a,b
-	ld (rl_k1 + $55),a		; the bank's runs in it
 	ld (rl_sub),a
-	ld a,c				; the edges' and decorations' bytes: the greens' own sets,
-	ld hl,render_line.table		; a road colour's through the first green's (.table_k)
-	ld b,high pix_set0
+	ld a,c				; a decoration's bytes: the greens' own sets (none on a road
+	ld b,high pix_set0		; line: the first's)
 	or a
 	jr z,3F
-	ld b,high pix_set1
 	dec a
-	jr z,3F
-	ld b,high pix_set0
-	ld hl,render_line.table_k
+	jr nz,3F
+	ld b,high pix_set1
 3:	ld a,b
 	ld (rl_set),a
-	ld (render_line.kind + 1),hl
 	ret
 
 ; Layer 2's bank entries: their colours (E = 1), or black (E = 0)
