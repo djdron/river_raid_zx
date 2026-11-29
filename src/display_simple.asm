@@ -25,7 +25,6 @@ display:
 	call dh_lists			; the other sprites' rows, and their collisions
 	xor a
 	ld (ds_slip),a
-	ld (ds_bank_n),a
 	ld (ds_obj_n),a
 	ld hl,ds_objs
 	ld (ds_obj_p),hl

@@ -51,12 +51,10 @@ Il sorgente routine per routine, cosa è cambiato nel codice in comune con il Ne
 A 14 MHz il lavoro di un fotogramma richiede in media ~53 000 cicli nella modalità attract,
 ~89 000 a tutta velocità sparando sempre dal ponte 80 (-stress), al massimo ~156 000, su
 ~287 000; a 7 MHz ci sta ancora, di poco (al massimo ~102 000 con -stress, su ~143 400; nessun
-fotogramma in ritardo); a 3,5 MHz (CAPS + 3) nel
-gioco normale ce la fa (con il bot 1 sono in ritardo 10 fotogrammi su 3 000), a tutto gas
-continuo no (-stress: circa un fotogramma su sei in ritardo).
+fotogramma in ritardo); a 3,5 MHz (CAPS + 3) nessun fotogramma arriva in ritardo né nel gioco normale né a tutto gas dall'inizio (bot 1, -stress: al massimo ~62 000 su ~71 700); solo a tutto gas dal ponte 80, con tutti gli slot occupati, circa la metà.
 
 Memoria (finestre da 16K): $0000 la RAM dell'Atari (pagina 1; durante l'avvio la pagina 3 con
-il suo lavoro), $4000 le sequenze delle righe e i buffer, il font del sistema operativo da
+il suo lavoro), $4000 i buffer, il font del sistema operativo da
 $7D00 (pagina 5; `render_line` ci mette una pagina dell'immagine mentre disegna), $8000 il
 programma e la cartuccia da $A000 (pagina 2), $C000 il programma, i buffer e lo stack (pagina
 6); l'immagine del fiume dalla pagina 32, quella del pannello dalla 64, la mappa dei tile nella

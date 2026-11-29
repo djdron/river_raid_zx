@@ -51,12 +51,10 @@ El código fuente rutina a rutina, qué cambió en el código compartido con el 
 A 14 MHz el trabajo de un fotograma ocupa de media ~53 000 ciclos en el modo attract, ~89 000
 a toda velocidad disparando siempre desde el puente 80 (-stress), ~156 000 como máximo, de
 ~287 000; a 7 MHz todavía cabe, por poco (~102 000 como máximo con -stress, de ~143 400; ningún
-fotograma se retrasa); a 3,5 MHz (CAPS + 3) en el
-juego normal da abasto (con el bot 1 llegan tarde 10 fotogramas de 3 000), a todo gas siempre
-no (-stress: llega tarde más o menos uno de cada seis).
+fotograma se retrasa); a 3,5 MHz (CAPS + 3) ningún fotograma llega tarde ni en el juego normal ni a todo gas desde el principio (bot 1, -stress: ~62 000 como máximo de ~71 700); solo a todo gas desde el puente 80, con todos los huecos ocupados, más o menos la mitad.
 
 Memoria (ventanas de 16K): $0000 la RAM del Atari (página 1; durante el arranque la página 3 con
-su trabajo), $4000 las secuencias de las líneas y los búferes, la fuente del sistema operativo
+su trabajo), $4000 los búferes, la fuente del sistema operativo
 desde $7D00 (página 5; `render_line` pone ahí una página de la imagen mientras dibuja), $8000
 el programa y el cartucho desde $A000 (página 2), $C000 el programa, los búferes y la pila
 (página 6); la imagen del río desde la página 32, la del panel desde la 64, el mapa de tiles en

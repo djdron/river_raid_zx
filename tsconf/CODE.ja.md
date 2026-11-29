@@ -15,7 +15,7 @@ TS-Conf 版のコードを読みたい、あるいは速くしたい Z80 プロ�
 | | ZX Spectrum Next | TS-Conf（ZX Evolution） |
 |---|---|---|
 | プロセッサ | Z80N 28 MHz（3.5 / 7 / 14 / 28）、割り込み無効：ラスタ行のポーリングでフレームを刻む | Z80 14 MHz（3.5 / 7 / 14）、キャッシュ有効。フレーム割り込み IM 2 をイベントからイベントへフレームの下方へ動かす |
-| Z80N 命令 | `nextreg`、`mul`、`bsla de,b`、`outinb` など | なし：レジスタは `ld bc,ポート / out (c),a`。`bsla de,b` はループ（`shl_de_b`、river_raid.asm）。`mul` は不要（AY の周期は足し算で） |
+| Z80N 命令 | `nextreg`、`mul`、`outinb` など | なし：レジスタは `ld bc,ポート / out (c),a`。`mul` は不要（AY の周期は足し算で） |
 | メモリ | 8K スロット（MMU、NR $50–$57） | 16K の窓（PAGE0–PAGE3）。窓 0 は書き込み可能な RAM（MEMCONFIG）なので Atari の RAM は $0000 に置ける |
 | 川 | Layer 2、320×256、8 ビット、列単位：1 行は列を下る 320 回の書き込み、10 ページを順に | 16 色、320×240、画像の 1 行 256 バイト（1 バイト 2 点）：1 行は行に沿った 160 バイト、1 ページ |
 | スクロール | NR $17、256 行のリング | GYOFFS、512 行のリング（`scroll` 9 ビット） |
@@ -48,7 +48,7 @@ TS-Conf 版のコードを読みたい、あるいは速くしたい Z80 プロ�
 | 部分 | A | B |
 |---|---|---|
 | display：物体の配置と衝突（`display`、`ds_*`、`dh_*`、`sp_*`、`hit_*`） | 23 800 | 34 900 |
-| 川の新しい行（`river_gen`、`render_line`、`span_line`、`line_done`、`push_line`） | 12 800 | 29 800 |
+| 川の新しい行（`river_gen`、`render_line`、`line_done`、`push_line`） | 12 800 | 29 800 |
 | スプライト（`build_sprites`、`ob_*`、`pl_*`、`obj_lookup`、`sfile_put`） | 8 700 | 12 700 |
 | `apply`、パネル、割り込み（`apply`、`panel_frame`、`panel_draw`、`pc_*`、`irq`、パネル表示） | 5 700 | 5 500 |
 | 音（`sound_driver`、`snd_*`、`gs_*`。カードなしなら `ay_*`：A で約 5 800） | 3 200 | 3 300 |
@@ -59,7 +59,6 @@ TS-Conf 版のコードを読みたい、あるいは速くしたい Z80 プロ�
 | ルーチン | A | B | ファイル |
 |---|---|---|---|
 | `display`（自身のコード） | 9 600 | 11 200 | display_simple |
-| `span_line` | 3 700 | 8 900 | spans |
 | `render_line` | 3 500 | 8 400 | render |
 | `ds_edge_test` | 2 300 | 7 500 | display_simple |
 | `dh_pf` | 4 000 | 5 500 | display_hits |
@@ -80,7 +79,7 @@ TS-Conf 版のコードを読みたい、あるいは速くしたい Z80 プロ�
 | `pl_keep` | 100 | 100 | sprites |
 
 7 MHz（`TSSPEED=1`、1 フレーム約 143 400 サイクル）でも処理は同じ命令です：`-stress` で平均約 75 000、最大約
-102 000、ぎりぎり収まります。3.5 MHz（`TSSPEED=0`、1 フレーム約 71 700）では、ゲームと同じビルド（スクリーンメモリなし：`-DNOSCREEN`、tscheck は `TSNOSCREEN=1`）で bot 1 が平均約 43 000、最大約 71 700、3 000 フレーム中 10 フレーム遅れ。`-stress` は約 57 000 / 88 500、465 フレーム遅れ。`gs_send` はカードが各バイトを読むのを待ちます（14 MHz で
+102 000、ぎりぎり収まります。3.5 MHz（`TSSPEED=0`、1 フレーム約 71 700）では、ゲームと同じビルド（スクリーンメモリなし：`-DNOSCREEN`、tscheck は `TSNOSCREEN=1`）で bot 1 が平均約 39 800、最大約 61 800、最初からの `-stress` が約 40 500 / 62 000、3 000 フレーム中遅れなし。橋 80 からの `-stress` は約 65 700 / 88 300、約半分が遅れる。`gs_send` はカードが各バイトを読むのを待ちます（14 MHz で
 1 バイト約 300 サイクル）。
 
 （`prof.py` はアドレスの下で最も近いグローバルラベルをルーチン名にします。$4000 未満のアドレスは INIT_PAGE での
@@ -93,13 +92,13 @@ TS-Conf 版のコードを読みたい、あるいは速くしたい Z80 プロ�
 | 窓 | アドレス | 通常 | 切り替える者 |
 |---|---|---|---|
 | 0 | $0000–$3FFF | 1（`ATARI_PAGE`）：元のアドレスに置いた Atari の RAM | 起動時：3（`INIT_PAGE`：`sprite_pics.asm`、`gs_load.asm`、`load_rom.asm` がそこで動く） |
-| 1 | $4000–$7FFF | 5（`WORK_PAGE`）：$4000 から各行のラン（`SPANS`、32 バイト × 256 行）、$6000 からバッファ（`scan_*`、`edge_runs`、`ring_*`、`ds_objs`、`ov_exp2/4`、`eg_*`、`bg_*`、`line_*`、`edge_lo/hi`、`rnd_tab`）、$7D00 にシステムフォント | `render_line`：川の画像の 1 ページ（32–47）。`panel_draw`/`pc_*`：パネルの画像（64–79）。起動時にタイルマップ（7）、タイル（8）、スプライトの画像（24–31）。必ず 5 に戻す |
+| 1 | $4000–$7FFF | 5（`WORK_PAGE`）：$4000 は空き（`SPANS`：起動時の `load_rom` のセクターバッファー）、$6000 からバッファ（`ring_*`、`ds_objs`、`ov_exp2/4`、`eg_*`、`bg_*`、`edge_lo/hi`、`rnd_tab`）、$7D00 にシステムフォント | `render_line`：川の画像の 1 ページ（32–47）。`panel_draw`/`pc_*`：パネルの画像（64–79）。起動時にタイルマップ（7）、タイル（8）、スプライトの画像（24–31）。必ず 5 に戻す |
 | 2 | $8000–$BFFF | 2（`CODE_PAGE`）：約 $9FBF までコード、$A000 からカートリッジ | — |
 | 3 | $C000–$FFFF | 6（`HIGH_PAGE`）：約 $D7EC までコード、次に $E000 に FM 窓（`CRAM_SHADOW`：CRAM $E000–$E1FF、SFILE $E200–$E3FF。書き込みは下の RAM にも行く）、約 $FD65 までテーブルと変数、スタック、$FE00 に IM 2 のベクタ | — |
 
 画像：川はページ 32 から（`VID_PAGE`、16 ページ：512 バイトの 512 行、各行 320 点を表示）、パネルはページ 64 から
 （`VPANEL`）、タイルマップはページ 7、タイルの点はページ 8、スプライトの 512×512 点はページ 24–31（`SGPAGE`）。
-INIT_PAGE のコードは約 $11DF で、作業ページのバッファは $7C00 で終わります。FM 窓は常に開いているので、
+INIT_PAGE のコードは約 $11DF で、作業ページのバッファは $7500 で終わります。FM 窓は常に開いているので、
 $E000–$E3FF は他に使えず、$E400–$E4FF はそのレジスタです（`palette_lo` はそこにあり、読み出し専用）。
 
 ## 1 フレーム
@@ -121,8 +120,7 @@ $E000–$E3FF は他に使えず、$E400–$E4FF はそのレジスタです（`
 `../src` からコピーした同じコード：
 
 - `river_gen.asm`、`panel.asm`、`vars.inc`、`font.inc`、`random.inc`：変更なし。
-- `display.asm`、`display_simple.asm`、`spans.asm`：SPANS のページはマップしない（`nextreg $52,SPAN_PAGE` を削除：窓 1 は常に SPANS を持つ）。`spans.asm` には `rl_fill`/`rl_next`（Next での `render_line` の補助）がない。
-- `display_hits.asm`, `river_raid.asm`：`bsla de,b`（Z80N）を `shl_de_b` に、0–7 回の `sla e / rl d` のループ（`hit_line` 内：1 回の判定で最大約 100 サイクル増、1 フレーム数百）。`hit_line` の 2 回のシフトのうち 1 回目（B は平均約 5）はループの代わりにテーブル（`shl_de_b1`）：両バイトを `rot_t` から B 回ローテートした値で取り（8 ページ、`-DBEAM` モデルのバッファの上、起動後は誰も読まない；`rot_init`）、マスクでビットを合わせる、約 70 サイクル；3.5 MHz の最も重いフレームで約 600 サイクル減。
+- `spans.asm`：`rl_fill`/`rl_next` なし（Next の `render_line` の補助）。`display.asm`、`display_simple.asm`、`display_hits.asm`、`dh_pf.asm` は Next のものそのまま。
 - `display_objs.asm`：`ds_obj` は `ob_list` が読むバイトだけを書く（行と `ds_objf` は書かない。Next はそれでスプライトを描き、nxcheck が比較する）。
 - `game.asm`：`tm_colour` は BORDER に書く（CRAM の 1 項目：`TM_*` はグループ 11 の 2 以降の空き、色は `tm_cram` が設定）。`TM_COLOUR` は T がオンのときだけそれを呼ぶ。`push_line` は `scroll` を 512 行のリングで動かし（9 ビット）、画像の `scroll + RIVER_TOP` 行目に描く。
 - `play.asm`：`clear_layer2_page` は TS-Conf のもの（river_raid.asm、DMA）。`read_input` には CAPS + 1（60 Hz なし）、CAPS + 2（音オフ）、2 つ目の Kempston、Mega Drive パッドがない。CAPS + 3 は独自で、3 つの速さ（14、7、3.5 MHz）を順に切り替える。
@@ -148,13 +146,12 @@ $E000–$E3FF は他に使えず、$E400–$E4FF はそのレジスタです（`
 | `sfile_put` | `apply` | SFILE は `spr_list` で組み立てる：川のスプライト（S0）、その後ろに `sf_tail` をコピー（LEAP 付きの終端エントリ、パネルの 3 つ：針とロゴ、S1、終わり）。その後ろから前フレームの終わり（`sf_end`）までもそこでゼロに。それを DMA が SFILE へコピー（DMACTRL $85、RAM から SFILE、1 バースト。CPU は設定するだけ）。DMA が使用中（リセット時の消去）なら CPU が $E200 の FM 窓経由でコピー。 | 1 200 / 1 300 |
 | `clear_layer2_page` | `busy` 中の `main_frame`、`restart` | 1 フレームに川の画像の半分（256 行 × 160 バイト、4 ページ）を DMA の塗りつぶしで（DMACTRL $14、`dma_zero` から 80 ワード × 256 行）。リセットの最初のフレームは何もしない（`l2_wait`）。DMA が使用中なら何もしない。プロセッサは設定するだけ（約 150 サイクル）。 | |
 | `dma_wait` | `restart`、`init_video` | DMA が空くまで（DMACTRL ビット 7）。 | |
-| `init_tables` | `start` | Next と同じ（`edge_runs_init`、`ov_exp2/4`、`ring_*`、`span_class`、`edge_lo/hi`、`span_init`）；点のテーブルは `bank_init` が作る（`pix_sets`）。 | 1 回 |
+| `init_tables` | `start` | Next と同じ（`ov_exp2/4`、`ring_*`、`edge_lo/hi`）；点のテーブルは `bank_init` が作る（`pix_sets`）。 | 1 回 |
 | `init_video` | `start` | 川のモード（VPAGE 32、VCONFIG $81、PALSEL 0）。タイルマップ（ページ 7：行 0–23 はタイル 1 の黒、184 はタイル 3 で灰色の上の黒い線、185–223 はタイル 2 の灰色、224–239 は黒。川の行はなし）とタイルの点（ページ 8）。スプライトの 128K を DMA でクリア。TSCONFIG $A0（タイルレイヤー 0 とスプライトをオン）。FM 窓を永久にオンにし、CRAM と SFILE をゼロに。戦車の色。HSINT、フレーム割り込みのみ（INTMASK 1）。 | 一度 |
 | `screen_black` | `start` の最初 | TSCONFIG 0、BORDER 0、FM 窓経由で CRAM と SFILE の 1K 全部をゼロに：Wild Commander がどのモードを残していても黒に（ページ 5 にある ZX の画面がちょうど起動時のバッファの場所）。 | 一度 |
 | `tv_setup` | `restart` | PAL のみ：`init_line_tables`、RANDOM の PAL 列、`rnd_tables`。 | |
 | `test_ghost` | テストビルド | tscheck の TSGHOST、Next と同じ。 | |
 
-`span_rec`（HL = SPANS 内のある行のレコード）は Next と同じマクロで、$4000 にあります。
 
 ## render.asm：画像への 1 行
 
@@ -254,7 +251,7 @@ Next の `pokey_frame`（サンプル、パルス、17 ビットカウンタ）�
 ## load_rom.asm（INIT_PAGE、SPG ビルド）：SD カードからカートリッジ
 
 Wild Commander は .spg をフォルダも DOS もなしで起動するので、プログラムは Z-controller を通じて自分でカードを
-読みます（ポート $77 のビット 1 が /CS、ポート $57 で双方向に 1 バイト）。セクタバッファは SPANS（起動後に作り直す）。
+読みます（ポート $77 のビット 1 が /CS、ポート $57 で双方向に 1 バイト）。セクタバッファは SPANS（起動後は空き）。
 
 | ルーチン | 何をどうする |
 |---|---|
@@ -276,7 +273,7 @@ Wild Commander は .spg をフォルダも DOS もなしで起動するので、
 ## コードを変える前に知っておくこと
 
 - **共通のコード**：ゲームへの変更（ロジック、生成器、display、衝突）は、まず C++ 版、次に Next の `src/`、最後にここのコピーへ（`diff ../src/X.asm src/X.asm` は上に挙げた変更だけを示す）。TS-Conf での見せ方に関する変更はここに留まる。
-- **窓 1** は、`render_line`、`panel_draw`、起動コードが別のページをマップしている間を除いて WORK_PAGE です。どれも WORK_PAGE に戻します（SPANS とバッファがそこにある）。
+- **窓 1** は、`render_line`、`panel_draw`、起動コードが別のページをマップしている間を除いて WORK_PAGE です。どれも WORK_PAGE に戻します（バッファーがそこにある）。
 - **$E000 の FM 窓**は常に開いています：$E000–$E3FF への書き込みは CRAM と SFILE へ行く（下の RAM にも行き、`apply` はそれで読み返す）。そこに他のものを置かないこと。
 - **割り込みのリスト**は 1 つ（`ev_panel`）：`apply` がスクロール文字の X を書き込み、DI の下でセットする。その割り込みはその後、表示中のフレームで来る。
 - **行末で取り込まれるレジスタ**（VPAGE、GYOFFS、GXOFFS）は、1 行前の割り込みで設定すること。割り込みは HSINT 208（右端）で来るので、3.5–14 MHz で時間は足ります。

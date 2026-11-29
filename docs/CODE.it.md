@@ -13,7 +13,7 @@ file `display*.asm`, `panel.asm` e `sound_driver` sono descritti qui per entramb
 modifiche di TS-Conf sono elencate là); il resto qui, l'immagine, gli sprite, il Copper, il
 pannello, il suono sul DAC, l'avvio, è proprio del Next. Una tabella delle differenze tra le due
 macchine è all'inizio di tsconf/CODE.it.md. L'hardware proprio del Next come lo usa questo
-codice: istruzioni Z80N (`nextreg`, `mul`, `bsla`), slot da 8K, Layer 2 per colonne, il Copper, la
+codice: istruzioni Z80N (`nextreg`, `mul`), slot da 8K, Layer 2 per colonne, il Copper, la
 tilemap, sprite con scala, zxnDMA e DAC, tre AY, 50 e 60 Hz.
 
 ## I numeri
@@ -37,7 +37,7 @@ Per parti (A / B):
 |---|---|---|
 | il display: posizionamento degli oggetti e collisioni (`display_simple`, `display_objs`, `display_hits`, `sp_*`) | 29 400 | 42 000 |
 | suono (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 26 900 | 39 300 |
-| nuove righe del fiume (`river_gen`, `render_line`, `rl_fill`, `span_line`, `push_line`) | 19 300 | 44 800 |
+| nuove righe del fiume (`river_gen`, `render_line`, `rl_fill`, `push_line`) | 19 300 | 44 800 |
 | sprite e lista del Copper (`build_sprites`, `ob_*`, `pl_*`, `build_copper`) | 9 900 | 15 000 |
 | la logica del gioco e il resto (`prepare`, `main_loop`, `move_objects`, `random_step`, la stampa del pannello, …) | 9 400 | 10 500 |
 
@@ -48,7 +48,6 @@ Le routine più costose (A / B):
 | `pk_noise` | 4 600 | 12 900 | sound_pulses |
 | `display` (codice proprio) | 10 500 | 12 200 | display_simple |
 | `render_line` | 4 100 | 10 000 | render |
-| `span_line` | 4 000 | 9 700 | spans |
 | `snd_sum` | 8 600 | 8 600 | sound |
 | `ds_edge_test` | 2 600 | 8 500 | display_simple |
 | `rl_fill` | 3 800 | 8 300 | spans |
@@ -86,7 +85,7 @@ Slot da 8K ($0000, $2000, … $E000) e le pagine al loro interno:
 | slot | indirizzo | normalmente | rimappato da |
 |---|---|---|---|
 | 0–1 | $0000–$3FFF | 30–31: la RAM dell'Atari agli indirizzi dell'originale | `pokey_frame`: 14–15, il contatore a 17 bit di POKEY (`poly17.bin`), mentre fa i campioni |
-| 2 | $4000–$5FFF | varia: nessuna pagina fissa | `render_line`: 18–27 (Layer 2, una pagina ogni 32 colonne); `display`, `span_line`, `spans_clear`: 28 (`SPAN_PAGE`, le sequenze delle righe); `panel_frame`: 11 (la mappa della tilemap); `panel_init`: 10, 11; `pokey_frame` e ciò che chiama: 13 (`SOUND_PAGE`, il codice del suono; anche `sound_init`, per `ay_quiet`) |
+| 2 | $4000–$5FFF | varia: nessuna pagina fissa | `render_line`: 18–27 (Layer 2, una pagina ogni 32 colonne); `panel_frame`: 11 (la mappa della tilemap); `panel_init`: 10, 11; `pokey_frame` e ciò che chiama: 13 (`SOUND_PAGE`, il codice del suono; anche `sound_init`, per `ay_quiet`) |
 | 3 | $6000–$7FFF | 12: buffer (`copper_list`, `ds_objs`, `sprite_list`, `ov_exp2`/`ov_exp4` (i punti di un byte allargati, `dh_obj`), i varchi del bordo `eg_*` (`ds_edge_test`), l'anello del DAC a $7C00); `dh_pf` a $7A00 (`P12_CODE`, copiato dalla pagina 7 all'avvio: nella pagina 6 non c'è spazio) | solo all'avvio: 7 (`panel_init`, `sound_init7`, `load_rom`). **Mai mentre suona il suono**: il DMA legge l'anello attraverso questo slot |
 | 4 | $8000–$9FFF | 4: codice | — |
 | 5 | $A000–$BFFF | 5: la cartuccia, letta da River_Raid.rom | — |
@@ -130,12 +129,12 @@ Il file principale: disposizione della memoria, `include`, assemblaggio delle pa
 | `restart` | `start`; CAPS + 1 | La macchina "accesa" nello standard di `tv_pal`: `tv_setup`, Layer 2 pulito (tutte le 10 pagine insieme), `sound_init`, `start_attract`, cade in `main_frame`. |
 | `main_frame` | ogni fotogramma | Vedi *Il fotogramma*. ~340 cicli propri. |
 | `wait_frame` | `main_frame` | Attende attivamente su NR $1F rispetto a `wait_line`. Il suo tempo è inattività, non lavoro. |
-| `init_tables` | `start` | Una volta: le tabelle: `ring_lo`/`ring_hi` (le 160 righe della memoria dello schermo in ordine), `span_class` (il colore di un byte se i suoi 4 pixel sono uguali), `span_init` (le maschere), una lista del Copper vuota. |
-| `tv_setup` | `restart` | Le impostazioni dello standard: NR $05 50/60 Hz, `init_line_tables`, `wait_line`, la mappa casuale, la parte del pannello del Copper (`copper_panel_ntsc`/`_pal` copiate, il grigio inserito, `COPPER_GREY`), il primo scorrimento Y della tilemap, finestre di clip (Layer 2 fino all'ultima riga grigia del pannello, sprite, tilemap). |
+| `init_tables` | `start` | Una volta: le tabelle: `ring_lo`/`ring_hi` (le 160 righe della memoria dello schermo in ordine), una lista del Copper vuota. |
+| `tv_setup` | `restart` | Le impostazioni dello standard: NR $05 50/60 Hz, `wait_line`, la mappa casuale, la parte del pannello del Copper (`copper_panel_ntsc`/`_pal` copiate, il grigio inserito, `COPPER_GREY`), il primo scorrimento Y della tilemap, finestre di clip (Layer 2 fino all'ultima riga grigia del pannello, sprite, tilemap). |
 | `init_video` | `start` | Bordo nero, niente ULA, trasparenza globale $E3, Layer 2 320×256×8 nel banco 9, ordine dei livelli (tilemap sopra gli sprite sopra il Layer 2), le palette: le 4 voci del Layer 2, le 128–255 degli sprite = i colori dell'Atari, NR $15 con il clip degli sprite in modalità sopra il bordo. |
 | `test_ghost` | build di prova, dopo `display` quando `test_ghost_on` | NXGHOST di nxcheck: le collisioni dell'aereo e il carburante impostati in modo che non possa schiantarsi. |
 
-Inoltre: `span_rec` (macro: HL = il record da 32 byte della riga del fiume A in SPAN_PAGE), la
+Inoltre: la
 `palette` (colore Atari → colore Next, 256 byte) e `random_columns`, le variabili `TEST`
 (`start_bridges_hi`, `snd_passed`, `test_ghost_on`).
 
@@ -153,8 +152,8 @@ Lo stato sta agli indirizzi della RAM dell'originale.
 | `steer`, `change_speed` | `fly_plane` | La X dell'aereo con una frazione sotto il pixel; la velocità $40–$FE. | |
 | `explode` | `fly_plane` | A4E0–A589: lo slot diventa un'esplosione, i punti (BCD), il bonus di un ponte. | |
 | `crash` | `fly_plane`, `explode` | sub $B1C0: l'aereo si schianta, con un suono d'evento; `section_checkpoint`. | |
-| `draw_bullet`, `move_bullet` | `fly_plane`, `crash` | Le 8 righe del proiettile nella memoria del missile 2 (solo `-DBEAM`; altrimenti `draw_bullet` torna subito). | 380 / 520 |
-| `new_game`, `reset` | START, fine partita, ritorno | sub $B0F1: il fiume e gli oggetti azzerati (`restore_checkpoint`), `clear_screen_memory` (solo con la memoria dello schermo: build di verifica e del raggio), `busy` = 13 o 8 fotogrammi. | |
+| `move_bullet` | `fly_plane`, `crash` | BULLET_Y = A (l'originale disegna anche il proiettile nelle righe del missile 2; `dh_lists` le prende da BULLET_Y). | |
+| `new_game`, `reset` | START, fine partita, ritorno | sub $B0F1: il fiume e gli oggetti azzerati (`restore_checkpoint`), `clear_screen_memory` (solo con la memoria video: la build del controllo), `busy` = 13 o 8 fotogrammi. | |
 | `clear_layer2_page` | `main_frame` durante `busy`, `restart` | Due delle 10 pagine del Layer 2 pulite a fotogramma (`l2_clear` conta); nessuna nel primo fotogramma del reset (`l2_wait`: la sua immagine è ancora mostrata), e intanto `apply` nasconde le righe del fiume (`l2_hidden`). ~1 100 a fotogramma in media su A, ma una pagina sono 8 KB di scritture nei fotogrammi in cui gira. | 1 100 / 570 |
 | `finish_reset`, `finish_respawn`, `respawn_or_game_over` | | Dopo il reset: il fiume continua dal checkpoint, il giocatore successivo o la fine partita. | |
 | `swap_players`, `update_high_score`, `set_up_game`, `select_game` | | Due giocatori, record con i suoi byte di controllo, il numero di partita. | |
@@ -171,9 +170,8 @@ Lo stato sta agli indirizzi della RAM dell'originale.
 | `rnd_tables` | fine di `tv_setup` | `rnd_tab` e `rnd_col16` dalle colonne dello standard (`rnd_cols`): ogni voce lo XOR delle colonne del suo valore. | |
 | `bank_colour` | `vbi`, `start_attract` | sub $AFD0: la tonalità della riva (cambia mentre in alto entra un ponte). | 200 / 200 |
 | `start_attract` | `restart` | Lo stato della modalità attract alla sua prima riga (partita 1, niente aereo). | |
-| `draw_logo_and_needle` | `reset`, `start_attract` | L'arcobaleno e la lancetta del carburante nella memoria player-missile, come li lascia sub $B0F1 (solo `-DBEAM`; sul Next sono sprite). | |
-| `push_line` | `scroll_river`, `start_attract` | Una nuova riga del fiume: `next_line` (river_gen) registra i suoi pezzi in `dl_seg`, poi a `line_done` `render_line` (Layer 2) e `span_line` (le sequenze per le collisioni) disegnano da quelli; con la memoria dello schermo (build di verifica e del raggio, `SCREEN_MEMORY`) i byte della riga vanno anche attraverso `line_buf` nella memoria dello schermo (48 LDI, l'indirizzo della riga in alto una riga più su). | |
-| `prepare` | `main_frame` | AE99–AF38 all'inizio del fotogramma: il carro e il colpo usciti sotto lo schermo, il colore del colpo, vite, ponti e punteggio del pannello. Le forme nella memoria player-missile ($0B00–$0FFF) solo nella build del modello a cicli (`-DBEAM`): gli sprite e le collisioni del Next le prendono dalla ROM. | ~2 000 (3 000 con le copie) |
+| `push_line` | `scroll_river`, `start_attract` | Una nuova riga del fiume: `next_line` (river_gen) registra i suoi pezzi in `dl_seg` e, mentre `draw_line` li mette, i numeri della riga (`sl_piece`, `span_numbers`: spans.asm); poi a `line_done` `render_line` la disegna in Layer 2; con la memoria video (la build del controllo, `SCREEN_MEMORY`) i byte della riga passano anche per `line_buf` nella memoria video (48 LDI, l'indirizzo della riga in cima una riga più su). | |
+| `prepare` | `main_frame` | AE99–AF38 all'inizio del fotogramma: il carro e il colpo usciti in basso dallo schermo, il colore del colpo, vite, ponti e punti del pannello. L'originale mette anche le forme nella memoria player-missile; qui gli sprite e le collisioni le prendono dalla ROM. | ~2 000 (3 000 con le copie) |
 | `drive_tank` | `main_loop` | A21B: il carro sulla strada avanza, spara sul bordo del fiume. | |
 | `move_objects` | `main_loop` | A26C–A2ED: gli oggetti negli slot si animano e si muovono (navi ed elicotteri girano al bordo: il flag del bordo dello slot dal display). | 2 000 / 3 700 |
 | `move_missile`, `move_shell` | `main_loop_end` | Il missile dell'elicottero, il colpo del carro. | |
@@ -217,23 +215,23 @@ vola l'aereo.
 | `bank_init`, `pix_sets` | `start` (pagina 7, dopo `panel_init`) | I colori della riva, ciascuno una volta: $D2, $D6, quelli delle 20 righe di strada (`bank_cols`, `bank_n`, al massimo 8), le voci del Layer 2: 1, poi 4–10 (`bank_set`); le tabelle dei punti dei due verdi, 4 pagine ciascuna (`pix_set0` a $F700 nella pagina 1, `pix_set1` a $6C00 nella pagina 12, scritta attraverso lo slot 2): il byte b della pagina k è il punto k di b come lo tiene il Layer 2 (0, 2, 3 se stessi, 1 la voce del verde); `rl_k1` ($6B00): il valore di un pezzo 0, $AA, $FF come suo colore ($55 lo mette `line_bank`). | una volta |
 | `bank_set` | `bank_init`, `apply` | Le voci della riva del Layer 2: i loro colori (E = 1) o nero (E = 0, i colori spenti: `apply`, quando cambia `show_bank`, `ap_bank_on`). | |
 
-## spans.asm: le sequenze delle righe per le collisioni con il playfield
+## spans.asm: i numeri di ogni riga del fiume per le collisioni col playfield
 
-Ogni riga del fiume ha un record da 32 byte in SPAN_PAGE (pagina 28 a $4000), in un anello di 256:
-i cicli di colore dove iniziano e finiscono le sue sequenze di riva (colore 1) e di bordo (colore
-2). Le collisioni verificano le righe degli sprite contro queste sequenze invece che contro i
-pixel. Con lo stesso indice dell'anello, i suoi varchi: `eg_e1`–`eg_s2` e `eg_e3`–`eg_s4`
-(pagina 12) l'acqua tra le sequenze del bordo (con 2 sequenze quella tra loro, con 4 tra la 1ª e
-la 2ª e tra la 3ª e la 4ª, con nessuna tutta la riga, altrimenti nessuna: $FF); `bg_e1`–`bg_s2`,
-`bg_e3`–`bg_s4` (pagina 1) i due varchi più larghi tra le sequenze della riva (dal ciclo 32 prima
-della prima a 224 dopo l'ultima). Un riquadro dentro un varco non tocca nulla sulla riga.
+Ogni riga del fiume è qualche numero al suo indice in un anello di 256 (riga k dall'alto a
+`span_top` + k): i varchi della sua acqua `eg_e1`–`eg_s2` e `eg_e3`–`eg_s4` (pagina 12; il
+secondo con un'isola) e quelli della sua riva `bg_e1`–`bg_s2`, `bg_e3`–`bg_s4` (pagina 1: tra
+le sequenze di verde; una riga lampeggiante, con la riva nel colore del bordo, non ne ha).
+Cicli 32–224. Il bordo sta in un varco della riva fuori dall'acqua, la riva fuori dai varchi
+della riva. Un riquadro dentro un varco non tocca niente sulla riga. Su 27 000 righe (bot,
+attract, dal ponte 50) questi numeri hanno dato esattamente le sequenze di riva e bordo di ogni
+riga.
 
 | routine | chiamata | cosa e come | A / B |
 |---|---|---|---|
-| `span_line` | `line_done` | Il record della nuova riga dai pezzi di `dl_seg`, senza guardare alcun pixel: un pezzo di un valore è tutto un colore (`span_class`), una riga di decorazione quello della riva (come i bankRuns del port in C++, la riga senza decorazione), le sequenze di un bordo pronte da `edge_runs` secondo il suo pezzo (il ciclo nel pezzo e il suo colore, tagliato al byte 48); ogni cambio di colore chiude una sequenza (`.change`). Poi i suoi varchi (`.gaps` dalle sequenze del bordo, `.bgaps` da quelle della riva: i due più larghi tenuti, `.gap`). | 4 200 / 10 300 |
-| `edge_runs_init` | `init_tables` (avvio) | Ogni pezzo di bordo che il generatore usa (offset 0–30 della tabella a $B800) in `edge_runs` (pagina 12, 16 byte per pezzo): i pixel 0–7 dei suoi due byte, una coppia (il pixel, il suo colore; 3, l'acqua, come 0) al primo e a ogni cambio, $FF dopo. | una volta |
-| `spans_clear` | `start_attract` | Nessuna sequenza su nessuna riga (memoria dello schermo pulita). I varchi restano: senza sequenze non si può toccare nulla, qualunque cosa dicano, e ogni nuova riga li rifà. | |
-| `span_init` | `init_tables` | Le maschere: i bit i..j di un byte (`span_masks`). | |
+| `sl_piece` | `dl_edge` (`draw_line`), per pezzo di bordo | La x del pezzo dal suo byte e dal suo punto nel byte (offset del pezzo / 4 & 3): in un pezzo sinistro la riva finisce a x, l'acqua comincia a x + 4; in uno destro l'acqua finisce a x, la riva comincia a x + 4 (il bordo 4 punti); in `sl_p`, gli offset dei primi due pezzi in `sl_o`. | |
+| `span_numbers` | fine di `draw_line` | `span_top` su di uno; i numeri della riga da `sl_p`: 2 pezzi, l'acqua tra le rive; 4, l'acqua ai due lati di un'isola; una riga lampeggiante (pezzi da $10): il varco della riva tutta la riga; un'isola piccola (pezzo d'inizio da $10): niente riva sopra. | |
+| `spans_clear` | `start_attract` | Niente su nessuna riga: il primo varco di ogni tipo tutta la riga (una pagina alla volta; il secondo allora non si guarda mai). | |
+
 
 ## display_simple.asm: gli oggetti piazzati, le loro collisioni
 
@@ -244,19 +242,15 @@ puntatori di forma e colore, x, dimensione), i risultati delle collisioni in HIT
 
 `display` (~11 800 / 13 500 propri):
 
-1. Mappa SPAN_PAGE, `dh_lists` (i descrittori degli altri sprite), i registri puliti e impostati come B527–B55C, `bm_hitclr`, `dh_sprites` (HIT = $FF, poi gli altri sprite con la riva e tra loro).
-2. `.slot`, per ogni slot da FIRST_SLOT: IY sul tipo d'aspetto dello slot (pagina 5: tipo, X, dimensione a IY + 11, + 22, + 33, letti lì, nessuna copia), Y e i flag tenuti (`ds_y`, `ds_flags`), `ds_edge_kind`; l'inizio = max(y, $5D); la prima riga = y + height[type] − inizio (≥ $80: sparita in alto, il successivo); X = inizio + 3 (oltre 255: la fine); righe = min(riga + 1, 256 − X); `ds_rowp` il byte della prima riga; `ds_obj` (le righe in `ds_objs`); un ponte: `.road` (`-DBEAM`) (il colore della strada dalla riga di scansione dopo ciascuna sua riga, X − 69 + 1; il colore della riva della sezione dopo l'ultima a meno che X non si sia riavvolto, tramite `ds_bank`; il colore di una riga solo quando differisce dalla riga sopra). Le prime righe di forma e colori si calcolano sul posto (DE, BC per `ds_obj`). Le tabelle della ROM (altezza, forma, colori) si leggono con somme a 8 bit (`ROM_SHAPES` e `ROM_COLOURS` iniziano a inizio pagina).
-3. Il bordo (P3PF) per i tipi 8–$0D (`ds_edge_kind`: elicotteri, mongolfiere, navi ci girano): `ds_edge_test`, poi `ds_set_flags`.
+1. `dh_lists` (i descrittori degli altri sprite), `dh_sprites` (HIT = $FF, poi gli altri sprite con la riva e tra loro).
+2. `.slot`, per ogni slot da FIRST_SLOT: IY sul tipo d'aspetto dello slot (pagina 5: tipo, X, dimensione a IY + 11, + 22, + 33, letti lì, nessuna copia), Y e i flag tenuti (`ds_y`, `ds_flags`), `ds_edge_kind`; l'inizio = max(y, $5D); la prima riga = y + height[type] − inizio (≥ $80: sparita in alto, il successivo); X = inizio + 3 (oltre 255: la fine); righe = min(riga + 1, 256 − X); `ds_rowp` il byte della prima riga; `ds_obj` (le righe in `ds_objs`). Le prime righe di forma e colori si calcolano sul posto (DE, BC per `ds_obj`). Le tabelle della ROM (altezza, forma, colori) si leggono con somme a 8 bit (`ROM_SHAPES` e `ROM_COLOURS` iniziano a inizio pagina).
+3. Il bordo (P3PF) per i tipi 8–$0D (`ds_edge_kind`: elicotteri, mongolfiere, navi ci girano): `ds_edge_test`, poi i flag dello slot (bit 0).
 4. Contro il proiettile, il colpo del carro (non un ponte) e l'aereo: `dh_obj`; un contatto memorizza lo slot (HIT_BULLET_OBJECT, HIT_SHELL_OBJECT, HIT_PLANE_OBJECT), quindi resta l'ultimo scendendo lungo lo schermo.
-5. `.end`: `test_ghost` (build di prova); `ds_bank_fill` solo con `-DBEAM`.
+5. `.end`: `test_ghost` (build di test).
 
 | routine | chiamata | cosa e come | A / B |
 |---|---|---|---|
-| `ds_edge_test` | `display`, per oggetto dei tipi 8–$0D | A = $02 se l'estensione di una riga (dal suo primo punto all'ultimo) incontra una sequenza di bordo sulla sua riga (l'`edgeTouches` del port in C++). Il riquadro dell'oggetto (da X a X + 8, 16 o 32 cicli; niente oltre il ciclo 255) per riga contro i varchi d'acqua della riga (`eg_*`, l'indice d'anello della riga avanza di uno); dentro uno, la riga successiva. Altrimenti il primo e l'ultimo punto della riga (`edge_lo`/`edge_hi` scalati dalla dimensione: `.s1`/`.s2`, più X: `.ex1`/`.ex2`) contro le sequenze di bordo della riga (il suo record): una sequenza in mezzo è un contatto, niente punto per punto. | 3 200 / 10 200 |
-| `ds_set_flags` | `display` | Il bit del bordo dell'oggetto nei flag del suo slot (bit 0). | 1 100 / 1 300 |
-| `ds_bank` | `display` (`-DBEAM`) | Un cambio del colore della riva dalla riga di scansione A (la strada di un ponte e ritorno): in `ds_bank_ev`. | |
-| `ds_bank_fill` | fine di `display`, solo `-DBEAM` | `scan_bank` per ogni riga del fiume da `ds_bank_ev` (lo legge solo il display del raggio; nel gioco il colore della riva va per riga: `line_bank`). | |
-| `ds_edge_only` | `display` | Il bit del bordo solo per i tipi che lo leggono. | |
+| `ds_edge_test` | `display`, per ogni oggetto dei tipi 8–$0D | A = $02 se l'estensione di una riga (dal primo punto all'ultimo) tocca il bordo sulla sua riga del fiume (l'`edgeTouches` del port in C++). Il riquadro dell'oggetto (da X a X + 8, 16 o 32 cicli; niente oltre il ciclo 255) per riga contro i varchi d'acqua della riga (`eg_*`, l'indice della riga avanza di uno); dentro uno, la riga successiva. Altrimenti il primo e l'ultimo punto della riga (`edge_lo`/`edge_hi` secondo la dimensione, più X) contro i numeri della riga (`ln_edge`), niente punto per punto. | 3 200 / 10 200 |
 
 ## display_objs.asm
 
@@ -279,29 +273,20 @@ prossimo `prepare`) nessuna riga.
 |---|---|---|---|
 | `dh_lists` | inizio di `display` | Righe, posizioni e basi dei descrittori; poi la fine di ciascuno (campo 2). | 1 300 / 1 300 |
 | `dh_sprites` | `display` | HIT = $FF, poi HIT 0 dove: il carro incontra il bordo (P1PF), l'aereo la riva (P2PF), il missile e il proiettile la riva o il bordo (M0PF, M2PF): `dh_pf`; l'aereo e il colpo del carro (P2PL bit 0), il missile e l'aereo (M0PL): `dh_pair`. | |
-| `dh_pf` | `dh_sprites` | Nella pagina 12 (`dh_pf.asm`, come quello del TS-Conf). Prima il riquadro contro i varchi su tutte le righe dello sprite insieme (`DH_GAP`): dentro su ognuna, niente; altrimenti riga per riga, il byte della riga da DE con la maschera nell'istruzione. NZ: le righe dello sprite IX incontrano il playfield (DE: `sp_edge`, `sp_bank`, `sp_under`). Per riga del fiume: prima il byte della riga sotto la maschera (nessun punto: la riga successiva), poi il suo riquadro (da X a X + i suoi cicli) nei varchi della riga (A: bit 0 gli `eg_*` del bordo, bit 1 i `bg_*` della riva); dentro, nulla; altrimenti le estremità della riga contro le sequenze (la funzione `sp_*`). Si ferma al primo contatto. | 4 400 / 6 000 |
-| `sp_edge`, `sp_bank`, `sp_under` | `dh_pf` | La riga di uno sprite contro le sequenze della riga di bordo (marrone), riva (verde) o entrambi, come lo `spanTouches` del port in C++: il suo primo e ultimo punto (`sp_ends`: `edge_lo`, `edge_hi`, la larghezza della dimensione, più X) contro le sequenze (`sp_runs`), una sequenza in mezzo è un contatto; il record della riga tramite `sp_rec`. | |
-| `dh_pair` | `dh_sprites` | NZ: le righe di due sprite si incontrano: `hit_setup` sui loro cicli, poi per ogni riga che hanno entrambi i bit di ciascuno (`dh_bits`, `hit_wide` secondo la sua dimensione) in `hit_a`, `hit_b`, e `hit_line`. | |
+| `dh_pf` | `dh_sprites` | Nella pagina 12 (`dh_pf.asm`, come quello del TS-Conf). Prima il riquadro contro i varchi su tutte le righe dello sprite insieme (`DH_GAP`): dentro su tutte, niente; altrimenti riga per riga: il byte della riga sotto la maschera (nessuno: la riga dopo), il suo riquadro (da X a X + i suoi cicli) nei varchi della riga (A: bit 0 quelli dell'acqua `eg_*`, bit 1 quelli della riva `bg_*`); dentro, niente; altrimenti la funzione `sp_*` (DE: `sp_edge`, `sp_bank`, `sp_under`). NZ al primo contatto. | 4 400 / 6 000 |
+| `sp_edge`, `sp_bank`, `sp_under` | `dh_pf` | La riga di uno sprite contro la riga del fiume `bm_line` (`sp_line`: il suo indice), come lo `spanTouches` del port in C++: il primo e l'ultimo punto (`sp_ends`: `edge_lo`, `edge_hi`, la larghezza secondo la dimensione, più X), tagliati ai cicli 32–224, contro i numeri della riga: `ln_edge` non dentro l'acqua e su un varco della riva, `ln_bank` non dentro un varco della riva, `ln_under` non dentro l'acqua (`LN_INSIDE`). | |
+| `dh_pair` | `dh_sprites` | NZ: le righe di due sprite si incontrano: `hit_setup` sui loro riquadri (IX: qualsiasi dimensione, il missile doppio; IY: singolo), poi per ogni riga comune i loro bit (`dh_bits`) in `hit_test`. | |
 | `dh_bits`, `dh_end` | `dh_pf`, `dh_pair`, `dh_obj` | I bit dello sprite IX sulla riga A: il byte della riga sotto la maschera, già in alto (Z: nessuno); la riga dopo la sua ultima (`dh_lists` la mette nel campo 2 una volta per fotogramma). | 400 / 500 |
-| `dh_obj` | `display`, per oggetto (proiettile, colpo, aereo) | NZ: lo sprite IX tocca le righe dell'oggetto corrente (`ds_rowp`, dalla riga di X = `ds_counter`, `ds_rows` di esse, a X e dimensione dello slot: IY + 22, + 33). Prima le righe che hanno entrambi (`ds_l1`, `ds_l2` da `display`, la fine dello sprite: la maggior parte degli oggetti non ne ha in comune), poi `hit_setup` sui cicli dell'oggetto (8, 16 o 32) e dello sprite; per riga il byte della riga dell'oggetto (zero: la successiva) e i bit dello sprite, ciascuno allargato (`hit_wide`), `hit_line`. | 4 900 / 6 100 |
-| `hit_setup` | `dh_obj`, `dh_pair` | Z: i cicli dei due riquadri (B da, C largo; D da, E largo) non si incontrano; altrimenti la finestra dove entrambi sono sui cicli del playfield (32–223, al massimo 8 di larghezza): dove inizia nei punti di ciascuno (`hit_ka`/`hit_sa`, `hit_kb`/`hit_sb`: byte, bit) e i bit dei suoi cicli (`hit_w`). | 500 / 700 |
-| `hit_wide` | `dh_obj`, `dh_pair` | I punti del byte A un ciclo per bit in DE e oltre (dimensione C: 1, 2 o 4 cicli per punto, da `ov_exp2`, `ov_exp4`: tabelle fatte da `init_tables`), poi uno zero. | |
-| `hit_line` | `dh_obj`, `dh_pair` | NZ: i punti di `hit_a` e `hit_b` si incontrano nella finestra: i due byte di ciascuno dal suo inizio spostati con `bsla de,b` (Z80N, 8 cicli), messi in AND tra loro e con `hit_w`. | |
+| `dh_obj` | `display`, per oggetto (proiettile, colpo del carro, aereo) | NZ: lo sprite IX tocca le righe dell'oggetto corrente (`ds_rowp`, dalla riga di X = `ds_counter`, `ds_rows` righe, a X e dimensione dello slot: IY + 22, + 33). Prima le righe comuni (`ds_l1`, `ds_l2` da `display`, la fine dello sprite: la maggior parte degli oggetti non ne ha), poi `hit_setup` sul riquadro dell'oggetto (8, 16 o 32 cicli) e su quello dello sprite; per riga il byte della riga dell'oggetto (zero: la successiva) e i bit dello sprite in `hit_test`. | 4 900 / 6 100 |
+| `hit_setup` | `dh_obj`, `dh_pair` | Z: i riquadri (A da B, largo C, dimensione A; B da D, largo E) non si incontrano sul playfield; altrimenti `hit_test` preparato per loro: il byte di B scorso a destra di D = (X di B − X di A) & 7 (pagine `HT_LO` + D e `HT_HI` + D; D = 0: `HT_IDENT`, `HT_ZERO`), i byte K e K + 1 di A (K = quella differenza >> 3: il byte stesso, le pagine di `ov_exp2` o `ov_exp4`, oltre `HT_ZERO`); solo dove i riquadri vanno oltre i cicli 32–223, maschere per i due byte di A. | 500 / 700 |
+| `hit_test` | `dh_obj`, `dh_pair` | NZ: il byte L di A e il byte C di B si incontrano: quattro letture da tabella e AND, niente calcolato (~100 cicli). | |
+| `hit_init` | `tv_setup` | Le tabelle nella RAM dell'Atari che nessun altro usa: zeri a $0A00, un byte così com'è a $1800, scorso a destra di D a $1100 + D × 256 e ciò che lascia al byte successivo a $1800 + D × 256 (D 1–7); `start_attract` le lascia. | una volta |
 
-## display.asm: le verifiche del playfield (e il vecchio modello del raggio)
+## display.asm
 
-Gran parte di questo file è il modello completo, esatto al ciclo, del DLI (`op`, `bm_events`,
-`bm_draw`, `rec_set`, `p3_scan`, `bm_wsync`, il corpo di `collide` del raggio…), conservato come
-riferimento e assemblato solo con `-DBEAM`. Assemblato sempre:
+`RIVER_FIRST` e `display_simple.asm`. Il vecchio modello a cicli del DLI (il Beam del port in
+C++) non c'è più: il riferimento dei controlli è il port in C++.
 
-| routine | chiamata | cosa e come | A / B |
-|---|---|---|---|
-| `pf_under`, `pf_bank`, `pf_edge`, `pf_none` | il display del raggio (`-DBEAM`) | La riga dello sprite (bit D dal bit 7, posizione E, dimensione A: 1, 2 o 4 cicli per bit) sulla riga `bm_line` è sopra la riva, il bordo o uno dei due, punto per punto? Trova il record della riga (`pf_line`), poi ne percorre le sequenze (`pf_size`). Il gioco non le usa più. | |
-| `pf_line` | `pf_bank`, `pf_edge` | HL = il record della riga `bm_line` (carry: una riga del fiume). | |
-| `pf_size`, `pf_v1`, `pf_v2`, `pf_v4` | `pf_*` | Le sequenze sotto lo sprite: una sequenza che sovrappone i cicli dello sprite si verifica contro i suoi bit con `span_masks` (D: la pagina delle maschere); una variante per dimensione (N spostamenti trasformano un offset in cicli in un indice di bit). | |
-| `collide` (`.add`, `.pair`, `.overlap`, `.entry`) | il display del raggio (`-DBEAM`) | Una lista degli sprite su una riga (bit, posizione, dimensione) e la verifica punto per punto della sovrapposizione di due di loro; il gioco non la usa più. | |
-| `bm_hitclr` | `display` | HITCLR: i bit di collisione puliti. | 1 500 / 1 700 |
-| `init_line_tables` | `tv_setup` | Per riga di scansione: i cicli di ANTIC al suo inizio (`line_start`) e quelli rimasti dopo il disegno (`line_after_draw`); ora li legge solo il modello `-DBEAM`. | |
 
 ## sprites.asm: sprite, il Copper, `apply`, il pannello
 
@@ -395,7 +380,7 @@ sopra l'anello (vedi NOTES: lo scricchiolio).
 - **Il codice automodificante** è comune nei cicli caldi: valori immediati e destinazioni di salto inseriti (`.bx1/.be1/.bx2/.be2/.ex1/.ex2/.s1/.s2/.pv/.pv_bits/.pv_end/.pv_x` di `ds_edge_test`; `.mode/.x0a…/.x1d/.bits/.fn` di `dh_pf`; `.jp` di `snd_sum`; `.pf/.pq` dei `pk_*`). Una variante va verificata byte per byte (un `add a,a` rimasto ha una volta raddoppiato il suono).
 - **Punti d'ingresso srotolati**: `snd_sum` salta nel mezzo di un blocco `rept` per il resto.
 - **Lo slot 2** è una finestra di lavoro: una routine che vi serve una pagina la mappa e non la ripristina; il prossimo utente mappa la sua. **Lo slot 3** deve restare la pagina 12 mentre suona il suono.
-- **Le tabelle sono allineate alla pagina** così che `ld h,high table / ld l,index` sia la ricerca: `span_masks`, `span_class`, `edge_lo/edge_hi`, `obj_head`, `ov_exp2`/`ov_exp4`, `eg_*`, `bg_*`, la palette.
+- **Le tabelle sono allineate alla pagina** così che `ld h,high table / ld l,index` sia la ricerca: `edge_lo/edge_hi`, `obj_head`, `ov_exp2`/`ov_exp4`, `eg_*`, `bg_*`, la palette.
 - **Le verifiche**: dopo ogni modifica, `nxcheck` confronta a ogni fotogramma con il port in C++ stato e memoria dello schermo, il colore della riva per riga, gli oggetti come disegnati, la lista e la memoria del Copper, e alla fine l'immagine. Il set completo richiede ~25 minuti su 2 core (HANDOFF.it.md, *Metodo*). Un assemblaggio fallito lascia le vecchie pagine: controllare prima l'output della build.
 - **Misurare**: `NXHISTALL=file` (tutti i fotogrammi) o `NXHIST=file` (un fotogramma) e `tools/prof.py`; `NXSLOW=T` elenca i fotogrammi oltre T cicli. `NXHISTAPPLY=file` fa lo stesso per `apply` (dalla fine di `wait_frame`) e ne stampa media e massimo; `tools/prof_local.py build/test.sym file fotogrammi [routine…]` divide il tempo anche per etichette locali (`ds_edge_test.row`, `panel_frame.mod`, …). I fotogrammi più pesanti: `-stress` con `NXBRIDGE=80 NXGHOST=1 NXGAME=1`.
 - **apply** (~7 400 a fotogramma, non nelle tabelle sopra): la scritta scorrevole ~1 700 (lo scorrimento X mod 320 per sottrazione ~650 di questi), lancetta e logo ~1 400, il pannello ~200 (solo ciò che è cambiato), gli attributi degli sprite ~1 800, la lista del Copper ~1 200.

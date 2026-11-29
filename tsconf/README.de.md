@@ -50,12 +50,10 @@ Der Quelltext Routine für Routine, was am gemeinsamen Code des Next geändert i
 Bei 14 MHz braucht die Arbeit eines Bildes im Attract-Modus durchschnittlich ~53 000 Takte,
 ~89 000 bei voller Geschwindigkeit mit Dauerfeuer ab Brücke 80 (-stress), höchstens ~156 000,
 von ~287 000; bei 7 MHz passt es noch, knapp (höchstens ~102 000 mit -stress, von ~143 400;
-kein Bild verspätet); bei 3,5 MHz (CAPS + 3) kommt
-das Spiel im normalen Spiel mit (mit Bot 1 sind 10 von 3 000 Frames zu spät), bei ständigem
-Vollgas nicht (-stress: etwa jeder sechste Frame zu spät).
+kein Bild verspätet); bei 3,5 MHz (CAPS + 3) kommt kein Frame zu spät, weder im normalen Spiel noch bei Vollgas vom Start (Bot 1, -stress: höchstens ~62 000 von ~71 700); nur bei Vollgas ab Brücke 80 mit allen Slots belegt etwa die Hälfte.
 
 Speicher (16K-Fenster): $0000 das RAM des Atari (Seite 1; während des Starts Seite 3 mit seiner
-Arbeit), $4000 die Läufe der Zeilen und Puffer, der Zeichensatz des OS ab $7D00 (Seite 5;
+Arbeit), $4000 Puffer, der Zeichensatz des OS ab $7D00 (Seite 5;
 `render_line` blendet dort beim Zeichnen eine Seite des Bildes ein), $8000 das Programm und die
 Cartridge ab $A000 (Seite 2), $C000 Programm, Puffer und Stack (Seite 6); das Bild des Flusses
 ab Seite 32, das der Anzeige ab 64, die Tile-Map in Seite 7, die Punkte der Tiles in Seite 8,

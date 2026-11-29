@@ -62,9 +62,7 @@ Wszystko, co się rusza, stoi tam, gdzie postawiła to gra, więc każda kolizja
 
 Tutaj porty nie trzymają się już synchronizacji Atari. DLI Atari czyta rejestry układu zaraz po każdym obiekcie i je kasuje, więc widzi dotknięcie tylko w oknie linii; pocisk dotykający na przykład tylko ostatniego wiersza obiektu wpada między dwa okna i jest liczony klatkę później, gdy pocisk jest już głębiej. Porty liczą dotknięcie, gdziekolwiek ono nastąpi. W mniej więcej jednej klatce na tysiąc (jednej na czterysta przy dalekich mostach, gdzie wszystkie sloty wrogów są zajęte) rozstrzyga to inaczej: zawsze trafienie albo rozbicie o klatkę wcześniej niż na Atari. Nikt grający by tego nie zauważył, ale gra nie odtwarza już oryginału klatka w klatkę. To cena szybkości: rozkład i jego odczyty zajmowały ponad połowę pracy najbardziej obciążonych klatek.
 
-**Na Next** wyrównanie punktów to jedna instrukcja (jego procesor przesuwa rząd punktów o dowolną liczbę miejsc naraz); rozmieszczanie wrogów i wszystkie kolizje zajmują około 45 000 jego taktów w najbardziej obciążonej klatce, około 8% pięćdziesiątej części sekundy.
-
-**Na TS-Conf** Z80 nie ma takiej instrukcji, przesunięcie to krótka pętla; ta sama praca zajmuje średnio około 57 000 jego taktów na klatkę w najbardziej obciążonych scenach, około 20% jego klatki przy 14 MHz.
+**Na obu maszynach** wyrównanie punktów nic teraz nie kosztuje: punkty każdego sprite'a biorą się już przesunięte z tablic robionych raz przy starcie, a porównanie linii to cztery odczyty z tablic i dwa AND. Na Next rozmieszczanie wrogów i wszystkie kolizje zajmują około 45 000 jego taktów w najbardziej zajętej klatce, około 8% pięćdziesiątej części sekundy; na TS-Conf nawet przy 3,5 MHz, ćwierci jego najwyższej szybkości, w zwykłej grze nie spóźnia się żadna klatka.
 
 ## Panel i przewijany napis
 

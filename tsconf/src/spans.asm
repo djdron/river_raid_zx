@@ -1,5 +1,5 @@
 ; The playfield of each river line, for the collisions with it, as numbers (display_simple's
-; ds_edge_test, display_hits's pf_*, dh_pf): its water's gaps (eg_*: start, end; a second
+; ds_edge_test, display_hits's ln_*, dh_pf): its water's gaps (eg_*: start, end; a second
 ; with an island) and the gaps between its runs of bank pixels (bg_*: the two widest), at
 ; the line's index in a ring of 256: river line k (from the top) at span_top + k, a new line
 ; at span_top - 1. Clocks 32-224 (pixel p is clock 32 + p). The edge pixels are in the bank's

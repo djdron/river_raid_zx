@@ -131,7 +131,7 @@ einem Unterschied und die Felder.
 
 | Z80 | 8K-Seite | Was |
 |---|---|---|
-| $0000-$3FFF | 30, 31 | das RAM des Atari: der Spielzustand an den Adressen des Originals, Player-Missile-Speicher, Bildschirmspeicher (nur im Build für die Prüfung); ein Abzug stimmt Byte für Byte mit dem Original und dem C++-Port überein |
+| $0000-$3FFF | 30, 31 | das RAM des Atari: der Spielzustand an den Adressen des Originals, die Tabellen der Kollisionen ($0A00, $1100–$1FFF; Player-Missile-Speicher wird nicht geschrieben), Bildschirmspeicher (nur im Build für die Prüfung); ein Abzug stimmt Byte für Byte mit dem Original und dem C++-Port überein |
 | $4000-$5FFF | 18-27 | ein Fenster auf Layer 2 |
 | $6000-$7FFF | 12 | die Zeilen der Objekte (`ds_objs`), Tabellen, die Attribute der Sprites, die Liste des Coppers |
 | $8000-$9FFF | 4 | das Programm: das Bild, der Flussgenerator, die Hauptschleife des Spiels |

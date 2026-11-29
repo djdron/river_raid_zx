@@ -121,7 +121,7 @@ jest takich samych. Zmiana, która to psuje, pokazuje pierwszą klatkę z różn
 
 | Z80 | Strona 8K | Co |
 |---|---|---|
-| $0000-$3FFF | 30, 31 | RAM Atari: stan gry pod adresami oryginału, pamięć player-missile, pamięć ekranu (tylko w wersji do testów); zrzut zgadza się bajt w bajt z oryginałem i portem C++ |
+| $0000-$3FFF | 30, 31 | RAM Atari: stan gry pod adresami oryginału, tablice kolizji ($0A00, $1100–$1FFF; pamięć player-missile nie jest pisana), pamięć ekranu (tylko w wersji do testów); zrzut zgadza się bajt w bajt z oryginałem i portem C++ |
 | $4000-$5FFF | 18-27 | okno na Layer 2 |
 | $6000-$7FFF | 12 | wiersze obiektów (`ds_objs`), tablice, atrybuty sprite'ów, lista Coppera |
 | $8000-$9FFF | 4 | program: klatka, generator rzeki, główna pętla gry |

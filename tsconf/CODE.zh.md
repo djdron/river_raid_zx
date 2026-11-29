@@ -14,7 +14,7 @@
 | | ZX Spectrum Next | TS-Conf（ZX Evolution） |
 |---|---|---|
 | 处理器 | Z80N 28 MHz（3.5 / 7 / 14 / 28），中断关闭：轮询光栅行来定帧 | Z80 14 MHz（3.5 / 7 / 14），开启缓存；帧中断 IM 2，从一个事件移到下一个事件，沿帧向下推进 |
-| Z80N 指令 | `nextreg`、`mul`、`bsla de,b`、`outinb`…… | 没有：写寄存器是 `ld bc,端口 / out (c),a`；`bsla de,b` 改为循环（`shl_de_b`，river_raid.asm）；不需要 `mul`（AY 周期用加法） |
+| Z80N 指令 | `nextreg`、`mul`、`outinb`…… | 没有：写寄存器是 `ld bc,端口 / out (c),a`；不需要 `mul`（AY 周期用加法） |
 | 内存 | 8K 槽（MMU，NR $50–$57） | 16K 窗口（PAGE0–PAGE3）；窗口 0 是可写 RAM（MEMCONFIG），因此 Atari 内存位于 $0000 |
 | 河流 | Layer 2，320×256，8 位，按列：一行是沿列向下的 320 次写入，10 页轮换 | 16 色，320×240，一行图像 256 字节（每字节 2 点）：一行是沿行的 160 字节，一页 |
 | 滚动 | NR $17，256 行的环 | GYOFFS，512 行的环（`scroll` 9 位） |
@@ -45,7 +45,7 @@
 | 部分 | A | B |
 |---|---|---|
 | display：物体摆放与碰撞（`display`、`ds_*`、`dh_*`、`sp_*`、`hit_*`） | 23 800 | 34 900 |
-| 河流的新行（`river_gen`、`render_line`、`span_line`、`line_done`、`push_line`） | 12 800 | 29 800 |
+| 河流的新行（`river_gen`、`render_line`、`line_done`、`push_line`） | 12 800 | 29 800 |
 | 精灵（`build_sprites`、`ob_*`、`pl_*`、`obj_lookup`、`sfile_put`） | 8 700 | 12 700 |
 | `apply`、面板和中断（`apply`、`panel_frame`、`panel_draw`、`pc_*`、`irq`、面板打印） | 5 700 | 5 500 |
 | 声音（`sound_driver`、`snd_*`、`gs_*`；没有卡时 `ay_*`：A 中约 5 800） | 3 200 | 3 300 |
@@ -56,7 +56,6 @@
 | 例程 | A | B | 文件 |
 |---|---|---|---|
 | `display`（自身代码） | 9 600 | 11 200 | display_simple |
-| `span_line` | 3 700 | 8 900 | spans |
 | `render_line` | 3 500 | 8 400 | render |
 | `ds_edge_test` | 2 300 | 7 500 | display_simple |
 | `dh_pf` | 4 000 | 5 500 | display_hits |
@@ -77,7 +76,7 @@
 | `pl_keep` | 100 | 100 | sprites |
 
 在 7 MHz（`TSSPEED=1`，每帧约 143 400 周期）下工作量是同样的指令：`-stress` 平均约 75 000，最多约
-102 000，刚好放得下；3.5 MHz（`TSSPEED=0`，每帧约 71 700）下，按游戏本身的构建（没有屏幕内存：`-DNOSCREEN`，tscheck 用 `TSNOSCREEN=1`），bot 1 平均约 43 000，最多约 71 700，3 000 帧中迟到 10 帧；`-stress` 约 57 000 / 88 500，迟到 465 帧。`gs_send` 要等卡读走每个字节（14 MHz 下每字节约 300 周期）。
+102 000，刚好放得下；3.5 MHz（`TSSPEED=0`，每帧约 71 700）下，按游戏本身的构建（没有屏幕内存：`-DNOSCREEN`，tscheck 用 `TSNOSCREEN=1`），bot 1 平均约 39 800，最多约 61 800，从开局起 `-stress` 约 40 500 / 62 000，3 000 帧中没有迟到；从第 80 座桥起 `-stress` 约 65 700 / 88 300，约一半迟到。`gs_send` 要等卡读走每个字节（14 MHz 下每字节约 300 周期）。
 
 （`prof.py` 用地址下方最近的全局标号作为例程名。低于 $4000 的地址是 INIT_PAGE 中的启动工作：不计。）
 
@@ -88,13 +87,13 @@
 | 窗口 | 地址 | 平时 | 被谁换页 |
 |---|---|---|---|
 | 0 | $0000–$3FFF | 1（`ATARI_PAGE`）：位于原版地址的 Atari 内存 | 启动时：3（`INIT_PAGE`：`sprite_pics.asm`、`gs_load.asm`、`load_rom.asm` 在那里运行） |
-| 1 | $4000–$7FFF | 5（`WORK_PAGE`）：从 $4000 起是各行的色段（`SPANS`，32 字节 × 256 行），从 $6000 起是缓冲区（`scan_*`、`edge_runs`、`ring_*`、`ds_objs`、`ov_exp2/4`、`eg_*`、`bg_*`、`line_*`、`edge_lo/hi`、`rnd_tab`），$7D00 处是系统字体 | `render_line`：河流图像的一页（32–47）；`panel_draw`/`pc_*`：面板图像（64–79）；启动时 tile 映射（7）、tile（8）、精灵图像（24–31）；之后总是换回 5 |
+| 1 | $4000–$7FFF | 5（`WORK_PAGE`）：$4000 空闲（`SPANS`：启动时 `load_rom` 的扇区缓冲），从 $6000 起是缓冲区（`ring_*`、`ds_objs`、`ov_exp2/4`、`eg_*`、`bg_*`、`edge_lo/hi`、`rnd_tab`），$7D00 处是系统字体 | `render_line`：河流图像的一页（32–47）；`panel_draw`/`pc_*`：面板图像（64–79）；启动时 tile 映射（7）、tile（8）、精灵图像（24–31）；之后总是换回 5 |
 | 2 | $8000–$BFFF | 2（`CODE_PAGE`）：代码到约 $9FBF，从 $A000 起是卡带 | — |
 | 3 | $C000–$FFFF | 6（`HIGH_PAGE`）：代码到约 $D7EC，然后 $E000 处是 FM 窗口（`CRAM_SHADOW`：CRAM $E000–$E1FF，SFILE $E200–$E3FF；写入同时也写到下面的 RAM），表和变量到约 $FD65，栈，$FE00 处的 IM 2 向量 | — |
 
 图像：河流从第 32 页起（`VID_PAGE`，16 页：512 行，每行 512 字节，显示其中 320 点），面板从第 64 页起
 （`VPANEL`），tile 映射在第 7 页，tile 的点在第 8 页，精灵的 512×512 点在第 24–31 页（`SGPAGE`）。
-INIT_PAGE 的代码结束于约 $11DF，工作页的缓冲区到 $7C00。FM 窗口一直打开：$E000–$E3FF 不能挪作他用，
+INIT_PAGE 的代码结束于约 $11DF，工作页的缓冲区到 $7500。FM 窗口一直打开：$E000–$E3FF 不能挪作他用，
 $E400–$E4FF 是它的寄存器（`palette_lo` 在那里，只读）。
 
 ## 一帧
@@ -116,8 +115,7 @@ $E400–$E4FF 是它的寄存器（`palette_lo` 在那里，只读）。
 从 `../src` 复制，相同的代码：
 
 - `river_gen.asm`、`panel.asm`、`vars.inc`、`font.inc`、`random.inc`：未改动。
-- `display.asm`、`display_simple.asm`、`spans.asm`：不映射 SPANS 页（删掉 `nextreg $52,SPAN_PAGE`：窗口 1 一直放着 SPANS）；`spans.asm` 去掉 `rl_fill`/`rl_next`（Next 上 `render_line` 的辅助例程）。
-- `display_hits.asm`, `river_raid.asm`：`bsla de,b`（Z80N）改为 `shl_de_b`，一个 0–7 次 `sla e / rl d` 的循环（在 `hit_line` 中：每次检测最多多约 100 周期，每帧几百）。`hit_line` 两次移位中的第一次（B 平均约 5）改用查表（`shl_de_b1`）：两个字节从 `rot_t` 取循环左移 B 次的值（8 页，覆盖 `-DBEAM` 模型的缓冲区，启动后无人读取；`rot_init`），再用掩码拼合，约 70 周期；在 3.5 MHz 下最重的帧中少约 600 周期。
+- `spans.asm`：去掉 `rl_fill`/`rl_next`（Next 上 `render_line` 的辅助例程）；`display.asm`、`display_simple.asm`、`display_hits.asm`、`dh_pf.asm` 与 Next 的完全相同。
 - `display_objs.asm`：`ds_obj` 只写 `ob_list` 读取的字节（不写各行和 `ds_objf`，Next 用它们画精灵，nxcheck 会比较它们）。
 - `game.asm`：`tm_colour` 写 BORDER（一个 CRAM 项：`TM_*` 是第 11 组从 2 起的空闲项，颜色由 `tm_cram` 设置），`TM_COLOUR` 只在 T 打开时才调用它；`push_line` 让 `scroll` 在 512 行的环中移动（9 位），并画到图像的 `scroll + RIVER_TOP` 行。
 - `play.asm`：`clear_layer2_page` 用 TS-Conf 的（river_raid.asm，DMA）；`read_input` 没有 CAPS + 1（没有 60 Hz）、CAPS + 2（关闭声音）、第二个 Kempston 和 Mega Drive 手柄；它的 CAPS + 3 在三种频率间轮流（14、7、3.5 MHz）。
@@ -142,13 +140,12 @@ $E400–$E4FF 是它的寄存器（`palette_lo` 在那里，只读）。
 | `sfile_put` | `apply` | SFILE 在 `spr_list` 中拼好：河流的精灵（S0），其后复制 `sf_tail`（带 LEAP 的结束项、面板的 3 个：指针和标志，S1、结尾）；其后直到上一帧末尾（`sf_end`）的项也在那里清零；然后由 DMA 复制到 SFILE（DMACTRL $85，RAM 到 SFILE，一次突发；CPU 只负责设置）。DMA 忙时（复位时的清除）由 CPU 经 $E200 的 FM 窗口复制。 | 1 200 / 1 300 |
 | `clear_layer2_page` | `busy` 期间的 `main_frame`、`restart` | 每帧用 DMA 填充清半幅河流图像（256 行 × 160 字节，4 页）（DMACTRL $14，从 `dma_zero` 起 80 字 × 256 行）；重置第一帧不做（`l2_wait`）；DMA 忙时不做。处理器只负责编程（约 150 周期）。 | |
 | `dma_wait` | `restart`、`init_video` | 等 DMA 空闲（DMACTRL 第 7 位）。 | |
-| `init_tables` | `start` | 与 Next 的相同（`edge_runs_init`、`ov_exp2/4`、`ring_*`、`span_class`、`edge_lo/hi`、`span_init`）；点的表由 `bank_init` 生成（`pix_sets`）。 | 一次 |
+| `init_tables` | `start` | 与 Next 的相同（`ov_exp2/4`、`ring_*`、`edge_lo/hi`）；点的表由 `bank_init` 生成（`pix_sets`）。 | 一次 |
 | `init_video` | `start` | 河流模式（VPAGE 32，VCONFIG $81，PALSEL 0）；tile 映射（第 7 页：第 0–23 行 tile 1 黑色，184 行 tile 3 灰色上方的一条黑线，185–223 行 tile 2 灰色，224–239 行黑色；河流的行没有 tile）和 tile 的点（第 8 页）；精灵的 128K 用 DMA 清零；TSCONFIG $A0（打开 tile 层 0 和精灵）；FM 窗口永久打开，CRAM 和 SFILE 清零；坦克的颜色；HSINT，只开帧中断（INTMASK 1）。 | 一次 |
 | `screen_black` | `start` 的第一步 | TSCONFIG 0，BORDER 0，经 FM 窗口把 CRAM 和 SFILE 的全部 1K 清零：无论 Wild Commander 留下什么模式都变黑（它在第 5 页的 ZX 屏幕正是启动缓冲区所在之处）。 | 一次 |
 | `tv_setup` | `restart` | 只有 PAL：`init_line_tables`，RANDOM 的 PAL 列，`rnd_tables`。 | |
 | `test_ghost` | 测试构建 | tscheck 的 TSGHOST，与 Next 上一样。 | |
 
-`span_rec`（HL = SPANS 中某一行的记录）与 Next 上是同一个宏，位于 $4000。
 
 ## render.asm：一行写入图像
 
@@ -248,7 +245,7 @@ $8400 起；$C000 是 17 位计数器的位。
 ## load_rom.asm（INIT_PAGE，SPG 构建）：从 SD 卡读取卡带
 
 Wild Commander 启动 .spg 时既不提供目录也不提供 DOS，所以程序自己通过 Z-controller 读卡（端口 $77 第 1 位
-是其 /CS，端口 $57 双向各一个字节）。扇区缓冲是 SPANS（启动后会重建）。
+是其 /CS，端口 $57 双向各一个字节）。扇区缓冲是 SPANS（启动后空闲）。
 
 | 例程 | 做什么、怎么做 |
 |---|---|
@@ -270,7 +267,7 @@ Wild Commander 启动 .spg 时既不提供目录也不提供 DOS，所以程序�
 ## 修改代码前要知道的事
 
 - **共用代码**：对游戏的修改（逻辑、生成器、display、碰撞）先改 C++ 移植版，再改 Next 的 `src/`，最后改这里的拷贝（`diff ../src/X.asm src/X.asm` 只会显示上面列出的改动）。只关于 TS-Conf 如何显示的修改留在这里。
-- **窗口 1** 平时是 WORK_PAGE，只有 `render_line`、`panel_draw` 或启动代码会在其中映射别的页；它们都会换回 WORK_PAGE（SPANS 和缓冲区在那里）。
+- **窗口 1** 平时是 WORK_PAGE，只有 `render_line`、`panel_draw` 或启动代码会在其中映射别的页；它们都会换回 WORK_PAGE（缓冲区在那里）。
 - **$E000 处的 FM 窗口**一直打开：写 $E000–$E3FF 会写到 CRAM 和 SFILE（同时也写到下面的 RAM，`apply` 就是这样读回它们的）；绝不要在那里放别的东西。
 - **中断的列表**只有一个（`ev_panel`）：`apply` 把滚动字幕的 X 写进去，并在 DI 下设置它；其中断随后在显示的帧中到来。
 - **在行末采样的寄存器**（VPAGE、GYOFFS、GXOFFS）：在前一行的中断里设置；中断在 HSINT 208（右边缘）到来，所以在 3.5–14 MHz 下都来得及。

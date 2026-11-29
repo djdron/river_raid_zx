@@ -62,9 +62,7 @@ Every moving thing is where the game put it, so each collision is a question abo
 
 Here the ports no longer follow the Atari's timing. The Atari's DLI reads the chip's registers right after each object and clears them, so it sees a touch only within a window of lines; a bullet touching only an object's last row, for example, falls between two windows and is counted a frame later, when the bullet is deeper in. The ports count a touch wherever it happens. In about one frame in a thousand (one in four hundred at the far bridges, where every enemy slot is full) this decides otherwise: always a hit or a crash a frame earlier than on the Atari. Nobody playing would notice, but the game no longer follows the original frame for frame. It is the price of speed: the timetable and its reads took more than half the work of the busiest frames.
 
-**On the Next** lining the dots up is one instruction (its processor can shift a row of dots by any number of places at once); the enemies' placing and all the collisions take about 45 000 of its ticks in the busiest frame, about 8% of a fiftieth of a second.
-
-**On TS-Conf** the Z80 has no such instruction, so the shift is a short loop; the same work takes about 57 000 of its ticks a frame on average in the busiest scenes, about 20% of its frame at 14 MHz.
+**On both machines** lining the dots up costs nothing now: each sprite's dots come ready shifted from tables made once at the start, and comparing a line is four table reads and two ANDs. On the Next the enemies' placing and all the collisions take about 45 000 of its ticks in the busiest frame, about 8% of a fiftieth of a second; on TS-Conf, even at 3.5 MHz, a quarter of its top speed, no frame of ordinary play comes late.
 
 ## The panel and the scrolling line
 

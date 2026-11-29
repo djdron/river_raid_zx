@@ -5,7 +5,7 @@
 Come è fatto il port per TS-Conf e cosa si è scoperto lungo la strada, con i numeri. Il gioco in sé (la logica, il generatore del fiume, il posizionamento degli oggetti e le collisioni) è il codice del Next, copiato in `src/`: ciò che si è imparato su di esso è nel [docs/NOTES.it.md](../docs/NOTES.it.md) del Next. Qui: ciò che è proprio di TS-Conf. Le routine una per una sono in [CODE.it.md](CODE.it.md).
 
 ## La scheda come è usata
-- **Processore**: Z80 a 14 MHz con la cache accesa (SYSCONFIG $06), impostato all'avvio. Niente istruzioni Z80N: `nextreg` è diventato `ld bc,porta / out (c),a`, `bsla de,b` un ciclo (`shl_de_b`), `mul` addizioni.
+- **Processore**: Z80 a 14 MHz con la cache accesa (SYSCONFIG $06), impostato all'avvio. Niente istruzioni Z80N: `nextreg` è diventato `ld bc,porta / out (c),a`, `mul` addizioni.
 - **Memoria**: finestre da 16K (PAGE0–PAGE3). La finestra 0 è RAM, scrivibile (MEMCONFIG $0E), quindi la RAM dell'Atari sta da $0000 agli indirizzi dell'originale (pagina 1), come sul Next. Il lavoro dell'avvio (le immagini degli sprite, la scheda SD, il programma della General Sound) sta, finché gira, in una pagina propria (3) da $0000; poi ci va la RAM dell'Atari.
 - **Il fiume**: 16 colori (VCONFIG $81), 320×240, una riga di 256 byte (2 punti per byte, 160 byte visibili), 512 righe ad anello dalla pagina 32 (16 pagine), scorrimento con GYOFFS (9 bit). Una nuova riga sono 160 byte lungo la sua riga in una pagina (il Next scrive 320 byte giù per le colonne su 10 pagine). Le righe del fiume sono le righe dello schermo 24–183.
 - **Colori**: la CRAM (512 byte, un colore una parola a 15 bit, 5 bit per componente a livelli 0–24, `palette_ts.inc` dai colori PAL del port in C++) e la lista degli sprite (SFILE, 512 byte) attraverso la finestra FM a $E000, accesa per sempre. Una scrittura lì va nella CRAM e nella RAM sotto, da cui `apply` rilegge.
@@ -43,10 +43,11 @@ Cicli a 14 MHz, ~286 800 a fotogramma. tscheck: il lavoro da `apply_done` a `fra
 | bot 1, 3 000 fotogrammi dall'inizio | ~53 000 | ~109 000 | 0 |
 | `-stress` dal ponte 80 (tutti gli slot occupati, tutta velocità, sempre sparando), 6 000 | ~89 000 | ~127 000 | 0 |
 | lo stesso a 7 MHz (~143 400 a fotogramma) | ~75 000 | ~102 000 | 0 |
-| 3,5 MHz, build come nel gioco (`-DNOSCREEN`), bot 1, 3 000 (~71 700 a fotogramma) | ~43 000 | ~71 700 | 10 |
-| 3,5 MHz, build come nel gioco, `-stress`, 3 000 | ~57 000 | ~88 500 | 465 |
+| 3,5 MHz, build come nel gioco (`-DNOSCREEN`), bot 1, 3 000 (~71 700 a fotogramma) | ~39 800 | ~61 800 | 0 |
+| 3,5 MHz, build come nel gioco, `-stress` dall'inizio, 3 000 | ~40 500 | ~62 000 | 0 |
+| 3,5 MHz, build come nel gioco, `-stress` dal ponte 80, 3 000 | ~65 700 | ~88 300 | 1 428 |
 
-A 3,5 MHz (CAPS + 3) i fotogrammi più pesanti arrivano ancora in ritardo: un fotogramma in ritardo mostra di nuovo l'ultimo (l'INT del fotogramma rimette i registri e gli eventi di `apply`, e `wait_frame` aspetta l'INT successivo, come il Next la sua riga), mai l'immagine del pannello sopra il fiume; nemmeno gli eventi su righe vicine vanno persi (l'INT scrive per primo il VSINT del successivo e riabilita gli INT prima della fine), così il pannello non sfarfalla. Per parti nelle scene più pesanti: il display (posizionamento e collisioni) ~34 900, le nuove righe del fiume ~29 800, gli sprite ~12 700, apply, il pannello e gli interrupt ~5 500, la logica del gioco ~9 000, il suono ~3 300 (sulla scheda).
+A 3,5 MHz (CAPS + 3) i fotogrammi arrivano in ritardo solo a tutto gas dal ponte 80 con tutti gli slot occupati (`-stress`, circa la metà): un fotogramma in ritardo mostra di nuovo l'ultimo (l'INT del fotogramma rimette i registri e gli eventi di `apply`, e `wait_frame` aspetta l'INT successivo, come il Next la sua riga), mai l'immagine del pannello sopra il fiume; nemmeno gli eventi su righe vicine vanno persi (l'INT scrive per primo il VSINT del successivo e riabilita gli INT prima della fine), così il pannello non sfarfalla.
 
 I numeri sono della build di verifica (`-DTEST`: con la memoria dello schermo dell'Atari, che il gioco non ha); il gioco è più leggero di ~1 000–2 500.
 
@@ -65,5 +66,5 @@ Il core TSConf di Xpeccy+ (e la sua General Sound) come libreria, senza finestra
 - L'ultima immagine di un'esecuzione (TSFULL) è presa a `apply_done`, quindi il suo bordo ha un solo colore; le bande del bordo si vedono nei fotogrammi di TSSHOT.
 - La build del controllo ha la memoria video dell'Atari, il gioco no: a 3,5 MHz sono ~2 000 in più per riga del fiume e la pulizia al reset (bot 1: nella build del controllo 302 fotogrammi su 3 000 in ritardo, nel gioco 79). Misurare la velocità con `-DNOSCREEN` e `TSNOSCREEN=1`.
 - Le collisioni costavano per il lavoro intorno ai test, non per i test: quasi ogni riga la decide il test del varco, e il tempo andava nei campi tramite IX e IY, nelle variabili in memoria e nella preparazione per oggetto e per riga (`TSHISTN` mostra quali rami girano quante volte).
-- Percorrere i pezzi di draw_line costa poco (~150 cicli a pezzo): fare i tratti mentre nascono i pezzi, o nel giro di render_line (l'immagine nella finestra 0, la finestra 1 lasciata a SPANS), non ha fatto risparmiare niente; provati entrambi e tolti.
+- I numeri delle righe del fiume vengono direttamente dal generatore: `draw_line` li scrive mentre mette ogni pezzo di bordo (`sl_piece`: la riva fino a x, l'acqua da x + 4, o il contrario). Percorrere i pezzi in sequenze e le sequenze in varchi (`span_line`, tolta) costava ~6 950 cicli nei fotogrammi più pesanti a 3,5 MHz, un passaggio sui pezzi contando i numeri a ogni cambio di colore non meno; dalla x del generatore ~3 350, e niente record da 32 byte (`SPANS`, 8K, liberi).
 - Non ancora eseguito su una scheda reale: la tastiera, il Kempston, la scheda SD, il firmware reale della GS e quello di una NeoGS sono come li modella Xpeccy+.

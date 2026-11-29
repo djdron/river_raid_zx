@@ -13,7 +13,7 @@ a copy of its game part: `play.asm`, `game.asm`, `river_gen.asm`, `spans.asm`, t
 TS-Conf's few changes listed there); the rest here, the picture, the sprites, the Copper, the
 panel, the DAC's sound, the start, is the Next's own. A table of how the two machines differ
 is at the top of tsconf/CODE.md. The Next's own hardware as this code uses it: Z80N
-instructions (`nextreg`, `mul`, `bsla`), 8K slots, Layer 2 stored by columns, the Copper, the
+instructions (`nextreg`, `mul`), 8K slots, Layer 2 stored by columns, the Copper, the
 tilemap, sprites with scale, the zxnDMA and DAC, three AYs, 50 and 60 Hz.
 
 ## The numbers
@@ -37,7 +37,7 @@ By part (A / B):
 |---|---|---|
 | the display: objects' placement and collisions (`display_simple`, `display_objs`, `display_hits`, `sp_*`) | 29 400 | 42 000 |
 | sound (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 26 900 | 39 300 |
-| new river lines (`river_gen`, `render_line`, `rl_fill`, `span_line`, `push_line`) | 19 300 | 44 800 |
+| new river lines (`river_gen`, `render_line`, `rl_fill`, `push_line`) | 19 300 | 44 800 |
 | sprites and the Copper's list (`build_sprites`, `ob_*`, `pl_*`, `build_copper`) | 9 900 | 15 000 |
 | the game logic and the rest (`prepare`, `main_loop`, `move_objects`, `random_step`, the panel's printing, …) | 9 400 | 10 500 |
 
@@ -48,7 +48,6 @@ The most expensive routines (A / B):
 | `pk_noise` | 4 600 | 12 900 | sound_pulses |
 | `display` (own code) | 10 500 | 12 200 | display_simple |
 | `render_line` | 4 100 | 10 000 | render |
-| `span_line` | 4 000 | 9 700 | spans |
 | `snd_sum` | 8 600 | 8 600 | sound |
 | `ds_edge_test` | 2 600 | 8 500 | display_simple |
 | `rl_fill` | 3 800 | 8 300 | spans |
@@ -84,7 +83,7 @@ stand for `panel_init` in page 7 at the same addresses, which runs once at the s
 | slot | address | normally | remapped by |
 |---|---|---|---|
 | 0–1 | $0000–$3FFF | 30–31: the Atari's RAM at the original's addresses | `pokey_frame`: 14–15, POKEY's 17-bit counter (`poly17.bin`), while it makes samples |
-| 2 | $4000–$5FFF | varies: there is no fixed page | `render_line`: 18–27 (Layer 2, one page per 32 columns); `display`, `span_line`, `spans_clear`: 28 (`SPAN_PAGE`, the lines' runs); `panel_frame`: 11 (the tilemap's map); `panel_init`: 10, 11; `pokey_frame` and what it calls: 13 (`SOUND_PAGE`, the sound's code; `sound_init` too, for `ay_quiet`) |
+| 2 | $4000–$5FFF | varies: there is no fixed page | `render_line`: 18–27 (Layer 2, one page per 32 columns); `panel_frame`: 11 (the tilemap's map); `panel_init`: 10, 11; `pokey_frame` and what it calls: 13 (`SOUND_PAGE`, the sound's code; `sound_init` too, for `ay_quiet`) |
 | 3 | $6000–$7FFF | 12: buffers (`copper_list`, `ds_objs`, `sprite_list`, `ov_exp2`/`ov_exp4` (a byte's dots widened, `dh_obj`), the edge's gaps `eg_*` (`ds_edge_test`), the DAC's ring at $7C00); `dh_pf` at $7A00 (`P12_CODE`, copied from page 7 at the start: no room in page 6) | only at the start: 7 (`panel_init`, `sound_init7`, `load_rom`). **Never while the sound plays**: the DMA reads the ring through this slot |
 | 4 | $8000–$9FFF | 4: code | — |
 | 5 | $A000–$BFFF | 5: the cartridge, read from River_Raid.rom | — |
@@ -126,12 +125,12 @@ and buffers of page 12, test-build hooks.
 | `restart` | `start`; CAPS + 1 | The machine "switched on" in `tv_pal`'s standard: `tv_setup`, Layer 2 cleared (all 10 pages at once), `sound_init`, `start_attract`, falls into `main_frame`. |
 | `main_frame` | every frame | See *The frame*. ~340 ticks of its own. |
 | `wait_frame` | `main_frame` | Busy-waits on NR $1F against `wait_line`. Its time is idle time, not work. |
-| `init_tables` | `start` | Once: the tables: `ring_lo`/`ring_hi` (screen memory's 160 lines in order), `span_class` (a byte's colour if its 4 pixels are one), `span_init` (the masks), an empty Copper list. |
-| `tv_setup` | `restart` | The standard's settings: NR $05 50/60 Hz, `init_line_tables`, `wait_line`, the random map, the Copper's panel part (`copper_panel_ntsc`/`_pal` copied, the grey patched into it, `COPPER_GREY`), the tilemap's first Y scroll, clip windows (Layer 2 down to the panel's last grey line, sprites, tilemap). |
+| `init_tables` | `start` | Once: the tables: `ring_lo`/`ring_hi` (screen memory's 160 lines in order), an empty Copper list. |
+| `tv_setup` | `restart` | The standard's settings: NR $05 50/60 Hz, `wait_line`, the random map, the Copper's panel part (`copper_panel_ntsc`/`_pal` copied, the grey patched into it, `COPPER_GREY`), the tilemap's first Y scroll, clip windows (Layer 2 down to the panel's last grey line, sprites, tilemap). |
 | `init_video` | `start` | Black border, no ULA, global transparency $E3, Layer 2 320×256×8 at bank 9, layer order (tilemap over sprites over Layer 2), the palettes: Layer 2's 4 entries, the sprites' 128–255 = the Atari's colours, NR $15 with the sprites' clip in over-border mode. |
 | `test_ghost` | test builds, after `display` when `test_ghost_on` | nxcheck's NXGHOST: the plane's collisions and the fuel set so that it cannot crash. |
 
-Also: `span_rec` (macro: HL = the 32-byte record of river line A in SPAN_PAGE), the
+Also: the
 `palette` (Atari colour → Next colour, 256 bytes) and `random_columns`, the `TEST`
 variables (`start_bridges_hi`, `snd_passed`, `test_ghost_on`).
 
@@ -149,8 +148,8 @@ the original's RAM addresses.
 | `steer`, `change_speed` | `fly_plane` | The plane's X with a sub-pixel fraction; the speed $40–$FE. | |
 | `explode` | `fly_plane` | A4E0–A589: the slot becomes an explosion, the points (BCD), a bridge's bonus. | |
 | `crash` | `fly_plane`, `explode` | sub $B1C0: the plane crashes, with an event sound; `section_checkpoint`. | |
-| `draw_bullet`, `move_bullet` | `fly_plane`, `crash` | The bullet's 8 rows into missile 2's memory (`-DBEAM` only; otherwise `draw_bullet` returns at once). | 380 / 520 |
-| `new_game`, `reset` | START, game over, respawn | sub $B0F1: the river and the objects reset (`restore_checkpoint`), `clear_screen_memory` (only with screen memory: check and beam builds), `busy` = 13 or 8 frames. | |
+| `move_bullet` | `fly_plane`, `crash` | BULLET_Y = A (the original also draws the bullet into missile 2's rows; `dh_lists` takes them from BULLET_Y). | |
+| `new_game`, `reset` | START, game over, respawn | sub $B0F1: the river and the objects reset (`restore_checkpoint`), `clear_screen_memory` (only with screen memory: the check's build), `busy` = 13 or 8 frames. | |
 | `clear_layer2_page` | `main_frame` during `busy`, `restart` | Two of Layer 2's 10 pages cleared a frame (`l2_clear` counts); none in the reset's first frame (`l2_wait`: its picture is still shown), and `apply` hides the river's rows meanwhile (`l2_hidden`). ~1 100 a frame on average over A, but one page is 8 KB of writes in the frames it runs. | 1 100 / 570 |
 | `finish_reset`, `finish_respawn`, `respawn_or_game_over` | | After the reset: the river continues from the checkpoint, the next player or game over. | |
 | `swap_players`, `update_high_score`, `set_up_game`, `select_game` | | Two players, high score with its check bytes, the game number. | |
@@ -167,9 +166,8 @@ the original's RAM addresses.
 | `rnd_tables` | end of `tv_setup` | `rnd_tab` and `rnd_col16` from the standard's columns (`rnd_cols`): each entry the XOR of its value's columns. | |
 | `bank_colour` | `vbi`, `start_attract` | sub $AFD0: the bank's shade (switches while a bridge is drawn in near the top). | 200 / 200 |
 | `start_attract` | `restart` | The attract mode's state at its first line (game 1, no plane). | |
-| `draw_logo_and_needle` | `reset`, `start_attract` | The rainbow and the fuel needle into player-missile memory, as sub $B0F1 leaves them (`-DBEAM` only; the Next's are sprites). | |
-| `push_line` | `scroll_river`, `start_attract` | A new river line: `next_line` (river_gen) records its pieces in `dl_seg`, then at `line_done` `render_line` (Layer 2) and `span_line` (the collisions' runs) draw from them; with screen memory (the check and beam builds, `SCREEN_MEMORY`) the line's bytes also go through `line_buf` into screen memory (48 LDIs, the top line's address one line up). | |
-| `prepare` | `main_frame` | AE99–AF38 at the frame's top: the tank and the shell gone below the screen, the shell's colour, the panel's lives, bridges and score. The shapes into player-missile memory ($0B00–$0FFF) only in the cycle model's build (`-DBEAM`): the Next's sprites and collisions take them from the ROM. | ~2 000 (3 000 with the copies) |
+| `push_line` | `scroll_river`, `start_attract` | A new river line: `next_line` (river_gen) records its pieces in `dl_seg` and, as `draw_line` places them, the line's numbers (`sl_piece`, `span_numbers`: spans.asm); then at `line_done` `render_line` draws it into Layer 2; with screen memory (the check's build, `SCREEN_MEMORY`) the line's bytes also go through `line_buf` into screen memory (48 LDIs, the top line's address one line up). | |
+| `prepare` | `main_frame` | AE99–AF38 at the frame's top: the tank and the shell gone below the screen, the shell's colour, the panel's lives, bridges and score. The original also puts the shapes into player-missile memory; here the sprites and the collisions take them from the ROM. | ~2 000 (3 000 with the copies) |
 | `drive_tank` | `main_loop` | A21B: the tank on the road drives, fires at the river's edge. | |
 | `move_objects` | `main_loop` | A26C–A2ED: the objects in the slots animate and move (ships and helicopters turn at the edge: the slot's edge flag from the display). | 2 000 / 3 700 |
 | `move_missile`, `move_shell` | `main_loop_end` | The helicopter's missile, the tank's shell. | |
@@ -212,23 +210,22 @@ each carry is a line, so 0–2 lines a frame, more the faster the plane flies.
 | `bank_init`, `pix_sets` | `start` (page 7, after `panel_init`) | The bank's colours, each once: $D2, $D6, the 20 road rows' (`bank_cols`, `bank_n`, at most 8), Layer 2's entries 1, then 4–10 (`bank_set`); the two greens' dot tables, 4 pages each (`pix_set0` at $F700 in page 1, `pix_set1` at $6C00 in page 12, written through slot 2): page k's byte b is b's dot k as Layer 2 has it (0, 2, 3 themselves, 1 the green's entry); `rl_k1` ($6B00): a run's value 0, $AA, $FF as its colour ($55 by `line_bank`). | once |
 | `bank_set` | `bank_init`, `apply` | Layer 2's bank entries: their colours (E = 1) or black (E = 0, the colours off: `apply` when `show_bank` changes, `ap_bank_on`). | |
 
-## spans.asm: the lines' runs for the playfield collisions
+## spans.asm: each river line's numbers for the playfield collisions
 
-Each river line has a 32-byte record in SPAN_PAGE (page 28 at $4000), in a ring of 256:
-the colour clocks where its runs of bank (colour 1) and of edge (colour 2) start and end.
-The collisions test sprite rows against these runs instead of pixels. With the same ring
-index, its gaps: `eg_e1`–`eg_s2` and `eg_e3`–`eg_s4` (page 12) the water between the edge's
-runs (with 2 runs the one between them, with 4 the 1st–2nd and the 3rd–4th, with none all of
-the line, else none: $FF); `bg_e1`–`bg_s2`, `bg_e3`–`bg_s4` (page 1) the two widest gaps
-between the bank's runs (from clock 32 before the first, to 224 after the last). A box inside
-a gap touches nothing on the line.
+Each river line is a few numbers at its index in a ring of 256 (river line k from the top at
+`span_top` + k): its water's gaps `eg_e1`–`eg_s2` and `eg_e3`–`eg_s4` (page 12; the second
+with an island) and its bank's gaps `bg_e1`–`bg_s2`, `bg_e3`–`bg_s4` (page 1: between the runs
+of green; a flashing line, its bank in the edge's colour, has none). Clocks 32–224. The edge
+is in a bank's gap outside the water, the bank outside the bank's gaps. A box inside a gap
+touches nothing on the line. Over 27 000 lines (bots, attract, bridge 50 on) these numbers
+gave every line's runs of bank and edge exactly.
 
 | routine | called | what and how | A / B |
 |---|---|---|---|
-| `span_line` | `line_done` | The new line's record from `dl_seg`'s pieces, no pixel looked at: a piece of one value is one colour (`span_class`) whole, a decoration's row the bank's (as the C++ port's bankRuns, the line without decoration), an edge's runs ready from `edge_runs` by its piece (the clock in the piece and its colour, cut at byte 48); each colour change closes a run (`.change`). Then its gaps (`.gaps` from the edge's runs, `.bgaps` from the bank's: the two widest kept, `.gap`). | 4 200 / 10 300 |
-| `edge_runs_init` | `init_tables` (start) | Each edge piece the generator uses (offsets 0–30 of the table at $B800) into `edge_runs` (page 12, 16 bytes a piece): pixels 0–7 of its two bytes, a pair (the pixel, its colour; 3, the water, as 0) at the first and each change, $FF after. | once |
-| `spans_clear` | `start_attract` | No runs on any line (screen memory cleared). The gaps are left: with no runs nothing can be touched whatever they say, and each new line makes them anew. | |
-| `span_init` | `init_tables` | The masks: bits i..j of a byte (`span_masks`). | |
+| `sl_piece` | `dl_edge` (`draw_line`), per edge piece | The piece's x from its byte and its dot in the byte (the piece's offset / 4 & 3): a left piece's bank ends at x, its water starts at x + 4; a right one's water ends at x, its bank starts at x + 4 (the edge 4 dots); into `sl_p`, the first two pieces' offsets into `sl_o`. | |
+| `span_numbers` | end of `draw_line` | `span_top` one up; the line's numbers from `sl_p`: 2 pieces, the water between the banks; 4, the water on both sides of an island; a flashing line (its pieces from $10): the bank's gap all of it; a small island (its start piece from $10): no bank on it. | |
+| `spans_clear` | `start_attract` | Nothing on any line: the first gap of each kind all of it (a page at a time; the second is never looked at then). | |
+
 
 ## display_simple.asm: the objects placed, their collisions
 
@@ -240,19 +237,15 @@ collision results in HIT and the slots' edge flags.
 
 `display` (~11 800 / 13 500 of its own):
 
-1. Maps SPAN_PAGE, `dh_lists` (the other sprites' descriptors), the registers cleared and set as B527–B55C, `bm_hitclr`, `dh_sprites` (HIT = $FF, then the other sprites with the bank and each other).
-2. `.slot`, per slot from FIRST_SLOT: IY at the slot's kind (page 5: type, X, size at IY + 11, + 22, + 33, read there, no copies), Y and the flags kept (`ds_y`, `ds_flags`), `ds_edge_kind`; the start = max(y, $5D); the first row = y + height[type] − start (≥ $80: gone above, the next); X = start + 3 (past 255: the end); rows = min(row + 1, 256 − X); `ds_rowp` the first row's byte; `ds_obj` (the rows into `ds_objs`); a bridge: `.road` (`-DBEAM`) (the road's colour from the scanline after each row's, X − 69 + 1; the section's bank colour after the last unless X wrapped, via `ds_bank`; a row's colour only when it differs from the row above). The shape's and colours' first rows are worked out in place (DE, BC for `ds_obj`). The ROM's tables (height, shape, colours) are read by 8-bit sums (`ROM_SHAPES` and `ROM_COLOURS` start pages).
-3. The edge (P3PF) for kinds 8–$0D (`ds_edge_kind`: helicopters, balloons, ships turn at it): `ds_edge_test`, then `ds_set_flags`.
+1. `dh_lists` (the other sprites' descriptors), `dh_sprites` (HIT = $FF, then the other sprites with the bank and each other).
+2. `.slot`, per slot from FIRST_SLOT: IY at the slot's kind (page 5: type, X, size at IY + 11, + 22, + 33, read there, no copies), Y and the flags kept (`ds_y`, `ds_flags`), `ds_edge_kind`; the start = max(y, $5D); the first row = y + height[type] − start (≥ $80: gone above, the next); X = start + 3 (past 255: the end); rows = min(row + 1, 256 − X); `ds_rowp` the first row's byte; `ds_obj` (the rows into `ds_objs`). The shape's and colours' first rows are worked out in place (DE, BC for `ds_obj`). The ROM's tables (height, shape, colours) are read by 8-bit sums (`ROM_SHAPES` and `ROM_COLOURS` start pages).
+3. The edge (P3PF) for kinds 8–$0D (`ds_edge_kind`: helicopters, balloons, ships turn at it): `ds_edge_test`, then the slot's flags (bit 0).
 4. Against the bullet, the shell (not a bridge) and the plane: `dh_obj`; a touch stores the slot (HIT_BULLET_OBJECT, HIT_SHELL_OBJECT, HIT_PLANE_OBJECT), so the last one down the screen stays.
-5. `.end`: `test_ghost` (test builds); `ds_bank_fill` only with `-DBEAM`.
+5. `.end`: `test_ghost` (test builds).
 
 | routine | called | what and how | A / B |
 |---|---|---|---|
-| `ds_edge_test` | `display`, per object of kinds 8–$0D | A = $02 if a row's span (its first dot to its last) meets an edge run on its line (the C++ port's `edgeTouches`). The object's box (X to X + 8, 16 or 32 clocks; none past clock 255) per row against the line's water gaps (`eg_*`, the line's ring index stepping by one); inside one, the next row. Else the row's first and last dots (`edge_lo`/`edge_hi` scaled by the size: `.s1`/`.s2`, plus X: `.ex1`/`.ex2`) against the line's edge runs (its record): a run between them is a touch, no dot by dot. | 3 200 / 10 200 |
-| `ds_set_flags` | `display` | The object's edge bit into its slot's flags (bit 0). | 1 100 / 1 300 |
-| `ds_bank` | `display` (`-DBEAM`) | A bank colour change from scanline A (a bridge's road and back): into `ds_bank_ev`. | |
-| `ds_bank_fill` | end of `display`, `-DBEAM` only | `scan_bank` for every river line from `ds_bank_ev` (only the beam's display reads it; the game's bank colour goes by line: `line_bank`). | |
-| `ds_edge_only` | `display` | The edge bit only for the kinds that read it. | |
+| `ds_edge_test` | `display`, per object of kinds 8–$0D | A = $02 if a row's span (its first dot to its last) meets the edge on its line (the C++ port's `edgeTouches`). The object's box (X to X + 8, 16 or 32 clocks; none past clock 255) per row against the line's water gaps (`eg_*`, the line's index stepping by one); inside one, the next row. Else the row's first and last dots (`edge_lo`/`edge_hi` scaled by the size, plus X) against the line's numbers (`ln_edge`), no dot by dot. | 3 200 / 10 200 |
 
 ## display_objs.asm
 
@@ -273,29 +266,20 @@ the missile's and the bullet's rows are `dh_ones` (all set) under their masks, t
 |---|---|---|---|
 | `dh_lists` | start of `display` | The descriptors' rows, positions and bases; then each one's end (field 2). | 1 300 / 1 300 |
 | `dh_sprites` | `display` | HIT = $FF, then HIT 0 where: the tank meets the edge (P1PF), the plane the bank (P2PF), the missile and the bullet the bank or the edge (M0PF, M2PF): `dh_pf`; the plane and the shell (P2PL bit 0), the missile and the plane (M0PL): `dh_pair`. | |
-| `dh_pf` | `dh_sprites` | In page 12 (`dh_pf.asm`, as the TS-Conf's). First the box against the gaps on all the sprite's lines at once (`DH_GAP`): inside on every one, nothing; else line by line, the row's byte from DE with the mask patched. NZ: sprite IX's rows meet the playfield (DE: `sp_edge`, `sp_bank`, `sp_under`). Per river line: the row's byte under the mask first (none: the next line), then its box (X to X + its clocks) in the line's gaps (A: bit 0 the edge's `eg_*`, bit 1 the bank's `bg_*`); inside them nothing; else the row's ends against the runs (the `sp_*` function). Stops at the first touch. | 4 400 / 6 000 |
-| `sp_edge`, `sp_bank`, `sp_under` | `dh_pf` | A sprite's row against the line's runs of edge (brown), bank (green) or either, as the C++ port's `spanTouches`: its first and last dots (`sp_ends`: `edge_lo`, `edge_hi`, the size's width, plus X) against the runs (`sp_runs`), a run between them a touch; the line's record by `sp_rec`. | |
-| `dh_pair` | `dh_sprites` | NZ: two sprites' rows meet: `hit_setup` on their clocks, then per line both have each one's bits (`dh_bits`, `hit_wide` by its size) into `hit_a`, `hit_b`, and `hit_line`. | |
+| `dh_pf` | `dh_sprites` | In page 12 (`dh_pf.asm`, as the TS-Conf's). First the box against the gaps on all the sprite's lines at once (`DH_GAP`): inside on every one, nothing; else line by line: the row's byte under the mask (none: the next line), its box (X to X + its clocks) in the line's gaps (A: bit 0 the water's `eg_*`, bit 1 the bank's `bg_*`); inside them nothing; else the `sp_*` function (DE: `sp_edge`, `sp_bank`, `sp_under`). NZ at the first touch. | 4 400 / 6 000 |
+| `sp_edge`, `sp_bank`, `sp_under` | `dh_pf` | A sprite's row against line `bm_line` (`sp_line`: its index), as the C++ port's `spanTouches`: its first and last dots (`sp_ends`: `edge_lo`, `edge_hi`, the size's width, plus X), cut to clocks 32–224, against the line's numbers: `ln_edge` not inside the water and on a bank's gap, `ln_bank` not inside a bank's gap, `ln_under` not inside the water (`LN_INSIDE`). | |
+| `dh_pair` | `dh_sprites` | NZ: two sprites' rows meet: `hit_setup` on their boxes (IX: any size, the missile's double; IY: single), then per line both have their bits (`dh_bits`) into `hit_test`. | |
 | `dh_bits`, `dh_end` | `dh_pf`, `dh_pair`, `dh_obj` | Sprite IX's bits on line A: the row's byte under the mask, at the top already (Z: none); the line after its last row (`dh_lists` puts it in field 2 once a frame). | 400 / 500 |
-| `dh_obj` | `display`, per object (bullet, shell, plane) | NZ: sprite IX touches the current object's rows (`ds_rowp`, from the line of X = `ds_counter`, `ds_rows` of them, at the slot's X and size: IY + 22, + 33). The lines both have first (`ds_l1`, `ds_l2` from `display`, the sprite's end: most objects share none with it), then `hit_setup` on the object's clocks (8, 16 or 32) and the sprite's; per line the object's row byte (zero: the next) and the sprite's bits, each widened (`hit_wide`), `hit_line`. | 4 900 / 6 100 |
-| `hit_setup` | `dh_obj`, `dh_pair` | Z: the two boxes' clocks (B from, C wide; D from, E wide) do not meet; else the window where both are on the playfield's clocks (32–223, at most 8 wide): where it starts in each one's dots (`hit_ka`/`hit_sa`, `hit_kb`/`hit_sb`: byte, bit) and its clocks' bits (`hit_w`). | 500 / 700 |
-| `hit_wide` | `dh_obj`, `dh_pair` | Byte A's dots a clock a bit into DE on (size C: 1, 2 or 4 clocks a dot, from `ov_exp2`, `ov_exp4`: tables made by `init_tables`), a zero after. | |
-| `hit_line` | `dh_obj`, `dh_pair` | NZ: `hit_a`'s and `hit_b`'s dots meet in the window: each one's two bytes from its start shifted by `bsla de,b` (Z80N, 8 ticks), ANDed with each other and `hit_w`. | |
+| `dh_obj` | `display`, per object (bullet, shell, plane) | NZ: sprite IX touches the current object's rows (`ds_rowp`, from the line of X = `ds_counter`, `ds_rows` of them, at the slot's X and size: IY + 22, + 33). The lines both have first (`ds_l1`, `ds_l2` from `display`, the sprite's end: most objects share none with it), then `hit_setup` on the object's box (8, 16 or 32 clocks) and the sprite's; per line the object's row byte (zero: the next) and the sprite's bits into `hit_test`. | 4 900 / 6 100 |
+| `hit_setup` | `dh_obj`, `dh_pair` | Z: the boxes (A from B, C wide, size A; B from D, E wide) do not meet on the playfield; else `hit_test` set for them: B's byte shifted right D = (B's X − A's X) & 7 (pages `HT_LO` + D and `HT_HI` + D; D = 0: `HT_IDENT`, `HT_ZERO`), A's bytes K and K + 1 (K = that difference >> 3: the byte itself, `ov_exp2`'s or `ov_exp4`'s pages, past them `HT_ZERO`); only where the boxes reach past clocks 32–223, masks for A's two bytes. | 500 / 700 |
+| `hit_test` | `dh_obj`, `dh_pair` | NZ: A's byte L and B's byte C meet: four lookups and ANDs, nothing worked out (~100 ticks). | |
+| `hit_init` | `tv_setup` | The tables in the Atari's RAM nothing else uses: zeros at $0A00, a byte as it is at $1800, shifted right D at $1100 + D × 256 and what it leaves for the next byte at $1800 + D × 256 (D 1–7); `start_attract` leaves them. | once |
 
-## display.asm: the playfield tests (and the old beam model)
+## display.asm
 
-Most of this file is the full cycle-exact model of the DLI (`op`, `bm_events`, `bm_draw`,
-`rec_set`, `p3_scan`, `bm_wsync`, the beam's `collide` body…), kept for reference and
-assembled only with `-DBEAM`. Assembled always:
+`RIVER_FIRST` and `display_simple.asm`. The old cycle model of the DLI (the C++ port's Beam)
+is gone: the C++ port is the reference the checks compare with.
 
-| routine | called | what and how | A / B |
-|---|---|---|---|
-| `pf_under`, `pf_bank`, `pf_edge`, `pf_none` | the beam's display (`-DBEAM`) | Is the sprite's row (bits D from bit 7, position E, size A: 1, 2 or 4 clocks a bit) on line `bm_line` over the bank, the edge, or either, dot by dot? Finds the line's record (`pf_line`), then walks its runs (`pf_size`). The game no longer uses them. | |
-| `pf_line` | `pf_bank`, `pf_edge` | HL = the record of line `bm_line` (carry: a river line). | |
-| `pf_size`, `pf_v1`, `pf_v2`, `pf_v4` | `pf_*` | The runs under the sprite: a run that overlaps the sprite's clocks is tested against its bits with `span_masks` (D: the masks' page); one variant per size (N shifts turn a clock offset into a bit index). | |
-| `collide` (`.add`, `.pair`, `.overlap`, `.entry`) | the beam's display (`-DBEAM`) | A list of the sprites on a line (bits, position, size) and the dot-by-dot overlap test between two of them; the game no longer uses it. | |
-| `bm_hitclr` | `display` | HITCLR: the collision bits cleared. | 1 500 / 1 700 |
-| `init_line_tables` | `tv_setup` | Per scanline: ANTIC's cycles at its start (`line_start`) and those left after its draw (`line_after_draw`); only the `-DBEAM` model reads them now. | |
 
 ## sprites.asm: sprites, the Copper, `apply`, the panel
 
@@ -389,7 +373,7 @@ ring (see NOTES: the crackle).
 - **Self-modifying code** is common in hot loops: patched immediates and jump targets (`ds_edge_test`'s `.bx1/.be1/.bx2/.be2/.ex1/.ex2/.s1/.s2/.pv/.pv_bits/.pv_end/.pv_x`; `dh_pf`'s `.mode/.x0a…/.x1d/.bits/.fn`; `snd_sum`'s `.jp`; `pk_*`'s `.pf/.pq`). A variant must be checked byte by byte (a leftover `add a,a` once doubled the sound).
 - **Unrolled entry points**: `snd_sum` jumps into the middle of a `rept` block for the remainder.
 - **Slot 2** is a scratch window: a routine that needs a page there maps it and does not restore it; the next user maps its own. **Slot 3** must stay page 12 while the sound plays.
-- **Tables are page-aligned** so that `ld h,high table / ld l,index` is the lookup: `span_masks`, `span_class`, `edge_lo/edge_hi`, `obj_head`, `ov_exp2`/`ov_exp4`, `eg_*`, `bg_*`, the palette.
+- **Tables are page-aligned** so that `ld h,high table / ld l,index` is the lookup: `edge_lo/edge_hi`, `obj_head`, `ov_exp2`/`ov_exp4`, `eg_*`, `bg_*`, the palette.
 - **The checks**: after any change, `nxcheck` compares state and screen memory, the bank colour per line, the objects as drawn, the Copper's list and memory every frame, and the picture at the end, against the C++ port. The full set takes ~25 minutes on 2 cores (HANDOFF.md, *Method*). A failed assembly leaves the old pages: check the build output first.
 - **Measuring**: `NXHISTALL=file` (all frames) or `NXHIST=file` (one frame) and `tools/prof.py`; `NXSLOW=T` lists the frames over T ticks. `NXHISTAPPLY=file` does the same for `apply` (from the end of `wait_frame`) and prints its average and maximum; `tools/prof_local.py build/test.sym file frames [routine…]` splits the time by local labels too (`ds_edge_test.row`, `panel_frame.mod`, …). The heaviest frames: `-stress` with `NXBRIDGE=80 NXGHOST=1 NXGAME=1`.
 - **apply** (~7 400 a frame, not in the tables above): the scrolling line ~1 700 (the X scroll mod 320 by subtraction ~650 of it), the needle and logo ~1 400, the panel ~200 (only what changed), the sprites' attributes ~1 800, the Copper's list ~1 200.

@@ -132,7 +132,7 @@ fotograma distinto y los campos.
 
 | Z80 | Página de 8K | Qué |
 |---|---|---|
-| $0000-$3FFF | 30, 31 | la RAM del Atari: el estado del juego en las direcciones del original, la memoria player-missile, la memoria de pantalla (solo en la compilación de comprobación); un volcado coincide byte a byte con el original y con el port a C++ |
+| $0000-$3FFF | 30, 31 | la RAM del Atari: el estado del juego en las direcciones del original, las tablas de las colisiones ($0A00, $1100–$1FFF; la memoria player-missile no se escribe), la memoria de pantalla (solo en la compilación de comprobación); un volcado coincide byte a byte con el original y con el port a C++ |
 | $4000-$5FFF | 18-27 | una ventana al Layer 2 |
 | $6000-$7FFF | 12 | las filas de los objetos (`ds_objs`), tablas, los atributos de los sprites, la lista del Copper |
 | $8000-$9FFF | 4 | el programa: el fotograma, el generador del río, el bucle principal del juego |

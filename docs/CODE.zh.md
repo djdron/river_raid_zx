@@ -10,7 +10,7 @@
 的一份拷贝：`play.asm`、`game.asm`、`river_gen.asm`、`spans.asm`、`display*.asm` 各文件、`panel.asm`
 以及 `sound_driver` 在这里为两者一并描述（TS-Conf 的少量改动列在那边）；这里其余的部分——画面、精灵、
 Copper、面板、DAC 上的声音、启动——是 Next 独有的。两台机器的差异表在 tsconf/CODE.zh.md 的开头。
-本代码用到的 Next 专有硬件：Z80N 指令（`nextreg`、`mul`、`bsla`）、8K 槽、按列存放的 Layer 2、
+本代码用到的 Next 专有硬件：Z80N 指令（`nextreg`、`mul`）、8K 槽、按列存放的 Layer 2、
 Copper、tilemap、可缩放的精灵、zxnDMA 和 DAC、三个 AY、50 和 60 Hz。
 
 ## 数字
@@ -32,7 +32,7 @@ Copper、tilemap、可缩放的精灵、zxnDMA 和 DAC、三个 AY、50 和 60 H
 |---|---|---|
 | display：物体摆放与碰撞（`display_simple`、`display_objs`、`display_hits`、`sp_*`） | 29 400 | 42 000 |
 | 声音（`pokey_frame`、`snd_*`、`pk_*`、`ay_*`、`sound_driver`） | 26 900 | 39 300 |
-| 河流的新行（`river_gen`、`render_line`、`rl_fill`、`span_line`、`push_line`） | 19 300 | 44 800 |
+| 河流的新行（`river_gen`、`render_line`、`rl_fill`、`push_line`） | 19 300 | 44 800 |
 | 精灵和 Copper 列表（`build_sprites`、`ob_*`、`pl_*`、`build_copper`） | 9 900 | 15 000 |
 | 游戏逻辑及其他（`prepare`、`main_loop`、`move_objects`、`random_step`、面板打印……） | 9 400 | 10 500 |
 
@@ -44,7 +44,6 @@ Copper、tilemap、可缩放的精灵、zxnDMA 和 DAC、三个 AY、50 和 60 H
 | `pk_noise` | 4 600 | 12 900 | sound_pulses |
 | `display`（自身代码） | 10 500 | 12 200 | display_simple |
 | `render_line` | 4 100 | 10 000 | render |
-| `span_line` | 4 000 | 9 700 | spans |
 | `snd_sum` | 8 600 | 8 600 | sound |
 | `ds_edge_test` | 2 600 | 8 500 | display_simple |
 | `rl_fill` | 3 800 | 8 300 | spans |
@@ -78,7 +77,7 @@ B 中最重的一帧（约 186 000）：声音最高约 60 000（DAC 上的噪�
 | 槽 | 地址 | 平时 | 被谁换页 |
 |---|---|---|---|
 | 0–1 | $0000–$3FFF | 30–31：位于原版地址的 Atari 内存 | `pokey_frame`：生成采样时换成 14–15，即 POKEY 的 17 位计数器（`poly17.bin`） |
-| 2 | $4000–$5FFF | 不固定：没有固定的页 | `render_line`：18–27（Layer 2，每 32 列一页）；`display`、`span_line`、`spans_clear`：28（`SPAN_PAGE`，各行的色段）；`panel_frame`：11（tilemap 的映射）；`panel_init`：10、11；`pokey_frame` 及其调用的代码：13（`SOUND_PAGE`，声音的代码；`sound_init` 也用，为了 `ay_quiet`） |
+| 2 | $4000–$5FFF | 不固定：没有固定的页 | `render_line`：18–27（Layer 2，每 32 列一页）；`panel_frame`：11（tilemap 的映射）；`panel_init`：10、11；`pokey_frame` 及其调用的代码：13（`SOUND_PAGE`，声音的代码；`sound_init` 也用，为了 `ay_quiet`） |
 | 3 | $6000–$7FFF | 12：缓冲区（`copper_list`、`ds_objs`、`sprite_list`、`ov_exp2`/`ov_exp4`（展宽后的单字节点，`dh_obj` 用）、河岸缝隙 `eg_*`（`ds_edge_test` 用）、$7C00 处的 DAC 环形缓冲）；`dh_pf` 在 $7A00（`P12_CODE`，启动时从第 7 页复制过来：第 6 页没有空间） | 仅在启动时：7（`panel_init`、`sound_init7`、`load_rom`）。**发声时绝不能换**：DMA 通过这个槽读取环形缓冲 |
 | 4 | $8000–$9FFF | 4：代码 | — |
 | 5 | $A000–$BFFF | 5：卡带，从 River_Raid.rom 读入 | — |
@@ -119,12 +118,12 @@ Copper 负责。
 | `restart` | `start`；CAPS + 1 | 以 `tv_pal` 的制式“开机”：`tv_setup`，清空 Layer 2（10 页一次清完），`sound_init`，`start_attract`，落入 `main_frame`。 |
 | `main_frame` | 每帧 | 见 *一帧*。自身约 340 周期。 |
 | `wait_frame` | `main_frame` | 忙等 NR $1F 与 `wait_line` 比较。它的时间是空闲，不是工作。 |
-| `init_tables` | `start` | 一次性：各种表：`ring_lo`/`ring_hi`（屏幕内存的 160 行顺序），`span_class`（一个字节 4 个像素相同时的颜色），`span_init`（掩码），一个空的 Copper 列表。 |
-| `tv_setup` | `restart` | 制式相关设置：NR $05 50/60 Hz，`init_line_tables`，`wait_line`，随机映射，Copper 的面板部分（复制 `copper_panel_ntsc`/`_pal`，填入灰色 `COPPER_GREY`），tilemap 的第一个 Y 滚动，裁剪窗口（Layer 2 到面板最后一条灰线、精灵、tilemap）。 |
+| `init_tables` | `start` | 一次性：各种表：`ring_lo`/`ring_hi`（屏幕内存的 160 行顺序），一个空的 Copper 列表。 |
+| `tv_setup` | `restart` | 制式相关设置：NR $05 50/60 Hz，`wait_line`，随机映射，Copper 的面板部分（复制 `copper_panel_ntsc`/`_pal`，填入灰色 `COPPER_GREY`），tilemap 的第一个 Y 滚动，裁剪窗口（Layer 2 到面板最后一条灰线、精灵、tilemap）。 |
 | `init_video` | `start` | 黑色边框，不用 ULA，全局透明色 $E3，Layer 2 320×256×8 在 bank 9，层顺序（tilemap 在精灵之上、精灵在 Layer 2 之上），调色板：Layer 2 的 4 项，精灵的 128–255 = Atari 颜色，NR $15 开启精灵覆盖边框的裁剪模式。 |
 | `test_ghost` | 测试构建，`test_ghost_on` 时在 `display` 之后 | nxcheck 的 NXGHOST：设置飞机的碰撞和燃油，使它不会坠毁。 |
 
-此外：`span_rec`（宏：HL = SPAN_PAGE 中河流第 A 行的 32 字节记录），`palette`（Atari 颜色 → Next 颜色，
+此外：`palette`（Atari 颜色 → Next 颜色，
 256 字节）和 `random_columns`，`TEST` 变量（`start_bridges_hi`、`snd_passed`、`test_ghost_on`）。
 
 ## play.asm：主循环（A197–A6EA）
@@ -140,8 +139,8 @@ Copper 负责。
 | `steer`、`change_speed` | `fly_plane` | 飞机的 X，带亚像素的小数部分；速度 $40–$FE。 | |
 | `explode` | `fly_plane` | A4E0–A589：槽位变成爆炸，得分（BCD），桥的奖励。 | |
 | `crash` | `fly_plane`、`explode` | sub $B1C0：飞机坠毁，伴随事件音效；`section_checkpoint`。 | |
-| `draw_bullet`、`move_bullet` | `fly_plane`、`crash` | 子弹的 8 行写入导弹 2 的内存（仅 `-DBEAM`；否则 `draw_bullet` 立即返回）。 | 380 / 520 |
-| `new_game`、`reset` | START、游戏结束、复活 | sub $B0F1：河流和物体清零（`restore_checkpoint`），`clear_screen_memory`（仅在有屏幕内存时：校验构建和光束构建），`busy` = 13 或 8 帧。 | |
+| `move_bullet` | `fly_plane`、`crash` | BULLET_Y = A（原版还会把子弹画进导弹 2 的行；`dh_lists` 从 BULLET_Y 取得这些行）。 | |
+| `new_game`、`reset` | START、游戏结束、复活 | sub $B0F1：河流和物体清零（`restore_checkpoint`），`clear_screen_memory`（只在有屏幕内存时：检查用的构建），`busy` = 13 或 8 帧。 | |
 | `clear_layer2_page` | `busy` 期间的 `main_frame`、`restart` | 每帧清 Layer 2 的 10 页中的两页（`l2_clear` 计数）；重置的第一帧不清（`l2_wait`：它的画面仍在显示），同时 `apply` 隐藏河流的行（`l2_hidden`）。A 中平均每帧约 1 100，但在它运行的那几帧里一页就是 8 KB 的写入。 | 1 100 / 570 |
 | `finish_reset`、`finish_respawn`、`respawn_or_game_over` | | 重置之后：河流从检查点继续，下一位玩家或游戏结束。 | |
 | `swap_players`、`update_high_score`、`set_up_game`、`select_game` | | 双人、带校验字节的最高分、游戏编号。 | |
@@ -158,9 +157,8 @@ Copper 负责。
 | `rnd_tables` | `tv_setup` 末尾 | 根据制式的列（`rnd_cols`）生成 `rnd_tab` 和 `rnd_col16`：每项是其值对应各列的异或。 | |
 | `bank_colour` | `vbi`、`start_attract` | sub $AFD0：河岸的色调（顶部有桥进入时会变）。 | 200 / 200 |
 | `start_attract` | `restart` | 演示模式在其第一行时的状态（游戏 1，无飞机）。 | |
-| `draw_logo_and_needle` | `reset`、`start_attract` | 彩虹和燃油指针写入 player-missile 内存，与 sub $B0F1 留下的一样（仅 `-DBEAM`；Next 上它们是精灵）。 | |
-| `push_line` | `scroll_river`、`start_attract` | 河流的一行新行：`next_line`（river_gen）把各段记录到 `dl_seg`，随后在 `line_done` 中 `render_line`（Layer 2）和 `span_line`（碰撞用的色段）据此绘制；有屏幕内存时（校验构建和光束构建，`SCREEN_MEMORY`），这一行的字节还会经 `line_buf` 写入屏幕内存（48 次 LDI，顶行地址上移一行）。 | |
-| `prepare` | `main_frame` | 帧开始时的 AE99–AF38：从屏幕下方出去的坦克和炮弹，炮弹颜色，面板上的生命、桥数和分数。player-missile 内存中的形状（$0B00–$0FFF）只在周期模型构建（`-DBEAM`）中写入：Next 的精灵和碰撞直接从 ROM 取。 | 约 2 000（含复制约 3 000） |
+| `push_line` | `scroll_river`、`start_attract` | 新的一行河流：`next_line`（river_gen）把它的片段记入 `dl_seg`，并在 `draw_line` 放置片段时写下该行的数字（`sl_piece`、`span_numbers`：spans.asm）；然后在 `line_done` 由 `render_line` 画进 Layer 2；有屏幕内存时（检查用的构建，`SCREEN_MEMORY`），该行的字节还经 `line_buf` 写入屏幕内存（48 条 LDI，顶行地址上移一行）。 | |
+| `prepare` | `main_frame` | AE99–AF38，帧开始时：坦克和炮弹离开屏幕底部，炮弹的颜色，面板上的命数、桥数和分数。原版还把形状放进 player-missile 内存；这里精灵和碰撞直接从 ROM 取。 | 约 2 000（带副本 3 000） |
 | `drive_tank` | `main_loop` | A21B：路上的坦克前进，在河边开火。 | |
 | `move_objects` | `main_loop` | A26C–A2ED：槽位中的物体动画和移动（船和直升机碰到河岸会掉头：槽位的河岸标志来自 display）。 | 2 000 / 3 700 |
 | `move_missile`、`move_shell` | `main_loop_end` | 直升机的导弹，坦克的炮弹。 | |
@@ -200,21 +198,20 @@ Copper 负责。
 | `bank_init`、`pix_sets` | `start`（第 7 页，在 `panel_init` 之后） | 河岸的颜色，每种一次：$D2、$D6、20 行道路的颜色（`bank_cols`、`bank_n`，最多 8 种），Layer 2 的第 1 项，然后 4–10（`bank_set`）；两种绿色的点表，各 4 页（`pix_set0` 在第 1 页的 $F700，`pix_set1` 在第 12 页的 $6C00，经槽 2 写入）：第 k 页的字节 b 是 b 的第 k 个点在 Layer 2 中的值（0、2、3 不变，1 为该绿色的项）；`rl_k1`（$6B00）：片段的值 0、$AA、$FF 对应的颜色（$55 由 `line_bank` 设置）。 | 一次 |
 | `bank_set` | `bank_init`、`apply` | Layer 2 的河岸各项：它们的颜色（E = 1）或黑色（E = 0，颜色关闭：`show_bank` 改变时由 `apply` 调用，`ap_bank_on`）。 | |
 
-## spans.asm：用于与 playfield 碰撞的行色段
+## spans.asm：每行河流用于与 playfield 碰撞的数字
 
-河流的每一行在 SPAN_PAGE（第 28 页，$4000）中有一条 32 字节的记录，组成 256 行的环：其河岸色段（颜色 1）
-和边缘色段（颜色 2）的起止色钟。碰撞时用精灵的各行与这些色段比较，而不是与像素比较。用同一个环索引，
-还有它们的缝隙：`eg_e1`–`eg_s2` 和 `eg_e3`–`eg_s4`（第 12 页）是边缘色段之间的水（2 段时为两段之间，
-4 段时为第 1 与第 2、第 3 与第 4 段之间，没有色段时为整行，其他情况没有：$FF）；`bg_e1`–`bg_s2`、
-`bg_e3`–`bg_s4`（第 1 页）是河岸色段之间最宽的两个缝隙（从第一段之前的色钟 32 到最后一段之后的 224）。
-完全落在缝隙内的方框在这一行上碰不到任何东西。
+每行河流就是几个数字，按它在 256 项环形结构中的索引存放（从顶部数第 k 行在 `span_top` + k）：水的空隙
+`eg_e1`–`eg_s2` 和 `eg_e3`–`eg_s4`（第 12 页；第二个在有岛时才有），以及河岸的空隙 `bg_e1`–`bg_s2`、
+`bg_e3`–`bg_s4`（第 1 页：绿色色段之间；闪烁的行河岸是岸边颜色，没有这样的空隙）。色钟 32–224。岸边
+位于河岸空隙之内、水之外；河岸位于河岸空隙之外。落在空隙内的矩形框在这一行上什么也碰不到。在 27 000 行
+（bot、演示模式、从第 50 座桥起）上，这些数字与每一行的河岸和岸边色段完全一致。
 
-| 例程 | 调用 | 做什么、怎么做 | A / B |
+| 例程 | 调用者 | 做什么、怎么做 | A / B |
 |---|---|---|---|
-| `span_line` | `line_done` | 依据 `dl_seg` 的各段生成新行的记录，完全不看像素：同值段整段是一种颜色（`span_class`），装饰的一行是河岸色（与 C++ 移植版的 bankRuns 一样，即没有装饰的行），边缘的色段按其片段从 `edge_runs` 现成取得（片段内的色钟及其颜色，在字节 48 处截断）；每次颜色变化结束一个色段（`.change`）。然后是缝隙（`.gaps` 来自边缘色段，`.bgaps` 来自河岸色段：保留最宽的两个，`.gap`）。 | 4 200 / 10 300 |
-| `edge_runs_init` | `init_tables`（启动） | 生成器用到的每个边缘片段（$B800 表的偏移 0–30）写入 `edge_runs`（第 12 页，每片段 16 字节）：其两个字节的像素 0–7，在第一个像素和每次变化处记一对（像素、其颜色；3 即水按 0 处理），之后为 $FF。 | 一次 |
-| `spans_clear` | `start_attract` | 所有行都没有色段（屏幕内存已清空）。缝隙保留：没有色段时无论缝隙如何都碰不到东西，而每一新行都会重做它们。 | |
-| `span_init` | `init_tables` | 掩码：一个字节的第 i..j 位（`span_masks`）。 | |
+| `sl_piece` | `dl_edge`（`draw_line`），对每个岸边片段 | 片段的 x 由它所在的字节和在字节内的点决定（片段偏移 / 4 & 3）：左侧片段的河岸止于 x，水从 x + 4 开始；右侧片段的水止于 x，河岸从 x + 4 开始（岸边宽 4 点）；写入 `sl_p`，前两个片段的偏移写入 `sl_o`。 | |
+| `span_numbers` | `draw_line` 结束时 | `span_top` 上移一行；该行的数字取自 `sl_p`：2 个片段，两岸之间的水；4 个，岛两侧的水；闪烁的行（片段从 $10 起）：河岸空隙为整行；小岛（起始片段从 $10 起）：岛上没有河岸。 | |
+| `spans_clear` | `start_attract` | 每一行都什么也没有：每种的第一个空隙为整行（一次一页；此时第二个空隙从不被查看）。 | |
+
 
 ## display_simple.asm：物体的摆放及其碰撞
 
@@ -225,19 +222,15 @@ Copper 负责。
 
 `display`（自身约 11 800 / 13 500）：
 
-1. 映射 SPAN_PAGE，`dh_lists`（其他精灵的描述符），按 B527–B55C 清除并设置寄存器，`bm_hitclr`，`dh_sprites`（HIT = $FF，然后其他精灵与河岸及彼此之间的检测）。
-2. `.slot`，从 FIRST_SLOT 起的每个槽位：IY 指向槽位的外观类型（第 5 页：类型、X、尺寸分别在 IY + 11、+ 22、+ 33，就地读取，不复制），保存 Y 和标志（`ds_y`、`ds_flags`），`ds_edge_kind`；起点 = max(y, $5D)；第一行 = y + height[type] − 起点（≥ $80：已从顶部消失，下一个）；X = 起点 + 3（超过 255：结束）；行数 = min(行 + 1, 256 − X)；`ds_rowp` 为第一行的字节；`ds_obj`（行写入 `ds_objs`）；若是桥：`.road` (`-DBEAM`)（道路颜色从其每一行之后的扫描线起，X − 69 + 1；最后一行之后是该段的河岸颜色，除非 X 已回绕，经 `ds_bank`；一行的颜色只在与上一行不同时才记录）。形状和颜色的首行就地计算（DE、BC 传给 `ds_obj`）。ROM 的表（高度、形状、颜色）用 8 位加法读取（`ROM_SHAPES` 和 `ROM_COLOURS` 从页首开始）。
-3. 对类型 8–$0D 检测边缘（P3PF）（`ds_edge_kind`：直升机、气球、船会在那里掉头）：`ds_edge_test`，然后 `ds_set_flags`。
+1. `dh_lists`（其他精灵的描述符），`dh_sprites`（HIT = $FF，然后其他精灵与河岸及彼此之间的检测）。
+2. `.slot`，从 FIRST_SLOT 起的每个槽位：IY 指向槽位的外观类型（第 5 页：类型、X、尺寸分别在 IY + 11、+ 22、+ 33，就地读取，不复制），保存 Y 和标志（`ds_y`、`ds_flags`），`ds_edge_kind`；起点 = max(y, $5D)；第一行 = y + height[type] − 起点（≥ $80：已从顶部消失，下一个）；X = 起点 + 3（超过 255：结束）；行数 = min(行 + 1, 256 − X)；`ds_rowp` 为第一行的字节；`ds_obj`（行写入 `ds_objs`）。形状和颜色的首行就地计算（DE、BC 传给 `ds_obj`）。ROM 的表（高度、形状、颜色）用 8 位加法读取（`ROM_SHAPES` 和 `ROM_COLOURS` 从页首开始）。
+3. 对类型 8–$0D 检测边缘（P3PF）（`ds_edge_kind`：直升机、气球、船会在那里掉头）：`ds_edge_test`，然后 槽位的标志（位 0）。
 4. 与子弹、坦克炮弹（桥除外）和飞机检测：`dh_obj`；碰到时记录槽位（HIT_BULLET_OBJECT、HIT_SHELL_OBJECT、HIT_PLANE_OBJECT），因此保留的是沿屏幕向下的最后一个。
-5. `.end`：`test_ghost`（测试构建）；`ds_bank_fill` 仅在 `-DBEAM` 下。
+5. `.end`：`test_ghost`（测试构建）。
 
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
-| `ds_edge_test` | `display`，类型 8–$0D 的每个物体 | 若某一行的范围（从第一个点到最后一个点）与其所在扫描行上的边缘色段相交，则 A = $02（即 C++ 移植版的 `edgeTouches`）。物体的方框（X 到 X + 8、16 或 32 个色钟；超过色钟 255 的部分忽略）逐行与该行的水缝隙比较（`eg_*`，行的环索引每次加一）；落在缝隙内就看下一行。否则用该行的第一个和最后一个点（`edge_lo`/`edge_hi` 按尺寸缩放：`.s1`/`.s2`，加 X：`.ex1`/`.ex2`）与该行的边缘色段（其记录）比较：两点之间有色段即为接触，不逐点检测。 | 3 200 / 10 200 |
-| `ds_set_flags` | `display` | 把物体的河岸位写入其槽位的标志（第 0 位）。 | 1 100 / 1 300 |
-| `ds_bank` | `display` (`-DBEAM`) | 从扫描线 A 起河岸颜色的一次变化（桥的道路以及恢复）：写入 `ds_bank_ev`。 | |
-| `ds_bank_fill` | `display` 末尾，仅 `-DBEAM` | 根据 `ds_bank_ev` 为河流每一行写 `scan_bank`（只有光束 display 读取；游戏中河岸颜色按行：`line_bank`）。 | |
-| `ds_edge_only` | `display` | 只为会读取河岸位的类型设置它。 | |
+| `ds_edge_test` | `display`，对类型 8–$0D 的每个物体 | 若某一行的跨度（从第一个点到最后一个点）碰到所在河流行的岸边，A = $02（C++ 移植的 `edgeTouches`）。物体的矩形框（X 到 X + 8、16 或 32 个色钟；超过色钟 255 则没有）逐行与该行的水域空隙（`eg_*`，行的索引每次加一）比较；落在空隙内就看下一行。否则用该行的第一个和最后一个点（`edge_lo`/`edge_hi` 按尺寸放大，加上 X）与该行的数字比较（`ln_edge`），不逐点比较。 | 3 200 / 10 200 |
 
 ## display_objs.asm
 
@@ -258,28 +251,19 @@ Copper 负责。
 |---|---|---|---|
 | `dh_lists` | `display` 开头 | 各描述符的行数、位置和基址；然后各自的结束（字段 2）。 | 1 300 / 1 300 |
 | `dh_sprites` | `display` | HIT = $FF，然后在以下情况置 HIT 0：坦克碰到边缘（P1PF），飞机碰到河岸（P2PF），导弹和子弹碰到河岸或边缘（M0PF、M2PF）：`dh_pf`；飞机与坦克炮弹（P2PL 第 0 位）、导弹与飞机（M0PL）：`dh_pair`。 | |
-| `dh_pf` | `dh_sprites` | 在第 12 页（`dh_pf.asm`，与 TS-Conf 的相同）。先在精灵的所有行上一次性用盒子对照间隙（`DH_GAP`）：每一行都在里面，就什么都没有；否则逐行，行的字节从 DE 取，掩码写进指令。NZ：精灵 IX 的行碰到 playfield（DE：`sp_edge`、`sp_bank`、`sp_under`）。对每一条河流行：先取掩码下该行的字节（没有点：下一行），再看其方框（X 到 X + 其色钟数）是否落在该行的缝隙内（A：第 0 位为边缘的 `eg_*`，第 1 位为河岸的 `bg_*`）；在内则无事；否则用该行两端与色段比较（`sp_*` 函数）。遇到第一次接触即停止。 | 4 400 / 6 000 |
-| `sp_edge`、`sp_bank`、`sp_under` | `dh_pf` | 精灵的一行与该扫描行的边缘（棕色）、河岸（绿色）或两者的色段比较，与 C++ 移植版的 `spanTouches` 一样：它的第一个和最后一个点（`sp_ends`：`edge_lo`、`edge_hi`、按尺寸的宽度，加 X）与色段比较（`sp_runs`），两点之间有色段即为接触；该行的记录经 `sp_rec` 取得。 | |
-| `dh_pair` | `dh_sprites` | NZ：两个精灵的行相遇：对它们的色钟做 `hit_setup`，然后在两者都有的每一行上，把各自的位（`dh_bits`，按尺寸 `hit_wide`）放入 `hit_a`、`hit_b`，再 `hit_line`。 | |
+| `dh_pf` | `dh_sprites` | 在第 12 页（`dh_pf.asm`，与 TS-Conf 的相同）。先一次性用矩形框与精灵所有行的空隙比较（`DH_GAP`）：每一行都在空隙内，则什么也没有；否则逐行：掩码下该行的字节（没有：下一行），它的矩形框（X 到 X + 它的色钟数）是否在该行的空隙内（A：位 0 用水的 `eg_*`，位 1 用河岸的 `bg_*`）；在空隙内则什么也没有；否则调用 `sp_*` 函数（DE：`sp_edge`、`sp_bank`、`sp_under`）。第一次接触时返回 NZ。 | 4 400 / 6 000 |
+| `sp_edge`、`sp_bank`、`sp_under` | `dh_pf` | 精灵的一行与河流行 `bm_line`（`sp_line`：它的索引）比较，同 C++ 移植的 `spanTouches`：该行的第一个和最后一个点（`sp_ends`：`edge_lo`、`edge_hi`，按尺寸的宽度，加上 X），裁到色钟 32–224，与该行的数字比较：`ln_edge` 不在水中且落在河岸空隙上，`ln_bank` 不在河岸空隙内，`ln_under` 不在水中（`LN_INSIDE`）。 | |
+| `dh_pair` | `dh_sprites` | NZ：两个精灵的行相遇：先用 `hit_setup` 比较两者的矩形框（IX：任意尺寸，导弹是双倍；IY：单倍），然后在两者共有的每一行把它们的位（`dh_bits`）交给 `hit_test`。 | |
 | `dh_bits`、`dh_end` | `dh_pf`、`dh_pair`、`dh_obj` | 精灵 IX 在第 A 行上的位：掩码下该行的字节，已在高位（Z：没有）；其最后一行之后的那一行（由 `dh_lists` 每帧一次写入字段 2）。 | 400 / 500 |
-| `dh_obj` | `display`，每个物体（子弹、炮弹、飞机） | NZ：精灵 IX 碰到当前物体的行（`ds_rowp`，从 X = `ds_counter` 那一行起，共 `ds_rows` 行，位于槽位的 X 和尺寸：IY + 22、+ 33）。先看两者都有的行（`display` 给的 `ds_l1`、`ds_l2` 和精灵的结束：多数物体与它没有共同的行），再对物体（8、16 或 32）和精灵的色钟做 `hit_setup`；每行取物体行的字节（为零：下一行）和精灵的位，各自展宽（`hit_wide`），`hit_line`。 | 4 900 / 6 100 |
-| `hit_setup` | `dh_obj`、`dh_pair` | Z：两个方框的色钟（B 起、C 宽；D 起、E 宽）不相交；否则求两者都在 playfield 色钟（32–223，最多 8 宽）内的窗口：它在各自点中的起点（`hit_ka`/`hit_sa`、`hit_kb`/`hit_sb`：字节、位）以及其色钟的位（`hit_w`）。 | 500 / 700 |
-| `hit_wide` | `dh_obj`、`dh_pair` | 字节 A 的点，每位一个色钟，写入 DE 及之后（尺寸 C：每点 1、2 或 4 个色钟，来自 `ov_exp2`、`ov_exp4`：由 `init_tables` 生成的表），然后一个零。 | |
-| `hit_line` | `dh_obj`、`dh_pair` | NZ：`hit_a` 和 `hit_b` 的点在窗口内相遇：各自从起点取两个字节，用 `bsla de,b`（Z80N，8 周期）移位，相互 AND 并与 `hit_w` AND。 | |
+| `dh_obj` | `display`，对每个物体（子弹、炮弹、飞机） | NZ：精灵 IX 碰到当前物体的行（`ds_rowp`，从 X = `ds_counter` 的那一行起，共 `ds_rows` 行，位于槽位的 X 和尺寸处：IY + 22、+ 33）。先看两者共有的行（`ds_l1`、`ds_l2` 来自 `display`，以及精灵的结束行：大多数物体与它没有共同的行），再用 `hit_setup` 比较物体的矩形框（8、16 或 32 个色钟）和精灵的；每一行把物体该行的字节（为零：下一行）和精灵的位交给 `hit_test`。 | 4 900 / 6 100 |
+| `hit_setup` | `dh_obj`、`dh_pair` | Z：两个矩形框（A 从 B 起、宽 C、尺寸 A；B 从 D 起、宽 E）在 playfield 上不相遇；否则为它们设好 `hit_test`：B 的字节右移 D = (B 的 X − A 的 X) & 7（页 `HT_LO` + D 和 `HT_HI` + D；D = 0 时为 `HT_IDENT`、`HT_ZERO`），A 的第 K 和 K + 1 个字节（K = 该差值 >> 3：字节本身、`ov_exp2` 或 `ov_exp4` 的页，超出则为 `HT_ZERO`）；只有矩形框超出色钟 32–223 时，才为 A 的两个字节做掩码。 | 500 / 700 |
+| `hit_test` | `dh_obj`、`dh_pair` | NZ：A 的字节 L 与 B 的字节 C 相遇：四次查表和 AND，不做任何计算（约 100 个周期）。 | |
+| `hit_init` | `tv_setup` | 表放在没有别的用途的 Atari 内存里：$0A00 为全零，$1800 为字节本身，右移 D 的结果在 $1100 + D × 256，它留给下一个字节的部分在 $1800 + D × 256（D 为 1–7）；`start_attract` 不清除它们。 | 一次 |
 
-## display.asm：playfield 检测（以及旧的光束模型）
+## display.asm
 
-这个文件的大部分是 DLI 的完整、周期精确的模型（`op`、`bm_events`、`bm_draw`、`rec_set`、`p3_scan`、
-`bm_wsync`、光束的 `collide` 主体……），保留作参考，只在 `-DBEAM` 下汇编。总会汇编的有：
+`RIVER_FIRST` 和 `display_simple.asm`。旧的 DLI 周期模型（C++ 移植的 Beam）已删除：检查的参照是 C++ 移植。
 
-| 例程 | 调用 | 做什么、怎么做 | A / B |
-|---|---|---|---|
-| `pf_under`、`pf_bank`、`pf_edge`、`pf_none` | 光束 display（`-DBEAM`） | 精灵的一行（D 的位从第 7 位起，位置 E，尺寸 A：每位 1、2 或 4 个色钟）在 `bm_line` 行上是否逐点地压在河岸、边缘或两者之一上？找到该行的记录（`pf_line`），再遍历其色段（`pf_size`）。游戏已不再使用。 | |
-| `pf_line` | `pf_bank`、`pf_edge` | HL = `bm_line` 行的记录（进位：是河流的一行）。 | |
-| `pf_size`、`pf_v1`、`pf_v2`、`pf_v4` | `pf_*` | 精灵下方的色段：与精灵色钟重叠的色段用 `span_masks` 与其位比较（D：掩码所在页）；每种尺寸一个变体（N 次移位把色钟偏移变成位索引）。 | |
-| `collide`（`.add`、`.pair`、`.overlap`、`.entry`） | 光束 display（`-DBEAM`） | 一行上精灵的列表（位、位置、尺寸）以及其中两者重叠的逐点检测；游戏已不再使用。 | |
-| `bm_hitclr` | `display` | HITCLR：清除碰撞位。 | 1 500 / 1 700 |
-| `init_line_tables` | `tv_setup` | 每条扫描线：其开始时 ANTIC 的周期（`line_start`）以及绘制后剩余的周期（`line_after_draw`）；现在只有 `-DBEAM` 模型读取。 | |
 
 ## sprites.asm：精灵、Copper、`apply`、面板
 
@@ -372,7 +356,7 @@ NOTES：咔嗒声）。
 - **自修改代码**在热循环中很常见：填入的立即数和跳转目标（`ds_edge_test` 的 `.bx1/.be1/.bx2/.be2/.ex1/.ex2/.s1/.s2/.pv/.pv_bits/.pv_end/.pv_x`；`dh_pf` 的 `.mode/.x0a…/.x1d/.bits/.fn`；`snd_sum` 的 `.jp`；各 `pk_*` 的 `.pf/.pq`）。任何变体都要逐字节核对（曾经有一个遗留的 `add a,a` 让声音翻了倍）。
 - **展开代码的入口点**：`snd_sum` 为处理余数会跳进 `rept` 块的中间。
 - **槽 2** 是工作窗口：需要在那里放某页的例程自己映射，用完不恢复；下一个使用者映射自己的页。**槽 3** 在发声期间必须保持第 12 页。
-- **表按页对齐**，这样查表就是 `ld h,high table / ld l,index`：`span_masks`、`span_class`、`edge_lo/edge_hi`、`obj_head`、`ov_exp2`/`ov_exp4`、`eg_*`、`bg_*`、调色板。
+- **表按页对齐**，这样查表就是 `ld h,high table / ld l,index`：`edge_lo/edge_hi`、`obj_head`、`ov_exp2`/`ov_exp4`、`eg_*`、`bg_*`、调色板。
 - **校验**：每次修改后，`nxcheck` 每帧把状态和屏幕内存、逐行河岸颜色、绘制出的物体、Copper 列表和内存与 C++ 移植版比较，最后比较图像。完整一套在 2 个核心上约 25 分钟（HANDOFF.zh.md，*方法*）。汇编失败会留下旧的页：先看构建输出。
 - **测量**：`NXHISTALL=文件`（所有帧）或 `NXHIST=文件`（一帧）加 `tools/prof.py`；`NXSLOW=T` 列出超过 T 周期的帧。`NXHISTAPPLY=文件` 对 `apply`（从 `wait_frame` 结束起）做同样的事并打印其平均和最大值；`tools/prof_local.py build/test.sym 文件 帧数 [例程…]` 还按局部标号细分时间（`ds_edge_test.row`、`panel_frame.mod`……）。最重的帧：`-stress` 加 `NXBRIDGE=80 NXGHOST=1 NXGAME=1`。
 - **apply**（每帧约 7 400，不在上面的表中）：滚动字幕约 1 700（其中用减法做 X 滚动 mod 320 约 650），指针和标志约 1 400，面板约 200（只处理变化的部分），精灵属性约 1 800，Copper 列表约 1 200。

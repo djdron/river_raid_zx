@@ -62,9 +62,7 @@ Ogni cosa che si muove è dove il gioco l'ha messa, quindi ogni collisione è un
 
 Qui i port non seguono più i tempi dell'Atari. Il DLI dell'Atari legge i registri del chip subito dopo ogni oggetto e li cancella, quindi vede un contatto solo entro una finestra di righe; un proiettile che tocca solo l'ultima riga di un oggetto, per esempio, cade tra due finestre e viene contato un fotogramma dopo, quando il proiettile è più dentro. I port contano un contatto ovunque avvenga. In circa un fotogramma su mille (uno su quattrocento ai ponti lontani, dove ogni slot dei nemici è occupato) questo decide diversamente: sempre un colpo o uno schianto un fotogramma prima che sull'Atari. Nessuno che gioca se ne accorgerebbe, ma il gioco non segue più l'originale fotogramma per fotogramma. È il prezzo della velocità: l'orario e le sue letture prendevano più di metà del lavoro dei fotogrammi più carichi.
 
-**Sul Next** allineare i punti è un'istruzione (il suo processore può spostare una fila di punti di un numero qualsiasi di posti in una volta); il posizionamento dei nemici e tutte le collisioni costano circa 45 000 dei suoi cicli nel fotogramma più carico, circa l'8% di un cinquantesimo di secondo.
-
-**Su TS-Conf** lo Z80 non ha un'istruzione simile, lo spostamento è un breve ciclo; lo stesso lavoro costa in media circa 57 000 dei suoi cicli per fotogramma nelle scene più cariche, circa il 20% del suo fotogramma a 14 MHz.
+**Su entrambe le macchine** allineare i punti adesso non costa niente: i punti di ogni sprite arrivano già scorsi da tabelle fatte una volta all'avvio, e confrontare una riga sono quattro letture da tabella e due AND. Sul Next il posizionamento dei nemici e tutte le collisioni prendono circa 45 000 dei suoi cicli nel fotogramma più carico, circa l'8% di un cinquantesimo di secondo; su TS-Conf, anche a 3,5 MHz, un quarto della sua velocità massima, nel gioco normale nessun fotogramma arriva in ritardo.
 
 ## Il pannello e la scritta scorrevole
 

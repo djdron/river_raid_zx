@@ -5,7 +5,7 @@ English | [Русский](NOTES.ru.md) | [Українська](NOTES.uk.md) | 
 How the TS-Conf port is done and what was found on the way, with numbers. The game (its logic, the river's generator, the objects' placement and collisions) is the Next's code, copied into `src/`: what was learned about it is in the Next's [docs/NOTES.md](../docs/NOTES.md). Here: what is TS-Conf's own. The routines one by one are in [CODE.md](CODE.md).
 
 ## The board as it is used
-- **Processor**: Z80 at 14 MHz with the cache on (SYSCONFIG $06), set at the start. No Z80N instructions: `nextreg` became `ld bc,port / out (c),a`, `bsla de,b` a loop (`shl_de_b`), `mul` adds.
+- **Processor**: Z80 at 14 MHz with the cache on (SYSCONFIG $06), set at the start. No Z80N instructions: `nextreg` became `ld bc,port / out (c),a`, `mul` adds.
 - **Memory**: 16K windows (PAGE0–PAGE3). Window 0 is RAM, written (MEMCONFIG $0E), so the Atari's RAM sits at $0000 at the original's addresses (page 1), as on the Next. The start's work (the sprites' pictures, the SD card, the General Sound's program) is in a page of its own (3) at $0000 while it runs, then the Atari's RAM goes in.
 - **The river**: 16 colours (VCONFIG $81), 320×240, a line of 256 bytes (2 dots a byte, 160 bytes shown), 512 lines a ring from page 32 (16 pages), scrolled by GYOFFS (9 bits). A new line is 160 bytes written along its row in one page (the Next writes 320 bytes down columns over 10 pages). The river's rows are screen rows 24–183.
 - **Colours**: CRAM (512 bytes, a colour a 15-bit word, 5 bits a component at levels 0–24, `palette_ts.inc` from the C++ port's PAL colours) and the sprites' list (SFILE, 512 bytes) through the FM window at $E000, on for good. A write there goes to CRAM and to the RAM under it, which `apply` reads back.
@@ -43,10 +43,11 @@ Ticks at 14 MHz, ~286 800 a frame. tscheck: the work from `apply_done` to `frame
 | bot 1, 3 000 frames from the start | ~53 000 | ~109 000 | 0 |
 | `-stress` from bridge 80 (all slots taken, full speed, always firing), 6 000 | ~89 000 | ~127 000 | 0 |
 | the same at 7 MHz (~143 400 a frame) | ~75 000 | ~102 000 | 0 |
-| 3.5 MHz, the game's build (`-DNOSCREEN`), bot 1, 3 000 (~71 700 a frame) | ~43 000 | ~71 700 | 10 |
-| 3.5 MHz, the game's build, `-stress`, 3 000 | ~57 000 | ~88 500 | 465 |
+| 3.5 MHz, the game's build (`-DNOSCREEN`), bot 1, 3 000 (~71 700 a frame) | ~39 800 | ~61 800 | 0 |
+| 3.5 MHz, the game's build, `-stress` from the start, 3 000 | ~40 500 | ~62 000 | 0 |
+| 3.5 MHz, the game's build, `-stress` from bridge 80, 3 000 | ~65 700 | ~88 300 | 1 428 |
 
-At 3.5 MHz (CAPS + 3) the heaviest frames still come late: a late frame shows the last one again (the frame's INT puts apply's registers and events back, and `wait_frame` waits for the next INT, as the Next's for its line), never the panel's picture over the river; events on lines next to each other are not lost either (the INT puts the next one's VSINT out first and enables INTs before its end), so the panel does not flicker. By part in the heaviest scenes: the display (placement and collisions) ~34 900, the river's new lines ~29 800, sprites ~12 700, apply, the panel and the INTs ~5 500, the game's logic ~9 000, the sound ~3 300 (on the card).
+At 3.5 MHz (CAPS + 3) frames come late only at full speed from bridge 80 with all slots taken (`-stress`, about half of them): a late frame shows the last one again (the frame's INT puts apply's registers and events back, and `wait_frame` waits for the next INT, as the Next's for its line), never the panel's picture over the river; events on lines next to each other are not lost either (the INT puts the next one's VSINT out first and enables INTs before its end), so the panel does not flicker.
 
 The numbers are from the check's build (`-DTEST`: with the Atari's screen memory, which the game does not have); the game is ~1 000–2 500 lighter.
 
@@ -65,5 +66,5 @@ Xpeccy+'s TSConf core (and its General Sound) as a library, no window, beside th
 - The run's last picture (TSFULL) is taken at `apply_done`, so its border shows one colour; the border's bands are seen in TSSHOT's frames.
 - The check's build has the Atari's screen memory, the game does not: at 3.5 MHz that is ~2 000 more a river line and the reset's clearing (bot 1: 302 frames late of 3 000 in the check's build, 79 in the game's). Measure the speed with `-DNOSCREEN` and `TSNOSCREEN=1`.
 - The collisions were dear for the work around the tests, not the tests: nearly every row is decided by the gap test, and the time went on fields through IX and IY, variables kept in memory, and the setup per object and per row (`TSHISTN` shows which branches run how often).
-- Walking draw_line's pieces is cheap (~150 ticks a piece): making the runs as the pieces are made, or in render_line's walk (the picture in window 0, window 1 left to SPANS), saved nothing; both were tried and dropped.
+- The river lines' numbers come straight from the generator: `draw_line` writes them as it places each edge piece (`sl_piece`: the bank to x, the water from x + 4, or the reverse). Walking the pieces into runs and the runs into gaps (`span_line`, gone) cost ~6 950 ticks in the heaviest frames at 3.5 MHz, a pass over the pieces counting the numbers at each change of colour no less; from the generator's x ~3 350, and no 32-byte records (`SPANS`, 8K, free).
 - Not run on a real board yet: the keyboard, Kempston, the SD card, the GS's real firmware and a NeoGS's are as Xpeccy+ models them.

@@ -17,7 +17,7 @@ The same game, two ways of showing it. What differs, and where it shows in the c
 | | ZX Spectrum Next | TS-Conf (ZX Evolution) |
 |---|---|---|
 | CPU | Z80N at 28 MHz (3.5 / 7 / 14 / 28), interrupts off: the frame by polling the raster line | Z80 at 14 MHz (3.5 / 7 / 14), the cache on; the frame INT, IM 2, moved down the frame from event to event |
-| Z80N instructions | `nextreg`, `mul`, `bsla de,b`, `outinb`… | none: a register is `ld bc,port / out (c),a`; `bsla de,b` a loop (`shl_de_b`, river_raid.asm); `mul` not needed (the AY's period by adds) |
+| Z80N instructions | `nextreg`, `mul`, `outinb`… | none: a register is `ld bc,port / out (c),a`; `mul` not needed (the AY's period by adds) |
 | Memory | 8K slots (MMU, NR $50–$57) | 16K windows (PAGE0–PAGE3); window 0 RAM written (MEMCONFIG), so the Atari's RAM lives at $0000 |
 | The river | Layer 2, 320×256, 8 bits, stored by columns: a line is 320 writes down the columns, 10 pages in turn | 16 colours, 320×240, a line of 256 bytes a row (2 dots a byte): a line is 160 bytes written along the row, one page |
 | Scrolling | NR $17, a ring of 256 lines | GYOFFS, a ring of 512 lines (`scroll` 9 bits) |
@@ -50,7 +50,7 @@ By part (A / B):
 | part | A | B |
 |---|---|---|
 | the display: objects' placement and collisions (`display`, `ds_*`, `dh_*`, `sp_*`, `hit_*`) | 23 800 | 34 900 |
-| new river lines (`river_gen`, `render_line`, `span_line`, `line_done`, `push_line`) | 12 800 | 29 800 |
+| new river lines (`river_gen`, `render_line`, `line_done`, `push_line`) | 12 800 | 29 800 |
 | sprites (`build_sprites`, `ob_*`, `pl_*`, `obj_lookup`, `sfile_put`) | 8 700 | 12 700 |
 | `apply`, the panel and the INTs (`apply`, `panel_frame`, `panel_draw`, `pc_*`, `irq`, the panel's printing) | 5 700 | 5 500 |
 | sound (`sound_driver`, `snd_*`, `gs_*`; without a card `ay_*`: ~5 800 in A) | 3 200 | 3 300 |
@@ -61,7 +61,6 @@ The most expensive routines (A / B):
 | routine | A | B | file |
 |---|---|---|---|
 | `display` (own code) | 9 600 | 11 200 | display_simple |
-| `span_line` | 3 700 | 8 900 | spans |
 | `render_line` | 3 500 | 8 400 | render |
 | `ds_edge_test` | 2 300 | 7 500 | display_simple |
 | `dh_pf` | 4 000 | 5 500 | display_hits |
@@ -82,7 +81,7 @@ The most expensive routines (A / B):
 | `pl_keep` | 100 | 100 | sprites |
 
 At 7 MHz (`TSSPEED=1`, ~143 400 ticks a frame) the work is the same instructions: `-stress`
-~75 000 on average, ~102 000 at most, just fitting; at 3.5 MHz (`TSSPEED=0`, ~71 700 a frame), in the game's build (no screen memory: `-DNOSCREEN`, tscheck `TSNOSCREEN=1`), bot 1 ~43 000 on average, ~71 700 at most, 10 frames of 3 000 late; `-stress` ~57 000 / ~88 500, 465 late.
+~75 000 on average, ~102 000 at most, just fitting; at 3.5 MHz (`TSSPEED=0`, ~71 700 a frame), in the game's build (no screen memory: `-DNOSCREEN`, tscheck `TSNOSCREEN=1`), bot 1 ~39 800 on average, ~61 800 at most, `-stress` from the start ~40 500 / ~62 000, none of 3 000 late; `-stress` from bridge 80 ~65 700 / ~88 300, about half late.
 `gs_send` waits for the card to read each byte (~300 ticks a byte at 14 MHz).
 
 (`prof.py` takes a routine's name from the nearest global label below the address. Addresses
@@ -95,14 +94,14 @@ below $4000 are the start's work in INIT_PAGE: leave them out.)
 | window | address | normally | remapped by |
 |---|---|---|---|
 | 0 | $0000–$3FFF | 1 (`ATARI_PAGE`): the Atari's RAM at the original's addresses | at the start: 3 (`INIT_PAGE`: `sprite_pics.asm`, `gs_load.asm`, `load_rom.asm` run there) |
-| 1 | $4000–$7FFF | 5 (`WORK_PAGE`): the lines' runs at $4000 (`SPANS`, 32 bytes × 256 lines), buffers at $6000 (`scan_*`, `edge_runs`, `ring_*`, `ds_objs`, `ov_exp2/4`, `eg_*`, `bg_*`, `line_*`, `edge_lo/hi`, `rnd_tab`), the OS font at $7D00 | `render_line`: a page of the river's picture (32–47); `panel_draw`/`pc_*`: the panel's picture (64–79); at the start the tile map (7), the tiles (8), the sprites' pictures (24–31); always put back to 5 |
+| 1 | $4000–$7FFF | 5 (`WORK_PAGE`): $4000 free (`SPANS`: load_rom's sector buffer at the start), buffers at $6000 (`ring_*`, `ds_objs`, `ov_exp2/4`, `eg_*`, `bg_*`, `edge_lo/hi`, `rnd_tab`), the OS font at $7D00 | `render_line`: a page of the river's picture (32–47); `panel_draw`/`pc_*`: the panel's picture (64–79); at the start the tile map (7), the tiles (8), the sprites' pictures (24–31); always put back to 5 |
 | 2 | $8000–$BFFF | 2 (`CODE_PAGE`): code to ~$9FBF, the cartridge at $A000 | — |
 | 3 | $C000–$FFFF | 6 (`HIGH_PAGE`): code to ~$D7EC, then at $E000 the FM window (`CRAM_SHADOW`: CRAM $E000–$E1FF, the SFILE $E200–$E3FF; the writes also go to the RAM under it), tables and variables to ~$FD65, the stack, the IM 2 vectors at $FE00 | — |
 
 The pictures: the river from page 32 (`VID_PAGE`, 16 pages: 512 lines of 512 bytes, 320 dots
 of each shown), the panel from page 64 (`VPANEL`), the tile map in page 7, the tiles' dots in
 page 8, the sprites' 512×512 dots in pages 24–31 (`SGPAGE`). The INIT_PAGE's code ends at
-~$11DF, the work page's buffers at $7C00. The FM window is on for good: nothing else may use
+~$11DF, the work page's buffers at $7500. The FM window is on for good: nothing else may use
 $E000–$E3FF, and $E400–$E4FF are its registers (`palette_lo` is there, read only).
 
 ## The frame
@@ -124,8 +123,7 @@ While the picture is drawn the INT comes three times, at the events of the list 
 Copied from `../src`, the same code:
 
 - `river_gen.asm`, `panel.asm`, `vars.inc`, `font.inc`, `random.inc`: unchanged.
-- `display.asm`, `display_simple.asm`, `spans.asm`: the SPANS page is not mapped (`nextreg $52,SPAN_PAGE` gone: window 1 holds SPANS all the time); `spans.asm` without `rl_fill`/`rl_next` (the Next's `render_line` helpers).
-- `display_hits.asm`, `river_raid.asm`: `bsla de,b` (Z80N) as `shl_de_b`, a loop of 0–7 `sla e / rl d` (in `hit_line`: up to ~100 ticks more a test, a few hundred a frame). The first of `hit_line`'s two shifts (B ~5 on average) is a table instead (`shl_de_b1`): both bytes rotated B times from `rot_t` (8 pages over the `-DBEAM` model's buffers, nothing else reads them after the start; `rot_init`), their bits joined by a mask, ~70 ticks; in the heaviest frames at 3.5 MHz ~600 ticks less.
+- `spans.asm`: without `rl_fill`/`rl_next` (the Next's `render_line` helpers); `display.asm`, `display_simple.asm`, `display_hits.asm`, `dh_pf.asm` are the Next's as they are.
 - `display_objs.asm`: `ds_obj` writes only the bytes `ob_list` reads (not the rows or `ds_objf`, which the Next's sprites are drawn by and nxcheck compares).
 - `game.asm`: `tm_colour` writes BORDER (a CRAM entry: `TM_*` are group 11's free entries from 2, their colours set by `tm_cram`), and `TM_COLOUR` calls it only while T is on; `push_line` moves `scroll` in a ring of 512 lines (9 bits) and draws into the picture's line `scroll + RIVER_TOP`.
 - `play.asm`: `clear_layer2_page` is the TS-Conf's (river_raid.asm, the DMA); `read_input` without CAPS + 1 (no 60 Hz), CAPS + 2 (sound off), the second Kempston and the Mega Drive pad; its CAPS + 3 goes round three speeds (14, 7, 3.5 MHz).
@@ -152,13 +150,12 @@ the river's palettes, variables and buffers.
 | `sfile_put` | `apply` | The SFILE, made in `spr_list`: the river's sprites (S0), then `sf_tail` copied after them (an end entry with LEAP, the panel's 3: needle and logo, S1, an end); the entries past it up to last frame's end (`sf_end`) cleared there; then the DMA copies it to the SFILE (DMACTRL $85, RAM to SFILE, one burst; the CPU only programs it). While the DMA is busy (a reset's clearing) the CPU copies it through the FM window at $E200. | 1 200 / 1 300 |
 | `clear_layer2_page` | `main_frame` during `busy`, `restart` | Half of the river's picture (256 lines × 160 bytes, 4 pages) a frame by the DMA's fill (DMACTRL $14, 80 words × 256 lines from `dma_zero`); none in the reset's first frame (`l2_wait`); nothing while the DMA is busy. The CPU only programs it (~150 ticks). | |
 | `dma_wait` | `restart`, `init_video` | Until the DMA is free (DMACTRL bit 7). | |
-| `init_tables` | `start` | As the Next's (`edge_runs_init`, `ov_exp2/4`, `ring_*`, `span_class`, `edge_lo/hi`, `span_init`); the dots' tables are made by `bank_init` (`pix_sets`). | once |
+| `init_tables` | `start` | As the Next's (`ov_exp2/4`, `ring_*`, `edge_lo/hi`); the dots' tables are made by `bank_init` (`pix_sets`). | once |
 | `init_video` | `start` | The river's mode (VPAGE 32, VCONFIG $81, PALSEL 0); the tile map (page 7: rows 0–23 tile 1 black, 184 tile 3 a black line over grey, 185–223 tile 2 grey, 224–239 black; the river's rows none) and the tiles' dots (page 8); the sprites' 128K cleared by the DMA; TSCONFIG $A0 (tile layer 0 and sprites on); the FM window on for good, CRAM and SFILE zeroed; the tank's colour; HSINT, the frame INT only (INTMASK 1). | once |
 | `screen_black` | first in `start` | TSCONFIG 0, BORDER 0, all 1K of CRAM and SFILE zeroed through the FM window: black whatever mode Wild Commander left (its ZX screen in page 5 is where the start's buffers go). | once |
 | `tv_setup` | `restart` | PAL only: `init_line_tables`, RANDOM's PAL columns, `rnd_tables`. | |
 | `test_ghost` | test builds | tscheck's TSGHOST, as the Next's. | |
 
-`span_rec` (HL = a line's record in SPANS) is the same macro as the Next's, at $4000.
 
 ## render.asm: a line into the picture
 
@@ -262,7 +259,7 @@ at $8000: the ring $8000–$83FF, the program from $8400; $C000 the 17-bit bits.
 
 Wild Commander starts the .spg with no folder and no DOS, so the program reads the card
 itself through the Z-controller (port $77 bit 1 its /CS, port $57 a byte each way). The
-sector buffer is SPANS (made anew after the start).
+sector buffer is SPANS (free after the start).
 
 | routine | what and how |
 |---|---|
@@ -284,7 +281,7 @@ sector buffer is SPANS (made anew after the start).
 ## Conventions worth knowing before changing code
 
 - **The shared code**: a change to the game (logic, generator, display, collisions) goes into the C++ port first, then the Next's `src/`, then the copy here (`diff ../src/X.asm src/X.asm` shows only the changes listed above). A change to how the TS-Conf shows it stays here.
-- **Window 1** is WORK_PAGE except while `render_line`, `panel_draw` or the start map another page there; each puts WORK_PAGE back (SPANS and the buffers live there).
+- **Window 1** is WORK_PAGE except while `render_line`, `panel_draw` or the start map another page there; each puts WORK_PAGE back (the buffers live there).
 - **The FM window** at $E000 is on all the time: writes to $E000–$E3FF go to CRAM and the SFILE (and to the RAM under them, which is how `apply` reads them back); never put anything else there.
 - **The INT's list** is one (`ev_panel`): `apply` writes the scrolling line's X into it and arms it under DI; its INTs come after that, in the frame shown.
 - **Registers taken at a line's end** (VPAGE, GYOFFS, GXOFFS): set them in the INT of the line before; the INT comes at HSINT 208 (the right border), so there is time at 3.5–14 MHz.

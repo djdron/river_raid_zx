@@ -62,9 +62,7 @@ Alles Bewegte steht dort, wo das Spiel es hingesetzt hat, also ist jede Kollisio
 
 Hier folgen die Ports nicht mehr dem Timing des Atari. Der DLI des Atari liest die Register des Chips direkt nach jedem Objekt und löscht sie, sieht eine Berührung also nur innerhalb eines Fensters von Zeilen; eine Kugel, die zum Beispiel nur die letzte Zeile eines Objekts berührt, fällt zwischen zwei Fenster und wird ein Frame später gezählt, wenn die Kugel schon tiefer steckt. Die Ports zählen eine Berührung, wo immer sie geschieht. In etwa einem Frame von tausend (einem von vierhundert an den fernen Brücken, wo jeder Gegner-Slot belegt ist) entscheidet das anders: immer ein Treffer oder ein Absturz ein Frame früher als auf dem Atari. Niemand beim Spielen würde es merken, aber das Spiel folgt dem Original nicht mehr Frame für Frame. Es ist der Preis der Geschwindigkeit: Der Fahrplan und seine Lesezugriffe nahmen mehr als die Hälfte der Arbeit der vollsten Frames.
 
-**Auf dem Next** ist das Ausrichten der Punkte ein Befehl (sein Prozessor kann eine Reihe von Punkten in einem Schritt um beliebig viele Stellen verschieben); das Platzieren der Gegner und alle Kollisionen kosten im vollsten Frame etwa 45 000 seiner Takte, etwa 8 % einer Fünfzigstelsekunde.
-
-**Auf TS-Conf** hat der Z80 keinen solchen Befehl, die Verschiebung ist eine kurze Schleife; dieselbe Arbeit kostet in den vollsten Szenen im Schnitt etwa 57 000 seiner Takte pro Frame, etwa 20 % seines Frames bei 14 MHz.
+**Auf beiden Maschinen** kostet das Ausrichten der Punkte jetzt nichts: die Punkte jedes Sprites kommen schon verschoben aus Tabellen, die einmal beim Start gemacht werden, und der Vergleich einer Zeile ist vier Tabellenzugriffe und zwei UNDs. Auf dem Next brauchen das Platzieren der Gegner und alle Kollisionen im vollsten Frame etwa 45 000 seiner Takte, etwa 8% einer fünfzigstel Sekunde; auf TS-Conf kommt selbst bei 3,5 MHz, einem Viertel seiner Höchstgeschwindigkeit, im normalen Spiel kein Frame zu spät.
 
 ## Das Panel und die Laufschrift
 

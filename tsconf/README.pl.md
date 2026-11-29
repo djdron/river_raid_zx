@@ -47,12 +47,10 @@ Kod źródłowy procedura po procedurze, co zmieniono we wspólnym kodzie Next, 
 Przy 14 MHz praca klatki zajmuje średnio ~53 000 taktów w trybie attract, ~89 000 przy pełnej
 prędkości z ciągłym ogniem od mostu 80 (-stress), najwyżej ~156 000, z ~287 000; przy 7 MHz
 też się mieści, na styk (najwyżej ~102 000 w -stress, z ~143 400; żadna klatka się nie
-spóźnia); przy 3,5 MHz (CAPS + 3)
-w zwykłej grze nadąża (z botem 1 spóźnia się 10 klatek z 3 000), przy stałym pełnym gazie nie
-(-stress: spóźnia się mniej więcej co szósta klatka).
+spóźnia); przy 3,5 MHz (CAPS + 3) nie spóźnia się żadna klatka ani w zwykłej grze, ani przy pełnym gazie od startu (bot 1, -stress: najwyżej ~62 000 z ~71 700); tylko przy pełnym gazie od mostu 80, gdy zajęte są wszystkie sloty, spóźnia się mniej więcej połowa.
 
 Pamięć (okna po 16K): $0000 RAM Atari (strona 1; na czas startu strona 3 z jego pracą), $4000
-przebiegi linii i bufory, czcionka OS od $7D00 (strona 5; `render_line` na czas rysowania
+bufory, czcionka OS od $7D00 (strona 5; `render_line` na czas rysowania
 wstawia tam stronę obrazu), $8000 program i kartridż od $A000 (strona 2), $C000 program,
 bufory i stos (strona 6); obraz rzeki od strony 32, panelu od 64, mapa kafelków w stronie 7,
 punkty kafelków w stronie 8, sprite'ów od 24.

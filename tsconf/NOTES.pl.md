@@ -5,7 +5,7 @@
 Jak zrobiony jest port na TS-Conf i co wyszło po drodze, z liczbami. Sama gra (logika, generator rzeki, rozmieszczanie obiektów i kolizje) to kod Next skopiowany do `src/`: czego się o nim dowiedziano, jest w [docs/NOTES.pl.md](../docs/NOTES.pl.md) Next. Tutaj: to, co własne TS-Conf. Procedury po kolei są w [CODE.pl.md](CODE.pl.md).
 
 ## Płyta, jak jest używana
-- **Procesor**: Z80 na 14 MHz z włączoną pamięcią podręczną (SYSCONFIG $06), ustawiany przy starcie. Brak instrukcji Z80N: `nextreg` stał się `ld bc,port / out (c),a`, `bsla de,b` pętlą (`shl_de_b`), `mul` dodawaniami.
+- **Procesor**: Z80 na 14 MHz z włączoną pamięcią podręczną (SYSCONFIG $06), ustawiany przy starcie. Brak instrukcji Z80N: `nextreg` stał się `ld bc,port / out (c),a`, `mul` dodawaniami.
 - **Pamięć**: okna 16K (PAGE0–PAGE3). Okno 0 to RAM z zapisem (MEMCONFIG $0E), więc RAM Atari leży od $0000 pod adresami oryginału (strona 1), jak na Next. Praca startu (obrazki sprite'ów, karta SD, program General Sound) jest, póki trwa, we własnej stronie (3) od $0000; potem wchodzi tam RAM Atari.
 - **Rzeka**: 16 kolorów (VCONFIG $81), 320×240, linia 256 bajtów (2 punkty w bajcie, widać 160 bajtów), 512 linii w pierścieniu od strony 32 (16 stron), przewijane przez GYOFFS (9 bitów). Nowa linia to 160 bajtów wzdłuż jej wiersza w jednej stronie (Next pisze 320 bajtów w dół kolumn na 10 stronach). Linie rzeki to linie ekranu 24–183.
 - **Kolory**: CRAM (512 bajtów, kolor to 15-bitowe słowo, 5 bitów na składową z poziomami 0–24, `palette_ts.inc` z kolorów PAL portu C++) i lista sprite'ów (SFILE, 512 bajtów) przez okno FM pod $E000, włączone na stałe. Zapis tam idzie do CRAM i do RAM pod nim, z którego `apply` czyta z powrotem.
@@ -43,10 +43,11 @@ Takty przy 14 MHz, ~286 800 na klatkę. tscheck: praca od `apply_done` do `frame
 | bot 1, 3 000 klatek od startu | ~53 000 | ~109 000 | 0 |
 | `-stress` od mostu 80 (wszystkie sloty zajęte, pełny gaz, ciągły ogień), 6 000 | ~89 000 | ~127 000 | 0 |
 | to samo przy 7 MHz (~143 400 na klatkę) | ~75 000 | ~102 000 | 0 |
-| 3,5 MHz, build jak w grze (`-DNOSCREEN`), bot 1, 3 000 (~71 700 na klatkę) | ~43 000 | ~71 700 | 10 |
-| 3,5 MHz, build jak w grze, `-stress`, 3 000 | ~57 000 | ~88 500 | 465 |
+| 3,5 MHz, build jak w grze (`-DNOSCREEN`), bot 1, 3 000 (~71 700 na klatkę) | ~39 800 | ~61 800 | 0 |
+| 3,5 MHz, build jak w grze, `-stress` od startu, 3 000 | ~40 500 | ~62 000 | 0 |
+| 3,5 MHz, build jak w grze, `-stress` od mostu 80, 3 000 | ~65 700 | ~88 300 | 1 428 |
 
-Przy 3,5 MHz (CAPS + 3) najcięższe klatki wciąż się spóźniają: spóźniona klatka pokazuje poprzednią jeszcze raz (przerwanie klatki przywraca rejestry i zdarzenia z `apply`, a `wait_frame` czeka na następne przerwanie, jak Next na swoją linię), nigdy obraz panelu nad rzeką; zdarzenia na sąsiednich liniach też nie giną (przerwanie najpierw zapisuje VSINT następnego i włącza przerwania przed swoim końcem), więc i panel nie migocze. Według części w najcięższych scenach: wyświetlanie (rozmieszczanie i kolizje) ~34 900, nowe linie rzeki ~29 800, sprite'y ~12 700, apply, panel i przerwania ~5 500, logika gry ~9 000, dźwięk ~3 300 (na karcie).
+Przy 3,5 MHz (CAPS + 3) klatki spóźniają się tylko przy pełnym gazie od mostu 80, gdy zajęte są wszystkie sloty (`-stress`, mniej więcej połowa): spóźniona klatka pokazuje poprzednią jeszcze raz (przerwanie klatki przywraca rejestry i zdarzenia z `apply`, a `wait_frame` czeka na następne przerwanie, jak Next na swoją linię), nigdy obraz panelu nad rzeką; zdarzenia na sąsiednich liniach też nie giną (przerwanie najpierw zapisuje VSINT następnego i włącza przerwania przed swoim końcem), więc i panel nie migocze.
 
 Liczby pochodzą z wersji testowej (`-DTEST`: z pamięcią ekranu Atari, której gra nie ma); gra jest lżejsza o ~1 000–2 500.
 
@@ -65,5 +66,5 @@ Rdzeń TSConf z Xpeccy+ (i jego General Sound) jako biblioteka, bez okna, obok p
 - Ostatni obraz przebiegu (TSFULL) jest robiony na `apply_done`, więc ramka ma na nim jeden kolor; pasy ramki widać w klatkach TSSHOT.
 - Build testu ma pamięć ekranu Atari, gra nie: przy 3,5 MHz to ~2 000 więcej na linię rzeki i czyszczenie przy resecie (bot 1: w buildzie testu spóźnia się 302 klatki z 3 000, w grze 79). Szybkość mierzyć z `-DNOSCREEN` i `TSNOSCREEN=1`.
 - Kolizje były drogie przez obsługę wokół testów, nie przez testy: prawie każdy wiersz rozstrzyga test przerwy, a czas szedł na pola przez IX i IY, zmienne w pamięci i przygotowanie na każdy obiekt i wiersz (`TSHISTN` pokazuje, które gałęzie ile razy się wykonują).
-- Przechodzenie kawałków draw_line jest tanie (~150 taktów na kawałek): budowanie odcinków w miarę powstawania kawałków albo w przejściu render_line (obraz w oknie 0, okno 1 zostaje SPANS) nic nie dało; próbowano obu i wycofano.
+- Liczby linii rzeki biorą się wprost z generatora: `draw_line` zapisuje je, gdy stawia każdy kawałek krawędzi (`sl_piece`: brzeg do x, woda od x + 4, albo odwrotnie). Przejście kawałków w przebiegi i przebiegów w przerwy (`span_line`, usunięte) kosztowało ~6 950 taktów w najcięższych klatkach przy 3,5 MHz, jedno przejście po kawałkach z liczeniem liczb przy każdej zmianie koloru — nie mniej; z x generatora ~3 350, i bez 32-bajtowych rekordów (`SPANS`, 8K, wolne).
 - Jeszcze nie uruchamiane na prawdziwej płycie: klawiatura, Kempston, karta SD, prawdziwy firmware GS i NeoGS są takie, jak modeluje je Xpeccy+.

@@ -17,7 +17,7 @@ El mismo juego, dos formas de mostrarlo. Qué difiere y dónde se ve en el códi
 | | ZX Spectrum Next | TS-Conf (ZX Evolution) |
 |---|---|---|
 | Procesador | Z80N a 28 MHz (3,5 / 7 / 14 / 28), interrupciones desactivadas: el fotograma consultando la línea del raster | Z80 a 14 MHz (3,5 / 7 / 14), caché activada; la interrupción del fotograma, IM 2, desplazada por el fotograma de un evento al siguiente |
-| Instrucciones Z80N | `nextreg`, `mul`, `bsla de,b`, `outinb`… | ninguna: un registro es `ld bc,puerto / out (c),a`; `bsla de,b` un bucle (`shl_de_b`, river_raid.asm); `mul` no hace falta (el periodo del AY con sumas) |
+| Instrucciones Z80N | `nextreg`, `mul`, `outinb`… | ninguna: un registro es `ld bc,puerto / out (c),a`; `mul` no hace falta (el periodo del AY con sumas) |
 | Memoria | slots de 8K (MMU, NR $50–$57) | ventanas de 16K (PAGE0–PAGE3); la ventana 0 es RAM escribible (MEMCONFIG), así que la RAM del Atari está en $0000 |
 | El río | Layer 2, 320×256, 8 bits, por columnas: una línea son 320 escrituras columna abajo, 10 páginas por turno | 16 colores, 320×240, una línea de la imagen de 256 bytes (2 puntos por byte): una línea son 160 bytes a lo largo de la línea, una página |
 | Desplazamiento | NR $17, un anillo de 256 líneas | GYOFFS, un anillo de 512 líneas (`scroll` de 9 bits) |
@@ -51,7 +51,7 @@ Por partes (A / B):
 | parte | A | B |
 |---|---|---|
 | el display: colocación de objetos y colisiones (`display`, `ds_*`, `dh_*`, `sp_*`, `hit_*`) | 23 800 | 34 900 |
-| líneas nuevas del río (`river_gen`, `render_line`, `span_line`, `line_done`, `push_line`) | 12 800 | 29 800 |
+| líneas nuevas del río (`river_gen`, `render_line`, `line_done`, `push_line`) | 12 800 | 29 800 |
 | sprites (`build_sprites`, `ob_*`, `pl_*`, `obj_lookup`, `sfile_put`) | 8 700 | 12 700 |
 | `apply`, el panel y las interrupciones (`apply`, `panel_frame`, `panel_draw`, `pc_*`, `irq`, la impresión del panel) | 5 700 | 5 500 |
 | sonido (`sound_driver`, `snd_*`, `gs_*`; sin tarjeta `ay_*`: ~5 800 en A) | 3 200 | 3 300 |
@@ -62,7 +62,6 @@ Las rutinas más costosas (A / B):
 | rutina | A | B | archivo |
 |---|---|---|---|
 | `display` (código propio) | 9 600 | 11 200 | display_simple |
-| `span_line` | 3 700 | 8 900 | spans |
 | `render_line` | 3 500 | 8 400 | render |
 | `ds_edge_test` | 2 300 | 7 500 | display_simple |
 | `dh_pf` | 4 000 | 5 500 | display_hits |
@@ -83,7 +82,7 @@ Las rutinas más costosas (A / B):
 | `pl_keep` | 100 | 100 | sprites |
 
 A 7 MHz (`TSSPEED=1`, ~143 400 ciclos por fotograma) el trabajo son las mismas instrucciones:
-`-stress` ~75 000 de media, como máximo ~102 000, cabe justo; a 3,5 MHz (`TSSPEED=0`, ~71 700 por fotograma), en la build como en el juego (sin memoria de pantalla: `-DNOSCREEN`, en tscheck `TSNOSCREEN=1`), bot 1 ~43 000 de media, como máximo ~71 700, 10 fotogramas de 3 000 tarde; `-stress` ~57 000 / ~88 500, 465 tarde. `gs_send` espera
+`-stress` ~75 000 de media, como máximo ~102 000, cabe justo; a 3,5 MHz (`TSSPEED=0`, ~71 700 por fotograma), en la build como en el juego (sin memoria de pantalla: `-DNOSCREEN`, en tscheck `TSNOSCREEN=1`), bot 1 ~39 800 de media, como máximo ~61 800, `-stress` desde el principio ~40 500 / ~62 000, ninguno de 3 000 tarde; `-stress` desde el puente 80 ~65 700 / ~88 300, más o menos la mitad tarde. `gs_send` espera
 a que la tarjeta lea cada byte (~300 ciclos por byte a 14 MHz).
 
 (`prof.py` toma el nombre de una rutina de la etiqueta global más cercana por debajo de la
@@ -97,7 +96,7 @@ Ventanas de 16K y las páginas que contienen (las páginas de 16K de la placa):
 | ventana | dirección | normalmente | remapeada por |
 |---|---|---|---|
 | 0 | $0000–$3FFF | 1 (`ATARI_PAGE`): la RAM del Atari en las direcciones del original | al arrancar: 3 (`INIT_PAGE`: allí se ejecutan `sprite_pics.asm`, `gs_load.asm`, `load_rom.asm`) |
-| 1 | $4000–$7FFF | 5 (`WORK_PAGE`): los tramos de las líneas desde $4000 (`SPANS`, 32 bytes × 256 líneas), búferes desde $6000 (`scan_*`, `edge_runs`, `ring_*`, `ds_objs`, `ov_exp2/4`, `eg_*`, `bg_*`, `line_*`, `edge_lo/hi`, `rnd_tab`), la fuente del sistema en $7D00 | `render_line`: una página de la imagen del río (32–47); `panel_draw`/`pc_*`: la imagen del panel (64–79); al arrancar el mapa de tiles (7), los tiles (8), las imágenes de los sprites (24–31); siempre se vuelve a poner la 5 |
+| 1 | $4000–$7FFF | 5 (`WORK_PAGE`): $4000 libre (`SPANS`: el búfer de sector de `load_rom` al arrancar), búferes desde $6000 (`ring_*`, `ds_objs`, `ov_exp2/4`, `eg_*`, `bg_*`, `edge_lo/hi`, `rnd_tab`), la fuente del sistema en $7D00 | `render_line`: una página de la imagen del río (32–47); `panel_draw`/`pc_*`: la imagen del panel (64–79); al arrancar el mapa de tiles (7), los tiles (8), las imágenes de los sprites (24–31); siempre se vuelve a poner la 5 |
 | 2 | $8000–$BFFF | 2 (`CODE_PAGE`): código hasta ~$9FBF, el cartucho desde $A000 | — |
 | 3 | $C000–$FFFF | 6 (`HIGH_PAGE`): código hasta ~$D7EC, luego en $E000 la ventana FM (`CRAM_SHADOW`: CRAM $E000–$E1FF, el SFILE $E200–$E3FF; las escrituras van también a la RAM de debajo), tablas y variables hasta ~$FD65, la pila, los vectores IM 2 en $FE00 | — |
 
@@ -105,7 +104,7 @@ Las imágenes: el río desde la página 32 (`VID_PAGE`, 16 páginas: 512 líneas
 una se muestran 320 puntos), el panel desde la página 64 (`VPANEL`), el mapa de tiles en la página
 7, los puntos de los tiles en la página 8, los 512×512 puntos de los sprites en las páginas 24–31
 (`SGPAGE`). El código de INIT_PAGE termina en ~$11DF, los búferes de la página de trabajo en
-$7C00. La ventana FM está activa siempre: nada más puede usar $E000–$E3FF, y $E400–$E4FF son sus
+$7500. La ventana FM está activa siempre: nada más puede usar $E000–$E3FF, y $E400–$E4FF son sus
 registros (`palette_lo` está ahí, solo lectura).
 
 ## El fotograma
@@ -127,8 +126,7 @@ Mientras se dibuja la imagen la interrupción llega tres veces, en los eventos d
 Copiados de `../src`, el mismo código:
 
 - `river_gen.asm`, `panel.asm`, `vars.inc`, `font.inc`, `random.inc`: sin cambios.
-- `display.asm`, `display_simple.asm`, `spans.asm`: la página SPANS no se mapea (`nextreg $52,SPAN_PAGE` quitado: la ventana 1 tiene SPANS todo el tiempo); `spans.asm` sin `rl_fill`/`rl_next` (los ayudantes de `render_line` en el Next).
-- `display_hits.asm`, `river_raid.asm`: `bsla de,b` (Z80N) como `shl_de_b`, un bucle de 0–7 `sla e / rl d` (en `hit_line`: hasta ~100 ciclos más por prueba, unos cientos por fotograma). El primero de los dos desplazamientos de `hit_line` (B ~5 de media) es en cambio una tabla (`shl_de_b1`): ambos bytes rotados B veces desde `rot_t` (8 páginas sobre los búferes del modelo `-DBEAM`, tras el arranque nadie los lee; `rot_init`), sus bits unidos con una máscara, ~70 ciclos; en los fotogramas más pesados a 3,5 MHz ~600 ciclos menos.
+- `spans.asm`: sin `rl_fill`/`rl_next` (los ayudantes de `render_line` del Next); `display.asm`, `display_simple.asm`, `display_hits.asm`, `dh_pf.asm` son los del Next tal cual.
 - `display_objs.asm`: `ds_obj` escribe solo los bytes que lee `ob_list` (no las filas ni `ds_objf`, con los que el Next dibuja los sprites y que nxcheck compara).
 - `game.asm`: `tm_colour` escribe BORDER (una entrada de la CRAM: `TM_*` son las entradas libres del grupo 11 desde la 2, sus colores los pone `tm_cram`), y `TM_COLOUR` lo llama solo con T activado; `push_line` mueve `scroll` en un anillo de 512 líneas (9 bits) y dibuja en la línea de la imagen `scroll + RIVER_TOP`.
 - `play.asm`: `clear_layer2_page` es el de TS-Conf (river_raid.asm, el DMA); `read_input` sin CAPS + 1 (no hay 60 Hz), CAPS + 2 (sonido apagado), el segundo Kempston y el mando de Mega Drive; su CAPS + 3 alterna tres velocidades (14, 7, 3,5 MHz).
@@ -155,13 +153,12 @@ fotograma, la interrupción, `apply`, las paletas del río, variables y búferes
 | `sfile_put` | `apply` | El SFILE, armado en `spr_list`: los sprites del río (S0), tras ellos se copia `sf_tail` (una entrada final con LEAP, los 3 del panel: aguja y logo, S1, un final); las entradas tras él hasta el final del fotograma anterior (`sf_end`) a cero allí mismo; luego el DMA lo copia al SFILE (DMACTRL $85, de RAM al SFILE, una sola ráfaga; la CPU solo lo programa). Mientras el DMA está ocupado (el borrado del reinicio) copia la CPU a través de la ventana FM en $E200. | 1 200 / 1 300 |
 | `clear_layer2_page` | `main_frame` durante `busy`, `restart` | Media imagen del río (256 líneas × 160 bytes, 4 páginas) por fotograma con el relleno del DMA (DMACTRL $14, 80 palabras × 256 líneas desde `dma_zero`); nada en el primer fotograma del reinicio (`l2_wait`); nada mientras el DMA está ocupado. El procesador solo lo programa (~150 ciclos). | |
 | `dma_wait` | `restart`, `init_video` | Hasta que el DMA esté libre (DMACTRL bit 7). | |
-| `init_tables` | `start` | Como las del Next (`edge_runs_init`, `ov_exp2/4`, `ring_*`, `span_class`, `edge_lo/hi`, `span_init`); las tablas de puntos las hace `bank_init` (`pix_sets`). | una vez |
+| `init_tables` | `start` | Como las del Next (`ov_exp2/4`, `ring_*`, `edge_lo/hi`); las tablas de puntos las hace `bank_init` (`pix_sets`). | una vez |
 | `init_video` | `start` | El modo del río (VPAGE 32, VCONFIG $81, PALSEL 0); el mapa de tiles (página 7: filas 0–23 tile 1 negro, 184 tile 3 una línea negra sobre el gris, 185–223 tile 2 gris, 224–239 negro; las filas del río ninguno) y los puntos de los tiles (página 8); los 128K de los sprites limpiados por el DMA; TSCONFIG $A0 (capa de tiles 0 y sprites activados); la ventana FM activada para siempre, CRAM y SFILE a cero; el color del tanque; HSINT, solo la interrupción del fotograma (INTMASK 1). | una vez |
 | `screen_black` | lo primero en `start` | TSCONFIG 0, BORDER 0, todo el 1K de CRAM y SFILE a cero por la ventana FM: negro, sea cual sea el modo que dejó Wild Commander (su pantalla ZX en la página 5 es donde van los búferes del arranque). | una vez |
 | `tv_setup` | `restart` | Solo PAL: `init_line_tables`, las columnas PAL de RANDOM, `rnd_tables`. | |
 | `test_ghost` | compilaciones de prueba | TSGHOST de tscheck, como en el Next. | |
 
-`span_rec` (HL = el registro de una línea en SPANS) es la misma macro que en el Next, en $4000.
 
 ## render.asm: una línea en la imagen
 
@@ -267,7 +264,7 @@ página 2 en $8000: el anillo $8000–$83FF, el programa desde $8400; $C000 los 
 
 Wild Commander arranca el .spg sin carpeta y sin DOS, así que el programa lee la tarjeta por sí
 mismo a través del Z-controller (puerto $77 bit 1 su /CS, puerto $57 un byte en cada sentido). El
-búfer del sector es SPANS (rehecho tras el arranque).
+búfer del sector es SPANS (libre después del arranque).
 
 | rutina | qué y cómo |
 |---|---|
@@ -289,7 +286,7 @@ búfer del sector es SPANS (rehecho tras el arranque).
 ## Lo que conviene saber antes de cambiar el código
 
 - **El código común**: un cambio en el juego (lógica, generador, display, colisiones) va primero al port en C++, luego al `src/` del Next, luego a la copia de aquí (`diff ../src/X.asm src/X.asm` muestra solo los cambios enumerados arriba). Un cambio en cómo lo muestra TS-Conf se queda aquí.
-- **La ventana 1** es WORK_PAGE salvo mientras `render_line`, `panel_draw` o el arranque mapean otra página en ella; cada uno vuelve a poner WORK_PAGE (allí viven SPANS y los búferes).
+- **La ventana 1** es WORK_PAGE salvo mientras `render_line`, `panel_draw` o el arranque mapean otra página en ella; cada uno vuelve a poner WORK_PAGE (allí están los búferes).
 - **La ventana FM** en $E000 está siempre activa: las escrituras en $E000–$E3FF van a la CRAM y al SFILE (y a la RAM de debajo, que es como `apply` las relee); no pongas nunca otra cosa ahí.
 - **La lista de la interrupción** es una (`ev_panel`): `apply` escribe en ella la X del texto que desfila y la prepara bajo DI; sus interrupciones llegan después, en el fotograma mostrado.
 - **Los registros tomados al final de la línea** (VPAGE, GYOFFS, GXOFFS): ponlos en la interrupción de la línea anterior; la interrupción llega en HSINT 208 (el borde derecho), así que a 3,5–14 MHz hay tiempo.

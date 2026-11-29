@@ -611,7 +611,6 @@ ds_slip:	ds 1
 ds_rows:	ds 1
 dl_seg_p:	ds 2			; draw_line: the next of dl_seg
 DS_BANKS	equ 48
-ds_bank_n:	ds 1
 ds_y:		ds 1
 ds_flags:	ds 1
 ds_row:		ds 1

@@ -47,11 +47,9 @@ The source routine by routine, what changed in the Next's shared code, and a tab
 
 At 14 MHz a frame's work takes ~53 000 ticks on average in the attract mode, ~89 000 at full
 speed always firing from bridge 80 (-stress), ~156 000 at most, of ~287 000; at 7 MHz it
-still fits, just (~102 000 at most with -stress, of ~143 400; no frame late); at 3.5 MHz (CAPS + 3)
-the game keeps up in ordinary play (10 frames late of 3 000 with bot 1), not at full speed
-all the time (-stress: about one frame in six late).
+still fits, just (~102 000 at most with -stress, of ~143 400; no frame late); at 3.5 MHz (CAPS + 3) no frame comes late in ordinary play nor at full speed from the start (bot 1, -stress: ~62 000 at most, of ~71 700); only at full speed from bridge 80, all slots taken, about half do.
 
-Memory (16K windows): $0000 the Atari's RAM (page 1; the start's work, page 3, while it runs), $4000 the lines' runs and buffers, the OS
+Memory (16K windows): $0000 the Atari's RAM (page 1; the start's work, page 3, while it runs), $4000 buffers, the OS
 font at $7D00 (page 5; `render_line` puts a page of the picture there while it draws), $8000
 the program and the cartridge at $A000 (page 2), $C000 the program, buffers and the stack
 (page 6); the river's picture from page 32, the panel's from 64, the tile map in page 7, the

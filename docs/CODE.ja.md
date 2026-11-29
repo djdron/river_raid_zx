@@ -10,8 +10,7 @@
 使います。`play.asm`、`game.asm`、`river_gen.asm`、`spans.asm`、`display*.asm` の各ファイル、`panel.asm`、
 `sound_driver` はここで両方の分をまとめて説明します（TS-Conf でのわずかな変更はあちらに列挙）。ここにある残り、
 つまり画面、スプライト、Copper、パネル、DAC での音、起動は Next 固有です。2 つのマシンの違いの表は
-tsconf/CODE.ja.md の冒頭にあります。このコードが使う Next 固有のハードウェア：Z80N 命令（`nextreg`、`mul`、
-`bsla`）、8K スロット、列単位の Layer 2、Copper、tilemap、拡大できるスプライト、zxnDMA と DAC、3 つの AY、
+tsconf/CODE.ja.md の冒頭にあります。このコードが使う Next 固有のハードウェア：Z80N 命令（`nextreg`、`mul`）、8K スロット、列単位の Layer 2、Copper、tilemap、拡大できるスプライト、zxnDMA と DAC、3 つの AY、
 50 Hz と 60 Hz。
 
 ## 数値
@@ -33,7 +32,7 @@ tsconf/CODE.ja.md の冒頭にあります。このコードが使う Next 固�
 |---|---|---|
 | display：物体の配置と衝突（`display_simple`、`display_objs`、`display_hits`、`sp_*`） | 29 400 | 42 000 |
 | 音（`pokey_frame`、`snd_*`、`pk_*`、`ay_*`、`sound_driver`） | 26 900 | 39 300 |
-| 川の新しい行（`river_gen`、`render_line`、`rl_fill`、`span_line`、`push_line`） | 19 300 | 44 800 |
+| 川の新しい行（`river_gen`、`render_line`、`rl_fill`、`push_line`） | 19 300 | 44 800 |
 | スプライトと Copper リスト（`build_sprites`、`ob_*`、`pl_*`、`build_copper`） | 9 900 | 15 000 |
 | ゲームロジックとその他（`prepare`、`main_loop`、`move_objects`、`random_step`、パネル表示など） | 9 400 | 10 500 |
 
@@ -45,7 +44,6 @@ tsconf/CODE.ja.md の冒頭にあります。このコードが使う Next 固�
 | `pk_noise` | 4 600 | 12 900 | sound_pulses |
 | `display`（自身のコード） | 10 500 | 12 200 | display_simple |
 | `render_line` | 4 100 | 10 000 | render |
-| `span_line` | 4 000 | 9 700 | spans |
 | `snd_sum` | 8 600 | 8 600 | sound |
 | `ds_edge_test` | 2 600 | 8 500 | display_simple |
 | `rl_fill` | 3 800 | 8 300 | spans |
@@ -80,7 +78,7 @@ B で最も重いフレーム（約 186 000）：音が最大約 60 000（DAC �
 | スロット | アドレス | 通常 | 切り替える者 |
 |---|---|---|---|
 | 0–1 | $0000–$3FFF | 30–31：元のアドレスに置いた Atari の RAM | `pokey_frame`：サンプル生成中は 14–15、POKEY の 17 ビットカウンタ（`poly17.bin`） |
-| 2 | $4000–$5FFF | 不定：固定ページなし | `render_line`：18–27（Layer 2、32 列ごとに 1 ページ）；`display`、`span_line`、`spans_clear`：28（`SPAN_PAGE`、各行のラン）；`panel_frame`：11（tilemap のマップ）；`panel_init`：10、11。`pokey_frame` とその呼び出し先：13（`SOUND_PAGE`、音のコード。`ay_quiet` のため `sound_init` も） |
+| 2 | $4000–$5FFF | 不定：固定ページなし | `render_line`：18–27（Layer 2、32 列ごとに 1 ページ）；`panel_frame`：11（tilemap のマップ）；`panel_init`：10、11。`pokey_frame` とその呼び出し先：13（`SOUND_PAGE`、音のコード。`ay_quiet` のため `sound_init` も） |
 | 3 | $6000–$7FFF | 12：バッファ（`copper_list`、`ds_objs`、`sprite_list`、`ov_exp2`/`ov_exp4`（1 バイトの点を広げたもの、`dh_obj` 用）、岸の隙間 `eg_*`（`ds_edge_test` 用）、$7C00 の DAC リング）。`dh_pf` は $7A00（`P12_CODE`、起動時にページ 7 からコピー：ページ 6 に空きがない） | 起動時のみ：7（`panel_init`、`sound_init7`、`load_rom`）。**音が鳴っている間は絶対に切り替えない**：DMA がこのスロットを通してリングを読む |
 | 4 | $8000–$9FFF | 4：コード | — |
 | 5 | $A000–$BFFF | 5：River_Raid.rom から読んだカートリッジ | — |
@@ -122,12 +120,12 @@ T をオン（`tm_show`）にすると、各部分はまずボーダーの色を
 | `restart` | `start`；CAPS + 1 | `tv_pal` の方式でマシンを「電源オン」：`tv_setup`、Layer 2 のクリア（10 ページ一度に）、`sound_init`、`start_attract`、そのまま `main_frame` へ。 |
 | `main_frame` | 毎フレーム | *1 フレーム* を参照。自身約 340 サイクル。 |
 | `wait_frame` | `main_frame` | NR $1F を `wait_line` と比べながらビジーウェイト。時間は待ちであって仕事ではない。 |
-| `init_tables` | `start` | 一度だけ：テーブル。`ring_lo`/`ring_hi`（画面メモリ 160 行の順序）、`span_class`（4 ピクセルが同じバイトの色）、`span_init`（マスク）、空の Copper リスト。 |
-| `tv_setup` | `restart` | 方式ごとの設定：NR $05 50/60 Hz、`init_line_tables`、`wait_line`、ランダムの写像、Copper のパネル部分（`copper_panel_ntsc`/`_pal` をコピーし灰色 `COPPER_GREY` を埋め込む）、tilemap の最初の Y スクロール、クリップ窓（Layer 2 はパネル最後の灰色の行まで、スプライト、tilemap）。 |
+| `init_tables` | `start` | 一度だけ：テーブル。`ring_lo`/`ring_hi`（画面メモリ 160 行の順序）、空の Copper リスト。 |
+| `tv_setup` | `restart` | 方式ごとの設定：NR $05 50/60 Hz、`wait_line`、ランダムの写像、Copper のパネル部分（`copper_panel_ntsc`/`_pal` をコピーし灰色 `COPPER_GREY` を埋め込む）、tilemap の最初の Y スクロール、クリップ窓（Layer 2 はパネル最後の灰色の行まで、スプライト、tilemap）。 |
 | `init_video` | `start` | 黒いボーダー、ULA なし、グローバル透明色 $E3、Layer 2 320×256×8 をバンク 9 に、レイヤー順（tilemap がスプライトの上、スプライトが Layer 2 の上）、パレット：Layer 2 の 4 エントリ、スプライトの 128–255 = Atari の色、NR $15 でスプライトのクリップをボーダー上モードに。 |
 | `test_ghost` | テストビルド、`test_ghost_on` のとき `display` の後 | nxcheck の NXGHOST：飛行機の衝突と燃料を設定して墜落しないようにする。 |
 
-ほかに：`span_rec`（マクロ：HL = SPAN_PAGE 内の川の A 行目の 32 バイトレコード）、`palette`（Atari の色 → Next の色、
+ほかに：`palette`（Atari の色 → Next の色、
 256 バイト）と `random_columns`、`TEST` 変数（`start_bridges_hi`、`snd_passed`、`test_ghost_on`）。
 
 ## play.asm：メインループ（A197–A6EA）
@@ -143,8 +141,8 @@ T をオン（`tm_show`）にすると、各部分はまずボーダーの色を
 | `steer`、`change_speed` | `fly_plane` | ピクセル未満の小数を持つ飛行機の X、速度 $40–$FE。 | |
 | `explode` | `fly_plane` | A4E0–A589：スロットが爆発に変わる、得点（BCD）、橋のボーナス。 | |
 | `crash` | `fly_plane`、`explode` | sub $B1C0：飛行機が墜落、イベント音付き；`section_checkpoint`。 | |
-| `draw_bullet`、`move_bullet` | `fly_plane`、`crash` | 弾の 8 行をミサイル 2 のメモリへ（`-DBEAM` のみ。それ以外は `draw_bullet` がすぐ戻る）。 | 380 / 520 |
-| `new_game`、`reset` | START、ゲームオーバー、復帰 | sub $B0F1：川と物体をゼロに（`restore_checkpoint`）、`clear_screen_memory`（画面メモリがあるときのみ：検証ビルドとビームビルド）、`busy` = 13 または 8 フレーム。 | |
+| `move_bullet` | `fly_plane`、`crash` | BULLET_Y = A（オリジナルは弾をミサイル 2 の行にも描く。`dh_lists` は BULLET_Y からそれを得る）。 | |
+| `new_game`、`reset` | START、ゲームオーバー、復帰 | sub $B0F1：川と物体をゼロに（`restore_checkpoint`）、`clear_screen_memory`（スクリーンメモリーがあるときだけ：チェック用ビルド）、`busy` = 13 または 8 フレーム。 | |
 | `clear_layer2_page` | `busy` 中の `main_frame`、`restart` | 1 フレームに Layer 2 の 10 ページのうち 2 ページを消す（`l2_clear` で数える）。リセットの最初のフレームは消さない（`l2_wait`：その画面がまだ表示中）。その間 `apply` が川の行を隠す（`l2_hidden`）。A で平均 1 フレーム約 1 100 だが、動くフレームでは 1 ページ 8 KB の書き込み。 | 1 100 / 570 |
 | `finish_reset`、`finish_respawn`、`respawn_or_game_over` | | リセット後：川はチェックポイントから続く、次のプレイヤーかゲームオーバー。 | |
 | `swap_players`、`update_high_score`、`set_up_game`、`select_game` | | 2 人プレイ、チェックバイト付きのハイスコア、ゲーム番号。 | |
@@ -161,9 +159,8 @@ T をオン（`tm_show`）にすると、各部分はまずボーダーの色を
 | `rnd_tables` | `tv_setup` の最後 | 方式の列（`rnd_cols`）から `rnd_tab` と `rnd_col16` を作る：各エントリはその値に対応する列の XOR。 | |
 | `bank_colour` | `vbi`、`start_attract` | sub $AFD0：岸の色合い（上から橋が入ってくる間に変わる）。 | 200 / 200 |
 | `start_attract` | `restart` | デモモードの最初の行での状態（ゲーム 1、飛行機なし）。 | |
-| `draw_logo_and_needle` | `reset`、`start_attract` | 虹と燃料の針を player-missile メモリへ、sub $B0F1 が残す通りに（`-DBEAM` のみ。Next ではスプライト）。 | |
-| `push_line` | `scroll_river`、`start_attract` | 川の新しい 1 行：`next_line`（river_gen）がその部品を `dl_seg` に記録し、`line_done` で `render_line`（Layer 2）と `span_line`（衝突用のラン）がそこから描く。画面メモリがあるとき（検証ビルドとビームビルド、`SCREEN_MEMORY`）は行のバイトを `line_buf` 経由で画面メモリにも書く（LDI 48 回、最上行のアドレスを 1 行上へ）。 | |
-| `prepare` | `main_frame` | フレーム開始時の AE99–AF38：画面下へ出た戦車と砲弾、砲弾の色、パネルの残機、橋の数、得点。player-missile メモリ（$0B00–$0FFF）への形のコピーはサイクルモデルのビルド（`-DBEAM`）のみ。Next のスプライトと衝突は ROM から直接取る。 | 約 2 000（コピー込みで 3 000） |
+| `push_line` | `scroll_river`、`start_attract` | 川の新しいライン：`next_line`（river_gen）がその断片を `dl_seg` に記録し、`draw_line` が置くたびにラインの数を書く（`sl_piece`、`span_numbers`：spans.asm）。次に `line_done` で `render_line` が Layer 2 に描く。スクリーンメモリーがあるとき（チェック用ビルド、`SCREEN_MEMORY`）は、ラインのバイトが `line_buf` を通ってスクリーンメモリーにも入る（LDI 48 回、最上行のアドレスを 1 行上へ）。 | |
+| `prepare` | `main_frame` | AE99–AF38、フレームの最初：画面の下に消えた戦車と砲弾、砲弾の色、パネルの残機・橋・得点。オリジナルは形状を player-missile メモリーにも置く。ここではスプライトも衝突も ROM から取る。 | ~2 000（コピーありで 3 000） |
 | `drive_tank` | `main_loop` | A21B：道路上の戦車が進み、川の縁で撃つ。 | |
 | `move_objects` | `main_loop` | A26C–A2ED：スロットの物体がアニメーションし移動する（船とヘリは岸で向きを変える：スロットの岸フラグは display から）。 | 2 000 / 3 700 |
 | `move_missile`、`move_shell` | `main_loop_end` | ヘリのミサイル、戦車の砲弾。 | |
@@ -203,21 +200,20 @@ $B800 のテーブル内での部品のオフセット、1 は同じ値のバイ
 | `bank_init`、`pix_sets` | `start`（7 ページ、`panel_init` の後） | 岸の色を 1 回ずつ：$D2、$D6、道路の 20 行の色（`bank_cols`、`bank_n`、最大 8）、Layer 2 の 1 番、そして 4–10 番（`bank_set`）；2 つの緑の点のテーブル、各 4 ページ（`pix_set0` は 1 ページの $F700、`pix_set1` は 12 ページの $6C00、スロット 2 を通して書く）：ページ k のバイト b は Layer 2 での b の k 番目の点（0、2、3 はそのまま、1 は緑の番号）；`rl_k1`（$6B00）：断片の値 0、$AA、$FF の色（$55 は `line_bank` が設定）。 | 1 回 |
 | `bank_set` | `bank_init`、`apply` | Layer 2 の岸の番号：その色（E = 1）か黒（E = 0、色がオフ：`show_bank` が変わったとき `apply` から、`ap_bank_on`）。 | |
 
-## spans.asm：playfield との衝突に使う行ごとのラン
+## spans.asm：playfield との衝突のための川の各ラインの数
 
-川の各行は SPAN_PAGE（ページ 28、$4000）に 32 バイトのレコードを持ち、256 行のリングになっています。そこには岸の
-ラン（色 1）と縁のラン（色 2）が始まり終わるカラークロックが入ります。衝突ではスプライトの各行をピクセルではなく
-これらのランと比べます。同じリング番号で、隙間もあります。`eg_e1`–`eg_s2` と `eg_e3`–`eg_s4`（ページ 12）は縁の
-ランの間の水（ランが 2 本ならその間、4 本なら 1 本目と 2 本目、3 本目と 4 本目の間、0 本なら行全体、それ以外は
-なし：$FF）。`bg_e1`–`bg_s2`、`bg_e3`–`bg_s4`（ページ 1）は岸のランの間の最も広い 2 つの隙間（最初のランの前の
-クロック 32 から最後のランの後の 224 まで）。隙間の中に収まる箱は、その行では何にも触れません。
+川の各ラインは、256 の輪の中のその索引（上から k 番目のラインは `span_top` + k）に置いたいくつかの数：
+水の隙間 `eg_e1`–`eg_s2` と `eg_e3`–`eg_s4`（ページ 12。2 つ目は島があるとき）、岸の隙間 `bg_e1`–`bg_s2`、
+`bg_e3`–`bg_s4`（ページ 1：緑のランの間。点滅するラインは岸が縁の色なので無し）。クロック 32–224。縁は岸の
+隙間の中で水の外、岸は岸の隙間の外。隙間の中の矩形はそのラインで何にも触れない。27 000 ライン（bot、
+アトラクト、橋 50 から）で、これらの数は各ラインの岸と縁のランを正確に再現した。
 
-| ルーチン | 呼び出し | 何をどうする | A / B |
+| ルーチン | 呼び出し元 | 内容と方法 | A / B |
 |---|---|---|---|
-| `span_line` | `line_done` | 新しい行のレコードを `dl_seg` の部品から作る。ピクセルは一切見ない：同じ値の部品は全体が 1 色（`span_class`）、装飾の 1 行は岸の色（C++ 版の bankRuns と同じく、装飾なしの行）、縁のランはその部品に応じて `edge_runs` から既成のものを取る（部品内のクロックとその色、バイト 48 で切る）。色が変わるたびにランを閉じる（`.change`）。次に隙間（縁のランからの `.gaps`、岸のランからの `.bgaps`：最も広い 2 つを残す、`.gap`）。 | 4 200 / 10 300 |
-| `edge_runs_init` | `init_tables`（起動時） | 生成器が使う縁の部品（$B800 のテーブルのオフセット 0–30）それぞれを `edge_runs`（ページ 12、部品あたり 16 バイト）へ：その 2 バイトのピクセル 0–7 について、最初と色が変わるごとに（ピクセル、その色）の組を記録（3、つまり水は 0 として扱う）、その後は $FF。 | 一度 |
-| `spans_clear` | `start_attract` | どの行にもランなし（画面メモリはクリア済み）。隙間は残す：ランがなければ隙間が何であれ何にも触れず、新しい行がそれぞれ作り直す。 | |
-| `span_init` | `init_tables` | マスク：1 バイトのビット i..j（`span_masks`）。 | |
+| `sl_piece` | `dl_edge`（`draw_line`）、縁の断片ごと | 断片の x をそのバイトとバイト内の点から（断片のオフセット / 4 & 3）：左の断片は岸が x で終わり、水が x + 4 から始まる。右の断片は水が x で終わり、岸が x + 4 から始まる（縁は 4 ドット）。`sl_p` へ、最初の 2 断片のオフセットは `sl_o` へ。 | |
+| `span_numbers` | `draw_line` の最後 | `span_top` を 1 つ上へ。`sl_p` からラインの数：断片 2 つなら両岸の間の水、4 つなら島の両側の水。点滅するライン（断片が $10 から）は岸の隙間がライン全体、小さな島（開始の断片が $10 から）は島に岸がない。 | |
+| `spans_clear` | `start_attract` | どのラインにも何もない：各種類の最初の隙間をライン全体に（1 ページずつ。そのとき 2 つ目は見ない）。 | |
+
 
 ## display_simple.asm：置かれた物体とその衝突
 
@@ -228,19 +224,15 @@ C++ 版の `displayGeometry`（`dli_removed` ブランチ）と同じく DLI は
 
 `display`（自身約 11 800 / 13 500）：
 
-1. SPAN_PAGE をマップ、`dh_lists`（他のスプライトの記述子）、B527–B55C と同じくレジスタをクリアして設定、`bm_hitclr`、`dh_sprites`（HIT = $FF、次に他のスプライトと岸、スプライト同士）。
-2. `.slot`、FIRST_SLOT からの各スロット：IY をスロットの見た目の種類へ（ページ 5：種類、X、サイズは IY + 11、+ 22、+ 33 にあり、その場で読みコピーしない）、Y とフラグを保持（`ds_y`、`ds_flags`）、`ds_edge_kind`。開始 = max(y, $5D)、最初の行 = y + height[type] − 開始（≥ $80：上に消えた、次へ）、X = 開始 + 3（255 を超えたら終わり）、行数 = min(行 + 1, 256 − X)、`ds_rowp` は最初の行のバイト、`ds_obj`（行を `ds_objs` へ）。橋なら `.road` (`-DBEAM`)（各行の後の走査線からの道路の色、X − 69 + 1。最後の行の後は X が一周していなければセクションの岸の色、`ds_bank` 経由。行の色は上の行と違うときだけ記録）。形と色の最初の行はその場で計算する（DE、BC を `ds_obj` へ）。ROM のテーブル（高さ、形、色）は 8 ビットの加算で読む（`ROM_SHAPES` と `ROM_COLOURS` はページの先頭から始まる）。
-3. 種類 8–$0D について縁（P3PF）を判定（`ds_edge_kind`：ヘリ、気球、船はそこで向きを変える）：`ds_edge_test`、次に `ds_set_flags`。
+1. `dh_lists`（ほかのスプライトの記述子）、`dh_sprites`（HIT = $FF、次にほかのスプライトと岸、および互いの判定）。
+2. `.slot`、FIRST_SLOT からの各スロット：IY をスロットの見た目の種類へ（ページ 5：種類、X、サイズは IY + 11、+ 22、+ 33 にあり、その場で読みコピーしない）、Y とフラグを保持（`ds_y`、`ds_flags`）、`ds_edge_kind`。開始 = max(y, $5D)、最初の行 = y + height[type] − 開始（≥ $80：上に消えた、次へ）、X = 開始 + 3（255 を超えたら終わり）、行数 = min(行 + 1, 256 − X)、`ds_rowp` は最初の行のバイト、`ds_obj`（行を `ds_objs` へ）。形と色の最初の行はその場で計算する（DE、BC を `ds_obj` へ）。ROM のテーブル（高さ、形、色）は 8 ビットの加算で読む（`ROM_SHAPES` と `ROM_COLOURS` はページの先頭から始まる）。
+3. 種類 8–$0D について縁（P3PF）を判定（`ds_edge_kind`：ヘリ、気球、船はそこで向きを変える）：`ds_edge_test`、次に スロットのフラグ（ビット 0）。
 4. 弾、戦車の砲弾（橋は除く）、飛行機との判定：`dh_obj`。当たるとスロットを記録（HIT_BULLET_OBJECT、HIT_SHELL_OBJECT、HIT_PLANE_OBJECT）するので、画面を下へ見て最後のものが残る。
-5. `.end`：`test_ghost`（テストビルド）。`ds_bank_fill` は `-DBEAM` のみ。
+5. `.end`：`test_ghost`（テストビルド）。
 
 | ルーチン | 呼び出し | 何をどうする | A / B |
 |---|---|---|---|
-| `ds_edge_test` | `display`、種類 8–$0D の物体ごと | ある行の範囲（最初の点から最後の点まで）がその走査行の縁のランと重なれば A = $02（C++ 版の `edgeTouches`）。物体の箱（X から X + 8、16、32 クロック。クロック 255 を超える分は無視）を行ごとにその行の水の隙間（`eg_*`、行のリング番号を 1 ずつ進める）と比べ、隙間の中なら次の行。そうでなければ行の最初と最後の点（サイズで拡大した `edge_lo`/`edge_hi`：`.s1`/`.s2`、X を足して `.ex1`/`.ex2`）をその行の縁のラン（レコード）と比べる：間にランがあれば接触、点ごとの判定はしない。 | 3 200 / 10 200 |
-| `ds_set_flags` | `display` | 物体の岸ビットをスロットのフラグ（ビット 0）へ。 | 1 100 / 1 300 |
-| `ds_bank` | `display` (`-DBEAM`) | 走査線 A からの岸の色の変化（橋の道路とその戻り）：`ds_bank_ev` へ。 | |
-| `ds_bank_fill` | `display` の最後、`-DBEAM` のみ | `ds_bank_ev` から川の各行の `scan_bank`（読むのはビームの display だけ。ゲームでは岸の色はラインごと：`line_bank`）。 | |
-| `ds_edge_only` | `display` | 岸ビットはそれを読む種類だけ。 | |
+| `ds_edge_test` | `display`、種類 8–$0D の物体ごと | 行の範囲（最初の点から最後の点まで）がその川のラインの縁にかかれば A = $02（C++ 移植の `edgeTouches`）。物体の矩形（X から X + 8、16、32 クロック。クロック 255 を超えたら無し）を行ごとにそのラインの水の隙間（`eg_*`、ラインの索引は 1 ずつ進む）と比べ、隙間の中なら次の行。そうでなければ行の最初と最後の点（`edge_lo`/`edge_hi` をサイズで拡大し、X を足す）をそのラインの数と比べる（`ln_edge`）。ドット単位ではしない。 | 3 200 / 10 200 |
 
 ## display_objs.asm
 
@@ -260,29 +252,19 @@ C++ 版の `displayGeometry`（`dli_removed` ブランチ）と同じく DLI は
 |---|---|---|---|
 | `dh_lists` | `display` の最初 | 記述子の行数、位置、ベース。そのあと各々の終わり（フィールド 2）。 | 1 300 / 1 300 |
 | `dh_sprites` | `display` | HIT = $FF、次に以下で HIT 0：戦車が縁に（P1PF）、飛行機が岸に（P2PF）、ミサイルと弾が岸か縁に（M0PF、M2PF）：`dh_pf`。飛行機と戦車の砲弾（P2PL ビット 0）、ミサイルと飛行機（M0PL）：`dh_pair`。 | |
-| `dh_pf` | `dh_sprites` | ページ 12 にある（`dh_pf.asm`、TS-Conf と同じ）。まずスプライトの全ラインで一度に箱を隙間と比べる（`DH_GAP`）：どのラインでも内側なら何もなし。そうでなければライン順に、行のバイトは DE から、マスクは命令に書き込み。NZ：スプライト IX の行が playfield に触れる（DE：`sp_edge`、`sp_bank`、`sp_under`）。川の行ごとに、まずマスクをかけた行のバイト（点がなければ次の行）、次にその箱（X から X + クロック数）がその行の隙間に入るか（A：ビット 0 は縁の `eg_*`、ビット 1 は岸の `bg_*`）。入れば何もなし。そうでなければ行の両端をランと比べる（`sp_*` 関数）。最初の接触で止まる。 | 4 400 / 6 000 |
-| `sp_edge`、`sp_bank`、`sp_under` | `dh_pf` | スプライトの 1 行をその走査行の縁（茶）、岸（緑）、または両方のランと比べる。C++ 版の `spanTouches` と同じ：最初と最後の点（`sp_ends`：`edge_lo`、`edge_hi`、サイズの幅、X を足す）をラン（`sp_runs`）と比べ、間にランがあれば接触。行のレコードは `sp_rec` で取る。 | |
-| `dh_pair` | `dh_sprites` | NZ：2 つのスプライトの行が重なる：そのクロックで `hit_setup`、次に両方が持つ各行で、それぞれのビット（`dh_bits`、サイズに応じて `hit_wide`）を `hit_a`、`hit_b` へ入れて `hit_line`。 | |
+| `dh_pf` | `dh_sprites` | ページ 12（`dh_pf.asm`、TS-Conf と同じ）。まず矩形をスプライトの全ラインの隙間と一度に比べる（`DH_GAP`）：どのラインでも中なら何もなし。そうでなければラインごとに：マスク下の行のバイト（無ければ次のライン）、その矩形（X から X + そのクロック数）がラインの隙間の中か（A：ビット 0 は水の `eg_*`、ビット 1 は岸の `bg_*`）。中なら何もなし。そうでなければ `sp_*` 関数（DE：`sp_edge`、`sp_bank`、`sp_under`）。最初の接触で NZ。 | 4 400 / 6 000 |
+| `sp_edge`、`sp_bank`、`sp_under` | `dh_pf` | スプライトの行を川のライン `bm_line`（`sp_line`：その索引）と比べる。C++ 移植の `spanTouches` と同じ：最初と最後の点（`sp_ends`：`edge_lo`、`edge_hi`、サイズによる幅、X を足す）をクロック 32–224 に切り、ラインの数と比べる：`ln_edge` は水の中ではなく岸の隙間にかかる、`ln_bank` は岸の隙間の中ではない、`ln_under` は水の中ではない（`LN_INSIDE`）。 | |
+| `dh_pair` | `dh_sprites` | NZ：2 つのスプライトの行が出会う：矩形を `hit_setup` で（IX：任意のサイズ、ミサイルは 2 倍。IY：1 倍）、次に共通のラインごとにそのビット（`dh_bits`）を `hit_test` へ。 | |
 | `dh_bits`、`dh_end` | `dh_pf`、`dh_pair`、`dh_obj` | A 行目でのスプライト IX のビット：マスクをかけた行のバイト、すでに上位にある（Z：なし）。最後の行の次の行（`dh_lists` がフレームに一度フィールド 2 に入れる）。 | 400 / 500 |
-| `dh_obj` | `display`、物体ごと（弾、砲弾、飛行機） | NZ：スプライト IX が現在の物体の行に触れる（`ds_rowp`、X = `ds_counter` の行から `ds_rows` 行、スロットの X とサイズ：IY + 22、+ 33）。まず両方が持つ行（`display` の `ds_l1`、`ds_l2` とスプライトの終わり。たいていの物体は共通の行を持たない）、次に物体（8、16、32）とスプライトのクロックで `hit_setup`。行ごとに物体の行のバイト（ゼロなら次）とスプライトのビットを、それぞれ広げて（`hit_wide`）`hit_line`。 | 4 900 / 6 100 |
-| `hit_setup` | `dh_obj`、`dh_pair` | Z：2 つの箱のクロック（B から C 幅、D から E 幅）が重ならない。そうでなければ両方が playfield のクロック（32–223、最大幅 8）にある窓：それぞれの点のどこから始まるか（`hit_ka`/`hit_sa`、`hit_kb`/`hit_sb`：バイト、ビット）とそのクロックのビット（`hit_w`）。 | 500 / 700 |
-| `hit_wide` | `dh_obj`、`dh_pair` | バイト A の点を 1 ビット 1 クロックで DE 以降へ（サイズ C：1 点 1、2、4 クロック、`init_tables` が作るテーブル `ov_exp2`、`ov_exp4` から）、最後にゼロ。 | |
-| `hit_line` | `dh_obj`、`dh_pair` | NZ：`hit_a` と `hit_b` の点が窓の中で重なる：それぞれの開始から 2 バイトを `bsla de,b`（Z80N、8 サイクル）でシフトし、互いに AND して `hit_w` とも AND。 | |
+| `dh_obj` | `display`、物体ごと（弾、砲弾、飛行機） | NZ：スプライト IX が現在の物体の行に触れる（`ds_rowp`、X = `ds_counter` のラインから `ds_rows` 行、スロットの X とサイズ：IY + 22、+ 33）。まず共通のライン（`display` からの `ds_l1`、`ds_l2`、スプライトの終わり：ほとんどの物体は共通のラインがない）、次に物体の矩形（8、16、32 クロック）とスプライトの矩形で `hit_setup`。ラインごとに物体の行のバイト（ゼロなら次）とスプライトのビットを `hit_test` へ。 | 4 900 / 6 100 |
+| `hit_setup` | `dh_obj`、`dh_pair` | Z：矩形（A は B から幅 C、サイズ A。B は D から幅 E）が playfield で出会わない。そうでなければ `hit_test` を準備：B のバイトを D = (B の X − A の X) & 7 だけ右にシフト（ページ `HT_LO` + D と `HT_HI` + D。D = 0 なら `HT_IDENT`、`HT_ZERO`）、A のバイト K と K + 1（K = その差 >> 3：バイトそのもの、`ov_exp2` か `ov_exp4` のページ、その先は `HT_ZERO`）。矩形がクロック 32–223 の外に出るときだけ、A の 2 バイトのマスク。 | 500 / 700 |
+| `hit_test` | `dh_obj`、`dh_pair` | NZ：A のバイト L と B のバイト C が出会う：表引き 4 回と AND、計算はしない（約 100 サイクル）。 | |
+| `hit_init` | `tv_setup` | ほかに誰も使わない Atari の RAM に置く表：$0A00 はゼロ、$1800 はバイトそのもの、D だけ右にシフトしたものは $1100 + D × 256、次のバイトに残る分は $1800 + D × 256（D は 1–7）。`start_attract` はそれを残す。 | 1 回 |
 
-## display.asm：playfield の判定（と古いビームモデル）
+## display.asm
 
-このファイルの大部分は DLI の完全でサイクル正確なモデル（`op`、`bm_events`、`bm_draw`、`rec_set`、`p3_scan`、
-`bm_wsync`、ビームの `collide` 本体など）で、参考として残し、`-DBEAM` のときだけアセンブルします。常にアセンブル
-されるもの：
+`RIVER_FIRST` と `display_simple.asm`。DLI の古いクロックモデル（C++ 移植の Beam）はもうない：チェックの基準は C++ 移植。
 
-| ルーチン | 呼び出し | 何をどうする | A / B |
-|---|---|---|---|
-| `pf_under`、`pf_bank`、`pf_edge`、`pf_none` | ビームの display（`-DBEAM`） | スプライトの行（D のビットをビット 7 から、位置 E、サイズ A：1 ビット 1、2、4 クロック）が `bm_line` 行で岸、縁、またはそのどちらかに点ごとに重なるか。行のレコードを探し（`pf_line`）、そのランを順にたどる（`pf_size`）。ゲームではもう使わない。 | |
-| `pf_line` | `pf_bank`、`pf_edge` | HL = `bm_line` 行のレコード（キャリー：川の行）。 | |
-| `pf_size`、`pf_v1`、`pf_v2`、`pf_v4` | `pf_*` | スプライトの下のラン：スプライトのクロックと重なるランを `span_masks` でビットと比べる（D：マスクのページ）。サイズごとの変種（N 回のシフトでクロックのオフセットをビット番号に）。 | |
-| `collide`（`.add`、`.pair`、`.overlap`、`.entry`） | ビームの display（`-DBEAM`） | ある行のスプライトのリスト（ビット、位置、サイズ）と、そのうち 2 つの重なりの点ごとの判定。ゲームではもう使わない。 | |
-| `bm_hitclr` | `display` | HITCLR：衝突ビットをクリア。 | 1 500 / 1 700 |
-| `init_line_tables` | `tv_setup` | 走査線ごとに：開始時の ANTIC のサイクル（`line_start`）と描画後に残るサイクル（`line_after_draw`）。今は `-DBEAM` モデルだけが読む。 | |
 
 ## sprites.asm：スプライト、Copper、`apply`、パネル
 
@@ -375,7 +357,7 @@ C++ 版の `displayGeometry`（`dli_removed` ブランチ）と同じく DLI は
 - **自己書き換えコード**はホットループでよく使います：即値とジャンプ先を埋め込む（`ds_edge_test` の `.bx1/.be1/.bx2/.be2/.ex1/.ex2/.s1/.s2/.pv/.pv_bits/.pv_end/.pv_x`、`dh_pf` の `.mode/.x0a…/.x1d/.bits/.fn`、`snd_sum` の `.jp`、各 `pk_*` の `.pf/.pq`）。変種はバイト単位で確認すること（残っていた `add a,a` 1 つで音が倍になったことがある）。
 - **展開されたコードへの入口**：`snd_sum` は余りのために `rept` ブロックの途中へジャンプします。
 - **スロット 2** は作業用の窓です：ページが必要なルーチンは自分でマップし、元に戻しません。次の利用者が自分のページをマップします。**スロット 3** は音が鳴っている間ページ 12 のままでなければなりません。
-- **テーブルはページ境界に揃えて**あり、`ld h,high table / ld l,index` で引けます：`span_masks`、`span_class`、`edge_lo/edge_hi`、`obj_head`、`ov_exp2`/`ov_exp4`、`eg_*`、`bg_*`、パレット。
+- **テーブルはページ境界に揃えて**あり、`ld h,high table / ld l,index` で引けます：`edge_lo/edge_hi`、`obj_head`、`ov_exp2`/`ov_exp4`、`eg_*`、`bg_*`、パレット。
 - **検証**：変更のたびに `nxcheck` が毎フレーム C++ 版と状態と画面メモリ、行ごとの岸の色、描かれた物体、Copper のリストとメモリを比べ、最後に画像を比べます。全部で 2 コア約 25 分（HANDOFF.ja.md、*方法*）。アセンブルに失敗すると古いページが残るので、まずビルドの出力を見ること。
 - **計測**：`NXHISTALL=ファイル`（全フレーム）または `NXHIST=ファイル`（1 フレーム）と `tools/prof.py`。`NXSLOW=T` は T サイクルを超えるフレームを列挙。`NXHISTAPPLY=ファイル` は `apply`（`wait_frame` の終わりから）について同じことをし、平均と最大を表示。`tools/prof_local.py build/test.sym ファイル フレーム数 [ルーチン…]` はローカルラベル（`ds_edge_test.row`、`panel_frame.mod` など）ごとにも時間を分けます。最も重いフレーム：`-stress` と `NXBRIDGE=80 NXGHOST=1 NXGAME=1`。
 - **apply**（1 フレーム約 7 400、上の表には入らない）：スクロールテキスト約 1 700（うち X スクロール mod 320 の引き算が約 650）、針とロゴ約 1 400、パネル約 200（変わったものだけ）、スプライト属性約 1 800、Copper リスト約 1 200。

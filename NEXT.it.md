@@ -134,7 +134,7 @@ primo fotogramma diverso e i campi.
 
 | Z80 | Pagina da 8K | Cosa |
 |---|---|---|
-| $0000-$3FFF | 30, 31 | la RAM dell'Atari: lo stato del gioco agli indirizzi dell'originale, la memoria player-missile, la memoria dello schermo (solo nella build di verifica); un dump coincide byte per byte con l'originale e con il port in C++ |
+| $0000-$3FFF | 30, 31 | la RAM dell'Atari: lo stato del gioco agli indirizzi dell'originale, le tabelle delle collisioni ($0A00, $1100–$1FFF; la memoria player-missile non si scrive), la memoria dello schermo (solo nella build di verifica); un dump coincide byte per byte con l'originale e con il port in C++ |
 | $4000-$5FFF | 18-27 | una finestra sul Layer 2 |
 | $6000-$7FFF | 12 | le righe degli oggetti (`ds_objs`), tabelle, gli attributi degli sprite, la lista del Copper |
 | $8000-$9FFF | 4 | il programma: il fotogramma, il generatore del fiume, il ciclo principale del gioco |

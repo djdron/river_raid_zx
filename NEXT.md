@@ -128,7 +128,7 @@ and the fields.
 
 | Z80 | 8K page | What |
 |---|---|---|
-| $0000-$3FFF | 30, 31 | the Atari's RAM: the game's state at the original's addresses, player-missile memory, screen memory (the check's build only); a dump compares byte for byte with the original and the C++ port |
+| $0000-$3FFF | 30, 31 | the Atari's RAM: the game's state at the original's addresses, the collisions' tables ($0A00, $1100–$1FFF; player-missile memory is not written), screen memory (the check's build only); a dump compares byte for byte with the original and the C++ port |
 | $4000-$5FFF | 18-27 | a window onto Layer 2 |
 | $6000-$7FFF | 12 | the objects' rows (`ds_objs`), tables, the sprites' attributes, the Copper's list |
 | $8000-$9FFF | 4 | the program: the frame, the river generator, the game's main loop |

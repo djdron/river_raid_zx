@@ -5,7 +5,7 @@
 Wie der TS-Conf-Port gemacht ist und was sich unterwegs herausstellte, mit Zahlen. Das Spiel selbst (seine Logik, der Flussgenerator, das Platzieren der Objekte und die Kollisionen) ist der Code des Next, nach `src/` kopiert: Was darüber gelernt wurde, steht in [docs/NOTES.de.md](../docs/NOTES.de.md) des Next. Hier: was TS-Conf eigen ist. Die Routinen einzeln stehen in [CODE.de.md](CODE.de.md).
 
 ## Die Platine, wie sie genutzt wird
-- **Prozessor**: Z80 mit 14 MHz und eingeschaltetem Cache (SYSCONFIG $06), beim Start gesetzt. Keine Z80N-Befehle: `nextreg` wurde zu `ld bc,port / out (c),a`, `bsla de,b` zu einer Schleife (`shl_de_b`), `mul` zu Additionen.
+- **Prozessor**: Z80 mit 14 MHz und eingeschaltetem Cache (SYSCONFIG $06), beim Start gesetzt. Keine Z80N-Befehle: `nextreg` wurde zu `ld bc,port / out (c),a`, `mul` zu Additionen.
 - **Speicher**: 16K-Fenster (PAGE0–PAGE3). Fenster 0 ist RAM, beschreibbar (MEMCONFIG $0E), also liegt das RAM des Atari ab $0000 an den Adressen des Originals (Seite 1), wie beim Next. Die Arbeit des Starts (die Bilder der Sprites, die SD-Karte, das Programm der General Sound) liegt, solange sie läuft, in einer eigenen Seite (3) ab $0000; danach kommt das RAM des Atari hinein.
 - **Der Fluss**: 16 Farben (VCONFIG $81), 320×240, eine Zeile 256 Byte (2 Punkte pro Byte, 160 Byte sichtbar), 512 Zeilen als Ring ab Seite 32 (16 Seiten), gescrollt per GYOFFS (9 Bit). Eine neue Zeile sind 160 Byte entlang ihrer Zeile in einer Seite (der Next schreibt 320 Byte die Spalten hinunter über 10 Seiten). Die Zeilen des Flusses sind die Bildschirmzeilen 24–183.
 - **Farben**: CRAM (512 Byte, eine Farbe ein 15-Bit-Wort, 5 Bit pro Komponente mit Stufen 0–24, `palette_ts.inc` aus den PAL-Farben des C++-Ports) und die Liste der Sprites (SFILE, 512 Byte) über das FM-Fenster bei $E000, dauerhaft an. Ein Schreibzugriff dort geht in CRAM und in das RAM darunter, aus dem `apply` zurückliest.
@@ -43,10 +43,11 @@ Takte bei 14 MHz, ~286 800 pro Frame. tscheck: die Arbeit von `apply_done` bis `
 | Bot 1, 3 000 Frames ab dem Start | ~53 000 | ~109 000 | 0 |
 | `-stress` ab Brücke 80 (alle Slots belegt, Vollgas, Dauerfeuer), 6 000 | ~89 000 | ~127 000 | 0 |
 | dasselbe mit 7 MHz (~143 400 pro Frame) | ~75 000 | ~102 000 | 0 |
-| 3,5 MHz, Build wie im Spiel (`-DNOSCREEN`), Bot 1, 3 000 (~71 700 je Frame) | ~43 000 | ~71 700 | 10 |
-| 3,5 MHz, Build wie im Spiel, `-stress`, 3 000 | ~57 000 | ~88 500 | 465 |
+| 3,5 MHz, Build wie im Spiel (`-DNOSCREEN`), Bot 1, 3 000 (~71 700 je Frame) | ~39 800 | ~61 800 | 0 |
+| 3,5 MHz, Build wie im Spiel, `-stress` vom Start, 3 000 | ~40 500 | ~62 000 | 0 |
+| 3,5 MHz, Build wie im Spiel, `-stress` ab Brücke 80, 3 000 | ~65 700 | ~88 300 | 1 428 |
 
-Mit 3,5 MHz (CAPS + 3) kommen die schwersten Frames noch zu spät: ein verspätetes Frame zeigt das letzte noch einmal (der Frame-INT setzt die Register und Ereignisse von `apply` zurück, und `wait_frame` wartet auf den nächsten INT, wie der Next auf seine Zeile), nie das Bild des Panels über dem Fluss; auch Ereignisse auf Nachbarzeilen gehen nicht verloren (der INT gibt zuerst das VSINT des nächsten aus und erlaubt INTs vor seinem Ende), so flackert auch das Panel nicht. Nach Teilen in den schwersten Szenen: das Display (Platzieren und Kollisionen) ~34 900, die neuen Zeilen des Flusses ~29 800, Sprites ~12 700, apply, Panel und Interrupts ~5 500, die Logik des Spiels ~9 000, der Ton ~3 300 (auf der Karte).
+Mit 3,5 MHz (CAPS + 3) kommen Frames nur bei Vollgas ab Brücke 80 mit allen Slots belegt zu spät (`-stress`, etwa die Hälfte): ein verspätetes Frame zeigt das letzte noch einmal (der Frame-INT setzt die Register und Ereignisse von `apply` zurück, und `wait_frame` wartet auf den nächsten INT, wie der Next auf seine Zeile), nie das Bild des Panels über dem Fluss; auch Ereignisse auf Nachbarzeilen gehen nicht verloren (der INT gibt zuerst das VSINT des nächsten aus und erlaubt INTs vor seinem Ende), so flackert auch das Panel nicht.
 
 Die Zahlen stammen vom Prüf-Build (`-DTEST`: mit dem Bildschirmspeicher des Atari, den das Spiel nicht hat); das Spiel ist ~1 000–2 500 leichter.
 
@@ -65,5 +66,5 @@ Der TSConf-Kern von Xpeccy+ (und seine General Sound) als Bibliothek, ohne Fenst
 - Das letzte Bild eines Laufs (TSFULL) wird bei `apply_done` genommen, daher zeigt sein Rand eine Farbe; die Bänder des Rands sieht man in den Bildern von TSSHOT.
 - Der Build der Prüfung hat den Bildschirmspeicher des Atari, das Spiel nicht: bei 3,5 MHz sind das ~2 000 mehr je Flusszeile und das Löschen beim Reset (Bot 1: im Build der Prüfung 302 von 3 000 Frames zu spät, im Spiel 79). Die Geschwindigkeit mit `-DNOSCREEN` und `TSNOSCREEN=1` messen.
 - Die Kollisionen waren teuer durch die Arbeit um die Tests, nicht durch die Tests: fast jede Reihe entscheidet der Lückentest, die Zeit ging an Felder über IX und IY, Variablen im Speicher und das Setup je Objekt und Reihe (`TSHISTN` zeigt, welche Zweige wie oft laufen).
-- Die Stücke von draw_line abzulaufen ist billig (~150 Takte je Stück): die Läufe beim Entstehen der Stücke zu bauen oder im Durchlauf von render_line (das Bild in Fenster 0, Fenster 1 bleibt SPANS) brachte nichts; beides versucht und verworfen.
+- Die Zahlen der Flusszeilen kommen direkt vom Generator: `draw_line` schreibt sie, wenn es jedes Kantenstück setzt (`sl_piece`: das Ufer bis x, das Wasser ab x + 4, oder umgekehrt). Die Stücke in Läufe und die Läufe in Lücken abzulaufen (`span_line`, entfernt) kostete ~6 950 Takte in den schwersten Frames bei 3,5 MHz, ein Durchlauf über die Stücke mit den Zahlen bei jedem Farbwechsel nicht weniger; aus dem x des Generators ~3 350, und keine 32-Byte-Datensätze (`SPANS`, 8K, frei).
 - Noch nicht auf einer echten Platine gelaufen: Tastatur, Kempston, SD-Karte, die echte Firmware der GS und die einer NeoGS sind so, wie Xpeccy+ sie nachbildet.
