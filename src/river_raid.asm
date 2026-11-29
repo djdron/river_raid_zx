@@ -556,9 +556,8 @@ scan_x:		ds 256			; its position,
 scan_size:	ds 256			; its size,
 scan_col:	ds 256			; its colour,
 scan_bank:	ds 256			; and the bank colour
-edge_runs:	ds 256			; span_line: each edge piece's runs (its offset in the table at
-					; $B800, 0-30, x 8: up to 8 pairs, the clock in the piece and its
-					; colour, the first and each change; $FF after)
+pe_tab:		ds 32			; span_line: each edge piece's boundaries w, k (edge_runs_init)
+	ds 224				; (free)
 ring_lo:	ds 256			; screen memory's 160 lines, in the order they follow
 ring_hi:	ds 256
 sprite_list:	ds 5 * SPRITES_MAX	; the sprites' attributes for apply
@@ -796,10 +795,10 @@ line_start:	ds 256			; per scanline: ANTIC's cycles at its start
 line_after_draw: ds 256			; and the cycles left after it is drawn
 span_class:	ds 256			; span_line: a byte's colour if its pixels are one, $FF if not
 span_masks:	ds 64			; pf_find: bits i..j of a sprite's byte at 8i + j
-span_tmp:	ds 32			; span_line: the edge's runs
-	assert high span_tmp == high (span_tmp + 31)
-span_bank:	ds 32			; span_line: the bank's runs
-	assert high span_bank == high (span_bank + 31)
+sl_p:		ds 8			; span_line: its edge pieces' w, k
+	assert high sl_p == high (sl_p + 7)
+sl_o:		ds 2			; and the first two's offsets
+	assert high sl_o == high (sl_o + 1)
 dl_seg:		ds 4 * 19		; draw_line: the line's pieces in order (byte, kind, data 2): 0
 	assert high dl_seg == high (dl_seg + 4 * 19 - 1)	; an edge (its piece in the table at
 					; $B800: the low byte), 1 bytes of one value (it), 2 a
