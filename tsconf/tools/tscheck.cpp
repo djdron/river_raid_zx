@@ -117,7 +117,7 @@ const struct { const char *name; uint16_t addr; } kGameFields[] = {
 	{"other.score0", 0x6E}, {"other.score1", 0x6F}, {"other.score2", 0x70},
 	{"other.checkpoint0", 0x71}, {"other.checkpoint1", 0x72}, {"other.checkpoint2", 0x73},
 	{"other.checkpoint3", 0x74}, {"other.lives", 0x75}, {"respawned", 0x79}, {"powerOnDone", 0x28},
-	{"screenOn", 0xC7}, {"screenTop.lo", 0x3F04}, {"screenTop.hi", 0x3F05},
+	{"screenOn", 0xC7},
 	{"scroller.textLo", 0x3FB3}, {"scroller.fineScroll", 0x26}, {"scroller.logoX", 0x27},
 };
 const struct { const char *name; uint16_t addr; int size; } kGameArrays[] = {
@@ -628,9 +628,8 @@ int main(int argc, char **argv) {
 		game.saveToRam(ref);
 		std::vector<std::string> diffs = game.world().diffWithRam(mine, true);
 		char b[120];
-		static const bool noScreen = std::getenv("TSNOSCREEN") != nullptr;   // a -DNOSCREEN build (no screen memory: only to measure)
-		for (const auto &fd : kGameFields)
-			if (mine[fd.addr] != ref[fd.addr] && !(noScreen && !std::strncmp(fd.name, "screenTop", 9))) {
+		for (const auto &fd : kGameFields)   // (no screen memory: the picture is compared instead)
+			if (mine[fd.addr] != ref[fd.addr]) {
 				std::snprintf(b, sizeof b, "%s $%02X: z80=%02X c++=%02X", fd.name, fd.addr, mine[fd.addr], ref[fd.addr]);
 				diffs.push_back(b);
 			}
@@ -640,17 +639,6 @@ int main(int argc, char **argv) {
 					std::snprintf(b, sizeof b, "%s[%d] $%04X: z80=%02X c++=%02X", ar.name, i, ar.addr + i, mine[ar.addr + i], ref[ar.addr + i]);
 					diffs.push_back(b);
 				}
-		uint16_t addr = uint16_t(mine[0x3F04] | (mine[0x3F05] << 8));
-		for (size_t k = 0; !noScreen && k < game.river().lines.size() && k < size_t(kRiverLines); k++) {
-			if (std::memcmp(mine + addr, game.river().lines[k].data(), rr::kLineBytes)) {
-				std::snprintf(b, sizeof b, "screen line %zu (at $%04X)", k, addr);
-				diffs.push_back(b);
-				break;
-			}
-			addr = uint16_t(addr + rr::kLineBytes);
-			if ((addr >> 8) == 0x2F) addr = 0x3000;
-			if ((addr >> 8) == 0x3F) addr = 0x2000;
-		}
 		{   // the bank's colour by line: each river line's bank dots in its colour's entry of the
 			// river's palette (render.asm: bank_cols, entry 1 then 9..), against the C++ port's
 			// lineBank (drawRiver's colour; lines without bank dots not compared)

@@ -665,9 +665,7 @@ reset:
 	ld (pm_empty),a
 	xor a
 	ld (SCREEN_ON),a		; B101: colours off while clearing
-	ifdef SCREEN_MEMORY
-	call clear_screen_memory
-	endif
+	call spans_clear		; (the lines' numbers: none)
 	ld a,(tv_pal)			; 13 frames (8 on PAL: a longer frame, fewer of them)
 	or a
 	ld a,13
@@ -679,37 +677,6 @@ reset:
 	ld a,1				; as the C++ port's screen goes black at once (this frame
 	ld (l2_wait),a			; still shows the river: the reset came after the display)
 	ret
-
-; Screen memory ($2000-$2EFF, $3000-$3EFF) cleared
-clear_screen_memory:
-	ld (cs_sp),sp
-	ld hl,0
-	ld sp,$2F00
-	ld b,240
-.a
-	push hl
-	push hl
-	push hl
-	push hl
-	push hl
-	push hl
-	push hl
-	push hl
-	djnz .a
-	ld sp,$3F00
-	ld b,240
-.b
-	push hl
-	push hl
-	push hl
-	push hl
-	push hl
-	push hl
-	push hl
-	push hl
-	djnz .b
-	ld sp,(cs_sp)
-	jp spans_clear
 
 ; (clear_layer2_page: the TS-Conf's, river_raid.asm: the DMA)
 

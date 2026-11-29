@@ -135,7 +135,6 @@ GAME_NUMBER		equ $09
 
 
 ; Screen memory: a ring of two 80-line blocks, the address of the top line at $3F04
-SCREEN_TOP		equ $3F04
 
 ROM_NEXT_KIND		equ $BB24
 ROM_NEXT_TANK_KIND	equ $BAAF

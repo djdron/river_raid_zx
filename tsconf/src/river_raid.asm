@@ -27,13 +27,6 @@
 	include "vars.inc"
 
 
-	ifdef TEST			; the Atari's screen memory: the check compares it
-	define SCREEN_MEMORY		; (-DNOSCREEN: the check's build without it, to measure)
-	endif
-	ifdef NOSCREEN
-	undefine SCREEN_MEMORY
-	endif
-
 ; T: the border's colour for the part of the frame that follows, while tm_show is on (A and the
 ; flags spent): a CRAM entry (BORDER), the needle's group's free ones from 2 (tm_cram; the
 ; Next's colours)
@@ -964,15 +957,11 @@ pix_set1:	ds 4 * 256		; the second green's dots' tables (pix_sets)
 	align 256
 palette_lo:				; Atari colour -> CRAM word: low bytes, then high
 	include "palette_ts.inc"
-	ifdef SCREEN_MEMORY		; the generated line's bytes (48; the drawing wraps at 256),
-line_buf:	ds 256			; for screen memory only
-	endif
 pix_set0:	ds 4 * 256		; render_line's dots' tables for the first green (pix_sets; at the
 lfn_space	equ pix_set0		; start load_rom's long names)
-sl_p:		ds 8			; draw_line (sl_piece): the line's edge pieces' w, k
+sl_p:		ds 8			; draw_line: the line's edge pieces' numbers (2 each),
 	assert high sl_p == high (sl_p + 7)
-sl_o:		ds 2			; and the first two's offsets
-sl_pp:		ds 2			; the next of sl_p
+sl_o:		ds 2			; the first two's sets (from $10: flashing, small),
 sl_n:		ds 1			; how many
 	assert high sl_o == high (sl_o + 1)
 rnd_col16:	ds 3			; random_step's bit 16's column
@@ -1025,14 +1014,8 @@ bh_obj_x:	ds 1
 bh_obj_size:	ds 1
 bh_island:	ds 1
 bh_gap:		ds 1
-dl_bank_fill:	ds 1
-dl_island:	ds 1
-dl_deco_left:	ds 1
-dl_x:		ds 1
-dl_count:	ds 1
-dl_water:	ds 1
-dl_small:	ds 1
-dl_before:	ds 1
+dl_island:	ds 1			; draw_line: the island's flag,
+dl_deco_left:	ds 1			; rows of the decoration left ($FF)
 po_slot:	ds 1
 po_type:	ds 1
 po_x:		ds 1
@@ -1063,7 +1046,6 @@ rnd_cols:	ds 2			; random_step's map for the standard
 vbi_before:	ds 1			; PAL: the VBI sees the state before sub $B21A (vbi)
 vbi_saved:	ds 3
 logo_y:		ds 1
-cs_sp:		ds 2
 pb_leading:	ds 1
 pb_cache:	ds 16			; print_bcd: per place, the digits' base and BCD bytes printed
 sl_last:	ds 1			; show_lives: the symbols printed
