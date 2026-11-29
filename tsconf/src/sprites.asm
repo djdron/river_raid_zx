@@ -61,7 +61,7 @@ build_sprites:
 	ld e,a
 	ld c,PLANE_PAL
 	ld a,b
-	ld ix,spr_pl
+	ld hl,spr_pl
 	call pl_sprite
 	ld a,(BULLET_Y)			; its bullet: 8 rows from bulletY (none at 1; not above $1C)
 	dec a
@@ -76,7 +76,7 @@ build_sprites:
 	ld e,a
 	ld c,PLANE_PAL
 	ld a,(pl_bullet)
-	ld ix,spr_pl + SPR_SIZE
+	ld hl,spr_pl + SPR_SIZE
 	call pl_sprite
 1:	ld a,(TANK_KIND)		; the tank: its kind's frame (0-7; bit 7 destroyed) at tankY
 	and $7F
@@ -91,7 +91,7 @@ build_sprites:
 	ld e,a
 	ld c,TANK_PAL
 	ld a,b
-	ld ix,spr_pl + 2 * SPR_SIZE
+	ld hl,spr_pl + 2 * SPR_SIZE
 	call pl_sprite
 1:	ld a,(MISSILE_Y)		; the helicopter's missile: its row (from $1C), while it has
 	cp $1C				; a position
@@ -103,7 +103,7 @@ build_sprites:
 	ld e,a
 	ld c,SHELL_PAL
 	ld a,(pl_missile)
-	ld ix,spr_pl + 3 * SPR_SIZE
+	ld hl,spr_pl + 3 * SPR_SIZE
 	call pl_sprite
 1:	ld a,(SHELL_FRAME)		; the shell: its frame (0-6) at shellY
 	cp 7
@@ -117,7 +117,7 @@ build_sprites:
 	ld e,a
 	ld c,SHELL_PAL
 	ld a,b
-	ld ix,spr_pl + 4 * SPR_SIZE
+	ld hl,spr_pl + 4 * SPR_SIZE
 	jp pl_sprite
 
 ; ------------------------------------------------------------------------------------------
@@ -350,10 +350,10 @@ pl_pattern:
 	ld a,(hl)
 	ret
 
-; A player's or a missile's entry at IX: picture A ($FF none), its first row on line D (not
+; A player's or a missile's entry at HL: picture A ($FF none), its first row on line D (not
 ; below the river), position E, palette C, 16 dots wide. Y = RIVER_TOP + the line's place in
 ; the river (lines 220-255 and 0-3 above the screen: 9 bits round), X = 2 x (position - 32 -
-; 20) (9 bits)
+; 20) (9 bits: the doubling's carry)
 pl_sprite:
 	cp $FF
 	ret z
@@ -362,41 +362,49 @@ pl_sprite:
 	cp RIVER_FIRST + RIVER_LINES
 	ret nc
 	sub RIVER_FIRST - RIVER_TOP	; Y
-	ld (ix + 0),a
+	ld (hl),a
+	inc l
 	cp 216
-	ld a,0
-	adc a,0
-	xor 1
-	ld d,a
-	ld l,b				; its height (YS), ACT
-	ld h,high pic_h
+	ld d,0
+	jr c,1F
+	inc d
+1:	ld a,e				; E: X's low byte, its bit 8 in XS (16 dots)
+	sub 32 + WINDOW_FIRST
+	add a,a
+	ld e,a
+	sbc a,a
+	and 1
+	or $02
+	push af
+	push hl
+	ld h,high pic_h			; its height (YS), ACT, Y's bit 8
+	ld l,b
 	ld a,(hl)
 	or $20
 	or d
-	ld (ix + 1),a
-	ld a,e				; X, XS 1 (16 dots)
-	sub 32 + WINDOW_FIRST
-	ld l,a
-	sbc a,a
-	ld h,a
-	add hl,hl
-	ld (ix + 2),l
-	ld a,h
-	and 1
-	or $02
-	ld (ix + 3),a
-	ld l,b				; its first tile, the palette
-	ld h,high pic_tn16_lo
+	ld d,a
+	ld h,high pic_tn16_lo		; its first tile
 	ld a,(hl)
-	ld (ix + 4),a
+	ld b,a
 	inc h
-	ld a,c
+	ld a,c				; the palette
 	add a,a
 	add a,a
 	add a,a
 	add a,a
 	or (hl)
-	ld (ix + 5),a
+	ld c,a
+	pop hl
+	ld (hl),d
+	inc l
+	ld (hl),e
+	inc l
+	pop af
+	ld (hl),a
+	inc l
+	ld (hl),b
+	inc l
+	ld (hl),c
 	ret
 
 ; CRAM entry A x 16 + B: Atari colour E (B, C, E kept)

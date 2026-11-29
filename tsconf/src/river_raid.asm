@@ -1054,11 +1054,12 @@ pic_tn32_hi:	ds PIC_MAX
 pic_tn64_lo:	ds PIC_MAX		; 64
 	align 256
 pic_tn64_hi:	ds PIC_MAX
-	align 2
+	align 256			; (each part in one page: written through HL's low byte)
 spr_list:				; the SFILE as apply puts it (sfile_put), its entries fixed:
 spr_deco:	ds DECO_MAX * DECO_SIZE	; the decorations (sprites.asm: deco_add),
 spr_obj:	ds SLOTS * SPR_SIZE	; the objects, by slot (ds_obj),
 spr_pl:		ds 5 * SPR_SIZE		; the plane, its bullet, the tank, the missile, the shell,
+	assert high spr_obj == high (spr_obj + (SLOTS + 5) * SPR_SIZE - 1)
 		db 0, $40, 0, 0, 0, 0	; S0's end (LEAP),
 spr_s1:		ds 3 * SPR_SIZE		; the needle and the logo (S1: panel_frame),
 		db 0, $40, 0, 0, 0, 0	; its end
