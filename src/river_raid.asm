@@ -29,6 +29,9 @@
 shl_de_b	macro			; (display_hits.asm: TS-Conf's is a loop)
 	bsla de,b
 	endm
+shl_de_b1	macro			; (the first of hit_line's two: TS-Conf's by a table)
+	bsla de,b
+	endm
 
 	ifdef TEST			; the Atari's screen memory: the check compares it, the
 	define SCREEN_MEMORY		; beam's display list reads it; the game shows Layer 2

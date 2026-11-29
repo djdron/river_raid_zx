@@ -122,7 +122,7 @@ $E000–$E3FF は他に使えず、$E400–$E4FF はそのレジスタです（`
 
 - `river_gen.asm`、`panel.asm`、`vars.inc`、`font.inc`、`random.inc`：変更なし。
 - `display.asm`、`display_simple.asm`、`spans.asm`：SPANS のページはマップしない（`nextreg $52,SPAN_PAGE` を削除：窓 1 は常に SPANS を持つ）。`spans.asm` には `rl_fill`/`rl_next`（Next での `render_line` の補助）がない。
-- `display_hits.asm`, `river_raid.asm`：`bsla de,b`（Z80N）を `shl_de_b` に、0–7 回の `sla e / rl d` のループ（`hit_line` 内：1 回の判定で最大約 100 サイクル増、1 フレーム数百）。
+- `display_hits.asm`, `river_raid.asm`：`bsla de,b`（Z80N）を `shl_de_b` に、0–7 回の `sla e / rl d` のループ（`hit_line` 内：1 回の判定で最大約 100 サイクル増、1 フレーム数百）。`hit_line` の 2 回のシフトのうち 1 回目（B は平均約 5）はループの代わりにテーブル（`shl_de_b1`）：両バイトを `rot_t` から B 回ローテートした値で取り（8 ページ、`-DBEAM` モデルのバッファの上、起動後は誰も読まない；`rot_init`）、マスクでビットを合わせる、約 70 サイクル；3.5 MHz の最も重いフレームで約 600 サイクル減。
 - `display_objs.asm`：`ds_obj` は `ob_list` が読むバイトだけを書く（行と `ds_objf` は書かない。Next はそれでスプライトを描き、nxcheck が比較する）。
 - `game.asm`：`tm_colour` は BORDER に書く（CRAM の 1 項目：`TM_*` はグループ 11 の 2 以降の空き、色は `tm_cram` が設定）。`TM_COLOUR` は T がオンのときだけそれを呼ぶ。`push_line` は `scroll` を 512 行のリングで動かし（9 ビット）、画像の `scroll + RIVER_TOP` 行目に描く。
 - `play.asm`：`clear_layer2_page` は TS-Conf のもの（river_raid.asm、DMA）。`read_input` には CAPS + 1（60 Hz なし）、CAPS + 2（音オフ）、2 つ目の Kempston、Mega Drive パッドがない。CAPS + 3 は独自で、3 つの速さ（14、7、3.5 MHz）を順に切り替える。

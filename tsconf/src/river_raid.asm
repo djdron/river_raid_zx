@@ -26,13 +26,38 @@
 
 	include "vars.inc"
 
-; (display_hits.asm) The Next's BSLA DE,B as a loop: B 0-7 steps
+; (display_hits.asm) The Next's BSLA DE,B as a loop: B 0-7 steps (hit_line's second shift: B
+; mostly 0)
 shl_de_b	macro
 	inc b
 	jr 2F
 1:	sla e
 	rl d
 2:	djnz 1B
+	endm
+; and its first (B 0-7, ~5 on average: ~160 ticks as the loop) by the rotations' table: D's and
+; E's bytes rotated B times, D's top 8 - B bits with E's low B (the mask 2^B - 1: x = 1 rotated);
+; only D is right after it, H is back at hit_a's page
+shl_de_b1	macro
+	ifdef BEAM
+	shl_de_b
+	else
+	ld a,b
+	add a,high rot_t
+	ld h,a
+	ld l,1
+	ld c,(hl)
+	dec c
+	ld l,e
+	ld a,(hl)
+	ld l,d
+	ld d,(hl)
+	xor d
+	and c
+	xor d
+	ld d,a
+	ld h,high hit_a
+	endif
 	endm
 
 	ifdef TEST			; the Atari's screen memory: the check compares it
@@ -793,9 +818,32 @@ init_tables:
 ; The standard's settings: PAL only (TS-Conf's frame is 50 Hz)
 tv_setup:
 	call init_line_tables
+	ifndef BEAM
+	call rot_init
+	endif
 	ld hl,random_columns_pal
 	ld (rnd_cols),hl
 	jp rnd_tables			; random_step's tables for the standard
+
+	ifndef BEAM
+; shl_de_b1's table (rot_t): page n, byte x rotated left n times
+rot_init:
+	ld hl,rot_t
+1:	ld (hl),l
+	inc l
+	jr nz,1B
+	ld b,7
+2:	ld a,(hl)
+	rlca
+	inc h
+	ld (hl),a
+	dec h
+	inc l
+	jr nz,2B
+	inc h
+	djnz 2B
+	ret
+	endif
 
 ; The screen black at once, whatever mode it was left in (Wild Commander's, the ZX screen in
 ; page 5, which the start writes its buffers into): CRAM all black (every mode's colours,
@@ -1331,10 +1379,14 @@ scan_p3:	ds 256			; per river line, as the DLI left it: player 3's byte,
 scan_x:		ds 256			; its position,
 scan_size:	ds 256			; its size,
 scan_col:	ds 256			; its colour,
-scan_bank:	ds 256			; and the bank colour
-edge_runs:	ds 256			; span_line: each edge piece's runs
+scan_bank:	ds 256			; and the bank colour (these 5 and the 4 after: -DBEAM's;
 ring_lo:	ds 256			; screen memory's 160 lines, in the order they follow
 ring_hi:	ds 256
+line_start:	ds 256			; per scanline: ANTIC's cycles at its start
+line_after_draw: ds 256			; and the cycles left after it is drawn
+rot_t		equ scan_p3		; without -DBEAM no one reads them after the start: hit_line's
+					; rotations there, 8 pages (rot_init, after init_line_tables)
+edge_runs:	ds 256			; span_line: each edge piece's runs
 ds_objs:	ds 8 * DS_OBJS		; display: the objects' rows (display_simple.asm)
 	align 256
 ov_exp2:	ds 2 * 256		; dh_obj: a byte's dots doubled (2 bytes: pages), and
@@ -1347,8 +1399,6 @@ bg_e1:		ds 256			; per span record (line), its two widest gaps between runs
 bg_s2:		ds 256			; of bank pixels (dh_pf; spans.asm)
 bg_e3:		ds 256
 bg_s4:		ds 256
-line_start:	ds 256			; per scanline: ANTIC's cycles at its start
-line_after_draw: ds 256			; and the cycles left after it is drawn
 edge_lo:	ds 256			; a player's byte: its first dot (bit 7 dot 0),
 edge_hi:	ds 256			; its last dot + 1
 rnd_tab:	ds 256			; random_step: the columns' XORs, 4 bits at a time

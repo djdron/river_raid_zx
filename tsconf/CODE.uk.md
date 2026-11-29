@@ -125,7 +125,7 @@
 
 - `river_gen.asm`, `panel.asm`, `vars.inc`, `font.inc`, `random.inc`: без змін.
 - `display.asm`, `display_simple.asm`, `spans.asm`: сторінка SPANS не мапиться (`nextreg $52,SPAN_PAGE` прибрано: вікно 1 тримає SPANS увесь час); у `spans.asm` немає `rl_fill`/`rl_next` (помічників `render_line` у Next).
-- `display_hits.asm`, `river_raid.asm`: `bsla de,b` (Z80N) замінено на `shl_de_b` — цикл з 0–7 `sla e / rl d` (у `hit_line`: до ~100 зайвих тактів на перевірку, кілька сотень за кадр).
+- `display_hits.asm`, `river_raid.asm`: `bsla de,b` (Z80N) замінено на `shl_de_b` — цикл з 0–7 `sla e / rl d` (у `hit_line`: до ~100 зайвих тактів на перевірку, кілька сотень за кадр). Перший із двох зсувів `hit_line` (B у середньому ~5) замість циклу — таблиця (`shl_de_b1`): обидва байти, повернуті B разів, з `rot_t` (8 сторінок поверх буферів моделі `-DBEAM`, їх після старту ніхто не читає; `rot_init`), біти склеєні маскою, ~70 тактів; у найважчих кадрах на 3,5 МГц на ~600 тактів менше.
 - `display_objs.asm`: `ds_obj` пише лише байти, які читає `ob_list` (без рядків і `ds_objf`, за якими малює спрайти Next і які звіряє nxcheck).
 - `game.asm`: `tm_colour` пише BORDER (комірку CRAM: `TM_*` — вільні комірки групи 11 від 2-ї, їхні кольори ставить `tm_cram`), а `TM_COLOUR` викликає його, лише поки T увімкнено; `push_line` рухає `scroll` по кільцю з 512 рядків (9 біт) і малює в рядок картинки `scroll + RIVER_TOP`.
 - `play.asm`: `clear_layer2_page` — власний у TS-Conf (river_raid.asm, DMA); у `read_input` немає CAPS + 1 (немає 60 Гц), CAPS + 2 (звук), другого Kempston і пада Mega Drive; CAPS + 3 свій: три частоти по колу (14, 7, 3,5 МГц).

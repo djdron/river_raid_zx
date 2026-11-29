@@ -125,7 +125,7 @@ Copied from `../src`, the same code:
 
 - `river_gen.asm`, `panel.asm`, `vars.inc`, `font.inc`, `random.inc`: unchanged.
 - `display.asm`, `display_simple.asm`, `spans.asm`: the SPANS page is not mapped (`nextreg $52,SPAN_PAGE` gone: window 1 holds SPANS all the time); `spans.asm` without `rl_fill`/`rl_next` (the Next's `render_line` helpers).
-- `display_hits.asm`, `river_raid.asm`: `bsla de,b` (Z80N) as `shl_de_b`, a loop of 0–7 `sla e / rl d` (in `hit_line`: up to ~100 ticks more a test, a few hundred a frame).
+- `display_hits.asm`, `river_raid.asm`: `bsla de,b` (Z80N) as `shl_de_b`, a loop of 0–7 `sla e / rl d` (in `hit_line`: up to ~100 ticks more a test, a few hundred a frame). The first of `hit_line`'s two shifts (B ~5 on average) is a table instead (`shl_de_b1`): both bytes rotated B times from `rot_t` (8 pages over the `-DBEAM` model's buffers, nothing else reads them after the start; `rot_init`), their bits joined by a mask, ~70 ticks; in the heaviest frames at 3.5 MHz ~600 ticks less.
 - `display_objs.asm`: `ds_obj` writes only the bytes `ob_list` reads (not the rows or `ds_objf`, which the Next's sprites are drawn by and nxcheck compares).
 - `game.asm`: `tm_colour` writes BORDER (a CRAM entry: `TM_*` are group 11's free entries from 2, their colours set by `tm_cram`), and `TM_COLOUR` calls it only while T is on; `push_line` moves `scroll` in a ring of 512 lines (9 bits) and draws into the picture's line `scroll + RIVER_TOP`.
 - `play.asm`: `clear_layer2_page` is the TS-Conf's (river_raid.asm, the DMA); `read_input` without CAPS + 1 (no 60 Hz), CAPS + 2 (sound off), the second Kempston and the Mega Drive pad; its CAPS + 3 goes round three speeds (14, 7, 3.5 MHz).

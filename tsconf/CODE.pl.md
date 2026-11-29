@@ -124,7 +124,7 @@ Skopiowane z `../src`, ten sam kod:
 
 - `river_gen.asm`, `panel.asm`, `vars.inc`, `font.inc`, `random.inc`: bez zmian.
 - `display.asm`, `display_simple.asm`, `spans.asm`: strona SPANS nie jest mapowana (`nextreg $52,SPAN_PAGE` usunięte: okno 1 trzyma SPANS cały czas); `spans.asm` bez `rl_fill`/`rl_next` (pomocników `render_line` w Next).
-- `display_hits.asm`, `river_raid.asm`: `bsla de,b` (Z80N) jako `shl_de_b`, pętla 0–7 `sla e / rl d` (w `hit_line`: do ~100 taktów więcej na test, kilkaset na klatkę).
+- `display_hits.asm`, `river_raid.asm`: `bsla de,b` (Z80N) jako `shl_de_b`, pętla 0–7 `sla e / rl d` (w `hit_line`: do ~100 taktów więcej na test, kilkaset na klatkę). Pierwsze z dwóch przesunięć w `hit_line` (B średnio ~5) to zamiast pętli tablica (`shl_de_b1`): oba bajty obrócone B razy z `rot_t` (8 stron na buforach modelu `-DBEAM`, po starcie nikt ich nie czyta; `rot_init`), bity sklejone maską, ~70 taktów; w najcięższych klatkach przy 3,5 MHz ~600 taktów mniej.
 - `display_objs.asm`: `ds_obj` zapisuje tylko bajty, które czyta `ob_list` (bez wierszy i `ds_objf`, według których Next rysuje sprite'y i które porównuje nxcheck).
 - `game.asm`: `tm_colour` zapisuje BORDER (wpis CRAM: `TM_*` to wolne wpisy grupy 11 od 2, ich kolory ustawia `tm_cram`), a `TM_COLOUR` wywołuje go tylko przy włączonym T; `push_line` przesuwa `scroll` w pierścieniu 512 linii (9 bitów) i rysuje do linii obrazu `scroll + RIVER_TOP`.
 - `play.asm`: `clear_layer2_page` jest z TS-Conf (river_raid.asm, DMA); `read_input` bez CAPS + 1 (brak 60 Hz), CAPS + 2 (dźwięk), drugiego Kempstona i pada Mega Drive; jego CAPS + 3 zmienia po kolei trzy taktowania (14, 7, 3,5 MHz).

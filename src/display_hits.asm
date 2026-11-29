@@ -433,7 +433,7 @@ hit_line:
 	ld e,(hl)
 	ld a,(hit_sa)
 	ld b,a
-	shl_de_b
+	shl_de_b1
 	ld c,d
 	ld a,(hit_kb)
 	add a,low hit_b

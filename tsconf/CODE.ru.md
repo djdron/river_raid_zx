@@ -125,7 +125,7 @@ tscheck (`TSHISTALL=файл`, затем `python3 ../tools/prof.py build/test.s
 
 - `river_gen.asm`, `panel.asm`, `vars.inc`, `font.inc`, `random.inc`: без изменений.
 - `display.asm`, `display_simple.asm`, `spans.asm`: страница SPANS не мапится (`nextreg $52,SPAN_PAGE` убран: окно 1 держит SPANS всё время); в `spans.asm` нет `rl_fill`/`rl_next` (помощников `render_line` у Next).
-- `display_hits.asm`, `river_raid.asm`: `bsla de,b` (Z80N) заменена на `shl_de_b` — цикл из 0–7 `sla e / rl d` (в `hit_line`: до ~100 тактов лишних на проверку, несколько сотен за кадр).
+- `display_hits.asm`, `river_raid.asm`: `bsla de,b` (Z80N) заменена на `shl_de_b` — цикл из 0–7 `sla e / rl d` (в `hit_line`: до ~100 тактов лишних на проверку, несколько сотен за кадр). Первый из двух сдвигов `hit_line` (B в среднем ~5) вместо цикла — таблица (`shl_de_b1`): оба байта, повёрнутые B раз, из `rot_t` (8 страниц поверх буферов модели `-DBEAM`, их после старта никто не читает; `rot_init`), биты склеены маской, ~70 тактов; в самых тяжёлых кадрах на 3,5 МГц на ~600 тактов меньше.
 - `display_objs.asm`: `ds_obj` пишет только байты, которые читает `ob_list` (без строк и `ds_objf`, по которым рисует спрайты Next и которые сверяет nxcheck).
 - `game.asm`: `tm_colour` пишет BORDER (ячейку CRAM: `TM_*` — свободные ячейки группы 11 со 2-й, их цвета ставит `tm_cram`), а `TM_COLOUR` вызывает его, только пока T включена; `push_line` двигает `scroll` по кольцу из 512 строк (9 бит) и рисует в строку картинки `scroll + RIVER_TOP`.
 - `play.asm`: `clear_layer2_page` — свой у TS-Conf (river_raid.asm, DMA); в `read_input` нет CAPS + 1 (нет 60 Гц), CAPS + 2 (звук), второго Kempston и пада Mega Drive; CAPS + 3 свой: три частоты по кругу (14, 7, 3,5 МГц).
