@@ -1,26 +1,43 @@
 ; The panel below the river and the scrolling line on TS-Conf: river_raid/port/src/
-; status_bar.cpp (drawStatusBar, PAL's layout: the board's frame is 50 Hz). Screen rows
-; 184-239 (the C++ port's 180-235, 4 rows lower as the river is) come from a picture of their
-; own (VPANEL: its line 0 is row 184), which the frame INT puts in at row 184 with the bitmap
-; over the tiles and sprites (GFXOVR, its holes, dots of 0, showing them):
-; - the characters (the panel's 3 rows, the scrolling line) are its dots: colours 4-7 the
-;   panel's PF0-PF3, 8 the scrolling line's; the rest holes;
+; status_bar.cpp (drawStatusBar, PAL's layout: the board's frame is 50 Hz), as the Next's
+; tilemap shows them (panel_init.asm, sprites.asm: panel_frame). Screen rows 184-239 (the C++
+; port's 180-235, 4 rows lower as the river is):
+; - the characters (the panel's 3 rows, the scrolling line): tile layer 1, each an 8x8
+;   character as two tiles (an Atari pixel is 2 dots), drawn once at the start; the game
+;   writes only the map, as the Atari's character mode: a code each, its colour bits (7-6)
+;   the tiles' palette (CRAM groups 4-7: PALSEL's T1PAL 1), the panel's dots 1 (its colours
+;   PF0-PF3), the scrolling line's 2 (group 4's);
+; - its Y offset never changes (T1YOFFS 6: the second and third rows on tiles, at map rows
+;   26 and 27); the first row (4 dots lower in its tiles) and the scrolling line (1 lower)
+;   have tiles drawn that much lower, two rows of them each (map rows 24-25, 29-30); its X:
+;   8 for the panel (river_regs), the scrolling line's from its row (the frame INT, EV_T1X);
 ; - under them tile layer 0: the panel's grey (CRAM $3F) on rows 185-223, black ($3E) on the
 ;   others; it hides the river's sprites (S0) there;
-; - the fuel gauge's needle and the rainbow logo: sprites over the tiles (S1).
-; The scrolling line is a ring of 32 characters across the picture's 512 dots, shown from
-; GXOFFS (set by the frame INT at its first row): a character is written when it comes in.
+; - the fuel gauge's needle and the rainbow logo: sprites between them (S1).
+; The scrolling line is a ring of 32 characters across the map's 512 dots, shown from its X:
+; a character is written when it comes in.
 
-VPANEL		equ 64			; the panel's picture: pages 64-79 (VPAGE, a multiple of 16)
-PANEL_ROW	equ RIVER_TOP + RIVER_LINES	; its first row (184)
-SCROLL_LINE	equ 227 - PANEL_ROW	; the scrolling line's (C++ 223)
+PANEL_ROW	equ RIVER_TOP + RIVER_LINES	; the panel's first row (184)
+SCROLL_ROW	equ 227			; the scrolling line's (C++ 223)
 NEEDLE_ROW	equ $CC + 7 - 8 + 4	; the needle's first row (C++ $CB)
 LOGO_ROW	equ 227			; the logo's
 NEEDLE_PAL	equ 11			; CRAM groups: the needle (1),
-LOGO_PAL	equ 12			; the logo's rows (1-7)
-GLYPHS		equ 64			; the characters drawn once (pc_put copies them by the DMA):
-					; the picture's lines 64-79 the scrolling line's (colour 8),
-					; 80-143 the panel's in colours 4-7; 32 a line of 8 lines
+LOGO_PAL	equ 12			; the logo's rows (1-7),
+CHARS_PAL	equ 4			; the characters' (4-7: T1PAL 1)
+T1_Y		equ 6			; T1YOFFS: screen row r is the map's line r + 6
+T1_PANEL_X	equ 8			; T1XOFFS for the panel: a row from 8 dots left of the screen
+; the map's rows (layer 1) and the tiles there (TGFX_PAGE.., 64 a tile row): each set the
+; 64 characters' halves, 2 x code + half
+MAP_ROW0	equ 24			; the first row's top tiles (then its bottom ones),
+MAP_ROW1	equ 26			; the second row's (the third's a row below),
+MAP_SCROLL	equ 29			; the scrolling line's top tiles (then its bottom ones)
+	assert PANEL_ROW + 6 + T1_Y == 8 * MAP_ROW0 + 4
+	assert PANEL_ROW + 18 + T1_Y == 8 * MAP_ROW1
+	assert SCROLL_ROW + T1_Y == 8 * MAP_SCROLL + 1
+TILES_ROW1	equ 128			; the panel's on tiles
+TILES_ROW0	equ 256			; the panel's 4 dots lower: the top halves (then 384: the
+					; bottom ones)
+TILES_SCROLL	equ 512			; the scrolling line's 1 dot lower (then 640)
 
 ; At the start: the two character sets into the Atari's RAM where the game builds them at
 ; power-on (A0FB-A143): the scrolling line's at $0600, the panel's at $0800
@@ -62,18 +79,23 @@ panel_init:
 	ld de,$07D0
 	ld bc,$30
 	ldir
-	ld hl,.colours			; the colours: the characters' (group 0, 4-8; PAL_BLACK's too,
-	ld b,4				; the panel shown while the river is black), the needle's,
-.pc	ld e,(hl)			; the logo's rows (from $B48D, the bottom one first), the
-	inc hl				; tiles' black and grey
-	xor a
+	ld hl,.colours			; the colours: the characters' (groups 4-7 colour 1, the
+	ld b,CHARS_PAL			; scrolling line's group 4 colour 2), the needle's, the
+.pc	push bc				; logo's rows (from $B48D, the bottom one first), the tiles'
+	ld e,(hl)			; black and grey
+	inc hl
+	ld a,b
+	ld b,1
 	call cram_set
-	ld a,PAL_BLACK
-	call cram_set
+	pop bc
 	inc b
 	ld a,b
-	cp 9
+	cp CHARS_PAL + 4
 	jr c,.pc
+	ld a,CHARS_PAL
+	ld b,2
+	ld e,(hl)
+	call cram_set
 	ld a,NEEDLE_PAL
 	ld b,1
 	ld e,$1E
@@ -96,69 +118,136 @@ panel_init:
 	ld b,15
 	ld e,$06
 	call cram_set
+	; the tiles (TILES_*): the panel's (dots 1) on tiles, 4 dots lower (the top tiles: the
+	; glyph's rows 0-3 in their lines 4-7; the bottom ones: 4-7 in 0-3); the scrolling line's
+	; (dots 2) 1 dot lower (rows 0-6 in lines 1-7; row 7 in line 0)
+	ld de,$0800 | (TILES_ROW1 / 64) % 8
+	ld bc,$1100
+	ld a,TGFX_PAGE + TILES_ROW1 / 512
+	call pt_set
+	ld de,$0800 | (TILES_ROW0 / 64) % 8
+	ld bc,$1100 | low -4
+	ld a,TGFX_PAGE + TILES_ROW0 / 512
+	call pt_set
+	ld de,$0800 | (TILES_ROW0 / 64 + 2) % 8
+	ld bc,$1104
+	ld a,TGFX_PAGE + (TILES_ROW0 + 128) / 512
+	call pt_set
+	ld de,$0600 | (TILES_SCROLL / 64) % 8
+	ld bc,$2200 | low -1
+	ld a,TGFX_PAGE + TILES_SCROLL / 512
+	call pt_set
+	ld de,$0600 | (TILES_SCROLL / 64 + 2) % 8
+	ld bc,$2207
+	ld a,TGFX_PAGE + (TILES_SCROLL + 128) / 512
+	call pt_set
 	ld bc,PAGE1
 	ld a,WORK_PAGE
 	out (c),a
-	ld c,0				; the characters, drawn once: the scrolling line's,
-.gl	push bc
-	ld a,c
-	ld d,$06
-	ld b,8
-	call pc_bank
-	call pc_draw
-	pop bc
-	push bc
-	ld a,4				; the panel's in its 4 colours
-.gp	push af
-	ld b,a
-	ld a,c
-	ld d,$08
-	call pc_bank
-	call pc_draw
-	pop af
-	pop bc
-	push bc
-	inc a
-	cp 8
-	jr c,.gp
-	pop bc
-	inc c
-	ld a,c
-	cp 64
-	jr c,.gl
 	ld a,$FF			; the scrolling line: all of it written at the first frame
 	ld (pf_ring),a
 	ld a,60				; and the panel
 	ld (pf_dirty_n),a
-	ld bc,PAGE1			; the panel's picture: lines 0-63 cleared
-	ld a,VPANEL
-	call .clear
-	ld a,VPANEL + 1
-	call .clear
-	ld bc,PAGE1
-	ld a,WORK_PAGE
-	out (c),a
-	ret
-.clear	out (c),a
-	ld hl,$4000
-	ld de,$4001
-	push bc
-	ld bc,$3FFF
-	ld (hl),0
-	ldir
-	pop bc
 	ret
 .colours	db $1E,$8E,$1E,$00,$0C
+
+; 128 tiles (the 64 characters of the set at D x 256, each its left and right halves: tile
+; 2 x code + half) into TGFX page A (at $4000) from its tile row E (even): line l of a tile
+; the glyph's row l + C (none outside 0-7), its set dots of value B (a byte of two)
+pt_set:
+	push bc
+	ld bc,PAGE1
+	out (c),a
+	pop bc
+	ld a,b
+	ld (pt_dot),a
+	ld a,c
+	ld (pt_k),a
+	ld a,e				; E: the tile row's first line's high byte
+	add a,a
+	add a,a
+	add a,a
+	add a,$40
+	ld e,a
+	ld c,0				; C: the tile n
+.tile	ld a,c				; its first line: 8 x (n / 64) lines on, 4 bytes x (n mod 64)
+	and $3F
+	add a,a
+	add a,a
+	ld l,a
+	ld a,c
+	and $40
+	rrca
+	rrca
+	rrca
+	add a,e
+	ld h,a
+	ld b,0				; B: its line l
+.line	ld a,(pt_k)			; the glyph's row: l + k
+	add a,b
+	cp 8
+	jr nc,.empty
+	push hl
+	push de
+	ld e,a
+	ld a,c				; at D x 256 + 8 x (n / 2) + the row
+	and $FE
+	ld l,a
+	ld h,0
+	add hl,hl
+	add hl,hl
+	ld a,l
+	or e
+	ld l,a
+	ld a,h
+	add a,d
+	ld h,a
+	ld a,(hl)
+	pop de
+	pop hl
+	bit 0,c				; the left half: bits 7-4
+	jr nz,.dots
+	rrca
+	rrca
+	rrca
+	rrca
+	jr .dots
+.empty	xor a
+.dots	push hl				; bits 3-0: a byte of two dots each, of (pt_dot) or 0
+	push bc
+	ld c,a
+	ld b,4
+.dot	xor a
+	bit 3,c
+	jr z,1F
+	ld a,(pt_dot)
+1:	ld (hl),a
+	inc l
+	sla c
+	djnz .dot
+	pop bc
+	pop hl
+	inc h				; the next line: 256 bytes on
+	inc b
+	ld a,b
+	cp 8
+	jr nz,.line
+	inc c
+	bit 7,c
+	jr z,.tile
+	ret
 
 ; ------------------------------------------------------------------------------------------
 ; The panel and the scrolling line of the frame (drawStatusBar), as the frame leaves them.
 ; panel_frame (apply, before the INT's events are set): the scrolling line's X (pf_gx, for
-; the frame INT), the needle's and the logo's sprites (spr_s1); panel_draw (apply, after
-; them: it may take a while): the characters panel_put listed, those of the scrolling line
-; that came in.
+; the frame INT), the needle's and the logo's sprites (spr_s1); panel_draw (after apply): the
+; map's characters panel_put listed, those of the scrolling line that came in.
 panel_draw:
-	ld a,(pf_dirty_n)		; the panel: 3 rows of 20 characters at lines 6, 18 and 26,
-	or a				; from 8 dots left of the screen
+	ld bc,PAGE1			; the map
+	ld a,TMAP_PAGE
+	out (c),a
+	ld a,(pf_dirty_n)		; the panel: 3 rows of 20 characters
+	or a
 	jr z,.scroll
 	cp 60
 	jr c,.list
@@ -186,8 +275,8 @@ panel_draw:
 .panel_end
 	xor a
 	ld (pf_dirty_n),a
-.scroll	; the scrolling line: character t (from $B800 + t) at the ring's dot 16 t mod 512; the 25
-	; drawn from TEXT_LO on there (one more when TEXT_LO went on by one; all of them when it
+.scroll	; the scrolling line: character t (from $B800 + t) at the ring's column t mod 32; the 25
+	; shown from TEXT_LO on there (one more when TEXT_LO went on by one; all of them when it
 	; jumped); X: 16 TEXT_LO + 38 - 2 FINE_SCROLL
 	ld a,(TEXT_LO)
 	ld hl,pf_ring
@@ -308,234 +397,78 @@ panel_frame:
 	add ix,de
 	ret
 
-; panel position A: its character at line 6, 18 or 26 + its row, dot -8 + 16 x its column
+; panel position A: its character's two tiles in the map's row (two rows of them for the
+; first row), 2 entries a character from the map's layer 1 (byte 128); the colour bits as
+; the palette (the entries' bits 13-12)
 .char	ld l,a
 	ld h,high PANEL
 	ld c,(hl)			; the character
-	ld b,0				; B: the row
+	ld b,$40 + MAP_ROW0		; its row
 	cp 20
-	jr c,1F
-	inc b
+	jr c,2F
+	ld b,$40 + MAP_ROW1
 	sub 20
 	cp 20
-	jr c,1F
+	jr c,2F
 	inc b
 	sub 20
-1:	ld l,a				; x = 16 x column - 8
-	ld h,0
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	ld de,-8
-	add hl,de
-	push hl
-	ld hl,.rows
-	ld e,b
-	ld d,0
-	add hl,de
-	ld e,(hl)			; the line
-	pop hl
-	ld a,c				; its colour: 4 + bits 7-6
-	rlca
-	rlca
-	and 3
-	add a,4
-	ld b,a
+2:	add a,a
+	add a,a
+	add a,128
+	ld l,a
+	ld h,b
 	ld a,c
-	ld d,$08			; the panel's set
-	jr pc_put
-.rows	db 6, 18, 26
+	rrca
+	rrca
+	and $30
+	ld e,a				; the entries' high byte
+	ld a,c
+	add a,a
+	and $7E
+	ld d,a				; 2 x code (bits 5-0)
+	ld a,h
+	cp $40 + MAP_ROW0
+	jr z,.two
+	ld a,d				; tiles TILES_ROW1 + 2 x code, + 1
+	or low TILES_ROW1
+	assert TILES_ROW1 == 128
+	jr .pair
+.two	inc e				; tiles 256 + 2 x code, + 1, and 128 more a row below
+	assert TILES_ROW0 == 256 && TILES_SCROLL == 512
+.rows	ld a,d
+	push hl
+	call .pair
+	pop hl
+	inc h
+	ld a,d
+	or $80
+; two entries at HL: tile A then A + 1, their high byte E
+.pair	ld (hl),a
+	inc l
+	ld (hl),e
+	inc l
+	inc a
+	ld (hl),a
+	inc l
+	ld (hl),e
+	ret
 
-; character t = HL of the scrolling line ($B800 + t) at the ring's dot 16 t mod 512
+; character t = HL of the scrolling line ($B800 + t) at the ring's column t mod 32: its tiles
+; TILES_SCROLL + 2 x code, + 1, and 128 more a row below
 .text	ld de,ROM_SCROLL_TEXT
 	add hl,de
-	ld c,(hl)
+	ld a,(hl)
 	or a
 	sbc hl,de
-	add hl,hl			; 16 t mod 512
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	ld a,h
-	and 1
-	ld h,a
-	ld e,SCROLL_LINE
-	ld b,8				; colour 8
-	ld a,c
-	ld d,$06			; the scrolling line's set
-	jr pc_put
-
-; Where character A (bits 5-0) of the set at D x 256, colour B, was drawn once: line E, dot
-; HL (A, B, D kept)
-pc_bank:
-	push af
-	and $3F
-	ld e,a				; x: 16 x (A mod 32)
-	and $1F
-	ld l,a
-	ld h,0
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	ld a,e				; the line: 64 (the scrolling line's) or 80 + 16 x (B - 4)
-	and $20				; (the panel's), + 8 for 32-63
-	rrca
-	rrca
-	ld e,a
-	ld a,d
-	cp $06
-	ld a,64
-	jr z,1F
-	ld a,b
-	sub 4
 	add a,a
-	add a,a
-	add a,a
-	add a,a
-	add a,80
-1:	add a,e
-	ld e,a
-	pop af
-	ret
-
-; Character A of the set at D x 256 in colour B into the panel's picture at line E, dot HL
-; (from -8: the dots left of 0 not put), copied by the DMA from where it was drawn once
-; (pc_bank); by pc_draw while the DMA is busy (a reset's clearing)
-pc_put:
-	push bc
-	ld bc,DMACTRL
-	in c,(c)
-	bit 7,c
-	pop bc
-	jr nz,pc_draw
-	push hl
-	push de
-	call pc_bank			; the source: line E, dot HL
-	ld a,e
-	call pc_adr
-	ld bc,DMASADDRX
-	call pc_reg
-	pop de
-	pop hl
-	ld bc,7				; 8 words a line (16 dots); from -8: 4, from dot 8 of it
-	bit 7,h
-	jr z,1F
-	ld bc,DMASADDRL			; (the source's address: 8 bytes on)
-	ld a,(pc_src)
-	add a,8
-	out (c),a
-	ld hl,0
-	ld bc,3
-1:	push bc
-	ld a,e
-	call pc_adr
-	ld bc,DMADADDRX
-	call pc_reg
-	pop bc
-	ld a,c
-	ld bc,DMALEN
-	out (c),a
-	ld bc,DMANUM			; 8 lines
-	ld a,7
-	out (c),a
-	ld bc,DMACTRL			; RAM to RAM, both by lines of 512 bytes
-	ld a,$39
-	out (c),a
-	ret
-; the panel's picture's line A, dot HL: its page (A) and address in it (HL)
-pc_adr:	push af
-	and 31
-	add a,a
-	add a,h
-	ld h,a
-	pop af
-	rlca
-	rlca
-	rlca
-	and 7
-	add a,VPANEL
-	ret
-; a DMA address: page A, address HL to the registers from BC (X) down (L kept in pc_src)
-pc_reg:	out (c),a
-	dec b
-	ld a,h
-	out (c),a
-	dec b
+	and $7E
+	ld d,a
 	ld a,l
-	ld (pc_src),a
-	out (c),a
-	ret
-
-; Character A (bits 5-0) of the set at D x 256 into the panel's picture: line E, dot HL (from
-; -8: the dots left of 0 not drawn), colour B for its set dots, 0 (a hole) for the others
-pc_draw:
-	push hl
-	and $3F
-	ld l,a
-	ld h,0
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	ld a,d
-	add a,h
-	ld h,a
-	ld (pc_glyph),hl
-	pop hl
-	ld a,b
-	ld (pc_colour),a
-	ld (pc_x),hl
-	ld a,e
-	ld (pc_line),a
-	ld b,8
-.row	push bc
-	ld hl,(pc_glyph)
-	ld d,(hl)			; D: the row's dots
-	inc hl
-	ld (pc_glyph),hl
-	ld a,(pc_line)			; its place: page VPANEL + line / 32, $4000 + (line & 31)
-	ld e,a				; x 512 + x
-	inc a
-	ld (pc_line),a
-	ld a,e
-	rlca
-	rlca
-	rlca
-	and 7
-	add a,VPANEL
-	ld bc,PAGE1
-	out (c),a
-	ld a,e
 	and 31
 	add a,a
-	add a,$40
-	ld h,a
-	ld l,0
-	ld bc,(pc_x)
-	ld a,b				; (from -8: the first 8 dots left out)
-	or a
-	jp p,1F
-	ld a,(pc_colour)
-	ld e,a
-	ld b,4				; past bits 7-4
-2:	rl d
-	djnz 2B
-	ld b,4
-	jr .dots
-1:	add hl,bc
-	ld a,(pc_colour)
-	ld e,a
-	ld b,8
-.dots	xor a				; a dot: 2 of colour E, or holes
-	rl d
-	jr nc,3F
-	ld a,e
-3:	ld (hl),a
-	inc hl
-	ld (hl),a
-	inc hl
-	djnz .dots
-	pop bc
-	djnz .row
-	ret
+	add a,a
+	add a,128
+	ld l,a
+	ld h,$40 + MAP_SCROLL
+	ld e,TILES_SCROLL >> 8
+	jr .rows

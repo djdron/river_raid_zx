@@ -3,8 +3,8 @@
 ; way: the river in the 16-colour mode (320x240), a line of 256 bytes a row, scrolled by the
 ; hardware (GYOFFS); one palette: each line's bank drawn in its own colour's entry (render.asm:
 ; the two greens, the bridge's road colours, as the C++ port's lineBank); the objects and players
-; as sprites (sprites.asm); the panel a picture of its own below the river (panel_ts.asm);
-; tile layer 0 black above the river and the panel's grey under it. The sound on a General
+; as sprites (sprites.asm); the panel's characters on tile layer 1 (panel_ts.asm); tile
+; layer 0 black above the river and the panel's grey under it. The sound on a General
 ; Sound (sound_gs.asm, gs/), else its pure tones on the AYs (sound_ay.asm).
 ;
 ; Memory (16K windows, the board's pages):
@@ -92,6 +92,11 @@ T0XOFFSL	equ $40AF
 T0XOFFSH	equ $41AF
 T0YOFFSL	equ $42AF
 T0YOFFSH	equ $43AF
+T1XOFFSL	equ $44AF
+T1XOFFSH	equ $45AF
+T1YOFFSL	equ $46AF
+T1YOFFSH	equ $47AF
+T1GPAGE		equ $18AF
 
 ATARI_PAGE	equ 1			; (the program's pages: those a 128K snapshot maps at
 WORK_PAGE	equ 5			; the start, WORK_PAGE, CODE_PAGE and HIGH_PAGE)
@@ -100,7 +105,7 @@ HIGH_PAGE	equ 6
 TMAP_PAGE	equ 7
 TGFX_PAGE_	equ 8
 INIT_PAGE	equ 3			; the start's work (sprite_pics.asm), at $0000 while it runs
-TGFX_PAGE	equ TGFX_PAGE_		; (T0GPAGE: a multiple of 8)
+TGFX_PAGE	equ TGFX_PAGE_		; (T0GPAGE, T1GPAGE: a multiple of 8)
 VID_PAGE	equ 32			; (VPAGE: a multiple of 16) 16 pages, 512 lines
 L2_PAGES	equ 2			; the picture cleared in two halves (DMA, clear_layer2_page)
 RIVER_LINES	equ 160
@@ -113,15 +118,13 @@ RIVER_TOP	equ 24			; the screen's row of the river's top line (of 240)
 INT_X		equ 208			; HSINT: 416 dots from the line's blanking (x 384 + 32)
 ROW_LINE	equ 56 - 1		; VSINT for screen row r: ROW_LINE + r
 FRAME_LINE	equ ROW_LINE + 241		; the frame's work starts: below the panel (9 bits)
-EV_PANEL	equ 1			; the INT's events: the panel's picture from its row (VPAGE,
-					; GYOFFS, GFXOVR),
-EV_GX		equ 2			; GXOFFS,
+EV_T1X		equ 1			; the INT's events: T1XOFFS (the scrolling line's X),
 EV_END		equ $FF			; the frame's INT after them
 BANK_COLS	equ 8			; the bank's colours at most: entries 1, 9-15
-PAL_RIVER	equ 0			; PALSEL: the river's palette (CRAM group 0: 1 and 9-15 the
-PAL_BLACK	equ 1			; bank's colours, 2 the edge, 3 the water, 4-8 the panel's),
-					; or one black but for the panel's (the picture being
-					; cleared, the colours off)
+PAL_RIVER	equ $40			; PALSEL: the river's palette (CRAM group 0: 1 and 9-15 the
+PAL_BLACK	equ $41			; bank's colours, 2 the edge, 3 the water), or one black
+					; (group 1: the picture being cleared, the colours off);
+					; tile layer 1's groups 4-7 (the panel's characters)
 SGPAGE_REG	equ $19AF
 CRAM_SHADOW	equ $E000		; the FM window's 512 bytes of CRAM, then the SFILE's 512
 SFILE_SHADOW	equ CRAM_SHADOW + $200	; (the writes go on to
@@ -239,6 +242,8 @@ restart:
 	ld hl,ev_none
 	ld (ev_ptr),hl
 	ld (ap_list),hl
+	ld a,PAL_RIVER			; (the frame INT puts it in till apply's)
+	ld (ap_pal),a
 	ld hl,FRAME_LINE
 	call vsint_set
 	ei
@@ -324,10 +329,10 @@ wf_test	ld a,(frame_flag)
 	assert high wf_test == high (wf_test + 5)
 
 ; The frame INT and the events of the frame (ev_ptr): each event its kind, the VSINT line of
-; the next one (2 bytes), its data (2): EV_PANEL the panel's picture from its row (VPANEL, its
-; line 0, the bitmap over the tiles and sprites), EV_GX GXOFFS; EV_END: the frame's INT
-; (FRAME_LINE). The INT is a pulse of 32 ticks, lost under DI. The ports first (latched for
-; the line after the next: at 3.5 MHz just in time), then the next one's VSINT (far).
+; the next one (2 bytes), its data (2): EV_T1X T1XOFFS (the scrolling line's X); EV_END: the
+; frame's INT (FRAME_LINE). The INT is a pulse of 32 ticks, lost under DI. The ports first
+; (latched for the line after the next: at 3.5 MHz just in time), then the next one's VSINT
+; (far).
 irq:
 	push af
 	push hl
@@ -336,19 +341,19 @@ irq:
 	ld a,(hl)
 	inc hl
 	dec a
-	jr nz,.gx
-	ld bc,VPAGE			; EV_PANEL
-	ld a,VPANEL
+	jr nz,.frame
+	push hl				; EV_T1X
+	inc hl
+	inc hl
+	ld a,(hl)
+	ld bc,T1XOFFSL
 	out (c),a
-	ld b,high GYOFFSL
-	xor a
-	out (c),a
+	inc hl
 	inc b
+	ld a,(hl)
 	out (c),a
-	ld b,high VCONFIG
-	ld a,$8A
-	out (c),a
-.vs	ld bc,VSINTL			; the next one's line
+	pop hl
+	ld bc,VSINTL			; the next one's line
 	ld a,(hl)
 	out (c),a
 	inc hl
@@ -364,20 +369,6 @@ irq:
 	pop hl
 	pop af
 	ret
-.gx	dec a
-	jp nz,.frame
-	push hl				; EV_GX
-	inc hl
-	inc hl
-	ld a,(hl)
-	ld bc,GXOFFSL
-	out (c),a
-	inc hl
-	inc b
-	ld a,(hl)
-	out (c),a
-	pop hl
-	jr .vs
 .frame	ld a,1				; EV_END: the frame (wait_frame); the picture's registers and
 	ld (frame_flag),a		; the events as apply left them, again from the top: a frame
 	ld hl,6				; late (its apply not yet done) shows the last one again, as
@@ -407,23 +398,18 @@ irq:
 	ei
 	ret
 
-; The river's picture from the top (apply; again at a late frame's INT): GYOFFS HL, its pages,
-; 16 colours, no X offset
+; The river's picture from the top (apply; again at a late frame's INT): GYOFFS HL; tile
+; layer 1's X the panel's
 river_regs:
 	ld bc,GYOFFSL
 	out (c),l
 	inc b
 	out (c),h
-	ld bc,VPAGE
-	ld a,VID_PAGE
-	out (c),a
-	ld bc,VCONFIG
-	ld a,$81
-	out (c),a
-	ld bc,GXOFFSL
-	xor a
+	ld bc,T1XOFFSL
+	ld a,T1_PANEL_X
 	out (c),a
 	inc b
+	xor a
 	out (c),a
 	ret
 
@@ -459,8 +445,8 @@ apply:
 	call river_regs
 	call snd_out			; the frame's sound: the AY's tones or the General Sound's
 	call panel_frame
-	ld hl,(pf_gx)			; the panel's events: its picture, the scrolling line's X
-	ld (ev_panel + 13),hl		; (read by its INT, after this frame's apply)
+	ld hl,(pf_gx)			; the panel's event: the scrolling line's X (read by its
+	ld (ev_panel + 8),hl		; INT, after this frame's apply)
 	ld a,(shell_colour)		; the shell's colour (and the helicopter missile's); CRAM
 					; and the SFILE: the FM window, always on
 	ld l,a
@@ -779,7 +765,8 @@ screen_black:
 	ret
 
 ; The picture: 256 colours, 320x240, from VID_PAGE; tile layer 0 the black above the river
-; and the panel's grey and black below it (panel_ts.asm); the frame INT; the colours
+; and the panel's grey and black below it, tile layer 1 the panel's characters
+; (panel_ts.asm); the frame INT; the colours
 init_video:
 	ld bc,VPAGE
 	ld a,VID_PAGE
@@ -787,8 +774,13 @@ init_video:
 	ld bc,VCONFIG			; 16 colours, 320x240
 	ld a,$81
 	out (c),a
-	ld bc,PALSEL
+	ld bc,GXOFFSL
 	xor a
+	out (c),a
+	inc b
+	out (c),a
+	ld bc,PALSEL
+	ld a,PAL_RIVER
 	out (c),a
 	ld bc,PAGE1			; the tile map (window 1 for now)
 	ld a,TMAP_PAGE
@@ -844,6 +836,8 @@ init_video:
 	ld bc,T0GPAGE
 	ld a,TGFX_PAGE
 	out (c),a
+	ld bc,T1GPAGE			; (layer 1's tiles: panel_init)
+	out (c),a
 	xor a
 	ld bc,T0XOFFSL
 	out (c),a
@@ -852,6 +846,18 @@ init_video:
 	inc b
 	out (c),a
 	inc b
+	out (c),a
+	inc b				; T1XOFFS: the panel's
+	ld a,T1_PANEL_X
+	out (c),a
+	inc b
+	xor a
+	out (c),a
+	inc b				; T1YOFFS
+	ld a,T1_Y
+	out (c),a
+	inc b
+	xor a
 	out (c),a
 	ld bc,SGPAGE_REG		; the sprites' pictures: SGPAGE's 128K cleared (DMA fill)
 	ld a,SGPAGE
@@ -881,8 +887,8 @@ init_video:
 	ld a,$04
 	out (c),a
 	call dma_wait
-	ld bc,TSCONFIG			; tile layer 0 and the sprites on
-	ld a,$A0
+	ld bc,TSCONFIG			; tile layers 0 and 1 and the sprites on
+	ld a,$E0
 	out (c),a
 	ld bc,FMADDR			; the FM window at CRAM_SHADOW, on for good (nothing writes
 	ld a,$10 | high CRAM_SHADOW >> 4	; to $E400-$E4FF, its registers: palette_lo there)
@@ -981,13 +987,11 @@ ev_none:	db 0
 		db EV_END
 		dw FRAME_LINE
 		db 0, 0
-ev_panel:	db 0				; the panel's events: its picture from its row
-		dw ROW_LINE + PANEL_ROW - 1	; (latched: a line before), the scrolling line's X
+ev_panel:	db 0				; the panel's event: the scrolling line's X from its
+		dw ROW_LINE + SCROLL_ROW - 2	; row (latched a line before, the tiles drawn a line
+						; ahead: two)
 		db 0, 0
-		db EV_PANEL
-		dw ROW_LINE + PANEL_ROW + SCROLL_LINE - 1
-		db 0, 0
-		db EV_GX
+		db EV_T1X
 		dw FRAME_LINE
 		dw 0
 		db EV_END
@@ -999,14 +1003,11 @@ rl_set:		ds 1			; line_bank: the line's set of tables (pix_sets: high byte), and
 rl_colour:	ds 1			; its bank colour
 rl_sub:		ds 1			; line_bank: the bank's entry (both nibbles), for .table_k
 road_row:	ds 1			; the bridge's road row on the newest line (bit 7: none yet; $7E, $7F: past)
-pf_gx:		ds 2			; panel_frame: the scrolling line's X (GXOFFS)
+pf_gx:		ds 2			; panel_frame: the scrolling line's X (T1XOFFS)
 pf_ring:	ds 1			; its text's first character in the ring
 pf_pal:		ds 1			; .spr's palette (x 16)
-pc_glyph:	ds 2			; pc_draw: the glyph's next row,
-pc_colour:	ds 1			; its colour,
-pc_x:		ds 2			; its dot,
-pc_line:	ds 1			; its next line
-pc_src:		ds 1			; pc_put: the source's address, its low byte
+pt_dot:		ds 1			; pt_set: a byte of two set dots,
+pt_k:		ds 1			; the glyph's row in a tile's line 0
 pp_needle:	ds 1			; the needle's picture, the logo's
 pp_logo3:	ds 1
 pp_logo2:	ds 1
