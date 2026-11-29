@@ -134,17 +134,16 @@ public:
 	bool stress = false;              // -stress: full speed, always firing, no pauses
 	rr::Input next(const rr::Game &game) {
 		rr::Input in;
-		const rr::GameState &g = game.g;
 		if (pause_ > 0) {                 // key down, up for a while, down, up
 			pause_--;
 			in.key = pause_ == 60 || pause_ == 1;
 			return in;
 		}
-		if (g.planeState == 0xFF || game.busy()) {
+		if (game.plane().state == 0xFF || game.busy()) {
 			// NXGAME=n: game n (7: from bridge 50), selected and started at once
 			if (const char *want = getenv("NXGAME")) {
 				if (game.busy()) return in;
-				if ((g.gameNumber & 7) + 1 != std::atoi(want)) { in.select = true; return in; }
+				if ((game.match().gameNumber & 7) + 1 != std::atoi(want)) { in.select = true; return in; }
 				in.start = true;
 				return in;
 			}
@@ -179,10 +178,10 @@ public:
 				randomFor_ = 5 + int(rnd() % 40);
 				randomStick_ = uint8_t(0x0F & ~(1u << (rnd() % 4)) & ~((rnd() % 3 == 0) ? 1u << (rnd() % 4) : 0));
 			}
-			const int at = g.planeX - 28;     // the plane's middle in the line's pixels
+			const int at = game.plane().x - 28;     // the plane's middle in the line's pixels
 			const int ahead = 100 + int(rnd() % 40);
-			if (size_t(ahead) < game.screen.size()) {
-				const auto &line = game.screen[size_t(ahead)];
+			if (size_t(ahead) < game.river().lines.size()) {
+				const auto &line = game.river().lines[size_t(ahead)];
 				auto water = [&](int p) {
 					return p >= 0 && p < rr::kLineBytes * 4 && ((line[size_t(p >> 2)] >> (6 - 2 * (p & 3))) & 3) == 3;
 				};
@@ -203,9 +202,9 @@ public:
 				}
 			}
 			// an enemy straight ahead: out of its way
-			for (const rr::Slot &o : game.gen.s.slot)
+			for (const rr::Slot &o : game.world().objects.slot)
 				if (o.kind >= rr::object::kJet && o.kind < rr::object::kBridge && o.y >= 0x80 && o.y < 0xF0) {
-					const int w = o.size == 1 ? 16 : 8, plane = g.planeX + 4;
+					const int w = o.size == 1 ? 16 : 8, plane = game.plane().x + 4;
 					if (plane > o.x - 6 && plane < o.x + w + 6) {
 						stick = uint8_t((stick | 0x0C) & ~(plane < o.x + w / 2 ? 0x04 : 0x08));
 						break;
@@ -213,10 +212,10 @@ public:
 				}
 			// low on fuel: towards a depot ahead (and not shooting it)
 			depot_ = false;
-			if (g.fuel < 0xA0) {
-				for (const rr::Slot &o : game.gen.s.slot)
+			if (game.plane().fuel < 0xA0) {
+				for (const rr::Slot &o : game.world().objects.slot)
 					if (o.kind == rr::object::kFuel && o.y >= 0x98 && o.y < 0xF0) {
-						const int to = o.x + 4, plane = g.planeX + 4;
+						const int to = o.x + 4, plane = game.plane().x + 4;
 						stick = 0x0F;
 						if (to < plane - 1) stick &= ~0x04;
 						else if (to > plane + 1) stick &= ~0x08;
@@ -404,11 +403,11 @@ int main(int argc, char **argv) {
 	// levels, $B4A8 bridges, BCD) and start_bridges_hi (the hundreds, test builds)
 	if (const char *sb = std::getenv("TSBRIDGE")) {
 		const int startBridge = std::atoi(sb);
-		game.gen.setRiver(0, startBridge);
+		game.setRiver(0, startBridge);
 		uint8_t *romCopy = ram + kCodePage * 0x4000 + 0x2000;
 		const int b = startBridge % 10000;
 		for (int n = 0; n < 4; n++) {
-			const rr::RiverGen::Start &st = game.gen.start(n);
+			const rr::RiverGen::Start &st = game.world().gen.start(n);
 			for (int i = 0; i < 4; i++) romCopy[0xB494 + 4 * i + n - 0xA000] = st.checkpoint[i];
 			romCopy[0xB4A4 + n - 0xA000] = st.level;
 			romCopy[0xB4A8 + n - 0xA000] = uint8_t((b / 10 % 10) << 4 | b % 10);
@@ -433,17 +432,13 @@ int main(int argc, char **argv) {
 		game.drawRiver(picture);
 	};
 	auto takePicture = [&] {   // after the frame: the panel (as the C++ port's game shows the frame)
-		const rr::GameState &g = game.g;
-		rr::drawStatusBar(rom, charsets, g.panel, g.fuel, g.scroller, g.logoShown, picture, true);
+		rr::drawStatusBar(rom, charsets, game.panel().chars, game.plane().fuel, game.scroller(), game.logoShown(), picture, true);
 		for (int k = 0; k < kPictureLines; k++)
 			std::memcpy(&rows[size_t(k) * 320], &picture[rr::kRiverTop + k][2 * kWindowFirst], 320);
 	};
 	game.afterDisplay = [&] {   // the river as the display sees it (before the new lines)
 		riverPicture();
-		if (ghost) {
-			game.g.hit.planeHitBank = game.g.hit.planeHitObject = game.g.hit.planeHitShell = game.g.hit.missileHitPlane = 0xFF;
-			game.g.fuel = 0xFF;
-		}
+		if (ghost) game.ghost();
 	};
 	// TSHISTALL=file: the time spent at each instruction over all the frames (the work, the
 	// INTs, apply and the wait for the frame: wait_frame); ../tools/prof.py sums it per routine
@@ -614,12 +609,13 @@ int main(int argc, char **argv) {
 		if (input.start && !game.busy()) games++;
 		game.frame(input, [&] { return reads++ ? random.read(249, 13) : random.read(191, 24); });
 		{
-			const rr::GameState &g = game.g;
-			if (g.planeState == 0xFE && lastState != 0xFE) crashes++;
-			if (g.planeState == 0xFF && lastState != 0xFF && !(g.attractFlags & 0x80)) gameOvers++;
-			lastState = g.planeState;
-			if (!(g.attractFlags & 0x80)) {
-				const long br = (g.bridges[0] >> 4) * 1000 + (g.bridges[0] & 15) * 100 + (g.bridges[1] >> 4) * 10 + (g.bridges[1] & 15);
+			const uint8_t planeState = game.plane().state, attractFlags = game.console().attractFlags;
+			const uint8_t *bridges = game.match().bridges.d;
+			if (planeState == 0xFE && lastState != 0xFE) crashes++;
+			if (planeState == 0xFF && lastState != 0xFF && !(attractFlags & 0x80)) gameOvers++;
+			lastState = planeState;
+			if (!(attractFlags & 0x80)) {
+				const long br = (bridges[0] >> 4) * 1000 + (bridges[0] & 15) * 100 + (bridges[1] >> 4) * 10 + (bridges[1] & 15);
 				if (br > maxBridge) maxBridge = br;
 			}
 		}
@@ -630,7 +626,7 @@ int main(int argc, char **argv) {
 		for (int a = 0; a < 0x4000; a++) mine[a] = readZ80(comp, uint16_t(a));
 		std::memset(ref, 0, sizeof ref);
 		game.saveToRam(ref);
-		std::vector<std::string> diffs = game.gen.diffWithRam(mine, true);
+		std::vector<std::string> diffs = game.world().diffWithRam(mine, true);
 		char b[120];
 		static const bool noScreen = std::getenv("TSNOSCREEN") != nullptr;   // a -DNOSCREEN build (no screen memory: only to measure)
 		for (const auto &fd : kGameFields)
@@ -645,8 +641,8 @@ int main(int argc, char **argv) {
 					diffs.push_back(b);
 				}
 		uint16_t addr = uint16_t(mine[0x3F04] | (mine[0x3F05] << 8));
-		for (size_t k = 0; !noScreen && k < game.screen.size() && k < size_t(kRiverLines); k++) {
-			if (std::memcmp(mine + addr, game.screen[k].data(), rr::kLineBytes)) {
+		for (size_t k = 0; !noScreen && k < game.river().lines.size() && k < size_t(kRiverLines); k++) {
+			if (std::memcmp(mine + addr, game.river().lines[k].data(), rr::kLineBytes)) {
 				std::snprintf(b, sizeof b, "screen line %zu (at $%04X)", k, addr);
 				diffs.push_back(b);
 				break;
@@ -660,7 +656,7 @@ int main(int argc, char **argv) {
 			// lineBank (drawRiver's colour; lines without bank dots not compared)
 			const uint16_t sc = uint16_t(readZ80(comp, scrollAt) | readZ80(comp, uint16_t(scrollAt + 1)) << 8);
 			const int n = readZ80(comp, bankNAt);
-			for (int k = 0; bankColsAt && k < kRiverLines && size_t(k) < game.lineBank.size() && size_t(k) < game.screen.size(); k++) {
+			for (int k = 0; bankColsAt && k < kRiverLines && size_t(k) < game.river().lineBank.size() && size_t(k) < game.river().lines.size(); k++) {
 				const int line = (sc + kRiverTop + k) & 511;
 				const uint8_t *v = ram + kVidPage * 0x4000 + line * 256;
 				int e = -1;
@@ -671,9 +667,9 @@ int main(int argc, char **argv) {
 				if (e < 0) continue;
 				const int i = e == 1 ? 0 : e - 8;
 				const int colour = i < n ? readZ80(comp, uint16_t(bankColsAt + i)) : -1;
-				if (colour != game.lineBank[size_t(k)]) {
+				if (colour != game.river().lineBank[size_t(k)]) {
 					evBad++;
-					std::snprintf(b, sizeof b, "bank colour, river line %d: %02X (entry %d), c++ %02X", k, colour, e, game.lineBank[size_t(k)]);
+					std::snprintf(b, sizeof b, "bank colour, river line %d: %02X (entry %d), c++ %02X", k, colour, e, game.river().lineBank[size_t(k)]);
 					diffs.push_back(b);
 					break;
 				}
@@ -705,7 +701,7 @@ int main(int argc, char **argv) {
 					diffs.push_back(b);
 				}
 			}
-			for (int c = 0; c < 4; c++) { prevAudf[c] = game.g.pokey.audf[c]; prevAudc[c] = game.g.pokey.audc[c]; }
+			for (int c = 0; c < 4; c++) { prevAudf[c] = game.pokey().audf[c]; prevAudc[c] = game.pokey().audc[c]; }
 			havePrev = true;
 		}
 		if (gsOn) {   // the General Sound (sound_gs.asm): the registers the apply before this frame
@@ -742,7 +738,7 @@ int main(int argc, char **argv) {
 				cppPokey.run(312L * 114, wavCpp);
 			}
 			for (int c = 0; c < 4; c++) {
-				const rr::PokeyRegs &p = game.g.pokey;
+				const rr::PokeyRegs &p = game.pokey();
 				prevNoise[c] = (c == 1 && (p.audc[1] & 0xF0) == 0x80) || (c == 3 && p.audc[3] == 0x8C)
 					|| (prevNoise[c] && p.audf[c] == prevAudf[c]);
 				prevAudf[c] = p.audf[c];
@@ -762,7 +758,7 @@ int main(int argc, char **argv) {
 			havePrev = true;
 		}
 		if (!diffs.empty()) {
-			std::printf("frame %d (level %d): %zu differences\n", f, game.gen.s.level, diffs.size());
+			std::printf("frame %d (level %d): %zu differences\n", f, game.world().gen.s.level, diffs.size());
 			for (size_t i = 0; i < diffs.size() && i < 24; i++) std::printf("  %s\n", diffs[i].c_str());
 			if (++errors >= 2) return 1;
 			game.loadFromRam(mine);   // go on from the Z80's state
@@ -904,6 +900,12 @@ int main(int argc, char **argv) {
 		}
 	}
 	std::printf("pictures: %ld frames compared, %ld differ\n", picCompared, picBad);
+	if (const char *pk = std::getenv("TSPEEK")) {   // TSPEEK=name: a byte of the program's ($C000 page) at the end
+		std::string nm(pk);   // (name+N: N bytes on)
+		const size_t plus = nm.find('+');
+		const uint16_t at = uint16_t(symbol(dir, nm.substr(0, plus).c_str()) + (plus == std::string::npos ? 0 : std::atoi(nm.c_str() + plus + 1)));
+		std::printf("%s ($%04X): %d\n", pk, at, ram[(at >= 0xC000 ? kHighPage * 0x4000 + (at - 0xC000) : kCodePage * 0x4000 + (at - 0x8000))]);
+	}
 	if (evBad) std::printf("the bank's colour by line differed in %ld frames\n", evBad);
 	if (bad) {
 		std::printf("FAIL: the picture differs in %d pixels, the first at (%d, %d)\n", bad, firstBadX, firstBadY);

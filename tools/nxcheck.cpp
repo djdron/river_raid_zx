@@ -132,17 +132,16 @@ public:
 	bool stress = false;              // -stress: full speed, always firing, no pauses
 	rr::Input next(const rr::Game &game) {
 		rr::Input in;
-		const rr::GameState &g = game.g;
 		if (pause_ > 0) {                 // key down, up for a while, down, up
 			pause_--;
 			in.key = pause_ == 60 || pause_ == 1;
 			return in;
 		}
-		if (g.planeState == 0xFF || game.busy()) {
+		if (game.plane().state == 0xFF || game.busy()) {
 			// NXGAME=n: game n (7: from bridge 50), selected and started at once
 			if (const char *want = getenv("NXGAME")) {
 				if (game.busy()) return in;
-				if ((g.gameNumber & 7) + 1 != std::atoi(want)) { in.select = true; return in; }
+				if ((game.match().gameNumber & 7) + 1 != std::atoi(want)) { in.select = true; return in; }
 				in.start = true;
 				return in;
 			}
@@ -177,10 +176,10 @@ public:
 				randomFor_ = 5 + int(rnd() % 40);
 				randomStick_ = uint8_t(0x0F & ~(1u << (rnd() % 4)) & ~((rnd() % 3 == 0) ? 1u << (rnd() % 4) : 0));
 			}
-			const int at = g.planeX - 28;     // the plane's middle in the line's pixels
+			const int at = game.plane().x - 28;     // the plane's middle in the line's pixels
 			const int ahead = 100 + int(rnd() % 40);
-			if (size_t(ahead) < game.screen.size()) {
-				const auto &line = game.screen[size_t(ahead)];
+			if (size_t(ahead) < game.river().lines.size()) {
+				const auto &line = game.river().lines[size_t(ahead)];
 				auto water = [&](int p) {
 					return p >= 0 && p < rr::kLineBytes * 4 && ((line[size_t(p >> 2)] >> (6 - 2 * (p & 3))) & 3) == 3;
 				};
@@ -201,9 +200,9 @@ public:
 				}
 			}
 			// an enemy straight ahead: out of its way
-			for (const rr::Slot &o : game.gen.s.slot)
+			for (const rr::Slot &o : game.world().objects.slot)
 				if (o.kind >= rr::object::kJet && o.kind < rr::object::kBridge && o.y >= 0x80 && o.y < 0xF0) {
-					const int w = o.size == 1 ? 16 : 8, plane = g.planeX + 4;
+					const int w = o.size == 1 ? 16 : 8, plane = game.plane().x + 4;
 					if (plane > o.x - 6 && plane < o.x + w + 6) {
 						stick = uint8_t((stick | 0x0C) & ~(plane < o.x + w / 2 ? 0x04 : 0x08));
 						break;
@@ -211,10 +210,10 @@ public:
 				}
 			// low on fuel: towards a depot ahead (and not shooting it)
 			depot_ = false;
-			if (g.fuel < 0xA0) {
-				for (const rr::Slot &o : game.gen.s.slot)
+			if (game.plane().fuel < 0xA0) {
+				for (const rr::Slot &o : game.world().objects.slot)
 					if (o.kind == rr::object::kFuel && o.y >= 0x98 && o.y < 0xF0) {
-						const int to = o.x + 4, plane = g.planeX + 4;
+						const int to = o.x + 4, plane = game.plane().x + 4;
 						stick = 0x0F;
 						if (to < plane - 1) stick &= ~0x04;
 						else if (to > plane + 1) stick &= ~0x08;
@@ -350,11 +349,11 @@ int main(int argc, char **argv) {
 	const int startBridge = getenv("NXBRIDGE") ? std::atoi(getenv("NXBRIDGE")) : 0;
 	auto setStarts = [&](rr::Game &g) {
 		if (startBridge < 1) return;
-		g.gen.setRiver(0, startBridge);
+		g.setRiver(0, startBridge);
 		uint8_t *romCopy = sram + sramOffset(kRomPage);
 		const int b = startBridge % 10000;
 		for (int n = 0; n < 4; n++) {
-			const rr::RiverGen::Start &st = g.gen.start(n);
+			const rr::RiverGen::Start &st = g.world().gen.start(n);
 			for (int i = 0; i < 4; i++) romCopy[0xB494 + 4 * i + n - 0xA000] = st.checkpoint[i];
 			romCopy[0xB4A4 + n - 0xA000] = st.level;
 			romCopy[0xB4A8 + n - 0xA000] = uint8_t((b / 10 % 10) << 4 | b % 10);
@@ -383,15 +382,11 @@ int main(int argc, char **argv) {
 	auto afterDisplay = [&] {
 		std::memset(picture, 0, sizeof picture);
 		game.drawRiver(picture);
-		if (ghost) {
-			game.g.hit.planeHitBank = game.g.hit.planeHitObject = game.g.hit.planeHitShell = game.g.hit.missileHitPlane = 0xFF;
-			game.g.fuel = 0xFF;
-		}
+		if (ghost) game.ghost();
 	};
 	game.afterDisplay = afterDisplay;
 	auto takePicture = [&] {   // as the C++ port's game shows the frame
-		const rr::GameState &g = game.g;
-		rr::drawStatusBar(rom, charsets, g.panel, g.fuel, g.scroller, g.logoShown, picture, pal);
+		rr::drawStatusBar(rom, charsets, game.panel().chars, game.plane().fuel, game.scroller(), game.logoShown(), picture, pal);
 		for (int k = 0; k < kPictureLines; k++)
 			std::memcpy(&rows[size_t(k) * 320], &picture[rr::kRiverTop + k][2 * kWindowFirst], 320);
 	};
@@ -610,10 +605,10 @@ int main(int argc, char **argv) {
 		int reads = 0;
 		if (input.start && !game.busy()) {
 			games++;
-			gameNumbers |= 1 << (game.g.gameNumber & 7);
+			gameNumbers |= 1 << (game.match().gameNumber & 7);
 		}
 		if (game.busy()) busyFrames++;
-		if (game.g.pauseState) pausedFrames++;
+		if (game.console().pauseState) pausedFrames++;
 		game.frame(input, [&] { return reads++ ? random.read(249, 13) : pal ? random.read(191, 24) : random.read(192, 13); });
 		random.nextFrame();
 		takePicture();
@@ -622,17 +617,21 @@ int main(int argc, char **argv) {
 			if (count > maxSprites) maxSprites = count;
 		}
 		{
-			const rr::GameState &g = game.g;
-			if (g.planeState == 0xFE && lastState != 0xFE) {
+			const rr::Plane &pl = game.plane();
+			const rr::Collisions &hit = game.hit();
+			const auto &slot = game.world().objects.slot;
+			const uint8_t attractFlags = game.console().attractFlags;
+			const uint8_t *bridges = game.match().bridges.d;
+			if (pl.state == 0xFE && lastState != 0xFE) {
 				crashes++;
 				if (getenv("NXBOT"))
-					std::printf("crash frame %d: fuel %02X obj %02X bank %02X shell %02X missile %02X level %d planeX %02X kind %02X type %02X y %02X x %02X\n", f, g.fuel,
-						g.hit.planeHitObject, g.hit.planeHitBank, g.hit.planeHitShell, g.hit.missileHitPlane, game.gen.s.level, g.planeX, game.gen.s.slot[g.hit.planeHitObject & 15].kind, game.gen.s.slot[g.hit.planeHitObject & 15].type, game.gen.s.slot[g.hit.planeHitObject & 15].y, game.gen.s.slot[g.hit.planeHitObject & 15].x);
+					std::printf("crash frame %d: fuel %02X obj %02X bank %02X shell %02X missile %02X level %d planeX %02X kind %02X type %02X y %02X x %02X\n", f, pl.fuel,
+						hit.planeHitObject, hit.planeHitBank, hit.planeHitShell, hit.missileHitPlane, game.world().gen.s.level, pl.x, slot[hit.planeHitObject & 15].kind, slot[hit.planeHitObject & 15].type, slot[hit.planeHitObject & 15].y, slot[hit.planeHitObject & 15].x);
 			}
-			if (g.planeState == 0xFF && lastState != 0xFF && !(g.attractFlags & 0x80)) gameOvers++;
-			lastState = g.planeState;
-			if (!(g.attractFlags & 0x80)) {
-				const long b = (g.bridges[0] >> 4) * 1000 + (g.bridges[0] & 15) * 100 + (g.bridges[1] >> 4) * 10 + (g.bridges[1] & 15);
+			if (pl.state == 0xFF && lastState != 0xFF && !(attractFlags & 0x80)) gameOvers++;
+			lastState = pl.state;
+			if (!(attractFlags & 0x80)) {
+				const long b = (bridges[0] >> 4) * 1000 + (bridges[0] & 15) * 100 + (bridges[1] >> 4) * 10 + (bridges[1] & 15);
 				if (b > maxBridge) maxBridge = b;
 			}
 		}
@@ -640,7 +639,7 @@ int main(int argc, char **argv) {
 		std::memcpy(ram, sram + sramOffset(kAtariRamPage), sizeof ram);
 		std::memset(ref, 0, sizeof ref);
 		game.saveToRam(ref);
-		std::vector<std::string> diffs = game.gen.diffWithRam(ram, true);
+		std::vector<std::string> diffs = game.world().diffWithRam(ram, true);
 		char b[120];
 		static const bool noScreen = std::getenv("NXNOSCREEN") != nullptr;  // a -DNOSCREEN build
 		for (const auto &fd : kGameFields)
@@ -655,8 +654,8 @@ int main(int argc, char **argv) {
 					diffs.push_back(b);
 				}
 		uint16_t addr = uint16_t(ram[0x3F04] | (ram[0x3F05] << 8));
-		for (size_t k = 0; !noScreen && k < game.screen.size() && k < size_t(kRiverLines); k++) {
-			if (std::memcmp(ram + addr, game.screen[k].data(), rr::kLineBytes)) {
+		for (size_t k = 0; !noScreen && k < game.river().lines.size() && k < size_t(kRiverLines); k++) {
+			if (std::memcmp(ram + addr, game.river().lines[k].data(), rr::kLineBytes)) {
 				std::snprintf(b, sizeof b, "screen line %zu (at $%04X)", k, addr);
 				diffs.push_back(b);
 				break;
@@ -669,7 +668,7 @@ int main(int argc, char **argv) {
 			// 2's palette (bank_colours.asm: bank_cols, entry 1 then 4..), against the C++ port's
 			// lineBank (drawRiver's colour; lines without bank dots not compared)
 			const int sc = readZ80(comp, scrollAt), nb = readZ80(comp, bankNAt);
-			for (int k = 0; bankColsAt && k < kRiverLines && size_t(k) < game.lineBank.size() && size_t(k) < game.screen.size(); k++) {
+			for (int k = 0; bankColsAt && k < kRiverLines && size_t(k) < game.river().lineBank.size() && size_t(k) < game.river().lines.size(); k++) {
 				const int row = (sc + kRiverTop + k) & 255;
 				int e = -1;
 				for (int x = 0; x < 320 && e < 0; x++) {
@@ -679,9 +678,9 @@ int main(int argc, char **argv) {
 				if (e < 0) continue;
 				const int i = e == 1 ? 0 : e - 3;
 				const int colour = i < nb ? readZ80(comp, uint16_t(bankColsAt + i)) : -1;
-				if (colour != game.lineBank[size_t(k)]) {
+				if (colour != game.river().lineBank[size_t(k)]) {
 					bankBad++;
-					std::snprintf(b, sizeof b, "bank colour, river line %d: %02X (entry %d), c++ %02X", k, colour, e, game.lineBank[size_t(k)]);
+					std::snprintf(b, sizeof b, "bank colour, river line %d: %02X (entry %d), c++ %02X", k, colour, e, game.river().lineBank[size_t(k)]);
 					diffs.push_back(b);
 					break;
 				}
@@ -700,14 +699,14 @@ int main(int argc, char **argv) {
 					for (int k = 0; 16 * k < full; k++)
 						objKeys.insert((long long)(sh - 16 * k) << 32 | (long long)(col - 16 * k) << 8 | std::min(16, full - 16 * k));
 				}
-			if (n != int(game.drawn.size())) {
-				std::snprintf(b, sizeof b, "objects: z80 %d, c++ %zu", n, game.drawn.size());
+			if (n != int(game.drawn().size())) {
+				std::snprintf(b, sizeof b, "objects: z80 %d, c++ %zu", n, game.drawn().size());
 				diffs.push_back(b);
 			} else
 				for (int i = 0; i < n; i++) {
 					const uint8_t *e = objs + 8 * i;
-					const rr::Game::DrawnObject &o = game.drawn[size_t(i)];
-					const int skip = o.first - e[0], rows = int(o.rows.size());
+					const rr::Game::DrawnObject &o = game.drawn()[size_t(i)];
+					const int skip = o.first - e[0], rows = o.count;
 					bool same = skip >= 0 && e[1] == skip + rows && e[6] == o.x && e[7] == o.size;
 					const uint16_t sh = uint16_t(e[2] | e[3] << 8), col = uint16_t(e[4] | e[5] << 8);
 					for (int r = 0; same && r < rows; r++)
@@ -721,7 +720,7 @@ int main(int argc, char **argv) {
 				}
 		}
 		{
-			const rr::PokeyRegs &p = game.g.pokey;
+			const rr::PokeyRegs &p = game.pokey();
 			for (int c = 0; c < 4; c++) {
 				const uint8_t zc = readZ80(comp, uint16_t(pokeyAudc + c)), zf = readZ80(comp, uint16_t(pokeyAudf + c));
 				// a noise's pitch from RANDOM: read at another moment, not compared
@@ -814,7 +813,7 @@ int main(int argc, char **argv) {
 			}
 		}
 		if (!diffs.empty()) {
-			std::printf("frame %d (level %d): %zu differences\n", f, game.gen.s.level, diffs.size());
+			std::printf("frame %d (level %d): %zu differences\n", f, game.world().gen.s.level, diffs.size());
 			for (size_t i = 0; i < diffs.size() && i < 24; i++) std::printf("  %s\n", diffs[i].c_str());
 			if (++errors >= 2) break;
 			game.loadFromRam(ram);   // go on from the Z80's state
