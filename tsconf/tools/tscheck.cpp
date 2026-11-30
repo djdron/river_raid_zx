@@ -23,6 +23,8 @@
 //                the SD card, a FAT32 volume)
 //   TSFULL=1: the picture written is the core's whole buffer (blanking too)
 //   TSCRAM=1 (-sna, -spg): CRAM not black at the start (as a shell may leave it)
+//   TSPAGES=file (-spg): the unpacker run to `start` first, $7C00-$FFFF then against the file
+//   (build/spg_pages.bin: what the build packed)
 //   TSGS: the General Sound (its firmware started first): gs (the original card, gs105b.rom, the
 //   default), neo (a NeoGS, neogs111.rom) or 0 (none: the AY's tones checked instead); with a
 //   card, the registers it got from apply are checked against the C++ port's POKEY;
@@ -309,6 +311,20 @@ int main(int argc, char **argv) {
 		if (argc > 6 && !std::strcmp(argv[5], "-img")) sdcSetImage(comp->sdc, argv[6]);   // an SD card's image
 		const bool spg = !std::strcmp(argv[1], "-spg");
 		if ((spg ? loadSPG(comp, argv[2], 0) : loadSNA(comp, argv[2], 0)) != 0) { std::fprintf(stderr, "cannot load %s\n", argv[2]); return 2; }
+		if (const char *pp = std::getenv("TSPAGES")) {   // the SPG's unpacker (unpack.asm): until `start`
+			std::vector<uint8_t> want;                    // ($8000-$9FFF), then $7C00-$FFFF against the pages
+			if (!readFile(pp, want) || want.size() != 0x8400) { std::fprintf(stderr, "cannot read %s\n", pp); return 2; }
+			long n = 0;
+			while ((comp->cpu->regPC < 0x8000 || comp->cpu->regPC >= 0xA000) && n < 100000000) { compExec(comp); n++; }
+			const uint8_t *ram = comp->mem->ramData;
+			int bad = 0;
+			for (int i = 0; i < 0x8400; i++) {
+				const int a = 0x7C00 + i, page = a < 0x8000 ? 5 : a < 0xC000 ? 2 : 6;
+				if (ram[page * 0x4000 + (a & 0x3FFF)] != want[size_t(i)]) bad++;
+			}
+			std::printf("unpack: %ld instructions to `start` (PC %04X), %d bytes of $7C00-$FFFF wrong\n", n, comp->cpu->regPC, bad);
+			if (bad) return 1;
+		}
 		if (std::getenv("TSCRAM")) { for (int i = 0; i < 512; i++) comp->vid->tsconf.cram[i] = 0x5A; tslUpdatePal(comp); }   // (a palette not black: what shows during the start)
 		for (int i = std::atoi(argv[3]); i > 0; i--) {
 			const int swaps = bufSwaps;

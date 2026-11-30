@@ -11,7 +11,7 @@
 SJASMPLUS ?= ../deps/sjasmplus/sjasmplus
 ROM ?= ../rom/River_Raid.rom
 FRAMES ?= 3000
-SOURCES := $(wildcard src/*.asm src/*.inc) build/gs_pokey.bin
+SOURCES := $(wildcard src/*.asm src/*.inc src/*.lua) build/gs_pokey.bin
 GS_SOURCES := $(wildcard gs/*.asm gs/*.inc)
 
 all: build/river_raid.spg
@@ -41,7 +41,8 @@ build/tools/tscheck build/tools/mkpalette_ts: tools/*.cpp tools/*.h tools/CMakeL
 	cmake -S tools -B build/tools -DCMAKE_BUILD_TYPE=Release
 	cmake --build build/tools -j8
 
-check: build/ts_page2.bin build/tools/tscheck
+check: build/ts_page2.bin build/river_raid.spg build/tools/tscheck
+	TSPAGES=build/spg_pages.bin build/tools/tscheck -spg build/river_raid.spg 1 build/check_spg.ppm
 	build/tools/tscheck $(ROM) build $(FRAMES) build/check_frame.ppm
 
 palette: build/tools/mkpalette_ts

@@ -1196,15 +1196,10 @@ rnd_tab:	ds 256			; random_step: the columns' XORs, 4 bits at a time
 	mmu 0,INIT_PAGE
 	savebin "build/ts_page3.bin",$0000,$4000
 	else
-	ifdef SPG			; the pages for tools/mkspg.py: $8000-$9FFF, $C000-$FFFF,
-					; $7C00-$7FFF (the font)
-	savebin "build/spg_page2.bin",$8000,$2000
-	mmu 3,HIGH_PAGE
-	savebin "build/spg_page6.bin",$C000,$4000
-	mmu 1,WORK_PAGE
-	savebin "build/spg_page5.bin",$7C00,$400
-	mmu 0,INIT_PAGE
+	ifdef SPG			; the blocks for tools/mkspg.py: the start's work (page 3),
+	mmu 0,INIT_PAGE			; then page 4: the unpacker and pages 5, 2, 6 packed
 	savebin "build/spg_page3.bin",$0000,(init_end + 511) & $FE00
+	include "unpack.asm"
 	else
 	org $A000			; the cartridge
 	incbin ROM_FILE,0,$2000

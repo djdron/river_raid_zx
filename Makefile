@@ -9,7 +9,7 @@
 SJASMPLUS ?= deps/sjasmplus/sjasmplus
 ROM ?= rom/River_Raid.rom
 FRAMES ?= 3000
-SOURCES := $(wildcard src/*.asm src/*.inc src/*.bin)
+SOURCES := $(wildcard src/*.asm src/*.inc src/*.bin src/*.lua)
 
 all: build/river_raid.nex
 
