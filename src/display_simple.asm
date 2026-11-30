@@ -175,29 +175,23 @@ display:
 ; last) meets the edge pixels on its line (ln_edge: the line's numbers), else 0 (the C++ port's edgeTouches). Its rows from ds_rowp (going down in memory), the first on the scanline of X =
 ; ds_counter, ds_rows of them; none past clock 255.
 ds_edge_test:
+	ld a,(iy + 33)			; its width: 8, 16 or 32 clocks (sizes 0 and 2, 1, 3)
+	and 3
+	add a,low ds_clocks
+	ld l,a
+	ld h,high ds_clocks
+	ld c,(hl)
 	ld a,(iy + 22)
 	ld (.bx1 + 1),a
 	ld (.bx2 + 1),a
-	ld b,a
-	ld a,(iy + 33)			; its width: 8, 16 or 32 clocks (sizes 0 and 2, 1, 3)
-	and 3
-	ld c,32
-	cp 3
-	jr z,1F
-	ld c,16
-	dec a
-	jr z,1F
-	ld c,8
-1:	ld a,b
 	add a,c
+	jr c,.none
+	jr z,.none
 	ld (.be1 + 1),a
 	ld (.be2 + 1),a
-	jp c,.none
-	jp z,.none
-	ld de,(ds_rowp)			; DE: the row, L: its line's span record (the objects' rows
-	ld a,(ds_counter)		; are all on the river's lines, the next line's the next),
-	sub $44 + RIVER_FIRST		; B: the rows left
-	ld hl,span_top
+	ld a,(ds_counter)		; DE: the row (ds_rowp: display's, kept by ds_obj), L: its
+	sub $44 + RIVER_FIRST		; line's span record (the objects' rows are all on the
+	ld hl,span_top			; river's lines, the next line's the next), B: the rows left
 	add a,(hl)
 	ld l,a
 	ld a,(ds_rows)
@@ -262,4 +256,6 @@ ds_edge_test:
 	djnz .row
 .none	xor a
 	ret
+ds_clocks:	db 8, 16, 8, 32		; (a size's clocks, by its bits 1-0)
+	assert low ds_clocks <= $FC
 
