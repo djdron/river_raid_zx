@@ -52,7 +52,7 @@ Il sorgente routine per routine, cosa è cambiato nel codice in comune con il Ne
   (e il TurboSound NedoPC per gli AY).
 
 A 14 MHz il lavoro di un fotogramma prende in media ~41 000 tick nella modalità attract
-(~60 000 al massimo), ~64 000 a velocità piena sparando sempre dal ponte 80 (-stress), ~93 000
+(~60 000 al massimo), ~62 000 a velocità piena sparando sempre dal ponte 80 (-stress), ~91 000
 al massimo, su ~287 000; a 7 MHz -stress dal ponte 80 ~54 000 / ~79 000 su ~143 400 (nessun
 fotogramma in ritardo); a 3,5 MHz (CAPS + 3) nessun fotogramma arriva in ritardo né nel gioco
 normale né a velocità piena dall'inizio (bot 1, -stress: ~50 000 al massimo, su ~71 700); solo

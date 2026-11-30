@@ -40,8 +40,8 @@ Takte bei 14 MHz, ~286 800 pro Frame. tscheck: die Arbeit von `apply_done` bis `
 
 | Lauf | Mittel | schwerstes | verspätet |
 |---|---|---|---|
-| Bot 1, 3 000 Bilder vom Start | ~42 000 | ~60 000 | 0 |
-| `-stress` ab Brücke 80 (alle Slots belegt, volle Geschwindigkeit, Dauerfeuer), 6 000 | ~64 000 | ~93 000 | 0 |
+| Bot 1, 3 000 Bilder vom Start | ~40 000 | ~58 000 | 0 |
+| `-stress` ab Brücke 80 (alle Slots belegt, volle Geschwindigkeit, Dauerfeuer), 6 000 | ~62 000 | ~91 000 | 0 |
 | dasselbe bei 7 MHz (~143 400 pro Bild) | ~54 000 | ~79 000 | 0 |
 | 3,5 MHz, Bot 1, 3 000 (~71 700 pro Bild) | ~35 000 | ~50 000 | 0 |
 | 3,5 MHz, `-stress` vom Start, 3 000 | ~34 000 | ~49 000 | 0 |
@@ -55,7 +55,7 @@ Die Zahlen stammen vom Build der Prüfung (`-DTEST`), der der Code des Spiels is
 Der TSConf-Kern von Xpeccy+ (und seine General Sound) als Bibliothek, ohne Fenster, neben dem C++-Port. Der Prüf-Build: die Seiten des Programms ins RAM gelegt, die Cartridge bei $A000, Start bei $8000; derselbe POKEY-Zähler und dieselbe Steuerung (der Bot von nxcheck) für beide. Nach jedem Frame: der Zustand des Spiels, die Uferfarbe pro Zeile (der Eintrag der Uferpunkte jeder Flusszeile gegen `lineBank` des C++-Ports), die Register der General Sound und das Bild der Maschine für das Frame, Pixel für Pixel (auch das Panel). `make check` 3 000 Frames; außerdem `-bot N`, `-stress`, `TSBRIDGE`, `TSGHOST`, `NXGAME`, `TSSPEED=1`, `TSGS=neo|0`. `-spg Datei Frames out.ppm -sd Ordner` startet die .spg selbst mit einem Ordner des Hosts als SD-Karte (`-img` ein Kartenabbild), `-sna` einen Snapshot.
 
 ## Was man auf die harte Tour lernte
-- Der erste Weg, die Uferfarbe pro Zeile zu ändern, schrieb die Farbe im Interrupt ins CRAM: Mit 7 MHz kam der Interrupt zu spät und eine Zeile zeigte die falsche Farbe. Eine Palette pro Farbe und PALSEL (am Zeilenende übernommen) ist bei jeder Geschwindigkeit exakt (die Idee des Benutzers: die Paletten einmal füllen). Dann fielen auch die Paletten pro Zeile weg: die Farbe geht mit der Zeile, in ihren Punkten (die Idee des Benutzers: eine Palette mit den zwei Grüntönen und den Straßenfarben, jede Zeile in ihrer gezeichnet), und der Interrupt kommt dreimal pro Frame.
+- Der erste Weg, die Uferfarbe pro Zeile zu ändern, schrieb die Farbe im Interrupt ins CRAM: Mit 7 MHz kam der Interrupt zu spät und eine Zeile zeigte die falsche Farbe. Eine Palette pro Farbe und PALSEL (am Zeilenende übernommen) ist bei jeder Geschwindigkeit exakt (die Idee des Benutzers: die Paletten einmal füllen). Dann fielen auch die Paletten pro Zeile weg: die Farbe geht mit der Zeile, in ihren Punkten (die Idee des Benutzers: eine Palette mit den zwei Grüntönen und den Straßenfarben, jede Zeile in ihrer gezeichnet), und der Interrupt kommt zweimal pro Frame.
 - Im Emulator ändert ein direkt ins CRAM geschriebenes Byte die gezeigten Farben nicht, bis seine Palette neu berechnet ist: Ein Test, der CRAM füllt, braucht `tslUpdatePal`.
 - Der eigene Reset der GS-Firmware ($F4) dauert Sekunden; stattdessen ihren Zustand abfragen ($F0).
 - Eine Pegelsumme über 255 läuft stillschweigend um: Die Samples sehen normal aus, nur das Ohr findet es. Die Lautstärken summieren (`TSVOL`), nicht die Samples anschauen.

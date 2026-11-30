@@ -17,12 +17,12 @@ TS-Conf 版のコードを読みたい、あるいは速くしたい Z80 プロ�
 | プロセッサ | Z80N 28 MHz（3.5 / 7 / 14 / 28）、割り込み無効：ラスタ行のポーリングでフレームを刻む | Z80 14 MHz（3.5 / 7 / 14）、キャッシュ有効。フレーム割り込み IM 2 をイベントからイベントへフレームの下方へ動かす |
 | Z80N 命令 | `nextreg`、`mul`、`outinb` など | なし：レジスタは `ld bc,ポート / out (c),a`。`mul` は不要（AY の周期は足し算で） |
 | メモリ | 8K スロット（MMU、NR $50–$57） | 16K の窓（PAGE0–PAGE3）。窓 0 は書き込み可能な RAM（MEMCONFIG）なので Atari の RAM は $0000 に置ける |
-| 川 | Layer 2、320×256、8 ビット、列単位：1 行は列を下る 320 回の書き込み、10 ページを順に | 16 色、320×240、画像の 1 行 256 バイト（1 バイト 2 点）：1 行は行に沿った 160 バイト、1 ページ |
+| 川 | Layer 2、320×256、8 ビット、列単位：1 行は列を下る 320 回の書き込み、10 ページを順に | 16 色、320×240、画像の 1 行 256 バイト（1 バイト 2 点）：1 行は行に沿った 160 バイト、1 ページ、ほとんどを DMA が塗る |
 | スクロール | NR $17、256 行のリング | GYOFFS、512 行のリング（`scroll` 9 ビット） |
 | 行ごとの岸の色 | Layer 2 の項目 1 と 4–10、一度だけ設定。ラインの岸の点はその色の項目で（`line_bank`） | パレット 1 つ（PALSEL 0、CRAM）の項目 1 と 9–15、一度だけ設定。ラインの岸の点はその色の項目で（`line_bank`） |
-| スプライト | 16×16 のパターン 128 個、4 または 8 ビット、拡大 ×2 ×4。1 物体は 16 行ごとに 1 スプライト | 512×512、4 ビットの画像メモリ 1 枚（SGPAGE）、64×64 までの任意サイズ、拡大なし：各画像を幅 16、32、64 点の 3 通りで保持。1 物体は 1 スプライト |
+| スプライト | 16×16 のパターン 128 個、4 または 8 ビット、拡大 ×2 ×4。1 物体は 16 行ごとに 1 スプライト、装飾は 6 スプライト。リストの場所は固定 | 512×512、4 ビットの画像メモリ 1 枚（SGPAGE）、64×64 までの任意サイズ、拡大なし：各画像を幅 16、32、64 点の 3 通りで持つ。1 物体は 1 スプライト、装飾は 2。SFILE のエントリは固定 |
 | 色 | NR $41 など、9 ビット | $E000 の FM 窓経由の CRAM（`CRAM_SHADOW`）：色と $E200 のスプライトリスト（SFILE）は普通のメモリ書き込み |
-| パネルとスクロールテキスト | 最前面の tilemap、Y と X のスクロールは Copper から。スクロールテキストはタイルのリング + 継ぎ目の 1 スプライト | 独自の画像（256 色、ページ 64–79）を 184 行目からフレーム割り込みが切り替える（VPAGE、GYOFFS、GFXOVR 付きの VCONFIG）。文字は一度描いて DMA でコピー。スクロールテキストは 512 点上の 32 文字のリングで、割り込みが GXOFFS を設定。タイルレイヤー 0 が文字の下の灰色と川の上下の黒 |
+| パネルとスクロールテキスト | 最前面の tilemap、Y と X のスクロールは Copper から。スクロールテキストはタイルのリング + 継ぎ目の 1 スプライト | タイル層 1：文字は一度だけ描いたタイル（1 文字 2 タイル）、ゲームはマップだけを書く。Y は変わらない（T1YOFFS 6）、X はパネルのもの、スクロールテキストの行からはその X（T1XOFFS はフレーム割り込みが設定）。スクロールテキストはマップの 512 点にわたる 32 文字のリング。タイル層 0 は文字の下の灰色と、川の上下の黒 |
 | 音 | POKEY の音をリングへ、zxnDMA で DAC へ（メインプロセッサで `pokey_frame`、28 MHz で 1 フレーム約 26 000–39 000 サイクル）。純音は 3 つの AY で | General Sound 自身の Z80 が POKEY 全体を鳴らす（`gs/`）。メインプロセッサは 1 フレーム 8 バイトを送るだけ（ドライバ込みで約 3 400）。カードがなければ：純音を TurboSound の 2 つの AY で |
 | カートリッジ | esxDOS：プログラムのフォルダから River_Raid.rom | SD と FAT16/FAT32 の自前コード：カード全体を探す（Wild Commander はフォルダを渡さない） |
 | TV | 50 または 60 Hz（CAPS + 1） | 50 Hz のみ：ボードのフレーム |
@@ -31,56 +31,52 @@ TS-Conf 版のコードを読みたい、あるいは速くしたい Z80 プロ�
 
 ## 数値
 
-時間は 14 MHz（プロセッサのクロック）の TSConf コアでのサイクル数で、1 フレームは約 286 800。tscheck の
-ヒストグラム（`TSHISTALL=ファイル`、次に `python3 ../tools/prof.py build/test.sym ファイル 60`、フレーム数で割る）
-から、検証ビルド（`-DTEST`：ゲームにはない Atari の画面メモリ付き。`line_done` と `draw_line` はゲームより約
-1 000–2 000 重い）で取りました。General Sound ありなので、ノイズはメインプロセッサに何のコストもかけません。
-2 回の実行：
+時間は TSConf コアの 14 MHz（CPU のクロック）でのティック数で、1 フレームは約 286 800。tscheck のヒストグラム（`TSHISTALL=ファイル`、次に `python3 ../tools/prof.py build/test.sym ファイル 60`、フレーム数で割る）から、チェック用ビルド（`-DTEST`：ゲームのコード。どちらにも画面メモリーはない）で。General Sound あり、なのでノイズはメイン CPU に何も負担をかけない。2 つの実行：
 
-- **A**：bot 1、開始から 3 000 フレーム：処理は平均 1 フレーム約 53 000、最大約 109 000。
-- **B**：橋 80 からの `-stress`、6 000 フレーム（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：全スロット使用、全速、撃ちっぱなし）：平均約 89 000、最大約 127 000。
+- **A**：bot 1、開始から 3 000 フレーム：仕事は 1 フレーム平均約 40 000、最大約 58 500；
+- **B**：橋 80 から `-stress`、6 000 フレーム（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：全スロット使用、全速、撃ちっぱなし）：平均約 62 000、最大約 91 000。
 
-処理は `apply_done` から `frame_done` まで（フレーム割り込みを待つ時間は数えない）。下の部分には `apply` と割り込み
-（約 7 000）も含みます。
+仕事は `apply_done` から `frame_done` まで（フレーム割り込みを待つ時間は含まない）。下の部分は `apply` と割り込み（約 6 000）も数える。
 
 部分ごと（A / B）：
 
 | 部分 | A | B |
 |---|---|---|
-| display：物体の配置と衝突（`display`、`ds_*`、`dh_*`、`sp_*`、`hit_*`） | 23 800 | 34 900 |
-| 川の新しい行（`river_gen`、`render_line`、`line_done`、`push_line`） | 12 800 | 29 800 |
-| スプライト（`build_sprites`、`ob_*`、`pl_*`、`obj_lookup`、`sfile_put`） | 8 700 | 12 700 |
-| `apply`、パネル、割り込み（`apply`、`panel_frame`、`panel_draw`、`pc_*`、`irq`、パネル表示） | 5 700 | 5 500 |
-| 音（`sound_driver`、`snd_*`、`gs_*`。カードなしなら `ay_*`：A で約 5 800） | 3 200 | 3 300 |
-| ゲームロジックとその他（`move_objects`、`main_loop`、`random_step`、`vbi` など） | 8 900 | 11 800 |
+| 表示：物体の配置と衝突、物体のスプライト（`display`、`ds_*`、`dh_*`、`sp_*`、`hit_*`、`obj_off`） | 25 500 | 38 200 |
+| 新しい川のライン（`river_gen`、`render_line`、`line_done`、`push_line`） | 4 300 | 10 000 |
+| ほかのスプライト（`build_sprites`、`pl_*`、`deco_*`、`sfile_put`） | 2 600 | 3 400 |
+| `apply`、パネル、割り込み（`apply`、`panel_frame`、`panel_draw`、`irq`、パネル表示） | 5 100 | 5 200 |
+| サウンド（`sound_driver`、`snd_*`、`gs_*`。カードなしでは `ay_*`：A で約 5 800） | 3 100 | 3 300 |
+| ゲームロジックとその他（`move_objects`、`main_loop`、`random_step`、`vbi`、…） | 6 200 | 8 400 |
 
 最も重いルーチン（A / B）：
 
 | ルーチン | A | B | ファイル |
 |---|---|---|---|
-| `display`（自身のコード） | 9 600 | 11 200 | display_simple |
-| `render_line` | 3 500 | 8 400 | render |
+| `display`（自身のコード） | 8 800 | 10 300 | display_simple |
 | `ds_edge_test` | 2 300 | 7 500 | display_simple |
-| `dh_pf` | 4 000 | 5 500 | display_hits |
-| `ob_attr` | 2 700 | 5 400 | sprites |
-| `move_objects` | 1 700 | 3 300 | game |
-| `dl_fill` | 1 500 | 3 300 | river_gen |
-| `ob_list` | 2 400 | 3 200 | sprites |
-| `ds_obj` | 2 400 | 2 900 | display_objs |
-| `line_done`（画面メモリへのコピー、検証ビルドのみ） | 1 100 | 2 500 | game |
-| `gs_send` + `gs_wait_c` + `gs_wait_d` | 2 300 | 2 100 | sound_gs |
-| `dh_obj` | 1 200 | 1 600 | display_hits |
+| `ds_obj` | 4 400 | 6 300 | display_objs |
+| `dh_pf` | 4 000 | 5 500 | dh_pf |
+| `render_line` | 1 600 | 3 800 | render |
+| `move_objects` | 1 700 | 3 400 | game |
+| `gs_send` + `gs_wait_c` + `gs_wait_d` | 2 200 | 2 100 | sound_gs |
 | `panel_frame` | 1 600 | 1 600 | panel_ts |
-| `sfile_put` | 1 300 | 1 400 | river_raid |
-| `dh_lists` | 1 300 | 1 300 | display_hits |
-| `irq` | 1 200 | 1 200 | river_raid |
-| `apply`（自身のコード） | 800 | 800 | river_raid |
-| `hit_setup` | 500 | 700 | display_hits |
-| `pl_keep` | 100 | 100 | sprites |
+| `dh_obj` | 1 200 | 1 600 | display_hits |
+| `dh_lists` | 1 400 | 1 400 | display_hits |
+| `scroll_objects` | 600 | 1 400 | river_gen |
+| `draw_line` | 500 | 1 200 | river_gen |
+| `build_sprites` | 900 | 1 000 | sprites |
+| `apply`（自身のコード） | 1 000 | 1 000 | river_raid |
+| `pl_sprite` | 500 | 1 000 | sprites |
+| `dh_sprites` | 1 000 | 1 000 | display_hits |
+| `irq` | 800 | 800 | river_raid |
+| `deco_frame` | 600 | 800 | sprites |
+| `hit_setup` | 600 | 800 | display_hits |
+| `obj_off` | 400 | 400 | sprites |
+| `sfile_put` | 300 | 300 | river_raid |
+| `panel_draw` | 200 | 200 | panel_ts |
 
-7 MHz（`TSSPEED=1`、1 フレーム約 143 400 サイクル）でも処理は同じ命令です：`-stress` で平均約 75 000、最大約
-102 000、ぎりぎり収まります。3.5 MHz（`TSSPEED=0`、1 フレーム約 71 700）では、ゲームと同じビルド（スクリーンメモリなし：`-DNOSCREEN`、tscheck は `TSNOSCREEN=1`）で bot 1 が平均約 39 800、最大約 61 800、最初からの `-stress` が約 40 500 / 62 000、3 000 フレーム中遅れなし。橋 80 からの `-stress` は約 65 700 / 88 300、約半分が遅れる。`gs_send` はカードが各バイトを読むのを待ちます（14 MHz で
-1 バイト約 300 サイクル）。
+7 MHz（`TSSPEED=1`、1 フレーム約 143 400 ティック）では仕事は同じ命令：橋 80 から `-stress` で平均約 54 000、最大約 79 000、遅れなし。3.5 MHz（`TSSPEED=0`、1 フレーム約 71 700）では bot 1 が約 35 000 / 約 50 000、開始から `-stress` が約 34 000 / 約 49 000、3 000 フレーム中遅れなし。橋 80 から `-stress` は約 53 000 / 約 72 000、3 000 中 67 フレームが遅れる（遅れたフレームは前のフレームをもう一度見せる）。
 
 （`prof.py` はアドレスの下で最も近いグローバルラベルをルーチン名にします。$4000 未満のアドレスは INIT_PAGE での
 起動処理なので除外してください。）
@@ -92,14 +88,11 @@ TS-Conf 版のコードを読みたい、あるいは速くしたい Z80 プロ�
 | 窓 | アドレス | 通常 | 切り替える者 |
 |---|---|---|---|
 | 0 | $0000–$3FFF | 1（`ATARI_PAGE`）：元のアドレスに置いた Atari の RAM | 起動時：3（`INIT_PAGE`：`sprite_pics.asm`、`gs_load.asm`、`load_rom.asm` がそこで動く） |
-| 1 | $4000–$7FFF | 5（`WORK_PAGE`）：$4000 は空き（`SPANS`：起動時の `load_rom` のセクターバッファー）、$6000 からバッファ（`ring_*`、`ds_objs`、`ov_exp2/4`、`eg_*`、`bg_*`、`edge_lo/hi`、`rnd_tab`）、$7D00 にシステムフォント | `render_line`：川の画像の 1 ページ（32–47）。`panel_draw`/`pc_*`：パネルの画像（64–79）。起動時にタイルマップ（7）、タイル（8）、スプライトの画像（24–31）。必ず 5 に戻す |
-| 2 | $8000–$BFFF | 2（`CODE_PAGE`）：約 $9FBF までコード、$A000 からカートリッジ | — |
-| 3 | $C000–$FFFF | 6（`HIGH_PAGE`）：約 $D7EC までコード、次に $E000 に FM 窓（`CRAM_SHADOW`：CRAM $E000–$E1FF、SFILE $E200–$E3FF。書き込みは下の RAM にも行く）、約 $FD65 までテーブルと変数、スタック、$FE00 に IM 2 のベクタ | — |
+| 1 | $4000–$7FFF | 5（`WORK_PAGE`）：$4000 は空き（`SPANS`：起動時の load_rom のセクターバッファー）、$6000 からバッファー（`ov_exp2/4`、`eg_*`、`bg_*`、`edge_lo/hi`、`rnd_tab`）、$7D00 から OS のフォント | `render_line`：川の画像の 1 ページ（32–47）。`panel_draw`：タイルマップ（7）。起動時はさらにタイル（8）とスプライトの画像（24–31）。必ず 5 に戻す |
+| 2 | $8000–$BFFF | 2（`CODE_PAGE`）：コードが約 $9C06 まで、カートリッジが $A000 | — |
+| 3 | $C000–$FFFF | 6（`HIGH_PAGE`）：コードが約 $D553 まで、次に $E000 から FM ウィンドウ（`CRAM_SHADOW`：CRAM $E000–$E1FF、SFILE $E200–$E3FF。書き込みはその下の RAM にも行く）、テーブルと変数が約 $F557 まで、スタック、$FE00 から IM 2 のベクター | — |
 
-画像：川はページ 32 から（`VID_PAGE`、16 ページ：512 バイトの 512 行、各行 320 点を表示）、パネルはページ 64 から
-（`VPANEL`）、タイルマップはページ 7、タイルの点はページ 8、スプライトの 512×512 点はページ 24–31（`SGPAGE`）。
-INIT_PAGE のコードは約 $11DF で、作業ページのバッファは $7500 で終わります。FM 窓は常に開いているので、
-$E000–$E3FF は他に使えず、$E400–$E4FF はそのレジスタです（`palette_lo` はそこにあり、読み出し専用）。
+画像：川はページ 32 から（`VID_PAGE`、16 ページ：512 行 × 512 バイト、各行 320 点が見える）、タイルマップ（両方の層）はページ 7、タイルのドット（層 0 のものとパネルの文字）はページ 8 から、スプライトの 512×512 点はページ 24–31（`SGPAGE`）。INIT_PAGE のコードは約 $0D68 で終わり、ワークページのバッファーは $7400 で終わる。FM ウィンドウはずっとオン：$E000–$E3FF はほかの何にも使えず、$E400–$E4FF はそのレジスター（`palette_lo` はそこにあり、読むだけ）。
 
 ## 1 フレーム
 
@@ -108,10 +101,10 @@ $E000–$E3FF は他に使えず、$E400–$E4FF はそのレジスタです（`
 1. このフレームの画面に映るもの（`scroll`、岸の縁と水の色、プレイヤー）を記録、`read_input`。
 2. 通常：`prepare` → `display` → `build_sprites` → `main_loop` → `vbi` → `snd_frame`。リセット中（`busy`）：`display` → `build_sprites` → `clear_layer2_page` →（最後のフレームで `finish_reset`）→ `vbi` → `snd_frame`。
 3. `wait_frame`：フレーム割り込み（`frame_flag`）が来るまで HALT。パネルの下の `FRAME_LINE` で来る。
-4. `apply`：作ったものを有効にする（スクロール、音、色、SFILE、上端の岸のパレット、次のフレームの割り込みイベント）。
-5. `panel_draw`：パネルで変わった文字とスクロールテキストの新しい文字を、その画像へ（`apply` の後：時間がかかることがあり、パネルは 184 行目からしか見えない）。
+4. `apply`：作ったものすべてが有効になる（スクロール、サウンド、色、SFILE、次のフレームの割り込みイベント）。
+5. `panel_draw`：変わったパネルの文字とスクロールテキストの新しい文字を、タイル層 1 のマップへ（`apply` の後：時間がかかることがあり、パネルは 184 行目からしか見えない）。
 
-画面を描いている間、割り込みは 3 回、`apply` が設定したリスト（`ev_panel`）のイベントで来ます：EV_PANEL（184 行目からパネルの画像）、EV_GX（スクロール文字の X）、そしてフレームの割り込み。どれも前の行の右ボーダーで来て（HSINT = 208）、VPAGE、GYOFFS、GXOFFS は 1 行おいた次の行から効くので、プロセッサの速度や処理の進み具合に関係なくパネルは正しい位置に出ます。岸の色に割り込みは要りません：各ラインの点は 1 つのパレットのその色の番号にあります。
+画像が描かれる間、割り込みは `apply` が設定したリスト（`ev_panel`）のイベントで 2 回来る：スクロールテキストの行で EV_T1X（タイル層 1 の X、T1XOFFS）、次にパネルの下でフレームの割り込み（EV_END）。それぞれ前の行の右ボーダーで来て（HSINT = 208）、T1XOFFS は次の次の行から使われるので、どの CPU 速度でも、仕事がどこにあっても、スクロールテキストは正しい位置にある。パネルにほかの割り込みはいらない：タイル層 1 の Y は変わらず、X はフレームの上からパネルのもの（`river_regs`）。岸の色もいらない：各ラインのドットは唯一のパレットのその色のエントリにある。
 
 ---
 
@@ -120,8 +113,8 @@ $E000–$E3FF は他に使えず、$E400–$E4FF はそのレジスタです（`
 `../src` からコピーした同じコード：
 
 - `river_gen.asm`、`panel.asm`、`vars.inc`、`font.inc`、`random.inc`：変更なし。
-- `spans.asm`：`rl_fill`/`rl_next` なし（Next の `render_line` の補助）。`display.asm`、`display_simple.asm`、`display_hits.asm`、`dh_pf.asm` は Next のものそのまま。
-- `display_objs.asm`：`ds_obj` は `ob_list` が読むバイトだけを書く（行と `ds_objf` は書かない。Next はそれでスプライトを描き、nxcheck が比較する）。
+- `spans.asm`：`rl_next`（Next の `render_line` の補助）なし。`display.asm`、`display_hits.asm`、`dh_pf.asm` は Next のまま、`display_simple.asm` はコメント以外同じ。
+- `display_objs.asm`：`ds_obj` は `obj_pic` から自分のスロットの SFILE エントリ 1 つ（`spr_obj`）を書く（Next のものはスロットの 2 スプライトを書く）。
 - `game.asm`：`tm_colour` は BORDER に書く（CRAM の 1 項目：`TM_*` はグループ 11 の 2 以降の空き、色は `tm_cram` が設定）。`TM_COLOUR` は T がオンのときだけそれを呼ぶ。`push_line` は `scroll` を 512 行のリングで動かし（9 ビット）、画像の `scroll + RIVER_TOP` 行目に描く。
 - `play.asm`：`clear_layer2_page` は TS-Conf のもの（river_raid.asm、DMA）。`read_input` には CAPS + 1（60 Hz なし）、CAPS + 2（音オフ）、2 つ目の Kempston、Mega Drive パッドがない。CAPS + 3 は独自で、3 つの速さ（14、7、3.5 MHz）を順に切り替える。
 - `sound.asm`：`sound_driver` と `sound_random` のみ：`pokey_frame` は General Sound 上で動く（`gs/`）。
@@ -136,18 +129,18 @@ $E000–$E3FF は他に使えず、$E400–$E4FF はそのレジスタです（`
 
 | ルーチン | 呼び出し | 何をどうする | A / B |
 |---|---|---|---|
-| `start` | ロード時 | 14 MHz とキャッシュ（SYSCONFIG $06）、窓 0 を RAM に（MEMCONFIG $0E）、ページ、`screen_black`、`load_rom`（SPG ビルド）、`init_tables`、`init_video`、スプライトの画像（`obj_pics`、`pl_pics`、`panel_pics`）、`gs_load`、次に Atari の RAM を窓 0 に、`panel_init`、`ay_quiet`、RANDOM の種、IM 2（ベクタは $FE00）、`restart`。 | 一度 |
-| `restart` | `start` | `tv_setup`、画面のクリア（両半分とも DMA で、完了を待つ）、フレーム割り込みを `FRAME_LINE` に、`start_attract`、パネル全体を描き、そのまま `main_frame` へ。 | 一度 |
-| `main_frame` | 毎フレーム | *1 フレーム* を参照。 | 340 / 340 |
+| `start` | ロード時 | 14 MHz とキャッシュ（SYSCONFIG $06）、ウィンドウ 0 を RAM に（MEMCONFIG $0E）、ページ、`screen_black`、`load_rom`（SPG ビルド）、`init_tables`、`init_video`、スプライトの画像（`obj_pics`、`pl_pics`、`panel_pics`、`deco_pics`）、`gs_load`、次にウィンドウ 0 に Atari の RAM、`panel_init`、`ay_quiet`、RANDOM の種、IM 2（ベクターは $FE00）、`restart`。 | 1 回 |
+| `restart` | `start` | `tv_setup`、画像を消す（両半分を DMA で、完了を待つ）、フレーム割り込みを `FRAME_LINE` に、`deco_clear`、`start_attract`、パネルを全部描き、`main_frame` に落ちる。 | 1 回 |
+| `main_frame` | 毎フレーム | *1 フレーム* を参照。 | 630 / 630 |
 | `wait_frame` | `main_frame` | 次のフレーム割り込みまで HALT（先に `frame_flag` をクリア：処理中に来たものは `apply` には遅すぎる。HALT の直前に来たものは判定へ戻す、`irq.frame`）：待ちであって仕事ではない。 | — |
-| `irq` | 割り込み | `ev_ptr` のイベント：EV_PANEL は VPAGE = `VPANEL`、GYOFFS = 0、VCONFIG $8A（256 色、ビットマップをタイルとスプライトの上に）；EV_GX は GXOFFS；フレームのもの（EV_END）は `frame_flag`。フレームのイベントでは apply の画像レジスターとイベントも設定し直す（`river_regs`、`ap_pal`、`ap_list` から `ev_go`）：遅れたフレームは前のものをもう一度表示する。各イベントのレコードは次のイベントの VSINT 行を持つ。EV_PANEL と EV_GX はまず自分のポートを書き（1 行おいた次の行から効く：3.5 MHz でちょうど間に合う）、次に VSINT、pop の前に EI。3.5 MHz（1 行 224 クロック）でも取りこぼしも遅れもない。1 フレームに 3 回。 | 1 200 / 1 200 |
-| `vsint_set` | `irq`、`apply`、`restart` | VSINT = HL（9 ビット）、`ev_line` に保持。 | 340 / 330 |
-| `apply` | `wait_frame` の後 | GYOFFS = `show_scroll`、VPAGE は川の、VCONFIG $81（16 色）、GXOFFS 0；`snd_out`（AY のレジスターかカードのフレーム）；`panel_frame`（スクロール文字の X を `ev_panel` に）；砲弾と飛行機の色を CRAM へ；`sfile_put`；PALSEL 0（川のパレット）でその 2 番と 3 番にこのフレームの縁と水、またはリセット後に画像を消している間（その 2 フレーム目から）や色がオフの間（`show_bank` が 0）は PALSEL 1（パネルの色以外は黒）；割り込みを `ev_panel` の最初のイベントに設定（前後に DI）。 | 800 / 800 |
-| `sfile_put` | `apply` | SFILE は `spr_list` で組み立てる：川のスプライト（S0）、その後ろに `sf_tail` をコピー（LEAP 付きの終端エントリ、パネルの 3 つ：針とロゴ、S1、終わり）。その後ろから前フレームの終わり（`sf_end`）までもそこでゼロに。それを DMA が SFILE へコピー（DMACTRL $85、RAM から SFILE、1 バースト。CPU は設定するだけ）。DMA が使用中（リセット時の消去）なら CPU が $E200 の FM 窓経由でコピー。 | 1 200 / 1 300 |
+| `irq` | 割り込み | `ev_ptr` のイベント：EV_T1X は T1XOFFS（スクロールテキストの X）、フレームのもの（EV_END）は `frame_flag`。フレームのイベントでは apply のレジスターとイベントも戻す（`river_regs`、`ap_pal`、`ap_list` からの `ev_go`）：遅れたフレームは前のフレームをもう一度見せる。各イベントのレコードには次のイベントの VSINT 行がある。EV_T1X はまず自分のポートを書き（次の次の行にラッチ：3.5 MHz でちょうど間に合う）、次に VSINT、pop の前に EI。3.5 MHz（1 行 224 ティック）でも何も失われず遅れない。1 フレームに 2 回。 | 800 / 800 |
+| `vsint_set` | `irq`、`apply`、`restart` | VSINT = HL（9 ビット）。 | 140 / 140 |
+| `apply` | `wait_frame` の後 | GYOFFS = `show_scroll`、タイル層 1 の X はパネルのもの（`river_regs`）；`snd_out`（AY のレジスターかカードのフレーム）；`panel_frame`（スクロールテキストの X を `ev_panel` に）；砲弾と飛行機の色を CRAM へ；`sfile_put`；PALSEL `PAL_RIVER` でその 2 番と 3 番にこのフレームの縁と水（装飾のもの、`DECO_PAL` にも）、またはリセット後に画像を消している間（その 2 フレーム目から）や色がオフの間（`show_bank` が 0）は `PAL_BLACK`；割り込みを `ev_panel` の最初のイベントに設定（前後に DI）。 | 1 000 / 1 000 |
+| `sfile_put` | `apply` | SFILE のエントリはいつも同じ（`spr_list`、*sprites.asm* を参照）。DMA がそれを全部コピーする（DMACTRL $85、RAM から SFILE、1 回のバースト。CPU は設定するだけ）。DMA が使用中の間（リセット時の消去）は CPU が $E200 の FM ウィンドウ経由でコピーする。 | 300 / 300 |
 | `clear_layer2_page` | `busy` 中の `main_frame`、`restart` | 1 フレームに川の画像の半分（256 行 × 160 バイト、4 ページ）を DMA の塗りつぶしで（DMACTRL $14、`dma_zero` から 80 ワード × 256 行）。リセットの最初のフレームは何もしない（`l2_wait`）。DMA が使用中なら何もしない。プロセッサは設定するだけ（約 150 サイクル）。 | |
 | `dma_wait` | `restart`、`init_video` | DMA が空くまで（DMACTRL ビット 7）。 | |
-| `init_tables` | `start` | Next と同じ（`ov_exp2/4`、`ring_*`、`edge_lo/hi`）；点のテーブルは `bank_init` が作る（`pix_sets`）。 | 1 回 |
-| `init_video` | `start` | 川のモード（VPAGE 32、VCONFIG $81、PALSEL 0）。タイルマップ（ページ 7：行 0–23 はタイル 1 の黒、184 はタイル 3 で灰色の上の黒い線、185–223 はタイル 2 の灰色、224–239 は黒。川の行はなし）とタイルの点（ページ 8）。スプライトの 128K を DMA でクリア。TSCONFIG $A0（タイルレイヤー 0 とスプライトをオン）。FM 窓を永久にオンにし、CRAM と SFILE をゼロに。戦車の色。HSINT、フレーム割り込みのみ（INTMASK 1）。 | 一度 |
+| `init_tables` | `start` | Next と同じ（`ov_exp2/4`、`edge_lo/hi`、`dh_init`）。 | 1 回 |
+| `init_video` | `start` | 川のモード（VPAGE 32、VCONFIG $81、PALSEL 0）；タイルマップ（ページ 7：層 0 の 0–23 行はタイル 1 の黒、184 行はタイル 3（灰色の上に黒い線）、185–223 行はタイル 2 の灰色、224–239 行は黒、川の行はなし）とそのタイルのドット（ページ 8）；T1YOFFS 6、T1XOFFS はパネルのもの；スプライトの 128K を DMA で消す；TSCONFIG $E0（タイル層 0 と 1 とスプライトをオン）；FM ウィンドウをずっとオン、CRAM と SFILE をゼロに；`bank_init`；戦車の色；HSINT、フレーム割り込みだけ（INTMASK 1）。 | 1 回 |
 | `screen_black` | `start` の最初 | TSCONFIG 0、BORDER 0、FM 窓経由で CRAM と SFILE の 1K 全部をゼロに：Wild Commander がどのモードを残していても黒に（ページ 5 にある ZX の画面がちょうど起動時のバッファの場所）。 | 一度 |
 | `tv_setup` | `restart` | PAL のみ：`init_line_tables`、RANDOM の PAL 列、`rnd_tables`。 | |
 | `test_ghost` | テストビルド | tscheck の TSGHOST、Next と同じ。 | |
@@ -157,27 +150,22 @@ $E000–$E3FF は他に使えず、$E400–$E4FF はそのレジスタです（`
 
 | ルーチン | 呼び出し | 何をどうする | A / B |
 |---|---|---|---|
-| `render_line` | `line_done` | まず `line_bank`。ラインのカラークロック 20–179 を画像のライン HL（0–511）へ：`VID_PAGE` + ライン / 64 ページをウィンドウ 1 に、ラインは $4000 + (ライン & 63) × 256；Next と同じく `dl_seg` の断片から：1 つの値の断片は `rl_k1` の色を 1 バイトに 4 回（`.fill`：`ld (hl),a / inc l`）、縁のバイト（ROM の表）と装飾の 1 行はラインの点のテーブル一式（`rl_set`：どちらかの緑）を通して、それぞれ出力 4 バイト；道路のライン（`.table_k`）は最初の緑のテーブルを通し、岸の点を道路の番号に（`rl_sub`）。1 ラインに行に沿って 160 回の書き込み（Next は列を下へ 320 回、10 ページ）。最後に WORK_PAGE を戻す。5 バイト以上の 1 つの値の断片（`RL_DMA_MIN`）は DMA が空いていれば代わりに DMA へ：`rl_word`（値 2 回）からの塗りつぶし（DMACTRL $04）でページ `rl_page` へ。$C000 ページにある（場所のため $8000 から移動）。 | 3 700 / 8 700 |
-| `line_bank` | `render_line` | C++ 移植の `lineBankColour`、変わりうるときだけ計算：橋の道路を過ぎたら（`road_row` $7F）何もしない；過ぎた最初のライン（`road_row` $7E）で新しい緑（`bank_colour`）を一度；道路の行では $B4E5 の表の色；道路の前（`road_row` が負）は `bank_colour`。前のラインと違う色なら：その番号を `rl_k1` + $55 と `rl_sub` へ、`rl_set`（`pix_set0` か `pix_set1`）、種類 0/2 の断片のジャンプ（`render_line.kind`：`.table`、道路の色なら `.table_k`）。`road_row` は橋を置いたとき（`place_object`）と戻したとき（`restore_checkpoint`：$4A + 高さ − $5E）に $FF にし、`scroll_objects` で橋の高さまで 1 行ずつ進める。 | 50 / 100 |
-| `bank_init` | `init_video` | 岸の色を 1 回ずつ：$D2、$D6、そして道路の 20 行の色（`bank_cols`、`bank_n`、最大 8）；グループ 0 の CRAM 番号は 1、そして 9–15（`cram_set`）；次に `pix_sets`。 | 1 回 |
-| `pix_sets` | `bank_init` | 2 つの緑の点のテーブル、各 4 ページ（`pix_set0` は $E700、`pix_set1` は $DC00）：ページ k のバイト b は b の k 番目の点、両ニブルがその番号（0、2、3 はそのまま、1 は緑の番号：1、9）；`rl_k1`（$DB00）：断片の値 0、$AA、$FF の色（$55 は `line_bank` が設定）。 | 1 回 |
+| `render_line` | `line_done` | まず `line_bank`。ラインの色クロック 20–179 を画像の行 HL（0–511）へ：ページ `VID_PAGE` + 行 / 64 をウィンドウ 1 に、行は $4000 + (行 & 63) × 256。ラインの数（`span_top` の `eg_*`、`bg_*`、`draw_line` が書いたもの、`rl_n` にコピー）で：ライン全体を岸の値で（その色のエントリ。点滅するラインでは縁のもの）、次にその上に水の隙間、どちらも DMA の塗りつぶし（DMACTRL $04、`rl_word` から、ワード単位：両側に 1 バイト余分に出た分は縁の下になる）；次に CPU で縁（各水の隙間の両側に 4 点ずつ）と小さな島の内側。装飾はスプライト。DMA が使用中なら（リセット時の消去、SFILE）まず待つ。最後に WORK_PAGE に戻す。 | 1 600 / 3 800 |
+| `line_bank` | `render_line` | C++ 移植の `lineBankColour`、変わりうるときだけ計算：橋の道路を過ぎたら（`road_row` $7F）何もしない；その次のライン（`road_row` $7E）で新しい緑（`bank_colour`）を一度；道路の行では $B4E5 の表からその色；道路の前（`road_row` が負）は `bank_colour`。前のライン（`rl_colour`）と違う色なら：そのエントリ（`bank_cols` での位置により 1 か 9–15）を両ニブルにして `rl_sub` へ。`road_row` は橋が置かれたとき（`place_object`）か戻されたとき（`restore_checkpoint`：$4A + 高さ − $5E）に $FF にされ、`scroll_objects` で橋の高さまで 1 行ずつ進む。 | 50 / 90 |
+| `bank_init` | `init_video` | 岸の色、それぞれ 1 回：$D2、$D6、次に道路の 20 行の色（`bank_cols`、`bank_n`、最大 8）。グループ 0 でのその CRAM エントリ：1、次に 9–15（`cram_set`）。 | 1 回 |
 
 ## sprites.asm：川のスプライト
 
-TS-Conf のスプライトは拡大できないので、各画像を幅 16、32、64 点で保持します（Atari の 1 ピクセルは 2 点、player は
-サイズ ×1、×2、×4 で 8 ピクセル）。1 物体は最大 24 行の 1 スプライトです（Next は 16 行ごとに 1 つ）。パレット：
-物体 14 と 15（`OBJ_PAL_A`、`OBJ_PAL_B`、行の色を位置 1–15 に）、砲弾とミサイル 8、戦車 9、飛行機と弾 10。エントリ
-（各 6 バイト、SFILE の形式：YS と ACT 付きの Y、XS と鏡像ビット付きの X、タイルとパレット）を `spr_list` へ入れ、
-`apply` がコピーします。
+TS-Conf のスプライトには拡大がないので、各画像を幅 16、32、64 点の 3 通りで持つ（Atari の 1 ピクセルは 2 点。player はサイズ ×1、×2、×4 で 8 ピクセル）。物体は最大 24 行の 1 スプライト（Next はスロットごとに 2 つ）。パレット：物体 14 と 15（`OBJ_PAL_A`、`OBJ_PAL_B`、行の色は 1–15 番に）、砲弾とミサイル 8、戦車 9、飛行機と弾 10、装飾 13（`DECO_PAL`：1 黒、2 縁、3 水）。SFILE のエントリ（各 6 バイト：Y と YS と ACT、X と XS と反転ビット、タイルとパレット）はいつも同じで、`spr_list` にある：装飾（`spr_deco`、各 2 つ、`DECO_MAX` 6）、スロットごとの物体（`spr_obj`、`ds_obj` が書く）、飛行機、その弾、戦車、ヘリのミサイル、砲弾（`spr_pl`）、終わりのエントリ、次にパネルの針とロゴ（`spr_s1`）。隠れているものは ACT がオフ。`apply` が全部コピーする。
 
 | ルーチン | 呼び出し | 何をどうする | A / B |
 |---|---|---|---|
-| `build_sprites` | `main_frame` | `ob_list`。次に飛行機、その弾、戦車、ヘリのミサイル、砲弾（`drawRiver` が描く順）を `pl_pattern` + `pl_sprite` で。`pl_keep`。リセット中は `pl_again`。 | 800 / 800 |
-| `ob_list` | `build_sprites` | `ds_objs` の各エントリ：最上行の形と色のアドレスで `obj_lookup`。見つからなければスプライトなし、最初の行が川より下ならなし、それ以外は `ob_attr`。 | 2 400 / 3 100 |
-| `obj_lookup` | `ob_list` | $B900 + E の形のバイトと $B700 + D の色のバイトから画像：`obj_head`（形のバイトから）、次に `obj_e` のチェーン。A = 画像 + `OBJ_PAL_B` ならビット 7。 | 1 000 / 1 300 |
-| `ob_attr` | `ob_list` | SFILE のエントリ：Y = `RIVER_TOP` + 川の中での行の位置（9 ビット）、`pic_h` からの YS と ACT 付き。X = 2 × (位置 − 52)（9 ビット）、サイズに応じて XS 1、3、7。適切な幅のタイル（`pic_tn16/32/64_lo/hi`）、パレット。 | 2 500 / 5 200 |
+| `build_sprites` | `main_frame` | `deco_frame`；player のエントリをオフにし、次に飛行機、その弾、戦車、ヘリのミサイル、砲弾（`drawRiver` が描く順）を `pl_pattern` + `pl_sprite` で。リセット中は何もしない：エントリはそのまま残る。 | 900 / 1 000 |
+| `obj_off` | `display`（その最初） | 物体のエントリの ACT をオフ（描かれたものは `ds_obj` がオンにする）。 | 400 / 400 |
+| `deco_add` | `dl_deco`（装飾の最初の行） | 次の 2 つのエントリ（6 つ全部使用中なら最も古いもののもの）が新しい装飾のものになる：その画像を幅で `deco_pic` から（64 点、次に残り。なければ 2 つ目はオフ）、X はそのバイトから、Y はラインの上の最上行の位置から、前のフレームが見せたスクロールを引いたもの。 | ~20 |
+| `deco_frame` | `build_sprites` | 各装飾の Y を前のフレームから川が動いた行数だけ進める（`deco_scroll`、9 ビット：川の上ではタイル層 0 の下にある）、両方のエントリ；最も古いものは全部が川の下に出たら（Y 184 以上）外す。 | 600 / 800 |
+| `deco_clear` | `restart`、リセットの終わり | 装飾なし（画像と一緒に消えた）。 | |
 | `pl_pattern`、`pl_sprite` | `build_sprites` | テーブルからそのフレームの画像（$FF：なし）。幅 16 点のスプライトを D 行目（川より下ならなし）、位置 E、パレット C で。 | スプライトあたり約 100 |
-| `pl_keep`、`pl_again` | `build_sprites` | player のエントリを数える（次のフレームまで `spr_list` に残る）。リセットのフレームがまずそれをコピーし（`pl_save`）、再表示。 | ~100 |
 | `cram_set` | 起動時、`init_video` | CRAM エントリ A × 16 + B = Atari の色 E（`palette_lo`）。 | |
 
 ## sprite_pics.asm（INIT_PAGE、起動時）：スプライトの画像
@@ -187,29 +175,26 @@ TS-Conf のスプライトは拡大できないので、各画像を幅 16、32�
 
 | ルーチン | 呼び出し | 何をどうする |
 |---|---|---|
-| `gfx_alloc` | `pic_set`、`pl_pics`、`panel_pics` | 幅 BC 点、高さ A 行（8 の倍数）の画像の置き場所：行の帯に沿って入る限り横へ、入らなければ下の行へ（`gfx_cx`、`gfx_cy`、`gfx_rh`）。 |
+| `gfx_alloc` | `pic_set`、`pl_pics`、`panel_pics`、`deco_pics` | 幅 BC 点、A 行（8 の倍数）の画像の場所：入る間は行に沿って、次に次の行（`gfx_cx`、`gfx_cy`、`gfx_rh`）。 |
 | `gfx_tile` | | 点のタイル番号。 |
 | `gfx_row` | | 画像の C 行目：バイト D の点（ビット 7 から）を色 E で 3 通りの幅（1 ビット 2、4、8 点）、または最初のものだけ（B 1）。 |
-| `obj_pics` | `start` | Next の `obj_pics` と同じ：種類 7–15 について取りうる見た目の種類（自身、`ROM_NEXT_KIND` の $0C 未満、爆発）、それぞれ鏡像も、DLI が描く通り height + 1 行。各画像は（アドレスで）一度だけ 3 通りの幅で。点の値はその行の色のパレット 14 または 15 での位置（新しいときに設定：`cram_set`）。`obj_lookup` 用の `obj_head`/`obj_e`。 |
+| `obj_pics` | `start` | Next の `obj_pics` と同じ：タイプ 7–15 について、とりうる種類（自分のもの、`ROM_NEXT_KIND` のうち $0C 未満、爆発のもの）、それぞれ反転も、DLI が描くとおり高さ + 1 行；各画像を 3 つの幅で 1 回ずつ；ドットの値は行の色のパレット 14 か 15 での位置（新しいとき作る：`cram_set`）；`ds_obj` のための `obj_pic`（種類 + 16 で反転、とタイプで：画像、ビット 7 がパレット）。 |
+| `obj_lookup` | `obj_pics` | すでに作った画像を、最上行の形のバイト（$B900 + E）と色のバイト（$B700 + D）で：`obj_head`（形のバイトで）、次に `obj_e` のそのチェーン。 |
 | `pic_set` | `obj_pics` | 画像 `op_p` の 3 つのタイル（gfx_x、+ 16、+ 48）とその YS。 |
 | `pl_pics` | `start` | 飛行機の 10 フレーム、戦車の 8、砲弾の 7（ROM のポインタテーブルから、`prepare` がコピーする通りに）、弾とヘリのミサイル：幅 16 点、色 1。アドレスごとに 1 画像、空のフレームは $FF。 |
 | `panel_pics` | `start` | 針（ミサイル 1：2 カラークロック、10 行）とロゴ：64 点の player 3（データ $FC）、行ごとに 1 クロックずつ左へずれる player 2（データ $FF）（32 点に 7 行）。 |
+| `deco_pics` | `start` | 装飾の画像、描かれる幅（3、4、5、6、8、10 バイト）ごとに 1 回：その行は ROM のビットマップから、1 画像最大 64 点（10 バイト：64 + 16）；岸のドットはなし（下に岸の色）、背景のものは 1（黒）、縁は 2、水は 3（`DECO_PAL`）；`deco_pic` は幅で引く。 |
 
 ## panel_ts.asm：パネルとスクロールテキスト
 
-パネルは独自の画像（ページ 64–79、256 色、1 行 512 バイト）で、画面の 184 行目から（フレーム割り込みの EV_PANEL）
-タイルとスプライトの上のビットマップ（GFXOVR）として表示します。値 0 の点は穴で、タイルレイヤー 0（灰色、黒）と
-パネルのスプライトが透けて見えます。色 4–7 はパネルの PF0–PF3、8 はスクロールテキストの色。スクロールテキストは
-画像の 512 点上の 32 文字のリングで、GXOFFS で見せます（最初の行の EV_GX）。
+文字はタイル層 1：各 8×8 の文字は 2 タイル（Atari の 1 ピクセルは 2 点）、起動時に一度だけ描く。ゲームはマップだけを書く、Atari の文字モードのように：文字のコード、その色ビット（7–6）がタイルのパレット（CRAM グループ 4–7：パネルの PF0–PF3、スクロールテキストはグループ 4）。Y は変わらない（T1YOFFS 6）：パネルの 2 行目と 3 行目はタイルの格子に乗り、1 行目（タイル内で 4 点下）とスクロールテキスト（1 点下）はその分下に描いたタイルを持ち、それぞれマップの 2 行。X はフレームの上からパネルのもの（8）、スクロールテキストの行からはその X（EV_T1X）。その下にタイル層 0：185–223 行は灰色、それ以外は黒、そこで川のスプライト（S0）も隠す。針とロゴはその上のスプライト（S1）。スクロールテキストはマップの 512 点にわたる 32 文字のリング。
 
 | ルーチン | 呼び出し | 何をどうする | A / B |
 |---|---|---|---|
-| `panel_init` | `start` | ゲームが作る場所に Atari の 2 つの文字セットを RAM 上に作る（A0FB–A143：スクロールテキスト用は $0600、パネル用は $0800）。色（CRAM：文字の色をパレット 0 のエントリ 4–8 に、針の色、$B48D からのロゴの各行、タイルの黒と灰色をパレット 3 のエントリ 14 と 15 に。川のパレットはエントリ 0–3 しか使わない）。文字を一度描いておく（`GLYPHS`：スクロールテキスト用と、パネル用を 4 色で）ので `pc_put` はそれをコピーする。パネルの画像をクリア。すべてを最初のフレームで書くよう印を付ける。 | 一度 |
-| `panel_frame` | `apply` | スクロールテキストの X（`pf_gx` = 16 TEXT_LO + 38 − 2 FINE_SCROLL、9 ビット）を割り込みの EV_GX 用に。針（ミサイル 1 を fuel / 8 + $5C に）とロゴの 2 つのスプライトを `spr_s1` へ（`.spr`）。 | 1 600 / 1 600 |
-| `panel_draw` | `apply` の後 | `panel_put` が列挙した文字（`pf_dirty`、コピー後は 60 全部）を `panel_frame.char` で。スクロールテキスト：TEXT_LO が 1 進んだら 24 文字先の文字、ジャンプしたら 25 全部（`panel_frame.text`：文字 t はリングの 16 t mod 512 点目）。 | 160 / 160（+ `pc_*`） |
-| `pc_put` | `.char`、`.text` | 一度描いた場所（`pc_bank`）から DMA で 1 文字をパネルの画像の E 行目、HL 点目へコピー。DMA が使用中（リセット時の消去）なら `pc_draw` で描く。 | |
-| `pc_draw` | `pc_put`、`panel_init` | 1 文字の 8 行を描く：点いている点は色 B、それ以外は 0（穴）。0 点目より左の点は描かない。 | A で 700 |
-| `pc_bank`、`pc_adr`、`pc_reg` | | グリフを描いた場所。行のページとアドレス。アドレスを DMA のレジスタへ。 | |
+| `panel_init` | `start` | Atari の 2 つの文字セットを、ゲームがそれを作る RAM の場所へ（A0FB–A143：スクロールテキストのものは $0600、パネルのものは $0800）；色（CRAM：文字のグループ 4–7、針の色、$B48D からのロゴの各行、タイルの黒と灰色）；文字のタイル（`pt_set`：パネルのものは格子上と 4 点下、スクロールテキストのものは 1 点下）；全部を最初のフレームで書くよう印を付ける。 | 1 回 |
+| `panel_frame` | `apply` | スクロールテキストの X（`pf_gx` = 16 TEXT_LO + 38 − 2 FINE_SCROLL、9 ビット）を割り込みの EV_T1X 用に；針（missile 1、燃料 / 8 + $5C）とロゴの 2 スプライトを `spr_s1` へ（`.spr`）。 | 1 600 / 1 600 |
+| `panel_draw` | `apply` の後 | マップへ（ページ 7 をウィンドウ 1 に）：`panel_put` が並べた文字（`pf_dirty`、コピー後は 60 個全部）を `panel_frame.char` で（1 文字 2 エントリ、1 行目はその 2 段）；スクロールテキスト：TEXT_LO が 1 進んだらその 24 先の文字、跳んだら 25 個全部（`panel_frame.text`：文字 t をリングの t mod 32 列に）。 | 200 / 200 |
+| `pt_set` | `panel_init` | 128 タイル（セットの 64 文字、それぞれ左右の半分）をタイルのページにタイル行から、グリフの行を C だけずらして（0–7 の外は空）、立っているドットを色 B で。 | 1 回 |
 
 ## sound.asm、sound_gs.asm、gs_load.asm と gs/：General Sound での音
 
@@ -276,7 +261,7 @@ Wild Commander は .spg をフォルダも DOS もなしで起動するので、
 - **窓 1** は、`render_line`、`panel_draw`、起動コードが別のページをマップしている間を除いて WORK_PAGE です。どれも WORK_PAGE に戻します（バッファーがそこにある）。
 - **$E000 の FM 窓**は常に開いています：$E000–$E3FF への書き込みは CRAM と SFILE へ行く（下の RAM にも行き、`apply` はそれで読み返す）。そこに他のものを置かないこと。
 - **割り込みのリスト**は 1 つ（`ev_panel`）：`apply` がスクロール文字の X を書き込み、DI の下でセットする。その割り込みはその後、表示中のフレームで来る。
-- **行末で取り込まれるレジスタ**（VPAGE、GYOFFS、GXOFFS）は、1 行前の割り込みで設定すること。割り込みは HSINT 208（右端）で来るので、3.5–14 MHz で時間は足ります。
-- **DMA** は画面の消去（`clear_layer2_page`）とパネルの文字（`pc_put`）が共有します：DMA が使用中なら `pc_put` はプロセッサで描く。SFILE のコピー（`sfile_put`）と新しい行の長いラン（`render_line`）も使い、使用中ならそれぞれプロセッサで行う。
+- **行の終わりで取り込まれるレジスター**（GYOFFS、T1XOFFS）：前の行の割り込みで設定する。割り込みは HSINT 208（右ボーダー）で来るので、3.5–14 MHz で時間がある。
+- **DMA** は画像の消去（`clear_layer2_page`）、SFILE のコピー（`sfile_put`、DMA が使用中なら CPU で）、新しいラインの塗りつぶし（`render_line`、DMA を待つ）で共有する。
 - **検証**：`make check`（3 000 フレーム、`FRAMES=`）、さらに bot、`-stress`、TSBRIDGE、TSSPEED=1（7 MHz）、TSGS=neo または 0 で、[README.ja.md](README.ja.md) の通り。変更のたびに毎フレーム：状態、行ごとの岸の色、General Sound のレジスタ、マシンの画像をピクセル単位で。
-- **計測**：`TSHISTALL=ファイル`（実行全体の各命令の時間、起動、割り込み、待ちを含む）、次に `python3 ../tools/prof.py build/test.sym ファイル 60`。処理の平均と最大は tscheck の最後の行にあります。`TSMSHOT=k` で k 以降のマシンの各フレームを書き出す（32 枚、遅れたフレームの 2 枚目も）。`TSBORDER=1` で T をオン。`TSSHOT=k` と `TSFULL=1` で k 以降のフレームをボーダー付きで書き出す（実行の最後の画像はボーダーが 1 色だけ：実行は `apply_done` で止まる）。`TSTIME=N` はフレーム N−2..N+2 の処理を表示。`TSVOL=1`：フレームごとの POKEY の音量の合計とカードの最高レベル（255 以下でなければならない）。`TSHISTMIN=n` を `TSHISTALL` と一緒に使うと、処理が n クロック以上のフレームだけ（重いフレーム。その数を表示）。 `TSHISTN=ファイル`（`TSHISTALL` と一緒に）：各命令の実行回数。`TSPAGES=1`：1 フレームの PAGE0–3 への書き込みとその場所。`TSNOSCREEN=1`：`-DNOSCREEN` ビルド（スクリーンメモリなし、ゲームと同じ。計測専用で、スクリーンメモリは比較しない）。
+- **計測**：`TSHISTALL=ファイル`（実行全体での各命令の時間、起動・割り込み・待ちを含む）、次に `python3 ../tools/prof.py build/test.sym ファイル 60`；仕事の平均と最大は tscheck の最後の行にある。`TSMSHOT=k` はフレーム k からマシンの各フレームを書き出す（32 枚：遅れたフレームの 2 枚目も）；`TSBORDER=1` で T をオン；`TSSHOT=k` と `TSFULL=1` でフレーム k.. をボーダー付きで書き出す（実行の最後の画像はボーダーに 1 色しか出ない：`apply_done` で止まるため）。`TSTIME=N` はフレーム N−2..N+2 の仕事を表示。`TSVOL=1`：フレームごとの POKEY の音量の合計とカードの最高レベル（255 以下でなければならない）。`TSHISTMIN=n` と `TSHISTALL`：仕事が n ティック以上のフレームだけ（重いもの。その数を表示）。`TSHISTN=ファイル`（`TSHISTALL` と）：各命令の実行回数。`TSPAGES=1`：フレームごとの PAGE0–3 への書き込みとその出どころ。

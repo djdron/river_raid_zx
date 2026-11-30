@@ -48,7 +48,7 @@ Kod źródłowy procedura po procedurze, co zmieniono we wspólnym kodzie Next, 
   NedoPC dla AY).
 
 Przy 14 MHz praca klatki zajmuje ~41 000 taktów średnio w trybie pokazowym (~60 000 najwyżej),
-~64 000 przy pełnej prędkości i ciągłym ogniu od mostu 80 (-stress), ~93 000 najwyżej, z
+~62 000 przy pełnej prędkości i ciągłym ogniu od mostu 80 (-stress), ~91 000 najwyżej, z
 ~287 000; przy 7 MHz -stress od mostu 80 ~54 000 / ~79 000 z ~143 400 (żadna klatka nie
 spóźniona); przy 3,5 MHz (CAPS + 3) żadna klatka nie spóźnia się ani w zwykłej grze, ani przy
 pełnej prędkości od startu (bot 1, -stress: ~50 000 najwyżej, z ~71 700); tylko przy pełnej

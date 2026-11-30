@@ -16,12 +16,12 @@
 | 处理器 | Z80N 28 MHz（3.5 / 7 / 14 / 28），中断关闭：轮询光栅行来定帧 | Z80 14 MHz（3.5 / 7 / 14），开启缓存；帧中断 IM 2，从一个事件移到下一个事件，沿帧向下推进 |
 | Z80N 指令 | `nextreg`、`mul`、`outinb`…… | 没有：写寄存器是 `ld bc,端口 / out (c),a`；不需要 `mul`（AY 周期用加法） |
 | 内存 | 8K 槽（MMU，NR $50–$57） | 16K 窗口（PAGE0–PAGE3）；窗口 0 是可写 RAM（MEMCONFIG），因此 Atari 内存位于 $0000 |
-| 河流 | Layer 2，320×256，8 位，按列：一行是沿列向下的 320 次写入，10 页轮换 | 16 色，320×240，一行图像 256 字节（每字节 2 点）：一行是沿行的 160 字节，一页 |
+| 河流 | Layer 2，320×256，8 位，按列：一行是沿列向下的 320 次写入，10 页轮换 | 16 色，320×240，一行图像 256 字节（每字节 2 点）：一行是沿行的 160 字节，一页，大部分由 DMA 填充 |
 | 滚动 | NR $17，256 行的环 | GYOFFS，512 行的环（`scroll` 9 位） |
 | 逐行河岸颜色 | Layer 2 的 1 和 4–10 项，只设一次；一行的河岸点用其颜色的项（`line_bank`） | 一套调色板（PALSEL 0，CRAM）的 1 和 9–15 项，只设一次；一行的河岸点用其颜色的项（`line_bank`） |
-| 精灵 | 128 个 16×16 图案，4 或 8 位，缩放 ×2 ×4；一个物体每 16 行一个精灵 | 单一的 512×512、4 位图像内存（SGPAGE），任意大小至 64×64，不能缩放：每个图像都保存 16、32 和 64 点宽三种；一个物体就是一个精灵 |
+| 精灵 | 128 个 16×16 图案，4 或 8 位，缩放 ×2 ×4；一个物体每 16 行一个精灵，一个装饰 6 个精灵；列表中的位置固定 | 单一的 512×512、4 位图像内存（SGPAGE），任意大小至 64×64，不能缩放：每个图像都保存 16、32 和 64 点宽三种；一个物体就是一个精灵，一个装饰两个；SFILE 的各项固定 |
 | 颜色 | NR $41 等，9 位 | 经 $E000 处的 FM 窗口访问 CRAM（`CRAM_SHADOW`）：颜色和 $E200 处的精灵列表（SFILE）就是普通的内存写入 |
-| 面板和滚动字幕 | tilemap 在最上层，其 Y 和 X 滚动由 Copper 设置；滚动字幕是 tile 环 + 接缝处的一个精灵 | 独立的一幅图像（256 色，第 64–79 页），由帧中断从第 184 行起切换上去（VPAGE、GYOFFS、VCONFIG 加 GFXOVR），其字符只画一次再由 DMA 复制；滚动字幕是 512 点上 32 个字符的环，由中断设置 GXOFFS；tile 层 0 提供字符下的灰色以及河流上下方的黑色 |
+| 面板和滚动字幕 | tilemap 在最上层，其 Y 和 X 滚动由 Copper 设置；滚动字幕是 tile 环 + 接缝处的一个精灵 | 图块层 1：字符是只画一次的图块（一个字符两个图块），游戏只写地图；它的 Y 从不改变（T1YOFFS 6），X 是面板的，从滚动字幕那一行起是字幕的（T1XOFFS 由帧中断设置）；滚动字幕是地图 512 点上 32 个字符的环；图块层 0 是字符下面的灰色以及河流上方和下方的黑色 |
 | 声音 | POKEY 发出的声音写入环形缓冲，由 zxnDMA 送到 DAC（`pokey_frame` 在主处理器上，每帧约 26 000–39 000 个 28 MHz 周期）；纯音在 3 片 AY 上 | General Sound 自己的 Z80 演奏全部 POKEY（`gs/`）；主处理器每帧发送 8 字节（连驱动约 3 400）。没有该卡时：纯音放在 TurboSound 的 2 片 AY 上 |
 | 卡带 | esxDOS：从程序目录读取 River_Raid.rom | 自带的 SD 和 FAT16/FAT32 代码：搜索整张卡（Wild Commander 不提供目录） |
 | 电视制式 | 50 或 60 Hz（CAPS + 1） | 只有 50 Hz：板子的帧 |
@@ -30,53 +30,52 @@
 
 ## 数字
 
-时间是 TSConf 核心在 14 MHz（处理器时钟）下的周期数，一帧约 286 800。数据来自 tscheck 的直方图
-（`TSHISTALL=文件`，然后 `python3 ../tools/prof.py build/test.sym 文件 60`，再除以帧数），用的是校验构建
-（`-DTEST`：带有游戏本身没有的 Atari 屏幕内存：`line_done` 和 `draw_line` 比游戏中重约 1 000–2 000）。
-带 General Sound，所以噪声不占主处理器的时间。两次运行：
+时间是 TSConf 内核在 14 MHz（CPU 的时钟）下的节拍数，一帧约 286 800。来自 tscheck 的直方图（`TSHISTALL=文件`，然后 `python3 ../tools/prof.py build/test.sym 文件 60`，除以帧数），在检查用的构建上（`-DTEST`：游戏的代码；两者都没有屏幕内存）。带 General Sound，所以噪声不花主 CPU 任何时间。两次运行：
 
-- **A**：bot 1，从开始起 3 000 帧：工作量平均每帧约 53 000，最多约 109 000；
-- **B**：从第 80 座桥开始的 `-stress`，6 000 帧（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：所有槽位都被占用、全速、一直开火）：平均约 89 000，最多约 127 000。
+- **A**：bot 1，从开始起 3 000 帧：工作平均每帧约 40 000，最多约 58 500；
+- **B**：从第 80 座桥起 `-stress`，6 000 帧（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：所有槽位占满，全速，一直开火）：平均约 62 000，最多约 91 000。
 
-工作量从 `apply_done` 计到 `frame_done`（不计等待帧中断）；下面的各部分还包括 `apply` 和中断（约 7 000）。
+工作是从 `apply_done` 到 `frame_done`（不算等帧中断的时间）；下面各部分还算上了 `apply` 和中断（约 6 000）。
 
 按部分（A / B）：
 
 | 部分 | A | B |
 |---|---|---|
-| display：物体摆放与碰撞（`display`、`ds_*`、`dh_*`、`sp_*`、`hit_*`） | 23 800 | 34 900 |
-| 河流的新行（`river_gen`、`render_line`、`line_done`、`push_line`） | 12 800 | 29 800 |
-| 精灵（`build_sprites`、`ob_*`、`pl_*`、`obj_lookup`、`sfile_put`） | 8 700 | 12 700 |
-| `apply`、面板和中断（`apply`、`panel_frame`、`panel_draw`、`pc_*`、`irq`、面板打印） | 5 700 | 5 500 |
-| 声音（`sound_driver`、`snd_*`、`gs_*`；没有卡时 `ay_*`：A 中约 5 800） | 3 200 | 3 300 |
-| 游戏逻辑及其他（`move_objects`、`main_loop`、`random_step`、`vbi`……） | 8 900 | 11 800 |
+| 显示：物体的放置和碰撞、物体的精灵（`display`、`ds_*`、`dh_*`、`sp_*`、`hit_*`、`obj_off`） | 25 500 | 38 200 |
+| 新的河流行（`river_gen`、`render_line`、`line_done`、`push_line`） | 4 300 | 10 000 |
+| 其他精灵（`build_sprites`、`pl_*`、`deco_*`、`sfile_put`） | 2 600 | 3 400 |
+| `apply`、面板和中断（`apply`、`panel_frame`、`panel_draw`、`irq`、面板打印） | 5 100 | 5 200 |
+| 声音（`sound_driver`、`snd_*`、`gs_*`；没有卡时 `ay_*`：A 中约 5 800） | 3 100 | 3 300 |
+| 游戏逻辑及其余（`move_objects`、`main_loop`、`random_step`、`vbi`、…） | 6 200 | 8 400 |
 
 最耗时的例程（A / B）：
 
 | 例程 | A | B | 文件 |
 |---|---|---|---|
-| `display`（自身代码） | 9 600 | 11 200 | display_simple |
-| `render_line` | 3 500 | 8 400 | render |
+| `display`（自身代码） | 8 800 | 10 300 | display_simple |
 | `ds_edge_test` | 2 300 | 7 500 | display_simple |
-| `dh_pf` | 4 000 | 5 500 | display_hits |
-| `ob_attr` | 2 700 | 5 400 | sprites |
-| `move_objects` | 1 700 | 3 300 | game |
-| `dl_fill` | 1 500 | 3 300 | river_gen |
-| `ob_list` | 2 400 | 3 200 | sprites |
-| `ds_obj` | 2 400 | 2 900 | display_objs |
-| `line_done`（复制到屏幕内存，仅校验构建） | 1 100 | 2 500 | game |
-| `gs_send` + `gs_wait_c` + `gs_wait_d` | 2 300 | 2 100 | sound_gs |
-| `dh_obj` | 1 200 | 1 600 | display_hits |
+| `ds_obj` | 4 400 | 6 300 | display_objs |
+| `dh_pf` | 4 000 | 5 500 | dh_pf |
+| `render_line` | 1 600 | 3 800 | render |
+| `move_objects` | 1 700 | 3 400 | game |
+| `gs_send` + `gs_wait_c` + `gs_wait_d` | 2 200 | 2 100 | sound_gs |
 | `panel_frame` | 1 600 | 1 600 | panel_ts |
-| `sfile_put` | 1 300 | 1 400 | river_raid |
-| `dh_lists` | 1 300 | 1 300 | display_hits |
-| `irq` | 1 200 | 1 200 | river_raid |
-| `apply`（自身代码） | 800 | 800 | river_raid |
-| `hit_setup` | 500 | 700 | display_hits |
-| `pl_keep` | 100 | 100 | sprites |
+| `dh_obj` | 1 200 | 1 600 | display_hits |
+| `dh_lists` | 1 400 | 1 400 | display_hits |
+| `scroll_objects` | 600 | 1 400 | river_gen |
+| `draw_line` | 500 | 1 200 | river_gen |
+| `build_sprites` | 900 | 1 000 | sprites |
+| `apply`（自身代码） | 1 000 | 1 000 | river_raid |
+| `pl_sprite` | 500 | 1 000 | sprites |
+| `dh_sprites` | 1 000 | 1 000 | display_hits |
+| `irq` | 800 | 800 | river_raid |
+| `deco_frame` | 600 | 800 | sprites |
+| `hit_setup` | 600 | 800 | display_hits |
+| `obj_off` | 400 | 400 | sprites |
+| `sfile_put` | 300 | 300 | river_raid |
+| `panel_draw` | 200 | 200 | panel_ts |
 
-在 7 MHz（`TSSPEED=1`，每帧约 143 400 周期）下工作量是同样的指令：`-stress` 平均约 75 000，最多约
-102 000，刚好放得下；3.5 MHz（`TSSPEED=0`，每帧约 71 700）下，按游戏本身的构建（没有屏幕内存：`-DNOSCREEN`，tscheck 用 `TSNOSCREEN=1`），bot 1 平均约 39 800，最多约 61 800，从开局起 `-stress` 约 40 500 / 62 000，3 000 帧中没有迟到；从第 80 座桥起 `-stress` 约 65 700 / 88 300，约一半迟到。`gs_send` 要等卡读走每个字节（14 MHz 下每字节约 300 周期）。
+在 7 MHz（`TSSPEED=1`，每帧约 143 400 节拍）下工作是同样的指令：从第 80 座桥起 `-stress` 平均约 54 000，最多约 79 000，没有迟到；在 3.5 MHz（`TSSPEED=0`，每帧约 71 700）下 bot 1 约 35 000 / 约 50 000，从开始 `-stress` 约 34 000 / 约 49 000，3 000 帧中没有迟到；从第 80 座桥起 `-stress` 约 53 000 / 约 72 000，3 000 帧中迟到 67 帧（迟到的帧再显示一次上一帧）。
 
 （`prof.py` 用地址下方最近的全局标号作为例程名。低于 $4000 的地址是 INIT_PAGE 中的启动工作：不计。）
 
@@ -87,14 +86,11 @@
 | 窗口 | 地址 | 平时 | 被谁换页 |
 |---|---|---|---|
 | 0 | $0000–$3FFF | 1（`ATARI_PAGE`）：位于原版地址的 Atari 内存 | 启动时：3（`INIT_PAGE`：`sprite_pics.asm`、`gs_load.asm`、`load_rom.asm` 在那里运行） |
-| 1 | $4000–$7FFF | 5（`WORK_PAGE`）：$4000 空闲（`SPANS`：启动时 `load_rom` 的扇区缓冲），从 $6000 起是缓冲区（`ring_*`、`ds_objs`、`ov_exp2/4`、`eg_*`、`bg_*`、`edge_lo/hi`、`rnd_tab`），$7D00 处是系统字体 | `render_line`：河流图像的一页（32–47）；`panel_draw`/`pc_*`：面板图像（64–79）；启动时 tile 映射（7）、tile（8）、精灵图像（24–31）；之后总是换回 5 |
-| 2 | $8000–$BFFF | 2（`CODE_PAGE`）：代码到约 $9FBF，从 $A000 起是卡带 | — |
-| 3 | $C000–$FFFF | 6（`HIGH_PAGE`）：代码到约 $D7EC，然后 $E000 处是 FM 窗口（`CRAM_SHADOW`：CRAM $E000–$E1FF，SFILE $E200–$E3FF；写入同时也写到下面的 RAM），表和变量到约 $FD65，栈，$FE00 处的 IM 2 向量 | — |
+| 1 | $4000–$7FFF | 5（`WORK_PAGE`）：$4000 空闲（`SPANS`：启动时 load_rom 的扇区缓冲），$6000 起是缓冲区（`ov_exp2/4`、`eg_*`、`bg_*`、`edge_lo/hi`、`rnd_tab`），$7D00 起是系统字体 | `render_line`：河流图像的一页（32–47）；`panel_draw`：图块地图（7）；启动时还有图块（8）和精灵的图像（24–31）；总是换回 5 |
+| 2 | $8000–$BFFF | 2（`CODE_PAGE`）：代码到约 $9C06，卡带在 $A000 | — |
+| 3 | $C000–$FFFF | 6（`HIGH_PAGE`）：代码到约 $D553，然后 $E000 起是 FM 窗口（`CRAM_SHADOW`：CRAM $E000–$E1FF，SFILE $E200–$E3FF；写入也会写到它下面的 RAM），表和变量到约 $F557，栈，$FE00 起是 IM 2 向量 | — |
 
-图像：河流从第 32 页起（`VID_PAGE`，16 页：512 行，每行 512 字节，显示其中 320 点），面板从第 64 页起
-（`VPANEL`），tile 映射在第 7 页，tile 的点在第 8 页，精灵的 512×512 点在第 24–31 页（`SGPAGE`）。
-INIT_PAGE 的代码结束于约 $11DF，工作页的缓冲区到 $7500。FM 窗口一直打开：$E000–$E3FF 不能挪作他用，
-$E400–$E4FF 是它的寄存器（`palette_lo` 在那里，只读）。
+图像：河流从第 32 页起（`VID_PAGE`，16 页：512 行，每行 512 字节，每行显示 320 点），图块地图（两层）在第 7 页，图块的点（第 0 层的和面板的字符）从第 8 页起，精灵的 512×512 点在第 24–31 页（`SGPAGE`）。INIT_PAGE 的代码到约 $0D68 为止，工作页的缓冲区到 $7400。FM 窗口一直打开：别的东西都不能用 $E000–$E3FF，而 $E400–$E4FF 是它的寄存器（`palette_lo` 在那里，只读）。
 
 ## 一帧
 
@@ -103,10 +99,10 @@ $E400–$E4FF 是它的寄存器（`palette_lo` 在那里，只读）。
 1. 记下本帧画面要显示的内容（`scroll`、河岸边缘和水的颜色、当前玩家），`read_input`。
 2. 平时：`prepare` → `display` → `build_sprites` → `main_loop` → `vbi` → `snd_frame`。重置期间（`busy`）：`display` → `build_sprites` → `clear_layer2_page` →（最后一帧 `finish_reset`）→ `vbi` → `snd_frame`。
 3. `wait_frame`：HALT 直到帧中断到来（`frame_flag`），在面板下方的 `FRAME_LINE`。
-4. `apply`：构建好的一切生效（滚动、声音、颜色、SFILE、顶部的河岸调色板，以及下一帧的中断事件）。
-5. `panel_draw`：面板上变化的字符以及滚动字幕的新字符，画进它的图像（在 `apply` 之后：可能要花些时间，而面板从第 184 行起才可见）。
+4. `apply`：所有构建好的东西生效（滚动、声音、颜色、SFILE 以及下一帧的中断事件）。
+5. `panel_draw`：面板上变化的字符以及滚动字幕的新字符，写进图块层 1 的地图（在 `apply` 之后：可能要花些时间，而面板从第 184 行才显示）。
 
-绘制画面时，中断来三次，在 `apply` 设好的列表（`ev_panel`）的事件处：EV_PANEL（从第 184 行起换成面板的画面）、EV_GX（滚动字幕的 X），然后是帧中断。每次都在前一行的右边框到来（HSINT = 208），而 VPAGE、GYOFFS、GXOFFS 从隔一行起生效，所以无论处理器速度如何、工作进行到哪里，面板都在原位。河岸颜色不需要中断：每行的点都在唯一调色板中其颜色的那一项里。
+绘制画面时，中断来两次，在 `apply` 设好的列表（`ev_panel`）的事件处：EV_T1X 在滚动字幕那一行（图块层 1 的 X，T1XOFFS），然后是面板下方的帧中断（EV_END）。每次都在前一行的右边框处到来（HSINT = 208），而 T1XOFFS 从下下行起生效，所以在任何 CPU 速度下、无论工作做到哪里，字幕都在正确位置。面板不需要别的中断：图块层 1 的 Y 从不改变，其 X 从帧顶起就是面板的（`river_regs`）。河岸的颜色也不需要：每行的点都在唯一调色板中其颜色的那一项里。
 
 ---
 
@@ -115,8 +111,8 @@ $E400–$E4FF 是它的寄存器（`palette_lo` 在那里，只读）。
 从 `../src` 复制，相同的代码：
 
 - `river_gen.asm`、`panel.asm`、`vars.inc`、`font.inc`、`random.inc`：未改动。
-- `spans.asm`：去掉 `rl_fill`/`rl_next`（Next 上 `render_line` 的辅助例程）；`display.asm`、`display_simple.asm`、`display_hits.asm`、`dh_pf.asm` 与 Next 的完全相同。
-- `display_objs.asm`：`ds_obj` 只写 `ob_list` 读取的字节（不写各行和 `ds_objf`，Next 用它们画精灵，nxcheck 会比较它们）。
+- `spans.asm`：没有 `rl_next`（Next 的 `render_line` 的辅助）；`display.asm`、`display_hits.asm`、`dh_pf.asm` 与 Next 的一样，`display_simple.asm` 除注释外一样。
+- `display_objs.asm`：`ds_obj` 按 `obj_pic` 写它槽位的那一个 SFILE 项（`spr_obj`）（Next 的写槽位的两个精灵）。
 - `game.asm`：`tm_colour` 写 BORDER（一个 CRAM 项：`TM_*` 是第 11 组从 2 起的空闲项，颜色由 `tm_cram` 设置），`TM_COLOUR` 只在 T 打开时才调用它；`push_line` 让 `scroll` 在 512 行的环中移动（9 位），并画到图像的 `scroll + RIVER_TOP` 行。
 - `play.asm`：`clear_layer2_page` 用 TS-Conf 的（river_raid.asm，DMA）；`read_input` 没有 CAPS + 1（没有 60 Hz）、CAPS + 2（关闭声音）、第二个 Kempston 和 Mega Drive 手柄；它的 CAPS + 3 在三种频率间轮流（14、7、3.5 MHz）。
 - `sound.asm`：只有 `sound_driver` 和 `sound_random`：`pokey_frame` 在 General Sound 上运行（`gs/`）。
@@ -130,18 +126,18 @@ $E400–$E4FF 是它的寄存器（`palette_lo` 在那里，只读）。
 
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
-| `start` | 加载时 | 14 MHz 和缓存（SYSCONFIG $06），窗口 0 为 RAM（MEMCONFIG $0E），各页，`screen_black`，`load_rom`（SPG 构建），`init_tables`，`init_video`，精灵图像（`obj_pics`、`pl_pics`、`panel_pics`），`gs_load`，然后把 Atari 内存放到窗口 0，`panel_init`，`ay_quiet`，RANDOM 的种子，IM 2（向量在 $FE00），`restart`。 | 一次 |
-| `restart` | `start` | `tv_setup`，清空画面（两半都用 DMA，并等待完成），帧中断设在 `FRAME_LINE`，`start_attract`，整个面板画好，落入 `main_frame`。 | 一次 |
-| `main_frame` | 每帧 | 见 *一帧*。 | 340 / 340 |
+| `start` | 加载时 | 14 MHz 和缓存（SYSCONFIG $06），窗口 0 为 RAM（MEMCONFIG $0E），各页，`screen_black`，`load_rom`（SPG 构建），`init_tables`，`init_video`，精灵的图像（`obj_pics`、`pl_pics`、`panel_pics`、`deco_pics`），`gs_load`，然后窗口 0 换成 Atari 的 RAM，`panel_init`，`ay_quiet`，RANDOM 的种子，IM 2（向量在 $FE00），`restart`。 | 一次 |
+| `restart` | `start` | `tv_setup`，清除图像（两半都用 DMA，并等待完成），帧中断设在 `FRAME_LINE`，`deco_clear`，`start_attract`，整个面板画好，落入 `main_frame`。 | 一次 |
+| `main_frame` | 每帧 | 见 *一帧*。 | 630 / 630 |
 | `wait_frame` | `main_frame` | HALT 直到下一次帧中断（先清 `frame_flag`：工作期间来的那次对 `apply` 已太晚；恰在 HALT 之前来的会把它送回判断处，`irq.frame`）：空闲，不是工作。 | — |
-| `irq` | 中断 | `ev_ptr` 处的事件：EV_PANEL 设 VPAGE = `VPANEL`、GYOFFS = 0、VCONFIG $8A（256 色，位图在图块和精灵之上）；EV_GX 设 GXOFFS；帧事件（EV_END）设 `frame_flag`。在帧事件时它还把 apply 的画面寄存器和事件重新设一遍（`river_regs`、`ap_pal`、从 `ap_list` 调 `ev_go`）：迟到的帧再显示一次上一帧。每条事件记录保存下一事件的 VSINT 行。EV_PANEL 和 EV_GX 先写自己的端口（隔一行生效：3.5 MHz 下正好赶上），再写 VSINT，出栈前 EI。3.5 MHz 下（一行 224 个时钟）没有丢失也没有迟到。每帧三次。 | 1 200 / 1 200 |
-| `vsint_set` | `irq`、`apply`、`restart` | VSINT = HL（9 位），保存在 `ev_line`。 | 340 / 330 |
-| `apply` | `wait_frame` 之后 | GYOFFS = `show_scroll`，VPAGE 设为河流的，VCONFIG $81（16 色），GXOFFS 0；`snd_out`（AY 的寄存器或卡的帧数据）；`panel_frame`（滚动字幕的 X 写入 `ev_panel`）；炮弹和飞机的颜色写入 CRAM；`sfile_put`；PALSEL 0（河流的调色板），其第 2、3 项为本帧的边缘和水的颜色，或者在重置后清除画面期间（从其第二帧起）或颜色关闭时（`show_bank` 为 0）用 PALSEL 1（除面板颜色外全黑）；把中断设在 `ev_panel` 的第一个事件（前后 DI）。 | 800 / 800 |
-| `sfile_put` | `apply` | SFILE 在 `spr_list` 中拼好：河流的精灵（S0），其后复制 `sf_tail`（带 LEAP 的结束项、面板的 3 个：指针和标志，S1、结尾）；其后直到上一帧末尾（`sf_end`）的项也在那里清零；然后由 DMA 复制到 SFILE（DMACTRL $85，RAM 到 SFILE，一次突发；CPU 只负责设置）。DMA 忙时（复位时的清除）由 CPU 经 $E200 的 FM 窗口复制。 | 1 200 / 1 300 |
+| `irq` | 中断 | `ev_ptr` 处的事件：EV_T1X 设 T1XOFFS（滚动字幕的 X）；帧的事件（EV_END）设 `frame_flag`。在帧的事件中它还把 apply 的寄存器和事件放回去（`river_regs`、`ap_pal`、从 `ap_list` 的 `ev_go`）：迟到的帧再显示一次上一帧。每条事件记录里有下一个事件的 VSINT 行。EV_T1X 先写它的端口（锁存到下下行：在 3.5 MHz 下刚好来得及），然后 VSINT，在 pop 之前 EI。在 3.5 MHz（一行 224 节拍）下没有丢失或迟到。每帧两次。 | 800 / 800 |
+| `vsint_set` | `irq`、`apply`、`restart` | VSINT = HL（9 位）。 | 140 / 140 |
+| `apply` | `wait_frame` 之后 | GYOFFS = `show_scroll`，图块层 1 的 X 为面板的（`river_regs`）；`snd_out`（AY 的寄存器或卡的帧数据）；`panel_frame`（滚动字幕的 X 写入 `ev_panel`）；炮弹和飞机的颜色写入 CRAM；`sfile_put`；PALSEL `PAL_RIVER`，其第 2、3 项为本帧的边缘和水的颜色（还有装饰的，`DECO_PAL`），或者在重置后清除画面期间（从其第二帧起）或颜色关闭时（`show_bank` 为 0）用 `PAL_BLACK`；把中断设在 `ev_panel` 的第一个事件（前后 DI）。 | 1 000 / 1 000 |
+| `sfile_put` | `apply` | SFILE 的各项总是相同的（`spr_list`，见 *sprites.asm*）；DMA 把它们全部复制过去（DMACTRL $85，RAM 到 SFILE，一次突发；CPU 只是设置它）。DMA 忙时（重置时的清除），由 CPU 通过 $E200 的 FM 窗口复制。 | 300 / 300 |
 | `clear_layer2_page` | `busy` 期间的 `main_frame`、`restart` | 每帧用 DMA 填充清半幅河流图像（256 行 × 160 字节，4 页）（DMACTRL $14，从 `dma_zero` 起 80 字 × 256 行）；重置第一帧不做（`l2_wait`）；DMA 忙时不做。处理器只负责编程（约 150 周期）。 | |
 | `dma_wait` | `restart`、`init_video` | 等 DMA 空闲（DMACTRL 第 7 位）。 | |
-| `init_tables` | `start` | 与 Next 的相同（`ov_exp2/4`、`ring_*`、`edge_lo/hi`）；点的表由 `bank_init` 生成（`pix_sets`）。 | 一次 |
-| `init_video` | `start` | 河流模式（VPAGE 32，VCONFIG $81，PALSEL 0）；tile 映射（第 7 页：第 0–23 行 tile 1 黑色，184 行 tile 3 灰色上方的一条黑线，185–223 行 tile 2 灰色，224–239 行黑色；河流的行没有 tile）和 tile 的点（第 8 页）；精灵的 128K 用 DMA 清零；TSCONFIG $A0（打开 tile 层 0 和精灵）；FM 窗口永久打开，CRAM 和 SFILE 清零；坦克的颜色；HSINT，只开帧中断（INTMASK 1）。 | 一次 |
+| `init_tables` | `start` | 与 Next 的相同（`ov_exp2/4`、`edge_lo/hi`、`dh_init`）。 | 一次 |
+| `init_video` | `start` | 河流的模式（VPAGE 32，VCONFIG $81，PALSEL 0）；图块地图（第 7 页：第 0 层的第 0–23 行为图块 1 黑色，184 行为图块 3（灰色上的一条黑线），185–223 行为图块 2 灰色，224–239 行黑色，河流的行无图块）及其图块的点（第 8 页）；T1YOFFS 6，T1XOFFS 为面板的；用 DMA 清除精灵的 128K；TSCONFIG $E0（打开图块层 0 和 1 以及精灵）；永久打开 FM 窗口，CRAM 和 SFILE 清零；`bank_init`；坦克的颜色；HSINT，只开帧中断（INTMASK 1）。 | 一次 |
 | `screen_black` | `start` 的第一步 | TSCONFIG 0，BORDER 0，经 FM 窗口把 CRAM 和 SFILE 的全部 1K 清零：无论 Wild Commander 留下什么模式都变黑（它在第 5 页的 ZX 屏幕正是启动缓冲区所在之处）。 | 一次 |
 | `tv_setup` | `restart` | 只有 PAL：`init_line_tables`，RANDOM 的 PAL 列，`rnd_tables`。 | |
 | `test_ghost` | 测试构建 | tscheck 的 TSGHOST，与 Next 上一样。 | |
@@ -151,27 +147,22 @@ $E400–$E4FF 是它的寄存器（`palette_lo` 在那里，只读）。
 
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
-| `render_line` | `line_done` | 先调 `line_bank`。把该行的颜色时钟 20–179 写进画面行 HL（0–511）：第 `VID_PAGE` + 行 / 64 页映射到窗口 1，行在 $4000 + (行 & 63) × 256；与 Next 一样按 `dl_seg` 的片段：单值片段是从 `rl_k1` 取的颜色，每字节写 4 次（`.fill`：`ld (hl),a / inc l`），边缘的字节（ROM 的表）和装饰的一行经该行的那组点表（`rl_set`：某种绿色的），各出 4 个字节；道路行（`.table_k`）经第一种绿色的表，其河岸点换成道路的项（`rl_sub`）。每行沿行写 160 次（Next 沿列向下写 320 次，跨 10 页）。结束时恢复 WORK_PAGE。5 字节或更长的单值片段（`RL_DMA_MIN`）在 DMA 空闲时改交给 DMA：从 `rl_word`（该值两次）填充（DMACTRL $04）到 `rl_page` 页。位于 $C000 页（为腾空间从 $8000 移来）。 | 3 700 / 8 700 |
-| `line_bank` | `render_line` | C++ 移植的 `lineBankColour`，只在可能改变时才计算：过了桥的道路（`road_row` $7F）什么都不做；过道路后的第一行（`road_row` $7E）取一次新的绿色（`bank_colour`）；道路行取 $B4E5 处表中的颜色；道路之前（`road_row` 为负）调 `bank_colour`。颜色与上一行不同时：把其项写入 `rl_k1` + $55 和 `rl_sub`，设 `rl_set`（`pix_set0` 或 `pix_set1`），以及第 0/2 类片段的跳转（`render_line.kind`：`.table`，道路颜色时为 `.table_k`）。放桥（`place_object`）或恢复桥（`restore_checkpoint`：$4A + 高度 − $5E）时 `road_row` 设为 $FF，在 `scroll_objects` 中每行加一，直到桥的高度。 | 50 / 100 |
-| `bank_init` | `init_video` | 河岸的颜色，每种一次：$D2、$D6，然后是 20 行道路的颜色（`bank_cols`、`bank_n`，最多 8 种）；它们在第 0 组的 CRAM 项：1，然后 9–15（`cram_set`）；再调 `pix_sets`。 | 一次 |
-| `pix_sets` | `bank_init` | 两种绿色的点表，各 4 页（`pix_set0` 在 $E700，`pix_set1` 在 $DC00）：第 k 页的字节 b 是 b 的第 k 个点，两个半字节都是它的项（0、2、3 不变，1 为该绿色的：1、9）；`rl_k1`（在 $DB00）：片段的值 0、$AA、$FF 对应的颜色（$55 由 `line_bank` 设置）。 | 一次 |
+| `render_line` | `line_done` | 先 `line_bank`。把该行的色钟 20–179 写进图像的第 HL 行（0–511）：第 `VID_PAGE` + 行 / 64 页换入窗口 1，该行在 $4000 + (行 & 63) × 256。按该行的数字（`span_top` 处的 `eg_*`、`bg_*`，即 `draw_line` 写下的，复制到 `rl_n`）：整行先填河岸的值（其颜色的那一项；闪烁的行填边缘的），然后在上面填水的间隙，两者都用 DMA 的填充（DMACTRL $04，源为 `rl_word`，按字：每边多出的一个字节会被边缘盖住）；然后由 CPU 画边缘（每个水间隙两侧各 4 点）以及小岛的内部。装饰是精灵。如果 DMA 忙（重置时的清除、SFILE），先等待。最后换回 WORK_PAGE。 | 1 600 / 3 800 |
+| `line_bank` | `render_line` | C++ 移植的 `lineBankColour`，只在可能改变时才计算：过了桥的路（`road_row` $7F）什么都不做；过路后的第一行（`road_row` $7E）取一次新的绿色（`bank_colour`）；在路的行上取 $B4E5 处表中的颜色；路之前（`road_row` 为负）取 `bank_colour`。颜色与上一行（`rl_colour`）不同时：它的项（1 或 9–15，按它在 `bank_cols` 中的位置）放进两个半字节写入 `rl_sub`。放置桥时（`place_object`）或恢复桥时（`restore_checkpoint`：$4A + 高度 − $5E）`road_row` 设为 $FF，并在 `scroll_objects` 中每行前进一行，直到桥的高度。 | 50 / 90 |
+| `bank_init` | `init_video` | 河岸的颜色，每种一次：$D2、$D6，然后 20 行路的颜色（`bank_cols`、`bank_n`，最多 8 种）；它们在第 0 组中的 CRAM 项：1，然后 9–15（`cram_set`）。 | 一次 |
 
 ## sprites.asm：河流的精灵
 
-TS-Conf 的精灵不能缩放，所以每个图像都保存 16、32 和 64 点宽三种（一个 Atari 像素是 2 点；一个 player
-在尺寸 ×1、×2、×4 时为 8 像素）。一个物体是一个最多 24 行的精灵（Next 每 16 行一个）。调色板：物体
-14 和 15（`OBJ_PAL_A`、`OBJ_PAL_B`，各行颜色放在位置 1–15），炮弹和导弹 8，坦克 9，飞机和子弹 10。
-各项（每项 6 字节，SFILE 格式：Y 带 YS 和 ACT，X 带 XS 和镜像位，tile 和调色板）写入 `spr_list`；由
-`apply` 复制。
+TS-Conf 的精灵不能缩放，所以每个图像都保存 16、32 和 64 点宽三种（一个 Atari 像素是 2 点；player 在 ×1、×2、×4 尺寸下是 8 个像素）。一个物体是一个最多 24 行的精灵（Next 每个槽位两个）。调色板：物体 14 和 15（`OBJ_PAL_A`、`OBJ_PAL_B`，各行颜色在位置 1–15），炮弹和导弹 8，坦克 9，飞机和子弹 10，装饰 13（`DECO_PAL`：1 黑色，2 边缘，3 水）。SFILE 的各项（每项 6 字节：Y 及 YS 和 ACT，X 及 XS 和翻转位，图块和调色板）总是相同的，在 `spr_list` 中：装饰（`spr_deco`，每个两项，`DECO_MAX` 6），按槽位的物体（`spr_obj`，由 `ds_obj` 写），飞机、它的子弹、坦克、直升机的导弹和炮弹（`spr_pl`），一个结束项，然后是面板的指针和标志（`spr_s1`）；隐藏的项 ACT 关闭。`apply` 把它们全部复制过去。
 
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
-| `build_sprites` | `main_frame` | `ob_list`；然后飞机、它的子弹、坦克、直升机的导弹、炮弹（`drawRiver` 绘制它们的顺序），经 `pl_pattern` + `pl_sprite`；`pl_keep`。重置期间 `pl_again`。 | 800 / 800 |
-| `ob_list` | `build_sprites` | `ds_objs` 的每一项：用顶行的形状和颜色地址做 `obj_lookup`；找不到：没有精灵；第一行在河流下方：没有；否则 `ob_attr`。 | 2 400 / 3 100 |
-| `obj_lookup` | `ob_list` | 由 $B900 + E 处的形状字节和 $B700 + D 处的颜色字节找到图像：`obj_head`（按形状字节），再沿 `obj_e` 中的链查找；A = 图像 + 第 7 位表示 `OBJ_PAL_B`。 | 1 000 / 1 300 |
-| `ob_attr` | `ob_list` | SFILE 项：Y = `RIVER_TOP` + 其行在河流中的位置（9 位），带来自 `pic_h` 的 YS 和 ACT；X = 2 × (位置 − 52)（9 位），按尺寸带 XS 1、3 或 7；合适宽度的 tile（`pic_tn16/32/64_lo/hi`），调色板。 | 2 500 / 5 200 |
+| `build_sprites` | `main_frame` | `deco_frame`；关掉 player 的各项，然后飞机、它的子弹、坦克、直升机的导弹、炮弹（`drawRiver` 绘制它们的顺序），经 `pl_pattern` + `pl_sprite`。重置期间什么都不做：各项保持原样。 | 900 / 1 000 |
+| `obj_off` | `display`（在其开头） | 关掉物体各项的 ACT（`ds_obj` 打开画出的那些）。 | 400 / 400 |
+| `deco_add` | `dl_deco`（装饰的第一行） | 接下来的两项（6 个都占满时是最旧的那个的）成为新装饰的：它的图像按宽度取自 `deco_pic`（64 点，然后是剩下的；没有第二部分时第二项关闭），X 来自它的字节，Y 是它最上一行在该行之上的位置，减去上一帧显示的滚动。 | ~20 |
+| `deco_frame` | `build_sprites` | 每个装饰的 Y 按河流自上一帧以来移动的行数前移（`deco_scroll`，9 位：在河流上方时它们在图块层 0 之下），两项都改；最旧的一个完全到河流下方时（Y 从 184 起）去掉。 | 600 / 800 |
+| `deco_clear` | `restart`、重置结束时 | 没有装饰（随图像一起消失）。 | |
 | `pl_pattern`、`pl_sprite` | `build_sprites` | 从表中取本帧图像（$FF：没有）；一个 16 点宽的精灵，在第 D 行（在河流下方则没有），位置 E，调色板 C。 | 每个精灵约 100 |
-| `pl_keep`、`pl_again` | `build_sprites` | 给 player 的各项计数（它们留在 `spr_list` 里直到下一帧的覆盖）；重置的帧先复制它们（`pl_save`）再显示。 | ~100 |
 | `cram_set` | 启动、`init_video` | CRAM 项 A × 16 + B = Atari 颜色 E（`palette_lo`）。 | |
 
 ## sprite_pics.asm（INIT_PAGE，启动时）：精灵图像
@@ -181,29 +172,26 @@ TS-Conf 的精灵不能缩放，所以每个图像都保存 16、32 和 64 点�
 
 | 例程 | 调用 | 做什么、怎么做 |
 |---|---|---|
-| `gfx_alloc` | `pic_set`、`pl_pics`、`panel_pics` | 为 BC 点宽、A 行高（8 的倍数）的图像找位置：在当前行带上横向放置，放不下时换到下面的行（`gfx_cx`、`gfx_cy`、`gfx_rh`）。 |
+| `gfx_alloc` | `pic_set`、`pl_pics`、`panel_pics`、`deco_pics` | 为一个 BC 点宽、A 行（8 的倍数）的图像找位置：沿着各行，放得下就放，然后是下面的行（`gfx_cx`、`gfx_cy`、`gfx_rh`）。 |
 | `gfx_tile` | | 一个点所在的 tile 号。 |
 | `gfx_row` | | 图像的第 C 行：字节 D 的各点（第 7 位在前）以颜色 E 写成三种宽度（每位 2、4、8 点），或只写第一种（B 1）。 |
-| `obj_pics` | `start` | 与 Next 的 `obj_pics` 一样：对类型 7–15，它们可能具有的外观类型（自身的，`ROM_NEXT_KIND` 中低于 $0C 的，爆炸的），每种还有镜像，height + 1 行，与 DLI 绘制的一样；每个图像（按其地址）只画一次，三种宽度；点的值为其行颜色在调色板 14 或 15 中的位置（新出现时设置：`cram_set`）；`obj_head`/`obj_e` 供 `obj_lookup` 使用。 |
+| `obj_pics` | `start` | 与 Next 的 `obj_pics` 相同：类型 7–15 可能有的种类（自身的、`ROM_NEXT_KIND` 中低于 $0C 的、爆炸的），每种也有镜像，高度 + 1 行，与 DLI 绘制它们的方式一致；每个图像以三种宽度各做一次；一个点的值是其行颜色在调色板 14 或 15 中的位置（新颜色时建立：`cram_set`）；为 `ds_obj` 准备 `obj_pic`（按种类 + 16 镜像和类型：图像，第 7 位为调色板）。 |
+| `obj_lookup` | `obj_pics` | 按最上一行的形状字节（$B900 + E）和颜色字节（$B700 + D）找已经做好的图像：先 `obj_head`（按形状字节），然后在 `obj_e` 中沿它的链。 |
 | `pic_set` | `obj_pics` | 图像 `op_p` 的三个 tile（在 gfx_x、+ 16、+ 48）及其 YS。 |
 | `pl_pics` | `start` | 飞机的 10 帧、坦克的 8 帧、炮弹的 7 帧（来自 ROM 中它们的指针表，与 `prepare` 复制的一样）、子弹和直升机的导弹：16 点宽，颜色 1；每个地址一个图像，空帧为 $FF。 |
 | `panel_pics` | `start` | 指针（导弹 1：2 个色钟，10 行）和标志：player 3 在 64 点处（数据 $FC），player 2（数据 $FF）每行向左偏一个色钟（7 行，占 32 点）。 |
+| `deco_pics` | `start` | 装饰的图像，每种绘制的宽度（3、4、5、6、8、10 字节）各做一次：它们的行来自 ROM 的位图，每个图像最多 64 点（10 字节：64 + 16）；河岸的点为空（下面是河岸的颜色），背景的为 1（黑色），边缘的为 2，水的为 3（`DECO_PAL`）；`deco_pic` 按宽度。 |
 
 ## panel_ts.asm：面板和滚动字幕
 
-面板是一幅独立的图像（第 64–79 页，256 色，每行 512 字节），从屏幕第 184 行起显示（帧中断的
-EV_PANEL），位图在 tile 和精灵之上（GFXOVR）：值为 0 的点是透明孔，透出 tile 层 0（灰色、黑色）和面板
-的精灵。颜色 4–7 为面板的 PF0–PF3，8 为滚动字幕的颜色。滚动字幕是图像 512 点上 32 个字符的环，通过
-GXOFFS 显示（在其第一行的 EV_GX）。
+字符是图块层 1：每个 8×8 字符是两个图块（一个 Atari 像素是 2 点），启动时画一次；游戏只写地图，就像 Atari 的字符模式：字符的代码，其颜色位（7–6）是图块的调色板（CRAM 第 4–7 组：面板的 PF0–PF3，滚动字幕在第 4 组）。它的 Y 从不改变（T1YOFFS 6）：面板的第二、三行在图块的网格上，第一行（在其图块中低 4 点）和滚动字幕（低 1 点）的图块画得同样低，各占地图两行。它的 X 从帧顶起是面板的（8），从滚动字幕那一行起是字幕的（EV_T1X）。下面是图块层 0：第 185–223 行是灰色，其他行是黑色，它也在那里遮住河流的精灵（S0）；指针和标志是在它上面的精灵（S1）。滚动字幕是地图 512 点上 32 个字符的环。
 
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
-| `panel_init` | `start` | 在游戏构建 Atari 两套字符集的位置（A0FB–A143：滚动字幕的在 $0600，面板的在 $0800）构建它们；颜色（CRAM：字符颜色为调色板 0 的第 4–8 项，指针的颜色，来自 $B48D 的标志各行，tile 的黑和灰作为调色板 3 的第 14 和 15 项：河流调色板只用 0–3 项）；字符先画一次（`GLYPHS`：滚动字幕的，以及面板的 4 种颜色）供 `pc_put` 复制；清空面板图像；全部标记为在第一帧写入。 | 一次 |
-| `panel_frame` | `apply` | 滚动字幕的 X（`pf_gx` = 16 TEXT_LO + 38 − 2 FINE_SCROLL，9 位），供中断的 EV_GX 使用；指针（导弹 1 在 fuel / 8 + $5C）和标志的两个精灵写入 `spr_s1`（`.spr`）。 | 1 600 / 1 600 |
-| `panel_draw` | `apply` 之后 | `panel_put` 列出的字符（`pf_dirty`，复制之后为全部 60 个），经 `panel_frame.char`；滚动字幕：TEXT_LO 前进一格时，写其后第 24 个字符；跳变时写全部 25 个（`panel_frame.text`：字符 t 在环的第 16 t mod 512 点）。 | 160 / 160（+ `pc_*`） |
-| `pc_put` | `.char`、`.text` | 用 DMA 把一个字符从其预先画好的位置（`pc_bank`）复制到面板图像的第 E 行、第 HL 点；DMA 忙时（重置时的清屏）改由 `pc_draw` 绘制。 | |
-| `pc_draw` | `pc_put`、`panel_init` | 绘制一个字符的 8 行：亮点用颜色 B，其余为 0（透明孔）；0 点左边的点不画。 | A 中 700 |
-| `pc_bank`、`pc_adr`、`pc_reg` | | 字形画在哪里；某一行的页和地址；把一个地址写入 DMA 寄存器。 | |
+| `panel_init` | `start` | Atari 的两套字符放进它的 RAM 中游戏构建它们的位置（A0FB–A143：滚动字幕的在 $0600，面板的在 $0800）；颜色（CRAM：字符的第 4–7 组、指针的、来自 $B48D 的标志各行、图块的黑和灰）；字符的图块（`pt_set`：面板的在网格上和低 4 点的，滚动字幕的低 1 点）；全部标记为在第一帧写入。 | 一次 |
+| `panel_frame` | `apply` | 滚动字幕的 X（`pf_gx` = 16 TEXT_LO + 38 − 2 FINE_SCROLL，9 位），供中断的 EV_T1X 使用；指针（missile 1，在 燃料 / 8 + $5C）和标志的两个精灵写入 `spr_s1`（`.spr`）。 | 1 600 / 1 600 |
+| `panel_draw` | `apply` 之后 | 写进地图（第 7 页在窗口 1）：`panel_put` 列出的字符（`pf_dirty`，复制后全部 60 个），经 `panel_frame.char`（每个字符两项，第一行是两行项）；滚动字幕：TEXT_LO 前进一格时，写它往后第 24 个字符；跳变时写全部 25 个（`panel_frame.text`：字符 t 在环的第 t mod 32 列）。 | 200 / 200 |
+| `pt_set` | `panel_init` | 128 个图块（一套的 64 个字符，每个分左右两半）从某个图块行起写进图块页，字形的行移动 C（0–7 之外为空），置位的点为颜色 B。 | 一次 |
 
 ## sound.asm、sound_gs.asm、gs_load.asm 和 gs/：General Sound 上的声音
 
@@ -270,7 +258,7 @@ Wild Commander 启动 .spg 时既不提供目录也不提供 DOS，所以程序�
 - **窗口 1** 平时是 WORK_PAGE，只有 `render_line`、`panel_draw` 或启动代码会在其中映射别的页；它们都会换回 WORK_PAGE（缓冲区在那里）。
 - **$E000 处的 FM 窗口**一直打开：写 $E000–$E3FF 会写到 CRAM 和 SFILE（同时也写到下面的 RAM，`apply` 就是这样读回它们的）；绝不要在那里放别的东西。
 - **中断的列表**只有一个（`ev_panel`）：`apply` 把滚动字幕的 X 写进去，并在 DI 下设置它；其中断随后在显示的帧中到来。
-- **在行末采样的寄存器**（VPAGE、GYOFFS、GXOFFS）：在前一行的中断里设置；中断在 HSINT 208（右边缘）到来，所以在 3.5–14 MHz 下都来得及。
-- **DMA** 由清画面（`clear_layer2_page`）和面板字符（`pc_put`）共用：DMA 忙时 `pc_put` 用处理器绘制；SFILE 的复制（`sfile_put`）和新行的长段（`render_line`）也用它，DMA 忙时各自改用处理器。
+- **在行尾才生效的寄存器**（GYOFFS、T1XOFFS）：在前一行的中断里设置；中断在 HSINT 208（右边框）到来，所以在 3.5–14 MHz 下都有时间。
+- **DMA** 由画面的清除（`clear_layer2_page`）、SFILE 的复制（`sfile_put`，DMA 忙时由 CPU 做）和新行的填充（`render_line`，会等待它）共用。
 - **校验**：`make check`（3 000 帧；`FRAMES=`），以及带 bot、`-stress`、TSBRIDGE、TSSPEED=1（7 MHz）、TSGS=neo 或 0 的运行，见 [README.zh.md](README.zh.md)。每次修改后都逐帧比较：状态、逐行河岸颜色、General Sound 的寄存器以及机器每帧的图像（逐像素）。
-- **测量**：`TSHISTALL=文件`（整个运行中每条指令的时间，包括启动、中断和等待），然后 `python3 ../tools/prof.py build/test.sym 文件 60`；工作量的平均和最大值在 tscheck 输出的最后几行。`TSMSHOT=k` 写出从第 k 帧起机器的每一帧（32 帧，包括迟到帧的第二帧）；`TSBORDER=1` 打开 T；`TSSHOT=k` 加 `TSFULL=1` 写出从 k 起带边框的帧（一次运行的最后一张图边框只有一种颜色：运行停在 `apply_done`）。`TSTIME=N` 打印第 N−2..N+2 帧的工作量。`TSVOL=1`：各帧 POKEY 音量之和以及卡的最高电平（必须保持在 255 以内）。`TSHISTMIN=n` 与 `TSHISTALL` 一起用：只统计工作量不少于 n 个时钟周期的帧（重帧；会打印其数量）。 `TSHISTN=文件`（与 `TSHISTALL` 一起）：每条指令执行了多少次。`TSPAGES=1`：每帧写 PAGE0–3 的次数及来源。`TSNOSCREEN=1`：`-DNOSCREEN` 构建（没有屏幕内存，与游戏一样；仅用于测量，不比较屏幕内存）。
+- **测量**：`TSHISTALL=文件`（整次运行中每条指令的时间，包括启动、中断和等待），然后 `python3 ../tools/prof.py build/test.sym 文件 60`；工作的平均值和最大值在 tscheck 的最后几行。`TSMSHOT=k` 从第 k 帧起写出机器的每一帧（32 帧：迟到帧的第二帧也写）；`TSBORDER=1` 打开 T；`TSSHOT=k` 加 `TSFULL=1` 写出第 k.. 帧并带边框（运行的最后一幅图边框上只有一种颜色：它停在 `apply_done`）。`TSTIME=N` 打印第 N−2..N+2 帧的工作。`TSVOL=1`：每帧 POKEY 音量之和以及卡的最高电平（必须保持在 255 以内）。`TSHISTMIN=n` 配合 `TSHISTALL`：只算工作达到 n 节拍或更多的帧（重的帧；打印其数量）。`TSHISTN=文件`（配合 `TSHISTALL`）：每条指令执行了多少次。`TSPAGES=1`：每帧对 PAGE0–3 的写入及其来源。

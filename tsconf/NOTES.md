@@ -40,8 +40,8 @@ Ticks at 14 MHz, ~286 800 a frame. tscheck: the work from `apply_done` to `frame
 
 | run | average | heaviest | late |
 |---|---|---|---|
-| bot 1, 3 000 frames from the start | ~42 000 | ~60 000 | 0 |
-| `-stress` from bridge 80 (all slots taken, full speed, always firing), 6 000 | ~64 000 | ~93 000 | 0 |
+| bot 1, 3 000 frames from the start | ~40 000 | ~58 000 | 0 |
+| `-stress` from bridge 80 (all slots taken, full speed, always firing), 6 000 | ~62 000 | ~91 000 | 0 |
 | the same at 7 MHz (~143 400 a frame) | ~54 000 | ~79 000 | 0 |
 | 3.5 MHz, bot 1, 3 000 (~71 700 a frame) | ~35 000 | ~50 000 | 0 |
 | 3.5 MHz, `-stress` from the start, 3 000 | ~34 000 | ~49 000 | 0 |
@@ -55,7 +55,7 @@ The numbers are from the check's build (`-DTEST`), which is the game's code: the
 Xpeccy+'s TSConf core (and its General Sound) as a library, no window, beside the C++ port. The check's build: the program's pages put into RAM, the cartridge at $A000, started at $8000; the same POKEY counter and controls (nxcheck's bot) for both. After every frame: the game's state, the bank colour by line (each river line's bank dots' entry against the C++ port's `lineBank`), the General Sound's registers, and the machine's picture of the frame, pixel for pixel (the panel too). `make check` 3 000 frames; also `-bot N`, `-stress`, `TSBRIDGE`, `TSGHOST`, `NXGAME`, `TSSPEED=1`, `TSGS=neo|0`. `-spg file frames out.ppm -sd folder` runs the .spg itself with a host folder as the SD card (`-img` a card's image), `-sna` a snapshot.
 
 ## Things learned the hard way
-- The first way to change the bank colour by line wrote the colour into CRAM in the INT: at 7 MHz the INT came late and a line showed the wrong colour. A palette per colour and PALSEL (latched at the line's end) is exact at any speed (the user's idea: fill the palettes once). Then the per-line palettes went too: the colour goes with the line, in its dots (the user's idea: one palette with the two greens and the road's colours, each line drawn in its own), and the INT comes three times a frame.
+- The first way to change the bank colour by line wrote the colour into CRAM in the INT: at 7 MHz the INT came late and a line showed the wrong colour. A palette per colour and PALSEL (latched at the line's end) is exact at any speed (the user's idea: fill the palettes once). Then the per-line palettes went too: the colour goes with the line, in its dots (the user's idea: one palette with the two greens and the road's colours, each line drawn in its own), and the INT comes twice a frame.
 - In the emulator a CRAM byte written directly does not change the colours shown until its palette is worked out again: a test that fills CRAM needs `tslUpdatePal`.
 - The GS firmware's own reset ($F4) takes seconds; ask its state ($F0) instead.
 - A level sum past 255 wraps silently: the samples look normal, only the ear finds it. Sum the volumes (`TSVOL`) rather than look at samples.

@@ -49,7 +49,7 @@ The source routine by routine, what changed in the Next's shared code, and a tab
   (and TurboSound NedoPC for the AYs).
 
 At 14 MHz a frame's work takes ~41 000 ticks on average in the attract mode (~60 000 at most),
-~64 000 at full speed always firing from bridge 80 (-stress), ~93 000 at most, of ~287 000; at
+~62 000 at full speed always firing from bridge 80 (-stress), ~91 000 at most, of ~287 000; at
 7 MHz -stress from bridge 80 ~54 000 / ~79 000 of ~143 400 (no frame late); at 3.5 MHz (CAPS +
 3) no frame comes late in ordinary play nor at full speed from the start (bot 1, -stress:
 ~50 000 at most, of ~71 700); only at full speed from bridge 80, all slots taken, about one

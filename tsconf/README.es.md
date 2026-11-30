@@ -53,8 +53,8 @@ El código fuente rutina a rutina, qué cambió en el código compartido con el 
   NedoPC para los AY).
 
 A 14 MHz el trabajo de un fotograma lleva de media ~41 000 ticks en el modo de demostración
-(~60 000 como máximo), ~64 000 a toda velocidad disparando siempre desde el puente 80
-(-stress), ~93 000 como máximo, de ~287 000; a 7 MHz -stress desde el puente 80 ~54 000 /
+(~60 000 como máximo), ~62 000 a toda velocidad disparando siempre desde el puente 80
+(-stress), ~91 000 como máximo, de ~287 000; a 7 MHz -stress desde el puente 80 ~54 000 /
 ~79 000 de ~143 400 (ningún fotograma tarde); a 3,5 MHz (CAPS + 3) ningún fotograma llega tarde
 ni en el juego normal ni a toda velocidad desde el principio (bot 1, -stress: ~50 000 como
 máximo, de ~71 700); solo a toda velocidad desde el puente 80, con todos los slots ocupados,

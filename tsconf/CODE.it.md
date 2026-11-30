@@ -19,12 +19,12 @@ Lo stesso gioco, due modi di mostrarlo. Cosa differisce, e dove si vede nel codi
 | Processore | Z80N a 28 MHz (3,5 / 7 / 14 / 28), interrupt spenti: il fotogramma interrogando la riga raster | Z80 a 14 MHz (3,5 / 7 / 14), cache accesa; l'interrupt del fotogramma, IM 2, spostato giù per il fotogramma da un evento all'altro |
 | Istruzioni Z80N | `nextreg`, `mul`, `outinb`… | nessuna: un registro è `ld bc,porta / out (c),a`; `mul` non serve (il periodo dell'AY con addizioni) |
 | Memoria | slot da 8K (MMU, NR $50–$57) | finestre da 16K (PAGE0–PAGE3); la finestra 0 è RAM scrivibile (MEMCONFIG), quindi la RAM dell'Atari sta a $0000 |
-| Il fiume | Layer 2, 320×256, 8 bit, per colonne: una riga sono 320 scritture giù per le colonne, 10 pagine a turno | 16 colori, 320×240, una riga dell'immagine di 256 byte (2 punti per byte): una riga sono 160 byte lungo la riga, una pagina |
+| Il fiume | Layer 2, 320×256, 8 bit, per colonne: una riga sono 320 scritture giù per le colonne, 10 pagine a turno | 16 colori, 320×240, una riga dell'immagine di 256 byte (2 punti per byte): una riga sono 160 byte lungo la riga, una pagina, riempiti per lo più dal DMA |
 | Scorrimento | NR $17, un anello di 256 righe | GYOFFS, un anello di 512 righe (`scroll` 9 bit) |
 | Il colore della riva per riga | le voci 1 e 4–10 del Layer 2, impostate una volta; i punti della riva di una riga con la voce del suo colore (`line_bank`) | le voci 1 e 9–15 di una palette (PALSEL 0, CRAM), impostate una volta; i punti della riva di una riga con la voce del suo colore (`line_bank`) |
-| Sprite | 128 pattern di 16×16, 4 o 8 bit, scala ×2 ×4; un oggetto è uno sprite ogni 16 righe | una sola memoria di immagini 512×512 a 4 bit (SGPAGE), qualsiasi dimensione fino a 64×64, niente scala: ogni immagine tenuta larga 16, 32 e 64 punti; un oggetto è uno sprite |
+| Sprite | 128 pattern di 16×16, 4 o 8 bit, scala ×2 ×4; un oggetto è uno sprite ogni 16 righe, una decorazione 6 sprite; i posti della lista fissi | una sola memoria di immagini 512×512 a 4 bit (SGPAGE), qualsiasi dimensione fino a 64×64, niente scala: ogni immagine tenuta larga 16, 32 e 64 punti; un oggetto è uno sprite, una decorazione due; le voci dello SFILE fisse |
 | Colori | NR $41 ecc., 9 bit | la CRAM attraverso la finestra FM a $E000 (`CRAM_SHADOW`): i colori e la lista degli sprite (SFILE) a $E200 sono semplici scritture in memoria |
-| Il pannello e la scritta scorrevole | la tilemap sopra tutto, il suo scorrimento Y e X dal Copper; la scritta scorrevole un anello di tile + uno sprite alla giuntura | un'immagine propria (256 colori, pagine 64–79) accesa dalla riga 184 dall'interrupt del fotogramma (VPAGE, GYOFFS, VCONFIG con GFXOVR), i suoi caratteri disegnati una volta e copiati dal DMA; la scritta scorrevole un anello di 32 caratteri su 512 punti, GXOFFS impostato dall'interrupt; lo strato di tile 0 il grigio sotto i caratteri e il nero sopra e sotto il fiume |
+| Il pannello e la scritta scorrevole | la tilemap sopra tutto, il suo scorrimento Y e X dal Copper; la scritta scorrevole un anello di tile + uno sprite alla giuntura | il livello di tile 1: i caratteri come tile disegnati una volta (un carattere due tile), il gioco scrive solo la mappa; la sua Y non cambia mai (T1YOFFS 6), la sua X quella del pannello, dalla riga della scritta quella della scritta (T1XOFFS dall'interrupt del fotogramma); la scritta un anello di 32 caratteri sui 512 punti della mappa; il livello di tile 0 il grigio sotto i caratteri e il nero sopra e sotto il fiume |
 | Suono | i rumori che fa POKEY in un anello, lo zxnDMA al DAC (`pokey_frame` sul processore principale, ~26 000–39 000 dei suoi cicli a 28 MHz a fotogramma); toni puri su 3 AY | lo Z80 proprio di una General Sound suona tutto POKEY (`gs/`); il processore principale invia 8 byte a fotogramma (~3 400 con il driver). Senza scheda: i toni puri sui 2 AY del TurboSound |
 | La cartuccia | esxDOS: River_Raid.rom dalla cartella del programma | codice proprio per SD e FAT16/FAT32: la scheda viene perlustrata (Wild Commander non dà una cartella) |
 | TV | 50 o 60 Hz (CAPS + 1) | solo 50 Hz: il fotogramma della scheda |
@@ -33,57 +33,64 @@ Lo stesso gioco, due modi di mostrarlo. Cosa differisce, e dove si vede nel codi
 
 ## I numeri
 
-I tempi sono cicli del core TSConf a 14 MHz (il clock del processore), un fotogramma ne ha
-~286 800. Dall'istogramma di tscheck (`TSHISTALL=file`, poi `python3 ../tools/prof.py
-build/test.sym file 60`, diviso per i fotogrammi), sulla build di verifica (`-DTEST`: con la
-memoria dello schermo dell'Atari, che il gioco non ha: `line_done` e `draw_line` sono ~1 000–2 000
-più pesanti che nel gioco). Con una General Sound, quindi i rumori non costano nulla al
-processore principale. Due esecuzioni:
+I tempi sono tick del core TSConf a 14 MHz (il clock della CPU), un fotogramma ne ha ~286 800.
+Dall'istogramma di tscheck (`TSHISTALL=file`, poi `python3 ../tools/prof.py build/test.sym file
+60`, diviso per i fotogrammi), sulla build della verifica (`-DTEST`: il codice del gioco; la
+memoria dello schermo non c'è in nessuna delle due). Con un General Sound, così i rumori non
+costano nulla alla CPU principale. Due esecuzioni:
 
-- **A**: bot 1, 3 000 fotogrammi dall'inizio: il lavoro ~53 000 a fotogramma in media, al massimo ~109 000;
-- **B**: `-stress` dal ponte 80, 6 000 fotogrammi (`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`: tutti gli slot occupati, tutta velocità, sempre sparando): ~89 000 in media, al massimo ~127 000.
+- **A**: bot 1, 3 000 fotogrammi dall'inizio: il lavoro ~40 000 a fotogramma in media, ~58 500
+  al massimo;
+- **B**: `-stress` dal ponte 80, 6 000 fotogrammi (`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1
+  -stress`: tutti gli slot occupati, piena velocità, fuoco continuo): ~62 000 in media, ~91 000
+  al massimo.
 
-Il lavoro va da `apply_done` a `frame_done` (l'attesa dell'interrupt del fotogramma non contata);
-le parti sotto contano anche `apply` e gli interrupt (~7 000).
+Il lavoro va da `apply_done` a `frame_done` (le attese dell'interrupt del fotogramma non
+contate); le parti sotto contano anche `apply` e gli interrupt (~6 000).
 
 Per parti (A / B):
 
 | parte | A | B |
 |---|---|---|
-| il display: posizionamento degli oggetti e collisioni (`display`, `ds_*`, `dh_*`, `sp_*`, `hit_*`) | 23 800 | 34 900 |
-| nuove righe del fiume (`river_gen`, `render_line`, `line_done`, `push_line`) | 12 800 | 29 800 |
-| sprite (`build_sprites`, `ob_*`, `pl_*`, `obj_lookup`, `sfile_put`) | 8 700 | 12 700 |
-| `apply`, il pannello e gli interrupt (`apply`, `panel_frame`, `panel_draw`, `pc_*`, `irq`, la stampa del pannello) | 5 700 | 5 500 |
-| suono (`sound_driver`, `snd_*`, `gs_*`; senza scheda `ay_*`: ~5 800 in A) | 3 200 | 3 300 |
-| la logica del gioco e il resto (`move_objects`, `main_loop`, `random_step`, `vbi`, …) | 8 900 | 11 800 |
+| il display: posizionamento degli oggetti e collisioni, gli sprite degli oggetti (`display`, `ds_*`, `dh_*`, `sp_*`, `hit_*`, `obj_off`) | 25 500 | 38 200 |
+| nuove righe del fiume (`river_gen`, `render_line`, `line_done`, `push_line`) | 4 300 | 10 000 |
+| gli altri sprite (`build_sprites`, `pl_*`, `deco_*`, `sfile_put`) | 2 600 | 3 400 |
+| `apply`, il pannello e gli interrupt (`apply`, `panel_frame`, `panel_draw`, `irq`, la stampa del pannello) | 5 100 | 5 200 |
+| suono (`sound_driver`, `snd_*`, `gs_*`; senza scheda `ay_*`: ~5 800 in A) | 3 100 | 3 300 |
+| la logica del gioco e il resto (`move_objects`, `main_loop`, `random_step`, `vbi`, …) | 6 200 | 8 400 |
 
 Le routine più costose (A / B):
 
 | routine | A | B | file |
 |---|---|---|---|
-| `display` (codice proprio) | 9 600 | 11 200 | display_simple |
-| `render_line` | 3 500 | 8 400 | render |
+| `display` (codice proprio) | 8 800 | 10 300 | display_simple |
 | `ds_edge_test` | 2 300 | 7 500 | display_simple |
-| `dh_pf` | 4 000 | 5 500 | display_hits |
-| `ob_attr` | 2 700 | 5 400 | sprites |
-| `move_objects` | 1 700 | 3 300 | game |
-| `dl_fill` | 1 500 | 3 300 | river_gen |
-| `ob_list` | 2 400 | 3 200 | sprites |
-| `ds_obj` | 2 400 | 2 900 | display_objs |
-| `line_done` (la copia nella memoria dello schermo, solo build di verifica) | 1 100 | 2 500 | game |
-| `gs_send` + `gs_wait_c` + `gs_wait_d` | 2 300 | 2 100 | sound_gs |
-| `dh_obj` | 1 200 | 1 600 | display_hits |
+| `ds_obj` | 4 400 | 6 300 | display_objs |
+| `dh_pf` | 4 000 | 5 500 | dh_pf |
+| `render_line` | 1 600 | 3 800 | render |
+| `move_objects` | 1 700 | 3 400 | game |
+| `gs_send` + `gs_wait_c` + `gs_wait_d` | 2 200 | 2 100 | sound_gs |
 | `panel_frame` | 1 600 | 1 600 | panel_ts |
-| `sfile_put` | 1 300 | 1 400 | river_raid |
-| `dh_lists` | 1 300 | 1 300 | display_hits |
-| `irq` | 1 200 | 1 200 | river_raid |
-| `apply` (codice proprio) | 800 | 800 | river_raid |
-| `hit_setup` | 500 | 700 | display_hits |
-| `pl_keep` | 100 | 100 | sprites |
+| `dh_obj` | 1 200 | 1 600 | display_hits |
+| `dh_lists` | 1 400 | 1 400 | display_hits |
+| `scroll_objects` | 600 | 1 400 | river_gen |
+| `draw_line` | 500 | 1 200 | river_gen |
+| `build_sprites` | 900 | 1 000 | sprites |
+| `apply` (codice proprio) | 1 000 | 1 000 | river_raid |
+| `pl_sprite` | 500 | 1 000 | sprites |
+| `dh_sprites` | 1 000 | 1 000 | display_hits |
+| `irq` | 800 | 800 | river_raid |
+| `deco_frame` | 600 | 800 | sprites |
+| `hit_setup` | 600 | 800 | display_hits |
+| `obj_off` | 400 | 400 | sprites |
+| `sfile_put` | 300 | 300 | river_raid |
+| `panel_draw` | 200 | 200 | panel_ts |
 
-A 7 MHz (`TSSPEED=1`, ~143 400 cicli a fotogramma) il lavoro sono le stesse istruzioni:
-`-stress` ~75 000 in media, al massimo ~102 000, ci sta appena; a 3,5 MHz (`TSSPEED=0`, ~71 700 a fotogramma), nella build come nel gioco (senza memoria video: `-DNOSCREEN`, in tscheck `TSNOSCREEN=1`), bot 1 ~39 800 in media, al massimo ~61 800, `-stress` dall'inizio ~40 500 / ~62 000, nessuno su 3 000 in ritardo; `-stress` dal ponte 80 ~65 700 / ~88 300, circa la metà in ritardo. `gs_send`
-aspetta che la scheda legga ogni byte (~300 cicli per byte a 14 MHz).
+A 7 MHz (`TSSPEED=1`, ~143 400 tick a fotogramma) il lavoro è le stesse istruzioni: `-stress`
+dal ponte 80 ~54 000 in media, ~79 000 al massimo, nessuno in ritardo; a 3,5 MHz (`TSSPEED=0`,
+~71 700 a fotogramma) bot 1 ~35 000 / ~50 000 e `-stress` dall'inizio ~34 000 / ~49 000,
+nessuno di 3 000 in ritardo; `-stress` dal ponte 80 ~53 000 / ~72 000, 67 di 3 000 in ritardo
+(un fotogramma in ritardo mostra di nuovo l'ultimo).
 
 (`prof.py` prende il nome di una routine dall'etichetta globale più vicina sotto l'indirizzo. Gli
 indirizzi sotto $4000 sono il lavoro dell'avvio in INIT_PAGE: lasciarli fuori.)
@@ -95,16 +102,16 @@ Finestre da 16K e le pagine al loro interno (le pagine da 16K della scheda):
 | finestra | indirizzo | normalmente | rimappata da |
 |---|---|---|---|
 | 0 | $0000–$3FFF | 1 (`ATARI_PAGE`): la RAM dell'Atari agli indirizzi dell'originale | all'avvio: 3 (`INIT_PAGE`: lì girano `sprite_pics.asm`, `gs_load.asm`, `load_rom.asm`) |
-| 1 | $4000–$7FFF | 5 (`WORK_PAGE`): $4000 libera (`SPANS`: il buffer di settore di `load_rom` all'avvio), buffer da $6000 (`ring_*`, `ds_objs`, `ov_exp2/4`, `eg_*`, `bg_*`, `edge_lo/hi`, `rnd_tab`), il font del sistema a $7D00 | `render_line`: una pagina dell'immagine del fiume (32–47); `panel_draw`/`pc_*`: l'immagine del pannello (64–79); all'avvio la mappa dei tile (7), i tile (8), le immagini degli sprite (24–31); sempre rimessa a 5 |
-| 2 | $8000–$BFFF | 2 (`CODE_PAGE`): codice fino a ~$9FBF, la cartuccia da $A000 | — |
-| 3 | $C000–$FFFF | 6 (`HIGH_PAGE`): codice fino a ~$D7EC, poi a $E000 la finestra FM (`CRAM_SHADOW`: CRAM $E000–$E1FF, lo SFILE $E200–$E3FF; le scritture vanno anche nella RAM sotto), tabelle e variabili fino a ~$FD65, lo stack, i vettori IM 2 a $FE00 | — |
+| 1 | $4000–$7FFF | 5 (`WORK_PAGE`): $4000 libero (`SPANS`: il buffer dei settori di load_rom all'avvio), buffer da $6000 (`ov_exp2/4`, `eg_*`, `bg_*`, `edge_lo/hi`, `rnd_tab`), il font dell'OS a $7D00 | `render_line`: una pagina dell'immagine del fiume (32–47); `panel_draw`: la mappa dei tile (7); all'avvio anche i tile (8) e le immagini degli sprite (24–31); sempre rimessa a 5 |
+| 2 | $8000–$BFFF | 2 (`CODE_PAGE`): codice fino a ~$9C06, la cartuccia a $A000 | — |
+| 3 | $C000–$FFFF | 6 (`HIGH_PAGE`): codice fino a ~$D553, poi a $E000 la finestra FM (`CRAM_SHADOW`: CRAM $E000–$E1FF, lo SFILE $E200–$E3FF; le scritture vanno anche nella RAM sotto), tabelle e variabili fino a ~$F557, lo stack, i vettori IM 2 a $FE00 | — |
 
-Le immagini: il fiume dalla pagina 32 (`VID_PAGE`, 16 pagine: 512 righe da 512 byte, di ognuna
-mostrati 320 punti), il pannello dalla pagina 64 (`VPANEL`), la mappa dei tile nella pagina 7, i
-punti dei tile nella pagina 8, i 512×512 punti degli sprite nelle pagine 24–31 (`SGPAGE`). Il
-codice di INIT_PAGE finisce a ~$11DF, i buffer della pagina di lavoro a $7500. La finestra FM è
-accesa per sempre: niente altro può usare $E000–$E3FF, e $E400–$E4FF sono i suoi registri
-(`palette_lo` sta lì, solo in lettura).
+Le immagini: il fiume dalla pagina 32 (`VID_PAGE`, 16 pagine: 512 righe di 512 byte, di ognuna
+320 punti visibili), la mappa dei tile (entrambi i livelli) nella pagina 7, i punti dei tile
+(quelli del livello 0 e i caratteri del pannello) dalla pagina 8, i 512×512 punti degli sprite
+nelle pagine 24–31 (`SGPAGE`). Il codice di INIT_PAGE finisce a ~$0D68, i buffer della pagina
+di lavoro a $7400. La finestra FM è accesa per sempre: nient'altro può usare $E000–$E3FF, e
+$E400–$E4FF sono i suoi registri (`palette_lo` è lì, solo letta).
 
 ## Il fotogramma
 
@@ -113,10 +120,20 @@ accesa per sempre: niente altro può usare $E000–$E3FF, e $E400–$E4FF sono i
 1. Un'istantanea di ciò che mostra l'immagine di questo fotogramma (`scroll`, i colori del bordo e dell'acqua, il giocatore), `read_input`.
 2. Normalmente: `prepare` → `display` → `build_sprites` → `main_loop` → `vbi` → `snd_frame`. Durante un reset (`busy`): `display` → `build_sprites` → `clear_layer2_page` → (`finish_reset` nell'ultimo) → `vbi` → `snd_frame`.
 3. `wait_frame`: HALT finché non è arrivato l'interrupt del fotogramma (`frame_flag`), a `FRAME_LINE`, sotto il pannello.
-4. `apply`: tutto ciò che è stato costruito diventa attivo (lo scorrimento, il suono, i colori, lo SFILE, la palette della riva in cima e gli eventi dell'interrupt per il fotogramma che viene).
-5. `panel_draw`: i caratteri del pannello che sono cambiati e quelli nuovi della scritta scorrevole, nella sua immagine (dopo `apply`: può richiedere un po', e il pannello si vede solo dalla riga 184).
+4. `apply`: tutto ciò che è stato costruito diventa attivo (lo scorrimento, il suono, i colori,
+   lo SFILE e l'evento dell'interrupt per il fotogramma che viene).
+5. `panel_draw`: i caratteri del pannello che sono cambiati e quelli nuovi della scritta
+   scorrevole, nella mappa del livello di tile 1 (dopo `apply`: può richiedere un po', e il
+   pannello si vede solo dalla riga 184).
 
-Mentre l'immagine è disegnata l'interrupt arriva tre volte, agli eventi della lista che `apply` ha impostato (`ev_panel`): EV_PANEL (l'immagine del pannello dalla riga 184), EV_GX (la X della scritta che scorre), poi l'interrupt del fotogramma. Ognuno arriva al bordo destro della riga prima (HSINT = 208), e VPAGE, GYOFFS, GXOFFS valgono dalla riga dopo la successiva, così il pannello è al suo posto a qualsiasi velocità e ovunque sia il lavoro. I colori della riva non hanno bisogno di interrupt: i punti di ogni riga sono nella voce del suo colore dell'unica palette.
+Mentre l'immagine viene disegnata l'interrupt arriva due volte, agli eventi della lista che
+`apply` ha armato (`ev_panel`): EV_T1X alla riga della scritta (la X del livello di tile 1,
+T1XOFFS), poi quello del fotogramma (EV_END) sotto il pannello. Ognuno arriva al bordo destro
+della riga prima (HSINT = 208), e T1XOFFS è preso dalla riga dopo la successiva, così la
+scritta è al suo posto a ogni velocità della CPU e ovunque sia il lavoro. Il pannello non ha
+bisogno di altri interrupt: la Y del livello di tile 1 non cambia mai e la sua X dalla cima del
+fotogramma è quella del pannello (`river_regs`). Nemmeno i colori della riva: i punti di ogni
+riga sono nella voce del loro colore dell'unica palette.
 
 ---
 
@@ -125,8 +142,11 @@ Mentre l'immagine è disegnata l'interrupt arriva tre volte, agli eventi della l
 Copiati da `../src`, lo stesso codice:
 
 - `river_gen.asm`, `panel.asm`, `vars.inc`, `font.inc`, `random.inc`: invariati.
-- `spans.asm`: senza `rl_fill`/`rl_next` (gli aiuti di `render_line` del Next); `display.asm`, `display_simple.asm`, `display_hits.asm`, `dh_pf.asm` sono quelli del Next così come sono.
-- `display_objs.asm`: `ds_obj` scrive solo i byte che legge `ob_list` (non le righe né `ds_objf`, con cui il Next disegna gli sprite e che nxcheck confronta).
+- `spans.asm`: senza `rl_next` (l'aiuto di `render_line` del Next); `display.asm`,
+  `display_hits.asm`, `dh_pf.asm` sono quelli del Next così come sono, `display_simple.asm`
+  tranne i commenti.
+- `display_objs.asm`: `ds_obj` scrive l'unica voce SFILE del suo slot (`spr_obj`) da `obj_pic`
+  (quella del Next scrive i due sprite dello slot).
 - `game.asm`: `tm_colour` scrive BORDER (una voce della CRAM: `TM_*` sono le voci libere del gruppo 11 dalla 2, i loro colori li imposta `tm_cram`), e `TM_COLOUR` lo chiama solo con T acceso; `push_line` muove `scroll` in un anello di 512 righe (9 bit) e disegna nella riga dell'immagine `scroll + RIVER_TOP`.
 - `play.asm`: `clear_layer2_page` è quello di TS-Conf (river_raid.asm, il DMA); `read_input` senza CAPS + 1 (niente 60 Hz), CAPS + 2 (suono spento), il secondo Kempston e il pad Mega Drive; il suo CAPS + 3 fa girare tre velocità (14, 7, 3,5 MHz).
 - `sound.asm`: solo `sound_driver` e `sound_random`: `pokey_frame` gira sulla General Sound (`gs/`).
@@ -142,18 +162,18 @@ l'interrupt, `apply`, le palette del fiume, variabili e buffer.
 
 | routine | chiamata | cosa e come | A / B |
 |---|---|---|---|
-| `start` | al caricamento | 14 MHz e la cache (SYSCONFIG $06), finestra 0 RAM (MEMCONFIG $0E), le pagine, `screen_black`, `load_rom` (build SPG), `init_tables`, `init_video`, le immagini degli sprite (`obj_pics`, `pl_pics`, `panel_pics`), `gs_load`, poi la RAM dell'Atari nella finestra 0, `panel_init`, `ay_quiet`, il seme di RANDOM, IM 2 (vettori a $FE00), `restart`. | una volta |
-| `restart` | `start` | `tv_setup`, l'immagine pulita (entrambe le metà dal DMA, attese), l'interrupt del fotogramma a `FRAME_LINE`, `start_attract`, il pannello disegnato intero, cade in `main_frame`. | una volta |
-| `main_frame` | ogni fotogramma | Vedi *Il fotogramma*. | 340 / 340 |
+| `start` | al caricamento | 14 MHz e la cache (SYSCONFIG $06), finestra 0 RAM (MEMCONFIG $0E), le pagine, `screen_black`, `load_rom` (build SPG), `init_tables`, `init_video`, le immagini degli sprite (`obj_pics`, `pl_pics`, `panel_pics`, `deco_pics`), `gs_load`, poi la RAM dell'Atari nella finestra 0, `panel_init`, `ay_quiet`, il seme di RANDOM, IM 2 (vettori a $FE00), `restart`. | una volta |
+| `restart` | `start` | `tv_setup`, l'immagine cancellata (entrambe le metà col DMA, attese), l'interrupt del fotogramma a `FRAME_LINE`, `deco_clear`, `start_attract`, il pannello disegnato tutto, cade in `main_frame`. | una volta |
+| `main_frame` | ogni fotogramma | Vedi *Il fotogramma*. | 630 / 630 |
 | `wait_frame` | `main_frame` | HALT fino al prossimo INT del fotogramma (`frame_flag` prima azzerato: uno arrivato durante il lavoro è troppo tardi per `apply`; uno appena prima dell'HALT lo rimanda al test, `irq.frame`): inattività, non lavoro. | — |
-| `irq` | l'interrupt | L'evento a `ev_ptr`: EV_PANEL VPAGE = `VPANEL`, GYOFFS = 0, VCONFIG $8A (256 colori, la bitmap sopra tile e sprite); EV_GX GXOFFS; quello del fotogramma (EV_END) `frame_flag`. All'evento del fotogramma rimette anche i registri dell'immagine e gli eventi di apply (`river_regs`, `ap_pal`, `ev_go` da `ap_list`): un fotogramma in ritardo mostra di nuovo l'ultimo. Ogni record di evento tiene la riga VSINT del successivo. EV_PANEL ed EV_GX scrivono prima le loro porte (prese per la riga dopo la successiva: a 3,5 MHz giusto in tempo), poi VSINT, EI prima dei pop. A 3,5 MHz (una riga 224 tick) niente si perde né arriva tardi. Tre per fotogramma. | 1 200 / 1 200 |
-| `vsint_set` | `irq`, `apply`, `restart` | VSINT = HL (9 bit), tenuto in `ev_line`. | 340 / 330 |
-| `apply` | dopo `wait_frame` | GYOFFS = `show_scroll`, VPAGE quella del fiume, VCONFIG $81 (16 colori), GXOFFS 0; `snd_out` (i registri degli AY o il fotogramma della scheda); `panel_frame` (la X della scritta che scorre in `ev_panel`); i colori del proiettile e dell'aereo nella CRAM; `sfile_put`; PALSEL 0 (la palette del fiume) con bordo e acqua di questo fotogramma nelle voci 2 e 3, o PALSEL 1 (nera tranne i colori del pannello) mentre l'immagine viene pulita dopo un reset (dal suo secondo fotogramma) o i colori sono spenti (`show_bank` 0); l'interrupt impostato sul primo evento di `ev_panel` (DI attorno). | 800 / 800 |
-| `sfile_put` | `apply` | Lo SFILE, costruito in `spr_list`: gli sprite del fiume (S0), dietro di loro copiato `sf_tail` (una voce finale con LEAP, i 3 del pannello: lancetta e logo, S1, una fine); le voci dopo fino alla fine del fotogramma precedente (`sf_end`) azzerate lì; poi il DMA lo copia nello SFILE (DMACTRL $85, da RAM a SFILE, un solo burst; la CPU lo programma soltanto). Mentre il DMA è occupato (la pulizia del reset) copia la CPU attraverso la finestra FM a $E200. | 1 200 / 1 300 |
+| `irq` | l'interrupt | L'evento a `ev_ptr`: EV_T1X T1XOFFS (la X della scritta); quello del fotogramma (EV_END) `frame_flag`. All'evento del fotogramma rimette anche i registri e gli eventi di apply (`river_regs`, `ap_pal`, `ev_go` da `ap_list`): un fotogramma in ritardo mostra di nuovo l'ultimo. Il record di ogni evento contiene la riga VSINT del successivo. EV_T1X scrive prima la sua porta (agganciata per la riga dopo la successiva: a 3,5 MHz giusto in tempo), poi VSINT, EI prima dei pop. A 3,5 MHz (una riga 224 tick) niente si perde né arriva tardi. Due a fotogramma. | 800 / 800 |
+| `vsint_set` | `irq`, `apply`, `restart` | VSINT = HL (9 bit). | 140 / 140 |
+| `apply` | dopo `wait_frame` | GYOFFS = `show_scroll` e la X del livello di tile 1 quella del pannello (`river_regs`); `snd_out` (i registri dell'AY o il fotogramma della scheda); `panel_frame` (la X della scritta in `ev_panel`); i colori del colpo e dell'aereo in CRAM; `sfile_put`; PALSEL `PAL_RIVER` con il bordo e l'acqua di questo fotogramma nelle sue voci 2 e 3 (e quelle delle decorazioni, `DECO_PAL`), oppure `PAL_BLACK` mentre l'immagine viene cancellata dopo un reset (dal suo secondo fotogramma) o i colori sono spenti (`show_bank` 0); l'interrupt armato al primo evento di `ev_panel` (DI attorno). | 1 000 / 1 000 |
+| `sfile_put` | `apply` | Le voci dello SFILE sono sempre le stesse (`spr_list`, vedi *sprites.asm*); il DMA le copia tutte (DMACTRL $85, da RAM allo SFILE, una raffica; la CPU lo programma soltanto). Mentre il DMA è occupato (la cancellazione di un reset) la CPU le copia attraverso la finestra FM a $E200. | 300 / 300 |
 | `clear_layer2_page` | `main_frame` durante `busy`, `restart` | Metà dell'immagine del fiume (256 righe × 160 byte, 4 pagine) a fotogramma con il riempimento del DMA (DMACTRL $14, 80 parole × 256 righe da `dma_zero`); niente nel primo fotogramma del reset (`l2_wait`); niente mentre il DMA è occupato. Il processore lo programma soltanto (~150 cicli). | |
 | `dma_wait` | `restart`, `init_video` | Finché il DMA non è libero (DMACTRL bit 7). | |
-| `init_tables` | `start` | Come quelle del Next (`ov_exp2/4`, `ring_*`, `edge_lo/hi`); le tabelle dei punti le fa `bank_init` (`pix_sets`). | una volta |
-| `init_video` | `start` | La modalità del fiume (VPAGE 32, VCONFIG $81, PALSEL 0); la mappa dei tile (pagina 7: righe 0–23 tile 1 nero, 184 tile 3 una linea nera sopra il grigio, 185–223 tile 2 grigio, 224–239 nero; le righe del fiume nessuno) e i punti dei tile (pagina 8); i 128K degli sprite puliti dal DMA; TSCONFIG $A0 (strato di tile 0 e sprite accesi); la finestra FM accesa per sempre, CRAM e SFILE azzerati; il colore del carro; HSINT, solo l'interrupt del fotogramma (INTMASK 1). | una volta |
+| `init_tables` | `start` | Come quelle del Next (`ov_exp2/4`, `edge_lo/hi`, `dh_init`). | una volta |
+| `init_video` | `start` | La modalità del fiume (VPAGE 32, VCONFIG $81, PALSEL 0); la mappa dei tile (pagina 7: le righe del livello 0 0–23 tile 1 nero, 184 tile 3 una linea nera sopra il grigio, 185–223 tile 2 grigio, 224–239 nero, le righe del fiume nessuno) e i punti dei suoi tile (pagina 8); T1YOFFS 6, T1XOFFS quello del pannello; i 128K degli sprite cancellati dal DMA; TSCONFIG $E0 (livelli di tile 0 e 1 e gli sprite accesi); la finestra FM accesa per sempre, CRAM e SFILE azzerati; `bank_init`; il colore del carro; HSINT, solo l'interrupt del fotogramma (INTMASK 1). | una volta |
 | `screen_black` | per prima in `start` | TSCONFIG 0, BORDER 0, tutto il 1K di CRAM e SFILE azzerato attraverso la finestra FM: nero, qualunque modalità abbia lasciato Wild Commander (il suo schermo ZX nella pagina 5 è dove vanno i buffer dell'avvio). | una volta |
 | `tv_setup` | `restart` | Solo PAL: `init_line_tables`, le colonne PAL di RANDOM, `rnd_tables`. | |
 | `test_ghost` | build di prova | TSGHOST di tscheck, come sul Next. | |
@@ -163,28 +183,33 @@ l'interrupt, `apply`, le palette del fiume, variabili e buffer.
 
 | routine | chiamata | cosa e come | A / B |
 |---|---|---|---|
-| `render_line` | `line_done` | Prima `line_bank`. I clock di colore 20–179 della riga nella riga dell'immagine HL (0–511): pagina `VID_PAGE` + riga / 64 nella finestra 1, la riga a $4000 + (riga & 63) × 256; dai pezzi di `dl_seg` come il Next: un pezzo di un valore è il suo colore da `rl_k1`, 4 volte per byte (`.fill`: `ld (hl),a / inc l`), i byte di un bordo (la tabella della ROM) e la riga di una decorazione attraverso il set di tabelle dei punti della riga (`rl_set`: quello di un verde), 4 byte di uscita ciascuno; su una riga di strada (`.table_k`) attraverso quello del primo verde, i punti di riva nella voce della strada (`rl_sub`). 160 scritture per riga lungo la riga (il Next ne scrive 320 giù per le colonne, 10 pagine). Alla fine WORK_PAGE rimessa. Un pezzo di un valore da 5 byte in su (`RL_DMA_MIN`) va invece al DMA quando è libero: un riempimento (DMACTRL $04) da `rl_word` (il valore due volte) nella pagina `rl_page`. Nella pagina $C000 (spostata da $8000 per spazio). | 3 700 / 8 700 |
-| `line_bank` | `render_line` | `lineBankColour` del port in C++, calcolato solo quando può cambiare: dopo la strada di un ponte (`road_row` $7F) niente; sulla prima riga dopo (`road_row` $7E) una volta il nuovo verde (`bank_colour`); su una riga di strada il suo colore dalla tabella a $B4E5; prima della strada (`road_row` negativo) `bank_colour`. Un colore diverso da quello della riga prima: la sua voce in `rl_k1` + $55 e `rl_sub`, `rl_set` (`pix_set0` o `pix_set1`), il salto per i pezzi di tipo 0/2 (`render_line.kind`: `.table` o, per un colore di strada, `.table_k`). `road_row` vale $FF quando il ponte è messo (`place_object`) o rimesso (`restore_checkpoint`: $4A + altezza − $5E), e va avanti di una riga in `scroll_objects` fino all'altezza del ponte. | 50 / 100 |
-| `bank_init` | `init_video` | I colori della riva, ciascuno una volta: $D2, $D6, poi quelli delle 20 righe di strada (`bank_cols`, `bank_n`, al massimo 8); le loro voci di CRAM nel gruppo 0: 1, poi 9–15 (`cram_set`); poi `pix_sets`. | una volta |
-| `pix_sets` | `bank_init` | Le tabelle dei punti dei due verdi, 4 pagine ciascuna (`pix_set0` a $E700, `pix_set1` a $DC00): il byte b della pagina k è il punto k di b, entrambi i nibble la sua voce (0, 2, 3 se stessi, 1 quella del verde: 1, 9); `rl_k1` (a $DB00): il valore di un pezzo 0, $AA, $FF come suo colore ($55 lo mette `line_bank`). | una volta |
+| `render_line` | `line_done` | Prima `line_bank`. I clock di colore 20–179 della riga nella riga dell'immagine HL (0–511): pagina `VID_PAGE` + riga / 64 nella finestra 1, la riga a $4000 + (riga & 63) × 256. Dai numeri della riga (`eg_*`, `bg_*` a `span_top`, come li ha scritti `draw_line`, copiati in `rl_n`): tutta la riga col valore della riva (la voce del suo colore; su una riga che lampeggia quella del bordo), poi sopra i varchi dell'acqua, entrambi col riempimento del DMA (DMACTRL $04 da `rl_word`, a parole: un byte in più per lato finisce sotto un bordo); poi con la CPU i bordi (4 punti per lato di ogni varco d'acqua) e l'interno di un'isola piccola. Le decorazioni sono sprite. Se il DMA è occupato (la cancellazione di un reset, lo SFILE) prima aspetta. Alla fine rimette WORK_PAGE. | 1 600 / 3 800 |
+| `line_bank` | `render_line` | Il `lineBankColour` del port C++, calcolato solo quando può cambiare: oltre la strada di un ponte (`road_row` $7F) niente; sulla prima riga dopo (`road_row` $7E) il nuovo verde (`bank_colour`) una volta; su una riga della strada il suo colore dalla tabella a $B4E5; prima della strada (`road_row` negativo) `bank_colour`. Un colore diverso da quello della riga prima (`rl_colour`): la sua voce (1 o 9–15, dal suo posto in `bank_cols`) in entrambi i nibble in `rl_sub`. `road_row` è messo a $FF quando il ponte è piazzato (`place_object`) o rimesso (`restore_checkpoint`: $4A + altezza − $5E) e spostato di una riga in `scroll_objects` fino all'altezza del ponte. | 50 / 90 |
+| `bank_init` | `init_video` | I colori della riva, ciascuno una volta: $D2, $D6, poi quelli delle 20 righe della strada (`bank_cols`, `bank_n`, al massimo 8); le loro voci CRAM nel gruppo 0: 1, poi 9–15 (`cram_set`). | una volta |
 
 ## sprites.asm: gli sprite del fiume
 
-Gli sprite di TS-Conf non hanno scala, quindi ogni immagine è tenuta larga 16, 32 e 64 punti (un
-pixel dell'Atari sono 2 punti; un player 8 pixel a dimensione ×1, ×2, ×4). Un oggetto è un unico
-sprite fino a 24 righe (il Next ne fa uno ogni 16 righe). Palette: oggetti 14 e 15 (`OBJ_PAL_A`,
-`OBJ_PAL_B`, i colori delle righe ai posti 1–15), colpo e missile 8, carro 9, aereo e proiettile
+Gli sprite del TS-Conf non hanno scala, quindi ogni immagine è tenuta larga 16, 32 e 64 punti
+(un pixel Atari sono 2 punti; un player 8 pixel a dimensione ×1, ×2, ×4). Un oggetto è un unico
+sprite fino a 24 righe (il Next ne fa due per slot). Palette: oggetti 14 e 15 (`OBJ_PAL_A`,
+`OBJ_PAL_B`, i colori delle righe ai posti 1–15), colpo e missile 8, carro 9, aereo e
+proiettile 10, decorazioni 13 (`DECO_PAL`: 1 nero, 2 il bordo, 3 l'acqua). Le voci dello SFILE
+(6 byte ciascuna: Y con YS e ACT, X con XS e i bit di specchiatura, il tile e la palette) sono
+sempre le stesse, in `spr_list`: le decorazioni (`spr_deco`, due ciascuna, `DECO_MAX` 6), gli
+oggetti per slot (`spr_obj`, scritte da `ds_obj`), l'aereo, il suo proiettile, il carro, il
+missile dell'elicottero e il colpo (`spr_pl`), una voce finale, poi la lancetta e il logo del
+pannello (`spr_s1`); una nascosta ha ACT spento. `apply` le copia tutte.
 10. Le voci (6 byte ciascuna, il formato dello SFILE: Y con YS e ACT, X con XS e i bit di
 specchiatura, il tile e la palette) vanno in `spr_list`; le copia `apply`.
 
 | routine | chiamata | cosa e come | A / B |
 |---|---|---|---|
-| `build_sprites` | `main_frame` | `ob_list`; poi l'aereo, il suo proiettile, il carro, il missile dell'elicottero, il colpo (l'ordine in cui li disegna `drawRiver`) tramite `pl_pattern` + `pl_sprite`; `pl_keep`. Durante un reset `pl_again`. | 800 / 800 |
-| `ob_list` | `build_sprites` | Per voce di `ds_objs`: `obj_lookup` dagli indirizzi di forma e colore della riga in alto; non trovata: nessuno sprite; prima riga sotto il fiume: nessuno; altrimenti `ob_attr`. | 2 400 / 3 100 |
-| `obj_lookup` | `ob_list` | L'immagine del byte di forma a $B900 + E e del byte di colore a $B700 + D: `obj_head` (dal byte di forma) poi la sua catena in `obj_e`; A = immagine + bit 7 per `OBJ_PAL_B`. | 1 000 / 1 300 |
-| `ob_attr` | `ob_list` | La voce dello SFILE: Y = `RIVER_TOP` + il posto della sua riga nel fiume (9 bit) con YS da `pic_h` e ACT; X = 2 × (posizione − 52) (9 bit) con XS 1, 3 o 7 secondo la dimensione; il tile della larghezza giusta (`pic_tn16/32/64_lo/hi`), la palette. | 2 500 / 5 200 |
+| `build_sprites` | `main_frame` | `deco_frame`; le voci dei player spente, poi l'aereo, il suo proiettile, il carro, il missile dell'elicottero, il colpo (l'ordine in cui li disegna `drawRiver`) tramite `pl_pattern` + `pl_sprite`. Durante un reset niente: le voci restano com'erano. | 900 / 1 000 |
+| `obj_off` | `display` (al suo inizio) | ACT delle voci degli oggetti spento (`ds_obj` accende quelle disegnate). | 400 / 400 |
+| `deco_add` | `dl_deco` (la prima riga di una decorazione) | Le due voci seguenti (quelle della più vecchia, quando tutte e 6 sono occupate) diventano quelle della nuova decorazione: le sue immagini da `deco_pic` per la larghezza (64 punti, poi il resto; la seconda spenta se non c'è), X dal suo byte, Y il posto della sua riga più alta sopra la riga, meno lo scorrimento che l'ultimo fotogramma ha mostrato. | ~20 |
+| `deco_frame` | `build_sprites` | La Y di ogni decorazione avanti delle righe di cui il fiume si è mosso dall'ultimo fotogramma (`deco_scroll`, 9 bit: sopra il fiume stanno sotto il livello di tile 0), entrambe le voci; la più vecchia tolta quando è tutta sotto il fiume (Y da 184). | 600 / 800 |
+| `deco_clear` | `restart`, la fine di un reset | Nessuna decorazione (sparite con l'immagine). | |
 | `pl_pattern`, `pl_sprite` | `build_sprites` | L'immagine del fotogramma dalla sua tabella ($FF: nessuna); uno sprite largo 16 punti alla riga D (nessuno sotto il fiume), posizione E, palette C. | ~100 per sprite |
-| `pl_keep`, `pl_again` | `build_sprites` | Le voci dei player contate (restano in `spr_list` fino al fotogramma dopo); il fotogramma di un reset prima le copia (`pl_save`) e le mostra di nuovo. | ~100 |
 | `cram_set` | l'avvio, `init_video` | Voce CRAM A × 16 + B = colore Atari E (`palette_lo`). | |
 
 ## sprite_pics.asm (INIT_PAGE, all'avvio): le immagini degli sprite
@@ -194,31 +219,36 @@ attraverso la finestra 1; i tile di un'immagine sono 8×8, numerati (riga / 8) �
 
 | routine | chiamata | cosa e come |
 |---|---|---|
-| `gfx_alloc` | `pic_set`, `pl_pics`, `panel_pics` | Un posto per un'immagine larga BC punti, alta A righe (un multiplo di 8): lungo le righe finché ci sta, poi sulle righe successive (`gfx_cx`, `gfx_cy`, `gfx_rh`). |
+| `gfx_alloc` | `pic_set`, `pl_pics`, `panel_pics`, `deco_pics` | Un posto per un'immagine larga BC punti, alta A righe (un multiplo di 8): lungo le righe finché ci sta, poi le righe seguenti (`gfx_cx`, `gfx_cy`, `gfx_rh`). |
 | `gfx_tile` | | Il numero di tile di un punto. |
 | `gfx_row` | | La riga C di un'immagine: i punti del byte D (bit 7 per primo) nel colore E nelle tre larghezze (2, 4, 8 punti per bit), o solo la prima (B 1). |
-| `obj_pics` | `start` | Come l'`obj_pics` del Next: per i tipi 7–15 i tipi d'aspetto che possono avere (il proprio, quelli di `ROM_NEXT_KIND` sotto $0C, quelli dell'esplosione), ciascuno anche specchiato, height + 1 righe come le disegna il DLI; ogni immagine una volta (dai suoi indirizzi) nelle tre larghezze; il valore di un punto il posto del colore della sua riga nella palette 14 o 15 (impostato quando nuovo: `cram_set`); `obj_head`/`obj_e` per `obj_lookup`. |
+| `obj_pics` | `start` | Come `obj_pics` del Next: per i tipi 7–15 i tipi che possono avere (il proprio, quello di `ROM_NEXT_KIND` sotto $0C, quello dell'esplosione), ciascuno anche specchiato, altezza + 1 righe come le disegna la DLI; ogni immagine una volta alle tre larghezze; il valore di un punto il posto del colore della sua riga nella palette 14 o 15 (creato quando nuovo: `cram_set`); `obj_pic` (per tipo + 16 specchiato e tipo d'oggetto: l'immagine, bit 7 la palette) per `ds_obj`. |
+| `obj_lookup` | `obj_pics` | Un'immagine già fatta, dal byte di forma della sua riga più alta ($B900 + E) e dal byte di colore ($B700 + D): `obj_head` (per il byte di forma) poi la sua catena in `obj_e`. |
 | `pic_set` | `obj_pics` | I tre tile dell'immagine `op_p` (a gfx_x, + 16, + 48) e il suo YS. |
 | `pl_pics` | `start` | I 10 fotogrammi dell'aereo, gli 8 del carro, i 7 del colpo (dalle loro tabelle di puntatori nella ROM, come `prepare` li copia), il proiettile e il missile dell'elicottero: larghi 16 punti, colore 1; un'immagine per indirizzo, $FF per un fotogramma vuoto. |
 | `panel_pics` | `start` | La lancetta (missile 1: 2 cicli di colore, 10 righe) e il logo: player 3 a 64 punti (dati $FC), player 2 (dati $FF) un ciclo più a sinistra a ogni riga (7 righe in 32 punti). |
+| `deco_pics` | `start` | Le immagini delle decorazioni, una volta per ogni larghezza disegnata (3, 4, 5, 6, 8, 10 byte): le loro righe dalle bitmap della ROM, al massimo 64 punti per immagine (10 byte: 64 + 16); un punto della riva nessuno (sotto il colore della riva), dello sfondo 1 (nero), del bordo 2, dell'acqua 3 (`DECO_PAL`); `deco_pic` per la larghezza. |
 
 ## panel_ts.asm: il pannello e la scritta scorrevole
 
-Il pannello è un'immagine propria (pagine 64–79, 256 colori, 512 byte per riga), mostrata dalla
-riga dello schermo 184 (EV_PANEL dell'interrupt del fotogramma) con la bitmap sopra tile e sprite
-(GFXOVR): i suoi punti a 0 sono buchi, che mostrano lo strato di tile 0 (il grigio, il nero) e gli
-sprite del pannello. Colori 4–7 i PF0–PF3 del pannello, 8 quello della scritta scorrevole. La
-scritta scorrevole è un anello di 32 caratteri sui 512 punti dell'immagine, mostrato da GXOFFS
-(EV_GX alla sua prima riga).
+I caratteri sono il livello di tile 1: ogni carattere 8×8 due tile (un pixel Atari sono 2
+punti), disegnati una volta all'avvio; il gioco scrive solo la mappa, come nella modalità a
+caratteri dell'Atari: il codice di un carattere, i suoi bit di colore (7–6) la palette dei tile
+(gruppi CRAM 4–7: PF0–PF3 del pannello, la scritta nel gruppo 4). La sua Y non cambia mai
+(T1YOFFS 6): la seconda e la terza riga del pannello sono sulla griglia dei tile, per la prima
+riga (4 punti più in basso nei suoi tile) e per la scritta (1 più in basso) i tile sono
+disegnati altrettanto più in basso, due righe della mappa ciascuna. La sua X dalla cima del
+fotogramma è quella del pannello (8), dalla riga della scritta quella della scritta (EV_T1X).
+Sotto il livello di tile 0: il grigio sulle righe 185–223, nero sulle altre, che lì nasconde
+anche gli sprite del fiume (S0); la lancetta e il logo sono sprite sopra (S1). La scritta
+scorrevole è un anello di 32 caratteri sui 512 punti della mappa.
 
 | routine | chiamata | cosa e come | A / B |
 |---|---|---|---|
-| `panel_init` | `start` | I due set di caratteri dell'Atari nella sua RAM dove li costruisce il gioco (A0FB–A143: quello della scritta scorrevole a $0600, quello del pannello a $0800); i colori (CRAM: quelli dei caratteri come voci 4–8 della palette 0, quello della lancetta, le righe del logo da $B48D, il nero e il grigio dei tile come voci 14 e 15 della palette 3: una palette del fiume usa solo le voci 0–3); i caratteri disegnati una volta (`GLYPHS`: quelli della scritta scorrevole, quelli del pannello nei suoi 4 colori) perché `pc_put` li copi; l'immagine del pannello pulita; tutto segnato da scrivere al primo fotogramma. | una volta |
-| `panel_frame` | `apply` | La X della scritta scorrevole (`pf_gx` = 16 TEXT_LO + 38 − 2 FINE_SCROLL, 9 bit) per l'EV_GX dell'interrupt; la lancetta (missile 1 a fuel / 8 + $5C) e i due sprite del logo in `spr_s1` (`.spr`). | 1 600 / 1 600 |
-| `panel_draw` | dopo `apply` | I caratteri che `panel_put` ha elencato (`pf_dirty`, tutti e 60 dopo una copia) tramite `panel_frame.char`; la scritta scorrevole: quando TEXT_LO è avanzato di uno, il suo carattere 24 più in là; quando è saltato, tutti e 25 (`panel_frame.text`: il carattere t al punto 16 t mod 512 dell'anello). | 160 / 160 (+ `pc_*`) |
-| `pc_put` | `.char`, `.text` | Un carattere copiato dal DMA da dove è stato disegnato una volta (`pc_bank`) all'immagine del pannello alla riga E, punto HL; mentre il DMA è occupato (la pulizia di un reset), disegnato da `pc_draw`. | |
-| `pc_draw` | `pc_put`, `panel_init` | Le 8 righe di un carattere disegnate: i punti accesi nel colore B, gli altri 0 (buchi); i punti a sinistra di 0 non disegnati. | 700 in A |
-| `pc_bank`, `pc_adr`, `pc_reg` | | Dove è stato disegnato un glifo; la pagina e l'indirizzo di una riga; un indirizzo DMA nei suoi registri. | |
+| `panel_init` | `start` | I due set di caratteri dell'Atari nella sua RAM dove il gioco li costruisce (A0FB–A143: quello della scritta a $0600, quello del pannello a $0800); i colori (CRAM: i gruppi 4–7 dei caratteri, quello della lancetta, le righe del logo da $B48D, il nero e il grigio dei tile); i tile dei caratteri (`pt_set`: quelli del pannello sulla griglia e 4 punti più in basso, quelli della scritta 1 più in basso); tutto segnato da scrivere al primo fotogramma. | una volta |
+| `panel_frame` | `apply` | La X della scritta (`pf_gx` = 16 TEXT_LO + 38 − 2 FINE_SCROLL, 9 bit) per l'evento EV_T1X dell'interrupt; la lancetta (missile 1 a carburante / 8 + $5C) e i due sprite del logo in `spr_s1` (`.spr`). | 1 600 / 1 600 |
+| `panel_draw` | dopo `apply` | Nella mappa (pagina 7 nella finestra 1): i caratteri che `panel_put` ha elencato (`pf_dirty`, tutti e 60 dopo una copia) tramite `panel_frame.char` (due voci per carattere, due file di esse per la prima riga); la scritta: quando TEXT_LO è avanzato di uno, il suo carattere 24 avanti; quando è saltato, tutti e 25 (`panel_frame.text`: il carattere t nella colonna t mod 32 dell'anello). | 200 / 200 |
+| `pt_set` | `panel_init` | 128 tile (i 64 caratteri di un set, ciascuno nella metà sinistra e destra) nella pagina dei tile da una riga di tile, le righe del glifo spostate di C (nessuna fuori da 0–7), i suoi punti accesi nel colore B. | una volta |
 
 ## sound.asm, sound_gs.asm, gs_load.asm e gs/: il suono su una General Sound
 
@@ -287,7 +317,20 @@ buffer del settore è SPANS (libero dopo l'avvio).
 - **La finestra 1** è WORK_PAGE tranne mentre `render_line`, `panel_draw` o l'avvio vi mappano un'altra pagina; ciascuno rimette WORK_PAGE (lì stanno i buffer).
 - **La finestra FM** a $E000 è sempre accesa: le scritture su $E000–$E3FF vanno nella CRAM e nello SFILE (e nella RAM sotto, ed è così che `apply` le rilegge); non metterci mai altro.
 - **La lista dell'interrupt** è una (`ev_panel`): `apply` vi scrive la X della scritta che scorre e la imposta sotto DI; i suoi interrupt arrivano dopo, nel fotogramma mostrato.
-- **I registri presi a fine riga** (VPAGE, GYOFFS, GXOFFS): impostarli nell'interrupt della riga prima; l'interrupt arriva a HSINT 208 (il bordo destro), quindi a 3,5–14 MHz c'è tempo.
-- **Il DMA** è condiviso dalla pulizia dell'immagine (`clear_layer2_page`) e dai caratteri del pannello (`pc_put`): `pc_put` disegna con il processore mentre il DMA è occupato; lo usano anche la copia dello SFILE (`sfile_put`) e i tratti lunghi di una nuova riga (`render_line`), ognuno col processore al suo posto mentre è occupato.
+- **I registri presi a fine riga** (GYOFFS, T1XOFFS): impostarli nell'interrupt della riga
+  prima; l'interrupt arriva a HSINT 208 (il bordo destro), così c'è tempo a 3,5–14 MHz.
+- **Il DMA** è condiviso dalla cancellazione dell'immagine (`clear_layer2_page`), dalla copia
+  dello SFILE (`sfile_put`, con la CPU mentre il DMA è occupato) e dai riempimenti di una riga
+  nuova (`render_line`, che lo aspetta).
 - **Le verifiche**: `make check` (3 000 fotogrammi; `FRAMES=`), e con un bot, `-stress`, TSBRIDGE, TSSPEED=1 (7 MHz), TSGS=neo o 0, come in [README.it.md](README.it.md). Dopo ogni modifica: lo stato, il colore della riva per riga, i registri della General Sound e l'immagine della macchina di ogni fotogramma, pixel per pixel.
-- **Misurare**: `TSHISTALL=file` (il tempo di ogni istruzione su tutta l'esecuzione, avvio, interrupt e attesa compresi), poi `python3 ../tools/prof.py build/test.sym file 60`; media e massimo del lavoro sono nelle ultime righe di tscheck. `TSMSHOT=k` scrive ogni fotogramma della macchina dal fotogramma k (32, anche il secondo di uno in ritardo); `TSBORDER=1` accende T; `TSSHOT=k` con `TSFULL=1` scrive i fotogrammi da k col bordo (l'ultima immagine di un'esecuzione mostra un solo colore sul bordo: l'esecuzione si ferma a `apply_done`). `TSTIME=N` stampa il lavoro dei fotogrammi N−2..N+2. `TSVOL=1`: le somme dei volumi di POKEY dei fotogrammi e il livello più alto della scheda (deve restare al massimo 255). `TSHISTMIN=n` con `TSHISTALL`: solo i fotogrammi con n cicli di lavoro o più (quelli pesanti; il loro numero viene stampato). `TSHISTN=file` (con `TSHISTALL`): quante volte è girata ogni istruzione. `TSPAGES=1`: le scritture su PAGE0–3 a fotogramma e da dove. `TSNOSCREEN=1`: una build `-DNOSCREEN` (senza memoria video, come il gioco; solo per misurare, la memoria video non confrontata).
+- **Misurare**: `TSHISTALL=file` (il tempo di ogni istruzione nell'esecuzione, avvio, interrupt
+  e attesa inclusi), poi `python3 ../tools/prof.py build/test.sym file 60`; la media e il
+  massimo del lavoro sono nelle ultime righe di tscheck. `TSMSHOT=k` scrive ogni fotogramma
+  della macchina dal fotogramma k (32: anche il secondo di uno in ritardo); `TSBORDER=1`
+  accende T; `TSSHOT=k` con `TSFULL=1` scrive i fotogrammi k.. col bordo (l'ultima immagine
+  dell'esecuzione mostra un solo colore sul bordo: si ferma a `apply_done`). `TSTIME=N` stampa
+  il lavoro dei fotogrammi N−2..N+2. `TSVOL=1`: le somme dei volumi di POKEY a fotogramma e il
+  livello più alto della scheda (deve restare al massimo 255). `TSHISTMIN=n` con `TSHISTALL`:
+  solo i fotogrammi con n tick di lavoro o più (i pesanti; il loro numero stampato).
+  `TSHISTN=file` (con `TSHISTALL`): quante volte è stata eseguita ogni istruzione. `TSPAGES=1`:
+  le scritture su PAGE0–3 a fotogramma e da dove.

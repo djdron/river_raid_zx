@@ -40,8 +40,8 @@ Cicli a 14 MHz, ~286 800 a fotogramma. tscheck: il lavoro da `apply_done` a `fra
 
 | esecuzione | media | più pesante | in ritardo |
 |---|---|---|---|
-| bot 1, 3 000 fotogrammi dall'inizio | ~42 000 | ~60 000 | 0 |
-| `-stress` dal ponte 80 (tutti gli slot occupati, velocità piena, fuoco continuo), 6 000 | ~64 000 | ~93 000 | 0 |
+| bot 1, 3 000 fotogrammi dall'inizio | ~40 000 | ~58 000 | 0 |
+| `-stress` dal ponte 80 (tutti gli slot occupati, velocità piena, fuoco continuo), 6 000 | ~62 000 | ~91 000 | 0 |
 | lo stesso a 7 MHz (~143 400 a fotogramma) | ~54 000 | ~79 000 | 0 |
 | 3,5 MHz, bot 1, 3 000 (~71 700 a fotogramma) | ~35 000 | ~50 000 | 0 |
 | 3,5 MHz, `-stress` dall'inizio, 3 000 | ~34 000 | ~49 000 | 0 |
@@ -55,7 +55,7 @@ I numeri vengono dalla build del controllo (`-DTEST`), che è il codice del gioc
 Il core TSConf di Xpeccy+ (e la sua General Sound) come libreria, senza finestra, accanto al port in C++. La build di verifica: le pagine del programma messe in RAM, la cartuccia a $A000, avvio a $8000; lo stesso contatore POKEY e gli stessi comandi (il bot di nxcheck) per entrambi. Dopo ogni fotogramma: lo stato del gioco, il colore della riva per riga (la voce dei punti di riva di ogni riga del fiume contro `lineBank` del port in C++), i registri della General Sound e l'immagine della macchina per il fotogramma, pixel per pixel (anche il pannello). `make check` 3 000 fotogrammi; inoltre `-bot N`, `-stress`, `TSBRIDGE`, `TSGHOST`, `NXGAME`, `TSSPEED=1`, `TSGS=neo|0`. `-spg file fotogrammi out.ppm -sd cartella` esegue il .spg stesso con una cartella dell'host come scheda SD (`-img` un'immagine di scheda), `-sna` uno snapshot.
 
 ## Cose imparate a proprie spese
-- Il primo modo per cambiare il colore della riva per riga scriveva il colore nella CRAM nell'interrupt: a 7 MHz l'interrupt arrivava tardi e una riga mostrava il colore sbagliato. Una palette per colore e PALSEL (preso alla fine della riga) sono esatti a qualsiasi velocità (l'idea dell'utente: riempire le palette una volta). Poi sono sparite anche le palette per riga: il colore va con la riga, nei suoi punti (l'idea dell'utente: una palette con i due verdi e i colori della strada, ogni riga disegnata col suo), e l'interrupt arriva tre volte per fotogramma.
+- Il primo modo per cambiare il colore della riva per riga scriveva il colore nella CRAM nell'interrupt: a 7 MHz l'interrupt arrivava tardi e una riga mostrava il colore sbagliato. Una palette per colore e PALSEL (preso alla fine della riga) sono esatti a qualsiasi velocità (l'idea dell'utente: riempire le palette una volta). Poi sono sparite anche le palette per riga: il colore va con la riga, nei suoi punti (l'idea dell'utente: una palette con i due verdi e i colori della strada, ogni riga disegnata col suo), e l'interrupt arriva due volte per fotogramma.
 - Nell'emulatore un byte scritto direttamente nella CRAM non cambia i colori mostrati finché la sua palette non viene ricalcolata: un test che riempie la CRAM ha bisogno di `tslUpdatePal`.
 - Il reset proprio del firmware della GS ($F4) richiede secondi; chiederne invece lo stato ($F0).
 - Una somma di livelli oltre 255 si riavvolge in silenzio: i campioni sembrano normali, solo l'orecchio lo trova. Sommare i volumi (`TSVOL`), non guardare i campioni.

@@ -40,8 +40,8 @@ Takty przy 14 MHz, ~286 800 na klatkę. tscheck: praca od `apply_done` do `frame
 
 | przebieg | średnio | najcięższa | spóźnione |
 |---|---|---|---|
-| bot 1, 3 000 klatek od startu | ~42 000 | ~60 000 | 0 |
-| `-stress` od mostu 80 (wszystkie sloty zajęte, pełna prędkość, ciągły ogień), 6 000 | ~64 000 | ~93 000 | 0 |
+| bot 1, 3 000 klatek od startu | ~40 000 | ~58 000 | 0 |
+| `-stress` od mostu 80 (wszystkie sloty zajęte, pełna prędkość, ciągły ogień), 6 000 | ~62 000 | ~91 000 | 0 |
 | to samo przy 7 MHz (~143 400 na klatkę) | ~54 000 | ~79 000 | 0 |
 | 3,5 MHz, bot 1, 3 000 (~71 700 na klatkę) | ~35 000 | ~50 000 | 0 |
 | 3,5 MHz, `-stress` od startu, 3 000 | ~34 000 | ~49 000 | 0 |
@@ -55,7 +55,7 @@ Liczby pochodzą z wersji do sprawdzania (`-DTEST`), która jest kodem gry: pami
 Rdzeń TSConf z Xpeccy+ (i jego General Sound) jako biblioteka, bez okna, obok portu C++. Wersja testowa: strony programu wkładane do RAM, kartridż pod $A000, start od $8000; ten sam licznik POKEY i sterowanie (bot z nxcheck) dla obu. Po każdej klatce: stan gry, kolor brzegu linia po linii (pozycja palety punktów brzegu każdej linii rzeki wobec `lineBank` portu C++), rejestry General Sound i obraz maszyny dla klatki, piksel w piksel (także panel). `make check` 3 000 klatek; poza tym `-bot N`, `-stress`, `TSBRIDGE`, `TSGHOST`, `NXGAME`, `TSSPEED=1`, `TSGS=neo|0`. `-spg plik klatki out.ppm -sd folder` uruchamia sam plik .spg z folderem hosta jako kartą SD (`-img` obraz karty), `-sna` snapshot.
 
 ## Czego nauczyły błędy
-- Pierwszy sposób zmiany koloru brzegu linia po linii zapisywał kolor do CRAM w przerwaniu: przy 7 MHz przerwanie przychodziło za późno i linia pokazywała zły kolor. Paleta na kolor i PALSEL (zatrzaskiwany na końcu linii) są dokładne przy każdej szybkości (pomysł użytkownika: wypełnić palety raz). Potem zniknęły też palety na linię: kolor jedzie z linią, w jej punktach (pomysł użytkownika: jedna paleta z dwiema zieleniami i kolorami drogi, każda linia rysowana swoim), a przerwanie przychodzi trzy razy na klatkę.
+- Pierwszy sposób zmiany koloru brzegu linia po linii zapisywał kolor do CRAM w przerwaniu: przy 7 MHz przerwanie przychodziło za późno i linia pokazywała zły kolor. Paleta na kolor i PALSEL (zatrzaskiwany na końcu linii) są dokładne przy każdej szybkości (pomysł użytkownika: wypełnić palety raz). Potem zniknęły też palety na linię: kolor jedzie z linią, w jej punktach (pomysł użytkownika: jedna paleta z dwiema zieleniami i kolorami drogi, każda linia rysowana swoim), a przerwanie przychodzi dwa razy na klatkę.
 - W emulatorze bajt zapisany wprost do CRAM nie zmienia widocznych kolorów, dopóki jego paleta nie zostanie przeliczona: test wypełniający CRAM potrzebuje `tslUpdatePal`.
 - Własny reset firmware'u GS ($F4) trwa sekundy; zamiast tego pytać o jej stan ($F0).
 - Suma poziomów ponad 255 zawija się po cichu: próbki wyglądają normalnie, znajduje to tylko ucho. Sumować głośności (`TSVOL`), a nie oglądać próbki.
