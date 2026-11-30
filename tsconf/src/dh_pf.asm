@@ -30,7 +30,7 @@
 ; first (bit 0 the edge's, eg_*; bit 1 the bank's, bg_*): inside them on every line, nothing
 ; to look at. Else line by line: each row's first dot and past its
 ; last (edge_lo, edge_hi: ready for each byte; edge2_*: a size 1 sprite's, doubled), at X,
-; against the line's numbers (as ln_edge, ln_bank, ln_under). Sizes 0 and 1 only (dh_template; dh_sprites).
+; against the line's numbers (as ln_edge; the C++ port's rowTouches). Sizes 0 and 1 only (dh_template; dh_sprites).
 dh_pf:
 	ld c,(ix + 7)			; (an empty sprite: none)
 	inc c
@@ -121,20 +121,7 @@ dh_pf:
 	ret
 .qf	pop de
 	pop bc
-.lines	ld a,(.tab + 1)
-	ld (.tabf + 1),a
-	ld hl,.clip			; (the rows' ends cut to the playfield, unless the box is
-	ld a,(ix + 3)			; inside it: X at 32 on, X + its clocks at 224 at most)
-	ld (.xsf + 1),a
-	ld (.xef + 1),a
-	cp 32
-	jr c,1F
-	add a,(ix + 8)
-	jr c,1F
-	cp 225
-	jr nc,1F
-	ld hl,.fit
-1:	ld (.ends + 1),hl
+.lines
 	ld a,b				; K: the line's span record (its gaps' index) less its row's
 	sub RIVER_FIRST			; low byte (both one on a line)
 	ld hl,span_top
@@ -156,40 +143,16 @@ dh_pf:
 .k	add a,0
 	ld c,a				; C: the line's span record
 	ld l,b
-.ends	jp 0				; D: the first dot's clock, E: past the last's
-.fit
-.tabf	ld h,high edge_lo		; (inside the playfield: as they are)
-	ld a,(hl)
-.xsf	add a,0
+.tab	ld h,high edge_lo		; D: the first dot's clock, E: past the last's (X plus the
+	ld a,(hl)			; dots', 8 bits: not cut to the playfield, as the C++ port's
+.xs	add a,0				; rowTouches)
 	ld d,a
 	inc h
 	ld a,(hl)
-.xef	add a,0
-	ld e,a
-.lc	ld l,c
-.test	jp 0
-.clip
-.tab	ld h,high edge_lo		; (cut to the playfield's clocks, as ln_clip)
-	ld a,(hl)
-.xs	add a,0
-	jr c,.none			; (past clock 255: none)
-	cp 32
-	jr nc,1F
-	ld a,32
-1:	ld d,a
-	inc h
-	ld a,(hl)
 .xe	add a,0
-	jr nc,1F
-	ld a,255
-1:	cp 225
-	jr c,1F
-	ld a,224
-1:	ld e,a
-	cp d
-	jr c,.none
-	jr nz,.lc
-	jr .none
+	ld e,a
+	ld l,c
+.test	jp 0
 .tedge	DH_GAP eg_e1, eg_e3, .tedge2	; the edge: not inside the water,
 	jr .none
 .tedge2	ld h,high bg_s2			; and on a bank's gap: its start before E, its end after D
