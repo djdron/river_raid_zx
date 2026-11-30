@@ -82,7 +82,7 @@ TS-Conf（ZX Evolution / Pentevo）的移植，是一个独立的项目，在 `t
 7. **游戏结束时的竞争。** 游戏结束时，原版的帧计数器落在其 VBI 之前还是之后取决于该帧的长度；C++ 移植以及本程序取通常情况。`make check-original` 中的两处差异就是这个。
 
 ## 环境限制
-- sjasmplus 1.24.1（提交 5c44bea），Xpeccy+ 提交 0ec06e33，river_raid 提交 1c1366e（分支 `oop`）：`tools/get_deps.sh`。程序跟随的 C++ 移植的每一次改动，都需要把这个提交也移过去。Xpeccy+ 2026.10.1（用户的那个）会画出可见行以下的行，而无窗口的核心不画（`NXFULL=1` 写出整个帧缓冲）。
+- sjasmplus 1.24.1（提交 5c44bea），Xpeccy+ 提交 0ec06e33，river_raid 提交 07f03d7（分支 `oop`）：`tools/get_deps.sh`。程序跟随的 C++ 移植的每一次改动，都需要把这个提交也移过去。Xpeccy+ 2026.10.1（用户的那个）会画出可见行以下的行，而无窗口的核心不画（`NXFULL=1` 写出整个帧缓冲）。
 - Xpeccy+ 的 Next 内核通过 libxpeccy 无窗口使用：没有固件（调色板从 0 开始），不调用 `comp_power_on`；60 Hz 时画面从 Layer 2 的第 0 行开始，50 Hz 时从第 24 行开始。
 - 检查需要 ROM；CI 只构建 .nex（构件不打成 zip）。
 - 代码用制表符缩进。文档：`X.md` 英文，`X.ru.md` 俄文，以及 `X.uk.md`、`X.de.md`、`X.pl.md`、`X.it.md`、`X.es.md`、`X.zh.md`、`X.ja.md`（与 C++ 移植相同）。`tools/doc_languages.py` 在每个标题下写出语言行（新译文中那里写 LANGUAGES 一词）。文档的改动要进入所有语言。

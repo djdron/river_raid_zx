@@ -701,10 +701,8 @@ int main(int argc, char **argv) {
 			const int sc = readZ80(comp, scrollAt);
 			for (int k = 0; k < kRiverLines && size_t(k) < game.river().lines.size(); k++) {
 				const int row = (sc + kRiverTop + k) & 255;
-				rr::Line shores = game.river().lines[size_t(k)];
-				shores.deco = rr::DecoRow();
 				uint8_t line[rr::kLineBytes];
-				shores.bytes(line);
+				rr::lineBytes(rom, game.river().lines[size_t(k)].shores, nullptr, 0, line);
 				for (int x = 0; x < 320; x++) {
 					int c = comp->mem->ramData[sramOffset(kL2FirstPage + x / 32) + (x % 32) * 256 + row];
 					if (c >= 4) c = 1;

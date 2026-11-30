@@ -82,7 +82,7 @@ Port na TS-Conf (ZX Evolution / Pentevo), osobny projekt z własnym budowaniem w
 7. **Wyścig przy końcu gry.** Przy końcu gry licznik klatek oryginału trafia przed lub za jego VBI zależnie od długości klatki; port C++, a więc i program, przyjmuje zwykły przypadek. Dwie różnice w `make check-original` to właśnie to.
 
 ## Ograniczenia środowiska
-- sjasmplus 1.24.1 (commit 5c44bea), Xpeccy+ commit 0ec06e33, river_raid commit 1c1366e (gałąź `oop`): `tools/get_deps.sh`. Każda zmiana portu C++, za którą idzie program, wymaga przesunięcia i tego commita. Xpeccy+ 2026.10.1 (użytkownika) rysuje wiersze poniżej widocznych, których rdzeń bez okna nie rysuje (`NXFULL=1` zapisuje cały bufor klatki).
+- sjasmplus 1.24.1 (commit 5c44bea), Xpeccy+ commit 0ec06e33, river_raid commit 07f03d7 (gałąź `oop`): `tools/get_deps.sh`. Każda zmiana portu C++, za którą idzie program, wymaga przesunięcia i tego commita. Xpeccy+ 2026.10.1 (użytkownika) rysuje wiersze poniżej widocznych, których rdzeń bez okna nie rysuje (`NXFULL=1` zapisuje cały bufor klatki).
 - Rdzeń Next z Xpeccy+ jest używany bez okna przez libxpeccy: bez firmware (palety zaczynają się od 0), bez `comp_power_on`; przy 60 Hz jego obraz zaczyna się od wiersza 0 Layer 2, przy 50 Hz od 24.
 - Testy potrzebują ROM-u; CI tylko buduje .nex (artefakt bez zip).
 - Wcięcia tabulatorami. Dokumentacja: `X.md` po angielsku, `X.ru.md` po rosyjsku oraz `X.uk.md`, `X.de.md`, `X.pl.md`, `X.it.md`, `X.es.md`, `X.zh.md`, `X.ja.md` (jak w porcie C++). `tools/doc_languages.py` pisze linię języków pod każdym tytułem (w nowym tłumaczeniu stoi tam słowo LANGUAGES). Zmiana dokumentu trafia do wszystkich języków.
