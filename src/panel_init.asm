@@ -233,7 +233,8 @@ panel_init:
 	nextreg $1B,PANEL_LAST_NTSC
 	nextreg $6B,%10000010
 	call pl_pics			; the other players' and missiles' patterns
-	jp obj_pics			; the objects' patterns
+	call obj_pics			; the objects' patterns
+	jp deco_pics			; the decorations'
 
 ; the dot B of row E of the logo's player 2 part: its colour (E + 1) or 0
 .logo_dot
@@ -341,7 +342,6 @@ bank_init:
 	pop hl
 	inc hl
 	djnz 1B
-	call pix_sets
 	ld e,1
 	ld a,e
 	ld (ap_bank_on),a
@@ -365,36 +365,3 @@ bank_init:
 	ld (bank_n),a
 	ret
 
-; The dots' tables of the two greens (bank_cols' first two), always there: pix_set0 (page 1)
-; and pix_set1 (page 12, at $4000 while they are made), 4 pages each: page k's byte b is b's
-; dot k as Layer 2 has it: 0, 2, 3 themselves, 1 the green's entry (1, 4) (a decoration's
-; row: render_line)
-pix_sets:
-	nextreg $52,DATA_PAGE
-	ld e,1
-	ld h,high pix_set0
-	call .one
-	ld e,4
-	ld h,high pix_set1 - $20
-	jp .one
-.one	ld c,0				; C: the dot
-.page	ld l,0
-.byte	ld a,l
-	ld b,c
-	inc b
-2:	rlca
-	rlca
-	djnz 2B
-	and 3
-	cp 1
-	jr nz,3F
-	ld a,e
-3:	ld (hl),a
-	inc l
-	jr nz,.byte
-	inc h
-	inc c
-	ld a,c
-	cp 4
-	jr c,.page
-	ret

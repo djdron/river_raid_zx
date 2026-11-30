@@ -581,6 +581,8 @@ start_decoration:
 	inc hl
 	ld d,(hl)
 	ld (DECO_BITMAP),de
+	ld a,1				; (its first row drawn: its sprites, deco_add)
+	ld (deco_new),a
 	ret
 
 ; ------------------------------------------------------------------------------------------
@@ -589,10 +591,8 @@ start_decoration:
 ; generator's position (pixels), each shore's edge 4 dots from x + 28 (a left one: the bank's
 ; end, then the water) or x + 32 (a right one: the water's end, then the bank), in clocks
 ; (32 + the pixel). Into the line's numbers (spans.asm) at span_top - 1: the water's gaps
-; (eg_*) and the bank's (bg_*); and the decoration's row (dl_deco_*) for render_line.
+; (eg_*) and the bank's (bg_*); and the decoration's row (its sprites: deco_add).
 draw_line:
-	xor a				; no decoration's row yet
-	ld (dl_deco_w),a
 	ld hl,span_top			; L: the new line's numbers
 	dec (hl)
 	ld l,(hl)
@@ -722,17 +722,19 @@ draw_line:
 1:	or 1
 	ret
 
-; sub $B01A: the decoration's row from byte A (dl_deco_*: render_line puts it over the line),
-; the bitmap's next row (L kept)
+; sub $B01A: the decoration's row from byte A: its first one its sprites (deco_add, when it
+; begins), each one the bitmap's next row (L kept)
 dl_deco:
-	ld (dl_deco_pos),a
+	ld d,a
 	ld a,(DECO_WIDTH)
 	or a
 	ret z
-	ld (dl_deco_w),a
+	ld a,(deco_new)
+	or a
+	call nz,deco_add
 	push hl
 	ld hl,(DECO_BITMAP)
-	ld (dl_deco_ptr),hl
+	ld a,(DECO_WIDTH)
 	add a,l
 	ld l,a
 	jr nc,1F

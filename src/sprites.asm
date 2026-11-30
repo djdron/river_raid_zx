@@ -2,25 +2,28 @@
 ; (Game::drawRiver). On the Atari each player is one byte per scanline at one position; the
 ; Next's sprites are 16x16 (an Atari pixel is 2 sprite pixels, so a byte is 16; double and
 ; quadruple width are the sprite's scale).
-; - The objects (player 3): each is a sprite (two when it has more than 16 rows) with its
-;   rows in their colours, an 8-bit pattern made once and kept while it is used: pixel
-;   128 + colour / 2, the sprites' palette 128-255 the Atari's colours (init_video). The
-;   display puts them in their slot's own sprites (ds_obj); when the DLI fell behind, the rows on the
-;   scanlines are not all the objects' any more, and the sprites come from the scanlines.
-; - The others (one colour each) are cut into runs of up to 16 lines at one position, one
-;   sprite each, with a 4-bit pattern made from the lines' bytes.
+; sprite_list always the same sprites, each its own (a hidden one: not visible, its 5 bytes
+; kept), uploaded whole by apply:
+; - The decorations on the banks (the playfield's: river_gen's dl_deco), under the rest: 6
+;   each (spr_deco: an anchor and 5 relative to it), their patterns made once (deco_pics);
+;   each frame the anchor's Y (deco_frame).
+; - The objects (player 3): two per slot (spr_obj), the picture by kind, type and mirroring
+;   (obj_pic: obj_pics made them all, 4-bit, its rows in their colours), put in by the
+;   display (display_objs.asm: ds_obj).
+; - The others (one colour each): a pattern per frame of the plane, the tank and the shell,
+;   the bullet and the helicopter's missile (pl_pics), a sprite each (spr_pl).
 ; The bank's colour goes with the line (render.asm: line_bank), in Layer 2's palette.
 ;
 ; Palette entries (4-bit patterns: offset * 16 + 1): the shell and the helicopter missile 17,
 ; the tank 33, the plane and its bullet 49; Layer 2: 0 black, 1 and 4-10 the bank's colours
 ; (bank_init), 2 the bank edge, 3 the water.
-; Patterns (8-bit, 256 bytes): 0-11 the 4-bit ones, 12 a frame in turn (24 of 128 bytes);
-; 4-bit 24 on the objects' (made at the start: obj_pics); 62-63 the needle and the logo
-; (4-bit 124-127).
+; Patterns (4-bit): the players' below 24, the objects' from 24 (obj_pics), the decorations'
+; after them (deco_pics), 124-127 the needle and the logo.
 
 OBP_FIRST	equ 24			; the objects' patterns (4-bit, obj_pics); the players' below
 OBJ_BANK_A	equ 14			; the objects' sprite palette banks (obj_pics)
 OBJ_BANK_B	equ 15
+DECO_BANK	equ 7			; the decorations' (deco_pics: 1 black, 2 the edge, 3 the water)
 OBJ_ENTRIES	equ 64			; obj_lookup's entries at most
 COPPER_WAIT_H	equ 40			; where in the line before a river line the Copper changes colours
 CP_COLOURS	equ 11			; Layer 2's entries the panel's rows make black, grey, and back
@@ -28,10 +31,34 @@ SHELL_OFFSET	equ 1
 TANK_OFFSET	equ 2
 PLANE_OFFSET	equ 3
 
+; deco_frame's decoration K (C: the frame's scroll)
+	macro DECO_Y k
+	ld a,(spr_deco + 30 * k + 3)	; shown
+	rla
+	jr nc,.n
+	ld a,(deco_row + k)
+	sub c
+	cp RIVER_TOP + RIVER_LINES
+	jr nc,.g
+	ld (spr_deco + 30 * k + 1),a
+	add a,16
+	cp RIVER_TOP + RIVER_LINES
+	jr c,.n
+	ld a,$40			; (sprites 3-5: not visible)
+	ld (spr_deco + 30 * k + 18),a
+	ld (spr_deco + 30 * k + 23),a
+	ld (spr_deco + 30 * k + 28),a
+	jr .n
+.g	ld a,$40			; (the anchor not visible: none of them)
+	ld (spr_deco + 30 * k + 3),a
+.n
+	endm
+
 build_sprites:
 	ld a,(busy)			; a reset's frames: player-missile memory as the last
 	or a				; prepare left it (none runs meanwhile): the same sprites
 	jp nz,build_copper
+	call deco_frame
 	ld hl,spr_pl + 3		; the players: none shown, then those that are
 	ld de,5
 	ld b,5
@@ -107,6 +134,166 @@ build_sprites:
 	ld hl,spr_pl + 20
 	call pl_sprite
 1:	jp build_copper
+
+; ------------------------------------------------------------------------------------------
+; The decorations: DECO_MAX at once, each its own 6 sprites (spr_deco), taken in turn: an
+; anchor (its top left: X, Y, shown or not) and 5 relative to it (32 dots across, 16 rows
+; down; those of its patterns deco_pic has not: hidden); deco_row its top row in Layer 2, the
+; anchor's Y each frame that less the frame's scroll
+
+; A decoration's first row on this line at byte D (dl_deco; push_line moves the scroll after
+; it: the line's row is scroll - 1 + RIVER_TOP): the next one's sprites (HL, BC kept)
+deco_add:
+	push hl
+	push bc
+	xor a
+	ld (deco_new),a
+	ld a,(deco_next)		; E: which
+	ld e,a
+	inc a
+	cp DECO_MAX
+	jr c,1F
+	xor a
+1:	ld (deco_next),a
+	ld a,(DECO_WIDTH)		; BC: its patterns (deco_pic + 6 x width)
+	ld c,a
+	add a,a
+	add a,c
+	add a,a
+	add a,low deco_pic
+	ld c,a
+	ld a,high deco_pic
+	adc a,0
+	ld b,a
+	ld hl,ROM_DECO_ROWS		; its top row: the line's - (rows - 1)
+	ld a,(DECO_WIDTH)
+	add a,l
+	ld l,a
+	jr nc,2F
+	inc h
+2:	ld a,(scroll)
+	add a,RIVER_TOP
+	sub (hl)
+	ld hl,deco_row
+	push af
+	ld a,l
+	add a,e
+	ld l,a
+	pop af
+	ld (hl),a
+	ld a,e				; HL: its sprites (spr_deco + 30 E: 32 E - 2 E)
+	add a,a
+	ld l,a
+	add a,a
+	add a,a
+	add a,a
+	add a,a
+	sub l
+	add a,low spr_deco
+	ld l,a
+	ld h,high spr_deco
+	push hl
+	ld l,d				; DE: X = 8 x its byte - 2 x WINDOW_FIRST (9 bits)
+	ld h,0
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	ld de,-2 * WINDOW_FIRST
+	add hl,de
+	ex de,hl
+	pop hl
+	ld (hl),e			; the anchor: X
+	inc l
+	inc l				; (Y: deco_frame)
+	ld a,d				; the bank, X's bit 8
+	and 1
+	or DECO_BANK << 4
+	ld (hl),a
+	inc l
+	ld a,(bc)			; visible, 5 bytes, pattern / 2
+	ld d,a
+	srl a
+	or $C0
+	ld (hl),a
+	inc l
+	ld a,d				; 4 bits, the half (N6), a composite's anchor, double width
+	rrca
+	rrca
+	and $40
+	or $80 | %00001000
+	ld (hl),a
+	inc l
+	ld de,32			; the others: D the row's Y, E X (relative)
+.r	inc c
+	ld a,e
+	ld (hl),a			; X, Y
+	inc l
+	ld (hl),d
+	inc l
+	ld (hl),DECO_BANK << 4		; (the palette, no mirroring)
+	inc l
+	ld a,(bc)			; visible, 5 bytes, pattern / 2 (none: hidden)
+	cp $FF
+	jr z,3F
+	push af
+	srl a
+	or $C0
+	ld (hl),a
+	inc l
+	pop af				; relative, the half (N6), double width
+	rrca
+	rrca
+	rrca
+	and $20
+	or $40 | %00001000
+	jr 4F
+3:	ld (hl),$40
+	inc l
+	ld a,$40
+4:	ld (hl),a
+	inc l
+	ld a,e				; the next: 32 dots on, or the row below
+	add a,32
+	ld e,a
+	cp 96
+	jr c,.r
+	ld e,0
+	ld a,d
+	add a,16
+	ld d,a
+	cp 32
+	jr c,.r
+	call deco_frame			; (its Y)
+	pop bc
+	pop hl
+	ret
+
+; The decorations' Y: the anchor's, its top row less the frame's scroll; one below the river
+; gone, its second row below the river hidden (no sprite's lines reach past OBJ_LAST)
+deco_frame:
+	ld a,(show_scroll)
+	ld c,a
+	DECO_Y 0
+	DECO_Y 1
+	DECO_Y 2
+	DECO_Y 3
+	DECO_Y 4
+	DECO_Y 5
+	assert DECO_MAX == 6
+	ret
+
+; No decoration (the start, a reset's end: gone with the picture)
+deco_clear:
+	xor a
+	ld (deco_new),a
+	ld (deco_next),a
+	ld hl,spr_deco + 3
+	ld de,5
+	ld b,6 * DECO_MAX
+1:	ld (hl),$40
+	add hl,de
+	djnz 1B
+	ret
 
 ; The objects' sprites at the display's start: none shown (ds_obj puts in those drawn)
 obj_off:
@@ -226,7 +413,9 @@ apply:
 	out (c),a
 	ld hl,sprite_list
 	ld c,$57
-	ld b,SPRITE_BYTES
+	ld b,0				; (256 bytes, then the rest)
+	otir
+	ld b,SPRITE_BYTES - 256
 	otir
 	nextreg $43,$A0			; the colours of the shell, the tank and the plane
 	nextreg $40,SHELL_OFFSET * 16 + 1
@@ -275,6 +464,24 @@ apply:
 	inc hl
 	inc hl
 	ld (hl),a
+	nextreg $43,%10100000		; the decorations' edge and water (black while the river's
+	ld de,0				; rows are hidden)
+	ld a,(l2_hidden)
+	or a
+	jr nz,5F
+	ld a,(show_edge)
+	call .colour
+	ld d,a
+	ld a,(show_water)
+	call .colour
+	ld e,a
+5:	nextreg $40,DECO_BANK * 16 + 2
+	ld a,d
+	nextreg $41,a
+	nextreg $40,DECO_BANK * 16 + 3
+	ld a,e
+	nextreg $41,a
+	nextreg $43,%10010000		; (Layer 2's again)
 	call panel_frame
 	nextreg $62,0			; the Copper: stopped, the list (when it changed, or only the
 	nextreg $61,0			; X scroll: its last MOVE's value), started for each frame

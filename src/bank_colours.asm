@@ -4,8 +4,8 @@
 
 ; The bank's colour of the line just generated (the C++ port's lineBankColour): the bridge's
 ; road colour by the row the line shows (road_row: set when the bridge is placed or put back,
-; a line on with each line, scroll_objects), else the frame's (bank_colour); rl_set its set
-; of tables (pix_sets). It changes only by a bridge: past one, the same set as the line before
+; a line on with each line, scroll_objects), else the frame's (bank_colour). It changes only
+; by a bridge: past one, the same colour as the line before
 line_bank:
 	ld a,(road_row)
 	cp $7F
@@ -47,15 +47,6 @@ line_bank:
 	ld b,a
 1:	ld a,b
 	ld (rl_sub),a
-	ld a,c				; a decoration's bytes: the greens' own sets (none on a road
-	ld b,high pix_set0		; line: the first's)
-	or a
-	jr z,3F
-	dec a
-	jr nz,3F
-	ld b,high pix_set1
-3:	ld a,b
-	ld (rl_set),a
 	ret
 
 ; Layer 2's bank entries: their colours (E = 1), or black (E = 0)

@@ -11,10 +11,10 @@ RL_CLOCK0	equ 32 + WINDOW_FIRST	; the clock of Layer 2's column 0
 ; By the line's numbers (spans.asm, at span_top: draw_line's): the whole row the bank's
 ; colour (its entry, line_bank; the edge's on a flashing line: a bank gap to its end), the
 ; water's gaps over it, the edges (4 clocks either side of each water gap), a small island's
-; inside (water gaps two, bank gaps one: the edge's), and a decoration's row (dl_deco_*)
-; through the line's set of tables.
+; inside (water gaps two, bank gaps one: the edge's). The decorations are sprites
+; (sprites.asm: deco_add).
 render_line:				; into Layer 2's row A (stored by columns: byte x * 256 + y,
-	push ix				; 32 columns per 8K page)
+					; 32 columns per 8K page)
 	push af
 	call line_bank
 	pop af
@@ -43,12 +43,12 @@ render_line:				; into Layer 2's row A (stored by columns: byte x * 256 + y,
 	ld d,high eg_e3
 	ld a,(de)
 	inc a
-	jr z,.deco
+	ret z
 	call .edges
 	ld d,high bg_e3			; a small island (one bank gap): the edge's inside
 	ld a,(de)
 	inc a
-	jr nz,.deco
+	ret nz
 	ld d,high eg_s2
 	ld a,(de)
 	ld b,a
@@ -56,77 +56,7 @@ render_line:				; into Layer 2's row A (stored by columns: byte x * 256 + y,
 	ld a,(de)
 	ld c,a
 	ld a,2
-	call rl_cols
-.deco	ld a,(dl_deco_w)		; a decoration's row: its bytes through the line's tables
-	or a
-	jr z,.end
-	ld c,a				; C: its bytes
-	ld de,(dl_deco_ptr)
-	ld a,(dl_deco_pos)		; (byte p at clock 4 p: the window's from byte 5)
-	sub WINDOW_FIRST / 4
-	jr nc,2F
-	neg				; (bytes left of the window: past them)
-	cp c
-	jr nc,.end
-	ld b,a
-	ld a,c
-	sub b
-	ld c,a
-	ld a,b
-	add a,e
-	ld e,a
-	jr nc,3F
-	inc d
-3:	xor a
-2:	ld b,a				; (to the window's end, byte 40)
-	add a,c
-	sub 40
-	jr c,4F
-	jr z,4F
-	neg
-	add a,c
-	ld c,a
-	jr z,.end
-4:	ld a,b				; its first column: 8 x its byte, 32 a page
-	rrca
-	rrca
-	and $3F
-	add a,L2_FIRST_PAGE
-	ld (rl_page),a
-	nextreg $52,a
-	ld a,b
-	and 3
-	add a,a
-	add a,a
-	add a,a
-	add a,$40
-	ld h,a
-	ld ixl,c
-	ld a,(rl_set)
-	ld ixh,a
-.byte	ld a,(de)
-	ld c,a
-	inc de
-	ld b,ixh
-	rept 3
-	ld a,(bc)
-	ld (hl),a
-	inc h
-	ld (hl),a
-	inc h
-	inc b
-	endr
-	ld a,(bc)
-	ld (hl),a
-	inc h
-	ld (hl),a
-	inc h
-	bit 5,h
-	call nz,rl_next
-	dec ixl
-	jr nz,.byte
-.end	pop ix
-	ret
+	jp rl_cols
 ; the gap at page D, E (its start; its end a page on) in colour A (D, E kept)
 .gap	push af
 	ld a,(de)

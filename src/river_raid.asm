@@ -56,6 +56,7 @@ L2_PAGES	equ 10			; 320x256 bytes
 RIVER_LINES	equ 160
 BANK_COLS	equ 8			; the bank's colours at most: Layer 2's entries 1, 4-10
 RIVER_TOP	equ 40			; Layer 2 row (of 256) of the river's top line
+DECO_MAX	equ 6			; decorations at once (sprites.asm: spr_deco, 6 sprites each)
 WAIT_LINE_NTSC	equ 208			; raster line (ULA numbering) where a frame's work starts:
 WAIT_LINE_PAL	equ 220			; below the scrolling line
 INIT_PAGE	equ 7			; panel_init.asm, at $6000 while it runs
@@ -282,6 +283,7 @@ init_tables:
 	inc l
 	jr nz,.ov
 	call obj_off			; (no object's sprite yet: sprite_list)
+	call deco_clear			; no decoration
 	ld hl,spr_pl + 3
 	ld de,5
 	ld b,5
@@ -492,16 +494,16 @@ P12_SIZE	equ $ - p12_code
 
 ; Buffers (page 12)
 	mmu 3,12
-	org $6000
-	ds 256				; (free)
+	org $6100 - DECO_MAX * 6 * 5
 sprite_list:				; the sprites' attributes for apply, always the same ones:
+spr_deco:	ds DECO_MAX * 6 * 5	; the decorations, 6 each (sprites.asm: deco_add: under the rest),
+	assert $ == $6100
 spr_obj:	ds 2 * SLOTS * 5	; the objects, two each by slot (ds_obj),
 spr_pl:		ds 5 * 5		; the plane, its bullet, the tank, the missile, the shell
 SPRITE_BYTES	equ $ - sprite_list
-	assert high sprite_list == high ($ - 1)
+	assert high spr_obj == high ($ - 1) && SPRITE_BYTES > 256
 	align 256
 copper_list:	ds 256			; (the panel's part and copper_start: ~140 bytes)
-pix_set1:	ds 4 * 256		; render_line's dots' tables for the second green (pix_sets)
 ov_exp2:	ds 2 * 256		; dh_obj: a byte's dots doubled (2 bytes: pages), and
 ov_exp4:	ds 4 * 256		; quadrupled (4)
 eg_e1:		ds 256			; per span record (line), the water's gaps between its
@@ -578,9 +580,6 @@ ds_current:	ds 1
 ds_start:	ds 1
 ds_slip:	ds 1
 ds_rows:	ds 1
-dl_deco_w:	ds 1			; draw_line: the line's decoration row: its bytes (0 none),
-dl_deco_pos:	ds 1			; its first byte,
-dl_deco_ptr:	ds 2			; its bitmap
 DS_BANKS	equ 48
 ds_y:		ds 1
 ds_flags:	ds 1
@@ -623,8 +622,16 @@ cp_bank_on:	ds 1			; with the bank's colours (0: black, the colours off)
 ap_bank_on:	ds 1			; apply: Layer 2's bank entries the same
 bank_cols:	ds BANK_COLS		; bank_init: the bank's Atari colours, in their entries' order
 bank_n:		ds 1			; how many
-rl_set:		ds 1			; line_bank: the line's set of tables (pix_sets: high byte),
-rl_colour:	ds 1			; and its bank colour
+rl_colour:	ds 1			; line_bank: the line's bank colour
+deco_new:	ds 1			; a decoration begun, its first row not yet drawn (deco_add),
+deco_next:	ds 1			; the next one's sprites (sprites.asm)
+deco_row:	ds DECO_MAX		; each one's top row in Layer 2
+dp_w:		ds 1			; deco_pics (at the start): the width,
+dp_rows:	ds 1			; its rows,
+dp_bitmap:	ds 2			; its bitmap,
+dp_row:		ds 1			; the sprite's first row,
+dp_col:		ds 1			; and its column
+deco_pic:	ds 6 * 11		; the patterns by width (deco_pics)
 rl_sub:		ds 1			; line_bank: the bank's entry, for .table_k
 road_row:	ds 1			; the bridge's road row on the newest line (bit 7: none yet; $7E, $7F: past)
 	align 256
@@ -692,8 +699,6 @@ bg_e1:		ds 256			; per span record (line), its two widest gaps between runs
 bg_s2:		ds 256			; of bank pixels (dh_pf; spans.asm)
 bg_e3:		ds 256
 bg_s4:		ds 256
-	align 256
-pix_set0:	ds 4 * 256		; render_line's dots' tables for the first green (pix_sets)
 G4_TAB		equ $FD00 - 465		; pk_g4: per state of the 5-bit and 4-bit counters (m: m mod 31,
 	assert $ <= G4_TAB		; m mod 15), $FF a pulse not let through, else the 4-bit
 	org G4_TAB			; counter's bit; twice, so that a step lands in the second

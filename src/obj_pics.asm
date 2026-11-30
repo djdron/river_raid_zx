@@ -489,3 +489,177 @@ obj_lookup:
 	ld a,(hl)
 	ret
 
+
+; The decorations' patterns, made once at the start after the objects' (op_p on): for each
+; width (3, 4, 5, 6, 8, 10 bytes) its bitmap as up to 3 x 2 sprites (16 dots: 4 bytes, the
+; sprite at double width; 16 rows), deco_pic + 6 x width + 3 x row + column the pattern ($FF
+; none); a dot 1 pixel: the bank's dot 0 (transparent: Layer 2's bank under it), black 1,
+; the edge 2, the water 3 (DECO_BANK; its 1 black here, 2 and 3 by apply). The bitmap's first
+; row the lowest (the first drawn)
+deco_pics:
+	nextreg $43,%00100000		; DECO_BANK's 1: black
+	nextreg $40,DECO_BANK * 16 + 1
+	nextreg $41,0
+	ld hl,deco_pic
+	ld b,6 * 11
+1:	ld (hl),$FF
+	inc hl
+	djnz 1B
+	ld hl,.widths
+.w	ld a,(hl)
+	or a
+	ret z
+	inc hl
+	push hl
+	call .one
+	pop hl
+	jr .w
+.widths	db 3, 4, 5, 6, 8, 10, 0
+.one	ld (dp_w),a
+	ld e,a
+	ld d,0
+	ld hl,ROM_DECO_ROWS
+	add hl,de
+	ld a,(hl)
+	ld (dp_rows),a
+	ld hl,ROM_DECO_BITMAP
+	add hl,de
+	add hl,de
+	ld a,(hl)
+	inc hl
+	ld h,(hl)
+	ld l,a
+	ld (dp_bitmap),hl
+	xor a				; the sprites: 16 rows down, 4 bytes across
+	ld (dp_row),a
+.rb	xor a
+	ld (dp_col),a
+.col	ld a,(dp_w)			; deco_pic + 6 x width + 3 x row + column
+	ld b,a
+	add a,a
+	add a,b
+	add a,a
+	ld b,a
+	ld a,(dp_row)			; (rows: 0, 16)
+	rrca
+	rrca
+	rrca
+	rrca
+	ld c,a
+	add a,a
+	add a,c
+	add a,b
+	ld hl,dp_col
+	add a,(hl)
+	ld l,a
+	ld h,0
+	ld de,deco_pic
+	add hl,de
+	ld a,(op_p)
+	ld (hl),a
+	call .pattern
+	ld hl,op_p
+	inc (hl)
+	ld hl,dp_col			; the next 4 bytes
+	inc (hl)
+	ld a,(hl)
+	add a,a
+	add a,a
+	ld hl,dp_w
+	cp (hl)
+	jr c,.col
+	ld a,(dp_row)			; the next 16 rows
+	add a,16
+	ld (dp_row),a
+	ld hl,dp_rows
+	cp (hl)
+	jr c,.rb
+	ret
+; pattern op_p: rows dp_row on, bytes 4 x dp_col on
+.pattern
+	ld a,(op_p)			; pattern / 2, the half (bit 7)
+	ld c,a
+	srl a
+	bit 0,c
+	jr z,1F
+	or $80
+1:	ld bc,$303B
+	out (c),a
+	ld a,(dp_row)
+	ld c,a				; C: the row
+	ld b,16
+.row	push bc
+	ld a,(dp_rows)			; none past the last row
+	sub c
+	jr z,.blank
+	jr c,.blank
+	dec a				; the bitmap's row rows - 1 - row: its bytes from
+	ld l,a				; bitmap + width x it + 4 x column
+	ld h,0
+	ld a,(dp_w)
+	ld e,a
+	ld d,h
+	ld b,8
+	ld a,l
+	ld l,h
+2:	add hl,hl
+	rla
+	jr nc,3F
+	add hl,de
+3:	djnz 2B
+	ld de,(dp_bitmap)
+	add hl,de
+	ld a,(dp_col)
+	add a,a
+	add a,a
+	ld e,a
+	ld d,0
+	add hl,de
+	ld b,4
+	ld a,(dp_w)			; C: its bytes left in the row
+	sub e
+	ld c,a
+.byte	ld a,c
+	or a
+	jr z,4F
+	dec c
+	ld a,(hl)
+	inc hl
+	ld d,a
+	call .dots
+	call .dots
+	djnz .byte
+	jr .rowe
+4:	xor a
+	out ($5B),a
+	out ($5B),a
+	djnz 4B
+	jr .rowe
+.blank	xor a
+	ld b,8
+5:	out ($5B),a
+	djnz 5B
+.rowe	pop bc
+	inc c
+	djnz .row
+	ret
+; two dots of D (from the top bits) as a byte of two pixels (D on by 4 bits)
+.dots	call .dot
+	add a,a
+	add a,a
+	add a,a
+	add a,a
+	ld e,a
+	call .dot
+	or e
+	out ($5B),a
+	ret
+.dot	xor a				; 0 and 1 swapped: the bank's transparent, black 1
+	rl d
+	rla
+	rl d
+	rla
+	cp 2
+	ret nc
+	xor 1
+	ret

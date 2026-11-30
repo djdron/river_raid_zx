@@ -723,6 +723,8 @@ clear_layer2_page:			; (two; none in the reset's first frame, l2_wait: its
 
 ; The main loop continues after sub $B0F1.
 finish_reset:
+	call deco_clear			; (the decorations gone with the picture; their colours
+					; black while it was cleared, apply)
 	ld hl,resume
 	ld a,(hl)
 	ld (hl),0

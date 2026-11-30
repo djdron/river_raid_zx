@@ -703,7 +703,8 @@ int main(int argc, char **argv) {
 		}
 		{   // the playfield: each river line in Layer 2 (its colour clocks 20-179, 2 columns each:
 			// 0, the bank's entries (1, 4..), 2, 3) against the C++ port's line (instead of screen
-			// memory, which the program does not keep)
+			// memory, which the program does not keep); the decorations are sprites: under them
+			// Layer 2 has the bank (the picture's compare has them)
 			const int sc = readZ80(comp, scrollAt);
 			for (int k = 0; k < kRiverLines && size_t(k) < game.river().lines.size(); k++) {
 				const int row = (sc + kRiverTop + k) & 255;
@@ -713,7 +714,7 @@ int main(int argc, char **argv) {
 					if (c >= 4) c = 1;
 					const int p = 20 + x / 2;
 					const int want = (line[size_t(p >> 2)] >> (6 - 2 * (p & 3))) & 3;
-					if (c != want) {
+					if (c != want && c != 1) {
 						playfieldBad++;
 						std::snprintf(b, sizeof b, "playfield, river line %d (row %d), column %d: %d, c++ %d", k, row, x, c, want);
 						diffs.push_back(b);
@@ -823,6 +824,15 @@ int main(int argc, char **argv) {
 			game.loadFromRam(ram);   // go on from the Z80's state
 		}
 		// in time: one Atari frame per Next frame
+		if (getenv("NXPEEK") && f == frames) {   // NXPEEK=name: a byte of the program's at the end (name+N: N bytes on)
+			std::string nm(getenv("NXPEEK"));
+			const size_t plus = nm.find('+');
+			const uint16_t at = uint16_t(symbol(argv[2], nm.substr(0, plus).c_str()) + (plus == std::string::npos ? 0 : std::atoi(nm.c_str() + plus + 1)));
+			const int n = getenv("NXPEEKN") ? std::atoi(getenv("NXPEEKN")) : 1;   // (NXPEEKN bytes)
+			std::printf("%s ($%04X):", nm.c_str(), at);
+			for (int i = 0; i < n; i++) std::printf(" %02X", readZ80(comp, uint16_t(at + i)));
+			std::printf("\n");
+		}
 		if (getenv("NXHIST") && f == frames) {
 			// NXHIST=file: the time spent at each instruction over one frame's work
 			runTo(applyHook);
