@@ -42,7 +42,7 @@ palette: build/tools/mkpalette build/tools/mkrandom build/tools/mkfont build/too
 	build/tools/mkpalette src/palette.inc
 	build/tools/mkrandom src/random.inc
 	build/tools/mkfont src/font.inc
-	build/tools/mkpoly src/poly17.bin src/poly.inc
+	build/tools/mkpoly src/poly.inc
 
 deps:
 	sh tools/get_deps.sh

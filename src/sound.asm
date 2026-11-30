@@ -28,7 +28,7 @@ SND_CAP		equ 700			; samples a frame at most
 SND_HOLD	equ 400			; past them, the last level held, when they are less than
 SND_HOLD_PAST	equ 600			; this far ahead
 DAC_PORT	equ $DF			; DAC A and D (SpecDrum)
-POLY_PAGE	equ 14			; poly17.bin: pages 14 and 15
+POLY_PAGE	equ 14			; POKEY's 17-bit counter (poly_make): pages 14 and 15
 
 CH_D		equ 0			; a channel's state: samples to its next pulse,
 CH_F		equ 1			; the ticks past them (x 64),

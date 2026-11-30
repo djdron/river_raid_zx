@@ -14,7 +14,7 @@
 ; INT_AT its handler, $4200 on the variables and tables, the stack below $6000; $6000-$63FF
 ; a byte's own value (a read at $6000 + 256 (n - 1) + v latches v into channel n); page 2
 ; (the firmware's page register, #12) at $8000: the ring at $8000, the program at GS_ORG, the
-; 17-bit counter's bits at POLY17 (made at the start from its recurrence).
+; 17-bit counter's bits at POLY17 (made at the start from its recurrence, as the Next's).
 ;
 ; GS_STATE ($F0, the firmware's "get status") answers GS_READY: the TS-Conf side, run again,
 ; finds the program still there and goes on with it. GS_RESET ($F4, the firmware's own reset
@@ -24,7 +24,7 @@
 
 GS_ORG		equ $8400
 SND_RING	equ $8000		; 1024 bytes (1K-aligned)
-POLY17		equ $C000		; tools/mkpoly's poly17.bin, 16K
+POLY17		equ $C000		; 16K (poly_make)
 SND_LEAD	equ 760			; samples ahead of the INT: 2.4 frames (as the Next)
 SND_CAP		equ 700			; samples a frame at most
 	assert 4 * SND_CAP < 4096	; (pk_channel's division: 12 bits)
@@ -221,7 +221,7 @@ gs_int:	push af
 INT_LEN		equ $ - int_code
 	assert INT_AT + INT_LEN <= vars
 
-; POKEY's 17-bit counter at the ticks (tools/mkpoly's poly17.bin), at POLY17: bit k is bit k
+; POKEY's 17-bit counter at the ticks (the Next's poly_make, sound_ay.asm), at POLY17: bit k is bit k
 ; mod 8 of byte k / 8; its recurrence q(k) = q(k - 9) ^ q(k - 11) ^ q(k - 12) ^ q(k - 17)
 ; makes 8 at a time from the 3 bytes before (B, C, D)
 poly_make:

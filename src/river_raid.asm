@@ -131,6 +131,10 @@ start:
 	xor a
 	ld (cpu_14),a
 	ld (spd_keys),a
+	nextreg $53,INIT_PAGE		; POKEY's 17-bit counter for the sound (sound_ay.asm)
+	nextreg $50,POLY_PAGE
+	nextreg $51,POLY_PAGE + 1
+	call poly_make
 	nextreg $50,ATARI_RAM_PAGE	; the Atari's RAM at $0000-$3FFF
 	nextreg $51,ATARI_RAM_PAGE + 1
 	nextreg $53,DATA_PAGE
@@ -709,11 +713,7 @@ g4_tab:		ds 2 * 465		; copy at most (from $FD00 on: 465 back)
 	assert $ < $FF00		; (the stack above)
 
 ; ------------------------------------------------------------------------------------------
-	mmu 0 1,POLY_PAGE		; POKEY's 17-bit counter (sound.asm)
-	org $0000
-	incbin "poly17.bin"
 	ifdef TEST
-	savebin "build/test_poly.bin",$0000,$4000
 	mmu 4,4
 	savebin "build/test_page4.bin",$8000,$2000
 	mmu 6,6
@@ -726,6 +726,6 @@ g4_tab:		ds 2 * 465		; copy at most (from $FD00 on: 465 back)
 	savenex open "build/river_raid.nex",entry,0
 	savenex core 3,0,0
 	savenex cfg 0
-	savenex bank 2,3,6,7
+	savenex bank 2,3,6
 	savenex close
 	endif

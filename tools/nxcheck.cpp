@@ -289,8 +289,6 @@ int main(int argc, char **argv) {
 		const std::string path = std::string(argv[2]) + "/test_page" + std::to_string(kCodePages[i]) + ".bin";
 		if (!readFile(path, code[i]) || code[i].size() != 0x2000) { std::fprintf(stderr, "cannot read %s\n", path.c_str()); return 2; }
 	}
-	std::vector<uint8_t> poly;   // POKEY's 17-bit counter for the sound, pages 14-15
-	if (!readFile(std::string(argv[2]) + "/test_poly.bin", poly) || poly.size() != 0x4000) { std::fprintf(stderr, "cannot read test_poly.bin\n"); return 2; }
 	const int frames = std::atoi(argv[3]);
 	const uint16_t copperBytes = symbol(argv[2], "copper_bytes"), copperList = symbol(argv[2], "copper_list");
 	long copperBad = 0, bankBad = 0, playfieldBad = 0;
@@ -331,7 +329,6 @@ int main(int argc, char **argv) {
 	sram[2] = 0x80;
 	for (int i = 0; i < 4; i++) std::memcpy(sram + sramOffset(kCodePages[i]), code[i].data(), 0x2000);
 	std::memcpy(sram + sramOffset(kRomPage), romData.data(), 0x2000);
-	std::memcpy(sram + sramOffset(14), poly.data(), 0x4000);
 
 	// NXBRIDGE=n: every game starts at bridge n (as river_raid -bridge): the C++ port's starts
 	// (RiverGen::setRiver), the program's from the ROM's tables ($B494 checkpoints, $B4A4
@@ -960,6 +957,19 @@ int main(int argc, char **argv) {
 		if (gameNumbers >> n & 1) numbers += (numbers.empty() ? "" : ",") + std::to_string(n + 1);
 	std::printf("played: %ld games started (games %s), %ld crashes, %ld games over, up to bridge %ld; %ld frames paused, %ld of resets\n",
 		games, numbers.empty() ? "-" : numbers.c_str(), crashes, gameOvers, maxBridge, pausedFrames, busyFrames);
+	{   // POKEY's 17-bit counter as the start made it (poly_make, pages 14-15): tick k sees the
+		// counter's bit 28k (tools/mkpoly, the C++ port's polySequence), bit k at byte k / 8
+		std::vector<uint8_t> seq;
+		uint32_t p = 0x1FFFF;
+		do { seq.push_back(uint8_t(p & 1)); p = ((p << 1) | (((p >> 16) ^ (p >> 11)) & 1)) & 0x1FFFF; } while (p != 0x1FFFF);
+		int polyBad = 0;
+		for (size_t i = 0; i < 0x4000; i++) {
+			uint8_t b = 0;
+			for (size_t k = 0; k < 8; k++) b |= uint8_t(seq[(28 * (8 * i + k)) % seq.size()] << k);
+			if (sram[sramOffset(14) + i] != b) polyBad++;
+		}
+		std::printf("POKEY's 17-bit counter (pages 14-15): %d bytes wrong\n", polyBad);
+	}
 	std::printf("Copper: %ld frames with its memory not the list; the bank's colour by line differed in %ld frames, the playfield in %ld\n", copperBad, bankBad, playfieldBad);
 	std::printf("sound: %.1f samples a frame on average; making them (pokey_frame) %lld ticks on average, %lld at most (frame %d)\n",
 		sndFrames ? double(sndSamples) / double(sndFrames) : 0.0, worked ? sndSum / worked : 0, sndMax, sndMaxFrame);

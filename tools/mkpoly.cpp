@@ -1,11 +1,10 @@
-// Writes POKEY's noise for the sound (sound.asm): the output bits of its polynomial counters at
-// the 64 kHz clock's ticks, which come every 28 machine cycles. The counters advance every
-// cycle, so tick k sees bit 28k of each sequence (the C++ port's PokeySound, polySequence).
-//   <out.bin>: the 17-bit counter, 131071 bits, bit k at byte k / 8, bit k % 8, then one more
-//              (bit 0 again) to fill 16384 bytes;
-//   <out.inc>: the 5-bit (31) and 4-bit (15) ones, a byte (0 or 1) each, 64 bytes apart.
+// Writes POKEY's noise for the sound (sound.asm): the output bits of its 5-bit (31) and 4-bit
+// (15) polynomial counters at the 64 kHz clock's ticks, which come every 28 machine cycles. The
+// counters advance every cycle, so tick k sees bit 28k of each sequence (the C++ port's
+// PokeySound, polySequence); a byte (0 or 1) each, 64 bytes apart. The 17-bit counter's 16K is
+// made by the program at the start (sound_ay.asm, poly_make; nxcheck checks it).
 //
-// usage: mkpoly <out.bin> <out.inc>
+// usage: mkpoly <out.inc>
 #include <cstdint>
 #include <cstdio>
 #include <vector>
@@ -27,29 +26,19 @@ static std::vector<uint8_t> atTicks(const std::vector<uint8_t> &s) {
 }
 
 int main(int argc, char **argv) {
-	if (argc < 3) {
-		std::fprintf(stderr, "usage: %s <out.bin> <out.inc>\n", argv[0]);
+	if (argc < 2) {
+		std::fprintf(stderr, "usage: %s <out.inc>\n", argv[0]);
 		return 2;
 	}
-	const auto q17 = atTicks(polySequence(0x1FFFF, 0x1FFFF, 16, 11));
 	const auto q5 = atTicks(polySequence(0x1F, 0x1F, 4, 2));
 	const auto q4 = atTicks(polySequence(0x0F, 0x0F, 3, 2));
-	if (q17.size() != 131071 || q5.size() != 31 || q4.size() != 15) {
+	if (q5.size() != 31 || q4.size() != 15) {
 		std::fprintf(stderr, "unexpected sequence lengths\n");
 		return 1;
 	}
-	std::vector<uint8_t> bin(16384, 0);
-	for (size_t k = 0; k <= q17.size(); k++)
-		if (q17[k % q17.size()]) bin[k / 8] |= uint8_t(1 << (k % 8));
-	FILE *f = std::fopen(argv[1], "wb");
-	if (!f || std::fwrite(bin.data(), 1, bin.size(), f) != bin.size()) {
-		std::fprintf(stderr, "cannot write %s\n", argv[1]);
-		return 1;
-	}
-	std::fclose(f);
-	f = std::fopen(argv[2], "w");
+	FILE *f = std::fopen(argv[1], "w");
 	if (!f) {
-		std::fprintf(stderr, "cannot write %s\n", argv[2]);
+		std::fprintf(stderr, "cannot write %s\n", argv[1]);
 		return 1;
 	}
 	std::fprintf(f, "; POKEY's 4-bit and 5-bit polynomial counters at the 64 kHz ticks (tick k: bit 28k),\n"
