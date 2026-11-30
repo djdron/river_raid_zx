@@ -1036,7 +1036,6 @@ ds_l1:		ds 1
 ds_l2:		ds 1			; display: past the object's last line (dh_obj; 255 past the end)
 ds_rowp:	ds 2
 hit_size:	ds 1			; hit_setup (display_hits.asm): A's size; the window
-hit_win:	ds 2			; cut to the playfield (L, H), when it reaches past it
 pm_empty:	ds 1			; a reset cleared player-missile memory, no prepare since
 dh_desc:	ds 5 * DH_SIZE		; the sprites
 ; the sprites (sprites.asm)
