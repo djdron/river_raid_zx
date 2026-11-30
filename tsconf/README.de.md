@@ -24,15 +24,18 @@ Der Quelltext Routine für Routine, was am gemeinsamen Code des Next geändert i
   und 3 Kante und Wasser; die Uferpunkte jeder neuen Zeile werden im Eintrag ihrer Farbe
   gezeichnet (`line_bank`, nur an einer Brücke ausgerechnet; pro Zeile wird nichts umgeschaltet), so geht die Farbe mit der Zeile:
   kein INT pro Wechsel, nichts zu setzen, während das Bild gezeigt wird.
-- Die Objekte, das Flugzeug, sein Geschoss, der Panzer und die Raketen: Sprites
-  (`sprites.asm`), ihre Bilder beim Start aus den Formen der Cartridge gemacht, jedes Objekt
-  16, 32 und 64 Punkte breit (die Sprites haben keine Skalierung).
-- Die Anzeige und die Laufschrift (`panel_ts.asm`): Die Reihen 184-239 kommen aus einem eigenen
-  Bild, das der Bild-INT an Reihe 184 einsetzt (VPAGE, GYOFFS), im 256-Farben-Modus mit der
-  Bitmap über Tiles und Sprites (GFXOVR); Tile-Ebene 0 das Grau unter den Zeichen (sie verdeckt
-  dort die Sprites des Flusses); die Nadel und das Logo als Sprites darüber. Die Zeichen werden
-  einmal beim Start gezeichnet und vom DMA kopiert; die Laufschrift ist ein Ring aus 32 Zeichen
-  über die 512 Punkte des Bildes, gezeigt ab GXOFFS.
+- Die Objekte, das Flugzeug, seine Kugel, der Panzer, die Raketen und die Dekorationen (Häuser,
+  Straßen, Berge an den Ufern): Sprites (`sprites.asm`), jeder mit seinem eigenen Eintrag im
+  SFILE, jedes Bild geschrieben und vom DMA kopiert; ihre Bilder beim Start aus den Formen des
+  Moduls gemacht, jedes Objekt in 16, 32 und 64 Punkten Breite (die Sprites haben keine
+  Skalierung), jede Dekoration als zwei Sprites (64 Punkte und der Rest).
+- Das Panel und die Laufschrift (`panel_ts.asm`): die Zeilen 184-239 sind Tile-Ebene 1, wie die
+  Tilemap des Next: jedes Zeichen zwei Tiles, einmal beim Start gezeichnet (die erste Zeile und
+  die Laufschrift auch als Tiles, 4 und 1 Punkte tiefer gezeichnet, sodass sich der Y-Versatz
+  der Ebene nie ändert); das Spiel schreibt nur die Map, die Farbbits als Palette der Tiles.
+  Die Laufschrift ist ein Ring von 32 Zeichen über die 512 Punkte der Map, gezeigt ab T1XOFFS,
+  das der Bild-INT an ihrer Zeile setzt; Tile-Ebene 0 das Grau unter den Zeichen (sie verdeckt
+  dort die Sprites des Flusses); Nadel und Logo als Sprites darüber.
 - Tile-Ebene 0 auch schwarz über dem Fluss.
 - Steuerung: Q A O P, Leertaste oder M feuern, Enter START, G SELECT, H Pause, T die Arbeit des Frames am Rand (eine Farbe je Teil, wie auf dem Next), CAPS + 3 der Takt der CPU: 14, 7, 3,5 MHz im Wechsel; Kempston.
 - Der Ton: alles auf einer General Sound (der ursprünglichen Karte oder einer NeoGS), wenn eine
@@ -47,17 +50,19 @@ Der Quelltext Routine für Routine, was am gemeinsamen Code des Next geändert i
   (`sound_ay.asm`): POKEY-Kanäle 1 und 2 auf A und B des zweiten Chips, 3 und 4 auf B und C
   des ersten. In Xpeccy: General Sound einschalten (und TurboSound NedoPC für die AYs).
 
-Bei 14 MHz braucht die Arbeit eines Bildes im Attract-Modus durchschnittlich ~53 000 Takte,
-~89 000 bei voller Geschwindigkeit mit Dauerfeuer ab Brücke 80 (-stress), höchstens ~156 000,
-von ~287 000; bei 7 MHz passt es noch, knapp (höchstens ~102 000 mit -stress, von ~143 400;
-kein Bild verspätet); bei 3,5 MHz (CAPS + 3) kommt kein Frame zu spät, weder im normalen Spiel noch bei Vollgas vom Start (Bot 1, -stress: höchstens ~62 000 von ~71 700); nur bei Vollgas ab Brücke 80 mit allen Slots belegt etwa die Hälfte.
+Bei 14 MHz braucht die Arbeit eines Bildes im Attract-Modus ~41 000 Takte im Schnitt (~60 000
+höchstens), ~64 000 bei voller Geschwindigkeit und Dauerfeuer ab Brücke 80 (-stress), ~93 000
+höchstens, von ~287 000; bei 7 MHz -stress ab Brücke 80 ~54 000 / ~79 000 von ~143 400 (kein
+Bild zu spät); bei 3,5 MHz (CAPS + 3) kommt weder im gewöhnlichen Spiel noch bei voller
+Geschwindigkeit vom Start an ein Bild zu spät (Bot 1, -stress: ~50 000 höchstens, von ~71 700);
+nur bei voller Geschwindigkeit ab Brücke 80 mit allen Slots belegt kommt etwa eins von vierzig
+zu spät.
 
-Speicher (16K-Fenster): $0000 das RAM des Atari (Seite 1; während des Starts Seite 3 mit seiner
-Arbeit), $4000 Puffer, der Zeichensatz des OS ab $7D00 (Seite 5;
-`render_line` blendet dort beim Zeichnen eine Seite des Bildes ein), $8000 das Programm und die
-Cartridge ab $A000 (Seite 2), $C000 Programm, Puffer und Stack (Seite 6); das Bild des Flusses
-ab Seite 32, das der Anzeige ab 64, die Tile-Map in Seite 7, die Punkte der Tiles in Seite 8,
-die der Sprites ab 24.
+Speicher (16K-Fenster): $0000 das RAM des Atari (Seite 1; die Arbeit des Starts, Seite 3,
+während er läuft), $4000 Puffer, der OS-Zeichensatz bei $7D00 (Seite 5; `render_line` legt beim
+Zeichnen eine Seite des Bildes dorthin), $8000 das Programm und das Modul bei $A000 (Seite 2),
+$C000 das Programm, Puffer und der Stack (Seite 6); das Bild des Flusses ab Seite 32, die
+Tile-Map in Seite 7, die Punkte der Tiles in Seite 8, die der Sprites ab 24.
 
     make          build/river_raid.spg: das Programm für den Wild Commander (SPG 1.0); es
                   findet River_Raid.rom selbst auf der SD-Karte (unten)

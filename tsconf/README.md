@@ -23,15 +23,18 @@ The source routine by routine, what changed in the Next's shared code, and a tab
   the water; each new line's bank dots are drawn in its own colour's entry (`line_bank`, worked
   out only by a bridge; nothing switched per line), so the colour goes with the line: no INT per change, nothing to
   set while the picture is shown.
-- The objects, the plane, its bullet, the tank and the missiles: sprites (`sprites.asm`), their
-  pictures made at the start from the cartridge's shapes, each object at 16, 32 and 64 dots
-  across (the sprites have no scale).
-- The panel and the scrolling line (`panel_ts.asm`): rows 184-239 come from a picture of their
-  own, which the frame INT puts in at row 184 (VPAGE, GYOFFS) in the 256-colour mode with the
-  bitmap over the tiles and sprites (GFXOVR); tile layer 0 the grey under the characters (it
-  hides the river's sprites there); the needle and the logo sprites over it. The characters
-  are drawn once at the start and copied by the DMA; the scrolling line is a ring of 32
-  characters across the picture's 512 dots, shown from GXOFFS.
+- The objects, the plane, its bullet, the tank, the missiles and the decorations (houses,
+  roads, mountains on the banks): sprites (`sprites.asm`), each its own entry of the SFILE,
+  written each frame and copied by the DMA; their pictures made at the start from the
+  cartridge's shapes, each object at 16, 32 and 64 dots across (the sprites have no scale),
+  each decoration as two sprites (64 dots and the rest).
+- The panel and the scrolling line (`panel_ts.asm`): rows 184-239 are tile layer 1, as the
+  Next's tilemap: each character two tiles, drawn once at the start (the first row and the
+  scrolling line also as tiles drawn 4 and 1 dots lower, so the layer's Y offset never
+  changes); the game writes only the map, the colour bits as the tiles' palette. The scrolling
+  line is a ring of 32 characters across the map's 512 dots, shown from T1XOFFS, which the
+  frame INT sets at its row; tile layer 0 the grey under the characters (it hides the river's
+  sprites there); the needle and the logo sprites over it.
 - Tile layer 0 also black above the river.
 - The controls: Q A O P, Space or M to fire, Enter START, G SELECT, H pause, T the frame's work on the border (a colour per part, as on the Next), CAPS + 3 the CPU's speed: 14, 7, 3.5 MHz in turn; Kempston.
 - The sound: all of it on a General Sound (the original card or a NeoGS), when there is one:
@@ -45,14 +48,17 @@ The source routine by routine, what changed in the Next's shared code, and a tab
   second chip's A and B, 3 and 4 the first's B and C. On Xpeccy: turn the General Sound on
   (and TurboSound NedoPC for the AYs).
 
-At 14 MHz a frame's work takes ~53 000 ticks on average in the attract mode, ~89 000 at full
-speed always firing from bridge 80 (-stress), ~156 000 at most, of ~287 000; at 7 MHz it
-still fits, just (~102 000 at most with -stress, of ~143 400; no frame late); at 3.5 MHz (CAPS + 3) no frame comes late in ordinary play nor at full speed from the start (bot 1, -stress: ~62 000 at most, of ~71 700); only at full speed from bridge 80, all slots taken, about half do.
+At 14 MHz a frame's work takes ~41 000 ticks on average in the attract mode (~60 000 at most),
+~64 000 at full speed always firing from bridge 80 (-stress), ~93 000 at most, of ~287 000; at
+7 MHz -stress from bridge 80 ~54 000 / ~79 000 of ~143 400 (no frame late); at 3.5 MHz (CAPS +
+3) no frame comes late in ordinary play nor at full speed from the start (bot 1, -stress:
+~50 000 at most, of ~71 700); only at full speed from bridge 80, all slots taken, about one
+frame in forty does.
 
-Memory (16K windows): $0000 the Atari's RAM (page 1; the start's work, page 3, while it runs), $4000 buffers, the OS
-font at $7D00 (page 5; `render_line` puts a page of the picture there while it draws), $8000
-the program and the cartridge at $A000 (page 2), $C000 the program, buffers and the stack
-(page 6); the river's picture from page 32, the panel's from 64, the tile map in page 7, the
+Memory (16K windows): $0000 the Atari's RAM (page 1; the start's work, page 3, while it runs),
+$4000 buffers, the OS font at $7D00 (page 5; `render_line` puts a page of the picture there
+while it draws), $8000 the program and the cartridge at $A000 (page 2), $C000 the program,
+buffers and the stack (page 6); the river's picture from page 32, the tile map in page 7, the
 tiles' dots in page 8, the sprites' from 24.
 
     make          build/river_raid.spg: the program for Wild Commander (SPG 1.0); it finds

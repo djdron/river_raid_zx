@@ -24,15 +24,19 @@ El código fuente rutina a rutina, qué cambió en el código compartido con el 
   con 2 y 3 el borde y el agua; los puntos de orilla de cada línea nueva se dibujan en la
   entrada de su color (`line_bank`, calculado solo en un puente; por línea no se conmuta nada), así el color va
   con la línea: ninguna INT por cambio, nada que poner mientras se muestra la imagen.
-- Los objetos, el avión, su bala, el tanque y los misiles: sprites (`sprites.asm`), sus
-  imágenes hechas al arrancar a partir de las formas del cartucho, cada objeto de 16, 32 y 64
-  puntos de ancho (los sprites no tienen escala).
-- El panel y el texto desplazable (`panel_ts.asm`): las filas 184-239 vienen de una imagen
-  propia, que la INT de cuadro pone en la fila 184 (VPAGE, GYOFFS) en el modo de 256 colores
-  con el bitmap por encima de tiles y sprites (GFXOVR); la capa de tiles 0 es el gris bajo los
-  caracteres (allí oculta los sprites del río); la aguja y el logotipo son sprites encima. Los
-  caracteres se dibujan una vez al arrancar y los copia el DMA; el texto desplazable es un anillo
-  de 32 caracteres sobre los 512 puntos de la imagen, mostrado desde GXOFFS.
+- Los objetos, el avión, su bala, el tanque, los misiles y las decoraciones (casas, carreteras,
+  montañas en las orillas): sprites (`sprites.asm`), cada uno con su propia entrada del SFILE,
+  escrita cada fotograma y copiada por el DMA; sus imágenes hechas al arrancar desde las formas
+  del cartucho, cada objeto con 16, 32 y 64 puntos de ancho (los sprites no tienen escala),
+  cada decoración como dos sprites (64 puntos y el resto).
+- El panel y la línea que se desplaza (`panel_ts.asm`): las filas 184-239 son la capa de tiles
+  1, como el tilemap del Next: cada carácter dos tiles, dibujados una vez al arrancar (la
+  primera fila y la línea que se desplaza también como tiles dibujados 4 y 1 puntos más abajo,
+  así que el desplazamiento Y de la capa nunca cambia); el juego solo escribe el mapa, los bits
+  de color como la paleta de los tiles. La línea que se desplaza es un anillo de 32 caracteres
+  a lo largo de los 512 puntos del mapa, mostrado desde T1XOFFS, que la INT del fotograma pone
+  en su fila; la capa de tiles 0 el gris bajo los caracteres (allí tapa los sprites del río);
+  la aguja y el logo sprites encima.
 - La capa de tiles 0 también es el negro por encima del río.
 - Los controles: Q A O P, Espacio o M para disparar, Enter START, G SELECT, H pausa, T el trabajo del fotograma en el borde (un color por parte, como en la Next), CAPS + 3 la velocidad de la CPU: 14, 7, 3,5 MHz por turno; Kempston.
 - El sonido: todo en una General Sound (la tarjeta original o una NeoGS), si la hay: el propio
@@ -48,17 +52,20 @@ El código fuente rutina a rutina, qué cambió en el código compartido con el 
   segundo chip, 3 y 4 en B y C del primero. En Xpeccy: activa la General Sound (y el TurboSound
   NedoPC para los AY).
 
-A 14 MHz el trabajo de un fotograma ocupa de media ~53 000 ciclos en el modo attract, ~89 000
-a toda velocidad disparando siempre desde el puente 80 (-stress), ~156 000 como máximo, de
-~287 000; a 7 MHz todavía cabe, por poco (~102 000 como máximo con -stress, de ~143 400; ningún
-fotograma se retrasa); a 3,5 MHz (CAPS + 3) ningún fotograma llega tarde ni en el juego normal ni a todo gas desde el principio (bot 1, -stress: ~62 000 como máximo de ~71 700); solo a todo gas desde el puente 80, con todos los huecos ocupados, más o menos la mitad.
+A 14 MHz el trabajo de un fotograma lleva de media ~41 000 ticks en el modo de demostración
+(~60 000 como máximo), ~64 000 a toda velocidad disparando siempre desde el puente 80
+(-stress), ~93 000 como máximo, de ~287 000; a 7 MHz -stress desde el puente 80 ~54 000 /
+~79 000 de ~143 400 (ningún fotograma tarde); a 3,5 MHz (CAPS + 3) ningún fotograma llega tarde
+ni en el juego normal ni a toda velocidad desde el principio (bot 1, -stress: ~50 000 como
+máximo, de ~71 700); solo a toda velocidad desde el puente 80, con todos los slots ocupados,
+llega tarde más o menos uno de cada cuarenta.
 
-Memoria (ventanas de 16K): $0000 la RAM del Atari (página 1; durante el arranque la página 3 con
-su trabajo), $4000 los búferes, la fuente del sistema operativo
-desde $7D00 (página 5; `render_line` pone ahí una página de la imagen mientras dibuja), $8000
-el programa y el cartucho desde $A000 (página 2), $C000 el programa, los búferes y la pila
-(página 6); la imagen del río desde la página 32, la del panel desde la 64, el mapa de tiles en
-la página 7, los puntos de los tiles en la página 8, los de los sprites desde la 24.
+Memoria (ventanas de 16K): $0000 la RAM del Atari (página 1; el trabajo del arranque, página 3,
+mientras corre), $4000 búferes, la fuente del SO en $7D00 (página 5; `render_line` pone allí
+una página de la imagen mientras dibuja), $8000 el programa y el cartucho en $A000 (página 2),
+$C000 el programa, búferes y la pila (página 6); la imagen del río desde la página 32, el mapa
+de tiles en la página 7, los puntos de los tiles en la página 8, los de los sprites desde la
+24.
 
     make          build/river_raid.spg: el programa para Wild Commander (SPG 1.0); encuentra él
                   mismo River_Raid.rom en la tarjeta SD (abajo)

@@ -25,16 +25,19 @@ Il sorgente routine per routine, cosa è cambiato nel codice in comune con il Ne
   e acqua; i punti di riva di ogni nuova riga sono disegnati nella voce del suo colore
   (`line_bank`, calcolato solo a un ponte; per riga non si commuta niente), così il colore va con la riga: nessun
   INT per cambio, niente da impostare mentre l'immagine è mostrata.
-- Gli oggetti, l'aereo, il suo proiettile, il carro armato e i missili: sprite (`sprites.asm`),
-  le loro immagini create all'avvio dalle forme della cartuccia, ogni oggetto largo 16, 32 e 64
-  punti (gli sprite non hanno scala).
-- Il pannello e la scritta scorrevole (`panel_ts.asm`): le righe 184-239 vengono da
-  un'immagine propria, che l'INT di quadro inserisce alla riga 184 (VPAGE, GYOFFS) nella
-  modalità a 256 colori con la bitmap sopra tile e sprite (GFXOVR); il livello di tile 0 è il
-  grigio sotto i caratteri (lì nasconde gli sprite del fiume); la lancetta e il logo sono
-  sprite sopra di esso. I caratteri si disegnano una volta all'avvio e li copia il DMA; la
-  scritta scorrevole è un anello di 32 caratteri sui 512 punti dell'immagine, mostrato da
-  GXOFFS.
+- Gli oggetti, l'aereo, il suo proiettile, il carro, i missili e le decorazioni (case, strade,
+  montagne sulle rive): sprite (`sprites.asm`), ognuno con la sua voce nello SFILE, scritta a
+  ogni fotogramma e copiata dal DMA; le loro immagini fatte all'avvio dalle forme della
+  cartuccia, ogni oggetto largo 16, 32 e 64 punti (gli sprite non hanno scala), ogni
+  decorazione come due sprite (64 punti e il resto).
+- Il pannello e la riga scorrevole (`panel_ts.asm`): le righe 184-239 sono il livello di tile
+  1, come la tilemap del Next: ogni carattere due tile, disegnate una volta all'avvio (la prima
+  riga e la riga scorrevole anche come tile disegnate 4 e 1 punti più in basso, così l'offset Y
+  del livello non cambia mai); il gioco scrive solo la mappa, i bit del colore come palette
+  delle tile. La riga scorrevole è un anello di 32 caratteri sui 512 punti della mappa,
+  mostrato da T1XOFFS, che l'INT del fotogramma imposta alla sua riga; il livello di tile 0 il
+  grigio sotto i caratteri (lì nasconde gli sprite del fiume); l'ago e il logo sprite sopra di
+  esso.
 - Il livello di tile 0 è anche il nero sopra il fiume.
 - I comandi: Q A O P, Spazio o M per sparare, Invio START, G SELECT, H pausa, T il lavoro del fotogramma sul bordo (un colore per parte, come sul Next), CAPS + 3 la velocità della CPU: 14, 7, 3,5 MHz a turno; Kempston.
 - Il suono: tutto su una General Sound (la scheda originale o una NeoGS), se c'è: lo Z80 della
@@ -48,17 +51,18 @@ Il sorgente routine per routine, cosa è cambiato nel codice in comune con il Ne
   POKEY su A e B del secondo chip, 3 e 4 su B e C del primo. In Xpeccy: attiva la General Sound
   (e il TurboSound NedoPC per gli AY).
 
-A 14 MHz il lavoro di un fotogramma richiede in media ~53 000 cicli nella modalità attract,
-~89 000 a tutta velocità sparando sempre dal ponte 80 (-stress), al massimo ~156 000, su
-~287 000; a 7 MHz ci sta ancora, di poco (al massimo ~102 000 con -stress, su ~143 400; nessun
-fotogramma in ritardo); a 3,5 MHz (CAPS + 3) nessun fotogramma arriva in ritardo né nel gioco normale né a tutto gas dall'inizio (bot 1, -stress: al massimo ~62 000 su ~71 700); solo a tutto gas dal ponte 80, con tutti gli slot occupati, circa la metà.
+A 14 MHz il lavoro di un fotogramma prende in media ~41 000 tick nella modalità attract
+(~60 000 al massimo), ~64 000 a velocità piena sparando sempre dal ponte 80 (-stress), ~93 000
+al massimo, su ~287 000; a 7 MHz -stress dal ponte 80 ~54 000 / ~79 000 su ~143 400 (nessun
+fotogramma in ritardo); a 3,5 MHz (CAPS + 3) nessun fotogramma arriva in ritardo né nel gioco
+normale né a velocità piena dall'inizio (bot 1, -stress: ~50 000 al massimo, su ~71 700); solo
+a velocità piena dal ponte 80, con tutti gli slot occupati, ne ritarda circa uno su quaranta.
 
-Memoria (finestre da 16K): $0000 la RAM dell'Atari (pagina 1; durante l'avvio la pagina 3 con
-il suo lavoro), $4000 i buffer, il font del sistema operativo da
-$7D00 (pagina 5; `render_line` ci mette una pagina dell'immagine mentre disegna), $8000 il
-programma e la cartuccia da $A000 (pagina 2), $C000 il programma, i buffer e lo stack (pagina
-6); l'immagine del fiume dalla pagina 32, quella del pannello dalla 64, la mappa dei tile nella
-pagina 7, i punti dei tile nella pagina 8, quelli degli sprite dalla 24.
+Memoria (finestre da 16K): $0000 la RAM dell'Atari (pagina 1; il lavoro dell'avvio, pagina 3,
+mentre gira), $4000 buffer, il font del SO a $7D00 (pagina 5; `render_line` ci mette una pagina
+dell'immagine mentre disegna), $8000 il programma e la cartuccia a $A000 (pagina 2), $C000 il
+programma, i buffer e lo stack (pagina 6); l'immagine del fiume dalla pagina 32, la mappa delle
+tile nella pagina 7, i punti delle tile nella pagina 8, quelli degli sprite da 24.
 
     make          build/river_raid.spg: il programma per Wild Commander (SPG 1.0); trova da
                   solo River_Raid.rom sulla scheda SD (sotto)

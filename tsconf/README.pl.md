@@ -23,15 +23,18 @@ Kod źródłowy procedura po procedurze, co zmieniono we wspólnym kodzie Next, 
   krawędź i woda; punkty brzegu każdej nowej linii są rysowane w pozycji jej koloru
   (`line_bank`, liczony tylko przy moście; na linię nic się nie przełącza), więc kolor jedzie z linią: żadnego
   przerwania na zmianę, nic do ustawiania, gdy obraz jest pokazywany.
-- Obiekty, samolot, jego pocisk, czołg i pociski rakietowe: sprite'y (`sprites.asm`), ich
-  obrazy tworzone przy starcie z kształtów w kartridżu, każdy obiekt o szerokości 16, 32 i 64
-  punktów (sprite'y nie mają skalowania).
-- Panel i przewijany napis (`panel_ts.asm`): wiersze 184-239 pochodzą z osobnego obrazu, który
-  przerwanie ramki włącza w wierszu 184 (VPAGE, GYOFFS), w trybie 256 kolorów, z bitmapą nad
-  kafelkami i sprite'ami (GFXOVR); warstwa kafelków 0 to szarość pod znakami (zasłania tam
-  sprite'y rzeki); wskazówka i logo to sprite'y nad nią. Znaki rysowane są raz przy starcie i
-  kopiowane przez DMA; przewijany napis to pierścień 32 znaków na 512 punktach obrazu,
-  pokazywany od GXOFFS.
+- Obiekty, samolot, jego pocisk, czołg, rakiety i dekoracje (domy, drogi, góry na brzegach):
+  sprite'y (`sprites.asm`), każdy z własnym wpisem w SFILE, pisanym co klatkę i kopiowanym
+  przez DMA; ich obrazy zrobione przy starcie z kształtów kartridża, każdy obiekt o szerokości
+  16, 32 i 64 punktów (sprite'y nie mają skalowania), każda dekoracja jako dwa sprite'y (64
+  punkty i reszta).
+- Panel i przewijany napis (`panel_ts.asm`): wiersze 184-239 to warstwa kafelków 1, jak tilemap
+  Nexta: każdy znak to dwa kafelki, narysowane raz przy starcie (pierwszy wiersz i przewijany
+  napis także jako kafelki narysowane 4 i 1 punkt niżej, więc przesunięcie warstwy w Y nigdy
+  się nie zmienia); gra pisze tylko mapę, bity koloru jako paletę kafelków. Przewijany napis to
+  pierścień 32 znaków na 512 punktach mapy, pokazywany od T1XOFFS, które INT klatki ustawia na
+  jego wierszu; warstwa kafelków 0 to szarość pod znakami (zakrywa tam sprite'y rzeki);
+  wskazówka i logo to sprite'y nad nią.
 - Warstwa kafelków 0 jest też czarna nad rzeką.
 - Sterowanie: Q A O P, Spacja lub M ogień, Enter START, G SELECT, H pauza, T praca klatki na ramce (każda część w swoim kolorze, jak na Next), CAPS + 3 taktowanie procesora: 14, 7, 3,5 MHz po kolei; Kempston.
 - Dźwięk: cały na General Sound (oryginalnej karcie lub NeoGS), jeśli jest: własny Z80 karty
@@ -44,16 +47,18 @@ Kod źródłowy procedura po procedurze, co zmieniono we wspólnym kodzie Next, 
   drugiego układu, 3 i 4 na B i C pierwszego. W Xpeccy: włącz General Sound (i TurboSound
   NedoPC dla AY).
 
-Przy 14 MHz praca klatki zajmuje średnio ~53 000 taktów w trybie attract, ~89 000 przy pełnej
-prędkości z ciągłym ogniem od mostu 80 (-stress), najwyżej ~156 000, z ~287 000; przy 7 MHz
-też się mieści, na styk (najwyżej ~102 000 w -stress, z ~143 400; żadna klatka się nie
-spóźnia); przy 3,5 MHz (CAPS + 3) nie spóźnia się żadna klatka ani w zwykłej grze, ani przy pełnym gazie od startu (bot 1, -stress: najwyżej ~62 000 z ~71 700); tylko przy pełnym gazie od mostu 80, gdy zajęte są wszystkie sloty, spóźnia się mniej więcej połowa.
+Przy 14 MHz praca klatki zajmuje ~41 000 taktów średnio w trybie pokazowym (~60 000 najwyżej),
+~64 000 przy pełnej prędkości i ciągłym ogniu od mostu 80 (-stress), ~93 000 najwyżej, z
+~287 000; przy 7 MHz -stress od mostu 80 ~54 000 / ~79 000 z ~143 400 (żadna klatka nie
+spóźniona); przy 3,5 MHz (CAPS + 3) żadna klatka nie spóźnia się ani w zwykłej grze, ani przy
+pełnej prędkości od startu (bot 1, -stress: ~50 000 najwyżej, z ~71 700); tylko przy pełnej
+prędkości od mostu 80, ze wszystkimi slotami zajętymi, spóźnia się mniej więcej jedna klatka na
+czterdzieści.
 
-Pamięć (okna po 16K): $0000 RAM Atari (strona 1; na czas startu strona 3 z jego pracą), $4000
-bufory, czcionka OS od $7D00 (strona 5; `render_line` na czas rysowania
-wstawia tam stronę obrazu), $8000 program i kartridż od $A000 (strona 2), $C000 program,
-bufory i stos (strona 6); obraz rzeki od strony 32, panelu od 64, mapa kafelków w stronie 7,
-punkty kafelków w stronie 8, sprite'ów od 24.
+Pamięć (okna po 16K): $0000 RAM Atari (strona 1; praca startu, strona 3, póki trwa), $4000
+bufory, czcionka OS pod $7D00 (strona 5; `render_line` wstawia tam stronę obrazu, gdy rysuje),
+$8000 program i kartridż pod $A000 (strona 2), $C000 program, bufory i stos (strona 6); obraz
+rzeki od strony 32, mapa kafelków w stronie 7, punkty kafelków w stronie 8, sprite'ów od 24.
 
     make          build/river_raid.spg: program dla Wild Commandera (SPG 1.0); River_Raid.rom
                   znajduje sam na karcie SD (niżej)
