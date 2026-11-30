@@ -130,6 +130,18 @@ panel_init:
 	ld (hl),e
 	inc l
 	jr nz,.eb
+	ld hl,edge_lo			; edge2_lo, edge2_hi: the same doubled (a size 1 sprite's
+	ld de,edge2_lo			; dots, 2 clocks each: dh_pf)
+	ld bc,2 * 256
+.e2	ld a,(hl)
+	add a,a
+	ld (de),a
+	inc hl
+	inc de
+	dec bc
+	ld a,b
+	or c
+	jr nz,.e2
 	ld bc,$303B			; 124: the needle (2 dots x 10 lines)
 	ld a,62
 	out (c),a

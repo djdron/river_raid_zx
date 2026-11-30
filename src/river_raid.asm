@@ -570,7 +570,6 @@ sl_last:	ds 1			; show_lives: the symbols printed
 fp_exploding:	ds 1
 shell_colour:	ds 1
 ms_right:	ds 1
-bm_line:	ds 1			; dh_pf: the river line looked at
 span_top:	ds 1			; the river's top line in the ring of the lines' numbers (spans.asm)
 ; the display without the DLI's cycles (display_simple.asm)
 DS_EVENTS	equ 32
@@ -678,6 +677,8 @@ ay_ch:		ds 1			; the POKEY channel in .one
 	align 256
 edge_lo:	ds 256			; a player's byte: its first dot (bit 7 dot 0; panel_init),
 edge_hi:	ds 256			; its last dot + 1
+edge2_lo:	ds 256			; the same doubled (a size 1 sprite's: dh_pf)
+edge2_hi:	ds 256
 dh_desc:	ds 5 * DH_SIZE		; the sprites
 pm_empty:	ds 1			; a reset cleared player-missile memory, no prepare since
 	align 256

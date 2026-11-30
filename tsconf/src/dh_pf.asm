@@ -24,29 +24,41 @@
 2:
 	endm
 
-; NZ: sprite IX's rows meet the playfield on a river line (DE: pf_edge, pf_bank, pf_under;
-; A: which gaps a line's box is looked up in first, bit 0 the edge's (eg_*), bit 1 the bank's
-; (bg_*): inside the gaps, nothing to look at on the line)
+; NZ: sprite IX's rows meet the playfield on a river line. A: what is looked for, 1 the edge
+; (the tank), 2 the bank (the plane), 3 either (the missile, the bullet); the gaps a line's
+; box is looked up in first (bit 0 the edge's, eg_*; bit 1 the bank's, bg_*): inside them
+; on every line, nothing to look at. Else line by line: each row's first dot and past its
+; last (edge_lo, edge_hi: ready for each byte; edge2_*: a size 1 sprite's, doubled), at X,
+; against the line's numbers (as ln_edge, ln_bank, ln_under). Sizes 0 and 1 only (dh_template).
 dh_pf:
-	ld (.fn + 1),de
 	ld (.q + 1),a
+	ld hl,.tedge			; (the line's test)
+	dec a
+	jr z,1F
+	ld hl,.tbank
+	dec a
+	jr z,1F
+	ld hl,.tunder
+1:	ld (.test + 1),hl
+	ld a,(ix + 4)			; (the dots' table by the size)
+	rra
+	ld a,high edge_lo
+	jr nc,1F
+	ld a,high edge2_lo
+1:	ld (.tab + 1),a
 	ld a,(ix + 7)
 	or a
 	ret z
 	ld c,a
 	ld a,(ix + 3)			; the box: X to X + its clocks
-	ld (.x0a + 1),a
-	ld (.x0b + 1),a
-	ld (.x0c + 1),a
-	ld (.x0d + 1),a
+	ld (.bx0 + 1),a
+	ld (.xs + 1),a
+	ld (.xe + 1),a
 	add a,(ix + 8)
 	jr nc,1F
-	xor a				; (past clock 255: none, the dots looked at)
+	xor a				; (past clock 255: no box, each line looked at)
 	ld (.q + 1),a
-1:	ld (.x1a + 1),a
-	ld (.x1b + 1),a
-	ld (.x1c + 1),a
-	ld (.x1d + 1),a
+1:	ld (.bx1 + 1),a
 	ld b,(ix + 6)			; B: the line, DE: its row's byte (as dh_bits), C: the rows
 	ld a,b				; left, cut to the river's lines
 	add a,(ix + 0)
@@ -56,7 +68,6 @@ dh_pf:
 	ld d,a
 	ld a,(ix + 1)
 	ld (.mask + 1),a
-	ld (.mask2 + 1),a
 	ld a,b
 	sub RIVER_FIRST
 	jr nc,.in
@@ -96,10 +107,8 @@ dh_pf:
 	ld b,c				; B: the lines
 	ld a,(.q + 1)
 	ld c,a
-	ld a,(.x0a + 1)			; D, E: the box
-	ld d,a
-	ld a,(.x1a + 1)
-	ld e,a
+.bx0	ld d,0				; D, E: the box
+.bx1	ld e,0
 	dec c
 	jr z,.qe
 	dec c
@@ -122,84 +131,76 @@ dh_pf:
 	ret
 .qf	pop de
 	pop bc
-.lines	ld a,(.q + 1)			; each line with dots: its box against the gaps by the mode
-	ld hl,.look			; (.dots, .eok: 0 the dots looked at, 1 the edge's gaps, 2
-	or a				; the bank's, 3 both)
-	jr z,1F
-	ld hl,.b
-	cp 2
-	jr z,1F
-	ld hl,.e
-1:	ld (.dots + 1),hl
-	ld hl,.n
-	cp 3
-	jr nz,1F
-	ld hl,.b
-1:	ld (.eok + 1),hl
-	ld a,b				; L: the line's span record (its gaps' index), one on a line
-	sub RIVER_FIRST
+.lines	ld a,b				; K: the line's span record (its gaps' index) less its row's
+	sub RIVER_FIRST			; low byte (both one on a line)
 	ld hl,span_top
 	add a,(hl)
-	ld l,a
+	sub e
+	ld (.k + 1),a
 .l	ld a,(de)
 .mask	and 0				; (no dots: nothing)
 	jr nz,.dots
 .n	inc de
-	inc l
-	inc b
 	dec c
 	jp nz,.l
 .no	xor a
 	ret
-.dots	jp 0				; the box against the gaps first, the dots looked at only if it
-.e	ld h,high eg_e1			; is not inside one (most lines: the plane over the water)
-.x0a	ld a,0
-	cp (hl)
-	jr c,.e2
-	inc h
-	ld a,(hl)
-.x1a	cp 0
-	jr nc,.eok
-.e2	ld h,high eg_e3
-.x0b	ld a,0
-	cp (hl)
-	jr c,.look
-	inc h
-	ld a,(hl)
-.x1b	cp 0
-	jr c,.look
-.eok	jp 0				; (the edge only: the next line; both: the bank's)
-.b	ld h,high bg_e1
-.x0c	ld a,0
-	cp (hl)
-	jr c,.b2
-	inc h
-	ld a,(hl)
-.x1c	cp 0
-	jp nc,.n
-.b2	ld h,high bg_e3
-.x0d	ld a,0
-	cp (hl)
-	jr c,.look
-	inc h
-	ld a,(hl)
-.x1d	cp 0
-	jp nc,.n
-.look	push bc
+.dots	push bc
 	push de
-	push hl
-	ld a,b
-	ld (bm_line),a
-	ld a,(de)			; the dots (as dh_bits)
-.mask2	and 0
-	ld d,a
-	ld e,(ix + 3)
-	ld a,(ix + 4)
-.fn	call 0
-	pop hl
-	pop de
+	ld b,a				; B: the dots
+	ld a,e
+.k	add a,0
+	ld c,a				; C: the line's span record
+	ld l,b
+.tab	ld h,high edge_lo		; D: the first dot's clock, E: past the last's, cut to the
+	ld a,(hl)			; playfield's clocks (as ln_clip)
+.xs	add a,0
+	jr c,.none			; (past clock 255: none)
+	cp 32
+	jr nc,1F
+	ld a,32
+1:	ld d,a
+	inc h
+	ld a,(hl)
+.xe	add a,0
+	jr nc,1F
+	ld a,255
+1:	cp 225
+	jr c,1F
+	ld a,224
+1:	ld e,a
+	cp d
+	jr c,.none
+	jr z,.none
+	ld l,c
+.test	jp 0
+.tedge	DH_GAP eg_e1, eg_e3, .tedge2	; the edge: not inside the water,
+	jr .none
+.tedge2	ld h,high bg_s2			; and on a bank's gap: its start before E, its end after D
+	ld a,d
+	cp (hl)
+	jr nc,1F
+	dec h
+	ld a,(hl)
+	cp e
+	jr c,.yes
+1:	ld h,high bg_s4
+	ld a,d
+	cp (hl)
+	jr nc,.none
+	dec h
+	ld a,(hl)
+	cp e
+	jr c,.yes
+.none	pop de
 	pop bc
+	jp .n
+.tbank	DH_GAP bg_e1, bg_e3, .yes	; the bank: not inside its gaps
+	jr .none
+.tunder	DH_GAP eg_e1, eg_e3, .yes	; either: not inside the water
+	jr .none
+.yes	pop de
+	pop bc
+	ld a,1
 	or a
-	jp z,.n
-	or 1
 	ret

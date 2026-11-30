@@ -149,22 +149,18 @@ dh_sprites:
 	inc hl
 	djnz 1B
 	ld ix,dh_desc + DH_TANK
-	ld de,sp_edge
 	ld hl,HIT_TANK_AT_EDGE
 	ld a,1				; (the edge's gaps)
 	call .pf
 	ld ix,dh_desc + DH_PLANE
-	ld de,sp_bank
 	ld hl,HIT_PLANE_BANK
 	ld a,2				; (the bank's)
 	call .pf
 	ld ix,dh_desc + DH_MISSILE
-	ld de,sp_under
 	ld hl,HIT_MISSILE_BANK
 	ld a,3				; (both)
 	call .pf
 	ld ix,dh_desc + DH_BULLET
-	ld de,sp_under
 	ld hl,HIT_BULLET_BANK
 	ld a,3
 	call .pf
@@ -568,73 +564,10 @@ hit_test:
 	ret
 
 ; ------------------------------------------------------------------------------------------
-; A sprite's row against the playfield of line bm_line, as the C++ port's spanTouches: the
-; row's first and last dots (bits D, position E, size A) against the line's edge pixels
-; (sp_edge: brown), bank pixels (sp_bank: green) or either (sp_under); between them is a
-; touch, no dot by dot. A line is its numbers (spans.asm): its water's gaps (eg_*) and the
-; gaps between its bank's runs (bg_*); the edge is in the latter, outside the former.
-; A = 1 (NZ): touched, else 0.
-sp_edge:
-	call sp_ends
-	ret z
-	call sp_line
-	jp ln_edge
-sp_bank:
-	call sp_ends
-	ret z
-	call sp_line
-	jp ln_bank
-sp_under:
-	call sp_ends
-	ret z
-	call sp_line
-	jp ln_under
-
-; C: the row's first dot's clock, B: past its last (bits D, position E, size A: a dot 1, 2
-; or 4 clocks for GTIA's 0 or 2, 1, 3; edge_lo, edge_hi); Z (A = 0): no dots, or past clock 255
-sp_ends:
-	ld b,a
-	ld a,d
-	or a
-	ret z
-	ld l,a
-	ld h,high edge_lo
-	ld c,(hl)
-	inc h
-	ld a,(hl)
-	bit 0,b
-	jr z,1F
-	add a,a
-	sla c
-	bit 1,b
-	jr z,1F
-	add a,a
-	sla c
-1:	add a,e				; (its end past 255: 255)
-	jr nc,2F
-	ld a,255
-2:	ld b,a
-	ld a,c
-	add a,e
-	jr c,3F
-	ld c,a
-	or 1
-	ret
-3:	xor a
-	ret
-
-; L: line bm_line's index in the lines' numbers (a river line)
-sp_line:
-	ld a,(bm_line)
-	sub RIVER_FIRST
-	ld hl,span_top
-	add a,(hl)
-	ld l,a
-	ret
-
-; Clocks C to B (B past the last) against line L's numbers: A = 1 (NZ) touched, else 0. Keep
-; L, DE. ln_edge: the edge pixels (not inside the water, and on a gap of the bank's); ln_bank:
-; the bank's (not inside a gap of its); ln_under: either (not inside the water). Only the
+; A line is its numbers (spans.asm): its water's gaps (eg_*) and the gaps between its bank's
+; runs (bg_*); the edge is in the latter, outside the former. Clocks C to B (B past the last)
+; against line L's: A = 1 (NZ) on the edge pixels (not inside the water, and on a gap of the
+; bank's), else 0 (ds_edge_test; dh_pf: the same for a sprite's rows). Keep L, DE. Only the
 ; playfield's clocks (32-223) count.
 ln_edge:
 	call ln_clip
@@ -658,18 +591,9 @@ ln_edge:
 	jr c,ln_yes
 ln_no:	xor a
 	ret
-ln_bank:
-	call ln_clip
-	ret z
-	LN_INSIDE bg_e1, bg_e3, ln_no
 ln_yes:	ld a,1
 	or a
 	ret
-ln_under:
-	call ln_clip
-	ret z
-	LN_INSIDE eg_e1, eg_e3, ln_no
-	jr ln_yes
 ; C, B cut to the playfield's clocks; Z: none left
 ln_clip:
 	ld a,c

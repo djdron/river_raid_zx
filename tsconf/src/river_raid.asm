@@ -674,6 +674,18 @@ init_tables:
 	ld (hl),e
 	inc l
 	jr nz,.eb
+	ld hl,edge_lo			; edge2_lo, edge2_hi: the same doubled (a size 1 sprite's
+	ld de,edge2_lo			; dots, 2 clocks each: dh_pf)
+	ld bc,2 * 256
+.e2	ld a,(hl)
+	add a,a
+	ld (de),a
+	inc hl
+	inc de
+	dec bc
+	ld a,b
+	or c
+	jr nz,.e2
 	ret
 ; A's bits 3-0 each twice (bit 3 first)
 .g16	and $0F
@@ -999,7 +1011,6 @@ tm_show:	ds 1			; T: the frame's work shown on the border
 tm_keys:	ds 1			; T last frame
 cpu_spd:	ds 1			; CAPS + 3: the CPU, 2 14 MHz, 1 7, 0 3.5 (SYSCONFIG's bits 0-1)
 spd_keys:	ds 1			; CAPS + 3 last frame
-bm_line:	ds 1			; dh_pf: the river line looked at
 span_top:	ds 1			; the river's top line in the ring of the lines' numbers (spans.asm)
 ; the display without the DLI's cycles (display_simple.asm)
 DS_EVENTS	equ 32
@@ -1159,6 +1170,8 @@ bg_e3:		ds 256
 bg_s4:		ds 256
 edge_lo:	ds 256			; a player's byte: its first dot (bit 7 dot 0),
 edge_hi:	ds 256			; its last dot + 1
+edge2_lo:	ds 256			; the same doubled (a size 1 sprite's: dh_pf)
+edge2_hi:	ds 256
 rnd_tab:	ds 256			; random_step: the columns' XORs, 4 bits at a time
 	display "work page end: ",$
 	assert $ <= $7D00
