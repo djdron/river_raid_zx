@@ -99,8 +99,8 @@ lr_text:	db 9,"Put the cartridge file",0
 
 ; The lines at HL (each its row, then its text, 0; $FF the end) in the middle of a ZX
 ; screen (page 5 at $4000, over SPANS: VPAGE 5, 256x192), as the Atari's text screen shows
-; it: its OS font (font.inc, in page 5), light blue ($9A) on blue ($94), the border black
-; (CRAM 0; screen_black left nothing else on). Then until a key is pressed (all of them up
+; it: its OS font (font.inc, in page 5), light blue ($9A) on blue ($94), the border blue too
+; (CRAM 1; screen_black left nothing else on). Then until a key is pressed (all of them up
 ; first).
 lr_msg:	push hl
 	ld bc,VPAGE
@@ -111,7 +111,8 @@ lr_msg:	push hl
 	out (c),a
 	ld bc,PALSEL			; ink 5 and paper 1: CRAM 5 and 1 (through the FM window)
 	out (c),a
-	ld bc,BORDER
+	ld bc,BORDER			; the border CRAM 1 too: blue all over (the ZX screen's 256
+	inc a				; dots are narrower than the Atari's 320)
 	out (c),a
 	ld h,high palette_lo
 	ld l,$9A

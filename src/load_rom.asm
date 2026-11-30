@@ -116,8 +116,8 @@ lr_next:	db 9,"Put the cartridge file",0
 
 ; The lines at HL (each its row, then its text, 0; $FF the end) in the middle of the ULA
 ; screen (bank 5 at $4000: the loader's map), as the Atari's text screen shows it: its OS
-; font (font.inc, here in page 7), light blue ($9A) on blue ($94), the border black; the ULA
-; alone shown. Then until a key is pressed (all of them up first).
+; font (font.inc, here in page 7), light blue ($9A) on blue ($94), the border blue too (the
+; whole screen: the ULA's 256 dots are narrower than the Atari's 320); the ULA alone shown. Then until a key is pressed (all of them up first).
 lr_msg:	push hl
 	ld bc,$123B			; Layer 2 off, the ULA on, nothing over it
 	xor a
@@ -125,7 +125,8 @@ lr_msg:	push hl
 	nextreg $68,0
 	nextreg $6B,0
 	nextreg $15,0
-	out ($FE),a			; the border black
+	ld a,1				; the border paper 1's colour (17)
+	out ($FE),a
 	nextreg $43,0			; the ULA's first palette: ink 5, paper 1 (17) the Atari's
 	nextreg $40,5			; colours (palette: page 4)
 	ld a,(palette + $9A)
