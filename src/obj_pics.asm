@@ -9,7 +9,7 @@
 ; have: its own, those ROM_NEXT_KIND animates it into (kinds below $0C), and an explosion's
 ; (kinds 2 and 3 and on, with the type's colours), each also mirrored (shape offset + 16);
 ; height[type] + 1 rows from the shape's address + height[type] down, as the DLI draws them
-; (ds_row); a pattern per 16 rows. 58 pictures, the same addresses once.
+; (display); a pattern per 16 rows. 58 pictures, the same addresses once.
 
 obj_pics:
 	ld hl,obj_head			; no picture yet

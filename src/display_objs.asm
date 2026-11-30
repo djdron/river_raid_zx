@@ -14,11 +14,14 @@ ds_obj:
 	sub $44
 	cp RIVER_FIRST + 1
 	jr nc,.in
-	ld b,a				; at the top: k rows more
-	ld a,(ds_y)
-	ld d,a
-	ld a,(ds_start)
-	sub d
+	ld b,a				; at the top: k = start - Y rows more (start: ds_counter - 3)
+	ld a,(ds_current)
+	add a,SLOT_Y
+	ld l,a
+	ld h,0
+	ld a,(ds_counter)
+	sub 3
+	sub (hl)
 	ld d,a
 	ld a,b
 	sub d

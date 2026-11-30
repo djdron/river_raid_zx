@@ -575,21 +575,16 @@ span_top:	ds 1			; the river's top line in the ring of the lines' numbers (spans
 ; the display without the DLI's cycles (display_simple.asm)
 DS_EVENTS	equ 32
 ds_counter:	ds 1
-ds_slot:	ds 1
 ds_current:	ds 1
-ds_start:	ds 1
 ds_slip:	ds 1
 ds_rows:	ds 1
 DS_BANKS	equ 48
-ds_y:		ds 1
 ds_flags:	ds 1
-ds_row:		ds 1
 ds_l1:		ds 1
 ds_l2:		ds 1			; display: past the object's last line (dh_obj; 255 past the end)
 ds_rowp:	ds 2			; display: the object's first row's byte (its rows down from it)
 hit_size:	ds 1			; hit_setup (display_hits.asm): A's size; the window
 hit_win:	ds 2			; cut to the playfield (L, H), when it reaches past it
-ds_edge_kind:	ds 1			; the object is tested against the edge ($FF) or not (0)
 ; the sprites (sprites.asm)
 ob_b2:		ds 1			; ds_obj: its sprites' byte 2 (bank, X's bit 8)
 op_t:		ds 1			; obj_pics (at the start): the type,

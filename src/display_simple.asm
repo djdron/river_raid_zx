@@ -26,7 +26,7 @@ display:
 	call obj_off			; (the objects' sprites: ds_obj)
 	call dh_sprites			; HIT: the other sprites' collisions (bank, each other)
 	ld a,(FIRST_SLOT)
-	ld (ds_slot),a
+	ld (ds_current),a
 	ld e,a				; IY: the slot's fields where the game keeps them: kind, type
 	ld d,0				; (+11), X (+22), size (+33) (no copies); one on per slot
 	ld iy,SLOT_KIND
@@ -36,10 +36,9 @@ display:
 	; X - 69), row height[type] - (start - y) first (the shapes are kept bottom up), as many
 	; as come before X wraps (the river's end). Checked against the DLI's loop it replaces:
 	; that never fell behind an object (the C++ port's displayGeometry).
-.slot	ld a,(ds_slot)
+.slot	ld a,(ds_current)
 	cp SLOTS
 	jp nc,.end
-	ld (ds_current),a
 	assert SLOT_Y + SLOTS <= $100 && SLOT_FLAGS + SLOTS <= $100
 	add a,SLOT_Y			; Y and the flags (page 0)
 	ld l,a
@@ -49,20 +48,12 @@ display:
 	ld l,a
 	ld a,(hl)
 	ld (ds_flags),a
-	ld a,c
-	ld (ds_y),a
-	ld a,(iy + 0)
-	ld d,a				; D: the kind
-	sub 8				; tested against the edge: kinds 8-$0D ($FF, or 0)
-	cp 6
-	sbc a,a
-	ld (ds_edge_kind),a
+	ld d,a				; D: the flags
 	ld a,c				; the start
 	cp $5D
 	jr nc,1F
 	ld a,$5D
-1:	ld (ds_start),a
-	ld b,a				; B: the start
+1:	ld b,a				; B: the start
 	ld e,(iy + 11)			; E: the type
 	assert high ROM_OBJECT_HEIGHT == high ROM_SHAPE_OFFSET && high ROM_SHAPE_OFFSET == high ROM_COLOURS_OFFSET
 	ld h,high ROM_OBJECT_HEIGHT	; (the ROM's tables by type and kind: one page, no carry)
@@ -72,7 +63,6 @@ display:
 	ld a,c
 	add a,(hl)
 	sub b
-	ld (ds_row),a
 	cp $80
 	jp nc,.next			; (gone above)
 	ld c,a				; C: the first row
@@ -88,10 +78,10 @@ display:
 	jr c,1F
 	ld a,b
 1:	ld (ds_rows),a
-	ld a,(ds_flags)			; DE: the first row's byte (the shape: mirrored frames + 16)
+	ld a,d				; DE: the first row's byte (the shape: mirrored frames + 16)
 	and $08
 	add a,a
-	add a,d
+	add a,(iy + 0)			; (the kind)
 	add a,low ROM_SHAPE_OFFSET	; (the ROM's tables by 8-bit sums: ROM_SHAPES and
 	ld l,a				; ROM_COLOURS start pages)
 	ld a,c
@@ -113,8 +103,10 @@ display:
 	ld (ds_rowp),de
 	assert low ROM_SHAPES == 0 && low ROM_COLOURS == 0
 	call ds_obj			; (its sprites)
-	ld a,(ds_edge_kind)		; P3PF: the edge, only for the kinds that turn at it
-	or a
+	ld a,(iy + 0)			; P3PF: the edge, only for the kinds that turn at it (8-$0D;
+	sub 8				; the others 0)
+	cp 6
+	sbc a,a
 	call nz,ds_edge_test
 	rrca				; into the slot's flags (bit 0: $02 or 0)
 	ld b,a
@@ -127,16 +119,16 @@ display:
 	or b
 	ld (hl),a
 	ld a,(ds_counter)		; the object's lines, for the three (dh_obj): its first,
-	sub $44
-	ld (ds_l1),a
-	ld hl,ds_rows			; past its last (255: past the end)
-	add a,(hl)
+	sub $44				; past its last (255: past the end)
+	ld e,a
+	ld a,(ds_rows)
+	add a,e
 	jr nc,1F
 	ld a,255
-1:	ld (ds_l2),a
+1:	ld d,a
+	ld (ds_l1),de
 	assert ds_l2 == ds_l1 + 1
-	ld de,(ds_l1)			; the bullet, the shell (not a bridge) and the plane against
-	TS_MEET DH_BULLET, 1F		; its rows: dh_obj only if their lines can meet (E: the
+	TS_MEET DH_BULLET, 1F		; the bullet, the shell (not a bridge) and the plane against
 	ld ix,dh_desc + DH_BULLET	; object's first, D: past its last; the sprite's first, +6,
 	call dh_obj			; and past its last, +2: dh_obj's own test, without the
 	ld de,(ds_l1)			; call)
@@ -159,9 +151,8 @@ display:
 	jr z,.next
 	ld a,(ds_current)
 	ld (HIT_PLANE_OBJECT),a
-.next	ld a,(ds_current)
-	inc a
-	ld (ds_slot),a
+.next	ld hl,ds_current
+	inc (hl)
 	inc iy
 	jp .slot
 .end

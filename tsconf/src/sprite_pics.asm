@@ -124,7 +124,7 @@ gfx_row:
 ; it can have: its own, those ROM_NEXT_KIND animates it into (kinds below $0C), and an
 ; explosion's (kinds 2 and 3 and on, with the type's colours), each also mirrored (shape
 ; offset + 16); height[type] + 1 rows from the shape's address + height[type] down, as the
-; DLI draws them (ds_row). Each picture once (by its addresses), at the three widths.
+; DLI draws them (display). Each picture once (by its addresses), at the three widths.
 obj_pics:
 	ld hl,obj_head			; no picture yet
 	ld de,obj_head + 1
