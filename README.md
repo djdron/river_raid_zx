@@ -38,9 +38,8 @@ rainbow logo. Neither has been run on real hardware yet: both are checked on the
 The programs are built on GitHub at every push:
 [Actions](https://github.com/djdron/river_raid_zx/actions), the workflow `build` (the .nex) or
 `tsconf` (the .spg), its artifact. You need your own `River_Raid.rom`: the cartridge image,
-8192 bytes, no header (as the C++ port uses). Without it a message asks for it: on TS-Conf a
-key then searches the card again; on the Next a key goes back to NextZXOS's menu, to remount
-the card and run the .nex again.
+8192 bytes, no header (as the C++ port uses). Without it a message asks for it, and after a key
+the program looks again.
 
 ## Controls
 

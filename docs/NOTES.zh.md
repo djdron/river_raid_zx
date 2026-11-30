@@ -17,7 +17,7 @@ TS-Conf 移植自己的笔记（主板、代替 Copper 的中断、General Sound
 | $C000–$DFFF | 6 | game.asm、display.asm、sprites.asm、render.asm、bank_colours.asm（约 1.5K空闲） |
 | $E000–$FFFF | 1 | 变量，edge_lo/hi，edge2_lo/hi，obj_head/obj_e，obj_pic，rnd_tab，bg_*（每行河岸的空隙：draw_line、render_line、dh_pf，4 页），栈 |
 
-页 7 只在启动时 `load_rom` 和 `panel_init` 运行期间映射到 $6000；`obj_pics` 紧随其后放在那里。NEX 只包含一个 16K bank，即 7（页 14–15，由加载器映射到 $C000：入口 bank）：`unpack.asm` 和汇编时打包的页 4–7、12–13（其中的 Lua：类似 zx7 的 LZ，48K 压到约 14 100 字节）；`unpack` 把它们放回原处并跳到 `entry`，之后页 14–15 存放 POKEY 的 17 位计数器（`poly_make`）。共 16 896 字节。
+页 7 只在启动时 `load_rom` 和 `panel_init` 运行期间映射到 $6000；`obj_pics` 紧随其后放在那里。NEX 只包含一个 16K bank，即 9（页 18–19，由加载器映射到 $C000：入口 bank；不用 7 或 8，那是 NextZXOS 的工作内存，`load_rom` 的重新挂载需要它）：`unpack.asm` 和汇编时打包的页 4–7、12–13（`lz_pack.lua`：类似 zx7 的 LZ，48K 压到约 14 400 字节）；`unpack` 把它们放回原处并跳到 `entry`。共 16 896 字节。
 
 $8000 处的头部（供检查用，`tools/nxcheck.cpp`）：`jp start`，`line_done`、`frame_done`、`apply_done` 的地址，首次读取时的 POKEY 计数器（3 字节），控制输入（in_stick ×2、in_trig、in_console、in_key 位于 12–16），`tv_init`（17），`rnd_feed_on`、`rnd_feed`、`rnd_feed_reads`（18–20）。
 

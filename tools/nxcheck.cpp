@@ -255,7 +255,7 @@ void putInput(uint8_t *at, const rr::Input &in) {
 
 }  // namespace
 
-// -nex: the .nex's one bank (unpack.asm and the six pages packed) run on the core from $C000 as
+// -nex: the .nex's one bank (9: unpack.asm and the six pages packed) run on the core from $C000 as
 // the NEX loader leaves it, until `entry` ($8000); pages 4, 5, 6, 7, 12, 13 then against what
 // the build packed (build/nex_pages.bin)
 static int checkNex(const char *nexPath, const char *pagesPath) {
@@ -269,9 +269,9 @@ static int checkNex(const char *nexPath, const char *pagesPath) {
 	comp->next->busRomcs = 1;
 	uint8_t *sram = comp->mem->ramData;
 	std::memset(sram, 0, MEM_2M);
-	std::memcpy(sram + sramOffset(14), nex.data() + 512, 0x4000);
-	const uint8_t boot[] = { 0xED, 0x91, 0x56, 14, 0xED, 0x91, 0x57, 15, 0x31, 0x00, 0x00, 0xC3, 0x00, 0xC0 };
-	std::memcpy(sram, boot, sizeof boot);   // (bank 7 at $C000, SP 0, jp $C000)
+	std::memcpy(sram + sramOffset(18), nex.data() + 512, 0x4000);
+	const uint8_t boot[] = { 0xED, 0x91, 0x56, 18, 0xED, 0x91, 0x57, 19, 0x31, 0x00, 0x00, 0xC3, 0x00, 0xC0 };
+	std::memcpy(sram, boot, sizeof boot);   // (bank 9 at $C000, SP 0, jp $C000)
 	long n = 0;
 	while (comp->cpu->regPC != 0x8000 && n < 100000000) { compExec(comp); n++; }
 	if (comp->cpu->regPC != 0x8000) { std::printf("unpack: never got to entry\n"); return 1; }

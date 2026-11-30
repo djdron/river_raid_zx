@@ -1,14 +1,14 @@
-; The .nex holds one 16K bank (7: pages 14, 15, mapped at $C000 by the NEX loader, the entry
-; bank): this unpacker and pages 4, 5, 6, 7, 12, 13 packed (48K, packed by the Lua below while
-; assembling). It unpacks them into slots 0-5 ($0000-$BFFF), puts the loader's map back (ROM,
+; The .nex holds one 16K bank (9: pages 18, 19, mapped at $C000 by the NEX loader, the entry
+; bank; not 7 or 8, NextZXOS's working memory, which load_rom's remount needs): this unpacker
+; and pages 4, 5, 6, 7, 12, 13 packed (48K, packed by the Lua below while assembling). It unpacks them into slots 0-5 ($0000-$BFFF), puts the loader's map back (ROM,
 ; bank 5, pages 4 and 5) and jumps to `entry`; `start` maps pages 0 and 1 at $C000 as the
-; loader would have. Pages 14 and 15 are POKEY's 17-bit counter afterwards (poly_make).
+; loader would have. Pages 18 and 19 are Layer 2's afterwards.
 ;
 ; The format: lz_pack.lua (the Lua packer, included below). Ends when the output reaches $C000.
 
 	includelua "lz_pack.lua"
 
-	mmu 6 7,14
+	mmu 6 7,18
 	org $C000
 unpack:
 	ld a,i				; (the interrupts as the loader left them: none while

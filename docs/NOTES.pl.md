@@ -17,7 +17,7 @@ Własne notatki portu na TS-Conf (płyta, przerwanie zamiast Coppera, General So
 | $C000–$DFFF | 6 | game.asm, display.asm, sprites.asm, render.asm, bank_colours.asm (~1,5K wolne) |
 | $E000–$FFFF | 1 | zmienne, edge_lo/hi, edge2_lo/hi, obj_head/obj_e, obj_pic, rnd_tab, bg_* (przerwy brzegu w wierszach: draw_line, render_line, dh_pf, 4 strony), stos |
 
-Strona 7 jest pod $6000 tylko wtedy, gdy przy starcie działają `load_rom` i `panel_init`; zaraz po nich jest tam `obj_pics`. NEX zawiera jeden 16K bank, 7 (strony 14–15, loader mapuje go pod $C000: bank startowy): `unpack.asm` i strony 4–7, 12–13 spakowane przy asemblacji (jego Lua: LZ jak w zx7, 48K w ~14 100 bajtów); `unpack` rozkłada je na miejsca i skacze do `entry`, potem do stron 14–15 trafia 17-bitowy licznik POKEY (`poly_make`). 16 896 bajtów.
+Strona 7 jest pod $6000 tylko wtedy, gdy przy starcie działają `load_rom` i `panel_init`; zaraz po nich jest tam `obj_pics`. NEX zawiera jeden 16K bank, 9 (strony 18–19, loader mapuje go pod $C000: bank startowy; nie 7 ani 8 — to pamięć robocza NextZXOS, potrzebna ponownemu montowaniu w `load_rom`): `unpack.asm` i strony 4–7, 12–13 spakowane przy asemblacji (`lz_pack.lua`: LZ jak w zx7, 48K w ~14 400 bajtów); `unpack` rozkłada je na miejsca i skacze do `entry`. 16 896 bajtów.
 
 Nagłówek pod $8000 (dla testów, `tools/nxcheck.cpp`): `jp start`, adresy `line_done`, `frame_done`, `apply_done`, licznik POKEY przy pierwszym odczycie (3 bajty), sterowanie (in_stick ×2, in_trig, in_console, in_key pod 12–16), `tv_init` (17), `rnd_feed_on`, `rnd_feed`, `rnd_feed_reads` (18–20).
 

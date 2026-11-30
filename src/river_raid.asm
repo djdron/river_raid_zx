@@ -116,7 +116,7 @@ test_ghost:				; nxcheck NXGHOST: after the display, the plane cannot crash
 
 start:
 	ifndef TEST
-	nextreg $56,0			; the loader's map at $C000 (unpack.asm came from bank 7):
+	nextreg $56,0			; the loader's map at $C000 (unpack.asm came from bank 9):
 	nextreg $57,1			; pages 0 and 1, the stack's
 	nextreg $53,INIT_PAGE		; (load_rom is there)
 	call load_rom
@@ -725,10 +725,10 @@ g4_tab:		ds 2 * 465		; copy at most (from $FD00 on: 465 back)
 	mmu 2,SOUND_PAGE
 	savebin "build/test_page13.bin",$4000,$2000
 	else
-	include "unpack.asm"		; (the six pages packed into bank 7, the entry bank)
-	savenex open "build/river_raid.nex",unpack,0,7
+	include "unpack.asm"		; (the six pages packed into bank 9, the entry bank)
+	savenex open "build/river_raid.nex",unpack,0,9
 	savenex core 3,0,0
 	savenex cfg 0
-	savenex bank 7
+	savenex bank 9
 	savenex close
 	endif

@@ -124,7 +124,7 @@ and buffers of page 12, test-build hooks.
 | `restart` | `start`; CAPS + 1 | The machine "switched on" in `tv_pal`'s standard: `tv_setup`, Layer 2 cleared (all 10 pages at once), `sound_init`, `start_attract`, falls into `main_frame`. |
 | `main_frame` | every frame | See *The frame*. ~340 ticks of its own. |
 | `wait_frame` | `main_frame` | Busy-waits on NR $1F against `wait_line`. Its time is idle time, not work. |
-| `unpack` | the NEX loader (bank 7 at $C000) | First: pages 4–7, 12–13 mapped at $0000–$BFFF and unpacked there from `packed` (bit flags in B, lengths Elias gamma, offsets of one or two bytes, until $C000), interrupts off meanwhile; the loader's map back (ROM, bank 5, pages 4, 5); `entry`. `start` then maps pages 0 and 1 at $C000. ~322 000 instructions; `nxcheck -nex` runs it on the core against the pages. |
+| `unpack` | the NEX loader (bank 9 at $C000) | First: pages 4–7, 12–13 mapped at $0000–$BFFF and unpacked there from `packed` (bit flags in B, lengths Elias gamma, offsets of one or two bytes, until $C000), interrupts off meanwhile; the loader's map back (ROM, bank 5, pages 4, 5); `entry`. `start` then maps pages 0 and 1 at $C000. ~322 000 instructions; `nxcheck -nex` runs it on the core against the pages. |
 | `init_tables` | `start` | Once: the collisions' descriptors (`dh_init`), the widened bytes (`ov_exp2`, `ov_exp4`), the sprites' list with nothing shown (`obj_off`, `deco_clear`, the players hidden), an empty Copper list. |
 | `tv_setup` | `restart` | The standard's settings: NR $05 50/60 Hz, `wait_line`, the random map, the Copper's panel part (`copper_panel_ntsc`/`_pal` copied, the grey patched into it, `COPPER_GREY`), the tilemap's first Y scroll, clip windows (Layer 2 down to the panel's last grey line, sprites, tilemap). |
 | `init_video` | `start` | Black border, no ULA, global transparency $E3, Layer 2 320×256×8 at bank 9, layer order (tilemap over sprites over Layer 2), the palettes: Layer 2's 4 entries, the sprites' 128–255 = the Atari's colours, NR $15 with the sprites' clip in over-border mode. |
@@ -358,7 +358,7 @@ ring (see NOTES: the crackle).
 
 | routine | called | what and how |
 |---|---|---|
-| `load_rom` | `start` (not test builds) | Opens River_Raid.rom in the program's folder through esxDOS (F_OPEN, F_READ, F_CLOSE; by its short name where long names are not seen) and reads its 8192 bytes into $A000 (page 5). Without it: `lr_msg` (a message in the middle of the ULA screen, in the Atari's font and colours) until a key, then a soft reset (NR $02) back to NextZXOS's menu: NextZXOS keeps what it read of the card, so a file put there meanwhile is seen only after its Remount. Tested only on a real Next. |
+| `load_rom` | `start` (not test builds) | Opens River_Raid.rom in the program's folder through esxDOS (F_OPEN, F_READ, F_CLOSE; by its short name where long names are not seen) and reads its 8192 bytes into $A000 (page 5). Without it: `lr_msg` (a message in the middle of the ULA screen, in the Atari's font and colours) until a key, then again. Under NextZXOS the cards are mounted again first (IDE_MOUNT through M_P3DOS, as REMOUNT: what it read of the card before is not kept), back in the program's drive and folder (M_GETSETDRV, F_GETCWD, F_CHDIR). Tested only on a real Next. |
 
 ## Includes
 

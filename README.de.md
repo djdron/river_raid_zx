@@ -39,9 +39,7 @@ Die Programme werden bei jedem Push auf GitHub gebaut:
 [Actions](https://github.com/djdron/river_raid_zx/actions), der Workflow `build` (die .nex)
 oder `tsconf` (die .spg), sein Artefakt. Du brauchst dein eigenes `River_Raid.rom`: das
 Cartridge-Abbild, 8192 Bytes, ohne Header (wie es der C++-Port verwendet). Ohne es bittet eine
-Meldung darum: auf TS-Conf durchsucht ein Tastendruck die Karte erneut; auf dem Next führt ein
-Tastendruck zurück ins Menü von NextZXOS, um die Karte neu einzubinden und die .nex erneut zu
-starten.
+Meldung darum, und nach einem Tastendruck sucht das Programm erneut.
 
 ## Steuerung
 

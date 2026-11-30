@@ -24,7 +24,7 @@ River Raid（Activision、Atari 8 ビット、1983、作者 Carol Shaw）を今�
 
 ## 入手方法
 
-プログラムは push のたびに GitHub でビルドされます：[Actions](https://github.com/djdron/river_raid_zx/actions) のワークフロー `build`（.nex）または `tsconf`（.spg）のアーティファクト。自分の `River_Raid.rom` が必要です：カートリッジイメージ、8192 バイト、ヘッダーなし（C++ 移植が使うものと同じ）。ないとそれを求めるメッセージが出る：TS-Conf ではキーでカードをもう一度探す。Next ではキーで NextZXOS のメニューに戻るので、カードをリマウントして .nex をもう一度起動する。
+プログラムは push のたびに GitHub でビルドされます：[Actions](https://github.com/djdron/river_raid_zx/actions) のワークフロー `build`（.nex）または `tsconf`（.spg）のアーティファクト。自分の `River_Raid.rom` が必要です：カートリッジイメージ、8192 バイト、ヘッダーなし（C++ 移植が使うものと同じ）。ないとそれを求めるメッセージが出て、キーを押すとプログラムがもう一度探します。
 
 ## 操作
 

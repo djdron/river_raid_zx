@@ -2,15 +2,32 @@
 	ifndef TEST
 ; River_Raid.rom (the cartridge image, 8192 bytes) from the program's folder into $A000,
 ; through esxDOS (page 7 at $6000 meanwhile: start); where long names are not seen, by its short name. Without it:
-; a message in the middle of the ULA screen (lr_msg) until a key is pressed, then a soft
-; reset (NR $02): back in NextZXOS's menu, where the card can be remounted (what it read of it
-; is kept: a file put there meanwhile is not seen from here) and the .nex run again.
+; a message in the middle of the ULA screen (lr_msg) until a key is pressed, then again:
+; under NextZXOS the SD cards mounted again first (IDE_MOUNT, as its REMOUNT: what it read
+; of the card before is not kept), back in the program's drive and folder (lr_cwd).
+M_DOSVERSION	equ $88
+M_GETSETDRV	equ $89
+M_P3DOS		equ $94
+F_GETCWD	equ $A8
+F_CHDIR		equ $A9
+IDE_MOUNT	equ $01D2
 F_OPEN		equ $9A
 F_CLOSE		equ $9B
 F_READ		equ $9D
 FA_READ		equ $01
 
 load_rom:
+	xor a				; the program's drive and folder, for a remount
+	rst $08
+	db M_GETSETDRV
+	jr c,1F
+	ld (lr_drive),a
+	ld a,'*'
+	ld ix,lr_cwd
+	rst $08
+	db F_GETCWD
+1:
+.again
 	ld ix,rom_name
 	call .open
 	jr nc,.opened
@@ -44,19 +61,57 @@ load_rom:
 	ret z
 .fail	ld hl,lr_next
 	call lr_msg
-	nextreg $02,1			; (a soft reset)
+	call lr_remount
+	jr .again
+
 .open	ld a,'*'
 	ld b,FA_READ
 	rst $08
 	db F_OPEN
 	ret
 
+; NextZXOS (not esxDOS, not its 48K mode): the cards unmounted and mounted again, as its
+; REMOUNT, then the program's drive and folder again. M_P3DOS pages its bank 7 at $C000, so
+; the stack is in this page meanwhile and pages 0 and 1 go back to $C000 afterwards.
+lr_remount:
+	rst $08
+	db M_DOSVERSION
+	ret c
+	ret nz				; (48K mode)
+	ld (lr_sp),sp
+	ld sp,lr_stack
+	xor a				; unmounted,
+	call .p3dos
+	ld a,1				; mounted
+	call .p3dos
+	ld a,(lr_drive)
+	or 1
+	rst $08
+	db M_GETSETDRV
+	ld a,'*'
+	ld ix,lr_cwd
+	rst $08
+	db F_CHDIR
+	nextreg $56,0
+	nextreg $57,1
+	ld sp,(lr_sp)
+	ret
+.p3dos	ld de,IDE_MOUNT
+	ld c,7
+	rst $08
+	db M_P3DOS
+	ret
+
+lr_drive:	db 0
+lr_sp:		dw 0
+		ds 64			; (lr_remount's stack)
+lr_stack:
+lr_cwd:		ds 256			; the program's folder (F_GETCWD)
+
 lr_next:	db 9,"Put the cartridge file",0
 	db 11,"River_Raid.rom",0
 	db 13,"into the folder with the .nex",0
-	db 16,"Press any key to exit,",0
-	db 17,"remount the SD card",0
-	db 18,"and run the .nex again",0
+	db 16,"Press any key to try again",0
 	db $FF
 
 ; The lines at HL (each its row, then its text, 0; $FF the end) in the middle of the ULA
