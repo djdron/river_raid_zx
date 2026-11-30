@@ -148,20 +148,28 @@ dh_sprites:
 1:	ld (hl),a
 	inc hl
 	djnz 1B
-	ld ix,dh_desc + DH_TANK
-	ld hl,HIT_TANK_AT_EDGE
-	ld a,1				; (the edge's gaps)
+	ld ix,dh_desc + DH_TANK		; (dh_pf: the test, the dots' table by the size, the gaps
+	ld hl,HIT_TANK_AT_EDGE		; for the box)
+	ld de,dh_pf.tedge
+	ld b,high edge_lo
+	ld a,1
 	call .pf
 	ld ix,dh_desc + DH_PLANE
 	ld hl,HIT_PLANE_BANK
-	ld a,2				; (the bank's)
+	ld de,dh_pf.tbank
+	ld b,high edge_lo
+	ld a,2
 	call .pf
-	ld ix,dh_desc + DH_MISSILE
+	ld ix,dh_desc + DH_MISSILE	; (size 1: the dots doubled)
 	ld hl,HIT_MISSILE_BANK
-	ld a,3				; (both)
+	ld de,dh_pf.tunder
+	ld b,high edge2_lo
+	ld a,3
 	call .pf
 	ld ix,dh_desc + DH_BULLET
 	ld hl,HIT_BULLET_BANK
+	ld de,dh_pf.tunder
+	ld b,high edge_lo
 	ld a,3
 	call .pf
 	ld ix,dh_desc + DH_PLANE

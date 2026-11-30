@@ -24,28 +24,18 @@
 2:
 	endm
 
-; NZ: sprite IX's rows meet the playfield on a river line. A: what is looked for, 1 the edge
-; (the tank), 2 the bank (the plane), 3 either (the missile, the bullet); the gaps a line's
-; box is looked up in first (bit 0 the edge's, eg_*; bit 1 the bank's, bg_*): inside them
-; on every line, nothing to look at. Else line by line: each row's first dot and past its
+; NZ: sprite IX's rows meet the playfield on a river line. DE: what is looked for, .tedge the
+; edge (the tank), .tbank the bank (the plane), .tunder either (the missile, the bullet); B:
+; the dots' table (edge_lo, or edge2_lo for size 1); A: the gaps a line's box is looked up in
+; first (bit 0 the edge's, eg_*; bit 1 the bank's, bg_*): inside them on every line, nothing
+; to look at. Else line by line: each row's first dot and past its
 ; last (edge_lo, edge_hi: ready for each byte; edge2_*: a size 1 sprite's, doubled), at X,
-; against the line's numbers (as ln_edge, ln_bank, ln_under). Sizes 0 and 1 only (dh_template).
+; against the line's numbers (as ln_edge, ln_bank, ln_under). Sizes 0 and 1 only (dh_template; dh_sprites).
 dh_pf:
 	ld (.q + 1),a
-	ld hl,.tedge			; (the line's test)
-	dec a
-	jr z,1F
-	ld hl,.tbank
-	dec a
-	jr z,1F
-	ld hl,.tunder
-1:	ld (.test + 1),hl
-	ld a,(ix + 4)			; (the dots' table by the size)
-	rra
-	ld a,high edge_lo
-	jr nc,1F
-	ld a,high edge2_lo
-1:	ld (.tab + 1),a
+	ld (.test + 1),de
+	ld a,b
+	ld (.tab + 1),a
 	ld a,(ix + 7)
 	or a
 	ret z
