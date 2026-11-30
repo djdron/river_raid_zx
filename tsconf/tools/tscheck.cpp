@@ -23,6 +23,8 @@
 //                the SD card, a FAT32 volume)
 //   TSFULL=1: the picture written is the core's whole buffer (blanking too)
 //   TSCRAM=1 (-sna, -spg): CRAM not black at the start (as a shell may leave it)
+//   TSHANG=k (-spg): the ZX stops at frame k (a jr $, as after a RESET the card runs on): the
+//   card's ring position printed 10 and 20 frames later (the same: it went quiet)
 //   TSPAGES=file (-spg): the unpacker run to `start` first, $7C00-$FFFF then against the file
 //   (build/spg_pages.bin: what the build packed)
 //   TSGS: the General Sound (its firmware started first): gs (the original card, gs105b.rom, the
@@ -326,7 +328,18 @@ int main(int argc, char **argv) {
 			if (bad) return 1;
 		}
 		if (std::getenv("TSCRAM")) { for (int i = 0; i < 512; i++) comp->vid->tsconf.cram[i] = 0x5A; tslUpdatePal(comp); }   // (a palette not black: what shows during the start)
-		for (int i = std::atoi(argv[3]); i > 0; i--) {
+		const int hangAt = std::getenv("TSHANG") ? std::atoi(std::getenv("TSHANG")) : -1;
+		const uint16_t gsRp = hangAt >= 0 ? symbol("build", "rp", "gs.sym") : 0;
+		for (int i = std::atoi(argv[3]), f = 0; i > 0; i--, f++) {
+			if (f == hangAt) {   // TSHANG=k: the ZX stops at frame k (as a RESET leaves the card
+				comp->cpu->flgIFF1 = 0;   // running): the card's ring has to stop too
+				comp->cpu->inten = Z80_NMI;
+				comp->cpu->regPC = 0x5B00;
+				comp->mem->ramData[5 * 0x4000 + 0x1B00] = 0x18;   // jr $ (page 5)
+				comp->mem->ramData[5 * 0x4000 + 0x1B01] = 0xFE;
+			}
+			if (hangAt >= 0 && (f == hangAt - 10 || f == hangAt + 10 || f == hangAt + 20))
+				std::printf("frame %d: the card's ring at %04X, PC %04X\n", f, readGs(comp, gsRp) | readGs(comp, uint16_t(gsRp + 1)) << 8, comp->gs->cpu->regPC);
 			const int swaps = bufSwaps;
 			while (bufSwaps == swaps) compExec(comp);
 		}

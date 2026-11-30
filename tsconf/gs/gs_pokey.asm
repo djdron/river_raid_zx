@@ -28,6 +28,8 @@ POLY17		equ $C000		; 16K (poly_make)
 SND_LEAD	equ 760			; samples ahead of the INT: 2.4 frames (as the Next)
 SND_CAP		equ 700			; samples a frame at most
 	assert 4 * SND_CAP < 4096	; (pk_channel's division: 12 bits)
+SND_LEASE	equ SND_LEAD + 2 * 316	; samples the INT plays past the last frame's registers
+					; (then nothing: the ZX side has stopped, a RESET)
 SND_HOLD	equ 400			; past them, the last level held, when they are less than
 SND_HOLD_PAST	equ 600			; this far ahead
 DDA_STEP	equ 108
@@ -58,6 +60,7 @@ CH_SIZE		equ 8
 	org $4200			; the variables (cleared at the start)
 vars:
 dda:		ds 1			; the INT's: its fraction of a sample,
+lease:		ds 2			; the samples it may still play (bit 15: none, quiet),
 rp:		ds 2			; the next sample in the ring
 pokey_audf:	ds 4			; this frame's registers from the ZX: AUDF1-4,
 pokey_audc:	ds 4			; AUDC1-4
@@ -177,6 +180,8 @@ main:	in a,(P_STAT)
 	inc hl
 	djnz .d
 	call pokey_frame
+	ld hl,SND_LEASE			; the INT plays on
+	ld (lease),hl
 	jr main
 .state	ld a,GS_READY			; the state: running (the firmware says its error code)
 	out (P_DATWR),a
@@ -197,6 +202,11 @@ gs_int:	push af
 	ei
 	ret
 .s	push hl
+	ld hl,(lease)			; no frame for long (the ZX reset): the DACs 0, the ring
+	bit 7,h				; left where it was
+	jr nz,.quiet
+	dec hl
+	ld (lease),hl
 	ld hl,(rp)
 	ld a,(hl)
 	inc l
@@ -206,6 +216,18 @@ gs_int:	push af
 .n	ld (rp),hl
 	ld l,a
 	ld h,$60			; channels 1 and 2 (left), 3 and 4 (right)
+	ld a,(hl)
+	inc h
+	ld a,(hl)
+	inc h
+	ld a,(hl)
+	inc h
+	ld a,(hl)
+	pop hl
+	pop af
+	ei
+	ret
+.quiet	ld hl,$6000
 	ld a,(hl)
 	inc h
 	ld a,(hl)
