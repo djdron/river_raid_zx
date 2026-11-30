@@ -20,7 +20,7 @@ Spiel ist nicht enthalten: Das Programm liest zur Laufzeit dein eigenes Cartridg
 | Das ROM | `River_Raid.rom` im selben Ordner wie die .nex | `River_Raid.rom` irgendwo auf der SD-Karte (FAT16/32) |
 | Der Fluss | Layer 2, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) | der 16-Farben-Modus, per Hardware gescrollt, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) |
 | Gegner, Flugzeug, Raketen | Sprites | Sprites |
-| Anzeige, Laufschrift | die Tilemap | ein eigenes Bild, unter dem Fluss eingeschaltet, Tiles, Sprites |
+| Anzeige, Laufschrift | die Tilemap | Tile-Ebene 1 (wie die Tilemap des Next), Sprites |
 | Ton | POKEY vom Programm in den DAC emuliert (zxnDMA), die reinen Töne auf dem AY | alles auf einer General Sound (POKEY vom eigenen Z80 der Karte emuliert, mono); ohne sie die reinen Töne auf den AYs des TurboSound |
 | CPU | 28 MHz (reicht auch mit 14) | 14 MHz (reicht auch mit 7) |
 | TV | PAL 50 Hz oder NTSC 60 Hz (CAPS + 1) | PAL 50 Hz |

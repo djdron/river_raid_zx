@@ -94,46 +94,46 @@ make check     # FRAMES=... Bilder (standardmäßig 3000); dein ROM unter rom/Ri
 make profile   # wohin die Zeit eines Bildes geht (das Bild nach FRAMES)
 ```
 
-`make check-original` vergleicht das Programm mit der Original-Cartridge selbst, so wie der
-C++-Port verglichen wurde: `rr_oracle` (aus dem Repository des C++-Ports, vom Target gebaut:
-das Original auf libatari800, braucht git, einen C-Compiler, make, autoconf, automake)
-zeichnet Läufe des Originals auf (sein RAM nach jedem Bild, was seine Spiellogik aus RANDOM
-gelesen hat, die Eingabe), und `nxcheck -oracle DIR` lässt das Programm mit derselben Eingabe
-und denselben RANDOM-Werten laufen und vergleicht nach jedem Bild sein RAM mit dem des
-Originals (`Game::diffWithRam`: der Flussgenerator, die Objekte, der Spielzustand, die
-Kollisionen, der Player-Missile-Speicher, die Flusszeilen) und macht nach einem Unterschied
-vom Zustand des Originals aus weiter. Acht Läufe, 37 000 Bilder: der Attract-Modus, ein
-Bot-Spiel bis zum Spielende und ein neuer Start, ein Zweispielerspiel, Fliegen, Tanken, NTSC
-und PAL. Alles gleich, bis auf das Bild eines Spielendes in zwei NTSC-Läufen: Dort setzt das
-Original den Bildzähler kurz vor oder kurz nach seinem VBI, je nachdem, wie lange die Arbeit
-dieses Bildes dauert (der C++-Port, und damit das Programm, nimmt den üblicheren Fall).
+`make check-original` vergleicht das Programm mit dem Original-Modul selbst, so wie der
+C++-Port verglichen wurde: `rr_oracle` (aus dem Repository des C++-Ports, vom Ziel gebaut: das
+Original auf libatari800, braucht git, einen C-Compiler, make, autoconf, automake) zeichnet
+Läufe des Originals auf (sein RAM nach jedem Bild, was seine Spiellogik aus RANDOM las, die
+Eingabe), und `nxcheck -oracle DIR` lässt das Programm mit derselben Eingabe und denselben
+RANDOM-Werten laufen und vergleicht nach jedem Bild sein RAM mit dem des Originals
+(`Game::diffWithRam`: der Flussgenerator, die Objekte, der Spielzustand, die Kollisionen, der
+Player-Missile-Speicher, die oberste Zeile des Bildschirms), nach einem Unterschied weiter ab
+dem Zustand des Originals. Acht Läufe, 37 000 Bilder: der Attract-Modus, ein Bot-Spiel bis Game
+Over und ein neuer Start, ein Spiel zu zweit, Fliegen, Tanken, NTSC und PAL. Gleich, bis auf
+das Bild eines Game Over in zwei NTSC-Läufen: dort setzt das Original den Bildzähler kurz vor
+oder kurz nach seinem VBI, je nachdem, wie lange die Arbeit dieses Bildes dauert (der C++-Port
+und so das Programm nimmt den üblicheren Fall).
 
-`make check` lässt es auf PAL und auf NTSC laufen (`-pal`, `-ntsc`; `-switch N`: CAPS + 1 vor
-Bild N). `tools/nxcheck` lässt das Programm ohne Fenster auf dem ZX-Spectrum-Next-Kern von
-[Xpeccy+](https://github.com/dotkoval/xpeccy-plus) laufen und daneben den C++-Port
+`make check` lässt es mit PAL und mit NTSC laufen (`-pal`, `-ntsc`; `-switch N`: CAPS + 1 vor
+Bild N). `tools/nxcheck` lässt das Programm auf dem ZX-Spectrum-Next-Kern von
+[Xpeccy+](https://github.com/dotkoval/xpeccy-plus) ohne Fenster laufen und den C++-Port daneben
 (`rr::Game::frame`, mit demselben POKEY-Zähler und derselben Steuerung). Die Steuerung kommt
-von einem erfundenen Spieler: Er wartet im Attract-Modus, wählt manchmal ein anderes Spiel,
-drückt START, fliegt zur Mitte des Wassers, weicht Gegnern vor sich aus, fliegt bei wenig
-Treibstoff über Depots, schießt, pausiert ab und zu (`-bot N` für andere Entscheidungen,
-`-stress` mit voller Geschwindigkeit und Dauerfeuer, `-seed N` für einen anderen
-POKEY-Zähler, `-attract` ohne Spieler). Nach jedem Bild vergleicht es den Zustand des
-Flussgenerators (`RiverGen::diffWithRam`), den Spielzustand (auch den der Laufschrift), die
-Rekorde und die Zeichen der Anzeige, den Bildschirmspeicher (nur im Build für die Prüfung
-vorhanden), die Objekte wie gezeichnet (`Game::drawn`), den Speicher des Coppers gegen
-seine Liste, den Eintrag der Uferpunkte jeder Flusszeile gegen `lineBank` des C++-Ports; am Ende das Bild des
-letzten Bildes Pixel für Pixel: den Fluss, die Anzeige und die Laufschrift (`Game::drawRiver`
-und `drawStatusBar` in den Farben des Next). Es meldet auch, was gespielt wurde und wie lange
-die Bilder dauern. 4 x 40 000 Bilder mit verschiedenen Spielern (Spiele 1-8, etwa 70 Spiele und
-300 Abstürze) sind gleich. Eine Änderung, die etwas kaputt macht, zeigt das erste Bild mit
-einem Unterschied und die Felder.
+von einem ausgedachten Spieler: er wartet im Attract-Modus, wählt manchmal ein anderes Spiel,
+drückt START, fliegt zur Mitte des Wassers, weicht Feinden voraus aus, fliegt bei wenig
+Treibstoff über Depots, feuert, pausiert ab und zu (`-bot N` für andere Entscheidungen,
+`-stress` mit voller Geschwindigkeit und Dauerfeuer, `-seed N` für einen anderen POKEY-Zähler,
+`-attract` ohne Spieler). Nach jedem Bild vergleicht er den Zustand des Flussgenerators
+(`RiverGen::diffWithRam`), den Spielzustand (auch den der Laufschrift), die Highscores und die
+Zeichen der Anzeige, jede Flusszeile in Layer 2 gegen die Ufer der Zeile des C++-Ports, den
+Ufereintrag jeder Zeile gegen `lineBank` des C++-Ports, den Speicher des Copper gegen seine
+Liste und das ganze Bild jedes Bildes Pixel für Pixel: den Fluss, die Sprites, die Anzeige und
+die Laufschrift (`Game::drawRiver` und `drawStatusBar` in den Farben des Next, das Bild, das
+der Next zwei Bilder später zeigt). Er meldet auch, was gespielt wurde und wie lange die Bilder
+dauern. 4 x 40 000 Bilder mit verschiedenen Spielern (Spiele 1-8, etwa 70 Spiele und 300
+Abstürze) sind gleich. Eine Änderung, die etwas kaputt macht, zeigt das erste abweichende Bild
+und die Felder.
 
 ## Wie es funktioniert
 
 | Z80 | 8K-Seite | Was |
 |---|---|---|
-| $0000-$3FFF | 30, 31 | das RAM des Atari: der Spielzustand an den Adressen des Originals, die Tabellen der Kollisionen ($0A00, $1100–$1FFF; Player-Missile-Speicher wird nicht geschrieben), Bildschirmspeicher (nur im Build für die Prüfung); ein Abzug stimmt Byte für Byte mit dem Original und dem C++-Port überein |
+| $0000-$3FFF | 30, 31 | das RAM des Atari: der Spielzustand an den Adressen des Originals, die Tabellen der Kollisionen ($0A00, $1100–$1FFF; weder Player-Missile-Speicher noch Bildschirmspeicher wird geschrieben); ein Abzug vergleicht sich Byte für Byte mit dem Original und dem C++-Port |
 | $4000-$5FFF | 18-27 | ein Fenster auf Layer 2 |
-| $6000-$7FFF | 12 | die Zeilen der Objekte (`ds_objs`), Tabellen, die Attribute der Sprites, die Liste des Coppers |
+| $6000-$7FFF | 12 | die Liste der Sprites, Tabellen, die Liste des Copper, die Zahlen jeder Flusszeile |
 | $8000-$9FFF | 4 | das Programm: das Bild, der Flussgenerator, die Hauptschleife des Spiels |
 | $A000-$BFFF | 5 | das Cartridge-Abbild an seinen eigenen Adressen: Die Tabellen werden dort gelesen, wo das Original sie liest |
 | $C000-$DFFF | 6 | das Programm: das Spiel, das Display, die Sprites, die Anzeige |
@@ -147,20 +147,22 @@ Jedes Bild (`src/river_raid.asm`):
    (`Game::prepare`). Der Next schreibt keinen Player-Missile-Speicher: Die Bilder der Sprites
    und die Zeilen der Kollisionen kommen aus den Formen im ROM.
 2. `src/display_simple.asm`, `src/display_hits.asm`: die Arbeit des DLI, ohne den DLI
-   (`Game::displayGeometry` im Zweig `dli_removed` des C++-Ports). Jedes Objekt steht in der
-   Höhe seines Slots, auf den Fluss zugeschnitten; seine Zeilen gehen nach `ds_objs`. Die
-   Kollisionen, die das Spiel liest, sind reine Geometrie: zuerst Rechtecke (gegen die
-   Wasserlücken jeder Zeile, gegeneinander), dann die Punkte, wo immer sie sich berühren. Das
-   Original liest sie in Fenstern, Objekt für Objekt: 0,01–0,25% der Bilder entscheiden
-   anders, eine Berührung ein Bild früher.
-3. `src/sprites.asm`: Was der Atari zeigt, wird zu Next-Hardware. Jedes Objekt (Player 3,
-   dessen Farbe sich in jeder Zeile ändert) ist ein fertiges Sprite mit seinen Zeilen in ihren
-   Farben, an die Position des Objekts gesetzt. Die anderen Player und Missiles sind ebenfalls
-   je ein Sprite, an der Position, die das Spiel ihnen gab. Alle ihre Bilder sind 4-Bit-Muster,
-   einmal beim Start aus den Formen im ROM gemacht (`src/obj_pics.asm`), also wählt ein Bild
-   nur ein Muster und schreibt die Attribute des Sprites (ein Atari-Pixel sind zwei
-   Sprite-Pixel; doppelte und vierfache Breite sind die Skalierung des Sprites). Die Uferfarbe
-   ändert sich neben einer Brücke: Die Uferpunkte jeder neuen Zeile werden im Eintrag ihrer Farbe in der Palette von Layer 2 gezeichnet.
+   (`Game::displayGeometry`, die einzige Anzeige des C++-Ports). Jedes Objekt steht auf der
+   Höhe seines Slots, auf den Fluss zugeschnitten; seine zwei Sprites werden an den Platz
+   seines Slots geschrieben (`ds_obj`). Die Kollisionen, die das Spiel liest, sind schlichte
+   Geometrie: zuerst Rechtecke (gegen die Wasserlücken jeder Zeile, gegeneinander), dann die
+   Punkte, wo immer sie sich berühren. Das Original liest sie in Fenstern, Objekt für Objekt:
+   0,01–0,25 % der Bilder entscheiden anders, eine Berührung ein Bild früher.
+3. `src/sprites.asm`: was der Atari zeigt, wird zu Next-Hardware. Die Liste der Sprites ist
+   immer dieselben Sprites, jeder an seinem Platz: die Dekorationen (Häuser, Straßen, Berge: je
+   6, ein Anker und 5 relativ zu ihm), die Objekte (2 pro Slot), das Flugzeug, seine Kugel, der
+   Panzer, die Rakete, die Granate; ein verborgener ist unsichtbar. Jedes Objekt (Player 3,
+   dessen Farbe sich jede Zeile ändert) ist ein fertiger Sprite mit seinen Zeilen in ihren
+   Farben, nach Art, Typ und Spiegelung gewählt. Alle Bilder sind 4-Bit-Muster, einmal beim
+   Start aus den Formen im ROM gemacht (`src/obj_pics.asm`), sodass ein Bild nur die Attribute
+   der Sprites schreibt (ein Atari-Pixel sind zwei Sprite-Pixel; doppelte und vierfache Breite
+   sind die Skalierung des Sprites). Die Uferfarbe ändert sich an einer Brücke: das Ufer jeder
+   neuen Zeile wird im Eintrag seiner Farbe in der Palette von Layer 2 gezeichnet.
 4. `src/play.asm`, `main_loop`: die Hauptschleife (`Game::mainLoop`): die Steuerung (Tastatur
    und Joysticks, gelesen wie die des Atari), Pause, ein Gegner, der alle 16 Bilder durch das
    RANDOM des POKEY geweckt wird, der Panzer, die Objekte, das Flugzeug (Treibstoff, Lenken,

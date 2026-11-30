@@ -93,18 +93,19 @@ make check     # FRAMES=... frames (3000 by default); your ROM at rom/River_Raid
 make profile   # where the time of one frame goes (the frame after FRAMES)
 ```
 
-`make check-original` compares the program with the original cartridge itself, as the C++ port
-was compared: `rr_oracle` (from the C++ port's repository, built by the target: the original
-on libatari800, which needs git, a C compiler, make, autoconf, automake) records runs of the
-original (its RAM after every frame, what its game logic read from RANDOM, the input), and
-`nxcheck -oracle DIR` runs the program on the same input and the same RANDOM values and
-compares its RAM with the original's after every frame (`Game::diffWithRam`: the river
-generator, the objects, the game's state, the collisions, player-missile memory, the river's
-lines), going on from the original's state after a difference. Eight runs, 37 000 frames: the
-attract mode, a bot game to game over and a new start, a two-player game, flying, refuelling,
-NTSC and PAL. The same, but the frame of a game over in two NTSC runs: there the original sets
-the frame counter just before or just after its VBI, depending on how long that frame's work
-takes (the C++ port, and so the program, takes the more usual one).
+`make check-original` compares the program with the original cartridge itself, as the C++
+port was compared: `rr_oracle` (from the C++ port's repository, built by the target: the
+original on libatari800, which needs git, a C compiler, make, autoconf, automake) records
+runs of the original (its RAM after every frame, what its game logic read from RANDOM, the
+input), and `nxcheck -oracle DIR` runs the program on the same input and the same RANDOM
+values and compares its RAM with the original's after every frame (`Game::diffWithRam`: the
+river generator, the objects, the game's state, the collisions, player-missile memory, the
+screen's top line), going on from the original's state after a difference. Eight runs,
+37 000 frames: the attract mode, a bot game to game over and a new start, a two-player game,
+flying, refuelling, NTSC and PAL. The same, but the frame of a game over in two NTSC runs:
+there the original sets the frame counter just before or just after its VBI, depending on
+how long that frame's work takes (the C++ port, and so the program, takes the more usual
+one).
 
 `make check` runs it on PAL and on NTSC (`-pal`, `-ntsc`; `-switch N`: CAPS + 1 before frame
 N). `tools/nxcheck` runs the program on the ZX Spectrum Next core of
@@ -113,24 +114,24 @@ beside it (`rr::Game::frame`, with the same POKEY counter and the same controls)
 controls come from a made-up player: it waits in the attract mode, sometimes selects another
 game, presses START, flies towards the middle of the water, dodges enemies ahead, flies over
 depots when low on fuel, fires, pauses now and then (`-bot N` for other choices, `-stress`
-at full speed always firing, `-seed N` for another POKEY counter, `-attract` for no player). After every frame it compares the
-river generator's state (`RiverGen::diffWithRam`), the game's state (the scrolling line's
-too), the high scores and the panel's characters, screen memory (kept only in the check's
-build), the objects as drawn (`Game::drawn`), the Copper's memory against its list, each
-river line's bank dots' entry against the C++ port's `lineBank`; at the end the
-picture of the last frame, pixel by pixel, the river, the panel and the scrolling line
-(`Game::drawRiver` and `drawStatusBar` in the Next's colours). It also reports what was played and
-how long the frames take. 4 x 40 000 frames with different players (games 1-8, about 70 games
-and 300 crashes) are the same. A change that breaks it shows the first frame that differs
-and the fields.
+at full speed always firing, `-seed N` for another POKEY counter, `-attract` for no player).
+After every frame it compares the river generator's state (`RiverGen::diffWithRam`), the
+game's state (the scrolling line's too), the high scores and the panel's characters, each
+river line in Layer 2 against the C++ port's line's shores, each line's bank entry against
+the C++ port's `lineBank`, the Copper's memory against its list, and the whole picture of
+every frame, pixel by pixel: the river, the sprites, the panel and the scrolling line
+(`Game::drawRiver` and `drawStatusBar` in the Next's colours, the frame the Next shows two
+frames later). It also reports what was played and how long the frames take. 4 x 40 000
+frames with different players (games 1-8, about 70 games and 300 crashes) are the same. A
+change that breaks it shows the first frame that differs and the fields.
 
 ## How it works
 
 | Z80 | 8K page | What |
 |---|---|---|
-| $0000-$3FFF | 30, 31 | the Atari's RAM: the game's state at the original's addresses, the collisions' tables ($0A00, $1100–$1FFF; player-missile memory is not written), screen memory (the check's build only); a dump compares byte for byte with the original and the C++ port |
+| $0000-$3FFF | 30, 31 | the Atari's RAM: the game's state at the original's addresses, the collisions' tables ($0A00, $1100–$1FFF; neither player-missile memory nor screen memory is written); a dump compares byte for byte with the original and the C++ port |
 | $4000-$5FFF | 18-27 | a window onto Layer 2 |
-| $6000-$7FFF | 12 | the objects' rows (`ds_objs`), tables, the sprites' attributes, the Copper's list |
+| $6000-$7FFF | 12 | the sprites' list, tables, the Copper's list, each river line's numbers |
 | $8000-$9FFF | 4 | the program: the frame, the river generator, the game's main loop |
 | $A000-$BFFF | 5 | the cartridge image, at its own addresses: the tables are read where the original reads them |
 | $C000-$DFFF | 6 | the program: the game, the display, the sprites, the panel |
@@ -144,19 +145,22 @@ Each frame (`src/river_raid.asm`):
    Next writes no player-missile memory: the sprites' pictures and the collisions' rows
    come from the ROM's shapes.
 2. `src/display_simple.asm`, `src/display_hits.asm`: the DLI's work, without the DLI
-   (`Game::displayGeometry` on the C++ port's `dli_removed` branch). Each object stands at
-   its slot's height, cut to the river; its rows go to `ds_objs`. The collisions the game reads
-   are plain geometry: boxes first (against each line's water gaps, against each other),
-   then the dots, wherever they touch. The original reads them in windows, object by object:
-   0.01–0.25% of frames decide otherwise, a touch a frame earlier.
-3. `src/sprites.asm`: what the Atari shows becomes Next hardware. Each object (player 3,
-   whose colour changes every line) is a ready-made sprite with its rows in their colours,
-   placed at the object's position. The other players and missiles are a sprite each too,
-   at the position the game gave them. All their pictures are 4-bit patterns made once at
-   the start from the ROM's shapes (`src/obj_pics.asm`), so a frame only picks a pattern and
-   writes the sprite's attributes (an Atari pixel is two sprite pixels; double and quadruple
-   width are the sprite's scale). The bank's colour changes next to a
-   bridge: each new line's bank dots are drawn in its colour's entry of Layer 2's palette.
+   (`Game::displayGeometry`, the C++ port's only display). Each object stands at its slot's
+   height, cut to the river; its two sprites are written into its slot's place (`ds_obj`).
+   The collisions the game reads are plain geometry: boxes first (against each line's water
+   gaps, against each other), then the dots, wherever they touch. The original reads them in
+   windows, object by object: 0.01–0.25% of frames decide otherwise, a touch a frame
+   earlier.
+3. `src/sprites.asm`: what the Atari shows becomes Next hardware. The sprites' list is
+   always the same sprites, each its own: the decorations (houses, roads, mountains: 6 each,
+   an anchor and 5 relative to it), the objects (2 per slot), the plane, its bullet, the
+   tank, the missile, the shell; a hidden one is not visible. Each object (player 3, whose
+   colour changes every line) is a ready-made sprite with its rows in their colours, picked
+   by kind, type and mirroring. All the pictures are 4-bit patterns made once at the start
+   from the ROM's shapes (`src/obj_pics.asm`), so a frame only writes the sprites'
+   attributes (an Atari pixel is two sprite pixels; double and quadruple width are the
+   sprite's scale). The bank's colour changes next to a bridge: each new line's bank is
+   drawn in its colour's entry of Layer 2's palette.
 4. `src/play.asm`, `main_loop`: the main loop (`Game::mainLoop`): the controls (the keyboard
    and joysticks, read as the Atari's), pause, an enemy woken every 16 frames by POKEY's
    RANDOM, the tank, the objects, the plane (fuel, steering, speed, the bullet, what it hit),

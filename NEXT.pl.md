@@ -88,42 +88,41 @@ make check     # FRAMES=... klatek (domyślnie 3000); twój ROM w rom/River_Raid
 make profile   # na co idzie czas jednej klatki (klatki po FRAMES)
 ```
 
-`make check-original` porównuje program z samym oryginalnym kartridżem, tak jak porównywano
-port C++: `rr_oracle` (z repozytorium portu C++, budowany przez ten cel: oryginał na
-libatari800, potrzebuje git, kompilatora C, make, autoconf, automake) nagrywa przebiegi
-oryginału (jego RAM po każdej klatce, co jego logika gry przeczytała z RANDOM, wejście), a
-`nxcheck -oracle DIR` uruchamia program z tym samym wejściem i tymi samymi wartościami RANDOM i
-po każdej klatce porównuje jego RAM z RAM-em oryginału (`Game::diffWithRam`: generator rzeki,
-obiekty, stan gry, kolizje, pamięć player-missile, linie rzeki), a po różnicy kontynuuje od
-stanu oryginału. Osiem przebiegów, 37 000 klatek: tryb attract, gra bota do końca gry i nowy
-start, gra dwuosobowa, lot, tankowanie, NTSC i PAL. Wszystko to samo, oprócz klatki końca gry
-w dwóch przebiegach NTSC: tam oryginał ustawia licznik klatek tuż przed albo tuż po swoim VBI,
-zależnie od tego, jak długo trwa praca tej klatki (port C++, a więc i program, przyjmuje
-częstszy przypadek).
+`make check-original` porównuje program z samym oryginałem kartridża, tak jak porównywano port
+C++: `rr_oracle` (z repozytorium portu C++, budowany przez cel: oryginał na libatari800,
+potrzebuje git, kompilatora C, make, autoconf, automake) nagrywa przebiegi oryginału (jego RAM
+po każdej klatce, co jego logika odczytała z RANDOM, wejście), a `nxcheck -oracle DIR`
+uruchamia program z tym samym wejściem i tymi samymi wartościami RANDOM i po każdej klatce
+porównuje jego RAM z oryginalnym (`Game::diffWithRam`: generator rzeki, obiekty, stan gry,
+kolizje, pamięć player-missile, górny wiersz ekranu), po różnicy kontynuując od stanu
+oryginału. Osiem przebiegów, 37 000 klatek: tryb pokazowy, gra bota do końca gry i nowy start,
+gra we dwóch, lot, tankowanie, NTSC i PAL. Zgodne poza klatką końca gry w dwóch przebiegach
+NTSC: tam oryginał ustawia licznik klatek tuż przed albo tuż po swoim VBI, zależnie od tego,
+jak długo trwa praca tej klatki (port C++, a za nim program, bierze częstszy przypadek).
 
-`make check` uruchamia go na PAL i na NTSC (`-pal`, `-ntsc`; `-switch N`: CAPS + 1 przed
-klatką N). `tools/nxcheck` uruchamia program bez okna na rdzeniu ZX Spectrum Next emulatora
-[Xpeccy+](https://github.com/dotkoval/xpeccy-plus), a obok port C++ (`rr::Game::frame`, z tym
-samym licznikiem POKEY i tym samym sterowaniem). Sterowanie daje wymyślony gracz: czeka w
-trybie attract, czasem wybiera inną grę, naciska START, leci ku środkowi wody, omija wrogów
-przed sobą, przelatuje nad składami, gdy brakuje paliwa, strzela, czasem robi pauzę (`-bot N`
-dla innych decyzji, `-stress` z pełną prędkością i ciągłym ogniem, `-seed N` dla innego
-licznika POKEY, `-attract` bez gracza). Po każdej klatce porównuje stan generatora rzeki
-(`RiverGen::diffWithRam`), stan gry (także przewijanego napisu), rekordy i znaki panelu,
-pamięć ekranu (jest tylko w wersji do testów), obiekty tak, jak narysowane (`Game::drawn`),
-pamięć Coppera z jego listą, wpis punktów brzegu każdej linii rzeki z `lineBank` portu C++;
-na końcu obraz ostatniej klatki piksel w piksel: rzekę, panel i przewijany napis
-(`Game::drawRiver` i `drawStatusBar` w kolorach Next). Podaje też, co zostało rozegrane i ile
-trwają klatki. 4 x 40 000 klatek z różnymi graczami (gry 1-8, około 70 gier i 300 katastrof)
-jest takich samych. Zmiana, która to psuje, pokazuje pierwszą klatkę z różnicą i pola.
+`make check` uruchamia go w PAL i w NTSC (`-pal`, `-ntsc`; `-switch N`: CAPS + 1 przed klatką
+N). `tools/nxcheck` uruchamia program na rdzeniu ZX Spectrum Next z
+[Xpeccy+](https://github.com/dotkoval/xpeccy-plus) bez okna, a obok port C++
+(`rr::Game::frame`, z tym samym licznikiem POKEY i tym samym sterowaniem). Sterowanie daje
+wymyślony gracz: czeka w trybie pokazowym, czasem wybiera inną grę, naciska START, leci ku
+środkowi wody, omija wrogów z przodu, przy małej ilości paliwa przelatuje nad bazami, strzela,
+czasem pauzuje (`-bot N` dla innych wyborów, `-stress` z pełną prędkością i ciągłym ogniem,
+`-seed N` dla innego licznika POKEY, `-attract` bez gracza). Po każdej klatce porównuje stan
+generatora rzeki (`RiverGen::diffWithRam`), stan gry (także przewijanego napisu), rekordy i
+znaki panelu, każdy wiersz rzeki w Layer 2 wobec brzegów wiersza portu C++, wpis brzegu każdego
+wiersza wobec `lineBank` portu C++, pamięć Coppera wobec jego listy i cały obraz każdej klatki
+piksel w piksel: rzekę, sprite'y, panel i przewijany napis (`Game::drawRiver` i `drawStatusBar`
+w kolorach Nexta, klatkę, którą Next pokazuje dwie klatki później). Podaje też, co zagrano i
+ile trwają klatki. 4 x 40 000 klatek z różnymi graczami (gry 1-8, około 70 gier i 300 rozbić)
+jest zgodnych. Zmiana, która coś psuje, pokazuje pierwszą różniącą się klatkę i pola.
 
 ## Jak to działa
 
 | Z80 | Strona 8K | Co |
 |---|---|---|
-| $0000-$3FFF | 30, 31 | RAM Atari: stan gry pod adresami oryginału, tablice kolizji ($0A00, $1100–$1FFF; pamięć player-missile nie jest pisana), pamięć ekranu (tylko w wersji do testów); zrzut zgadza się bajt w bajt z oryginałem i portem C++ |
+| $0000-$3FFF | 30, 31 | RAM Atari: stan gry pod adresami oryginału, tablice kolizji ($0A00, $1100–$1FFF; ani pamięć player-missile, ani pamięć ekranu nie są pisane); zrzut porównuje się bajt w bajt z oryginałem i portem C++ |
 | $4000-$5FFF | 18-27 | okno na Layer 2 |
-| $6000-$7FFF | 12 | wiersze obiektów (`ds_objs`), tablice, atrybuty sprite'ów, lista Coppera |
+| $6000-$7FFF | 12 | lista sprite'ów, tablice, lista Coppera, liczby każdego wiersza rzeki |
 | $8000-$9FFF | 4 | program: klatka, generator rzeki, główna pętla gry |
 | $A000-$BFFF | 5 | obraz kartridża pod jego własnymi adresami: tablice są czytane tam, gdzie czyta je oryginał |
 | $C000-$DFFF | 6 | program: gra, display, sprite'y, panel |
@@ -136,19 +135,22 @@ Każda klatka (`src/river_raid.asm`):
    życia, mosty i punkty do znaków panelu (`Game::prepare`). Next nie pisze pamięci
    player-missile: obrazy sprite'ów i wiersze kolizji pochodzą z kształtów w ROM-ie.
 2. `src/display_simple.asm`, `src/display_hits.asm`: praca DLI, bez DLI
-   (`Game::displayGeometry` w gałęzi `dli_removed` portu C++). Każdy obiekt stoi na wysokości
-   swojego slotu, przycięty do rzeki; jego wiersze trafiają do `ds_objs`. Kolizje, które
-   czyta gra, to zwykła geometria: najpierw prostokąty (z przerwami wody w każdej linii, ze
-   sobą nawzajem), potem punkty, gdziekolwiek się stykają. Oryginał czyta je oknami, obiekt po
-   obiekcie: 0,01–0,25% klatek rozstrzyga się inaczej, dotknięcie o klatkę wcześniej.
-3. `src/sprites.asm`: to, co pokazuje Atari, staje się sprzętem Next. Każdy obiekt (gracz 3,
-   którego kolor zmienia się w każdej linii) to gotowy sprite z wierszami w ich kolorach,
-   ustawiony w pozycji obiektu. Pozostali gracze i pociski to też po jednym spricie, w
-   pozycji, jaką dała im gra. Wszystkie ich obrazy to 4-bitowe wzory zrobione raz przy starcie
-   z kształtów w ROM-ie (`src/obj_pics.asm`), więc klatka tylko wybiera wzór i pisze atrybuty
-   sprite'a (piksel Atari to dwa piksele sprite'a; podwójna i poczwórna szerokość to skala
-   sprite'a). Kolor brzegu zmienia się przy moście: punkty brzegu każdej nowej linii są
-   rysowane wpisem jej koloru w palecie Layer 2.
+   (`Game::displayGeometry`, jedyne wyświetlanie portu C++). Każdy obiekt stoi na wysokości
+   swojego slotu, przycięty do rzeki; jego dwa sprite'y zapisuje się na miejsce jego slotu
+   (`ds_obj`). Kolizje, które czyta gra, to zwykła geometria: najpierw prostokąty (wobec przerw
+   wody każdego wiersza, wobec siebie), potem punkty, gdziekolwiek się stykają. Oryginał czyta
+   je w oknach, obiekt po obiekcie: 0,01–0,25% klatek rozstrzyga się inaczej, dotknięcie klatkę
+   wcześniej.
+3. `src/sprites.asm`: to, co pokazuje Atari, staje się sprzętem Nexta. Lista sprite'ów to
+   zawsze te same sprite'y, każdy na swoim miejscu: dekoracje (domy, drogi, góry: po 6, kotwica
+   i 5 względem niej), obiekty (po 2 na slot), samolot, jego pocisk, czołg, rakieta, granat;
+   ukryty jest niewidoczny. Każdy obiekt (player 3, którego kolor zmienia się w każdym wierszu)
+   to gotowy sprite z wierszami w ich kolorach, wybrany według rodzaju, typu i odbicia.
+   Wszystkie obrazy to 4-bitowe wzory zrobione raz przy starcie z kształtów w ROM
+   (`src/obj_pics.asm`), więc klatka tylko zapisuje atrybuty sprite'ów (piksel Atari to dwa
+   piksele sprite'a; podwójna i poczwórna szerokość to skala sprite'a). Kolor brzegu zmienia
+   się przy moście: brzeg każdego nowego wiersza rysowany jest we wpisie jego koloru w palecie
+   Layer 2.
 4. `src/play.asm`, `main_loop`: główna pętla (`Game::mainLoop`): sterowanie (klawiatura i
    joysticki, czytane jak na Atari), pauza, wróg budzony co 16 klatek przez RANDOM POKEY,
    czołg, obiekty, samolot (paliwo, skręty, prędkość, pocisk, w co trafił), pocisk

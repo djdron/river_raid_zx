@@ -21,7 +21,7 @@ run time.
 | The ROM | `River_Raid.rom` in the same folder as the .nex | `River_Raid.rom` anywhere on the SD card (FAT16/32) |
 | The river | Layer 2, each line's bank dots drawn in its colour's entry (one palette) | the 16-colour mode scrolled by the hardware, each line's bank dots drawn in its colour's entry (one palette) |
 | Enemies, plane, missiles | sprites | sprites |
-| The panel, scrolling line | the tilemap | a picture of its own switched in below the river, tiles, sprites |
+| The panel, scrolling line | the tilemap | tile layer 1 (as the Next's tilemap), sprites |
 | The sound | POKEY emulated by the program into the DAC (zxnDMA), the pure tones on the AY | all of it on a General Sound (POKEY emulated by the card's own Z80, mono); without one the pure tones on TurboSound's AYs |
 | CPU | 28 MHz (fits in 14) | 14 MHz (fits in 7) |
 | TV | PAL 50 Hz or NTSC 60 Hz (CAPS + 1) | PAL 50 Hz |

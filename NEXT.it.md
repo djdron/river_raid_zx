@@ -96,47 +96,46 @@ make check     # FRAMES=... fotogrammi (3000 di default); la tua ROM in rom/Rive
 make profile   # dove va il tempo di un fotogramma (quello dopo FRAMES)
 ```
 
-`make check-original` confronta il programma con la cartuccia originale stessa, come è stato
-confrontato il port in C++: `rr_oracle` (dal repository del port in C++, compilato dal target:
+`make check-original` confronta il programma con la cartuccia originale stessa, come fu
+confrontato il port C++: `rr_oracle` (dal repository del port C++, compilato dal target:
 l'originale su libatari800, che richiede git, un compilatore C, make, autoconf, automake)
-registra esecuzioni dell'originale (la sua RAM dopo ogni fotogramma, ciò che la sua logica ha
-letto da RANDOM, l'input), e `nxcheck -oracle DIR` esegue il programma con lo stesso input e
-gli stessi valori di RANDOM e confronta la sua RAM con quella dell'originale dopo ogni
-fotogramma (`Game::diffWithRam`: il generatore del fiume, gli oggetti, lo stato del gioco, le
-collisioni, la memoria player-missile, le righe del fiume), ripartendo dallo stato
-dell'originale dopo una differenza. Otto esecuzioni, 37 000 fotogrammi: la modalità attract,
-una partita del bot fino alla fine e una nuova partenza, una partita a due, il volo, il
-rifornimento, NTSC e PAL. Tutto uguale, tranne il fotogramma di una fine partita in due
-esecuzioni NTSC: lì l'originale imposta il contatore dei fotogrammi appena prima o appena dopo
-il suo VBI, a seconda di quanto dura il lavoro di quel fotogramma (il port in C++, e quindi il
-programma, prende il caso più comune).
+registra corse dell'originale (la sua RAM dopo ogni fotogramma, ciò che la sua logica di gioco
+ha letto da RANDOM, l'input), e `nxcheck -oracle DIR` esegue il programma con lo stesso input e
+gli stessi valori di RANDOM e dopo ogni fotogramma confronta la sua RAM con quella
+dell'originale (`Game::diffWithRam`: il generatore del fiume, gli oggetti, lo stato del gioco,
+le collisioni, la memoria player-missile, la riga in cima allo schermo), ripartendo dallo stato
+dell'originale dopo una differenza. Otto corse, 37 000 fotogrammi: la modalità attract, una
+partita del bot fino al game over e un nuovo avvio, una partita in due, volo, rifornimento,
+NTSC e PAL. Uguali, tranne il fotogramma di un game over in due corse NTSC: lì l'originale
+imposta il contatore dei fotogrammi appena prima o appena dopo il suo VBI, secondo quanto dura
+il lavoro di quel fotogramma (il port C++, e quindi il programma, prende il caso più comune).
 
 `make check` lo esegue in PAL e in NTSC (`-pal`, `-ntsc`; `-switch N`: CAPS + 1 prima del
-fotogramma N). `tools/nxcheck` esegue il programma senza finestra sul core ZX Spectrum Next di
-[Xpeccy+](https://github.com/dotkoval/xpeccy-plus) e accanto il port in C++
+fotogramma N). `tools/nxcheck` esegue il programma sul core ZX Spectrum Next di
+[Xpeccy+](https://github.com/dotkoval/xpeccy-plus) senza finestra e accanto il port C++
 (`rr::Game::frame`, con lo stesso contatore POKEY e gli stessi comandi). I comandi vengono da
 un giocatore inventato: aspetta nella modalità attract, a volte sceglie un'altra partita, preme
-START, vola verso il centro dell'acqua, schiva i nemici davanti, passa sopra i depositi quando
-è a corto di carburante, spara, mette in pausa ogni tanto (`-bot N` per altre scelte,
-`-stress` a tutta velocità sparando sempre, `-seed N` per un altro contatore POKEY, `-attract`
-senza giocatore). Dopo ogni fotogramma confronta lo stato del generatore del fiume
-(`RiverGen::diffWithRam`), lo stato del gioco (anche quello della scritta scorrevole), i
-record e i caratteri del pannello, la memoria dello schermo (presente solo nella build di
-verifica), gli oggetti come disegnati (`Game::drawn`), la memoria del Copper con la sua
-lista, la voce dei punti della riva di ogni riga del fiume con `lineBank` del port C++; alla fine
-l'immagine dell'ultimo fotogramma pixel per pixel: il fiume, il pannello e la scritta
-scorrevole (`Game::drawRiver` e `drawStatusBar` nei colori del Next). Riporta anche cosa è
-stato giocato e quanto durano i fotogrammi. 4 x 40 000 fotogrammi con giocatori diversi
-(partite 1-8, circa 70 partite e 300 schianti) sono uguali. Una modifica che lo rompe mostra il
-primo fotogramma diverso e i campi.
+START, vola verso il centro dell'acqua, schiva i nemici davanti, con poco carburante passa
+sopra i depositi, spara, ogni tanto mette in pausa (`-bot N` per altre scelte, `-stress` a
+velocità piena sempre sparando, `-seed N` per un altro contatore POKEY, `-attract` senza
+giocatore). Dopo ogni fotogramma confronta lo stato del generatore del fiume
+(`RiverGen::diffWithRam`), lo stato del gioco (anche della riga scorrevole), i record e i
+caratteri del pannello, ogni riga del fiume in Layer 2 contro le rive della riga del port C++,
+la voce della riva di ogni riga contro `lineBank` del port C++, la memoria del Copper contro la
+sua lista e l'intera immagine di ogni fotogramma pixel per pixel: il fiume, gli sprite, il
+pannello e la riga scorrevole (`Game::drawRiver` e `drawStatusBar` nei colori del Next, il
+fotogramma che il Next mostra due fotogrammi dopo). Riferisce anche cosa è stato giocato e
+quanto durano i fotogrammi. 4 x 40 000 fotogrammi con giocatori diversi (partite 1-8, circa 70
+partite e 300 schianti) sono uguali. Una modifica che rompe qualcosa mostra il primo fotogramma
+diverso e i campi.
 
 ## Come funziona
 
 | Z80 | Pagina da 8K | Cosa |
 |---|---|---|
-| $0000-$3FFF | 30, 31 | la RAM dell'Atari: lo stato del gioco agli indirizzi dell'originale, le tabelle delle collisioni ($0A00, $1100–$1FFF; la memoria player-missile non si scrive), la memoria dello schermo (solo nella build di verifica); un dump coincide byte per byte con l'originale e con il port in C++ |
+| $0000-$3FFF | 30, 31 | la RAM dell'Atari: lo stato del gioco agli indirizzi dell'originale, le tabelle delle collisioni ($0A00, $1100–$1FFF; non si scrivono né la memoria player-missile né la memoria video); un dump si confronta byte per byte con l'originale e con il port C++ |
 | $4000-$5FFF | 18-27 | una finestra sul Layer 2 |
-| $6000-$7FFF | 12 | le righe degli oggetti (`ds_objs`), tabelle, gli attributi degli sprite, la lista del Copper |
+| $6000-$7FFF | 12 | la lista degli sprite, tabelle, la lista del Copper, i numeri di ogni riga del fiume |
 | $8000-$9FFF | 4 | il programma: il fotogramma, il generatore del fiume, il ciclo principale del gioco |
 | $A000-$BFFF | 5 | l'immagine della cartuccia, ai suoi indirizzi: le tabelle si leggono dove le legge l'originale |
 | $C000-$DFFF | 6 | il programma: il gioco, il display, gli sprite, il pannello |
@@ -150,20 +149,23 @@ Ogni fotogramma (`src/river_raid.asm`):
    (`Game::prepare`). Il Next non scrive la memoria player-missile: le immagini degli sprite e
    le righe delle collisioni vengono dalle forme della ROM.
 2. `src/display_simple.asm`, `src/display_hits.asm`: il lavoro del DLI, senza il DLI
-   (`Game::displayGeometry` nel ramo `dli_removed` del port in C++). Ogni oggetto sta
-   all'altezza del suo slot, tagliato al fiume; le sue righe vanno in `ds_objs`. Le collisioni
-   che il gioco legge sono pura geometria: prima i riquadri (contro i varchi d'acqua di ogni
-   riga, l'uno contro l'altro), poi i punti, ovunque si tocchino. L'originale le legge a
-   finestre, oggetto per oggetto: lo 0,01–0,25% dei fotogrammi decide diversamente, un contatto
-   un fotogramma prima.
-3. `src/sprites.asm`: ciò che mostra l'Atari diventa hardware del Next. Ogni oggetto (il player
-   3, il cui colore cambia a ogni riga) è uno sprite pronto con le righe nei loro colori,
-   posto nella posizione dell'oggetto. Anche gli altri player e missili sono uno sprite
-   ciascuno, nella posizione data dal gioco. Tutte le loro immagini sono pattern a 4 bit fatti
-   una volta all'avvio dalle forme della ROM (`src/obj_pics.asm`), quindi un fotogramma sceglie
-   solo un pattern e scrive gli attributi dello sprite (un pixel dell'Atari sono due pixel
-   dello sprite; la larghezza doppia e quadrupla è la scala dello sprite). Il colore della riva
-   cambia vicino a un ponte: i punti della riva di ogni nuova riga sono disegnati con la voce del suo colore nella palette del Layer 2.
+   (`Game::displayGeometry`, l'unica visualizzazione del port C++). Ogni oggetto sta
+   all'altezza del suo slot, tagliato al fiume; i suoi due sprite si scrivono al posto del suo
+   slot (`ds_obj`). Le collisioni che il gioco legge sono semplice geometria: prima i
+   rettangoli (contro i vuoti d'acqua di ogni riga, tra di loro), poi i punti, ovunque si
+   tocchino. L'originale le legge a finestre, oggetto per oggetto: lo 0,01–0,25% dei fotogrammi
+   decide diversamente, un contatto un fotogramma prima.
+3. `src/sprites.asm`: ciò che l'Atari mostra diventa hardware del Next. La lista degli sprite è
+   sempre gli stessi sprite, ognuno al suo posto: le decorazioni (case, strade, montagne: 6
+   ciascuna, un'ancora e 5 relativi a essa), gli oggetti (2 per slot), l'aereo, il suo
+   proiettile, il carro, il missile, la granata; uno nascosto è invisibile. Ogni oggetto
+   (player 3, il cui colore cambia a ogni riga) è uno sprite già pronto con le sue righe nei
+   loro colori, scelto per tipo di oggetto, tipo e specchiatura. Tutte le immagini sono pattern
+   a 4 bit fatti una volta all'avvio dalle forme della ROM (`src/obj_pics.asm`), così un
+   fotogramma scrive solo gli attributi degli sprite (un pixel Atari sono due pixel di sprite;
+   la larghezza doppia e quadrupla è la scala dello sprite). Il colore della riva cambia presso
+   un ponte: la riva di ogni nuova riga è disegnata nella voce del suo colore nella palette di
+   Layer 2.
 4. `src/play.asm`, `main_loop`: il ciclo principale (`Game::mainLoop`): i comandi (tastiera e
    joystick, letti come quelli dell'Atari), la pausa, un nemico svegliato ogni 16 fotogrammi
    dal RANDOM del POKEY, il carro armato, gli oggetti, l'aereo (carburante, sterzata,
