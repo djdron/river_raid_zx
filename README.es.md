@@ -39,8 +39,9 @@ en hardware real: ambos se comprueban en el emulador
 Los programas se compilan en GitHub con cada push:
 [Actions](https://github.com/djdron/river_raid_zx/actions), el workflow `build` (el .nex) o
 `tsconf` (el .spg), su artefacto. Necesitas tu propio `River_Raid.rom`: la imagen del cartucho,
-8192 bytes, sin cabecera (como la usa el port a C++). Sin ella un mensaje la pide, y tras
-pulsar una tecla el programa vuelve a buscarla.
+8192 bytes, sin cabecera (como la usa el port a C++). Sin ella un mensaje la pide: en TS-Conf
+una tecla vuelve a buscar en la tarjeta; en el Next una tecla vuelve al menú de NextZXOS, para
+volver a montar la tarjeta y arrancar de nuevo el .nex.
 
 ## Controles
 

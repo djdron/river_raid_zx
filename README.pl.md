@@ -38,7 +38,8 @@ Programy budują się na GitHubie przy każdym pushu:
 [Actions](https://github.com/djdron/river_raid_zx/actions), workflow `build` (.nex) lub
 `tsconf` (.spg), jego artefakt. Potrzebny jest własny `River_Raid.rom`: obraz kartridża, 8192
 bajty, bez nagłówka (taki, jakiego używa port C++). Bez niego pojawia się komunikat z prośbą o
-niego, a po naciśnięciu klawisza program szuka ponownie.
+niego: na TS-Conf klawisz przeszukuje kartę ponownie; na Nexcie klawisz wraca do menu NextZXOS,
+by ponownie zamontować kartę i znów uruchomić .nex.
 
 ## Sterowanie
 

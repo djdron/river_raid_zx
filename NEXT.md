@@ -54,8 +54,9 @@ missile; in a busy frame it makes fewer samples and leaves the rest to the next 
 Put `build/river_raid.nex` and your `River_Raid.rom` (the cartridge image: 8192 bytes, no
 header, as the C++ port uses) in the same folder of the Next's SD card and open the .nex in the
 Browser. Without the ROM (or with a file that is not the cartridge) a message asks for it (in
-the .nex's folder), and after a key the program looks again. The ROM is looked for by its long
-name, then by its short name `RIVER_~1.ROM`.
+the .nex's folder); a key then goes back to NextZXOS's menu (a soft reset), where its Remount
+and running the .nex again find it. The ROM is looked for by its long name, then by its short
+name `RIVER_~1.ROM`.
 
 | | Keyboard | Joystick |
 |---|---|---|

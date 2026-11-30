@@ -358,7 +358,7 @@ ring (see NOTES: the crackle).
 
 | routine | called | what and how |
 |---|---|---|
-| `load_rom` | `start` (not test builds) | Opens River_Raid.rom in the program's folder through esxDOS (F_OPEN, F_READ, F_CLOSE; by its short name where long names are not seen) and reads its 8192 bytes into $A000 (page 5). Without it: `lr_msg` (a message in the middle of the ULA screen, in the Atari's font and colours) until a key, then again. Tested only on a real Next. |
+| `load_rom` | `start` (not test builds) | Opens River_Raid.rom in the program's folder through esxDOS (F_OPEN, F_READ, F_CLOSE; by its short name where long names are not seen) and reads its 8192 bytes into $A000 (page 5). Without it: `lr_msg` (a message in the middle of the ULA screen, in the Atari's font and colours) until a key, then a soft reset (NR $02) back to NextZXOS's menu: NextZXOS keeps what it read of the card, so a file put there meanwhile is seen only after its Remount. Tested only on a real Next. |
 
 ## Includes
 

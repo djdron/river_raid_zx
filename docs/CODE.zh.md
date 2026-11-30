@@ -327,7 +327,7 @@ NOTES：咔嗒声）。
 
 | 例程 | 调用 | 做什么、怎么做 |
 |---|---|---|
-| `load_rom` | `start`（测试构建中没有） | 通过 esxDOS 打开程序目录中的 River_Raid.rom（F_OPEN、F_READ、F_CLOSE；在看不到长文件名的地方用短文件名），把它的 8192 字节读到 $A000（第 5 页）。没有该文件：`lr_msg`（在 ULA 屏幕中央用 Atari 的字体和颜色显示一条消息）直到按键，然后再试一次。只在真实 Next 上验证过。 |
+| `load_rom` | `start`（测试构建中没有） | 通过 esxDOS 打开程序目录中的 River_Raid.rom（F_OPEN、F_READ、F_CLOSE；在看不到长文件名的地方用短文件名），把它的 8192 字节读到 $A000（第 5 页）。没有该文件：`lr_msg`（在 ULA 屏幕中央用 Atari 的字体和颜色显示一条消息）直到按键，然后软复位（NR $02）回到 NextZXOS 的菜单：NextZXOS 会保留它从卡上读到的内容，所以期间放进去的文件只有在它的 Remount 之后才能看到。只在真实 Next 上验证过。 |
 
 ## 包含文件
 

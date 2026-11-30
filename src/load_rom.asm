@@ -2,7 +2,9 @@
 	ifndef TEST
 ; River_Raid.rom (the cartridge image, 8192 bytes) from the program's folder into $A000,
 ; through esxDOS (page 7 at $6000 meanwhile: start); where long names are not seen, by its short name. Without it:
-; a message in the middle of the ULA screen (lr_msg) until a key is pressed, then again.
+; a message in the middle of the ULA screen (lr_msg) until a key is pressed, then a soft
+; reset (NR $02): back in NextZXOS's menu, where the card can be remounted (what it read of it
+; is kept: a file put there meanwhile is not seen from here) and the .nex run again.
 F_OPEN		equ $9A
 F_CLOSE		equ $9B
 F_READ		equ $9D
@@ -42,7 +44,7 @@ load_rom:
 	ret z
 .fail	ld hl,lr_next
 	call lr_msg
-	jr load_rom
+	nextreg $02,1			; (a soft reset)
 .open	ld a,'*'
 	ld b,FA_READ
 	rst $08
@@ -52,7 +54,9 @@ load_rom:
 lr_next:	db 9,"Put the cartridge file",0
 	db 11,"River_Raid.rom",0
 	db 13,"into the folder with the .nex",0
-	db 16,"Press any key to try again",0
+	db 16,"Press any key to exit,",0
+	db 17,"remount the SD card",0
+	db 18,"and run the .nex again",0
 	db $FF
 
 ; The lines at HL (each its row, then its text, 0; $FF the end) in the middle of the ULA

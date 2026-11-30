@@ -40,7 +40,8 @@ I programmi vengono compilati su GitHub a ogni push:
 [Actions](https://github.com/djdron/river_raid_zx/actions), il workflow `build` (il .nex) o
 `tsconf` (lo .spg), il suo artefatto. Serve il tuo `River_Raid.rom`: l'immagine della
 cartuccia, 8192 byte, senza intestazione (come la usa il port in C++). Senza di essa un
-messaggio la chiede, e dopo un tasto il programma la cerca di nuovo.
+messaggio la chiede: su TS-Conf un tasto cerca di nuovo nella scheda; sul Next un tasto torna
+al menu di NextZXOS, per rimontare la scheda e lanciare di nuovo il .nex.
 
 ## Comandi
 

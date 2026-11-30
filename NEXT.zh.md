@@ -22,7 +22,7 @@ PAL 或 NTSC：程序以 PAL 版 Atari 启动（Next 为 50 Hz），CAPS + 1 切
 
 ## 运行
 
-把 `build/river_raid.nex` 和你的 `River_Raid.rom`（卡带映像：8192 字节，无文件头，与 C++ 移植所用的相同）放在 Next 的 SD 卡的同一个文件夹中，在 Browser 中打开 .nex。没有 ROM（或文件不是这个卡带）时会显示一条消息，请把它放到 .nex 所在的文件夹，按任意键后程序会再找一次。ROM 先按长文件名查找，再按短文件名 `RIVER_~1.ROM` 查找。
+把 `build/river_raid.nex` 和你的 `River_Raid.rom`（卡带映像：8192 字节，无文件头，与 C++ 移植所用的相同）放在 Next 的 SD 卡的同一个文件夹中，在 Browser 中打开 .nex。没有 ROM（或文件不是这个卡带）时会显示一条消息，请把它放到 .nex 所在的文件夹；按键后回到 NextZXOS 的菜单（软复位），在那里执行 Remount 并再次运行 .nex 就能找到它。ROM 先按长文件名查找，再按短文件名 `RIVER_~1.ROM` 查找。
 
 | | 键盘 | 摇杆 |
 |---|---|---|

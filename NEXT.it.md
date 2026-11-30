@@ -57,8 +57,9 @@ successivi.
 Metti `build/river_raid.nex` e il tuo `River_Raid.rom` (l'immagine della cartuccia: 8192 byte,
 senza intestazione, come la usa il port in C++) nella stessa cartella della scheda SD del Next
 e apri il .nex dal Browser. Senza la ROM (o con un file che non è la cartuccia) un messaggio
-chiede di metterla nella cartella del .nex, e dopo un tasto il programma la cerca di nuovo. La
-ROM si cerca per nome lungo, poi per nome corto `RIVER_~1.ROM`.
+chiede di metterla nella cartella del .nex; un tasto poi torna al menu di NextZXOS (un soft
+reset), dove il suo Remount e un nuovo avvio del .nex la trovano. La ROM si cerca per nome
+lungo, poi per nome corto `RIVER_~1.ROM`.
 
 | | Tastiera | Joystick |
 |---|---|---|
