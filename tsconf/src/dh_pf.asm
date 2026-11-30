@@ -44,11 +44,8 @@ dh_pf:
 	ld (.bx0 + 1),a
 	ld (.xs + 1),a
 	ld (.xe + 1),a
-	add a,(ix + 8)
-	jr nc,1F
-	xor a				; (past clock 255: no box, each line looked at)
-	ld (.q + 1),a
-1:	ld (.bx1 + 1),a
+	add a,(ix + 8)			; (never past clock 255: the sprites stay on the playfield,
+	ld (.bx1 + 1),a			; the ghost's plane too)
 	ld b,(ix + 6)			; B: the line, DE: its row's byte (as dh_bits), C: the rows
 	ld a,b				; left, cut to the river's lines
 	add a,(ix + 0)

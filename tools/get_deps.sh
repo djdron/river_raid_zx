@@ -21,7 +21,7 @@ fetch() {   # name url commit
 }
 
 fetch sjasmplus https://github.com/z00m128/sjasmplus 5c44beafc76d541091e59ced98048c2367d32935
-fetch river_raid https://github.com/djdron/river_raid 28a1aca50d437f5c9a35de12933f947ab844610a   # branch oop
+fetch river_raid https://github.com/djdron/river_raid 7c3ac8c517e0330b511ab5f4057cdd89bd968f8d   # branch oop
 fetch xpeccy-plus https://github.com/dotkoval/xpeccy-plus 0ec06e33d891a0598cf68b061d20ba2d440d1fcf
 
 if [ ! -x deps/sjasmplus/sjasmplus ]; then

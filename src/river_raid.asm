@@ -103,6 +103,14 @@ test_ghost:				; nxcheck NXGHOST: after the display, the plane cannot crash
 	ld (HIT_PLANE_SHELL),a
 	ld (HIT_MISSILE_PLANE),a
 	ld (FUEL),a
+	ld a,(PLANE_X)			; and over the playfield (X 33-215: the display sees its box
+	cp 33				; inside clocks 32-223; the C++ port's ghost)
+	jr nc,1F
+	ld a,33
+1:	cp 216
+	jr c,1F
+	ld a,215
+1:	ld (PLANE_X),a
 	ret
 	endif
 
