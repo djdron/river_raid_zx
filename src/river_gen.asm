@@ -677,6 +677,8 @@ draw_line:
 	ld (hl),a
 	ld h,high bg_e3
 	ld (hl),$FF
+	inc h
+	ld (hl),$FF
 	jr .flash
 .big	call .deco_rows			; a decoration on it: from its offset
 	jr nz,.flash
@@ -691,6 +693,8 @@ draw_line:
 	ld (hl),224
 	ld h,high bg_e3
 	ld (hl),$FF
+	inc h
+	ld (hl),$FF
 	ret
 ; x past the water (E): the right bank's shore, no second gap
 .right	ld a,b
@@ -701,10 +705,15 @@ draw_line:
 	add a,4
 	ld h,high bg_s2
 	ld (hl),a
-	ld a,$FF
+	ld a,$FF			; ($FF $FF: none; dh_pf's tests as the C++ port's)
+	assert eg_s4 == eg_e3 + 256 && bg_s4 == bg_e3 + 256
 	ld h,high eg_e3
 	ld (hl),a
+	inc h
+	ld (hl),a
 	ld h,high bg_e3
+	ld (hl),a
+	inc h
 	ld (hl),a
 	ret
 ; Z: a decoration with rows left on this line (lineInBlock < decoRows)

@@ -590,11 +590,9 @@ hit_test:
 ; A line is its numbers (spans.asm): its water's gaps (eg_*) and the gaps between its bank's
 ; runs (bg_*); the edge is in the latter, outside the former. Clocks C to B (B past the last)
 ; against line L's: A = 1 (NZ) on the edge pixels (not inside the water, and on a gap of the
-; bank's), else 0 (ds_edge_test; dh_pf: the same for a sprite's rows). Keep L, DE. Only the
-; playfield's clocks (32-223) count.
+; bank's), else 0 (ds_edge_test; dh_pf: the same for a sprite's rows; the C++ port's
+; rowTouches). Keep L, DE. Not cut to the playfield (the objects stay on it).
 ln_edge:
-	call ln_clip
-	ret z
 	LN_INSIDE eg_e1, eg_e3, ln_no
 	ld h,high bg_s2			; on a bank's gap: its start before B, its end after C
 	ld a,c
@@ -616,20 +614,4 @@ ln_no:	xor a
 	ret
 ln_yes:	ld a,1
 	or a
-	ret
-; C, B cut to the playfield's clocks; Z: none left
-ln_clip:
-	ld a,c
-	cp 32
-	jr nc,1F
-	ld c,32
-1:	ld a,b
-	cp 225
-	jr c,1F
-	ld b,224
-1:	ld a,c
-	cp b
-	ccf
-	sbc a,a
-	inc a				; (A = 1: some left, else 0)
 	ret
