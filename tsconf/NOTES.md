@@ -23,7 +23,7 @@ How the TS-Conf port is done and what was found on the way, with numbers. The ga
 While the picture is being cleared after a reset (from its second frame), the river's palette and the edge and water colours are black, so the river goes black at once, as the C++ port's screen.
 
 ## The start
-- **SPG** (SPG 1.0, `tools/mkspg.py`): loaded and started by Wild Commander. Its resident area must be $5B00: with 0, WC did not start it.
+- **SPG** (SPG 1.0, `tools/mkspg.py`): loaded and started by Wild Commander. Its resident area must be $5B00: with 0, WC did not start it. Two blocks: page 3 (the start's work) and page 4, which the header maps at $C000: `unpack.asm` and pages 5 (the font), 2, 6 packed (`lz_pack.lua`: 33K into ~11 100 bytes); 17 408 bytes (31 744 unpacked).
 - **A black screen**: Wild Commander leaves its own mode on (VPAGE 5, VCONFIG 0: the ZX screen in page 5), and page 5 is where the start's buffers go, so for the start's ~40 frames that garbage showed. `screen_black`, the start's first call: TSCONFIG 0 (no sprites or tiles), BORDER 0, all 1K of CRAM and SFILE zeroed through the FM window. Whatever mode is left on then shows black. (Checked in tscheck with CRAM filled with a colour first, `TSCRAM=1`: the old build showed non-black frames, this one none.)
 - **The cartridge from the SD card**: WC gives the program neither a folder nor a DOS, so `load_rom.asm` reads the card through the Z-controller (SPI, SDHC block addresses or SD byte addresses), the first MBR partition or the whole card, FAT16 or FAT32, the root first, then every folder depth first, 8 deep; the long name River_Raid.rom in any case, or the short RIVER_~1.ROM. Without it: CRAM entry 1 red and BORDER 1 (the rest of CRAM is black), and a stop.
 
@@ -59,7 +59,7 @@ Xpeccy+'s TSConf core (and its General Sound) as a library, no window, beside th
 - In the emulator a CRAM byte written directly does not change the colours shown until its palette is worked out again: a test that fills CRAM needs `tslUpdatePal`.
 - The GS firmware's own reset ($F4) takes seconds; ask its state ($F0) instead.
 - A level sum past 255 wraps silently: the samples look normal, only the ear finds it. Sum the volumes (`TSVOL`) rather than look at samples.
-- `make check` does not run the .spg: the start (SD card, screen, GS upload) is checked with `-spg … -sd`.
+- `make check` runs the .spg only as far as `start` (`TSPAGES`: what `unpack` made, against the pages packed); the rest of the start (SD card, screen, GS upload) is checked with `-spg … -sd`.
 - T1XOFFS and the other tile layer ports take effect from the line after the next one: at 3.5 MHz, written after the next event's VSINT, they came a line late. So EV_T1X writes its port first, an event 2 lines early.
 - The INT is a pulse of 32 ticks: one that comes under DI, or while the INT handler still runs, is lost. At 3.5 MHz a line is 224 ticks and the handler ~430, so events on the next line or the one after were lost (and with them the rest of the frame's: the panel flickered); and `wait_frame` with HALT waited past an INT that came between its test and the HALT, with DI around them lost it. Hence each event carries the next one's line (its VSINT goes out first, ~150 ticks in, and EI comes before the INT's end), and the frame's INT sends `wait_frame` back to its test when it came just before the HALT.
 - `-stress` without `-bot` did nothing in tscheck (no bot played): its runs were attract mode. Now it plays the bot of seed 1, as nxcheck.

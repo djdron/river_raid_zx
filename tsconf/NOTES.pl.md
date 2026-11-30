@@ -23,7 +23,7 @@ Jak zrobiony jest port na TS-Conf i co wyszło po drodze, z liczbami. Sama gra (
 Gdy po resecie czyszczony jest obraz (od jego drugiej klatki), paleta rzeki i kolory krawędzi i wody są czarne, więc rzeka od razu czernieje, jak ekran portu C++.
 
 ## Start
-- **SPG** (SPG 1.0, `tools/mkspg.py`): ładowany i uruchamiany przez Wild Commandera. Jego obszar rezydentny musi być $5B00: z 0 WC go nie uruchamiał.
+- **SPG** (SPG 1.0, `tools/mkspg.py`): ładowany i uruchamiany przez Wild Commandera. Jego obszar rezydentny musi być $5B00: z 0 WC go nie uruchamiał. Dwa bloki: strona 3 (praca startu) i strona 4, którą nagłówek mapuje pod $C000: `unpack.asm` i spakowane strony 5 (czcionka), 2, 6 (`lz_pack.lua`: 33K w ~11 100 bajtów); 17 408 bajtów (bez pakowania 31 744).
 - **Czarny ekran**: Wild Commander zostawia własny tryb (VPAGE 5, VCONFIG 0: ekran ZX w stronie 5), a strona 5 to miejsce, gdzie start pisze bufory, więc przez ~40 klatek startu widać było śmieci. `screen_black`, pierwsze wywołanie startu: TSCONFIG 0 (bez sprite'ów i kafelków), BORDER 0, cały 1K CRAM i SFILE wyzerowany przez okno FM. Jakikolwiek tryb zostanie, pokazuje czerń. (Sprawdzone w tscheck z CRAM wcześniej wypełnioną kolorem, `TSCRAM=1`: stara wersja pokazywała nieczarne klatki, ta żadnej.)
 - **Kartridż z karty SD**: WC nie daje programowi ani folderu, ani DOS, więc `load_rom.asm` czyta kartę przez Z-kontroler (SPI, adresy bloków SDHC albo bajtowe adresy SD), pierwszą partycję MBR albo całą kartę, FAT16 lub FAT32, najpierw katalog główny, potem każdy folder w głąb, do 8 poziomów; długa nazwa River_Raid.rom w dowolnej wielkości liter albo krótka RIVER_~1.ROM. Bez pliku: wpis CRAM 1 czerwony i BORDER 1 (reszta CRAM czarna), i zatrzymanie.
 
@@ -59,7 +59,7 @@ Rdzeń TSConf z Xpeccy+ (i jego General Sound) jako biblioteka, bez okna, obok p
 - W emulatorze bajt zapisany wprost do CRAM nie zmienia widocznych kolorów, dopóki jego paleta nie zostanie przeliczona: test wypełniający CRAM potrzebuje `tslUpdatePal`.
 - Własny reset firmware'u GS ($F4) trwa sekundy; zamiast tego pytać o jej stan ($F0).
 - Suma poziomów ponad 255 zawija się po cichu: próbki wyglądają normalnie, znajduje to tylko ucho. Sumować głośności (`TSVOL`), a nie oglądać próbki.
-- `make check` nie uruchamia pliku .spg: start (karta SD, ekran, ładowanie do GS) sprawdza się przez `-spg … -sd`.
+- `make check` uruchamia .spg tylko do `start` (`TSPAGES`: to, co zrobił `unpack`, wobec spakowanych stron); reszta startu (karta SD, ekran, wysłanie do GS) jest sprawdzana przez `-spg … -sd`.
 - T1XOFFS i inne porty warstw kafelków działają od wiersza po następnym: przy 3,5 MHz, pisane po VSINT następnego zdarzenia, przychodziły wiersz za późno. Dlatego EV_T1X pisze swój port najpierw, zdarzenie 2 wiersze wcześniej.
 - Przerwanie to impuls 32 taktów: przychodzące pod DI albo gdy obsługa jeszcze trwa ginie. Przy 3,5 MHz linia ma 224 takty, a obsługa ~430, więc zdarzenia na następnej linii lub o jedną dalej ginęły (a z nimi reszta zdarzeń klatki: panel migotał); `wait_frame` z HALT przeczekiwał przerwanie, które przyszło między testem a HALT, a z DI wokół nich je gubił. Dlatego każde zdarzenie niesie linię następnego (jego VSINT wychodzi pierwszy, ~150 taktów od wejścia, a EI jest przed końcem przerwania), a przerwanie klatki odsyła `wait_frame` do testu, gdy przyszło tuż przed HALT.
 - `-stress` bez `-bot` w tscheck nic nie robił (bot nie grał): te przebiegi były trybem attract. Teraz gra bot z ziarnem 1, jak w nxcheck.

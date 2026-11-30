@@ -249,7 +249,7 @@ Wild Commander 启动 .spg 时既不提供目录也不提供 DOS，所以程序�
 - `palette_ts.inc`：Atari 颜色 → CRAM 字（每分量 5 位，电平 0–24），C++ 移植版的 PAL 颜色（`make palette`：`tools/mkpalette_ts`）。
 - `vars.inc`、`font.inc`、`random.inc`：Next 的那些。
 - `gs/poly.inc`：POKEY 的 4 位和 5 位序列（`tools/mkpoly`）。
-- `tools/mkspg.py`：由各页（`spg_page2/6/5/3.bin`）生成 SPG 1.0 文件：$8000–$9FFF、$C000–$FFFF、字体、INIT_PAGE 的代码。
+- `tools/mkspg.py`：由两个块生成 SPG 1.0 文件：第 3 页（`spg_page3.bin`，INIT_PAGE 的代码）和第 4 页（`spg_page4.bin`，去掉末尾的零：`unpack.asm` 以及由 `lz_pack.lua`（与 Next 的相同）打包的第 5、2、6 页的 $7C00–$FFFF）；头部把第 4 页映射到 $C000 并从那里的 `unpack` 开始，它把第 4 页也映射到 $0000，解包到窗口 1–3，然后跳到 `start`。
 - `tools/tscheck.cpp`：Xpeccy+ 的 TSConf 核心（及其 General Sound）与 C++ 移植版并行运行，逐帧比较。
 
 ## 修改代码前要知道的事

@@ -308,7 +308,7 @@ buffer del settore è SPANS (libero dopo l'avvio).
 - `palette_ts.inc`: colore Atari → parola CRAM (5 bit per componente, livelli 0–24), i colori PAL del port in C++ (`make palette`: `tools/mkpalette_ts`).
 - `vars.inc`, `font.inc`, `random.inc`: quelli del Next.
 - `gs/poly.inc`: le sequenze a 4 e 5 bit di POKEY (`tools/mkpoly`).
-- `tools/mkspg.py`: il file SPG 1.0 dalle pagine (`spg_page2/6/5/3.bin`): $8000–$9FFF, $C000–$FFFF, il font, il codice di INIT_PAGE.
+- `tools/mkspg.py`: il file SPG 1.0 da due blocchi: la pagina 3 (`spg_page3.bin`, il codice della INIT_PAGE) e la pagina 4 (`spg_page4.bin` senza gli zeri finali: `unpack.asm` e $7C00–$FFFF delle pagine 5, 2, 6 impacchettate da `lz_pack.lua`, quello del Next); l'intestazione mappa la pagina 4 a $C000 e parte da `unpack`, che mappa la pagina 4 anche a $0000, spacchetta nelle finestre 1–3 e salta a `start`.
 - `tools/tscheck.cpp`: il core TSConf di Xpeccy+ (e la sua General Sound) accanto al port in C++, a ogni fotogramma.
 
 ## Cose da sapere prima di modificare il codice

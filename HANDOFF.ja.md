@@ -30,7 +30,7 @@ TS-Conf（ZX Evolution / Pentevo）への移植。`tsconf/` に独自のビル�
 - **パネル**：Next のタイルマップと同じくタイル層 1 です。文字はタイルとして一度だけ描き（最初の行とスクロールする文字列は 4 ドットと 1 ドット下に描いたタイルも持つので、T1YOFFS は変わりません）、ゲームはマップだけを書きます。スクロールする文字列の X はその行からの T1XOFFS です（INT）。タイル層 0 はその下の灰色と川の上の黒です。
 - リセット後の**消去**：DMA で、リセットの 2 フレーム目から。その間、川の色は黒（川は C++ 移植と同じくすぐに黒くなる）。
 - **DMA** は毎フレーム、スプライトのエントリを SFILE にコピーし（`sfile_put`、`spr_list` から）、新しい川の行の色を塗ります（`render_line`：行全体を岸の色で、次に水の隙間を、ワード単位で）。DMA が使用中のとき（リセット時の消去）は CPU が行います。**T** は Next と同じくフレームの処理を枠に表示します（BORDER は CRAM のエントリを 1 つ使う：グループ 11 の 2 番以降の空き、`tm_cram`）。**CAPS + 3** は CPU：14、7、3.5 MHz を順に切り替えます（SYSCONFIG、`cpu_spd`。プログラムは 14 で起動）。
-- **SPG**（Wild Commander 用の SPG 1.0、`tools/mkspg.py`）：常駐部は $5B00（0 だと WC が起動しなかった）。プログラムは SD カードのどこにある `River_Raid.rom` でも自分で探します（Z-controller、FAT16/32、`load_rom.asm`）。GitHub のワークフロー `tsconf` がビルドします（アーティファクト `river_raid.spg`）。
+- **SPG**（Wild Commander 用の SPG 1.0、`tools/mkspg.py`）：常駐部は $5B00（0 だと WC が起動しなかった）。プログラムは SD カードのどこにある `River_Raid.rom` でも自分で探します（Z-controller、FAT16/32、`load_rom.asm`）。GitHub のワークフロー `tsconf` がビルドします（アーティファクト `river_raid.spg`）。メインのブロックは詰めてある：ページ 4、`unpack.asm` とページ 5、2、6（`lz_pack.lua`、Next の圧縮器）：17 408 バイト。`make check` が展開ルーチンを走らせてページを照合する（`TSPAGES`）。
 - **サウンド**：General Sound があればすべてそれで：カードの Z80 が Next の `pokey_frame` とパルスを実行します（`tsconf/gs/gs_pokey.asm`、ページ 2 の $8400 にある約 1.9K のプログラム、リングは $8000、17 ビットカウンターの 16K は $C000 に漸化式 q(k) = q(k−9)^q(k−11)^q(k−12)^q(k−17) から作る）。カードの割り込み（毎秒 37 500 回）は 256 回中 108 回でサンプルを取り（毎秒 15 820）、4 つのチャンネルすべてへ、1 と 2 が左、3 と 4 が右、音量 1 段あたり 4（4 チャンネルとも 15 でレベル 0-240。Next と同じ 8 だと爆発が重なったとき 255 を超えて折り返し、シャーという音になった）（モノラル、ユーザーの希望：AY はステレオだった）。`gs_load`（起動時）はカードの状態を問い合わせ（$F0：プログラムは $5A と答えるので、2 回目の起動ではそのまま使う）、そうでなければファームウェア経由でアップロードします（#12 ページ、#18/#19/#1B バイト、#13 ジャンプ）—— $F4 リセットはしない：Xpeccy+ の 2M のカードではファームウェアの起動に約 5 秒かかる。`apply` は毎フレーム、コマンド 1 つとデータ 8 バイト（AUDF1-4、AUDC1-4）を送ります。応答しなくなったカードは AY に戻します。カードがなければ純音を TurboSound の 2 つの AY で（NedoPC。POKEY 1、2 は 2 つ目のチップの A、B、3、4 は 1 つ目の B、C）、Next と同じように。
 - **速度**（14 MHz、1 フレーム約 287 000）：アトラクトで平均約 29 600、最大約 43 400。橋 80 からの `-stress` で約 55 600 / 約 78 400。7 MHz（1 フレーム約 143 000）では橋 80 からの `-stress` で約 45 800 / 約 60 500（遅れたフレームなし）。3.5 MHz（CAPS + 3、1 フレーム約 71 700）ではボット 1 の最初からの `-stress` で約 23 800 / 約 39 800（遅れなし）。橋 80 からの `-stress` は約 45 800 / 約 65 700（遅れなし）。
 - **tscheck の環境変数**：TSGS（既定 gs、neo、0）、TSWAV / TSWAVCPP、TSSPEED、TSBRIDGE、TSGHOST、NXGAME、TSSHOT（TSFULL でボーダー込みのフレーム全体）、TSBORDER（T オン）、TSDIFF、TSTIME、TSBUSY。`-spg ファイル フレーム数 out.ppm -sd フォルダー` はホストのフォルダーをカードとして SPG を動かす。
@@ -44,7 +44,7 @@ TS-Conf（ZX Evolution / Pentevo）への移植。`tsconf/` に独自のビル�
 | パス | 内容 |
 |---|---|
 | `src/river_raid.asm` | プログラム：メモリーマップ、起動と再起動（PAL/NTSC）、フレームのループ、テーブル、データページ。.nex またはテストページをビルド |
-| `src/unpack.asm` | .nex の唯一のバンク：展開ルーチンと Lua の圧縮器（ページ 4–7、12–13 をアセンブル時に詰める） |
+| `src/unpack.asm`、`src/lz_pack.lua` | .nex の唯一のバンク：展開ルーチンと Lua の圧縮器（ページ 4–7、12–13 をアセンブル時に詰める） |
 | `src/river_gen.asm` | 川のジェネレーター（`river_gen.cpp` を 1 行ずつ） |
 | `src/game.asm` | アトラクトモードの開始、`prepare`、物体の移動、VBI（色、スクロール文字、POKEY のカウンター） |
 | `src/sound.asm`、`src/sound_frame.asm`、`src/sound_pulses.asm`、`src/sound_ay.asm`、`src/sound_ay_run.asm` | サウンドドライバー（POKEY のレジスター）、AY の純音、DMA のリングへの POKEY エミュレーション、DMA と DAC の設定（チャンネルのパルスと AY の毎フレームのコードはページ 6：DMA は MMU を通して $7C00 のリングを読むので、サウンドが鳴っている間は $6000-$7FFF に別のページを置いてはいけない） |

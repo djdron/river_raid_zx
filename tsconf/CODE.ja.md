@@ -252,7 +252,7 @@ Wild Commander は .spg をフォルダも DOS もなしで起動するので、
 - `palette_ts.inc`：Atari の色 → CRAM のワード（成分あたり 5 ビット、レベル 0–24）、C++ 版の PAL の色（`make palette`：`tools/mkpalette_ts`）。
 - `vars.inc`、`font.inc`、`random.inc`：Next のもの。
 - `gs/poly.inc`：POKEY の 4 ビットと 5 ビットの系列（`tools/mkpoly`）。
-- `tools/mkspg.py`：ページ（`spg_page2/6/5/3.bin`）から SPG 1.0 ファイルを作る：$8000–$9FFF、$C000–$FFFF、フォント、INIT_PAGE のコード。
+- `tools/mkspg.py`：2 つのブロックから SPG 1.0 ファイルを作る：ページ 3（`spg_page3.bin`、INIT_PAGE のコード）とページ 4（`spg_page4.bin`、末尾のゼロは落とす：`unpack.asm` と、`lz_pack.lua`（Next と同じ）で詰めたページ 5、2、6 の $7C00–$FFFF）。ヘッダーはページ 4 を $C000 に置いてそこの `unpack` から始め、`unpack` はページ 4 を $0000 にも置き、ウィンドウ 1–3 へ展開して `start` へ飛ぶ。
 - `tools/tscheck.cpp`：Xpeccy+ の TSConf コア（とその General Sound）を C++ 版と並べて毎フレーム比較。
 
 ## コードを変える前に知っておくこと

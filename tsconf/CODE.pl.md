@@ -294,7 +294,7 @@ Z-kontroler (port $77 bit 1 jego /CS, port $57 bajt w każdą stronę). Bufor se
 - `palette_ts.inc`: kolor Atari → słowo CRAM (5 bitów na składową, poziomy 0–24), kolory PAL portu C++ (`make palette`: `tools/mkpalette_ts`).
 - `vars.inc`, `font.inc`, `random.inc`: z Next.
 - `gs/poly.inc`: 4- i 5-bitowe ciągi POKEY (`tools/mkpoly`).
-- `tools/mkspg.py`: plik SPG 1.0 ze stron (`spg_page2/6/5/3.bin`): $8000–$9FFF, $C000–$FFFF, czcionka, kod INIT_PAGE.
+- `tools/mkspg.py`: plik SPG 1.0 z dwóch bloków: strona 3 (`spg_page3.bin`, kod INIT_PAGE) i strona 4 (`spg_page4.bin` bez zer na końcu: `unpack.asm` i $7C00–$FFFF stron 5, 2, 6 spakowane przez `lz_pack.lua`, ten sam co w Next); nagłówek mapuje stronę 4 pod $C000 i startuje tam od `unpack`, który mapuje stronę 4 także pod $0000, rozpakowuje do okien 1–3 i skacze do `start`.
 - `tools/tscheck.cpp`: rdzeń TSConf z Xpeccy+ (i jego General Sound) obok portu C++, co klatkę.
 
 ## Co warto wiedzieć, zanim zmieni się kod
