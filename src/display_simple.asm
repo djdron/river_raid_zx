@@ -184,10 +184,8 @@ ds_edge_test:
 	ld a,(iy + 22)
 	ld (.bx1 + 1),a
 	ld (.bx2 + 1),a
-	add a,c
-	jr c,.none
-	jr z,.none
-	ld (.be1 + 1),a
+	add a,c				; (never past clock 255: the kinds tested turn at the
+	ld (.be1 + 1),a			; bank, so they stay on the river)
 	ld (.be2 + 1),a
 	ld a,(ds_counter)		; DE: the row (ds_rowp: display's, kept by ds_obj), L: its
 	sub $44 + RIVER_FIRST		; line's span record (the objects' rows are all on the
