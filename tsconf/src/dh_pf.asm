@@ -32,14 +32,14 @@
 ; last (edge_lo, edge_hi: ready for each byte; edge2_*: a size 1 sprite's, doubled), at X,
 ; against the line's numbers (as ln_edge, ln_bank, ln_under). Sizes 0 and 1 only (dh_template; dh_sprites).
 dh_pf:
+	ld c,(ix + 7)			; (an empty sprite: none)
+	inc c
+	dec c
+	ret z
 	ld (.q + 1),a
 	ld (.test + 1),de
 	ld a,b
 	ld (.tab + 1),a
-	ld a,(ix + 7)
-	or a
-	ret z
-	ld c,a
 	ld a,(ix + 3)			; the box: X to X + its clocks
 	ld (.bx0 + 1),a
 	ld (.xs + 1),a

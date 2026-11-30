@@ -195,6 +195,12 @@ dh_sprites:
 ; NZ: sprites IX and IY touch on a scanline both have (IX: A, any size: the missile's; IY:
 ; B, single)
 dh_pair:
+	ld a,(ix + 7)			; (an empty sprite: none)
+	or a
+	ret z
+	ld a,(iy + 7)
+	or a
+	ret z
 	ld b,(ix + 3)			; their boxes' clocks
 	ld c,(ix + 8)
 	ld d,(iy + 3)
@@ -244,6 +250,15 @@ dh_shape:
 1:	ld e,(hl)
 	inc hl
 	ld d,(hl)
+	ld a,d				; the empty shape (ROM_SHAPES: no dots): no rows, so that
+	cp high ROM_SHAPES		; every collision of the sprite's is none at once
+	jr nz,dh_base
+	ld a,e
+	or a
+	jr nz,dh_base
+	ld (ix + 7),a
+	ret
+	assert low ROM_SHAPES == 0
 ; Sprite IX's rows from DE on its first line: base = DE - the first line
 dh_base:
 	ld l,(ix + 6)

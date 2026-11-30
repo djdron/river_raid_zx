@@ -46,6 +46,9 @@ display:
 	ld c,(hl)			; C: Y
 	add a,SLOT_FLAGS - SLOT_Y
 	ld l,a
+	ld a,(iy + 0)			; an empty slot (kinds 0, 1: the empty shape): none of it
+	cp 2
+	jp c,.next
 	ld a,(hl)
 	ld (ds_flags),a
 	ld d,a				; D: the flags
