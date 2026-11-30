@@ -361,7 +361,7 @@ pierścień (zob. NOTES: trzaski).
 
 | procedura | wywołanie | co i jak |
 |---|---|---|
-| `load_rom` | `start` (nie w wersjach testowych) | Otwiera River_Raid.rom w folderze programu przez esxDOS (F_OPEN, F_READ, F_CLOSE; po krótkiej nazwie, gdzie długich nazw nie widać) i czyta jego 8192 bajty pod $A000 (strona 5). Bez niego: `lr_msg` (komunikat na środku ekranu ULA, czcionką i kolorami Atari) do naciśnięcia klawisza, potem ponownie. Pod NextZXOS karty są najpierw montowane od nowa (IDE_MOUNT przez M_P3DOS, jak REMOUNT: to, co wcześniej przeczytał z karty, nie jest trzymane), z powrotem w dysku i folderze programu (M_GETSETDRV, F_GETCWD, F_CHDIR). Sprawdzone tylko na prawdziwym Next. |
+| `load_rom` | `start` (nie w wersjach testowych) | Otwiera River_Raid.rom w folderze programu przez esxDOS (F_OPEN, F_READ, F_CLOSE; po krótkiej nazwie, gdzie długich nazw nie widać) i czyta jego 8192 bajty pod $A000 (strona 5). Bez niego: `lr_msg` (komunikat na środku ekranu ULA, czcionką i kolorami Atari) do naciśnięcia klawisza, potem ponownie. Sprawdzone tylko na prawdziwym Next. |
 
 ## Pliki dołączane
 

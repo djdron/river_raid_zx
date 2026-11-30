@@ -328,7 +328,7 @@ C++ 移植の `displayGeometry`（その唯一の表示、`oop` ブランチ）�
 
 | ルーチン | 呼び出し | 何をどうする |
 |---|---|---|
-| `load_rom` | `start`（テストビルドでは無し） | esxDOS でプログラムのフォルダにある River_Raid.rom を開き（F_OPEN、F_READ、F_CLOSE。長い名前が見えない環境では短い名前で）、その 8192 バイトを $A000（ページ 5）へ読む。なければ `lr_msg`（ULA 画面の中央に Atari のフォントと色でメッセージ）をキーが押されるまで表示し、もう一度。NextZXOS ではまずカードをマウントし直す（M_P3DOS 経由の IDE_MOUNT、REMOUNT と同じ：前にカードから読んだものは持たない）、そしてプログラムのドライブとフォルダーに戻る（M_GETSETDRV、F_GETCWD、F_CHDIR）。実機の Next でのみ確認済み。 |
+| `load_rom` | `start`（テストビルドでは無し） | esxDOS でプログラムのフォルダにある River_Raid.rom を開き（F_OPEN、F_READ、F_CLOSE。長い名前が見えない環境では短い名前で）、その 8192 バイトを $A000（ページ 5）へ読む。なければ `lr_msg`（ULA 画面の中央に Atari のフォントと色でメッセージ）をキーが押されるまで表示し、もう一度。実機の Next でのみ確認済み。 |
 
 ## インクルードファイル
 
