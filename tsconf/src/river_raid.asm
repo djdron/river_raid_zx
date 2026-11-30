@@ -1113,6 +1113,7 @@ ay_ch:		ds 1			; the POKEY channel in .one
 gs_on:		ds 1			; the General Sound plays it all (gs_load)
 	ifdef SPG			; load_rom: the card, the volume, the walk
 lr_lfn_buf	equ lfn_space		; (a long name: filled at the start)
+lr_sp:		ds 2			; the stack at load_rom (lr_fail: from anywhere)
 lr_part:	ds 4			; the volume's first sector,
 lr_fat:		ds 4			; its FAT's,
 lr_data:	ds 4			; its clusters' (cluster 2),

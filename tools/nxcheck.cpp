@@ -281,6 +281,23 @@ static int checkNex(const char *nexPath, const char *pagesPath) {
 		for (int i = 0; i < 0x2000; i++)
 			if (sram[sramOffset(at[k]) + i] != pages[size_t(k) * 0x2000 + size_t(i)]) bad++;
 	std::printf("unpack: %ld instructions, %d bytes of the six pages wrong\n", n, bad);
+	if (const char *ula = std::getenv("NXNOROM")) {   // then the start with no cartridge file:
+		int fails = 0;                                  // each esxDOS call fails (carry); the
+		for (n = 0; n < 20000000; n++) {                // ULA screen (load_rom's message) to the file
+			if (comp->cpu->regPC == 0x0008) {
+				const uint16_t sp = comp->cpu->regSP, ret = uint16_t(readZ80(comp, sp) | readZ80(comp, uint16_t(sp + 1)) << 8);
+				comp->cpu->regSP = uint16_t(sp + 2);
+				comp->cpu->regPC = uint16_t(ret + 1);
+				comp->cpu->regF |= 1;
+				fails++;
+			}
+			compExec(comp);
+		}
+		FILE *f = std::fopen(ula, "wb");
+		for (int a = 0x4000; a < 0x5B00; a++) std::fputc(readZ80(comp, uint16_t(a)), f);
+		std::fclose(f);
+		std::printf("no cartridge: %d esxDOS calls failed, PC %04X\n", fails, comp->cpu->regPC);
+	}
 	return bad ? 1 : 0;
 }
 

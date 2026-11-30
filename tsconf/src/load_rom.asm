@@ -3,7 +3,8 @@
 ; to the program, so the card is searched: its first partition (or the card, with no
 ; partition table), FAT16 or FAT32, the root first, then every folder in it, depth first.
 ; The file is found by its long name, River_Raid.rom (any case), or by the short one,
-; RIVER_~1.ROM. Without it: a red border, and the program stops.
+; RIVER_~1.ROM. Without it: a message in the middle of the screen (lr_msg) until a key is
+; pressed, then again.
 ;
 ; The card through the Z-controller: port $77 bit 1 its /CS (bit 0 on), port $57 a byte each
 ; way (a read clocks $FF out and gives the byte that came in before). The sector buffer is
@@ -15,6 +16,7 @@ LR_BUF		equ SPANS		; a sector
 LR_DEPTH	equ 8			; folders deep at most
 
 load_rom:
+	ld (lr_sp),sp
 	call sd_init
 	jp c,lr_fail
 	ld hl,0				; sector 0: a partition table, or the volume's boot sector
@@ -83,13 +85,122 @@ load_rom:
 	sbc hl,de
 	ret z
 lr_fail:
-	di
-	ld hl,24 << 10			; a red border (CRAM is black, screen_black: colour 1 red
-	ld (CRAM_SHADOW + 2),hl		; through the FM window, the border that colour)
-	ld bc,BORDER
-	ld a,1
+	ld sp,(lr_sp)
+	ld hl,lr_text
+	call lr_msg
+	call screen_black		; (black again while it looks)
+	jp load_rom
+
+lr_text:	db 9,"Put the cartridge file",0
+	db 11,"River_Raid.rom",0
+	db 13,"onto the SD card",0
+	db 16,"Press any key to try again",0
+	db $FF
+
+; The lines at HL (each its row, then its text, 0; $FF the end) in the middle of a ZX
+; screen (page 5 at $4000, over SPANS: VPAGE 5, 256x192), as the Atari's text screen shows
+; it: its OS font (font.inc, in page 5), light blue ($9A) on blue ($94), the border black
+; (CRAM 0; screen_black left nothing else on). Then until a key is pressed (all of them up
+; first).
+lr_msg:	push hl
+	ld bc,VPAGE
+	ld a,WORK_PAGE
 	out (c),a
-	halt
+	ld bc,VCONFIG			; ZX, 256x192
+	xor a
+	out (c),a
+	ld bc,PALSEL			; ink 5 and paper 1: CRAM 5 and 1 (through the FM window)
+	out (c),a
+	ld bc,BORDER
+	out (c),a
+	ld h,high palette_lo
+	ld l,$9A
+	ld e,(hl)
+	inc h
+	ld d,(hl)
+	ld (CRAM_SHADOW + 2 * 5),de
+	ld l,$94
+	ld d,(hl)
+	dec h
+	ld e,(hl)
+	ld (CRAM_SHADOW + 2 * 1),de
+	ld hl,$4000			; the screen: paper, its attributes ink 5 on paper 1
+	ld de,$4001
+	ld bc,$1800
+	ld (hl),l
+	ldir
+	ld bc,$02FF
+	ld (hl),$0D
+	ldir
+	pop hl
+.line	ld a,(hl)			; its row (0-23), then its text, centred
+	cp $FF
+	jr z,.keys
+	inc hl
+	ld b,a
+	push hl
+	ld c,-1
+.len	inc c
+	ld a,(hl)
+	inc hl
+	or a
+	jr nz,.len
+	ld a,32
+	sub c
+	srl a
+	ld c,a				; C: its column
+	ld a,b				; DE: the row's first byte: $4000 + (row & $18) << 8 +
+	and $18				; (row & 7) << 5 + the column
+	or $40
+	ld d,a
+	ld a,b
+	and 7
+	rrca
+	rrca
+	rrca
+	or c
+	ld e,a
+	pop hl
+.char	ld a,(hl)
+	inc hl
+	or a
+	jr z,.line
+	push hl
+	ld l,a				; the character's 8 bytes (ATASCII 32-127: font_e000,
+	ld h,0				; font_e100, font_e300, 32 a page)
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	ld bc,font_e000 - 32 * 8
+	cp 64
+	jr c,1F
+	ld bc,font_e100 - 64 * 8
+	cp 96
+	jr c,1F
+	ld bc,font_e300 - 96 * 8
+1:	add hl,bc
+	push de
+	ld b,8
+2:	ld a,(hl)
+	ld (de),a
+	inc hl
+	inc d
+	djnz 2B
+	pop de
+	inc e
+	pop hl
+	jr .char
+.keys	xor a				; all up, then one down
+	in a,($FE)
+	cpl
+	and $1F
+	jr nz,.keys
+1:	xor a
+	in a,($FE)
+	cpl
+	and $1F
+	jr z,1B
+	ret
 
 ; Sector DEHL: a FAT volume's boot sector? Its numbers kept (NC), or C
 lr_bpb:
