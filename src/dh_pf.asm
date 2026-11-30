@@ -131,7 +131,21 @@ dh_pf:
 	ret
 .qf	pop de
 	pop bc
-.lines	ld a,b				; K: the line's span record (its gaps' index) less its row's
+.lines	ld a,(.tab + 1)
+	ld (.tabf + 1),a
+	ld hl,.clip			; (the rows' ends cut to the playfield, unless the box is
+	ld a,(ix + 3)			; inside it: X at 32 on, X + its clocks at 224 at most)
+	ld (.xsf + 1),a
+	ld (.xef + 1),a
+	cp 32
+	jr c,1F
+	add a,(ix + 8)
+	jr c,1F
+	cp 225
+	jr nc,1F
+	ld hl,.fit
+1:	ld (.ends + 1),hl
+	ld a,b				; K: the line's span record (its gaps' index) less its row's
 	sub RIVER_FIRST			; low byte (both one on a line)
 	ld hl,span_top
 	add a,(hl)
@@ -152,8 +166,21 @@ dh_pf:
 .k	add a,0
 	ld c,a				; C: the line's span record
 	ld l,b
-.tab	ld h,high edge_lo		; D: the first dot's clock, E: past the last's, cut to the
-	ld a,(hl)			; playfield's clocks (as ln_clip)
+.ends	jp 0				; D: the first dot's clock, E: past the last's
+.fit
+.tabf	ld h,high edge_lo		; (inside the playfield: as they are)
+	ld a,(hl)
+.xsf	add a,0
+	ld d,a
+	inc h
+	ld a,(hl)
+.xef	add a,0
+	ld e,a
+.lc	ld l,c
+.test	jp 0
+.clip
+.tab	ld h,high edge_lo		; (cut to the playfield's clocks, as ln_clip)
+	ld a,(hl)
 .xs	add a,0
 	jr c,.none			; (past clock 255: none)
 	cp 32
@@ -171,9 +198,8 @@ dh_pf:
 1:	ld e,a
 	cp d
 	jr c,.none
-	jr z,.none
-	ld l,c
-.test	jp 0
+	jr nz,.lc
+	jr .none
 .tedge	DH_GAP eg_e1, eg_e3, .tedge2	; the edge: not inside the water,
 	jr .none
 .tedge2	ld h,high bg_s2			; and on a bank's gap: its start before E, its end after D
