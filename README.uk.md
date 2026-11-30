@@ -34,9 +34,11 @@ Spectrum: **ZX Spectrum Next** і **TS-Conf** (ZX Evolution / Pentevo). Обид
 
 ## Де взяти
 
-Програми збираються на GitHub при кожному push: [Actions](https://github.com/djdron/river_raid_zx/actions),
-workflow `build` (.nex) або `tsconf` (.spg), його артефакт. Потрібен власний `River_Raid.rom`:
-образ картриджа, 8192 байти, без заголовка (як у C++-порту). Без нього бордюр стає червоним.
+Програми збираються на GitHub при кожному push:
+[Actions](https://github.com/djdron/river_raid_zx/actions), workflow `build` (.nex) або
+`tsconf` (.spg), його артефакт. Потрібен власний `River_Raid.rom`: образ картриджа, 8192 байти,
+без заголовка (як у C++-порту). Без нього з'являється повідомлення з проханням його покласти, а
+після натискання клавіші програма шукає знову.
 
 ## Керування
 

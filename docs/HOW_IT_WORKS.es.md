@@ -96,7 +96,7 @@ Calcular la onda tick a tick sería demasiado lento. En su lugar cada canal salt
 
 **En el Next** el programa carga la imagen del cartucho, River_Raid.rom, desde su propia carpeta mediante el DOS del Next.
 
-**En TS-Conf** el programa se arranca desde Wild Commander, que no le da ni carpeta ni DOS, así que lee la tarjeta SD por sí mismo (FAT16 o FAT32) y busca en ella River_Raid.rom, primero en la raíz y luego en cada carpeta. Mientras trabaja, la pantalla sigue negra. Sin el archivo: un borde rojo.
+**En TS-Conf** el programa se arranca desde Wild Commander, que no le da ni carpeta ni DOS, así que lee la tarjeta SD por sí mismo (FAT16 o FAT32) y busca en ella River_Raid.rom, primero en la raíz y luego en cada carpeta. Mientras trabaja, la pantalla sigue negra. Sin el archivo lo dice en el centro de la pantalla, con la fuente y los colores del Atari, y tras pulsar una tecla vuelve a buscar.
 
 ## El tiempo
 

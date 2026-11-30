@@ -370,7 +370,7 @@ en modo ráfaga con preescalador 55 (15 909 Hz), reiniciado al final. Niveles 0�
 
 | rutina | llamada | qué y cómo |
 |---|---|---|
-| `load_rom` | `start` (no en las compilaciones de prueba) | Abre River_Raid.rom en la carpeta del programa mediante esxDOS (F_OPEN, F_READ, F_CLOSE; con el nombre corto donde no se ven los nombres largos) y lee sus 8192 bytes en $A000 (página 5). Sin él: un borde rojo y una parada. Comprobado solo en un Next real. |
+| `load_rom` | `start` (no en las compilaciones de prueba) | Abre River_Raid.rom en la carpeta del programa mediante esxDOS (F_OPEN, F_READ, F_CLOSE; con el nombre corto donde no se ven los nombres largos) y lee sus 8192 bytes en $A000 (página 5). Sin él: `lr_msg` (un mensaje en el centro de la pantalla ULA, con la fuente y los colores del Atari) hasta pulsar una tecla, luego otra vez. Comprobado solo en un Next real. |
 
 ## Includes
 

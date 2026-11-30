@@ -81,9 +81,10 @@ Lo .spg viene compilato anche su GitHub (il workflow `tsconf`: il suo artefatto)
 River_Raid.rom (l'immagine della cartuccia, 8192 byte) ovunque sulla scheda SD: il programma la
 cerca all'avvio (`load_rom.asm`: la sua prima partizione o l'intera scheda, FAT16 o FAT32,
 prima la radice, poi le sue cartelle, fino a 8 livelli; il nome lungo con qualsiasi maiuscola o
-quello corto RIVER_~1.ROM). Senza: un bordo rosso. Mentre l'avvio lavora lo schermo è nero
-(`screen_black`: tutta la CRAM nera in un colpo, qualunque modalità abbia lasciato Wild
-Commander: il suo schermo ZX nella pagina 5 è proprio dove l'avvio mette i suoi buffer).
+quello corto RIVER_~1.ROM). Senza: un messaggio al centro dello schermo fino a un tasto, poi la
+scheda viene cercata di nuovo. Mentre l'avvio lavora lo schermo è nero (`screen_black`: tutta
+la CRAM nera in un colpo, qualunque modalità abbia lasciato Wild Commander: il suo schermo ZX
+nella pagina 5 è proprio dove l'avvio mette i suoi buffer).
 
 `build/tools/tscheck -spg build/river_raid.spg 600 out.ppm -sd cartella` esegue lo .spg con una
 cartella dell'host come scheda SD (`-img file`: l'immagine di una scheda); `-sna

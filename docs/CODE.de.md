@@ -370,7 +370,7 @@ mappt (siehe NOTES: das Knistern).
 
 | Routine | aufgerufen | was und wie |
 |---|---|---|
-| `load_rom` | `start` (nicht in Test-Builds) | Öffnet River_Raid.rom im Ordner des Programms über esxDOS (F_OPEN, F_READ, F_CLOSE; über den Kurznamen, wo lange Namen nicht sichtbar sind) und liest seine 8192 Byte nach $A000 (Seite 5). Ohne sie: ein roter Rand und ein Halt. Nur auf einem echten Next geprüft. |
+| `load_rom` | `start` (nicht in Test-Builds) | Öffnet River_Raid.rom im Ordner des Programms über esxDOS (F_OPEN, F_READ, F_CLOSE; über den Kurznamen, wo lange Namen nicht sichtbar sind) und liest seine 8192 Byte nach $A000 (Seite 5). Ohne sie: `lr_msg` (eine Meldung in der Mitte des ULA-Bildschirms, in Schrift und Farben des Atari) bis zu einem Tastendruck, dann erneut. Nur auf einem echten Next geprüft. |
 
 ## Includes
 

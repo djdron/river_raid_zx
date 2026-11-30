@@ -54,9 +54,9 @@ vollen Bild macht er weniger Samples und überlässt den Rest den nächsten Bild
 
 Lege `build/river_raid.nex` und dein `River_Raid.rom` (das Cartridge-Abbild: 8192 Bytes, ohne
 Header, wie es der C++-Port verwendet) in denselben Ordner der SD-Karte des Next und öffne die
-.nex im Browser. Ohne das ROM (oder mit einer Datei, die nicht die Cartridge ist) wird der Rand
-rot und das Programm hält an. Das ROM wird unter seinem langen Namen gesucht, dann unter dem
-kurzen `RIVER_~1.ROM`.
+.nex im Browser. Ohne das ROM (oder mit einer Datei, die nicht die Cartridge ist) bittet eine
+Meldung darum (in den Ordner der .nex), und nach einem Tastendruck sucht das Programm erneut.
+Das ROM wird unter seinem langen Namen gesucht, dann unter dem kurzen `RIVER_~1.ROM`.
 
 | | Tastatur | Joystick |
 |---|---|---|

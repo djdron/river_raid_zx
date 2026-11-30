@@ -36,10 +36,11 @@ su hardware reale: entrambi sono verificati sull'emulatore
 
 ## Dove trovarlo
 
-I programmi vengono compilati su GitHub a ogni push: [Actions](https://github.com/djdron/river_raid_zx/actions),
-il workflow `build` (il .nex) o `tsconf` (lo .spg), il suo artefatto. Serve il tuo
-`River_Raid.rom`: l'immagine della cartuccia, 8192 byte, senza intestazione (come la usa il
-port in C++). Senza di essa il bordo diventa rosso.
+I programmi vengono compilati su GitHub a ogni push:
+[Actions](https://github.com/djdron/river_raid_zx/actions), il workflow `build` (il .nex) o
+`tsconf` (lo .spg), il suo artefatto. Serve il tuo `River_Raid.rom`: l'immagine della
+cartuccia, 8192 byte, senza intestazione (come la usa il port in C++). Senza di essa un
+messaggio la chiede, e dopo un tasto il programma la cerca di nuovo.
 
 ## Comandi
 

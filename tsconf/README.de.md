@@ -80,10 +80,11 @@ Die .spg wird auch auf GitHub gebaut (der Workflow `tsconf`: sein Artefakt). Leg
 River_Raid.rom (das Cartridge-Abbild, 8192 Bytes) irgendwo auf die SD-Karte: Das Programm
 durchsucht die Karte beim Start (`load_rom.asm`: ihre erste Partition oder die ganze Karte,
 FAT16 oder FAT32, zuerst das Hauptverzeichnis, dann seine Ordner, 8 tief; der lange Name in
-beliebiger Schreibung oder der kurze RIVER_~1.ROM). Ohne es: ein roter Rand. Während der Start
+beliebiger Schreibung oder der kurze RIVER_~1.ROM). Ohne es: eine Meldung in der Mitte des
+Bildschirms bis zu einem Tastendruck, dann wird die Karte erneut durchsucht. Während der Start
 arbeitet, ist der Bildschirm schwarz (`screen_black`: das ganze CRAM auf einmal schwarz, egal
-welchen Modus der Wild Commander hinterlassen hat: Sein ZX-Bildschirm in Seite 5 ist genau dort,
-wo der Start seine Puffer anlegt).
+welchen Modus der Wild Commander hinterlassen hat: Sein ZX-Bildschirm in Seite 5 ist genau
+dort, wo der Start seine Puffer anlegt).
 
 `build/tools/tscheck -spg build/river_raid.spg 600 out.ppm -sd Ordner` lässt die .spg mit einem
 Ordner des Hosts als SD-Karte laufen (`-img Datei`: ein Kartenabbild); `-sna

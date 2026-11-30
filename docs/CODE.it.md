@@ -369,7 +369,7 @@ sopra l'anello (vedi NOTES: lo scricchiolio).
 
 | routine | chiamata | cosa e come |
 |---|---|---|
-| `load_rom` | `start` (non nelle build di prova) | Apre River_Raid.rom nella cartella del programma tramite esxDOS (F_OPEN, F_READ, F_CLOSE; con il nome corto dove i nomi lunghi non si vedono) e legge i suoi 8192 byte a $A000 (pagina 5). Senza: un bordo rosso e uno stop. Verificato solo su un Next reale. |
+| `load_rom` | `start` (non nelle build di prova) | Apre River_Raid.rom nella cartella del programma tramite esxDOS (F_OPEN, F_READ, F_CLOSE; con il nome corto dove i nomi lunghi non si vedono) e legge i suoi 8192 byte a $A000 (pagina 5). Senza: `lr_msg` (un messaggio al centro dello schermo ULA, con il font e i colori dell'Atari) fino a un tasto, poi di nuovo. Verificato solo su un Next reale. |
 
 ## Include
 

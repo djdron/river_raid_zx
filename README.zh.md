@@ -26,7 +26,7 @@ River Raid（Activision，Atari 8 位机，1983，作者 Carol Shaw）在今天�
 
 ## 获取
 
-每次 push 时程序都会在 GitHub 上构建：[Actions](https://github.com/djdron/river_raid_zx/actions)，workflow `build`（.nex）或 `tsconf`（.spg）的构件（artifact）。你需要自己的 `River_Raid.rom`：卡带映像，8192 字节，无文件头（与 C++ 移植所用的相同）。没有它，边框会变红。
+每次 push 时程序都会在 GitHub 上构建：[Actions](https://github.com/djdron/river_raid_zx/actions)，workflow `build`（.nex）或 `tsconf`（.spg）的构件（artifact）。你需要自己的 `River_Raid.rom`：卡带映像，8192 字节，无文件头（与 C++ 移植所用的相同）。没有它时会显示一条消息请你放入它，按任意键后程序会再找一次。
 
 ## 操作
 

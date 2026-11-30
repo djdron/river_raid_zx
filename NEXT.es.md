@@ -55,9 +55,9 @@ siguientes.
 
 Pon `build/river_raid.nex` y tu `River_Raid.rom` (la imagen del cartucho: 8192 bytes, sin
 cabecera, como la usa el port a C++) en la misma carpeta de la tarjeta SD del Next y abre el
-.nex desde el Browser. Sin la ROM (o con un archivo que no sea el cartucho) el borde se vuelve
-rojo y el programa se detiene. La ROM se busca por su nombre largo y luego por el corto
-`RIVER_~1.ROM`.
+.nex desde el Browser. Sin la ROM (o con un archivo que no sea el cartucho) un mensaje pide
+ponerla en la carpeta del .nex, y tras pulsar una tecla el programa vuelve a buscarla. La ROM
+se busca por su nombre largo y luego por el corto `RIVER_~1.ROM`.
 
 | | Teclado | Joystick |
 |---|---|---|

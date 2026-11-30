@@ -287,7 +287,7 @@ sector buffer is SPANS (free after the start).
 
 | routine | what and how |
 |---|---|
-| `load_rom` | `sd_init`, the MBR's first partition (or the card itself without a partition table: `lr_bpb`), the FAT volume's numbers, `lr_search` from the root; the file's clusters read into $A000 (8192 bytes). Without it `lr_fail`: CRAM entry 1 red and BORDER 1, then a stop. |
+| `load_rom` | `sd_init`, the MBR's first partition (or the card itself without a partition table: `lr_bpb`), the FAT volume's numbers, `lr_search` from the root; the file's clusters read into $A000 (8192 bytes). Without it `lr_fail`: `lr_msg` (a message on a ZX screen in page 5, in the Atari's font and colours) until a key, then `load_rom` again. |
 | `sd_init`, `sd_cmd`, `sd_read` | SPI mode (CMD0, CMD8, CMD55 + ACMD41, CMD58: SDHC block addresses, else CMD16 512 and byte addresses, `lr_hc`), a sector of 512 bytes. |
 | `lr_bpb` | A boot sector: FAT16 or FAT32, sectors a cluster, FAT, root and data addresses. |
 | `lr_search`, `lr_get`, `lr_advance`, `lr_rewind` | A folder's entries in turn (FAT16's fixed root or a cluster chain); the files first, then the folders, depth first, 8 deep (`lr_save`/`lr_restore` put the walk aside). |

@@ -34,6 +34,6 @@ TS-Conf（ZX Evolution / Pentevo）への移植：ZX Spectrum Next 版とは別�
 
 `build/tools/tscheck` は自分でプレイもできます：`-bot N`（nxcheck の架空のプレイヤー）、`-stress`、`-start N`。TSBRIDGE、TSGHOST、NXGAME は nxcheck と同じ。TSSPEED=1 で 7 MHz。TSBORDER=1 で T をオン（TSFULL=1 と TSSHOT=k：ボーダー付きのフレーム）。TSGS=neo で NeoGS、TSGS=0 でカードなし（AY の純音を照合）。TSWAV=ファイル、TSWAVCPP=ファイル：カードのサンプルと、同じレートの C++ 移植の POKEY（聴くための WAV）。
 
-.spg は GitHub でもビルドされます（ワークフロー `tsconf` のアーティファクト）。River_Raid.rom（カートリッジイメージ、8192 バイト）を SD カードのどこかに置いてください。プログラムは起動時にカードを探します（`load_rom.asm`：最初のパーティションまたはカード全体、FAT16 または FAT32、まずルート、次にそのフォルダー、8 階層まで。長い名前は大文字小文字を問わず、または短い名前 RIVER_~1.ROM）。見つからなければボーダーが赤くなります。起動処理の間、画面は黒です（`screen_black`：Wild Commander がどのモードを残していても CRAM 全体を一度に黒にします。その ZX 画面はページ 5 にあり、ちょうど起動処理がバッファーを書く場所です）。
+.spg は GitHub でもビルドされます（ワークフロー `tsconf` のアーティファクト）。River_Raid.rom（カートリッジイメージ、8192 バイト）を SD カードのどこかに置いてください。プログラムは起動時にカードを探します（`load_rom.asm`：最初のパーティションまたはカード全体、FAT16 または FAT32、まずルート、次にそのフォルダー、8 階層まで。長い名前は大文字小文字を問わず、または短い名前 RIVER_~1.ROM）。見つからなければ画面中央にメッセージを出し、キーを押すとカードをもう一度探します。起動処理の間、画面は黒です（`screen_black`：Wild Commander がどのモードを残していても CRAM 全体を一度に黒にします。その ZX 画面はページ 5 にあり、ちょうど起動処理がバッファーを書く場所です）。
 
 `build/tools/tscheck -spg build/river_raid.spg 600 out.ppm -sd フォルダー` はホストのフォルダーを SD カードとして .spg を動かします（`-img ファイル`：カードのイメージ）。`-sna build/river_raid.sna 600 out.ppm` はスナップショットを動かします。

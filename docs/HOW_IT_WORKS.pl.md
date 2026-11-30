@@ -96,7 +96,7 @@ Liczenie fali tyknięcie po tyknięciu byłoby o wiele za wolne. Zamiast tego ka
 
 **Na Next** program wczytuje obraz kartridża, River_Raid.rom, z własnego folderu przez DOS Next.
 
-**Na TS-Conf** program uruchamia się z Wild Commandera, który nie daje mu ani folderu, ani DOS, więc sam czyta kartę SD (FAT16 lub FAT32) i szuka na niej River_Raid.rom, najpierw w katalogu głównym, potem w każdym folderze. Gdy pracuje, ekran pozostaje czarny. Bez pliku: czerwona ramka.
+**Na TS-Conf** program uruchamia się z Wild Commandera, który nie daje mu ani folderu, ani DOS, więc sam czyta kartę SD (FAT16 lub FAT32) i szuka na niej River_Raid.rom, najpierw w katalogu głównym, potem w każdym folderze. Gdy pracuje, ekran pozostaje czarny. Bez pliku mówi o tym na środku ekranu, czcionką i kolorami Atari, i po naciśnięciu klawisza szuka ponownie.
 
 ## Czas
 

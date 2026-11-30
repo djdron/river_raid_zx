@@ -96,7 +96,7 @@ Atari 的声音芯片 POKEY 有四个声道。每个声道从游戏设定的数�
 
 **在 Next 上**，程序通过 Next 的 DOS 从自己的文件夹加载卡带镜像 River_Raid.rom。
 
-**在 TS-Conf 上**，程序从 Wild Commander 启动，它既不给程序文件夹也不给 DOS，所以程序自己读取 SD 卡（FAT16 或 FAT32），在上面寻找 River_Raid.rom，先找根目录，再找每个文件夹。它工作期间屏幕保持黑色。没有这个文件时：红色边框。
+**在 TS-Conf 上**，程序从 Wild Commander 启动，它既不给程序文件夹也不给 DOS，所以程序自己读取 SD 卡（FAT16 或 FAT32），在上面寻找 River_Raid.rom，先找根目录，再找每个文件夹。它工作期间屏幕保持黑色。没有这个文件时，它会在屏幕中央用 Atari 的字体和颜色说明，按任意键后再找一次。
 
 ## 时间
 

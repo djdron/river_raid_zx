@@ -33,9 +33,11 @@ C++-порта [djdron/river_raid](https://github.com/djdron/river_raid): в н�
 
 ## Где взять
 
-Программы собираются на GitHub при каждом push: [Actions](https://github.com/djdron/river_raid_zx/actions),
-workflow `build` (.nex) или `tsconf` (.spg), его артефакт. Нужен свой `River_Raid.rom`: образ
-картриджа, 8192 байта, без заголовка (как у C++-порта). Без него бордюр становится красным.
+Программы собираются на GitHub при каждом push:
+[Actions](https://github.com/djdron/river_raid_zx/actions), workflow `build` (.nex) или
+`tsconf` (.spg), его артефакт. Нужен свой `River_Raid.rom`: образ картриджа, 8192 байта, без
+заголовка (как у C++-порта). Без него появляется сообщение с просьбой его положить, а после
+нажатия клавиши программа ищет снова.
 
 ## Управление
 

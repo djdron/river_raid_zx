@@ -96,7 +96,7 @@ Die Welle Tick für Tick auszurechnen wäre viel zu langsam. Stattdessen springt
 
 **Auf dem Next** lädt das Programm das Abbild der Cartridge, River_Raid.rom, aus seinem eigenen Ordner über das DOS des Next.
 
-**Auf TS-Conf** wird das Programm aus dem Wild Commander gestartet, der ihm weder einen Ordner noch ein DOS gibt, also liest es die SD-Karte selbst (FAT16 oder FAT32) und sucht darauf River_Raid.rom, zuerst im Wurzelverzeichnis, dann in jedem Ordner. Während es arbeitet, bleibt der Bildschirm schwarz. Ohne die Datei: ein roter Rand.
+**Auf TS-Conf** wird das Programm aus dem Wild Commander gestartet, der ihm weder einen Ordner noch ein DOS gibt, also liest es die SD-Karte selbst (FAT16 oder FAT32) und sucht darauf River_Raid.rom, zuerst im Wurzelverzeichnis, dann in jedem Ordner. Während es arbeitet, bleibt der Bildschirm schwarz. Ohne die Datei sagt es das in der Mitte des Bildschirms, in Schrift und Farben des Atari, und sucht nach einem Tastendruck erneut.
 
 ## Zeit
 

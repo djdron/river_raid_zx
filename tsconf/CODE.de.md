@@ -292,7 +292,7 @@ Sektorpuffer ist SPANS (nach dem Start frei).
 
 | Routine | was und wie |
 |---|---|
-| `load_rom` | `sd_init`, die erste Partition des MBR (oder die Karte selbst ohne Partitionstabelle: `lr_bpb`), die Werte des FAT-Volumes, `lr_search` ab der Wurzel; die Cluster der Datei nach $A000 gelesen (8192 Byte). Ohne sie `lr_fail`: CRAM-Eintrag 1 rot und BORDER 1, dann ein Halt. |
+| `load_rom` | `sd_init`, die erste Partition des MBR (oder die Karte selbst ohne Partitionstabelle: `lr_bpb`), die Werte des FAT-Volumes, `lr_search` ab der Wurzel; die Cluster der Datei nach $A000 gelesen (8192 Byte). Ohne sie `lr_fail`: `lr_msg` (eine Meldung auf einem ZX-Bildschirm in Seite 5, in Schrift und Farben des Atari) bis zu einem Tastendruck, dann erneut `load_rom`. |
 | `sd_init`, `sd_cmd`, `sd_read` | SPI-Modus (CMD0, CMD8, CMD55 + ACMD41, CMD58: SDHC-Blockadressen, sonst CMD16 512 und Byteadressen, `lr_hc`), ein Sektor von 512 Byte. |
 | `lr_bpb` | Ein Bootsektor: FAT16 oder FAT32, Sektoren pro Cluster, die Adressen von FAT, Wurzel und Daten. |
 | `lr_search`, `lr_get`, `lr_advance`, `lr_rewind` | Die Einträge eines Ordners der Reihe nach (die feste Wurzel von FAT16 oder eine Clusterkette); zuerst die Dateien, dann die Ordner, in die Tiefe, 8 tief (`lr_save`/`lr_restore` legen den Durchlauf beiseite). |

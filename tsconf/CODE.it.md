@@ -296,7 +296,7 @@ buffer del settore è SPANS (libero dopo l'avvio).
 
 | routine | cosa e come |
 |---|---|
-| `load_rom` | `sd_init`, la prima partizione del MBR (o la scheda stessa senza tabella delle partizioni: `lr_bpb`), i valori del volume FAT, `lr_search` dalla radice; i cluster del file letti a $A000 (8192 byte). Senza, `lr_fail`: la voce 1 della CRAM rossa e BORDER 1, poi uno stop. |
+| `load_rom` | `sd_init`, la prima partizione del MBR (o la scheda stessa senza tabella delle partizioni: `lr_bpb`), i valori del volume FAT, `lr_search` dalla radice; i cluster del file letti a $A000 (8192 byte). Senza, `lr_fail`: `lr_msg` (un messaggio su uno schermo ZX nella pagina 5, con il font e i colori dell'Atari) fino a un tasto, poi di nuovo `load_rom`. |
 | `sd_init`, `sd_cmd`, `sd_read` | Modalità SPI (CMD0, CMD8, CMD55 + ACMD41, CMD58: indirizzi a blocchi SDHC, altrimenti CMD16 512 e indirizzi a byte, `lr_hc`), un settore di 512 byte. |
 | `lr_bpb` | Un settore di avvio: FAT16 o FAT32, settori per cluster, gli indirizzi di FAT, radice e dati. |
 | `lr_search`, `lr_get`, `lr_advance`, `lr_rewind` | Le voci di una cartella in fila (la radice fissa di FAT16 o una catena di cluster); prima i file, poi le cartelle, in profondità, fino a 8 livelli (`lr_save`/`lr_restore` mettono da parte il percorso). |

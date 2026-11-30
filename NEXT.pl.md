@@ -49,8 +49,9 @@ helikoptera; w zajętej klatce robi mniej próbek i resztę zostawia następnym 
 
 Połóż `build/river_raid.nex` i swój `River_Raid.rom` (obraz kartridża: 8192 bajty, bez
 nagłówka, taki, jakiego używa port C++) w tym samym folderze karty SD Next i otwórz .nex w
-Browserze. Bez ROM-u (albo z plikiem, który nie jest kartridżem) ramka robi się czerwona i
-program się zatrzymuje. ROM jest szukany po długiej nazwie, potem po krótkiej `RIVER_~1.ROM`.
+Browserze. Bez ROM-u (albo z plikiem, który nie jest kartridżem) pojawia się komunikat z prośbą
+o położenie go w folderze z .nex, a po naciśnięciu klawisza program szuka ponownie. ROM jest
+szukany po długiej nazwie, potem po krótkiej `RIVER_~1.ROM`.
 
 | | Klawiatura | Joystick |
 |---|---|---|

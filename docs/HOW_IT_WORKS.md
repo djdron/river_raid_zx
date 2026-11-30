@@ -96,7 +96,7 @@ Working the wave out tick by tick would be far too slow. Instead each channel ju
 
 **On the Next** the program loads the cartridge's image, River_Raid.rom, from its own folder through the Next's DOS.
 
-**On TS-Conf** the program is started from Wild Commander, which gives it neither a folder nor a DOS, so it reads the SD card itself (FAT16 or FAT32) and searches it for River_Raid.rom, the root first, then every folder. While it works, the screen stays black. Without the file: a red border.
+**On TS-Conf** the program is started from Wild Commander, which gives it neither a folder nor a DOS, so it reads the SD card itself (FAT16 or FAT32) and searches it for River_Raid.rom, the root first, then every folder. While it works, the screen stays black. Without the file it says so in the middle of the screen, in the Atari's font and colours, and looks again after a key.
 
 ## Time
 

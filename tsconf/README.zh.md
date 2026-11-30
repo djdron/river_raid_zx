@@ -34,6 +34,6 @@
 
 `build/tools/tscheck` 也能自己玩：`-bot N`（nxcheck 的虚构玩家）、`-stress`、`-start N`；TSBRIDGE、TSGHOST、NXGAME 与 nxcheck 相同；TSSPEED=1 为 7 MHz；TSBORDER=1 打开 T（TSFULL=1 加 TSSHOT=k：带边框的帧）；TSGS=neo 为 NeoGS，TSGS=0 为没有声卡（检查 AY 的纯音）；TSWAV=文件、TSWAVCPP=文件：声卡的采样和 C++ 移植的 POKEY（同样的采样率，WAV 文件，可以听）。
 
-.spg 也会在 GitHub 上构建（workflow `tsconf` 的构件）。把 River_Raid.rom（卡带映像，8192 字节）放在 SD 卡上任意位置：程序启动时会搜索整张卡（`load_rom.asm`：第一个分区或整张卡，FAT16 或 FAT32，先根目录，再其下的文件夹，最深 8 层；长文件名不区分大小写，或短文件名 RIVER_~1.ROM）。找不到时：边框变红。启动工作期间屏幕是黑的（`screen_black`：一次性把整个 CRAM 设为黑色，不管 Wild Commander 留下的是什么模式：它的 ZX 屏幕在第 5 页，正是启动写缓冲区的地方）。
+.spg 也会在 GitHub 上构建（workflow `tsconf` 的构件）。把 River_Raid.rom（卡带映像，8192 字节）放在 SD 卡上任意位置：程序启动时会搜索整张卡（`load_rom.asm`：第一个分区或整张卡，FAT16 或 FAT32，先根目录，再其下的文件夹，最深 8 层；长文件名不区分大小写，或短文件名 RIVER_~1.ROM）。找不到时：屏幕中央显示一条消息直到按键，然后再搜索一次卡。启动工作期间屏幕是黑的（`screen_black`：一次性把整个 CRAM 设为黑色，不管 Wild Commander 留下的是什么模式：它的 ZX 屏幕在第 5 页，正是启动写缓冲区的地方）。
 
 `build/tools/tscheck -spg build/river_raid.spg 600 out.ppm -sd 文件夹` 用主机上的文件夹充当 SD 卡运行 .spg（`-img 文件`：卡的映像）；`-sna build/river_raid.sna 600 out.ppm` 运行快照。

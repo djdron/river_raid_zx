@@ -35,10 +35,11 @@ TSConf-Kernen).
 
 ## Bezugsquelle
 
-Die Programme werden bei jedem Push auf GitHub gebaut: [Actions](https://github.com/djdron/river_raid_zx/actions),
-der Workflow `build` (die .nex) oder `tsconf` (die .spg), sein Artefakt. Du brauchst dein
-eigenes `River_Raid.rom`: das Cartridge-Abbild, 8192 Bytes, ohne Header (wie es der C++-Port
-verwendet). Ohne es wird der Rand rot.
+Die Programme werden bei jedem Push auf GitHub gebaut:
+[Actions](https://github.com/djdron/river_raid_zx/actions), der Workflow `build` (die .nex)
+oder `tsconf` (die .spg), sein Artefakt. Du brauchst dein eigenes `River_Raid.rom`: das
+Cartridge-Abbild, 8192 Bytes, ohne Header (wie es der C++-Port verwendet). Ohne es bittet eine
+Meldung darum, und nach einem Tastendruck sucht das Programm erneut.
 
 ## Steuerung
 

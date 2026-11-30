@@ -240,7 +240,7 @@ Wild Commander は .spg をフォルダも DOS もなしで起動するので、
 
 | ルーチン | 何をどうする |
 |---|---|
-| `load_rom` | `sd_init`、MBR の最初のパーティション（パーティションテーブルがなければカードそのもの：`lr_bpb`）、FAT ボリュームの値、ルートから `lr_search`。ファイルのクラスタを $A000 へ読む（8192 バイト）。なければ `lr_fail`：CRAM のエントリ 1 を赤、BORDER 1、そして停止。 |
+| `load_rom` | `sd_init`、MBR の最初のパーティション（パーティションテーブルがなければカードそのもの：`lr_bpb`）、FAT ボリュームの値、ルートから `lr_search`。ファイルのクラスタを $A000 へ読む（8192 バイト）。なければ `lr_fail`：`lr_msg`（ページ 5 の ZX 画面に Atari のフォントと色でメッセージ）をキーが押されるまで表示し、もう一度 `load_rom`。 |
 | `sd_init`、`sd_cmd`、`sd_read` | SPI モード（CMD0、CMD8、CMD55 + ACMD41、CMD58：SDHC のブロックアドレス、そうでなければ CMD16 512 とバイトアドレス、`lr_hc`）、512 バイトの 1 セクタ。 |
 | `lr_bpb` | ブートセクタ：FAT16 か FAT32、クラスタあたりのセクタ数、FAT、ルート、データのアドレス。 |
 | `lr_search`、`lr_get`、`lr_advance`、`lr_rewind` | フォルダのエントリを順に（FAT16 の固定ルートかクラスタチェーン）。先にファイル、次にフォルダ、深さ優先で 8 階層まで（`lr_save`/`lr_restore` が経路を保存）。 |

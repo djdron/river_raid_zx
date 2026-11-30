@@ -84,7 +84,8 @@ El .spg también se compila en GitHub (el workflow `tsconf`: su artefacto). Pon 
 (la imagen del cartucho, 8192 bytes) en cualquier lugar de la tarjeta SD: el programa la busca
 al arrancar (`load_rom.asm`: su primera partición o la tarjeta entera, FAT16 o FAT32, primero
 la raíz, luego sus carpetas, hasta 8 niveles; el nombre largo con cualquier combinación de
-mayúsculas o el corto RIVER_~1.ROM). Sin ella: un borde rojo. Mientras trabaja el arranque la
+mayúsculas o el corto RIVER_~1.ROM). Sin ella: un mensaje en el centro de la pantalla hasta
+pulsar una tecla, luego se vuelve a buscar en la tarjeta. Mientras trabaja el arranque la
 pantalla está negra (`screen_black`: toda la CRAM negra de golpe, sea cual sea el modo que dejó
 Wild Commander: su pantalla ZX en la página 5 es justo donde el arranque pone sus búferes).
 

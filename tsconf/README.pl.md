@@ -76,9 +76,10 @@ C++ z tą samą częstotliwością (pliki WAV do posłuchania).
 kartridża, 8192 bajty) gdziekolwiek na karcie SD: program przy starcie przeszukuje kartę
 (`load_rom.asm`: jej pierwszą partycję albo całą kartę, FAT16 lub FAT32, najpierw katalog
 główny, potem jego foldery, do 8 poziomów; długa nazwa w dowolnej wielkości liter lub krótka
-RIVER_~1.ROM). Bez niego: czerwona ramka. Dopóki trwa start, ekran jest czarny
-(`screen_black`: cała CRAM od razu czarna, niezależnie od trybu, który zostawił Wild Commander:
-jego ekran ZX w stronie 5 jest akurat tam, gdzie start pisze swoje bufory).
+RIVER_~1.ROM). Bez niego: komunikat na środku ekranu do naciśnięcia klawisza, potem karta jest
+przeszukiwana ponownie. Dopóki trwa start, ekran jest czarny (`screen_black`: cała CRAM od razu
+czarna, niezależnie od trybu, który zostawił Wild Commander: jego ekran ZX w stronie 5 jest
+akurat tam, gdzie start pisze swoje bufory).
 
 `build/tools/tscheck -spg build/river_raid.spg 600 out.ppm -sd folder` uruchamia .spg z folderem
 hosta zamiast karty SD (`-img plik`: obraz karty); `-sna build/river_raid.sna 600 out.ppm` —

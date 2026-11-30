@@ -237,7 +237,7 @@ Wild Commander 启动 .spg 时既不提供目录也不提供 DOS，所以程序�
 
 | 例程 | 做什么、怎么做 |
 |---|---|
-| `load_rom` | `sd_init`，MBR 的第一个分区（没有分区表时就是卡本身：`lr_bpb`），FAT 卷的参数，从根目录 `lr_search`；把文件的各簇读到 $A000（8192 字节）。找不到时 `lr_fail`：CRAM 第 1 项设为红色并 BORDER 1，然后停止。 |
+| `load_rom` | `sd_init`，MBR 的第一个分区（没有分区表时就是卡本身：`lr_bpb`），FAT 卷的参数，从根目录 `lr_search`；把文件的各簇读到 $A000（8192 字节）。找不到时 `lr_fail`：`lr_msg`（在第 5 页的 ZX 屏幕上用 Atari 的字体和颜色显示一条消息）直到按键，然后再次 `load_rom`。 |
 | `sd_init`、`sd_cmd`、`sd_read` | SPI 模式（CMD0、CMD8、CMD55 + ACMD41、CMD58：SDHC 用块地址，否则 CMD16 512 并用字节地址，`lr_hc`），读一个 512 字节扇区。 |
 | `lr_bpb` | 引导扇区：FAT16 或 FAT32，每簇扇区数，FAT、根目录和数据区的地址。 |
 | `lr_search`、`lr_get`、`lr_advance`、`lr_rewind` | 依次读取目录项（FAT16 的固定根目录或一条簇链）；先文件后目录，深度优先，最多 8 层（`lr_save`/`lr_restore` 保存路径）。 |

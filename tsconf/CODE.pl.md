@@ -282,7 +282,7 @@ Z-kontroler (port $77 bit 1 jego /CS, port $57 bajt w każdą stronę). Bufor se
 
 | procedura | co i jak |
 |---|---|
-| `load_rom` | `sd_init`, pierwsza partycja MBR (albo cała karta bez tablicy partycji: `lr_bpb`), parametry woluminu FAT, `lr_search` od katalogu głównego; klastry pliku czytane pod $A000 (8192 bajty). Bez niego `lr_fail`: wpis CRAM 1 czerwony i BORDER 1, potem zatrzymanie. |
+| `load_rom` | `sd_init`, pierwsza partycja MBR (albo cała karta bez tablicy partycji: `lr_bpb`), parametry woluminu FAT, `lr_search` od katalogu głównego; klastry pliku czytane pod $A000 (8192 bajty). Bez niego `lr_fail`: `lr_msg` (komunikat na ekranie ZX w stronie 5, czcionką i kolorami Atari) do naciśnięcia klawisza, potem ponownie `load_rom`. |
 | `sd_init`, `sd_cmd`, `sd_read` | Tryb SPI (CMD0, CMD8, CMD55 + ACMD41, CMD58: adresy bloków SDHC, inaczej CMD16 512 i adresy bajtowe, `lr_hc`), sektor 512 bajtów. |
 | `lr_bpb` | Sektor rozruchowy: FAT16 lub FAT32, sektorów na klaster, adresy FAT, katalogu głównego i danych. |
 | `lr_search`, `lr_get`, `lr_advance`, `lr_rewind` | Wpisy folderu po kolei (stały katalog główny FAT16 albo łańcuch klastrów); najpierw pliki, potem foldery, w głąb, do 8 poziomów (`lr_save`/`lr_restore` odkładają przejście). |
