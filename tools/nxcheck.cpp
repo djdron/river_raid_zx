@@ -255,7 +255,37 @@ void putInput(uint8_t *at, const rr::Input &in) {
 
 }  // namespace
 
+// -nex: the .nex's one bank (unpack.asm and the six pages packed) run on the core from $C000 as
+// the NEX loader leaves it, until `entry` ($8000); pages 4, 5, 6, 7, 12, 13 then against what
+// the build packed (build/nex_pages.bin)
+static int checkNex(const char *nexPath, const char *pagesPath) {
+	std::vector<uint8_t> nex, pages;
+	if (!readFile(nexPath, nex) || nex.size() != 512 + 0x4000) { std::fprintf(stderr, "cannot read %s (one bank)\n", nexPath); return 2; }
+	if (!readFile(pagesPath, pages) || pages.size() != 0xC000) { std::fprintf(stderr, "cannot read %s\n", pagesPath); return 2; }
+	Computer *comp = compCreate();
+	if (!compSetHardware(comp, "ZXNext")) { std::fprintf(stderr, "no ZXNext core\n"); return 1; }
+	compSetBaseFrq(comp, 3.5);
+	compReset(comp, RES_DEFAULT);
+	comp->next->busRomcs = 1;
+	uint8_t *sram = comp->mem->ramData;
+	std::memset(sram, 0, MEM_2M);
+	std::memcpy(sram + sramOffset(14), nex.data() + 512, 0x4000);
+	const uint8_t boot[] = { 0xED, 0x91, 0x56, 14, 0xED, 0x91, 0x57, 15, 0x31, 0x00, 0x00, 0xC3, 0x00, 0xC0 };
+	std::memcpy(sram, boot, sizeof boot);   // (bank 7 at $C000, SP 0, jp $C000)
+	long n = 0;
+	while (comp->cpu->regPC != 0x8000 && n < 100000000) { compExec(comp); n++; }
+	if (comp->cpu->regPC != 0x8000) { std::printf("unpack: never got to entry\n"); return 1; }
+	const int at[6] = { 4, 5, 6, 7, 12, 13 };
+	int bad = 0;
+	for (int k = 0; k < 6; k++)
+		for (int i = 0; i < 0x2000; i++)
+			if (sram[sramOffset(at[k]) + i] != pages[size_t(k) * 0x2000 + size_t(i)]) bad++;
+	std::printf("unpack: %ld instructions, %d bytes of the six pages wrong\n", n, bad);
+	return bad ? 1 : 0;
+}
+
 int main(int argc, char **argv) {
+	if (argc == 4 && !std::strcmp(argv[1], "-nex")) return checkNex(argv[2], argv[3]);
 	if (argc < 4) {
 		std::fprintf(stderr, "usage: %s <River_Raid.rom> <build dir> <frames> [frame.ppm] [-seed N] [-bot N] [-attract]\n", argv[0]);
 		return 2;

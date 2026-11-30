@@ -25,7 +25,8 @@ build/tools/nxcheck build/tools/mkpalette build/tools/mkrandom build/tools/mkfon
 	cmake -S tools -B build/tools -DCMAKE_BUILD_TYPE=Release
 	cmake --build build/tools
 
-check: build/test_page4.bin build/tools/nxcheck
+check: build/test_page4.bin build/river_raid.nex build/tools/nxcheck
+	build/tools/nxcheck -nex build/river_raid.nex build/nex_pages.bin
 	build/tools/nxcheck $(ROM) build $(FRAMES) build/check_frame.ppm -pal
 	build/tools/nxcheck $(ROM) build $(FRAMES) build/check_frame_ntsc.ppm -ntsc
 
