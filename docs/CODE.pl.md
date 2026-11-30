@@ -17,59 +17,63 @@ Copper, tilemapa, sprite'y ze skalowaniem, zxnDMA i DAC, trzy AY, 50 i 60 Hz.
 
 ## Liczby
 
-Czasy to takty rdzenia Next przy 28 MHz na klatkę, średnio, z histogramu nxcheck
-(`NXHISTALL=plik`, potem `python3 tools/prof.py build/test.sym plik 60`, podzielone przez liczbę
-klatek), na wersji testowej bez pamięci ekranu, jak w grze (`-DNOSCREEN`, `NXNOSCREEN=1`). Dwa
+Czasy to takty rdzenia Nexta przy 28 MHz na klatkę, uśrednione, z histogramu nxcheck
+(`NXHISTALL=plik`, potem `python3 tools/prof.py build/test.sym plik 60`, podzielone przez
+liczbę klatek), na wersji do sprawdzania (kod gry: pamięci ekranu nie ma w żadnej). Dwa
 przebiegi:
 
-- **A**: PAL, bot 1, 3 000 klatek od startu (zwykły początek gry): średnio ~89 000 na klatkę, najwyżej ~149 000;
-- **B**: `-stress` od mostu 80, PAL, 6 000 klatek (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: wszystkie sloty zajęte, pełny gaz, ciągły ogień): średnio ~144 000, najwyżej ~186 000 (NTSC ~140 000 / ~180 000; przy 14 MHz NTSC ~114 000 / ~146 000 z ~240 000).
+- **A**: PAL, bot 1, 3 000 klatek od startu (zwykła wczesna gra): ~81 000 na klatkę średnio,
+  ~147 000 najwyżej;
+- **B**: `-stress` od mostu 80, PAL, 6 000 klatek (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: wszystkie
+  sloty zajęte, pełna prędkość, ciągły ogień): ~130 000 średnio, ~172 000 najwyżej (NTSC
+  ~126 000 / ~161 000; przy 14 MHz NTSC ~104 000 / ~132 000 z ~240 000).
 
-Klatka ma ~567 000 taktów w PAL i ~481 000 w NTSC (przy 14 MHz połowę). `apply` (a z nim
-`panel_frame`) działa po mierzonej pracy (pod przewijanym napisem) i nie ma go w tych liczbach:
-~7 400 na klatkę. Czas procedury to tylko jej własne instrukcje: procedury, które wywołuje, są
-liczone pod własnymi nazwami.
+Klatka ma ~567 000 taktów w PAL i ~481 000 w NTSC (połowę przy 14 MHz). `apply` (a z nim
+`panel_frame`) idzie po mierzonej pracy (pod przewijanym napisem) i nie ma go w tych liczbach:
+~13 900 na klatkę (`NXHISTAPPLY`), połowa to lista sprite'ów (315 bajtów). Czas procedury to
+tylko jej własne rozkazy: wywoływane procedury liczą się pod własnymi nazwami.
 
 Według części (A / B):
 
 | część | A | B |
 |---|---|---|
-| wyświetlanie: rozmieszczanie obiektów i kolizje (`display_simple`, `display_objs`, `display_hits`, `sp_*`) | 29 400 | 42 000 |
-| dźwięk (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 26 900 | 39 300 |
-| nowe linie rzeki (`river_gen`, `render_line`, `rl_fill`, `push_line`) | 19 300 | 44 800 |
-| sprite'y i lista Coppera (`build_sprites`, `ob_*`, `pl_*`, `build_copper`) | 9 900 | 15 000 |
-| logika gry i reszta (`prepare`, `main_loop`, `move_objects`, `random_step`, wypisywanie panelu, …) | 9 400 | 10 500 |
+| wyświetlanie: rozmieszczanie obiektów i kolizje (`display_simple`, `display_objs`, `display_hits`, `sp_*`) | 29 300 | 43 500 |
+| dźwięk (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 25 500 | 37 900 |
+| nowe wiersze rzeki (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 400 | 35 100 |
+| sprite'y i lista Coppera (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 000 | 2 400 |
+| logika gry i reszta (`prepare`, `main_loop`, `move_objects`, `random_step`, drukowanie panelu, …) | 11 000 | 12 400 |
 
 Najdroższe procedury (A / B):
 
 | procedura | A | B | plik |
 |---|---|---|---|
-| `pk_noise` | 4 600 | 12 900 | sound_pulses |
-| `display` (własny kod) | 10 500 | 12 200 | display_simple |
-| `render_line` | 4 100 | 10 000 | render |
+| `rl_cols` | 11 300 | 26 000 | render |
+| `pk_noise` | 4 600 | 13 000 | sound_pulses |
+| `display` (własny kod) | 9 700 | 11 400 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
-| `ds_edge_test` | 2 600 | 8 500 | display_simple |
-| `rl_fill` | 3 800 | 8 300 | spans |
+| `ds_obj` | 6 000 | 8 500 | display_objs |
+| `ds_edge_test` | 2 600 | 8 300 | display_simple |
 | `dh_pf` | 4 400 | 6 000 | dh_pf |
-| `ob_list` | 4 100 | 5 600 | sprites |
-| `ds_obj` | 4 600 | 5 400 | display_objs |
-| `ob_attr` | 2 900 | 5 200 | sprites |
 | `move_objects` | 2 000 | 3 900 | game |
-| `dl_fill` | 1 600 | 3 700 | river_gen |
 | `ay_out` | 3 400 | 3 400 | sound_ay_run |
 | `snd_fill` | 2 800 | 2 800 | sound |
+| `pk_channel` | 1 200 | 2 800 | sound_pulses |
 | `ay_frame` | 2 200 | 2 800 | sound_ay_run |
-| `pk_channel` | 1 200 | 2 700 | sound_pulses |
-| `pokey_frame` (własny kod) | 2 500 | 2 700 | sound |
-| `draw_line` | 900 | 2 300 | river_gen |
-| `dh_obj` | 1 400 | 1 800 | display_hits |
+| `rl_next` | 1 000 | 2 300 | spans |
+| `dh_obj` | 1 300 | 1 700 | display_hits |
+| `scroll_objects` | 600 | 1 400 | river_gen |
 | `pk_g4` | 0 | 1 400 (~9 000 w klatce, gdy brzmi rakieta) | sound_pulses |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
-| `hit_setup` | 500 | 700 | display_hits |
+| `draw_line` | 500 | 1 100 | river_gen |
+| `render_line` (własny kod) | 500 | 1 100 | render |
+| `build_sprites` | 900 | 1 000 | sprites |
+| `obj_off` | 900 | 900 | sprites |
+| `deco_frame` | 400 | 400 | sprites |
 
-Najcięższa klatka B (~186 000): dźwięk do ~60 000 (szum i rakieta na DAC, ~180 impulsów),
+Najcięższa klatka B (~172 000): dźwięk do ~60 000 (szum i rakieta na DAC, ~180 impulsów),
 rozmieszczanie i testy krawędzi (`display`, `ds_obj`, `ds_edge_test`) ~30 000, kolizje
-(`dh_pf`, `dh_bits`, `dh_obj`, `hit_*`) ~25 000, nowe linie rzeki ~25 000.
+(`dh_pf`, `dh_bits`, `dh_obj`, `hit_*`) ~25 000. Najdroższą procedurą jest teraz `rl_cols`:
+wypełnia cały wiersz kolorem brzegu, a potem wodę na nim.
 
 (`prof.py` bierze nazwę procedury z najbliższej globalnej etykiety poniżej adresu, więc etykieta
 danych tuż przed kodem może zabrać jego czas; symbole strony 12 pod $6000-$7FFF oznaczają
@@ -83,19 +87,20 @@ Sloty 8K ($0000, $2000, … $E000) i strony w nich:
 |---|---|---|---|
 | 0–1 | $0000–$3FFF | 30–31: RAM Atari pod adresami oryginału | `pokey_frame`: 14–15, 17-bitowy licznik POKEY (`poly17.bin`), gdy robi próbki |
 | 2 | $4000–$5FFF | różnie: brak stałej strony | `render_line`: 18–27 (Layer 2, strona na 32 kolumny); `panel_frame`: 11 (mapa tilemapy); `panel_init`: 10, 11; `pokey_frame` i to, co wywołuje: 13 (`SOUND_PAGE`, kod dźwięku; także `sound_init`, dla `ay_quiet`) |
-| 3 | $6000–$7FFF | 12: bufory (`copper_list`, `ds_objs`, `sprite_list`, `ov_exp2`/`ov_exp4` (punkty bajtu poszerzone, `dh_obj`), przerwy krawędzi `eg_*` (`ds_edge_test`), pierścień DAC pod $7C00); `dh_pf` pod $7A00 (`P12_CODE`, kopiowany ze strony 7 przy starcie: w stronie 6 brak miejsca) | tylko przy starcie: 7 (`panel_init`, `sound_init7`, `load_rom`). **Nigdy, gdy gra dźwięk**: DMA czyta pierścień przez ten slot |
+| 3 | $6000–$7FFF | 12: bufory (`sprite_list`: `spr_deco`, `spr_obj`, `spr_pl`; `copper_list`, `ov_exp2`/`ov_exp4` (punkty bajtu poszerzone, `dh_obj`), przerwy krawędzi `eg_*` (`ds_edge_test`), pierścień DAC pod $7C00); `dh_pf` pod $7A00 (`P12_CODE`, kopiowany przy starcie ze strony 7: brak miejsca w stronie 6) | tylko przy starcie: 7 (`panel_init`, `sound_init7`, `load_rom`). **Nigdy, gdy gra dźwięk**: DMA czyta pierścień przez ten slot |
 | 4 | $8000–$9FFF | 4: kod | — |
 | 5 | $A000–$BFFF | 5: kartridż, wczytany z River_Raid.rom | — |
 | 6 | $C000–$DFFF | 6: kod | — |
 | 7 | $E000–$FFFF | 1: zmienne, tablice (wśród nich przerwy brzegu `bg_*`), stos (od $0000 w dół, ponad $FF00) | — |
 
-Strona 4 kończy się na ~$9E2C (z $A000), strona 6 na ~$DD53 (z $E000), strona 7 na ~$6913
-(wersja to wypisuje): usunięty rozkład DLI zostawił trochę miejsca. Przenoszenie kodu między
-stronami to sposób, w jaki wcześniej znajdowano miejsce (`display_objs.asm` stał w przerwie przed
-wyrównaniem palety w stronie 4, teraz na jej końcu).
+Strona 4 kończy się pod ~$9A2D (z $A000), strona 6 pod ~$D546 (z $E000), strona 7 pod ~$6D51
+(budowanie je wypisuje): zniknięcie rozkładu DLI, pamięci ekranu i pamięci podręcznej sprite'ów
+zostawiło miejsce. Przenoszenie kodu między stronami to sposób, w jaki znajdowano miejsce
+wcześniej (`display_objs.asm` stał w luce przed wyrównaniem palety w stronie 4, teraz na jej
+końcu).
 
-Przerwania są wyłączone przez cały czas (`di` na starcie): klatkę wyznacza odpytywanie linii
-rastra (`wait_frame`), dźwięk DMA, kolory linia po linii Copper.
+Przerwania są cały czas wyłączone (`di` przy starcie): klatkę odmierza odpytywanie linii rastra
+(`wait_frame`), dźwięk DMA, kolory i wiersze panelu Copper.
 
 ## Klatka
 
@@ -126,7 +131,7 @@ strony 12, zaczepy wersji testowych.
 | `restart` | `start`; CAPS + 1 | Maszyna „włączona” w standardzie `tv_pal`: `tv_setup`, Layer 2 wyczyszczony (wszystkie 10 stron naraz), `sound_init`, `start_attract`, przechodzi do `main_frame`. |
 | `main_frame` | co klatkę | Zob. *Klatka*. ~340 własnych taktów. |
 | `wait_frame` | `main_frame` | Aktywnie czeka na NR $1F wobec `wait_line`. Jego czas to bezczynność, nie praca. |
-| `init_tables` | `start` | Raz: tablice: `ring_lo`/`ring_hi` (160 linii pamięci ekranu po kolei), pusta lista Coppera. |
+| `init_tables` | `start` | Raz: deskryptory kolizji (`dh_init`), poszerzone bajty (`ov_exp2`, `ov_exp4`), lista sprite'ów bez pokazanych (`obj_off`, `deco_clear`, gracze ukryci), pusta lista Coppera. |
 | `tv_setup` | `restart` | Ustawienia standardu: NR $05 50/60 Hz, `wait_line`, mapa losowa, część panelu Coppera (`copper_panel_ntsc`/`_pal` skopiowane, szarość wpisana, `COPPER_GREY`), pierwsze przewinięcie Y tilemapy, okna przycinania (Layer 2 do ostatniej szarej linii panelu, sprite'y, tilemapa). |
 | `init_video` | `start` | Czarna ramka, bez ULA, globalna przezroczystość $E3, Layer 2 320×256×8 w banku 9, kolejność warstw (tilemapa nad sprite'ami nad Layer 2), palety: 4 wpisy Layer 2, 128–255 sprite'ów = kolory Atari, NR $15 z przycinaniem sprite'ów w trybie nad ramką. |
 | `test_ghost` | wersje testowe, po `display`, gdy `test_ghost_on` | NXGHOST z nxcheck: kolizje samolotu i paliwo ustawione tak, by nie mógł się rozbić. |
@@ -150,9 +155,9 @@ adresami RAM oryginału.
 | `explode` | `fly_plane` | A4E0–A589: slot staje się wybuchem, punkty (BCD), premia za most. | |
 | `crash` | `fly_plane`, `explode` | sub $B1C0: samolot się rozbija, z dźwiękiem zdarzenia; `section_checkpoint`. | |
 | `move_bullet` | `fly_plane`, `crash` | BULLET_Y = A (oryginał rysuje też pocisk w wierszach pocisku 2; `dh_lists` bierze je z BULLET_Y). | |
-| `new_game`, `reset` | START, koniec gry, powrót | sub $B0F1: rzeka i obiekty zresetowane (`restore_checkpoint`), `clear_screen_memory` (tylko z pamięcią ekranu: build testu), `busy` = 13 lub 8 klatek. | |
+| `new_game`, `reset` | START, koniec gry, nowe życie | sub $B0F1: rzeka i obiekty zresetowane (`restore_checkpoint`), bez liczb wierszy (`spans_clear`), `busy` = 13 lub 8 klatek. | |
 | `clear_layer2_page` | `main_frame` podczas `busy`, `restart` | Dwie z 10 stron Layer 2 czyszczone na klatkę (`l2_clear` liczy); żadnej w pierwszej klatce resetu (`l2_wait`: jej obraz jest jeszcze pokazywany), a `apply` ukrywa tymczasem wiersze rzeki (`l2_hidden`). Średnio ~1 100 na klatkę w A, ale jedna strona to 8 KB zapisów w klatkach, w których działa. | 1 100 / 570 |
-| `finish_reset`, `finish_respawn`, `respawn_or_game_over` | | Po resecie: rzeka biegnie dalej od punktu kontrolnego, następny gracz albo koniec gry. | |
+| `finish_reset`, `finish_respawn`, `respawn_or_game_over` | | Po resecie: dekoracje znikają z obrazem (`deco_clear`), rzeka idzie dalej od punktu kontrolnego, następny gracz albo koniec gry. | |
 | `swap_players`, `update_high_score`, `set_up_game`, `select_game` | | Dwóch graczy, rekord z bajtami kontrolnymi, numer gry. | |
 | `show_lives`, `show_score`, `show_bridges`, … | pętla, VBI | Znaki panelu w RAM Atari ($1000). | 620 / 720 |
 | `print_bcd` | `show_*` | B086: bajty BCD jako cyfry, wiodące zera puste. | 1 200 / 1 400 |
@@ -167,7 +172,7 @@ adresami RAM oryginału.
 | `rnd_tables` | koniec `tv_setup` | `rnd_tab` i `rnd_col16` z kolumn standardu (`rnd_cols`): każdy wpis to XOR kolumn swojej wartości. | |
 | `bank_colour` | `vbi`, `start_attract` | sub $AFD0: odcień brzegu (przełącza się, gdy u góry wjeżdża most). | 200 / 200 |
 | `start_attract` | `restart` | Stan trybu demonstracyjnego w jego pierwszej linii (gra 1, bez samolotu). | |
-| `push_line` | `scroll_river`, `start_attract` | Nowa linia rzeki: `next_line` (river_gen) zapisuje jej kawałki w `dl_seg` i, gdy `draw_line` je stawia, liczby linii (`sl_piece`, `span_numbers`: spans.asm); potem w `line_done` `render_line` rysuje ją w Layer 2; z pamięcią ekranu (build testu, `SCREEN_MEMORY`) bajty linii idą też przez `line_buf` do pamięci ekranu (48 LDI, adres górnej linii linię wyżej). | |
+| `push_line` | `scroll_river`, `start_attract` | Nowy wiersz rzeki: `next_line` (river_gen) pisze liczby wiersza (`draw_line`), potem w `line_done` przewijanie przesuwa się o wiersz i `render_line` rysuje go w Layer 2. | |
 | `prepare` | `main_frame` | AE99–AF38 na początku klatki: czołg i pocisk czołgu, które zeszły poniżej ekranu, kolor pocisku czołgu, życia, mosty i punkty na panelu. Oryginał kładzie też kształty do pamięci player-missile; tu sprite'y i kolizje biorą je z ROM-u. | ~2 000 (3 000 z kopiami) |
 | `drive_tank` | `main_loop` | A21B: czołg na drodze jedzie, strzela przy brzegu rzeki. | |
 | `move_objects` | `main_loop` | A26C–A2ED: obiekty w slotach animują się i poruszają (statki i helikoptery zawracają przy krawędzi: flaga krawędzi slotu z wyświetlania). | 2 000 / 3 700 |
@@ -177,13 +182,10 @@ adresami RAM oryginału.
 
 ## river_gen.asm: generator rzeki (A711–AE93)
 
-Linia rzeki po linii, tak jak generuje ją oryginał: 24-bitowy LFSR, sekcje i bloki, szerokości
-brzegu i wyspy, ozdoby (domy, góry), drogi i mosty, obiekty stawiane co 16 linii. Jego wynik to
-kawałki linii w `dl_seg` (po 4 bajty: bajt, od którego się zaczyna, jego rodzaj, jego dane: 0
-krawędź, przesunięcie jej kawałka w tablicy pod $B800; 1 bajty jednej wartości, wartość; 2
-wiersz ozdoby, adres jej bitmapy; zakończone bajtem 48) i sloty. W grze nie ma bufora linii:
-`line_buf` (48 bajtów, 192 takty koloru po 2 bity; nieczyszczony wcześniej, kawałki idą jeden
-po drugim od bajtu 0 do 48) jest pisany tylko z pamięcią ekranu.
+Jeden wiersz rzeki naraz, tak jak generuje go oryginał: 24-bitowy LFSR, sekcje i bloki,
+szerokości brzegu i wyspy, dekoracje (domy, góry), drogi i mosty, obiekty co 16 wierszy. Jego
+wyjście to liczby wiersza (spans.asm: przerwy jego wody i brzegu) i, gdy zaczyna się dekoracja,
+jej sprite'y (`deco_add`); nic nie jest rysowane do bufora wiersza.
 
 | procedura | wywołanie | co i jak | A / B |
 |---|---|---|---|
@@ -191,8 +193,8 @@ po drugim od bajtu 0 do 48) jest pisany tylko z pamięcią ekranu.
 | `count_lines` | `next_line` | A711: liczy linie; na początkach bloków i sekcji przygotowuje to, co nadchodzi (`choose_section_width`, `start_decoration`, punkty kontrolne). | 160 / 210 |
 | `move_bank` (+ `bank_hit_setup`, `bank_hits_left/right`) | `next_line` | A826: położenie brzegu dla tej linii, bez wjeżdżania w obiekt, który jeszcze się pojawia. | 350 / 570 |
 | `change_island`, `choose_section_width` | | Wyspa ku docelowej szerokości. | |
-| `draw_line` | `next_line` | Kawałki linii: wypełnienie brzegu (`dl_fill`, `dl_fill_bank`), krawędzie (`dl_edge`, `dl_bank_edge`: 2-bajtowe kawałki z $B800), wiersz ozdoby (`dl_deco_row`, adres jej bitmapy przesunięty), woda; każdy do `dl_seg` ze swoimi danymi, DRAW_POS przesunięty; ich bajty do `line_buf` tylko z pamięcią ekranu. | 900 / 2 300 |
-| `dl_fill` | `draw_line` | B bajtów C od DRAW_POS: kawałek rodzaju 1 (same bajty tylko z pamięcią ekranu). | 500 / 1 300 |
+| `draw_line` | `next_line` | AA8C–AB75 jak `drawLine` portu C++: bez bajtów, tylko gdzie idą części. x to pozycja generatora (BANK, + ISLAND_WIDTH bez wyspy; WATER_WIDTH; początek wyspy x + WW / 2, jej koniec x + 2·IW z przeniesieniem, potem prawy brzeg x + WW / 2); krawędź każdego brzegu 4 takty od x + 28 (lewy: koniec brzegu, potem woda od x + 32) lub x + 32 (prawy: koniec wody, potem brzeg od x + 36), takty = 32 + piksel; do liczb wiersza pod `span_top` − 1: przerwy wody (`eg_*`) i brzegu (`bg_*`). Wyspa węższa niż 6 to woda; węższa niż 8 ma jedną przerwę brzegu (`bg_s2` początek prawego brzegu, `bg_e3` = $FF); migający wiersz nie ma brzegu (`bg_e1` = 32, `bg_s2` = 224). Wiersz dekoracji na brzegu lub szerokiej wyspie: `dl_deco` (lewy brzeg i wyspa od DECO_OFFSET, prawy brzeg od 49 − przesunięcie − szerokość). | 500 / 1 100 |
+| `dl_deco` | `draw_line` | sub $B01A: następny wiersz dekoracji (adres jej bitmapy przesuwa się dalej); jej pierwszy wiersz (`deco_new`, ustawia `start_decoration`) stawia jej sprite'y (`deco_add`, w bajcie D). | |
 | `scroll_objects` | `next_line` | AB76: wszystko o linię w dół; gdy najniższy slot opuszcza ekran, sloty się przesuwają. | 560 / 820 |
 | `place_object`, `choose_enemy`, `position_object`, `place_tank` | `next_line` | Co 16 linii nowy obiekt w następnym wolnym slocie; na początku bloku może czołg na drodze. | |
 | `step_lfsr` | wiele miejsc | sub $B183: 24-bitowy LFSR. | 140 / 200 |
@@ -205,40 +207,39 @@ a każde przeniesienie to linia, więc 0–2 linie na klatkę, tym więcej, im s
 
 | procedura | wywołanie | co i jak | A / B |
 |---|---|---|---|
-| `render_line` | `line_done` | Najpierw `line_bank`. Takty kolorów 20–179 (`WINDOW_FIRST`) linii do wiersza A Layer 2, z kawałków `dl_seg` (bez bufora linii). Layer 2 jest zapisany kolumnami (bajt x·256 + y, 32 kolumny na stronę 8K), więc wiersz pisze się w dół kolumn (`inc h` = następna kolumna), 10 stron kolejno w slocie 2 (`rl_next`). Kawałek jednej wartości: jego kolor z `rl_k1`, potem `rl_fill` (8 kolumn na bajt, strona po stronie; `rl_fill`, `rl_next` w stronie 6, spans.asm); bajty krawędzi (z tablicy w ROM) i wiersz dekoracji (z jej bitmapy w ROM): na bajt zestaw tablic punktów linii (`rl_set`: jednej z zieleni) daje 2 punkty na takt, każdy zapisany dwa razy; na linii drogi (`.table_k`) tablice pierwszej zieleni, punkty brzegu w pozycji drogi (`rl_sub`); bajty przed oknem pomijane w danych. 320 zapisów na linię. W stronie 6 (przeniesione ze strony 4 dla miejsca). | 4 100 + 3 800 / 10 000 + 8 300 |
-| `line_bank` | `render_line` | Jak na TS-Conf (tsconf/CODE.md): `lineBankColour` portu C++, liczony tylko wtedy, gdy może się zmienić, przy moście (`road_row`, prowadzą go `place_object`, `restore_checkpoint` i `scroll_objects`); nowy kolor ustawia `rl_k1` + $55, `rl_sub`, `rl_set` (`pix_set0` lub `pix_set1`) i skok dla kawałków rodzaju 0/2 (`render_line.kind`: `.table` albo `.table_k`). Pozycje 1, potem 4–10. W bank_colours.asm (strona 6). | 50 (za mostem: 30) |
-| `bank_init`, `pix_sets` | `start` (strona 7, po `panel_init`) | Kolory brzegu, każdy raz: $D2, $D6, 20 wierszy drogi (`bank_cols`, `bank_n`, najwyżej 8), pozycje Layer 2: 1, potem 4–10 (`bank_set`); tablice punktów dwóch zieleni, po 4 strony (`pix_set0` pod $F700 w stronie 1, `pix_set1` pod $6C00 w stronie 12, pisana przez slot 2): bajt b strony k to punkt k bajtu b, jak trzyma go Layer 2 (0, 2, 3 same, 1 pozycja zieleni); `rl_k1` ($6B00): wartość kawałka 0, $AA, $FF jako jego kolor ($55 ustawia `line_bank`). | raz |
+| `render_line` | `line_done` | Najpierw `line_bank`. Takty koloru 20–179 (`WINDOW_FIRST`) wiersza do wiersza A w Layer 2, według jego liczb: cały wiersz kolorem brzegu (jego wpis, `rl_sub`; w migającym wierszu, `bg_s2` = 224, kolorem krawędzi), na nim przerwy wody (`.gap`, kolor 3), krawędzie (`.edges`: po 4 takty po obu stronach każdej przerwy, kolor 2), środek małej wyspy (jedna przerwa brzegu: kolor 2). Każde przez `rl_cols` (kolor A od taktu B do taktu C w wierszu L). Dekoracje to sprite'y (sprites.asm). W stronie 6. | 500 / 1 100 |
+| `rl_cols` | `render_line` | Kolor A na takty od B do C − 1 wiersza L: 2 kolumny na takt, w dół kolumn (Layer 2 jest zapisany kolumnami, bajt x·256 + y, 32 kolumny na stronę 8K; `inc h` następna kolumna), strona po stronie w slocie 2 (`rl_next`). | 11 300 / 26 000 |
+| `line_bank` | `render_line` | Jak w TS-Conf (tsconf/CODE.pl.md): `lineBankColour` portu C++, liczony tylko, gdy może się zmienić, przy moście (`road_row`, prowadzony przez `place_object`, `restore_checkpoint` i `scroll_objects`); nowy kolor ustawia `rl_sub`, jego wpis: 1, potem 4–10. W bank_colours.asm (strona 6). | 50 (za mostem: 30) |
+| `bank_init` | `start` (strona 7, po `panel_init`) | Kolory brzegu, każdy raz: $D2, $D6, kolory 20 wierszy drogi (`bank_cols`, `bank_n`, najwyżej 8), wpisy 1, potem 4–10 w Layer 2 (`bank_set`). | raz |
 | `bank_set` | `bank_init`, `apply` | Pozycje brzegu Layer 2: ich kolory (E = 1) albo czerń (E = 0, kolory wyłączone: `apply`, gdy zmienia się `show_bank`, `ap_bank_on`). | |
 
 ## spans.asm: liczby każdej linii rzeki dla kolizji z playfieldem
 
-Każda linia rzeki to kilka liczb pod jej indeksem w pierścieniu 256 (linia k od góry pod
-`span_top` + k): przerwy jej wody `eg_e1`–`eg_s2` i `eg_e3`–`eg_s4` (strona 12; druga przy
-wyspie) i przerwy jej brzegu `bg_e1`–`bg_s2`, `bg_e3`–`bg_s4` (strona 1: między przebiegami
-zieleni; migająca linia, z brzegiem w kolorze krawędzi, nie ma żadnej). Takty 32–224. Krawędź
-leży w przerwie brzegu poza wodą, brzeg poza przerwami brzegu. Prostokąt w przerwie niczego w
-linii nie dotyka. Na 27 000 linii (boty, attract, od mostu 50) te liczby dały dokładnie
-przebiegi brzegu i krawędzi każdej linii.
+Każdy wiersz rzeki to kilka liczb pod jego indeksem w pierścieniu 256 (wiersz rzeki k od góry
+pod `span_top` + k): przerwy jego wody `eg_e1`–`eg_s2` i `eg_e3`–`eg_s4` (strona 12; druga z
+wyspą) i przerwy brzegu `bg_e1`–`bg_s2`, `bg_e3`–`bg_s4` (strona 1: między pasami zieleni;
+migający wiersz, którego brzeg ma kolor krawędzi, nie ma ich). Takty 32–224. `draw_line` pisze
+je wprost z generatora (wyżej); czytają je kolizje, a `render_line` rysuje według nich wiersz.
+Krawędź leży w przerwie brzegu poza wodą, brzeg poza przerwami brzegu. Prostokąt w przerwie
+niczego na wierszu nie dotyka.
 
 | procedura | wywołanie | co i jak | A / B |
 |---|---|---|---|
-| `sl_piece` | `dl_edge` (`draw_line`), na każdy kawałek krawędzi | x kawałka z jego bajtu i punktu w bajcie (przesunięcie kawałka / 4 & 3): w lewym kawałku brzeg kończy się na x, woda zaczyna się od x + 4; w prawym woda kończy się na x, brzeg zaczyna się od x + 4 (krawędź 4 punkty); do `sl_p`, przesunięcia dwóch pierwszych kawałków do `sl_o`. | |
-| `span_numbers` | koniec `draw_line` | `span_top` o jeden w górę; liczby linii z `sl_p`: 2 kawałki — woda między brzegami; 4 — woda po obu stronach wyspy; migająca linia (kawałki od $10) — przerwa brzegu na całą linię; mała wyspa (kawałek początku od $10) — bez brzegu na niej. | |
-| `spans_clear` | `start_attract` | Nic na żadnej linii: pierwsza przerwa każdego rodzaju na całą linię (stroną naraz; druga nie jest wtedy oglądana). | |
+| `spans_clear` | `start_attract`, `new_game` | Na żadnym wierszu nic: pierwsza przerwa każdego rodzaju to cały wiersz (strona naraz; drugiej wtedy się nie ogląda). | |
+| `rl_next` | `rl_cols` | Następna strona Layer 2 do slotu 2 (tutaj: strona 4 jest pełna). | 1 000 / 2 300 |
 
 
 ## display_simple.asm: rozmieszczone obiekty, ich kolizje
 
-Jak `displayGeometry` portu C++ (gałąź `dli_removed`): bez DLI. Każdy obiekt stoi na y swojego
-slotu, przycięty do rzeki, a jego kolizje to prosta geometria. Co zostawia: `ds_objs` (wiersze
-każdego obiektu dla sprite'ów: 8 bajtów, pierwsza linia, liczba wierszy, wskaźniki kształtu i
-koloru, x, rozmiar), wyniki kolizji w
-HIT i flagi krawędzi slotów.
+Jak `displayGeometry` portu C++ (jego jedyne wyświetlanie, na gałęzi `oop`): bez DLI. Każdy
+obiekt stoi na y swojego slotu, przycięty do rzeki, a jego kolizje to zwykła geometria. Co
+zostawia: dwa sprite'y każdego obiektu na miejscu jego slotu (`ds_obj`), wyniki kolizji w HIT i
+flagi krawędzi slotów.
 
 `display` (~11 800 / 13 500 własnych):
 
 1. `dh_lists` (deskryptory pozostałych sprite'ów), `dh_sprites` (HIT = $FF, potem pozostałe sprite'y z brzegiem i ze sobą).
-2. `.slot`, dla każdego slotu od FIRST_SLOT: IY na rodzaju slotu (strona 5: typ, X, rozmiar pod IY + 11, + 22, + 33, czytane tam, bez kopii), Y i flagi zachowane (`ds_y`, `ds_flags`), `ds_edge_kind`; początek = max(y, $5D); pierwszy wiersz = y + height[type] − początek (≥ $80: zniknął w górę, następny); X = początek + 3 (ponad 255: koniec); wierszy = min(wiersz + 1, 256 − X); `ds_rowp` bajt pierwszego wiersza; `ds_obj` (wiersze do `ds_objs`). Pierwsze wiersze kształtu i kolorów wylicza się na miejscu (DE, BC dla `ds_obj`). Tablice ROM (wysokość, kształt, kolory) czytane są dodawaniem 8-bitowym (`ROM_SHAPES` i `ROM_COLOURS` zaczynają się od początku strony).
+2. `.slot`, dla każdego slotu od FIRST_SLOT: IY na rodzaju slotu (strona 5: typ, X, rozmiar pod IY + 11, + 22, + 33, czytane tam, bez kopii), Y i flagi zachowane (`ds_y`, `ds_flags`), `ds_edge_kind`; początek = max(y, $5D); pierwszy wiersz = y + height[type] − początek (≥ $80: zniknął w górę, następny); X = początek + 3 (ponad 255: koniec); wierszy = min(wiersz + 1, 256 − X); `ds_rowp` bajt pierwszego wiersza; `ds_obj` (jego sprite'y). Pierwsze wiersze kształtu i kolorów wylicza się na miejscu (DE, BC dla `ds_obj`). Tablice ROM (wysokość, kształt, kolory) czytane są dodawaniem 8-bitowym (`ROM_SHAPES` i `ROM_COLOURS` zaczynają się od początku strony).
 3. Krawędź (P3PF) dla rodzajów 8–$0D (`ds_edge_kind`: helikoptery, balony, statki zawracają przy niej): `ds_edge_test`, potem flagi slotu (bit 0).
 4. Wobec pocisku, pocisku czołgu (nie most) i samolotu: `dh_obj`; dotknięcie zapisuje slot (HIT_BULLET_OBJECT, HIT_SHELL_OBJECT, HIT_PLANE_OBJECT), więc zostaje ostatni w dół ekranu.
 5. `.end`: `test_ghost` (buildy testowe).
@@ -251,7 +252,7 @@ HIT i flagi krawędzi slotów.
 
 | procedura | wywołanie | co i jak | A / B |
 |---|---|---|---|
-| `ds_obj` | `display`, dla każdego obiektu z wierszami | Wiersze obiektu dla sprite'ów: pierwsza linia rastra, liczba wierszy, adresy kształtu i koloru pierwszego wiersza (DE, IY), x, rozmiar: 8 bajtów do `ds_objs` (`DS_OBJS` = najwyżej 16). Obiekt, którego pierwsza linia jest na linii 28 lub wyżej (ponad górą rzeki), jest rozszerzany do całego kształtu (k = początek − y wierszy więcej), więc sprite rysuje się w całości, a okno przycinania sprite'ów go obcina. Na końcu strony 4. | 5 300 / 6 100 |
+| `ds_obj` | `display`, dla każdego obiektu z wierszami | Dwa sprite'y obiektu, zapisane w całości na miejscu jego slotu (`spr_obj` + 10 × slot): jego obraz z `obj_pic` (według rodzaju, typu i odbicia: strona + odbicie, rodzaj × 16 + typ; brak: `ob_miss`, wersje testowe, nierysowany), X = 2·(x − 52) z bankiem i bitem 8 X, skala (podwójna lub poczwórna szerokość), pierwsze 16 wierszy od jego pierwszego wiersza, następne 16 (wzór + 1), gdy typ jest wyższy niż 16 wierszy, inaczej ukryty (bajt 3 = $40); sprite, którego pierwszy wiersz jest pod rzeką, ukryty. Obiekt, którego pierwszy wiersz jest na linii 28 lub wyżej (nad górą rzeki), przesuwa się w górę o k = start − y wierszy, więc jego sprite'y to cały kształt, a okno sprite'ów go przycina. Na końcu strony 4. | 6 000 / 8 500 |
 
 ## display_hits.asm: kolizje jako geometria
 
@@ -286,11 +287,14 @@ wzorcem dla testów jest port C++.
 
 | procedura | wywołanie | co i jak | A / B |
 |---|---|---|---|
-| `build_sprites` | `main_frame` | `ob_list` (obiekty); samolot, jego pocisk, czołg, rakieta helikoptera, pocisk czołgu (w kolejności, w jakiej rysuje je `drawRiver`, ostatni na wierzchu): każdy to wzór jego klatki zrobiony przy starcie (`pl_plane`, `pl_tank`, `pl_shell`, `pl_bullet`, `pl_missile`) w jego pozycji, `pl_sprite`; `pl_keep` zachowuje ich atrybuty, które klatki resetu (`busy`) pokazują znowu (`pl_again`); `build_copper`. | 1 000 / 1 100 |
-| `pl_sprite` | `build_sprites` | Wzór A ($FF: brak) na linii D (brak poniżej rzeki), pozycja E, przesunięcie palety C: jego 5 bajtów atrybutów do `sprite_list` (X = 2·(x − 52), 9 bitów; Y; przesunięcie; wzór; 4 bity, połowa wzoru). | ~100 na sprite |
-| `ob_list` | `build_sprites` | Dla każdego wpisu `ds_objs` jego wiersze z `ds_objf` (wszystkie): jego obrazek zrobiony przy starcie odnaleziony po adresach kształtu i koloru górnego wiersza (`obj_lookup`; nieznaleziony: `ob_miss`, nierysowany), sprite na każde 16 wierszy (`ob_attr`: X = 2·(x − 52), Y, bank, 4 bity, połowa wzoru, skala dla podwójnej lub poczwórnej szerokości), żaden dla kawałka, którego pierwsza linia jest poniżej rzeki. | 5 700 / 6 400 |
+| `build_sprites` | `main_frame` | Nie podczas resetu (sprite'y takie, jak zostawiła je poprzednia klatka). `deco_frame`; gracze ukryci, potem samolot, jego pocisk, czołg, rakieta helikoptera, granat (w kolejności, w jakiej rysuje je `drawRiver`, ostatni na wierzchu): każdy to wzór jego klatki zrobiony przy starcie (`pl_plane`, `pl_tank`, `pl_shell`, `pl_bullet`, `pl_missile`) na jego pozycji we własnym wpisie (`spr_pl` + 5 k), `pl_sprite`; `build_copper`. | 900 / 1 000 |
+| `pl_sprite` | `build_sprites` | Wzór A ($FF: brak) na linii D (brak pod rzeką), pozycja E, przesunięcie palety C: 5 bajtów atrybutów pod HL (X = 2·(x − 52), 9 bitów; Y; przesunięcie; wzór; 4 bity, połowa wzoru). | ~100 na sprite |
+| `obj_off` | `display` (na jego początku), `init_tables` | Sprite'y obiektów żaden nie pokazany (bajt 3 = $40 w każdym z 2 × 11; `ds_obj` stawia narysowane). | 900 / 900 |
+| `deco_add` | `dl_deco` (pierwszy wiersz dekoracji) | 6 sprite'ów następnej dekoracji, po kolei (`deco_next`, `DECO_MAX` = 6): jej górny wiersz w Layer 2 (scroll + RIVER_TOP − wiersze, `deco_row`), kotwica (X = 8 × jej bajt − 40, 9 bitów; bank palety `DECO_BANK` 7; jej pierwszy wzór; kotwica złożonego, podwójna szerokość) i 5 względem niej (32 punkty w prawo, 16 wierszy w dół: przesunięcia X, Y; ich wzory z `deco_pic` według szerokości, brak: ukryty); potem `deco_frame` dla jej Y. HL i BC zachowane. | |
+| `deco_frame` | `build_sprites`, `deco_add` | Dla każdej pokazanej dekoracji (`DECO_Y`, rozwinięte): Y kotwicy = jej górny wiersz − `show_scroll`; za końcem rzeki (Y ≥ 200) kotwica ukryta (z nią wszystkie sześć); jej drugi wiersz pod rzeką ukryty (wiersze sprite'a nie sięgają za `OBJ_LAST`, gdzie okno sprite'ów staje się oknem panelu). | 400 / 400 |
+| `deco_clear` | `init_tables`, `finish_reset` | Bez dekoracji: wszystkie 36 sprite'ów ukryte, `deco_next` 0. | |
 | `build_copper` | `build_sprites` | Tylko gdy zmienił się standard (`cp_built` 0, `tv_setup`) albo kolory się wyłączyły lub włączyły (`colour_bank` 0 lub nie, wobec `cp_bank_on`): pozycje brzegu przywracane po szarości panelu (`CP_RESTORE`: ich kolory, czerń gdy kolory są wyłączone), potem `copper_start` i część panelu (`copper_panel`) do listy, końcowy WAIT. `cp_full` = 1. W bank_colours.asm. | 100 / 100 |
-| `apply` | po `wait_frame` | Przewijanie Layer 2 (NR $17), atrybuty sprite'ów (port $57, OTIR 5 na sprite; nadmiarowe z poprzedniej klatki ukryte), kolory pocisku czołgu, czołgu i samolotu (paleta sprite'ów), kolory 0, 2, 3 Layer 2, jego okno przycinania (gdy Layer 2 jest czyszczony po resecie, od jego drugiej klatki: tylko wiersze panelu, `l2_hidden`; `l2_clip_y2` ostatni wiersz okna z `tv_setup`), `panel_frame`, Copper: zatrzymany, cała lista wysłana, jeśli `cp_full`, inaczej tylko bajt przewinięcia X napisu, uruchomiony ponownie (tryb %11). Ekran wyłączany po długiej bezczynności (IDLE_TIME). Nie ma go w liczbach wyżej. | — |
+| `apply` | po `wait_frame` | Przewijanie Layer 2 (NR $17), lista sprite'ów od sprite'a 0 w całości (port $57: 315 bajtów, dwa OTIR), kolory krawędzi i wody dekoracji (bank 7 palety sprite'ów: czarne, gdy wiersze rzeki są ukryte), kolory granatu, czołgu i samolotu (paleta sprite'ów), kolory 0, 2, 3 Layer 2, jego okno obcinania (gdy Layer 2 jest czyszczony po resecie, od jego drugiej klatki: tylko wiersze panelu, `l2_hidden`; `l2_clip_y2` ostatni wiersz okna z `tv_setup`), `panel_frame`, Copper: zatrzymany, cała lista wysłana, jeśli `cp_full`, inaczej tylko bajt przewijania X przewijanego napisu, uruchomiony od nowa (tryb %11). Ekran gaśnie po długiej bezczynności (IDLE_TIME). Nie ma go w liczbach wyżej. | — |
 | `panel_frame` | `apply` | Panel: tylko pozycje, które wymienił `panel_put` (`pf_dirty`; wszystkie po kopii `start_attract` i `tv_setup`), każda z `.cells` (komórka jego lewej połowy; pierwszy znak wiersza tylko prawa połowa), 2 komórki kafelka 2·kod + połowa, a bity koloru jako przesunięcie palety. Przewijany napis (połowa h w 8h − X0, X0 = 16·TEXT_LO + 38 − 2·FINE_SCROLL): pierścień w wierszu mapy 26 (połowa h w kolumnie h mod 40; zapisywane tylko połowy nowe od ostatniej klatki, `.ring_write`; wszystkie 40 po skoku), przewinięcie X równe X0 mod 320 (9 bitów: `CP_XSCROLL_HI_BACK`, `CP_XSCROLL_BACK`); okno przycinania tilemapy krótsze z prawej o S = X0 & 7 punktów (kolumna, która się zawija); sprite 70 (wzór 20, przesunięcie palety 6) przy X 320 − S z połową h0 + 40 (jego 64 bajty zapisywane, gdy się zmienia: `.spr_pattern`). Sprite'y wskazówki i logo. | ~1 700 napis, ~200 panel, ~1 400 wskazówka i logo |
 
 Dane: `copper_start` (indeks 1 palety Layer 2, NOP tam, gdzie był NR $4A (kolor T), przewijanie Y i X tilemapy 0: jej linie to linie ekranu, w wierszach poza panelem nic nie ma), `copper_panel_ntsc`/`_pal` (w stronie 7, copper_panels.asm: `tv_setup` kopiuje jedną do `copper_panel` przez slot 2; ten sam układ, więc przesunięcia pasują do obu: linia 200: przewijanie Y tilemapy dla pierwszego wiersza panelu (`CP_PANEL_Y`, wstawiane przez `tv_setup`), kolory 0–10 Layer 2 czarne (`CP_COLOURS`: także pozycje brzegu, bo wiersze pod panelem pokazują stare linie rzeki) i okno sprite'ów od linii 215 w dół (`OBJ_LAST` + 1, poniżej wierszy każdego obiektu; wskazówka i logo niżej); 201: szary (`COPPER_GREY`, wstawiany przez `tv_setup`); przewijanie Y tilemapy na każdy wiersz panelu; linia 230 (240 PAL): kolory 0–10 z powrotem (`CP_RESTORE`: brzegu przez `build_copper`, krawędzi i wody przez `apply`, `CP_EDGE_BACK`); przewijanie Y i X przewijanego napisu (`CP_XSCROLL_HI_BACK`, `CP_XSCROLL_BACK`); na `wait_line`: okno sprite'ów znów rzeki). `apply` wysyła bajty od krawędzi do przewijania X (`.cp_send`), gdy lista nie jest wysyłana cała.
@@ -353,7 +357,8 @@ pierścień (zob. NOTES: trzaski).
 |---|---|---|
 | `panel_init` | `start` (strona 7 pod $6000) | Zestawy znaków Atari budowane tam, gdzie buduje je gra (czcionka systemu z `font.inc`, symbole kartridża), każdy znak jako dwa kafelki (kafelki 0–127 panelu, 128–255 napisu) w stronach 10–11, paleta i rejestry tilemapy (NR $6B/$6C/$6E/$6F, przycinanie), wzory sprite'ów wskazówki i logo, `edge_lo`/`edge_hi` (pierwszy i ostatni ustawiony punkt każdego bajtu, dla testu krawędzi). |
 | `pl_pics` | `panel_init`, przed `obj_pics` (strona 7) | 10 klatek samolotu (14 wierszy), 8 czołgu (11 wierszy) i 7 pocisku czołgu (16 wierszy) z ich tablic wskaźników w ROM, tak jak `prepare` kopiuje je do pamięci player-missile: po 4-bitowym wzorze (punkt: 2 piksele wartości 1), wspólny dla klatek z jednym adresem, żaden dla całkiem pustej ($FF); pocisk (8 wierszy po punkcie) i rakieta helikoptera (jeden wiersz 4 punktów). Wzory od 0 (20 sztuk). |
-| `obj_pics` | `panel_init` (strona 7) | Obrazki obiektów: dla typów 7–15 rodzaje, które mogą mieć (własny, rodzaje `ROM_NEXT_KIND` poniżej $0C, wybuchu z 2 i 3), każdy też odbity, height + 1 wierszy; 58 obrazków jako 4-bitowe wzory od 24, wartość punktu to miejsce koloru jego wiersza w banku palety 14 (typy 12, 15) lub 15 (pozostałe); `obj_head`/`obj_e` dla `obj_lookup`. |
+| `obj_pics` | `panel_init` (strona 7) | Obrazy obiektów: dla typów 7–15 rodzaje, które mogą mieć (własny, rodzaje `ROM_NEXT_KIND` poniżej $0C, wybuchu od 2 i 3), każdy też odbity, height + 1 wierszy; 58 obrazów jako 4-bitowe wzory od 24 (wzór na 16 wierszy), wartość punktu to miejsce koloru jego wiersza w banku palety 14 (typy 12, 15) lub 15 (pozostałe); `obj_lookup` (`obj_head`/`obj_e`) trzyma każdy obraz raz; `obj_pic` (2 strony: prosto, odbite; rodzaj × 16 + typ) to wzór z bankiem w bicie 7, dla `ds_obj`. |
+| `deco_pics` | `panel_init`, po `obj_pics` | Obrazy dekoracji dla każdej szerokości (3, 4, 5, 6, 8, 10 bajtów): jej bitmapa jako do 3 × 2 sprite'ów (16 punktów = 4 bajty w prawo, w podwójnej szerokości; 16 wierszy w dół), pierwszy wiersz bitmapy najniższy; wartość punktu: brzeg przezroczysty (0), czarny 1, krawędź 2, woda 3 (bank palety 7; 1 czarny tutaj, 2 i 3 przez `apply`); 18 wzorów po wzorach obiektów, `deco_pic` (6 × szerokość + 3 × wiersz + kolumna, $FF brak). |
 
 ## load_rom.asm (strona 7)
 
@@ -375,7 +380,13 @@ pierścień (zob. NOTES: trzaski).
 - **Rozwinięte punkty wejścia**: `snd_sum` skacze w środek bloku `rept` dla reszty.
 - **Slot 2** to okno robocze: procedura, której potrzebna jest tam strona, mapuje ją i nie przywraca; następny użytkownik mapuje swoją. **Slot 3** musi zostać stroną 12, gdy gra dźwięk.
 - **Tablice są wyrównane do strony**, żeby odczytem było `ld h,high table / ld l,index`: `edge_lo/edge_hi`, `obj_head`, `ov_exp2`/`ov_exp4`, `eg_*`, `bg_*`, paleta.
-- **Testy**: po każdej zmianie `nxcheck` porównuje co klatkę z portem C++ stan i pamięć ekranu, kolor brzegu na linię, obiekty, jak je narysowano, listę i pamięć Coppera, a na końcu obraz. Pełny zestaw trwa ~25 minut na 2 rdzeniach (HANDOFF.pl.md, *Metoda*). Nieudane składanie zostawia stare strony: najpierw sprawdzić wyjście wersji.
+- **Sprawdzenia**: po każdej zmianie `nxcheck` co klatkę porównuje z portem C++ stan, każdy
+  wiersz rzeki w Layer 2 z brzegami wiersza portu, kolor brzegu w wierszach, listę i pamięć
+  Coppera i cały obraz każdej klatki. Pełny zestaw trwa ~25 minut na 2 rdzeniach
+  (HANDOFF.pl.md, *Metoda*). Nieudane asemblowanie zostawia stare strony: najpierw spójrz na
+  wyjście budowania.
 - **Pomiary**: `NXHISTALL=plik` (wszystkie klatki) albo `NXHIST=plik` (jedna klatka) i `tools/prof.py`; `NXSLOW=T` wypisuje klatki ponad T taktów. `NXHISTAPPLY=plik` robi to samo dla `apply` (od końca `wait_frame`) i wypisuje jego średnią i maksimum; `tools/prof_local.py build/test.sym plik klatki [procedura…]` dzieli czas także według lokalnych etykiet (`ds_edge_test.row`, `panel_frame.mod`, …). Najcięższe klatki: `-stress` z `NXBRIDGE=80 NXGHOST=1 NXGAME=1`.
-- **apply** (~7 400 na klatkę, nie ma go w tabelach wyżej): napis ~1 700 (przewinięcie X mod 320 przez odejmowanie ~650 z tego), wskazówka i logo ~1 400, panel ~200 (tylko to, co się zmieniło), atrybuty sprite'ów ~1 800, lista Coppera ~1 200.
+- **apply** (~13 900 na klatkę, nie ma go w tabelach wyżej): lista sprite'ów ~6 600 (315
+  bajtów: wszystkie 63 sprite'y co klatkę), przewijany napis ~1 700, wskazówka i logo ~1 400,
+  panel ~200 (tylko to, co się zmieniło), lista Coppera ~1 400.
 - **Przepisanie** najszybciej potwierdza wersja testowa, która co klatkę wykonuje nowy sposób obok starego i liczy, gdzie się różnią (tak zrobiono dla wierszy kolizji, rozmieszczania, kursorów), a potem usuwa się stary.

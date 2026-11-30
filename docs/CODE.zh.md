@@ -15,57 +15,51 @@ Copper、tilemap、可缩放的精灵、zxnDMA 和 DAC、三个 AY、50 和 60 H
 
 ## 数字
 
-时间是 Next 核心在 28 MHz 下每帧的周期数（平均值），取自 nxcheck 的直方图（`NXHISTALL=文件`，然后
-`python3 tools/prof.py build/test.sym 文件 60`，再除以帧数），用的是不带屏幕内存的校验构建，与游戏
-本身一致（`-DNOSCREEN`、`NXNOSCREEN=1`）。两次运行：
+时间是 Next 核心在 28 MHz 下每帧的时钟数，取平均，来自 nxcheck 的直方图（`NXHISTALL=文件`，然后 `python3 tools/prof.py build/test.sym 文件 60`，再除以帧数），在校验用的构建上测得（游戏的代码：两者都没有屏幕内存）。两次运行：
 
-- **A**：PAL，bot 1，从开始起 3 000 帧（通常的开局）：平均每帧约 89 000，最多约 149 000；
-- **B**：从第 80 座桥开始的 `-stress`，PAL，6 000 帧（`NXBRIDGE=80 NXGHOST=1 NXGAME=1`：所有槽位都被占用、全速、一直开火）：平均约 144 000，最多约 186 000（NTSC 约 140 000 / 约 180 000；14 MHz NTSC 约 114 000 / 约 146 000，满额约 240 000）。
+- **A**：PAL，机器人 1，从开始起 3 000 帧（通常的前期游戏）：平均每帧约 81 000，最多约 147 000；
+- **B**：从第 80 座桥开始的 `-stress`，PAL，6 000 帧（`NXBRIDGE=80 NXGHOST=1 NXGAME=1`：所有槽位占满、全速、一直开火）：平均约 130 000，最多约 172 000（NTSC 约 126 000 / 约 161 000；14 MHz 下 NTSC 约 104 000 / 约 132 000，满额约 240 000）。
 
-一帧在 PAL 下约有 567 000 个周期，NTSC 下约 481 000（14 MHz 时减半）。`apply`（以及其中的
-`panel_frame`）在被测量的工作之后运行（在滚动字幕下方），不计入这些数字：每帧约 7 400。一个例程的时间
-只算它自己的指令：它调用的例程记在各自的名字下。
+一帧在 PAL 下约 567 000 个时钟，NTSC 下约 481 000（14 MHz 下减半）。`apply`（以及其中的 `panel_frame`）在被测量的工作之后（滚动字幕下方）运行，不在这些数字中：每帧约 13 900（`NXHISTAPPLY`），其中一半是精灵列表（315 字节）。一个例程的时间只算它自己的指令：它调用的例程记在各自名下。
 
 按部分（A / B）：
 
 | 部分 | A | B |
 |---|---|---|
-| display：物体摆放与碰撞（`display_simple`、`display_objs`、`display_hits`、`sp_*`） | 29 400 | 42 000 |
-| 声音（`pokey_frame`、`snd_*`、`pk_*`、`ay_*`、`sound_driver`） | 26 900 | 39 300 |
-| 河流的新行（`river_gen`、`render_line`、`rl_fill`、`push_line`） | 19 300 | 44 800 |
-| 精灵和 Copper 列表（`build_sprites`、`ob_*`、`pl_*`、`build_copper`） | 9 900 | 15 000 |
-| 游戏逻辑及其他（`prepare`、`main_loop`、`move_objects`、`random_step`、面板打印……） | 9 400 | 10 500 |
+| 显示：物体的放置和碰撞（`display_simple`、`display_objs`、`display_hits`、`sp_*`） | 29 300 | 43 500 |
+| 声音（`pokey_frame`、`snd_*`、`pk_*`、`ay_*`、`sound_driver`） | 25 500 | 37 900 |
+| 新的河流行（`river_gen`、`render_line`、`rl_cols`、`rl_next`） | 15 400 | 35 100 |
+| 精灵和 Copper 的列表（`build_sprites`、`deco_frame`、`pl_*`、`build_copper`） | 2 000 | 2 400 |
+| 游戏逻辑和其余（`prepare`、`main_loop`、`move_objects`、`random_step`、面板的打印……） | 11 000 | 12 400 |
 
 最耗时的例程（A / B）：
 
 | 例程 | A | B | 文件 |
 |---|---|---|---|
-| `pk_g4` | 0 | 1 400 （导弹发声的那一帧约 9 000） | sound_pulses |
-| `pk_noise` | 4 600 | 12 900 | sound_pulses |
-| `display`（自身代码） | 10 500 | 12 200 | display_simple |
-| `render_line` | 4 100 | 10 000 | render |
+| `rl_cols` | 11 300 | 26 000 | render |
+| `pk_noise` | 4 600 | 13 000 | sound_pulses |
+| `display`（自身代码） | 9 700 | 11 400 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
-| `ds_edge_test` | 2 600 | 8 500 | display_simple |
-| `rl_fill` | 3 800 | 8 300 | spans |
+| `ds_obj` | 6 000 | 8 500 | display_objs |
+| `ds_edge_test` | 2 600 | 8 300 | display_simple |
 | `dh_pf` | 4 400 | 6 000 | dh_pf |
-| `ob_list` | 4 100 | 5 600 | sprites |
-| `ds_obj` | 4 600 | 5 400 | display_objs |
-| `ob_attr` | 2 900 | 5 200 | sprites |
 | `move_objects` | 2 000 | 3 900 | game |
-| `dl_fill` | 1 600 | 3 700 | river_gen |
 | `ay_out` | 3 400 | 3 400 | sound_ay_run |
 | `snd_fill` | 2 800 | 2 800 | sound |
+| `pk_channel` | 1 200 | 2 800 | sound_pulses |
 | `ay_frame` | 2 200 | 2 800 | sound_ay_run |
-| `pk_channel` | 1 200 | 2 700 | sound_pulses |
-| `pokey_frame`（自身代码） | 2 500 | 2 700 | sound |
-| `draw_line` | 900 | 2 300 | river_gen |
-| `dh_obj` | 1 400 | 1 800 | display_hits |
+| `rl_next` | 1 000 | 2 300 | spans |
+| `dh_obj` | 1 300 | 1 700 | display_hits |
+| `scroll_objects` | 600 | 1 400 | river_gen |
+| `pk_g4` | 0 | 1 400 （导弹发声的帧中约 9 000） | sound_pulses |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
-| `hit_setup` | 500 | 700 | display_hits |
+| `draw_line` | 500 | 1 100 | river_gen |
+| `render_line`（自身代码） | 500 | 1 100 | render |
+| `build_sprites` | 900 | 1 000 | sprites |
+| `obj_off` | 900 | 900 | sprites |
+| `deco_frame` | 400 | 400 | sprites |
 
-B 中最重的一帧（约 186 000）：声音最高约 60 000（DAC 上的噪声和导弹，约 180 个脉冲），摆放和河岸检测
-（`display`、`ds_obj`、`ds_edge_test`）约 30 000，碰撞（`dh_pf`、`dh_bits`、`dh_obj`、`hit_*`）约
-25 000，河流新行约 25 000。
+B 中最重的一帧（约 172 000）：声音最多约 60 000（DAC 上的噪声和导弹，约 180 个脉冲），放置和边缘测试（`display`、`ds_obj`、`ds_edge_test`）约 30 000，碰撞（`dh_pf`、`dh_bits`、`dh_obj`、`hit_*`）约 25 000。`rl_cols` 现在是最贵的例程：它先把整行涂成河岸颜色，再在上面画水。
 
 （`prof.py` 用地址下方最近的全局标号作为例程名，所以紧挨在代码前的数据标号可能会把时间算到自己头上；
 第 12 页 $6000-$7FFF 的符号对应的是第 7 页同地址的 `panel_init`，它只在启动时运行一次。）
@@ -78,18 +72,15 @@ B 中最重的一帧（约 186 000）：声音最高约 60 000（DAC 上的噪�
 |---|---|---|---|
 | 0–1 | $0000–$3FFF | 30–31：位于原版地址的 Atari 内存 | `pokey_frame`：生成采样时换成 14–15，即 POKEY 的 17 位计数器（`poly17.bin`） |
 | 2 | $4000–$5FFF | 不固定：没有固定的页 | `render_line`：18–27（Layer 2，每 32 列一页）；`panel_frame`：11（tilemap 的映射）；`panel_init`：10、11；`pokey_frame` 及其调用的代码：13（`SOUND_PAGE`，声音的代码；`sound_init` 也用，为了 `ay_quiet`） |
-| 3 | $6000–$7FFF | 12：缓冲区（`copper_list`、`ds_objs`、`sprite_list`、`ov_exp2`/`ov_exp4`（展宽后的单字节点，`dh_obj` 用）、河岸缝隙 `eg_*`（`ds_edge_test` 用）、$7C00 处的 DAC 环形缓冲）；`dh_pf` 在 $7A00（`P12_CODE`，启动时从第 7 页复制过来：第 6 页没有空间） | 仅在启动时：7（`panel_init`、`sound_init7`、`load_rom`）。**发声时绝不能换**：DMA 通过这个槽读取环形缓冲 |
+| 3 | $6000–$7FFF | 12：缓冲区（`sprite_list`：`spr_deco`、`spr_obj`、`spr_pl`；`copper_list`、`ov_exp2`/`ov_exp4`（一个字节的点加宽，`dh_obj`）、边缘的空隙 `eg_*`（`ds_edge_test`）、$7C00 处 DAC 的环）；$7A00 处的 `dh_pf`（`P12_CODE`，启动时从第 7 页复制：第 6 页没有空间） | 只在启动时：7（`panel_init`、`sound_init7`、`load_rom`）。**声音播放时绝不**：DMA 通过这个槽读取环 |
 | 4 | $8000–$9FFF | 4：代码 | — |
 | 5 | $A000–$BFFF | 5：卡带，从 River_Raid.rom 读入 | — |
 | 6 | $C000–$DFFF | 6：代码 | — |
 | 7 | $E000–$FFFF | 1：变量、表（其中有岸边缝隙 `bg_*`）、栈（从 $0000 向下，直到 $FF00 之上） | — |
 
-第 4 页结束于约 $9E2C（上限 $A000），第 6 页约 $DD53（上限 $E000），第 7 页约 $6913（构建时会打印）：
-删除 DLI 时刻表后留出了一点空间。以前找空间的办法就是在页之间搬代码（`display_objs.asm` 原先放在
-第 4 页调色板对齐前的空隙里，现在在页末）。
+第 4 页结束于约 $9A2D（共到 $A000），第 6 页约 $D546（共到 $E000），第 7 页约 $6D51（构建时会打印）：DLI 的时间表、屏幕内存和精灵的缓存都去掉后腾出了空间。在页之间移动代码是以前找空间的办法（`display_objs.asm` 曾放在第 4 页调色板对齐前的空隙里，现在在它的末尾）。
 
-中断始终关闭（启动时 `di`）：帧节奏靠轮询光栅行（`wait_frame`），声音由 DMA 送出，逐行颜色由
-Copper 负责。
+中断一直关着（启动时 `di`）：帧靠轮询光栅行来定节奏（`wait_frame`），声音靠 DMA，面板的颜色和行靠 Copper。
 
 ## 一帧
 
@@ -118,7 +109,7 @@ Copper 负责。
 | `restart` | `start`；CAPS + 1 | 以 `tv_pal` 的制式“开机”：`tv_setup`，清空 Layer 2（10 页一次清完），`sound_init`，`start_attract`，落入 `main_frame`。 |
 | `main_frame` | 每帧 | 见 *一帧*。自身约 340 周期。 |
 | `wait_frame` | `main_frame` | 忙等 NR $1F 与 `wait_line` 比较。它的时间是空闲，不是工作。 |
-| `init_tables` | `start` | 一次性：各种表：`ring_lo`/`ring_hi`（屏幕内存的 160 行顺序），一个空的 Copper 列表。 |
+| `init_tables` | `start` | 一次：碰撞的描述符（`dh_init`），加宽的字节（`ov_exp2`、`ov_exp4`），什么都不显示的精灵列表（`obj_off`、`deco_clear`，玩家隐藏），空的 Copper 列表。 |
 | `tv_setup` | `restart` | 制式相关设置：NR $05 50/60 Hz，`wait_line`，随机映射，Copper 的面板部分（复制 `copper_panel_ntsc`/`_pal`，填入灰色 `COPPER_GREY`），tilemap 的第一个 Y 滚动，裁剪窗口（Layer 2 到面板最后一条灰线、精灵、tilemap）。 |
 | `init_video` | `start` | 黑色边框，不用 ULA，全局透明色 $E3，Layer 2 320×256×8 在 bank 9，层顺序（tilemap 在精灵之上、精灵在 Layer 2 之上），调色板：Layer 2 的 4 项，精灵的 128–255 = Atari 颜色，NR $15 开启精灵覆盖边框的裁剪模式。 |
 | `test_ghost` | 测试构建，`test_ghost_on` 时在 `display` 之后 | nxcheck 的 NXGHOST：设置飞机的碰撞和燃油，使它不会坠毁。 |
@@ -140,9 +131,9 @@ Copper 负责。
 | `explode` | `fly_plane` | A4E0–A589：槽位变成爆炸，得分（BCD），桥的奖励。 | |
 | `crash` | `fly_plane`、`explode` | sub $B1C0：飞机坠毁，伴随事件音效；`section_checkpoint`。 | |
 | `move_bullet` | `fly_plane`、`crash` | BULLET_Y = A（原版还会把子弹画进导弹 2 的行；`dh_lists` 从 BULLET_Y 取得这些行）。 | |
-| `new_game`、`reset` | START、游戏结束、复活 | sub $B0F1：河流和物体清零（`restore_checkpoint`），`clear_screen_memory`（只在有屏幕内存时：检查用的构建），`busy` = 13 或 8 帧。 | |
+| `new_game`、`reset` | START、游戏结束、新的一条命 | sub $B0F1：河流和物体重置（`restore_checkpoint`），没有行的数字（`spans_clear`），`busy` = 13 或 8 帧。 | |
 | `clear_layer2_page` | `busy` 期间的 `main_frame`、`restart` | 每帧清 Layer 2 的 10 页中的两页（`l2_clear` 计数）；重置的第一帧不清（`l2_wait`：它的画面仍在显示），同时 `apply` 隐藏河流的行（`l2_hidden`）。A 中平均每帧约 1 100，但在它运行的那几帧里一页就是 8 KB 的写入。 | 1 100 / 570 |
-| `finish_reset`、`finish_respawn`、`respawn_or_game_over` | | 重置之后：河流从检查点继续，下一位玩家或游戏结束。 | |
+| `finish_reset`、`finish_respawn`、`respawn_or_game_over` | | 重置之后：装饰随画面一起消失（`deco_clear`），河流从检查点继续，下一个玩家或游戏结束。 | |
 | `swap_players`、`update_high_score`、`set_up_game`、`select_game` | | 双人、带校验字节的最高分、游戏编号。 | |
 | `show_lives`、`show_score`、`show_bridges`…… | 循环、VBI | 面板字符写入 Atari 内存（$1000）。 | 620 / 720 |
 | `print_bcd` | 各 `show_*` | B086：BCD 字节显示为数字，前导零留空。 | 1 200 / 1 400 |
@@ -157,7 +148,7 @@ Copper 负责。
 | `rnd_tables` | `tv_setup` 末尾 | 根据制式的列（`rnd_cols`）生成 `rnd_tab` 和 `rnd_col16`：每项是其值对应各列的异或。 | |
 | `bank_colour` | `vbi`、`start_attract` | sub $AFD0：河岸的色调（顶部有桥进入时会变）。 | 200 / 200 |
 | `start_attract` | `restart` | 演示模式在其第一行时的状态（游戏 1，无飞机）。 | |
-| `push_line` | `scroll_river`、`start_attract` | 新的一行河流：`next_line`（river_gen）把它的片段记入 `dl_seg`，并在 `draw_line` 放置片段时写下该行的数字（`sl_piece`、`span_numbers`：spans.asm）；然后在 `line_done` 由 `render_line` 画进 Layer 2；有屏幕内存时（检查用的构建，`SCREEN_MEMORY`），该行的字节还经 `line_buf` 写入屏幕内存（48 条 LDI，顶行地址上移一行）。 | |
+| `push_line` | `scroll_river`、`start_attract` | 新的河流行：`next_line`（river_gen）写出这一行的数字（`draw_line`），然后在 `line_done` 中滚动前进一行，`render_line` 把它画进 Layer 2。 | |
 | `prepare` | `main_frame` | AE99–AF38，帧开始时：坦克和炮弹离开屏幕底部，炮弹的颜色，面板上的命数、桥数和分数。原版还把形状放进 player-missile 内存；这里精灵和碰撞直接从 ROM 取。 | 约 2 000（带副本 3 000） |
 | `drive_tank` | `main_loop` | A21B：路上的坦克前进，在河边开火。 | |
 | `move_objects` | `main_loop` | A26C–A2ED：槽位中的物体动画和移动（船和直升机碰到河岸会掉头：槽位的河岸标志来自 display）。 | 2 000 / 3 700 |
@@ -167,11 +158,7 @@ Copper 负责。
 
 ## river_gen.asm：河流生成器（A711–AE93）
 
-一次生成河流的一行，与原版一样：24 位 LFSR，段和块，河岸和岛的宽度，装饰（房子、山），道路和桥，每
-16 行放置一个物体。它的结果是 `dl_seg` 中这一行的各段（每段 4 字节：起始字节、类型、数据：0 表示边缘，
-其片段在 $B800 表中的偏移；1 表示同值字节，即该值；2 表示一行装饰，即其位图地址；以字节 48 结束）以及
-槽位。游戏中没有行缓冲：`line_buf`（48 字节，192 个 2 位色钟；事先不清空，各段从字节 0 到 48 依次填入）
-只在有屏幕内存时才写。
+一次一行河流，就像原版生成的那样：24 位 LFSR，段和块，河岸和岛的宽度，装饰（房子、山），道路和桥，每 16 行放置的物体。它的输出是这一行的数字（spans.asm：它的水和河岸的空隙），以及装饰开始时它的精灵（`deco_add`）；不往任何行缓冲区里画东西。
 
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
@@ -179,8 +166,8 @@ Copper 负责。
 | `count_lines` | `next_line` | A711：数行；在块和段的开始处准备接下来的内容（`choose_section_width`、`start_decoration`、检查点）。 | 160 / 210 |
 | `move_bank`（+ `bank_hit_setup`、`bank_hits_left/right`） | `next_line` | A826：本行河岸的位置，不能撞上仍在进入的物体。 | 350 / 570 |
 | `change_island`、`choose_section_width` | | 岛向目标宽度变化。 | |
-| `draw_line` | `next_line` | 这一行的各段：河岸填充（`dl_fill`、`dl_fill_bank`），边缘（`dl_edge`、`dl_bank_edge`：来自 $B800 的 2 字节片段），装饰的一行（`dl_deco_row`，其位图地址前移），水；每段连同数据写入 `dl_seg`，DRAW_POS 前移；只有在有屏幕内存时才把它们的字节写入 `line_buf`。 | 900 / 2 300 |
-| `dl_fill` | `draw_line` | 从 DRAW_POS 起 B 个值为 C 的字节：一个类型 1 的段（字节本身只在有屏幕内存时才写）。 | 500 / 1 300 |
+| `draw_line` | `next_line` | AA8C–AB75，与 C++ 移植的 `drawLine` 相同：不写字节，只算各部分的位置。x 是生成器的位置（BANK，没有岛时 + ISLAND_WIDTH；WATER_WIDTH；岛的开始 x + WW / 2，结束 x + 2·IW 带进位，然后右岸 x + WW / 2）；每条岸的边缘从 x + 28（左岸：河岸结束，然后从 x + 32 起是水）或 x + 32（右岸：水结束，然后从 x + 36 起是河岸）起 4 个时钟，时钟 = 32 + 像素；写入 `span_top` − 1 处这一行的数字：水的空隙（`eg_*`）和河岸的空隙（`bg_*`）。窄于 6 的岛算作水；窄于 8 的岛只有一个河岸空隙（`bg_s2` 为右岸开始，`bg_e3` = $FF）；闪烁的行没有河岸（`bg_e1` = 32，`bg_s2` = 224）。河岸或宽岛上装饰的一行：`dl_deco`（左岸和岛从 DECO_OFFSET 开始，右岸从 49 − 偏移 − 宽度开始）。 | 500 / 1 100 |
+| `dl_deco` | `draw_line` | sub $B01A：装饰的下一行（它位图的地址前移）；它的第一行（`deco_new`，由 `start_decoration` 设置）放上它的精灵（`deco_add`，在字节 D）。 | |
 | `scroll_objects` | `next_line` | AB76：所有东西下移一行；最低的槽位离开屏幕时，槽位整体移动。 | 560 / 820 |
 | `place_object`、`choose_enemy`、`position_object`、`place_tank` | `next_line` | 每 16 行在下一个空槽位放一个新物体；块开始时可能在路上放一辆坦克。 | |
 | `step_lfsr` | 多处 | sub $B183：24 位 LFSR。 | 140 / 200 |
@@ -193,37 +180,30 @@ Copper 负责。
 
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
-| `render_line` | `line_done` | 先调 `line_bank`。把该行的颜色时钟 20–179（`WINDOW_FIRST`）写入 Layer 2 的第 A 行，按 `dl_seg` 的片段（没有行缓冲）。Layer 2 按列存放（字节 x·256 + y，每 8K 页 32 列），所以这一行沿各列往下写（`inc h` = 下一列），10 页轮流映射到槽 2（`rl_next`）。单值片段：其颜色取自 `rl_k1`，然后 `rl_fill`（每字节 8 列，逐页；`rl_fill`、`rl_next` 在第 6 页的 spans.asm）；边缘的字节（来自 ROM 的表）和装饰的一行（来自 ROM 中的位图）：每字节由该行的那组点表（`rl_set`：某种绿色的）给出每时钟 2 个点，各写两次；道路行（`.table_k`）用第一种绿色的表，其河岸点换成道路的项（`rl_sub`）；窗口之前的字节在数据中跳过。每行写 320 次。位于第 6 页（为腾空间从第 4 页移来）。 | 4 100 + 3 800 / 10 000 + 8 300 |
-| `line_bank` | `render_line` | 与 TS-Conf 的相同（tsconf/CODE.zh.md）：C++ 移植的 `lineBankColour`，只在可能改变时、即在桥边才计算（`road_row`，由 `place_object`、`restore_checkpoint` 和 `scroll_objects` 维护）；新颜色设置 `rl_k1` + $55、`rl_sub`、`rl_set`（`pix_set0` 或 `pix_set1`）以及第 0/2 类片段的跳转（`render_line.kind`：`.table` 或 `.table_k`）。项为 1，然后 4–10。在 bank_colours.asm（第 6 页）。 | 50（过桥后：30） |
-| `bank_init`、`pix_sets` | `start`（第 7 页，在 `panel_init` 之后） | 河岸的颜色，每种一次：$D2、$D6、20 行道路的颜色（`bank_cols`、`bank_n`，最多 8 种），Layer 2 的第 1 项，然后 4–10（`bank_set`）；两种绿色的点表，各 4 页（`pix_set0` 在第 1 页的 $F700，`pix_set1` 在第 12 页的 $6C00，经槽 2 写入）：第 k 页的字节 b 是 b 的第 k 个点在 Layer 2 中的值（0、2、3 不变，1 为该绿色的项）；`rl_k1`（$6B00）：片段的值 0、$AA、$FF 对应的颜色（$55 由 `line_bank` 设置）。 | 一次 |
+| `render_line` | `line_done` | 先 `line_bank`。把这一行的颜色时钟 20–179（`WINDOW_FIRST`）按它的数字画进 Layer 2 的第 A 行：整行涂河岸颜色（它的条目 `rl_sub`；闪烁的行，即 `bg_s2` = 224，用边缘的颜色），上面是水的空隙（`.gap`，颜色 3），边缘（`.edges`：每个空隙两边各 4 个时钟，颜色 2），小岛的内部（一个河岸空隙：颜色 2）。每一处都用 `rl_cols`（在第 L 行从时钟 B 到时钟 C 涂颜色 A）。装饰是精灵（sprites.asm）。在第 6 页。 | 500 / 1 100 |
+| `rl_cols` | `render_line` | 在第 L 行的时钟 B 到 C − 1 上涂颜色 A：每个时钟 2 列，沿列往下写（Layer 2 按列存储，字节 x·256 + y，每个 8K 页 32 列；`inc h` 是下一列），一页一页地映射到槽 2（`rl_next`）。 | 11 300 / 26 000 |
+| `line_bank` | `render_line` | 与 TS-Conf 的相同（tsconf/CODE.zh.md）：C++ 移植的 `lineBankColour`，只在它可能改变时、即在桥附近才计算（`road_row`，由 `place_object`、`restore_checkpoint` 和 `scroll_objects` 维护）；新的颜色设置 `rl_sub`，它的条目：1，然后 4–10。在 bank_colours.asm（第 6 页）。 | 50（过了桥：30） |
+| `bank_init` | `start`（第 7 页，在 `panel_init` 之后） | 河岸的颜色，每种一次：$D2、$D6、道路 20 行的颜色（`bank_cols`、`bank_n`，最多 8 种），Layer 2 的条目 1，然后 4–10（`bank_set`）。 | 一次 |
 | `bank_set` | `bank_init`、`apply` | Layer 2 的河岸各项：它们的颜色（E = 1）或黑色（E = 0，颜色关闭：`show_bank` 改变时由 `apply` 调用，`ap_bank_on`）。 | |
 
 ## spans.asm：每行河流用于与 playfield 碰撞的数字
 
-每行河流就是几个数字，按它在 256 项环形结构中的索引存放（从顶部数第 k 行在 `span_top` + k）：水的空隙
-`eg_e1`–`eg_s2` 和 `eg_e3`–`eg_s4`（第 12 页；第二个在有岛时才有），以及河岸的空隙 `bg_e1`–`bg_s2`、
-`bg_e3`–`bg_s4`（第 1 页：绿色色段之间；闪烁的行河岸是岸边颜色，没有这样的空隙）。色钟 32–224。岸边
-位于河岸空隙之内、水之外；河岸位于河岸空隙之外。落在空隙内的矩形框在这一行上什么也碰不到。在 27 000 行
-（bot、演示模式、从第 50 座桥起）上，这些数字与每一行的河岸和岸边色段完全一致。
+每个河流行是 256 个元素的环中按它的索引存放的几个数字（从上数第 k 个河流行在 `span_top` + k）：它的水的空隙 `eg_e1`–`eg_s2` 和 `eg_e3`–`eg_s4`（第 12 页；第二个用于有岛时），以及它的河岸的空隙 `bg_e1`–`bg_s2`、`bg_e3`–`bg_s4`（第 1 页：在绿色的条带之间；闪烁的行，其河岸是边缘的颜色，没有这些空隙）。时钟 32–224。`draw_line` 直接从生成器写出它们（见上）；碰撞读取它们，`render_line` 按它们画这一行。边缘在水外的河岸空隙中，河岸在河岸空隙之外。空隙中的矩形碰不到这一行上的任何东西。
 
 | 例程 | 调用者 | 做什么、怎么做 | A / B |
 |---|---|---|---|
-| `sl_piece` | `dl_edge`（`draw_line`），对每个岸边片段 | 片段的 x 由它所在的字节和在字节内的点决定（片段偏移 / 4 & 3）：左侧片段的河岸止于 x，水从 x + 4 开始；右侧片段的水止于 x，河岸从 x + 4 开始（岸边宽 4 点）；写入 `sl_p`，前两个片段的偏移写入 `sl_o`。 | |
-| `span_numbers` | `draw_line` 结束时 | `span_top` 上移一行；该行的数字取自 `sl_p`：2 个片段，两岸之间的水；4 个，岛两侧的水；闪烁的行（片段从 $10 起）：河岸空隙为整行；小岛（起始片段从 $10 起）：岛上没有河岸。 | |
-| `spans_clear` | `start_attract` | 每一行都什么也没有：每种的第一个空隙为整行（一次一页；此时第二个空隙从不被查看）。 | |
+| `spans_clear` | `start_attract`、`new_game` | 每一行上都什么也没有：每种的第一个空隙就是整行（一次一页；这时第二个永远不会被看）。 | |
+| `rl_next` | `rl_cols` | 把 Layer 2 的下一页映射到槽 2（放在这里：第 4 页已满）。 | 1 000 / 2 300 |
 
 
 ## display_simple.asm：物体的摆放及其碰撞
 
-与 C++ 移植版的 `displayGeometry`（`dli_removed` 分支）一样：没有 DLI。每个物体位于其槽位的 y，按河流
-范围裁剪，碰撞就是简单的几何。它留下：`ds_objs`（每个物体给精灵用的行：8 字节，第一行、行数、形状和
-颜色指针、x、尺寸），HIT 中的碰撞结果以及各槽位
-的河岸标志。
+与 C++ 移植的 `displayGeometry`（它唯一的显示方式，在 `oop` 分支上）相同：没有 DLI。每个物体位于它槽位的 y 上，按河流裁剪，它的碰撞是简单的几何。它留下的：每个物体在它槽位位置的两个精灵（`ds_obj`），HIT 中的碰撞结果，以及槽位的边缘标志。
 
 `display`（自身约 11 800 / 13 500）：
 
 1. `dh_lists`（其他精灵的描述符），`dh_sprites`（HIT = $FF，然后其他精灵与河岸及彼此之间的检测）。
-2. `.slot`，从 FIRST_SLOT 起的每个槽位：IY 指向槽位的外观类型（第 5 页：类型、X、尺寸分别在 IY + 11、+ 22、+ 33，就地读取，不复制），保存 Y 和标志（`ds_y`、`ds_flags`），`ds_edge_kind`；起点 = max(y, $5D)；第一行 = y + height[type] − 起点（≥ $80：已从顶部消失，下一个）；X = 起点 + 3（超过 255：结束）；行数 = min(行 + 1, 256 − X)；`ds_rowp` 为第一行的字节；`ds_obj`（行写入 `ds_objs`）。形状和颜色的首行就地计算（DE、BC 传给 `ds_obj`）。ROM 的表（高度、形状、颜色）用 8 位加法读取（`ROM_SHAPES` 和 `ROM_COLOURS` 从页首开始）。
+2. `.slot`，从 FIRST_SLOT 起的每个槽位：IY 指向槽位的外观类型（第 5 页：类型、X、尺寸分别在 IY + 11、+ 22、+ 33，就地读取，不复制），保存 Y 和标志（`ds_y`、`ds_flags`），`ds_edge_kind`；起点 = max(y, $5D)；第一行 = y + height[type] − 起点（≥ $80：已从顶部消失，下一个）；X = 起点 + 3（超过 255：结束）；行数 = min(行 + 1, 256 − X)；`ds_rowp` 为第一行的字节；`ds_obj`（它的精灵）。形状和颜色的首行就地计算（DE、BC 传给 `ds_obj`）。ROM 的表（高度、形状、颜色）用 8 位加法读取（`ROM_SHAPES` 和 `ROM_COLOURS` 从页首开始）。
 3. 对类型 8–$0D 检测边缘（P3PF）（`ds_edge_kind`：直升机、气球、船会在那里掉头）：`ds_edge_test`，然后 槽位的标志（位 0）。
 4. 与子弹、坦克炮弹（桥除外）和飞机检测：`dh_obj`；碰到时记录槽位（HIT_BULLET_OBJECT、HIT_SHELL_OBJECT、HIT_PLANE_OBJECT），因此保留的是沿屏幕向下的最后一个。
 5. `.end`：`test_ghost`（测试构建）。
@@ -236,7 +216,7 @@ Copper 负责。
 
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
-| `ds_obj` | `display`，每个有行的物体 | 物体供精灵使用的行：第一条扫描线、行数、第一行的形状和颜色地址（DE、IY）、x、尺寸：写入 `ds_objs` 的 8 字节（`DS_OBJS` = 最多 16 个）。第一行在第 28 行或更高（在河流顶部之上）的物体会扩展为完整形状（多出 k = 起点 − y 行），这样精灵画完整，由精灵裁剪窗口来切掉。位于第 4 页末尾。 | 5 300 / 6 100 |
+| `ds_obj` | `display`，每个有行的物体 | 物体的两个精灵，整个写在它槽位的位置（`spr_obj` + 10 × 槽位）：它的画面来自 `obj_pic`（按种类、类型和镜像：页 + 镜像，种类 × 16 + 类型；没有：`ob_miss`，测试构建，不画），X = 2·(x − 52) 加上组和 X 的第 8 位，缩放（双倍或四倍宽度），从它的第一行起的前 16 行，类型高于 16 行时再有下 16 行（图案 + 1），否则隐藏（第 3 字节 = $40）；第一行在河流以下的精灵隐藏。第一行在第 28 行或以上（河流顶部以上）的物体上移 k = start − y 行，所以它的精灵是它的整个形状，由精灵的裁剪窗口来裁。在第 4 页末尾。 | 6 000 / 8 500 |
 
 ## display_hits.asm：把碰撞当作几何
 
@@ -269,11 +249,14 @@ Copper 负责。
 
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
-| `build_sprites` | `main_frame` | `ob_list`（各物体）；飞机、它的子弹、坦克、直升机的导弹、炮弹（按 `drawRiver` 绘制它们的顺序，最后的在最上面）：各自用启动时生成的本帧图案（`pl_plane`、`pl_tank`、`pl_shell`、`pl_bullet`、`pl_missile`）放到其位置，`pl_sprite`；`pl_keep` 保存它们的属性，重置期间（`busy`）的帧会再次显示它们（`pl_again`）；`build_copper`。 | 1 000 / 1 100 |
-| `pl_sprite` | `build_sprites` | 图案 A（$FF：没有）在第 D 行（在河流下方则没有），位置 E，调色板偏移 C：其 5 个属性字节写入 `sprite_list`（X = 2·(x − 52)，9 位；Y；偏移；图案；4 位、半图案）。 | 每个精灵约 100 |
-| `ob_list` | `build_sprites` | `ds_objs` 的每一项，取 `ds_objf` 中的全部行：用顶行的形状和颜色地址找到启动时生成的图像（`obj_lookup`；找不到：`ob_miss`，不画），每 16 行一个精灵（`ob_attr`：X = 2·(x − 52)，Y，bank，4 位，半图案，双倍或四倍宽时的缩放），第一行在河流下方的那一块不建精灵。 | 5 700 / 6 400 |
+| `build_sprites` | `main_frame` | 重置期间不做（精灵保持上一帧留下的样子）。`deco_frame`；先隐藏玩家，然后是飞机、它的子弹、坦克、直升机的导弹、炮弹（按 `drawRiver` 画它们的顺序，最后一个在最上面）：每个都是启动时做好的它那一帧的图案（`pl_plane`、`pl_tank`、`pl_shell`、`pl_bullet`、`pl_missile`），放在它的位置、写进它自己的条目（`spr_pl` + 5 k），`pl_sprite`；`build_copper`。 | 900 / 1 000 |
+| `pl_sprite` | `build_sprites` | 图案 A（$FF：没有）在第 D 行（河流以下没有），位置 E，调色板偏移 C：HL 处的 5 个属性字节（X = 2·(x − 52)，9 位；Y；偏移；图案；4 位，半个图案）。 | 每个精灵约 100 |
+| `obj_off` | `display`（开始时）、`init_tables` | 物体的精灵都不显示（2 × 11 个中每个的第 3 字节 = $40；`ds_obj` 再放上画出的）。 | 900 / 900 |
+| `deco_add` | `dl_deco`（装饰的第一行） | 下一个装饰的 6 个精灵，轮流使用（`deco_next`，`DECO_MAX` = 6）：它在 Layer 2 中的顶行（scroll + RIVER_TOP − 行数，`deco_row`），锚点（X = 8 × 它的字节 − 40，9 位；调色板组 `DECO_BANK` 7；它的第一个图案；组合的锚点，双倍宽度）和 5 个相对于它的（向右 32 点，向下 16 行：X、Y 偏移；它们的图案按宽度取自 `deco_pic`，没有就隐藏）；然后 `deco_frame` 求它的 Y。保留 HL 和 BC。 | |
+| `deco_frame` | `build_sprites`、`deco_add` | 对每个显示中的装饰（`DECO_Y`，展开）：锚点的 Y = 它的顶行 − `show_scroll`；超过河流末端（Y ≥ 200）时隐藏锚点（六个一起消失）；它在河流以下的第二行隐藏（精灵的行不会超过 `OBJ_LAST`，那里精灵的裁剪窗口变成面板的）。 | 400 / 400 |
+| `deco_clear` | `init_tables`、`finish_reset` | 没有装饰：36 个精灵全部隐藏，`deco_next` 为 0。 | |
 | `build_copper` | `build_sprites` | 只在制式改变（`cp_built` 为 0，`tv_setup`）或颜色关闭/打开（`colour_bank` 是否为 0，对比 `cp_bank_on`）时：面板灰色之后恢复的河岸各项（`CP_RESTORE`：它们的颜色，颜色关闭时为黑），然后把 `copper_start` 和面板部分（`copper_panel`）放进列表，加结尾的 WAIT。`cp_full` = 1。在 bank_colours.asm。 | 100 / 100 |
-| `apply` | `wait_frame` 之后 | Layer 2 的滚动（NR $17），精灵属性（端口 $57，每个精灵 OTIR 5 字节；比上一帧多出的隐藏），炮弹、坦克和飞机的颜色（精灵调色板），Layer 2 的颜色 0、2、3，其裁剪窗口（重置后清 Layer 2 期间，从第二帧起：只有面板的行，`l2_hidden`；`l2_clip_y2` 为 `tv_setup` 给出的窗口最后一行），`panel_frame`，Copper：停止，若 `cp_full` 则发送整个列表，否则只发送滚动字幕的 X 滚动字节，重新启动（模式 %11）。长时间无操作后关闭屏幕（IDLE_TIME）。不计入上面的数字。 | — |
+| `apply` | `wait_frame` 之后 | Layer 2 的滚动（NR $17），从精灵 0 开始整个精灵列表（端口 $57：315 字节，两个 OTIR），装饰的边缘和水的颜色（精灵调色板第 7 组：河流的行隐藏时为黑色），炮弹、坦克和飞机的颜色（精灵调色板），Layer 2 的颜色 0、2、3，它的裁剪窗口（重置后清除 Layer 2 期间，从第二帧起：只有面板的行，`l2_hidden`；`l2_clip_y2` 是来自 `tv_setup` 的窗口最后一行），`panel_frame`，Copper：停止，如果 `cp_full` 就发送整个列表，否则只发送滚动字幕的 X 滚动字节，重新启动（模式 %11）。长时间无操作后关闭屏幕（IDLE_TIME）。不在上面的数字中。 | — |
 | `panel_frame` | `apply` | 面板：只处理 `panel_put` 列出的位置（`pf_dirty`；在 `start_attract` 的复制和 `tv_setup` 之后为全部），每个位置从 `.cells`（其左半的格子；行首字符只有右半）起，写 2 个格子：tile 2·代码 + 半，颜色位作为调色板偏移。滚动字幕（半字 h 在 8h − X0，X0 = 16·TEXT_LO + 38 − 2·FINE_SCROLL）：映射第 26 行上的环（半字 h 在第 h mod 40 列；只写自上一帧以来新出现的半字，`.ring_write`；跳变后写全部 40 个），X 滚动 X0 mod 320（9 位：`CP_XSCROLL_HI_BACK`、`CP_XSCROLL_BACK`）；tilemap 的裁剪窗口右侧缩短 S = X0 & 7 个点（回绕的那一列）；精灵 70（图案 20，调色板偏移 6）在 X 320 − S 处显示半字 h0 + 40（变化时写入其 64 字节：`.spr_pattern`）。指针和标志的精灵。 | 滚动字幕约 1 700，面板约 200，指针和标志约 1 400 |
 
 数据：`copper_start`（Layer 2 调色板索引 1，原 NR $4A 处（T 的颜色）为 NOP，tilemap 的 Y 和 X 卷动为 0：它的行就是屏幕的行，面板之外的行里什么都没有），`copper_panel_ntsc`/`_pal`（在第 7 页的 copper_panels.asm：`tv_setup` 经槽 2 把其中一个复制到 `copper_panel`；布局相同，所以偏移对两者都适用：第 200 行：面板第一行的 tilemap Y 卷动（`CP_PANEL_Y`，由 `tv_setup` 填入），Layer 2 的颜色 0–10 设为黑（`CP_COLOURS`：河岸各项也要，因为面板下面的行显示旧的河流行），精灵窗口从第 215 行往下（`OBJ_LAST` + 1，在所有物体的行之下；指针和标志更低）；201：灰色（`COPPER_GREY`，由 `tv_setup` 填入）；面板每行的 tilemap Y 卷动；第 230 行（PAL 为 240）：恢复颜色 0–10（`CP_RESTORE`：河岸的由 `build_copper` 写，边缘和水的由 `apply` 写，`CP_EDGE_BACK`）；滚动字幕的 Y 和 X 卷动（`CP_XSCROLL_HI_BACK`、`CP_XSCROLL_BACK`）；在 `wait_line`：精灵窗口恢复为河流的）。列表不整个发送时，`apply` 发送从边缘到 X 卷动的字节（`.cp_send`）。
@@ -335,7 +318,8 @@ NOTES：咔嗒声）。
 |---|---|---|
 | `panel_init` | `start`（第 7 页在 $6000） | 在游戏构建 Atari 字符集的位置构建它们（来自 `font.inc` 的系统字体，卡带的符号），每个字符作为两个 tile（tile 0–127 为面板的，128–255 为滚动字幕的）放入第 10–11 页，tilemap 的调色板和寄存器（NR $6B/$6C/$6E/$6F，裁剪），指针和标志精灵的图案，`edge_lo`/`edge_hi`（每个字节第一个和最后一个亮点，用于边缘检测）。 |
 | `pl_pics` | `panel_init`，在 `obj_pics` 之前（第 7 页） | 飞机的 10 帧（14 行）、坦克的 8 帧（11 行）、炮弹的 7 帧（16 行），从 ROM 中它们的指针表取得，与 `prepare` 复制到 player-missile 内存的一样：每个是一个 4 位图案（一个点：2 个值为 1 的像素），地址相同的帧共享，完全空白的帧没有图案（$FF）；子弹（8 行单点）和直升机的导弹（一行 4 点）。图案从 0 开始（共 20 个）。 |
-| `obj_pics` | `panel_init`（第 7 页） | 物体的图像：对类型 7–15，它们可能具有的外观类型（自身的，`ROM_NEXT_KIND` 中低于 $0C 的，爆炸从 2 和 3 起的），每种还有镜像，height + 1 行；58 个图像作为从 24 起的 4 位图案，点的值为其行颜色在调色板 bank 14（类型 12、15）或 15（其他）中的位置；`obj_head`/`obj_e` 供 `obj_lookup` 使用。 |
+| `obj_pics` | `panel_init`（第 7 页） | 物体的画面：对类型 7–15，它们可能有的种类（自己的、`ROM_NEXT_KIND` 中低于 $0C 的、从 2 和 3 开始的爆炸），每个也有镜像，height + 1 行；58 幅画面作为从 24 开始的 4 位图案（每 16 行一个图案），点的值是它那一行颜色在调色板第 14 组（类型 12、15）或第 15 组（其他）中的位置；`obj_lookup`（`obj_head`/`obj_e`）让每幅画面只保存一次；`obj_pic`（2 页：正向、镜像；种类 × 16 + 类型）是带有组号（第 7 位）的图案，供 `ds_obj` 使用。 |
+| `deco_pics` | `panel_init`，在 `obj_pics` 之后 | 每种宽度（3、4、5、6、8、10 字节）装饰的画面：它的位图最多分成 3 × 2 个精灵（横向 16 点 = 4 字节，双倍宽度；纵向 16 行），位图的第一行在最下面；点的值：河岸透明（0），黑色 1，边缘 2，水 3（调色板第 7 组；1 的黑色在这里设置，2 和 3 由 `apply` 设置）；18 个图案，接在物体的图案之后，`deco_pic`（6 × 宽度 + 3 × 行 + 列，$FF 表示没有）。 |
 
 ## load_rom.asm（第 7 页）
 
@@ -357,7 +341,7 @@ NOTES：咔嗒声）。
 - **展开代码的入口点**：`snd_sum` 为处理余数会跳进 `rept` 块的中间。
 - **槽 2** 是工作窗口：需要在那里放某页的例程自己映射，用完不恢复；下一个使用者映射自己的页。**槽 3** 在发声期间必须保持第 12 页。
 - **表按页对齐**，这样查表就是 `ld h,high table / ld l,index`：`edge_lo/edge_hi`、`obj_head`、`ov_exp2`/`ov_exp4`、`eg_*`、`bg_*`、调色板。
-- **校验**：每次修改后，`nxcheck` 每帧把状态和屏幕内存、逐行河岸颜色、绘制出的物体、Copper 列表和内存与 C++ 移植版比较，最后比较图像。完整一套在 2 个核心上约 25 分钟（HANDOFF.zh.md，*方法*）。汇编失败会留下旧的页：先看构建输出。
+- **校验**：每次修改后，`nxcheck` 每帧都与 C++ 移植比较状态、Layer 2 中每个河流行与移植中该行的河岸、逐行的河岸颜色、Copper 的列表和内存，以及每一帧的完整画面。完整一套在 2 个核心上约 25 分钟（HANDOFF.zh.md，*方法*）。汇编失败会留下旧的页：先看构建的输出。
 - **测量**：`NXHISTALL=文件`（所有帧）或 `NXHIST=文件`（一帧）加 `tools/prof.py`；`NXSLOW=T` 列出超过 T 周期的帧。`NXHISTAPPLY=文件` 对 `apply`（从 `wait_frame` 结束起）做同样的事并打印其平均和最大值；`tools/prof_local.py build/test.sym 文件 帧数 [例程…]` 还按局部标号细分时间（`ds_edge_test.row`、`panel_frame.mod`……）。最重的帧：`-stress` 加 `NXBRIDGE=80 NXGHOST=1 NXGAME=1`。
-- **apply**（每帧约 7 400，不在上面的表中）：滚动字幕约 1 700（其中用减法做 X 滚动 mod 320 约 650），指针和标志约 1 400，面板约 200（只处理变化的部分），精灵属性约 1 800，Copper 列表约 1 200。
+- **apply**（每帧约 13 900，不在上面的表中）：精灵列表约 6 600（315 字节：每帧全部 63 个精灵），滚动字幕约 1 700，指针和标志约 1 400，面板约 200（只写变化的），Copper 的列表约 1 400。
 - **重写**时，较快的验证方法是做一个测试构建，每帧让新做法和旧做法并行运行并统计差异（碰撞的行、摆放、游标都这样做过），之后再删掉旧做法。

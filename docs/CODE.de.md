@@ -19,59 +19,64 @@ spaltenweise, der Copper, die Tilemap, Sprites mit Skalierung, zxnDMA und DAC, d
 
 ## Die Zahlen
 
-Zeiten sind Takte des Next-Kerns bei 28 MHz pro Frame, gemittelt, aus dem Histogramm von nxcheck
-(`NXHISTALL=Datei`, dann `python3 tools/prof.py build/test.sym Datei 60`, geteilt durch die
-Frames), auf dem Prüf-Build ohne Bildschirmspeicher, wie das Spiel ihn hat (`-DNOSCREEN`,
-`NXNOSCREEN=1`). Zwei Läufe:
+Die Zeiten sind Takte des Next-Kerns bei 28 MHz pro Bild, gemittelt, aus dem Histogramm von
+nxcheck (`NXHISTALL=Datei`, dann `python3 tools/prof.py build/test.sym Datei 60`, geteilt durch
+die Bilder), auf dem Build der Prüfung (der Code des Spiels: Bildschirmspeicher gibt es in
+keinem). Zwei Läufe:
 
-- **A**: PAL, Bot 1, 3 000 Frames ab dem Start (der übliche frühe Spielverlauf): im Mittel ~89 000 pro Frame, höchstens ~149 000;
-- **B**: `-stress` ab Brücke 80, PAL, 6 000 Frames (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: alle Slots belegt, Vollgas, Dauerfeuer): im Mittel ~144 000, höchstens ~186 000 (NTSC ~140 000 / ~180 000; bei 14 MHz NTSC ~114 000 / ~146 000 von ~240 000).
+- **A**: PAL, Bot 1, 3 000 Bilder vom Start (das übliche frühe Spiel): ~81 000 pro Bild im
+  Schnitt, ~147 000 höchstens;
+- **B**: `-stress` ab Brücke 80, PAL, 6 000 Bilder (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: alle
+  Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~130 000 im Schnitt, ~172 000 höchstens
+  (NTSC ~126 000 / ~161 000; bei 14 MHz NTSC ~104 000 / ~132 000 von ~240 000).
 
-Ein Frame hat ~567 000 Takte bei PAL und ~481 000 bei NTSC (bei 14 MHz die Hälfte). `apply` (und
-damit `panel_frame`) läuft nach der gemessenen Arbeit (unter der Laufschrift) und ist nicht in
-diesen Zahlen: ~7 400 pro Frame. Die Zeit einer Routine sind nur ihre eigenen Befehle: Die
-Routinen, die sie aufruft, zählen unter ihren eigenen Namen.
+Ein Bild hat ~567 000 Takte bei PAL und ~481 000 bei NTSC (halb so viel bei 14 MHz). `apply`
+(und damit `panel_frame`) läuft nach der gemessenen Arbeit (unter der Laufschrift) und ist
+nicht in diesen Zahlen: ~13 900 pro Bild (`NXHISTAPPLY`), die Hälfte davon die Liste der
+Sprites (315 Bytes). Die Zeit einer Routine sind nur ihre eigenen Befehle: die aufgerufenen
+Routinen werden unter ihren eigenen Namen gezählt.
 
 Nach Teilen (A / B):
 
 | Teil | A | B |
 |---|---|---|
-| das Display: Platzieren der Objekte und Kollisionen (`display_simple`, `display_objs`, `display_hits`, `sp_*`) | 29 400 | 42 000 |
-| Ton (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 26 900 | 39 300 |
-| neue Flusszeilen (`river_gen`, `render_line`, `rl_fill`, `push_line`) | 19 300 | 44 800 |
-| Sprites und die Liste des Coppers (`build_sprites`, `ob_*`, `pl_*`, `build_copper`) | 9 900 | 15 000 |
-| die Spiellogik und der Rest (`prepare`, `main_loop`, `move_objects`, `random_step`, das Drucken des Panels, …) | 9 400 | 10 500 |
+| die Anzeige: Platzieren der Objekte und Kollisionen (`display_simple`, `display_objs`, `display_hits`, `sp_*`) | 29 300 | 43 500 |
+| Ton (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 25 500 | 37 900 |
+| neue Flusszeilen (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 400 | 35 100 |
+| Sprites und die Liste des Copper (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 000 | 2 400 |
+| die Spiellogik und der Rest (`prepare`, `main_loop`, `move_objects`, `random_step`, das Drucken der Anzeige, …) | 11 000 | 12 400 |
 
 Die teuersten Routinen (A / B):
 
 | Routine | A | B | Datei |
 |---|---|---|---|
-| `pk_noise` | 4 600 | 12 900 | sound_pulses |
-| `display` (eigener Code) | 10 500 | 12 200 | display_simple |
-| `render_line` | 4 100 | 10 000 | render |
+| `rl_cols` | 11 300 | 26 000 | render |
+| `pk_noise` | 4 600 | 13 000 | sound_pulses |
+| `display` (eigener Code) | 9 700 | 11 400 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
-| `ds_edge_test` | 2 600 | 8 500 | display_simple |
-| `rl_fill` | 3 800 | 8 300 | spans |
+| `ds_obj` | 6 000 | 8 500 | display_objs |
+| `ds_edge_test` | 2 600 | 8 300 | display_simple |
 | `dh_pf` | 4 400 | 6 000 | dh_pf |
-| `ob_list` | 4 100 | 5 600 | sprites |
-| `ds_obj` | 4 600 | 5 400 | display_objs |
-| `ob_attr` | 2 900 | 5 200 | sprites |
 | `move_objects` | 2 000 | 3 900 | game |
-| `dl_fill` | 1 600 | 3 700 | river_gen |
 | `ay_out` | 3 400 | 3 400 | sound_ay_run |
 | `snd_fill` | 2 800 | 2 800 | sound |
+| `pk_channel` | 1 200 | 2 800 | sound_pulses |
 | `ay_frame` | 2 200 | 2 800 | sound_ay_run |
-| `pk_channel` | 1 200 | 2 700 | sound_pulses |
-| `pokey_frame` (eigener Code) | 2 500 | 2 700 | sound |
-| `draw_line` | 900 | 2 300 | river_gen |
-| `dh_obj` | 1 400 | 1 800 | display_hits |
-| `pk_g4` | 0 | 1 400 (~9 000 in einem Frame, in dem die Rakete klingt) | sound_pulses |
+| `rl_next` | 1 000 | 2 300 | spans |
+| `dh_obj` | 1 300 | 1 700 | display_hits |
+| `scroll_objects` | 600 | 1 400 | river_gen |
+| `pk_g4` | 0 | 1 400 (~9 000 in einem Bild, wenn die Rakete klingt) | sound_pulses |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
-| `hit_setup` | 500 | 700 | display_hits |
+| `draw_line` | 500 | 1 100 | river_gen |
+| `render_line` (eigener Code) | 500 | 1 100 | render |
+| `build_sprites` | 900 | 1 000 | sprites |
+| `obj_off` | 900 | 900 | sprites |
+| `deco_frame` | 400 | 400 | sprites |
 
-Das schwerste Frame von B (~186 000): der Ton bis ~60 000 (das Rauschen und die Rakete auf dem
-DAC, ~180 Impulse), Platzieren und Kantentests (`display`, `ds_obj`, `ds_edge_test`) ~30 000,
-die Kollisionen (`dh_pf`, `dh_bits`, `dh_obj`, `hit_*`) ~25 000, die neuen Flusszeilen ~25 000.
+Das schwerste Bild von B (~172 000): der Ton bis ~60 000 (das Rauschen und die Rakete auf dem
+DAC, ~180 Pulse), das Platzieren und die Randtests (`display`, `ds_obj`, `ds_edge_test`)
+~30 000, die Kollisionen (`dh_pf`, `dh_bits`, `dh_obj`, `hit_*`) ~25 000. `rl_cols` ist jetzt
+die teuerste Routine: sie füllt die ganze Zeile in der Uferfarbe und dann das Wasser darüber.
 
 (`prof.py` nimmt den Namen einer Routine vom nächsten globalen Label unterhalb der Adresse,
 also kann ein Daten-Label direkt vor Code dessen Zeit bekommen; die Symbole von Seite 12 bei
@@ -86,19 +91,21 @@ läuft.)
 |---|---|---|---|
 | 0–1 | $0000–$3FFF | 30–31: das RAM des Atari an den Adressen des Originals | `pokey_frame`: 14–15, POKEYs 17-Bit-Zähler (`poly17.bin`), während es Samples macht |
 | 2 | $4000–$5FFF | wechselnd: keine feste Seite | `render_line`: 18–27 (Layer 2, eine Seite pro 32 Spalten); `panel_frame`: 11 (die Karte der Tilemap); `panel_init`: 10, 11; `pokey_frame` und was es ruft: 13 (`SOUND_PAGE`, der Code des Tons; auch `sound_init`, für `ay_quiet`) |
-| 3 | $6000–$7FFF | 12: Puffer (`copper_list`, `ds_objs`, `sprite_list`, `ov_exp2`/`ov_exp4` (die Punkte eines Bytes verbreitert, `dh_obj`), die Lücken der Kante `eg_*` (`ds_edge_test`), der Ring des DAC bei $7C00); `dh_pf` bei $7A00 (`P12_CODE`, beim Start aus Page 7 kopiert: in Page 6 kein Platz) | nur beim Start: 7 (`panel_init`, `sound_init7`, `load_rom`). **Nie, während der Ton spielt**: Der DMA liest den Ring durch diesen Slot |
+| 3 | $6000–$7FFF | 12: Puffer (`sprite_list`: `spr_deco`, `spr_obj`, `spr_pl`; `copper_list`, `ov_exp2`/`ov_exp4` (die Punkte eines Bytes verbreitert, `dh_obj`), die Lücken des Randes `eg_*` (`ds_edge_test`), der Ring des DAC bei $7C00); `dh_pf` bei $7A00 (`P12_CODE`, beim Start aus Seite 7 kopiert: kein Platz in Seite 6) | nur beim Start: 7 (`panel_init`, `sound_init7`, `load_rom`). **Nie, während der Ton spielt**: der DMA liest den Ring über diesen Slot |
 | 4 | $8000–$9FFF | 4: Code | — |
 | 5 | $A000–$BFFF | 5: die Cartridge, aus River_Raid.rom gelesen | — |
 | 6 | $C000–$DFFF | 6: Code | — |
 | 7 | $E000–$FFFF | 1: Variablen, Tabellen (darunter die Lücken des Ufers `bg_*`), der Stack (von $0000 abwärts bis über $FF00) | — |
 
-Seite 4 endet bei ~$9E2C (von $A000), Seite 6 bei ~$DD53 (von $E000), Seite 7 bei ~$6913 (der
-Build druckt das): Der weggefallene Fahrplan des DLI hat etwas Platz gelassen. Code zwischen
-Seiten zu verschieben ist die Art, wie früher Platz gefunden wurde (`display_objs.asm` stand in
-der Lücke vor der Ausrichtung der Palette in Seite 4, jetzt an ihrem Ende).
+Seite 4 endet bei ~$9A2D (von $A000), Seite 6 bei ~$D546 (von $E000), Seite 7 bei ~$6D51 (der
+Build gibt sie aus): der Fahrplan des DLI, der Bildschirmspeicher und der Cache der Sprites,
+die weg sind, haben Platz gelassen. Code zwischen Seiten zu verschieben ist, wie früher Platz
+gefunden wurde (`display_objs.asm` stand in der Lücke vor der Ausrichtung der Palette in Seite
+4, jetzt an ihrem Ende).
 
-Interrupts sind die ganze Zeit aus (`di` beim Start): Das Frame wird durch Abfragen der
-Rasterzeile getaktet (`wait_frame`), der Ton durch den DMA, die Farben pro Zeile durch den Copper.
+Interrupts sind die ganze Zeit aus (`di` beim Start): das Bild wird durch Abfragen der
+Rasterzeile getaktet (`wait_frame`), der Ton durch den DMA, die Farben und Zeilen des Panels
+durch den Copper.
 
 ## Das Frame
 
@@ -129,7 +136,7 @@ Variablen von Seite 1 und Puffer von Seite 12, Haken für Test-Builds.
 | `restart` | `start`; CAPS + 1 | Die Maschine „eingeschaltet“ in der Norm von `tv_pal`: `tv_setup`, Layer 2 gelöscht (alle 10 Seiten auf einmal), `sound_init`, `start_attract`, fällt in `main_frame`. |
 | `main_frame` | jedes Frame | Siehe *Das Frame*. ~340 eigene Takte. |
 | `wait_frame` | `main_frame` | Wartet aktiv auf NR $1F gegen `wait_line`. Seine Zeit ist Leerlauf, keine Arbeit. |
-| `init_tables` | `start` | Einmal: die Tabellen: `ring_lo`/`ring_hi` (die 160 Zeilen des Bildschirmspeichers der Reihe nach), eine leere Copper-Liste. |
+| `init_tables` | `start` | Einmal: die Deskriptoren der Kollisionen (`dh_init`), die verbreiterten Bytes (`ov_exp2`, `ov_exp4`), die Liste der Sprites ohne gezeigte (`obj_off`, `deco_clear`, die Spieler verborgen), eine leere Liste des Copper. |
 | `tv_setup` | `restart` | Die Einstellungen der Norm: NR $05 50/60 Hz, `wait_line`, die Zufallskarte, der Panel-Teil des Coppers (`copper_panel_ntsc`/`_pal` kopiert, das Grau hineingepatcht, `COPPER_GREY`), der erste Y-Scroll der Tilemap, Clip-Fenster (Layer 2 bis zur letzten grauen Zeile des Panels, Sprites, Tilemap). |
 | `init_video` | `start` | Schwarzer Rand, keine ULA, globale Transparenz $E3, Layer 2 320×256×8 in Bank 9, Ebenenreihenfolge (Tilemap über Sprites über Layer 2), die Paletten: die 4 Einträge von Layer 2, die 128–255 der Sprites = die Farben des Atari, NR $15 mit dem Clip der Sprites im Modus über dem Rand. |
 | `test_ghost` | Test-Builds, nach `display`, wenn `test_ghost_on` | NXGHOST von nxcheck: die Kollisionen des Flugzeugs und der Treibstoff so gesetzt, dass es nicht abstürzen kann. |
@@ -153,9 +160,9 @@ Zustand liegt an den RAM-Adressen des Originals.
 | `explode` | `fly_plane` | A4E0–A589: Der Slot wird eine Explosion, die Punkte (BCD), der Bonus einer Brücke. | |
 | `crash` | `fly_plane`, `explode` | sub $B1C0: Das Flugzeug stürzt ab, mit einem Ereignisgeräusch; `section_checkpoint`. | |
 | `move_bullet` | `fly_plane`, `crash` | BULLET_Y = A (das Original zeichnet das Geschoss auch in die Zeilen von Missile 2; `dh_lists` nimmt sie aus BULLET_Y). | |
-| `new_game`, `reset` | START, Spielende, Wiederkehr | sub $B0F1: Fluss und Objekte zurückgesetzt (`restore_checkpoint`), `clear_screen_memory` (nur mit Bildschirmspeicher: der Build der Prüfung), `busy` = 13 oder 8 Frames. | |
+| `new_game`, `reset` | START, Game Over, neues Leben | sub $B0F1: Fluss und Objekte zurückgesetzt (`restore_checkpoint`), keine Zahlen einer Zeile (`spans_clear`), `busy` = 13 oder 8 Bilder. | |
 | `clear_layer2_page` | `main_frame` während `busy`, `restart` | Zwei der 10 Seiten von Layer 2 pro Frame gelöscht (`l2_clear` zählt); keine im ersten Frame des Resets (`l2_wait`: sein Bild wird noch gezeigt), und `apply` versteckt währenddessen die Zeilen des Flusses (`l2_hidden`). ~1 100 pro Frame im Mittel über A, aber eine Seite sind 8 KB Schreibzugriffe in den Frames, in denen es läuft. | 1 100 / 570 |
-| `finish_reset`, `finish_respawn`, `respawn_or_game_over` | | Nach dem Reset: Der Fluss geht ab dem Checkpoint weiter, der nächste Spieler oder Spielende. | |
+| `finish_reset`, `finish_respawn`, `respawn_or_game_over` | | Nach dem Reset: die Dekorationen weg mit dem Bild (`deco_clear`), der Fluss geht ab dem Kontrollpunkt weiter, der nächste Spieler oder Game Over. | |
 | `swap_players`, `update_high_score`, `set_up_game`, `select_game` | | Zwei Spieler, Rekord mit seinen Prüfbytes, die Spielnummer. | |
 | `show_lives`, `show_score`, `show_bridges`, … | die Schleife, der VBI | Die Zeichen des Panels im RAM des Atari ($1000). | 620 / 720 |
 | `print_bcd` | die `show_*` | B086: BCD-Bytes als Ziffern, führende Nullen leer. | 1 200 / 1 400 |
@@ -170,7 +177,7 @@ Zustand liegt an den RAM-Adressen des Originals.
 | `rnd_tables` | Ende von `tv_setup` | `rnd_tab` und `rnd_col16` aus den Spalten der Norm (`rnd_cols`): jeder Eintrag das XOR der Spalten seines Werts. | |
 | `bank_colour` | `vbi`, `start_attract` | sub $AFD0: der Farbton des Ufers (wechselt, während oben eine Brücke hereingezeichnet wird). | 200 / 200 |
 | `start_attract` | `restart` | Der Zustand des Attract-Modus an seiner ersten Zeile (Spiel 1, kein Flugzeug). | |
-| `push_line` | `scroll_river`, `start_attract` | Eine neue Flusszeile: `next_line` (river_gen) hält ihre Stücke in `dl_seg` fest und, während `draw_line` sie setzt, die Zahlen der Zeile (`sl_piece`, `span_numbers`: spans.asm); dann zeichnet sie `render_line` bei `line_done` in Layer 2; mit Bildschirmspeicher (der Build der Prüfung, `SCREEN_MEMORY`) gehen die Bytes der Zeile auch über `line_buf` in den Bildschirmspeicher (48 LDIs, die Adresse der obersten Zeile eine Zeile höher). | |
+| `push_line` | `scroll_river`, `start_attract` | Eine neue Flusszeile: `next_line` (river_gen) schreibt die Zahlen der Zeile (`draw_line`), dann bei `line_done` rückt das Scrollen eine Zeile weiter und `render_line` zeichnet sie in Layer 2. | |
 | `prepare` | `main_frame` | AE99–AF38 am Anfang des Frames: Panzer und Granate unten aus dem Bild verschwunden, die Farbe der Granate, Leben, Brücken und Punkte im Panel. Das Original legt die Formen auch in den Player-Missile-Speicher; hier nehmen Sprites und Kollisionen sie aus dem ROM. | ~2 000 (3 000 mit den Kopien) |
 | `drive_tank` | `main_loop` | A21B: Der Panzer auf der Straße fährt, schießt an der Flusskante. | |
 | `move_objects` | `main_loop` | A26C–A2ED: Die Objekte in den Slots werden animiert und bewegt (Schiffe und Hubschrauber wenden an der Kante: das Kantenflag des Slots aus dem Display). | 2 000 / 3 700 |
@@ -180,14 +187,11 @@ Zustand liegt an den RAM-Adressen des Originals.
 
 ## river_gen.asm: der Flussgenerator (A711–AE93)
 
-Eine Flusszeile nach der anderen, wie das Original sie erzeugt: das 24-Bit-LFSR, Abschnitte und
-Blöcke, Breiten von Ufer und Insel, Dekorationen (Häuser, Berge), Straßen und Brücken, die alle
-16 Zeilen platzierten Objekte. Sein Ergebnis sind die Stücke der Zeile in `dl_seg` (je 4 Byte:
-das Byte, an dem es beginnt, seine Art, seine Daten: 0 eine Kante, der Versatz ihres Stücks in
-der Tabelle bei $B800; 1 Bytes eines Werts, der Wert; 2 eine Zeile einer Dekoration, die Adresse
-ihres Bitmaps; beendet durch Byte 48) und die Slots. Im Spiel kein Zeilenpuffer: `line_buf` (48
-Byte, 192 Farbtakte zu 2 Bit; nicht vorher gelöscht, die Stücke folgen einander von Byte 0 bis
-48) wird nur mit Bildschirmspeicher geschrieben.
+Eine Flusszeile nach der anderen, wie das Original sie erzeugt: der 24-Bit-LFSR, Abschnitte und
+Blöcke, Ufer- und Inselbreiten, Dekorationen (Häuser, Berge), Straßen und Brücken, die Objekte
+alle 16 Zeilen. Seine Ausgabe sind die Zahlen der Zeile (spans.asm: die Lücken ihres Wassers
+und ihres Ufers) und, wenn eine Dekoration beginnt, ihre Sprites (`deco_add`); nichts wird in
+einen Zeilenpuffer gezeichnet.
 
 | Routine | aufgerufen | was und wie | A / B |
 |---|---|---|---|
@@ -195,8 +199,8 @@ Byte, 192 Farbtakte zu 2 Bit; nicht vorher gelöscht, die Stücke folgen einande
 | `count_lines` | `next_line` | A711: zählt Zeilen; an Block- und Abschnittsanfängen bereitet es vor, was kommt (`choose_section_width`, `start_decoration`, Checkpoints). | 160 / 210 |
 | `move_bank` (+ `bank_hit_setup`, `bank_hits_left/right`) | `next_line` | A826: die Position des Ufers für diese Zeile, ohne in das Objekt zu laufen, das noch hereingezeichnet wird. | 350 / 570 |
 | `change_island`, `choose_section_width` | | Die Insel zur Zielbreite. | |
-| `draw_line` | `next_line` | Die Stücke der Zeile: Uferfüllung (`dl_fill`, `dl_fill_bank`), Kanten (`dl_edge`, `dl_bank_edge`: 2-Byte-Stücke aus $B800), die Zeile der Dekoration (`dl_deco_row`, die Adresse ihres Bitmaps weitergesetzt), Wasser; jedes mit seinen Daten in `dl_seg`, DRAW_POS weitergesetzt; ihre Bytes nur mit Bildschirmspeicher in `line_buf`. | 900 / 2 300 |
-| `dl_fill` | `draw_line` | B Bytes von C ab DRAW_POS: ein Stück der Art 1 (die Bytes selbst nur mit Bildschirmspeicher). | 500 / 1 300 |
+| `draw_line` | `next_line` | AA8C–AB75 wie `drawLine` des C++-Ports: keine Bytes, nur wo die Teile hinkommen. x die Position des Generators (BANK, + ISLAND_WIDTH ohne Insel; WATER_WIDTH; der Beginn einer Insel x + WW / 2, ihr Ende x + 2·IW mit dem Übertrag, dann das rechte Ufer x + WW / 2); der Rand jedes Ufers 4 Takte ab x + 28 (ein linkes: das Ende des Ufers, dann das Wasser ab x + 32) oder x + 32 (ein rechtes: das Ende des Wassers, dann das Ufer ab x + 36), Takte = 32 + das Pixel; in die Zahlen der Zeile bei `span_top` − 1: die Lücken des Wassers (`eg_*`) und des Ufers (`bg_*`). Eine Insel schmaler als 6 ist Wasser; eine schmaler als 8 hat eine einzige Uferlücke (`bg_s2` der Beginn des rechten Ufers, `bg_e3` = $FF); eine blinkende Zeile kein Ufer (`bg_e1` = 32, `bg_s2` = 224). Die Zeile einer Dekoration auf einem Ufer oder einer breiten Insel: `dl_deco` (linkes Ufer und Insel ab DECO_OFFSET, das rechte Ufer ab 49 − Versatz − Breite). | 500 / 1 100 |
+| `dl_deco` | `draw_line` | sub $B01A: die nächste Zeile der Dekoration (die Adresse ihres Bitmaps rückt weiter); ihre erste Zeile (`deco_new`, gesetzt von `start_decoration`) setzt ihre Sprites (`deco_add`, bei Byte D). | |
 | `scroll_objects` | `next_line` | AB76: alles eine Zeile tiefer; wenn der unterste Slot den Bildschirm verlässt, rücken die Slots. | 560 / 820 |
 | `place_object`, `choose_enemy`, `position_object`, `place_tank` | `next_line` | Alle 16 Zeilen ein neues Objekt im nächsten freien Slot; am Anfang eines Blocks vielleicht ein Panzer auf einer Straße. | |
 | `step_lfsr` | viele | sub $B183: das 24-Bit-LFSR. | 140 / 200 |
@@ -210,40 +214,40 @@ schneller das Flugzeug fliegt.
 
 | Routine | aufgerufen | was und wie | A / B |
 |---|---|---|---|
-| `render_line` | `line_done` | Zuerst `line_bank`. Farbtakte 20–179 (`WINDOW_FIRST`) der Zeile in Reihe A von Layer 2, aus den Stücken von `dl_seg` (kein Zeilenpuffer). Layer 2 ist spaltenweise gespeichert (Byte x·256 + y, 32 Spalten pro 8K-Seite), also wird die Reihe die Spalten hinunter geschrieben (`inc h` = die nächste Spalte), 10 Seiten nacheinander in Slot 2 (`rl_next`). Ein Stück eines Werts: seine Farbe aus `rl_k1`, dann `rl_fill` (8 Spalten pro Byte, Seite für Seite; `rl_fill`, `rl_next` in Seite 6, spans.asm); die Bytes einer Kante (aus der Tabelle im ROM) und die Zeile einer Dekoration (aus ihrer Bitmap im ROM): pro Byte gibt der Punkttabellensatz der Zeile (`rl_set`: der eines Grüns) 2 Punkte pro Takt, jeder zweimal geschrieben; auf einer Straßenzeile (`.table_k`) der des ersten Grüns, die Uferpunkte im Eintrag der Straße (`rl_sub`); die Bytes vor dem Fenster in den Daten übersprungen. 320 Schreibzugriffe pro Zeile. In Seite 6 (aus Platzgründen von Seite 4 verschoben). | 4 100 + 3 800 / 10 000 + 8 300 |
-| `line_bank` | `render_line` | Wie bei TS-Conf (tsconf/CODE.md): `lineBankColour` des C++-Ports, nur ausgerechnet, wenn sie sich ändern kann, an einer Brücke (`road_row`, geführt von `place_object`, `restore_checkpoint` und `scroll_objects`); eine neue Farbe setzt `rl_k1` + $55, `rl_sub`, `rl_set` (`pix_set0` oder `pix_set1`) und den Sprung für Stücke der Art 0/2 (`render_line.kind`: `.table` oder `.table_k`). Einträge 1, dann 4–10. In bank_colours.asm (Seite 6). | 50 (nach einer Brücke: 30) |
-| `bank_init`, `pix_sets` | `start` (Seite 7, nach `panel_init`) | Die Uferfarben, jede einmal: $D2, $D6, die der 20 Straßenzeilen (`bank_cols`, `bank_n`, höchstens 8), Einträge 1, dann 4–10 von Layer 2 (`bank_set`); die Punkttabellen der zwei Grüntöne, je 4 Seiten (`pix_set0` bei $F700 in Seite 1, `pix_set1` bei $6C00 in Seite 12, über Slot 2 geschrieben): Byte b der Seite k ist der Punkt k von b, wie Layer 2 ihn hält (0, 2, 3 sie selbst, 1 der Eintrag des Grüns); `rl_k1` ($6B00): der Wert eines Stücks 0, $AA, $FF als seine Farbe ($55 setzt `line_bank`). | einmal |
+| `render_line` | `line_done` | Zuerst `line_bank`. Die Farbtakte 20–179 (`WINDOW_FIRST`) der Zeile in die Zeile A von Layer 2, nach ihren Zahlen: die ganze Zeile in der Uferfarbe (ihr Eintrag, `rl_sub`; bei einer blinkenden Zeile, `bg_s2` = 224, in der des Randes), darüber die Lücken des Wassers (`.gap`, Farbe 3), die Ränder (`.edges`: je 4 Takte zu beiden Seiten jeder Lücke, Farbe 2), das Innere einer kleinen Insel (eine Uferlücke: Farbe 2). Jedes mit `rl_cols` (Farbe A von Takt B bis Takt C auf Zeile L). Die Dekorationen sind Sprites (sprites.asm). In Seite 6. | 500 / 1 100 |
+| `rl_cols` | `render_line` | Farbe A über die Takte B bis C − 1 der Zeile L: 2 Spalten pro Takt, die Spalten hinunter geschrieben (Layer 2 ist spaltenweise gespeichert, Byte x·256 + y, 32 Spalten eine 8K-Seite; `inc h` die nächste Spalte), Seite für Seite in Slot 2 (`rl_next`). | 11 300 / 26 000 |
+| `line_bank` | `render_line` | Wie bei TS-Conf (tsconf/CODE.de.md): `lineBankColour` des C++-Ports, nur berechnet, wenn es sich ändern kann, an einer Brücke (`road_row`, geführt von `place_object`, `restore_checkpoint` und `scroll_objects`); eine neue Farbe setzt `rl_sub`, ihren Eintrag: 1, dann 4–10. In bank_colours.asm (Seite 6). | 50 (nach einer Brücke: 30) |
+| `bank_init` | `start` (Seite 7, nach `panel_init`) | Die Farben des Ufers, jede einmal: $D2, $D6, die der 20 Straßenzeilen (`bank_cols`, `bank_n`, höchstens 8), die Einträge 1, dann 4–10 von Layer 2 (`bank_set`). | einmal |
 | `bank_set` | `bank_init`, `apply` | Die Ufereinträge von Layer 2: ihre Farben (E = 1) oder schwarz (E = 0, die Farben aus: `apply`, wenn sich `show_bank` ändert, `ap_bank_on`). | |
 
 ## spans.asm: die Zahlen jeder Flusszeile für die Kollisionen mit dem Playfield
 
-Jede Flusszeile ist ein paar Zahlen an ihrem Index in einem Ring von 256 (Flusszeile k von
-oben bei `span_top` + k): die Lücken ihres Wassers `eg_e1`–`eg_s2` und `eg_e3`–`eg_s4` (Seite 12;
-die zweite bei einer Insel) und die ihres Ufers `bg_e1`–`bg_s2`, `bg_e3`–`bg_s4` (Seite 1:
-zwischen den grünen Läufen; eine blinkende Zeile, ihr Ufer in der Farbe der Kante, hat keine).
-Takte 32–224. Die Kante liegt in einer Lücke des Ufers außerhalb des Wassers, das Ufer
-außerhalb der Lücken des Ufers. Ein Rechteck in einer Lücke berührt nichts auf der Zeile. Über
-27 000 Zeilen (Bots, Attract, ab Brücke 50) ergaben diese Zahlen die Läufe von Ufer und Kante
-jeder Zeile genau.
+Jede Flusszeile sind ein paar Zahlen an ihrem Index in einem Ring von 256 (Flusszeile k von
+oben bei `span_top` + k): die Lücken ihres Wassers `eg_e1`–`eg_s2` und `eg_e3`–`eg_s4` (Seite
+12; die zweite mit einer Insel) und die Lücken ihres Ufers `bg_e1`–`bg_s2`, `bg_e3`–`bg_s4`
+(Seite 1: zwischen den Grünstreifen; eine blinkende Zeile, deren Ufer die Farbe des Randes hat,
+hat keine). Takte 32–224. `draw_line` schreibt sie direkt aus dem Generator (oben); die
+Kollisionen lesen sie, und `render_line` zeichnet die Zeile danach. Der Rand liegt in einer
+Uferlücke außerhalb des Wassers, das Ufer außerhalb der Uferlücken. Ein Rechteck in einer Lücke
+berührt auf der Zeile nichts.
 
 | Routine | aufgerufen | was und wie | A / B |
 |---|---|---|---|
-| `sl_piece` | `dl_edge` (`draw_line`), pro Kantenstück | Das x des Stücks aus seinem Byte und seinem Punkt im Byte (Offset des Stücks / 4 & 3): bei einem linken Stück endet das Ufer bei x, das Wasser beginnt bei x + 4; bei einem rechten endet das Wasser bei x, das Ufer beginnt bei x + 4 (die Kante 4 Punkte); nach `sl_p`, die Offsets der ersten zwei Stücke nach `sl_o`. | |
-| `span_numbers` | Ende von `draw_line` | `span_top` eins höher; die Zahlen der Zeile aus `sl_p`: 2 Stücke, das Wasser zwischen den Ufern; 4, das Wasser zu beiden Seiten einer Insel; eine blinkende Zeile (ihre Stücke ab $10): die Lücke des Ufers die ganze Zeile; eine kleine Insel (ihr Anfangsstück ab $10): kein Ufer darauf. | |
-| `spans_clear` | `start_attract` | Nichts auf irgendeiner Zeile: die erste Lücke jeder Art die ganze Zeile (seitenweise; die zweite wird dann nie angesehen). | |
+| `spans_clear` | `start_attract`, `new_game` | Auf keiner Zeile etwas: die erste Lücke jeder Art die ganze Zeile (seitenweise; die zweite wird dann nie angesehen). | |
+| `rl_next` | `rl_cols` | Die nächste Seite von Layer 2 in Slot 2 (hier: Seite 4 ist voll). | 1 000 / 2 300 |
 
 
 ## display_simple.asm: die platzierten Objekte, ihre Kollisionen
 
-Wie `displayGeometry` des C++-Ports (Zweig `dli_removed`): kein DLI. Jedes Objekt steht an der
-y seines Slots, auf den Fluss zugeschnitten, und seine Kollisionen sind einfache Geometrie. Was
-es hinterlässt: `ds_objs` (die Zeilen jedes Objekts für die Sprites: 8 Byte, erste Zeile,
-Zeilenzahl, Zeiger auf Form und Farbe, x, Größe), die Ergebnisse der Kollisionen in HIT und die Kantenflags der Slots.
+Wie `displayGeometry` des C++-Ports (seine einzige Anzeige, auf dem Zweig `oop`): kein DLI.
+Jedes Objekt steht beim y seines Slots, auf den Fluss zugeschnitten, und seine Kollisionen sind
+schlichte Geometrie. Was es hinterlässt: die zwei Sprites jedes Objekts am Platz seines Slots
+(`ds_obj`), die Ergebnisse der Kollisionen in HIT und die Randflags der Slots.
 
 `display` (~11 800 / 13 500 eigene):
 
 1. `dh_lists` (die Deskriptoren der anderen Sprites), `dh_sprites` (HIT = $FF, dann die anderen Sprites mit dem Ufer und untereinander).
-2. `.slot`, pro Slot ab FIRST_SLOT: IY auf der Art des Slots (Seite 5: Typ, X, Größe bei IY + 11, + 22, + 33, dort gelesen, keine Kopien), Y und die Flags behalten (`ds_y`, `ds_flags`), `ds_edge_kind`; der Anfang = max(y, $5D); die erste Zeile = y + height[type] − Anfang (≥ $80: nach oben verschwunden, der nächste); X = Anfang + 3 (über 255: das Ende); Zeilen = min(Zeile + 1, 256 − X); `ds_rowp` das Byte der ersten Zeile; `ds_obj` (die Zeilen in `ds_objs`). Die ersten Zeilen von Form und Farben werden an Ort und Stelle ermittelt (DE, BC für `ds_obj`). Die Tabellen des ROM (Höhe, Form, Farben) werden mit 8-Bit-Summen gelesen (`ROM_SHAPES` und `ROM_COLOURS` beginnen am Seitenanfang).
+2. `.slot`, pro Slot ab FIRST_SLOT: IY auf der Art des Slots (Seite 5: Typ, X, Größe bei IY + 11, + 22, + 33, dort gelesen, keine Kopien), Y und die Flags behalten (`ds_y`, `ds_flags`), `ds_edge_kind`; der Anfang = max(y, $5D); die erste Zeile = y + height[type] − Anfang (≥ $80: nach oben verschwunden, der nächste); X = Anfang + 3 (über 255: das Ende); Zeilen = min(Zeile + 1, 256 − X); `ds_rowp` das Byte der ersten Zeile; `ds_obj` (seine Sprites). Die ersten Zeilen von Form und Farben werden an Ort und Stelle ermittelt (DE, BC für `ds_obj`). Die Tabellen des ROM (Höhe, Form, Farben) werden mit 8-Bit-Summen gelesen (`ROM_SHAPES` und `ROM_COLOURS` beginnen am Seitenanfang).
 3. Die Kante (P3PF) für die Arten 8–$0D (`ds_edge_kind`: Hubschrauber, Ballons, Schiffe wenden an ihr): `ds_edge_test`, dann die Flags des Slots (Bit 0).
 4. Gegen die Kugel, die Granate (keine Brücke) und das Flugzeug: `dh_obj`; eine Berührung speichert den Slot (HIT_BULLET_OBJECT, HIT_SHELL_OBJECT, HIT_PLANE_OBJECT), also bleibt der letzte den Bildschirm hinunter.
 5. `.end`: `test_ghost` (Test-Builds).
@@ -256,7 +260,7 @@ Zeilenzahl, Zeiger auf Form und Farbe, x, Größe), die Ergebnisse der Kollision
 
 | Routine | aufgerufen | was und wie | A / B |
 |---|---|---|---|
-| `ds_obj` | `display`, pro Objekt mit Zeilen | Die Zeilen des Objekts für die Sprites: erste Scanline, Zeilenzahl, die Adressen von Form und Farbe der ersten Zeile (DE, IY), x, Größe: 8 Byte in `ds_objs` (`DS_OBJS` = höchstens 16). Ein Objekt, dessen erste Zeile auf oder über Zeile 28 (über der Oberkante des Flusses) liegt, wird auf seine ganze Form erweitert (k = Anfang − y Zeilen mehr), also wird das Sprite ganz gezeichnet und das Clip-Fenster der Sprites schneidet es. Am Ende von Seite 4. | 5 300 / 6 100 |
+| `ds_obj` | `display`, pro Objekt mit Zeilen | Die zwei Sprites des Objekts, ganz an den Platz seines Slots geschrieben (`spr_obj` + 10 × Slot): sein Bild aus `obj_pic` (nach Art, Typ und Spiegelung: Seite + gespiegelt, Art × 16 + Typ; keins: `ob_miss`, Test-Builds, nicht gezeichnet), X = 2·(x − 52) mit der Bank und Bit 8 von X, die Skalierung (doppelte oder vierfache Breite), die ersten 16 Zeilen ab seiner ersten Zeile, die nächsten 16 (Muster + 1), wenn der Typ höher als 16 Zeilen ist, sonst verborgen (Byte 3 = $40); ein Sprite, dessen erste Zeile unter dem Fluss liegt, verborgen. Ein Objekt, dessen erste Zeile auf oder über Zeile 28 liegt (über dem oberen Rand des Flusses), wird um k = start − y Zeilen nach oben gerückt, sodass seine Sprites seine ganze Form sind und das Clip-Fenster der Sprites sie beschneidet. Am Ende von Seite 4. | 6 000 / 8 500 |
 
 ## display_hits.asm: die Kollisionen als Geometrie
 
@@ -292,11 +296,14 @@ ist weg: die Referenz der Prüfungen ist der C++-Port.
 
 | Routine | aufgerufen | was und wie | A / B |
 |---|---|---|---|
-| `build_sprites` | `main_frame` | `ob_list` (die Objekte); das Flugzeug, seine Kugel, der Panzer, die Rakete des Hubschraubers, die Granate (in der Reihenfolge, in der `drawRiver` sie zeichnet, die letzte oben): jedes das beim Start gemachte Muster seines Frames (`pl_plane`, `pl_tank`, `pl_shell`, `pl_bullet`, `pl_missile`) an seiner Position, `pl_sprite`; `pl_keep` sichert ihre Attribute, die die Frames eines Resets (`busy`) wieder zeigen (`pl_again`); `build_copper`. | 1 000 / 1 100 |
-| `pl_sprite` | `build_sprites` | Muster A ($FF: keines) auf Zeile D (keines unter dem Fluss), Position E, Paletten-Offset C: seine 5 Attributbytes in `sprite_list` (X = 2·(x − 52), 9 Bit; Y; der Offset; das Muster; 4 Bit, das halbe Muster). | ~100 pro Sprite |
-| `ob_list` | `build_sprites` | Pro Eintrag von `ds_objs` seine Zeilen aus `ds_objf` (alle): sein beim Start gemachtes Bild über die Adressen von Form und Farbe der obersten Zeile gefunden (`obj_lookup`; nicht gefunden: `ob_miss`, nicht gezeichnet), ein Sprite pro 16 Zeilen (`ob_attr`: X = 2·(x − 52), Y, die Bank, 4 Bit, das halbe Muster, die Skalierung für doppelte oder vierfache Breite), keines für ein Stück, dessen erste Zeile unter dem Fluss liegt. | 5 700 / 6 400 |
+| `build_sprites` | `main_frame` | Nicht während eines Resets (die Sprites so, wie das letzte Bild sie ließ). `deco_frame`; die Spieler verborgen, dann das Flugzeug, seine Kugel, der Panzer, die Rakete des Hubschraubers, die Granate (in der Reihenfolge, in der `drawRiver` sie zeichnet, die letzte oben): jedes das beim Start gemachte Muster seines Bildes (`pl_plane`, `pl_tank`, `pl_shell`, `pl_bullet`, `pl_missile`) an seiner Position in seinen eigenen Eintrag (`spr_pl` + 5 k), `pl_sprite`; `build_copper`. | 900 / 1 000 |
+| `pl_sprite` | `build_sprites` | Muster A ($FF: keins) auf Zeile D (keins unter dem Fluss), Position E, Paletten-Versatz C: die 5 Attribut-Bytes bei HL (X = 2·(x − 52), 9 Bit; Y; der Versatz; das Muster; 4 Bit, das halbe Muster). | ~100 pro Sprite |
+| `obj_off` | `display` (an seinem Anfang), `init_tables` | Die Sprites der Objekte keiner gezeigt (Byte 3 = $40 in jedem der 2 × 11; `ds_obj` setzt die gezeichneten). | 900 / 900 |
+| `deco_add` | `dl_deco` (die erste Zeile einer Dekoration) | Die 6 Sprites der nächsten Dekoration, reihum (`deco_next`, `DECO_MAX` = 6): ihre oberste Zeile in Layer 2 (scroll + RIVER_TOP − Zeilen, `deco_row`), der Anker (X = 8 × ihr Byte − 40, 9 Bit; Palettenbank `DECO_BANK` 7; ihr erstes Muster; Anker eines zusammengesetzten, doppelte Breite) und 5 relativ zu ihm (32 Punkte nach rechts, 16 Zeilen nach unten: X-, Y-Versatz; ihre Muster aus `deco_pic` nach der Breite, keins: verborgen); dann `deco_frame` für ihr Y. HL und BC bleiben. | |
+| `deco_frame` | `build_sprites`, `deco_add` | Pro gezeigter Dekoration (`DECO_Y`, ausgerollt): das Y des Ankers = ihre oberste Zeile − `show_scroll`; hinter dem Ende des Flusses (Y ≥ 200) der Anker verborgen (alle sechs mit ihm); ihre zweite Zeile unter dem Fluss verborgen (keine Zeilen eines Sprites reichen über `OBJ_LAST`, wo das Clip-Fenster der Sprites das des Panels wird). | 400 / 400 |
+| `deco_clear` | `init_tables`, `finish_reset` | Keine Dekoration: alle 36 Sprites verborgen, `deco_next` 0. | |
 | `build_copper` | `build_sprites` | Nur wenn die Norm gewechselt hat (`cp_built` 0, `tv_setup`) oder die Farben aus- oder angingen (`colour_bank` 0 oder nicht, gegen `cp_bank_on`): die nach dem Grau der Anzeige wiederhergestellten Ufereinträge (`CP_RESTORE`: ihre Farben, schwarz solange die Farben aus sind), dann `copper_start` und der Teil der Anzeige (`copper_panel`) in die Liste, das End-WAIT. `cp_full` = 1. In bank_colours.asm. | 100 / 100 |
-| `apply` | nach `wait_frame` | Der Scroll von Layer 2 (NR $17), die Attribute der Sprites (Port $57, OTIR 5 pro Sprite; die überzähligen des vorigen Frames versteckt), die Farben von Granate, Panzer und Flugzeug (Sprite-Palette), die Farben 0, 2, 3 von Layer 2, sein Clip-Fenster (während Layer 2 nach einem Reset gelöscht wird, ab dessen zweitem Frame: nur die Zeilen des Panels, `l2_hidden`; `l2_clip_y2` die letzte Zeile des Fensters aus `tv_setup`), `panel_frame`, der Copper: gestoppt, die ganze Liste gesendet, wenn `cp_full`, sonst nur das X-Scroll-Byte der Laufschrift, neu gestartet (Modus %11). Der Bildschirm aus nach langem Leerlauf (IDLE_TIME). Nicht in den Zahlen oben. | — |
+| `apply` | nach `wait_frame` | Das Scrollen von Layer 2 (NR $17), die Liste der Sprites ab Sprite 0 ganz (Port $57: 315 Bytes, zwei OTIR), die Farben von Rand und Wasser der Dekorationen (Sprite-Palettenbank 7: schwarz, während die Zeilen des Flusses verborgen sind), die Farben von Granate, Panzer und Flugzeug (Sprite-Palette), die Farben 0, 2, 3 von Layer 2, sein Clip-Fenster (während Layer 2 nach einem Reset gelöscht wird, ab seinem zweiten Bild: nur die Zeilen des Panels, `l2_hidden`; `l2_clip_y2` die letzte Zeile des Fensters aus `tv_setup`), `panel_frame`, der Copper: angehalten, die ganze Liste gesendet, wenn `cp_full`, sonst nur das X-Scroll-Byte der Laufschrift, neu gestartet (Modus %11). Der Bildschirm aus nach langer Untätigkeit (IDLE_TIME). Nicht in den Zahlen oben. | — |
 | `panel_frame` | `apply` | Das Panel: nur die Positionen, die `panel_put` aufgelistet hat (`pf_dirty`; alle nach der Kopie von `start_attract` und `tv_setup`), jede aus `.cells` (die Zelle ihrer linken Hälfte; das erste Zeichen der Zeile nur seine rechte Hälfte), 2 Zellen der Kachel 2·Code + Hälfte und die Farbbits als Paletten-Offset. Die Laufschrift (Hälfte h bei 8h − X0, X0 = 16·TEXT_LO + 38 − 2·FINE_SCROLL): ein Ring in Kartenzeile 26 (Hälfte h in Spalte h mod 40; nur die seit dem letzten Frame neuen Hälften geschrieben, `.ring_write`; alle 40 nach einem Sprung), der X-Scroll X0 mod 320 (9 Bit: `CP_XSCROLL_HI_BACK`, `CP_XSCROLL_BACK`); das Clip-Fenster der Tilemap rechts S = X0 & 7 Punkte kürzer (die Spalte, die umläuft); Sprite 70 (Muster 20, Paletten-Offset 6) bei X 320 − S mit Hälfte h0 + 40 (seine 64 Byte geschrieben, wenn sie sich ändert: `.spr_pattern`). Die Sprites von Nadel und Logo. | ~1 700 die Laufschrift, ~200 das Panel, ~1 400 Nadel und Logo |
 
 Daten: `copper_start` (Index 1 der Palette von Layer 2, ein NOP, wo NR $4A war (die Farbe von T), Y- und X-Scroll der Tilemap 0: ihre Zeilen die des Bildschirms, nichts in den Reihen außerhalb der Anzeige), `copper_panel_ntsc`/`_pal` (in Seite 7, copper_panels.asm: `tv_setup` kopiert einen über Slot 2 nach `copper_panel`; derselbe Aufbau, also gelten die Abstände für beide: Zeile 200: der Y-Scroll der Tilemap für die erste Reihe der Anzeige (`CP_PANEL_Y`, von `tv_setup` gesetzt), die Farben 0–10 von Layer 2 schwarz (`CP_COLOURS`: auch die Ufereinträge, da die Reihen unter der Anzeige alte Flusszeilen zeigen) und das Fenster der Sprites ab Zeile 215 abwärts (`OBJ_LAST` + 1, unter den Zeilen jedes Objekts; Nadel und Logo tiefer); 201: grau (`COPPER_GREY`, von `tv_setup` gesetzt); der Y-Scroll der Tilemap pro Reihe der Anzeige; Zeile 230 (240 PAL): die Farben 0–10 zurück (`CP_RESTORE`: die des Ufers durch `build_copper`, die von Kante und Wasser durch `apply`, `CP_EDGE_BACK`); Y- und X-Scroll der Laufschrift (`CP_XSCROLL_HI_BACK`, `CP_XSCROLL_BACK`); bei `wait_line`: das Fenster der Sprites wieder das des Flusses). `apply` schickt die Bytes von der Kante bis zum X-Scroll (`.cp_send`), wenn die Liste nicht ganz geschickt wird.
@@ -359,7 +366,8 @@ mappt (siehe NOTES: das Knistern).
 |---|---|---|
 | `panel_init` | `start` (Seite 7 bei $6000) | Die Zeichensätze des Atari dort gebaut, wo das Spiel sie baut (OS-Schrift aus `font.inc`, die Symbole der Cartridge), jedes Zeichen als zwei Kacheln (Kacheln 0–127 die des Panels, 128–255 die der Laufschrift) in Seiten 10–11, die Palette und die Register der Tilemap (NR $6B/$6C/$6E/$6F, Clip), die Sprite-Muster von Nadel und Logo, `edge_lo`/`edge_hi` (der erste und letzte gesetzte Punkt jedes Bytes, für den Kantentest). |
 | `pl_pics` | `panel_init`, vor `obj_pics` (Seite 7) | Die 10 Frames des Flugzeugs (14 Zeilen), die 8 des Panzers (11 Zeilen) und die 7 der Granate (16 Zeilen) aus ihren Zeigertabellen im ROM, wie `prepare` sie in den Player-Missile-Speicher kopiert: je ein 4-Bit-Muster (ein Punkt: 2 Pixel mit Wert 1), geteilt von Frames mit einer Adresse, keines für ein ganz leeres ($FF); die Kugel (8 Zeilen zu einem Punkt) und die Rakete des Hubschraubers (eine Zeile zu 4 Punkten). Muster ab 0 (20 davon). |
-| `obj_pics` | `panel_init` (Seite 7) | Die Bilder der Objekte: für Typen 7–15 die Arten, die sie haben können (ihre eigene, die von `ROM_NEXT_KIND` unter $0C, die der Explosion aus 2 und 3), jede auch gespiegelt, height + 1 Zeilen; 58 Bilder als 4-Bit-Muster ab 24, der Wert eines Punkts der Platz der Farbe seiner Zeile in Palettenbank 14 (Typen 12, 15) oder 15 (die anderen); `obj_head`/`obj_e` für `obj_lookup`. |
+| `obj_pics` | `panel_init` (Seite 7) | Die Bilder der Objekte: für die Typen 7–15 die Arten, die sie haben können (ihre eigene, die von `ROM_NEXT_KIND` unter $0C, die der Explosion ab 2 und 3), jede auch gespiegelt, height + 1 Zeilen; 58 Bilder als 4-Bit-Muster ab 24 (ein Muster pro 16 Zeilen), der Wert eines Punkts der Platz der Farbe seiner Zeile in Palettenbank 14 (Typen 12, 15) oder 15 (die anderen); `obj_lookup` (`obj_head`/`obj_e`) hält jedes Bild einmal; `obj_pic` (2 Seiten: gerade, gespiegelt; Art × 16 + Typ) das Muster mit seiner Bank in Bit 7, für `ds_obj`. |
+| `deco_pics` | `panel_init`, nach `obj_pics` | Die Bilder der Dekorationen für jede Breite (3, 4, 5, 6, 8, 10 Bytes): ihr Bitmap als bis zu 3 × 2 Sprites (16 Punkte = 4 Bytes nach rechts, in doppelter Breite; 16 Zeilen nach unten), die erste Zeile des Bitmaps die unterste; der Wert eines Punkts: das Ufer durchsichtig (0), schwarz 1, der Rand 2, das Wasser 3 (Palettenbank 7; 1 schwarz hier, 2 und 3 von `apply`); 18 Muster nach denen der Objekte, `deco_pic` (6 × Breite + 3 × Zeile + Spalte, $FF keins). |
 
 ## load_rom.asm (Seite 7)
 
@@ -381,7 +389,13 @@ mappt (siehe NOTES: das Knistern).
 - **Abgerollte Einsprungpunkte**: `snd_sum` springt für den Rest in die Mitte eines `rept`-Blocks.
 - **Slot 2** ist ein Arbeitsfenster: Eine Routine, die dort eine Seite braucht, mappt sie und stellt nichts zurück; der nächste Benutzer mappt seine eigene. **Slot 3** muss Seite 12 bleiben, solange der Ton spielt.
 - **Tabellen sind seitenausgerichtet**, damit `ld h,high table / ld l,index` der Zugriff ist: `edge_lo/edge_hi`, `obj_head`, `ov_exp2`/`ov_exp4`, `eg_*`, `bg_*`, die Palette.
-- **Die Prüfungen**: Nach jeder Änderung vergleicht `nxcheck` jedes Frame Zustand und Bildschirmspeicher, die Uferfarbe pro Zeile, die Objekte wie gezeichnet, die Liste und den Speicher des Coppers und am Ende das Bild mit dem C++-Port. Der volle Satz dauert ~25 Minuten auf 2 Kernen (HANDOFF.de.md, *Methode*). Ein misslungenes Assemblieren hinterlässt die alten Seiten: zuerst die Ausgabe des Builds prüfen.
+- **Die Prüfungen**: nach jeder Änderung vergleicht `nxcheck` jedes Bild mit dem C++-Port: den
+  Zustand, jede Flusszeile in Layer 2 mit den Ufern der Zeile des Ports, die Uferfarbe je
+  Zeile, Liste und Speicher des Copper und das ganze Bild jedes Bildes. Der volle Satz dauert
+  ~25 Minuten auf 2 Kernen (HANDOFF.de.md, *Methode*). Ein gescheitertes Assemblieren lässt die
+  alten Seiten stehen: zuerst die Ausgabe des Builds ansehen.
 - **Messen**: `NXHISTALL=Datei` (alle Frames) oder `NXHIST=Datei` (ein Frame) und `tools/prof.py`; `NXSLOW=T` listet die Frames über T Takten. `NXHISTAPPLY=Datei` tut dasselbe für `apply` (ab dem Ende von `wait_frame`) und druckt dessen Mittel und Maximum; `tools/prof_local.py build/test.sym Datei Frames [Routine…]` teilt die Zeit auch nach lokalen Labels auf (`ds_edge_test.row`, `panel_frame.mod`, …). Die schwersten Frames: `-stress` mit `NXBRIDGE=80 NXGHOST=1 NXGAME=1`.
-- **apply** (~7 400 pro Frame, nicht in den Tabellen oben): die Laufschrift ~1 700 (der X-Scroll mod 320 per Subtraktion ~650 davon), Nadel und Logo ~1 400, das Panel ~200 (nur was sich geändert hat), die Attribute der Sprites ~1 800, die Liste des Coppers ~1 200.
+- **apply** (~13 900 pro Bild, nicht in den Tabellen oben): die Liste der Sprites ~6 600 (315
+  Bytes: alle 63 Sprites jedes Bild), die Laufschrift ~1 700, Nadel und Logo ~1 400, das Panel
+  ~200 (nur was sich änderte), die Liste des Copper ~1 400.
 - **Eine Neufassung** stellt man am schnellsten durch einen Test-Build sicher, der den neuen Weg jedes Frame neben dem alten ausführt und zählt, wo sie sich unterscheiden (so gemacht für die Kollisionszeilen, das Platzieren, die Cursor), und lässt dann den alten fallen.
