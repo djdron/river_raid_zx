@@ -38,10 +38,10 @@ NTSC idzie o 17% szybciej (60 klatek na sekundę zamiast 50), panel i przewijany
 wyżej, czyszczenie pamięci po katastrofie trwa 13 klatek zamiast 8, na PAL od poziomu $2F
 składy paliwa są trochę rzadsze itd. (warianty PAL i NTSC portu C++).
 
-Szybkość: przy 28 MHz praca klatki na początku gry zajmuje średnio około 21% klatki 50 Hz, w
+Szybkość: przy 28 MHz praca klatki na początku gry zajmuje średnio około 12% klatki 50 Hz, w
 najcięższych scenach (wszystkie miejsca wrogów zajęte, pełna prędkość, ciągły ogień, od mostu
-80) najwyżej około 41%; żadna klatka się nie spóźnia ani na PAL, ani na NTSC. Działa więc też
-przy 14 MHz: nawet najcięższe klatki zajmują około 83% klatki 50 Hz i 98% klatki 60 Hz.
+80) najwyżej około 29%; żadna klatka się nie spóźnia ani na PAL, ani na NTSC. Działa więc też
+przy 14 MHz: nawet najcięższe klatki zajmują około 47% klatki 50 Hz i 54% klatki 60 Hz.
 Dźwięk to z tego około 25 000 taktów (4% klatki), do ~40 000 z wybuchami i pociskiem
 helikoptera; w zajętej klatce robi mniej próbek i resztę zostawia następnym klatkom.
 

@@ -24,11 +24,8 @@ nxcheck (`NXHISTALL=Datei`, dann `python3 tools/prof.py build/test.sym Datei 60`
 die Bilder), auf dem Build der Prüfung (der Code des Spiels: Bildschirmspeicher gibt es in
 keinem). Zwei Läufe:
 
-- **A**: PAL, Bot 1, 3 000 Bilder vom Start (das übliche frühe Spiel): ~81 000 pro Bild im
-  Schnitt, ~147 000 höchstens;
-- **B**: `-stress` ab Brücke 80, PAL, 6 000 Bilder (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: alle
-  Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~130 000 im Schnitt, ~172 000 höchstens
-  (NTSC ~126 000 / ~161 000; bei 14 MHz NTSC ~104 000 / ~132 000 von ~240 000).
+- **A**: PAL, Bot 1, 3 000 Bilder vom Start (das übliche frühe Spiel): ~69 900 pro Bild im Schnitt, ~144 400 höchstens;
+- **B**: `-stress` ab Brücke 80, PAL, 6 000 Bilder (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~122 700 im Schnitt, ~161 900 höchstens (NTSC ~118 900 / ~153 700; bei 14 MHz PAL ~100 700 / ~134 300 von ~283 500, NTSC ~97 600 / ~129 300 von ~240 000, zwei Bilder am Anfang zu spät).
 
 Ein Bild hat ~567 000 Takte bei PAL und ~481 000 bei NTSC (halb so viel bei 14 MHz). `apply`
 (und damit `panel_frame`) läuft nach der gemessenen Arbeit (unter der Laufschrift) und ist
@@ -40,11 +37,11 @@ Nach Teilen (A / B):
 
 | Teil | A | B |
 |---|---|---|
-| die Anzeige: Platzieren der Objekte und Kollisionen (`display_simple`, `display_objs`, `display_hits`, `sp_*`) | 29 300 | 43 500 |
+| die Anzeige: Platzieren der Objekte und Kollisionen (`display_simple`, `display_objs`, `display_hits`) | 16 900 | 34 700 |
 | Ton (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 25 500 | 37 900 |
-| neue Flusszeilen (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 400 | 35 100 |
-| Sprites und die Liste des Copper (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 000 | 2 400 |
-| die Spiellogik und der Rest (`prepare`, `main_loop`, `move_objects`, `random_step`, das Drucken der Anzeige, …) | 11 000 | 12 400 |
+| neue Flusszeilen (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 300 | 35 300 |
+| Sprites und die Liste des Copper (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
+| die Spiellogik und der Rest (`prepare`, `main_loop`, `move_objects`, `random_step`, das Drucken der Anzeige, …) | 11 000 | 12 300 |
 
 Die teuersten Routinen (A / B):
 
@@ -52,31 +49,29 @@ Die teuersten Routinen (A / B):
 |---|---|---|---|
 | `rl_cols` | 11 300 | 26 000 | render |
 | `pk_noise` | 4 600 | 13 000 | sound_pulses |
-| `display` (eigener Code) | 9 700 | 11 400 | display_simple |
+| `display` (eigener Code) | 4 800 | 9 400 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
-| `ds_obj` | 6 000 | 8 500 | display_objs |
-| `ds_edge_test` | 2 600 | 8 300 | display_simple |
-| `dh_pf` | 4 400 | 6 000 | dh_pf |
+| `ds_edge_test` | 2 400 | 7 800 | display_simple |
+| `ds_obj` | 3 400 | 7 700 | display_objs |
+| `dh_pf` | 2 300 | 5 000 | dh_pf |
 | `move_objects` | 2 000 | 3 900 | game |
 | `ay_out` | 3 400 | 3 400 | sound_ay_run |
 | `snd_fill` | 2 800 | 2 800 | sound |
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
 | `ay_frame` | 2 200 | 2 800 | sound_ay_run |
 | `rl_next` | 1 000 | 2 300 | spans |
-| `dh_obj` | 1 300 | 1 700 | display_hits |
 | `scroll_objects` | 600 | 1 400 | river_gen |
 | `pk_g4` | 0 | 1 400 (~9 000 in einem Bild, wenn die Rakete klingt) | sound_pulses |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
-| `draw_line` | 500 | 1 100 | river_gen |
+| `draw_line` | 500 | 1 200 | river_gen |
 | `render_line` (eigener Code) | 500 | 1 100 | render |
+| `dh_sprites` | 1 000 | 1 000 | display_hits |
 | `build_sprites` | 900 | 1 000 | sprites |
 | `obj_off` | 900 | 900 | sprites |
+| `dh_obj` | 300 | 800 | display_hits |
 | `deco_frame` | 400 | 400 | sprites |
 
-Das schwerste Bild von B (~172 000): der Ton bis ~60 000 (das Rauschen und die Rakete auf dem
-DAC, ~180 Pulse), das Platzieren und die Randtests (`display`, `ds_obj`, `ds_edge_test`)
-~30 000, die Kollisionen (`dh_pf`, `dh_bits`, `dh_obj`, `hit_*`) ~25 000. `rl_cols` ist jetzt
-die teuerste Routine: sie füllt die ganze Zeile in der Uferfarbe und dann das Wasser darüber.
+Das schwerste Bild von B (~161 900): der Ton ~49 000 (das Rauschen und die Rakete auf dem DAC: `pk_noise` ~13 800, `pk_g4` ~8 100), die neuen Flusszeilen ~35 000 (`rl_cols` ~25 600), das Platzieren und die Kantentests (`display`, `ds_obj`, `ds_edge_test`) ~36 000, die Kollisionen (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~16 000. `rl_cols` ist die teuerste Routine: sie füllt die ganze Zeile mit der Farbe des Ufers und dann das Wasser darüber.
 
 (`prof.py` nimmt den Namen einer Routine vom nächsten globalen Label unterhalb der Adresse,
 also kann ein Daten-Label direkt vor Code dessen Zeit bekommen; die Symbole von Seite 12 bei
@@ -97,7 +92,7 @@ läuft.)
 | 6 | $C000–$DFFF | 6: Code | — |
 | 7 | $E000–$FFFF | 1: Variablen, Tabellen (darunter die Lücken des Ufers `bg_*`), der Stack (von $0000 abwärts bis über $FF00) | — |
 
-Seite 4 endet bei ~$9A2D (von $A000), Seite 6 bei ~$D546 (von $E000), Seite 7 bei ~$6D51 (der
+Seite 4 endet bei ~$9B79 (von $A000), Seite 6 bei ~$D4C0 (von $E000), Seite 7 bei ~$6DDC (der
 Build gibt sie aus): der Fahrplan des DLI, der Bildschirmspeicher und der Cache der Sprites,
 die weg sind, haben Platz gelassen. Code zwischen Seiten zu verschieben ist, wie früher Platz
 gefunden wurde (`display_objs.asm` stand in der Lücke vor der Ausrichtung der Palette in Seite
@@ -244,23 +239,23 @@ Jedes Objekt steht beim y seines Slots, auf den Fluss zugeschnitten, und seine K
 schlichte Geometrie. Was es hinterlässt: die zwei Sprites jedes Objekts am Platz seines Slots
 (`ds_obj`), die Ergebnisse der Kollisionen in HIT und die Randflags der Slots.
 
-`display` (~11 800 / 13 500 eigene):
+`display` (~4 800 / 9 400 eigene):
 
 1. `dh_lists` (die Deskriptoren der anderen Sprites), `dh_sprites` (HIT = $FF, dann die anderen Sprites mit dem Ufer und untereinander).
-2. `.slot`, pro Slot ab FIRST_SLOT: IY auf der Art des Slots (Seite 5: Typ, X, Größe bei IY + 11, + 22, + 33, dort gelesen, keine Kopien), Y und die Flags behalten (`ds_y`, `ds_flags`), `ds_edge_kind`; der Anfang = max(y, $5D); die erste Zeile = y + height[type] − Anfang (≥ $80: nach oben verschwunden, der nächste); X = Anfang + 3 (über 255: das Ende); Zeilen = min(Zeile + 1, 256 − X); `ds_rowp` das Byte der ersten Zeile; `ds_obj` (seine Sprites). Die ersten Zeilen von Form und Farben werden an Ort und Stelle ermittelt (DE, BC für `ds_obj`). Die Tabellen des ROM (Höhe, Form, Farben) werden mit 8-Bit-Summen gelesen (`ROM_SHAPES` und `ROM_COLOURS` beginnen am Seitenanfang).
-3. Die Kante (P3PF) für die Arten 8–$0D (`ds_edge_kind`: Hubschrauber, Ballons, Schiffe wenden an ihr): `ds_edge_test`, dann die Flags des Slots (Bit 0).
+2. `.slot`, pro Slot ab FIRST_SLOT: IY auf der Art des Slots (Seite 5: Typ, X, Größe bei IY + 11, + 22, + 33, dort gelesen, keine Kopien), Y und die Flags behalten (C, D; `ds_flags`); der Anfang = max(y, $5D); die erste Zeile = y + height[type] − Anfang (≥ $80: nach oben verschwunden, der nächste); X = Anfang + 3 (über 255: das Ende); Zeilen = min(Zeile + 1, 256 − X); `ds_rowp` das Byte der ersten Zeile; `ds_obj` (seine Sprites). Die ersten Zeilen von Form und Farben werden an Ort und Stelle ermittelt (DE, BC für `ds_obj`). Die Tabellen des ROM (Höhe, Form, Farben) werden mit 8-Bit-Summen gelesen (`ROM_SHAPES` und `ROM_COLOURS` beginnen am Seitenanfang). Ein leerer Slot (Arten 0 und 1: die leere Form des ROM) wird ganz übersprungen: keine Sprites, keine Tests.
+3. Die Kante (P3PF) für die Arten 8–$0D (IY + 0: Hubschrauber, Ballons, Schiffe wenden an ihr): `ds_edge_test`, dann die Flags des Slots (Bit 0).
 4. Gegen die Kugel, die Granate (keine Brücke) und das Flugzeug: `dh_obj`; eine Berührung speichert den Slot (HIT_BULLET_OBJECT, HIT_SHELL_OBJECT, HIT_PLANE_OBJECT), also bleibt der letzte den Bildschirm hinunter.
 5. `.end`: `test_ghost` (Test-Builds).
 
 | Routine | aufgerufen | was und wie | A / B |
 |---|---|---|---|
-| `ds_edge_test` | `display`, pro Objekt der Arten 8–$0D | A = $02, wenn die Spanne einer Zeile (vom ersten Punkt zum letzten) die Kante auf ihrer Flusszeile trifft (das `edgeTouches` des C++-Ports). Das Rechteck des Objekts (X bis X + 8, 16 oder 32 Takte; nichts über Takt 255) pro Zeile gegen die Wasserlücken der Zeile (`eg_*`, der Index der Zeile um eins weiter); darin: die nächste Zeile. Sonst erster und letzter Punkt der Zeile (`edge_lo`/`edge_hi` nach der Größe, plus X) gegen die Zahlen der Zeile (`ln_edge`), kein Punkt für Punkt. | 3 200 / 10 200 |
+| `ds_edge_test` | `display`, pro Objekt der Arten 8–$0D | A = $02, wenn die Spanne einer Zeile (vom ersten Punkt zum letzten) die Kante auf ihrer Flusszeile trifft (das `rowTouches` des C++-Ports). Das Rechteck des Objekts (X bis X + 8, 16 oder 32 Takte; nichts über Takt 255) pro Zeile gegen die Wasserlücken der Zeile (`eg_*`, der Index der Zeile um eins weiter); darin: die nächste Zeile. Sonst erster und letzter Punkt der Zeile (`edge_lo`/`edge_hi` nach der Größe, plus X) gegen die Zahlen der Zeile (`ln_edge`), kein Punkt für Punkt. | 2 400 / 7 800 |
 
 ## display_objs.asm
 
 | Routine | aufgerufen | was und wie | A / B |
 |---|---|---|---|
-| `ds_obj` | `display`, pro Objekt mit Zeilen | Die zwei Sprites des Objekts, ganz an den Platz seines Slots geschrieben (`spr_obj` + 10 × Slot): sein Bild aus `obj_pic` (nach Art, Typ und Spiegelung: Seite + gespiegelt, Art × 16 + Typ; keins: `ob_miss`, Test-Builds, nicht gezeichnet), X = 2·(x − 52) mit der Bank und Bit 8 von X, die Skalierung (doppelte oder vierfache Breite), die ersten 16 Zeilen ab seiner ersten Zeile, die nächsten 16 (Muster + 1), wenn der Typ höher als 16 Zeilen ist, sonst verborgen (Byte 3 = $40); ein Sprite, dessen erste Zeile unter dem Fluss liegt, verborgen. Ein Objekt, dessen erste Zeile auf oder über Zeile 28 liegt (über dem oberen Rand des Flusses), wird um k = start − y Zeilen nach oben gerückt, sodass seine Sprites seine ganze Form sind und das Clip-Fenster der Sprites sie beschneidet. Am Ende von Seite 4. | 6 000 / 8 500 |
+| `ds_obj` | `display`, pro Objekt mit Zeilen | Die zwei Sprites des Objekts, ganz an den Platz seines Slots geschrieben (`spr_obj` + 10 × Slot): sein Bild aus `obj_pic` (nach Art, Typ und Spiegelung: Seite + gespiegelt, Art × 16 + Typ; keins: `ob_miss`, Test-Builds, nicht gezeichnet), X = 2·(x − 52) mit der Bank und Bit 8 von X, die Skalierung (doppelte oder vierfache Breite), die ersten 16 Zeilen ab seiner ersten Zeile, die nächsten 16 (Muster + 1), wenn der Typ höher als 16 Zeilen ist, sonst verborgen (Byte 3 = $40); ein Sprite, dessen erste Zeile unter dem Fluss liegt, verborgen. Ein Objekt, dessen erste Zeile auf oder über Zeile 28 liegt (über dem oberen Rand des Flusses), wird um k = start − y Zeilen nach oben gerückt, sodass seine Sprites seine ganze Form sind und das Clip-Fenster der Sprites sie beschneidet. Am Ende von Seite 4. | 3 400 / 7 700 |
 
 ## display_hits.asm: die Kollisionen als Geometrie
 
@@ -271,18 +266,17 @@ beschrieben (was bleibt, einmal beim Start aus `dh_template` kopiert, `dh_init`;
 auf Zeile L ist das Byte bei Basis + L: die Form des Frames aus dem ROM (Basis = ihre Adresse −
 die erste Zeile, `dh_shape`, `dh_base`); die Zeilen von Rakete und Kugel sind `dh_ones` (alle
 gesetzt) unter ihren Masken, schon in der Vorlage auf die Plätze der Punkte gedreht ($03 um 6: $C0; Bit 5 der Kugel um 2: $80), also wird keine Zeile gedreht. Nach einem Reset (`pm_empty`, bis zum nächsten
-`prepare`) keine Zeilen.
+`prepare`) keine Zeilen. Ein leeres Bild (die leere Form des ROM bei $B900: das Flugzeug im Demo, kein Panzer) hat keine Zeilen (`dh_shape`) und berührt nichts: `dh_pf` und `dh_pair` kehren sofort zurück.
 
 | Routine | aufgerufen | was und wie | A / B |
 |---|---|---|---|
 | `dh_lists` | Anfang von `display` | Zeilen, Positionen und Basen der Deskriptoren; dann das Ende jedes (Feld 2). | 1 300 / 1 300 |
 | `dh_sprites` | `display` | HIT = $FF, dann HIT 0, wo: der Panzer die Kante trifft (P1PF), das Flugzeug das Ufer (P2PF), Rakete und Kugel Ufer oder Kante (M0PF, M2PF): `dh_pf`; das Flugzeug und die Granate (P2PL Bit 0), die Rakete und das Flugzeug (M0PL): `dh_pair`. | |
-| `dh_pf` | `dh_sprites` | In Seite 12 (`dh_pf.asm`, wie beim TS-Conf). Zuerst das Rechteck gegen die Lücken auf allen Zeilen des Sprites auf einmal (`DH_GAP`): auf jeder darin, nichts; sonst Zeile für Zeile: das Byte der Zeile unter der Maske (keins: die nächste Zeile), ihr Rechteck (X bis X + ihre Takte) in den Lücken der Zeile (A: Bit 0 die des Wassers `eg_*`, Bit 1 die des Ufers `bg_*`); darin nichts; sonst die Funktion `sp_*` (DE: `sp_edge`, `sp_bank`, `sp_under`). NZ bei der ersten Berührung. | 4 400 / 6 000 |
-| `sp_edge`, `sp_bank`, `sp_under` | `dh_pf` | Die Zeile eines Sprites gegen die Flusszeile `bm_line` (`sp_line`: ihr Index), wie das `spanTouches` des C++-Ports: erster und letzter Punkt (`sp_ends`: `edge_lo`, `edge_hi`, die Breite nach der Größe, plus X), auf die Takte 32–224 beschnitten, gegen die Zahlen der Zeile: `ln_edge` nicht im Wasser und auf einer Lücke des Ufers, `ln_bank` nicht in einer Lücke des Ufers, `ln_under` nicht im Wasser (`LN_INSIDE`). | |
+| `dh_pf` | `dh_sprites` | In Seite 12 (`dh_pf.asm`, wie beim TS-Conf). Ein leeres Sprite (keine Zeilen): nichts. Zuerst das Rechteck gegen die Lücken auf allen Zeilen des Sprites auf einmal (`DH_GAP`; A: Bit 0 die des Wassers `eg_*`, Bit 1 die des Ufers `bg_*`): auf jeder darin, nichts; sonst Zeile für Zeile: das Byte der Zeile unter der Maske (keins: die nächste Zeile), der Takt seines ersten Punkts und hinter seinem letzten aus den fertigen Tabellen (B: `edge_lo`, oder `edge2_lo` für die verdoppelten Punkte der Rakete; plus X, 8 Bit, nicht aufs Playfield beschnitten) in den Test, auf den DE zeigt: `.tedge` (der Panzer: nicht im Wasser und auf einer Lücke des Ufers), `.tbank` (das Flugzeug: nicht in einer Lücke des Ufers), `.tunder` (Rakete, Geschoss: nicht im Wasser); das `rowTouches` des C++-Ports. NZ bei der ersten Berührung. | 2 300 / 5 000 |
 | `dh_pair` | `dh_sprites` | NZ: die Zeilen zweier Sprites treffen sich: `hit_setup` auf ihren Rechtecken (IX: jede Größe, die Rakete doppelt; IY: einfach), dann pro gemeinsamer Zeile ihre Bits (`dh_bits`) in `hit_test`. | |
 | `dh_bits`, `dh_end` | `dh_pf`, `dh_pair`, `dh_obj` | Die Bits von Sprite IX auf Zeile A: das Byte der Zeile unter der Maske, schon oben (Z: keine); die Zeile nach seiner letzten (`dh_lists` legt sie einmal pro Frame in Feld 2). | 400 / 500 |
-| `dh_obj` | `display`, pro Objekt (Geschoss, Granate, Flugzeug) | NZ: Sprite IX berührt die Zeilen des aktuellen Objekts (`ds_rowp`, ab der Zeile von X = `ds_counter`, `ds_rows` davon, bei X und Größe des Slots: IY + 22, + 33). Zuerst die gemeinsamen Zeilen (`ds_l1`, `ds_l2` aus `display`, das Ende des Sprites: die meisten Objekte haben keine), dann `hit_setup` auf dem Rechteck des Objekts (8, 16 oder 32 Takte) und dem des Sprites; pro Zeile das Zeilenbyte des Objekts (null: die nächste) und die Bits des Sprites in `hit_test`. | 4 900 / 6 100 |
-| `hit_setup` | `dh_obj`, `dh_pair` | Z: die Rechtecke (A ab B, C breit, Größe A; B ab D, E breit) treffen sich nicht auf dem Playfield; sonst `hit_test` für sie eingerichtet: das Byte von B um D = (X von B − X von A) & 7 nach rechts verschoben (Seiten `HT_LO` + D und `HT_HI` + D; D = 0: `HT_IDENT`, `HT_ZERO`), die Bytes K und K + 1 von A (K = dieser Abstand >> 3: das Byte selbst, die Seiten von `ov_exp2` oder `ov_exp4`, dahinter `HT_ZERO`); nur wo die Rechtecke über die Takte 32–223 reichen, Masken für die zwei Bytes von A. | 500 / 700 |
+| `dh_obj` | `display`, pro Objekt (Geschoss, Granate, Flugzeug) | NZ: Sprite IX berührt die Zeilen des aktuellen Objekts (`ds_rowp`, ab der Zeile von X = `ds_counter`, `ds_rows` davon, bei X und Größe des Slots: IY + 22, + 33). Zuerst die gemeinsamen Zeilen (`ds_l1`, `ds_l2` aus `display`, das Ende des Sprites: die meisten Objekte haben keine), dann `hit_setup` auf dem Rechteck des Objekts (8, 16 oder 32 Takte) und dem des Sprites; pro Zeile das Zeilenbyte des Objekts (null: die nächste) und die Bits des Sprites in `hit_test`. | 300 / 800 |
+| `hit_setup` | `dh_obj`, `dh_pair` | Z: die Rechtecke (A ab B, C breit, Größe A; B ab D, E breit) treffen sich nicht; sonst `hit_test` für sie eingerichtet: das Byte von B um D = (X von B − X von A) & 7 nach rechts verschoben (Seiten `HT_LO` + D und `HT_HI` + D; D = 0: `HT_IDENT`, `HT_ZERO`), die Bytes K und K + 1 von A (K = dieser Abstand >> 3: das Byte selbst, die Seiten von `ov_exp2` oder `ov_exp4`, dahinter `HT_ZERO`). Kein Beschneiden aufs Playfield: die Sprites bleiben darauf (das Flugzeug im Geistmodus wird in den Takten 33–215 gehalten). | 100 / 300 |
 | `hit_test` | `dh_obj`, `dh_pair` | NZ: Byte L von A und Byte C von B treffen sich: vier Tabellenzugriffe und UNDs, nichts berechnet (~100 Takte). | |
 | `hit_init` | `tv_setup` | Die Tabellen im Atari-RAM, das sonst niemand nutzt: Nullen bei $0A00, ein Byte wie es ist bei $1800, um D nach rechts verschoben bei $1100 + D × 256 und was es für das nächste Byte übrig lässt bei $1800 + D × 256 (D 1–7); `start_attract` lässt sie stehen. | einmal |
 
@@ -364,7 +358,7 @@ mappt (siehe NOTES: das Knistern).
 
 | Routine | aufgerufen | was und wie |
 |---|---|---|
-| `panel_init` | `start` (Seite 7 bei $6000) | Die Zeichensätze des Atari dort gebaut, wo das Spiel sie baut (OS-Schrift aus `font.inc`, die Symbole der Cartridge), jedes Zeichen als zwei Kacheln (Kacheln 0–127 die des Panels, 128–255 die der Laufschrift) in Seiten 10–11, die Palette und die Register der Tilemap (NR $6B/$6C/$6E/$6F, Clip), die Sprite-Muster von Nadel und Logo, `edge_lo`/`edge_hi` (der erste und letzte gesetzte Punkt jedes Bytes, für den Kantentest). |
+| `panel_init` | `start` (Seite 7 bei $6000) | Die Zeichensätze des Atari dort gebaut, wo das Spiel sie baut (OS-Schrift aus `font.inc`, die Symbole der Cartridge), jedes Zeichen als zwei Kacheln (Kacheln 0–127 die des Panels, 128–255 die der Laufschrift) in Seiten 10–11, die Palette und die Register der Tilemap (NR $6B/$6C/$6E/$6F, Clip), die Sprite-Muster von Nadel und Logo, `edge_lo`/`edge_hi` (der erste und letzte gesetzte Punkt jedes Bytes, für den Kantentest); `edge2_lo`/`edge2_hi`: dasselbe, verdoppelt (die Punkte eines Sprites der Größe 1, für `dh_pf`). |
 | `pl_pics` | `panel_init`, vor `obj_pics` (Seite 7) | Die 10 Frames des Flugzeugs (14 Zeilen), die 8 des Panzers (11 Zeilen) und die 7 der Granate (16 Zeilen) aus ihren Zeigertabellen im ROM, wie `prepare` sie in den Player-Missile-Speicher kopiert: je ein 4-Bit-Muster (ein Punkt: 2 Pixel mit Wert 1), geteilt von Frames mit einer Adresse, keines für ein ganz leeres ($FF); die Kugel (8 Zeilen zu einem Punkt) und die Rakete des Hubschraubers (eine Zeile zu 4 Punkten). Muster ab 0 (20 davon). |
 | `obj_pics` | `panel_init` (Seite 7) | Die Bilder der Objekte: für die Typen 7–15 die Arten, die sie haben können (ihre eigene, die von `ROM_NEXT_KIND` unter $0C, die der Explosion ab 2 und 3), jede auch gespiegelt, height + 1 Zeilen; 58 Bilder als 4-Bit-Muster ab 24 (ein Muster pro 16 Zeilen), der Wert eines Punkts der Platz der Farbe seiner Zeile in Palettenbank 14 (Typen 12, 15) oder 15 (die anderen); `obj_lookup` (`obj_head`/`obj_e`) hält jedes Bild einmal; `obj_pic` (2 Seiten: gerade, gespiegelt; Art × 16 + Typ) das Muster mit seiner Bank in Bit 7, für `ds_obj`. |
 | `deco_pics` | `panel_init`, nach `obj_pics` | Die Bilder der Dekorationen für jede Breite (3, 4, 5, 6, 8, 10 Bytes): ihr Bitmap als bis zu 3 × 2 Sprites (16 Punkte = 4 Bytes nach rechts, in doppelter Breite; 16 Zeilen nach unten), die erste Zeile des Bitmaps die unterste; der Wert eines Punkts: das Ufer durchsichtig (0), schwarz 1, der Rand 2, das Wasser 3 (Palettenbank 7; 1 schwarz hier, 2 und 3 von `apply`); 18 Muster nach denen der Objekte, `deco_pic` (6 × Breite + 3 × Zeile + Spalte, $FF keins). |
@@ -385,10 +379,10 @@ mappt (siehe NOTES: das Knistern).
 
 ## Was man wissen sollte, bevor man Code ändert
 
-- **Selbstmodifizierender Code** ist in heißen Schleifen üblich: gepatchte Direktwerte und Sprungziele (`.bx1/.be1/.bx2/.be2/.ex1/.ex2/.s1/.s2/.pv/.pv_bits/.pv_end/.pv_x` von `ds_edge_test`; `.mode/.x0a…/.x1d/.bits/.fn` von `dh_pf`; `.jp` von `snd_sum`; `.pf/.pq` der `pk_*`). Eine Variante muss Byte für Byte geprüft werden (ein übrig gebliebenes `add a,a` hat einmal den Ton verdoppelt).
+- **Selbstmodifizierender Code** ist in heißen Schleifen üblich: gepatchte Direktwerte und Sprungziele (`.bx1/.be1/.bx2/.be2/.ex1/.ex2/.s1/.s2` von `ds_edge_test`; `.q/.bx0/.bx1/.mask/.k/.tab/.xs/.xe/.test` von `dh_pf`; `.jp` von `snd_sum`; `.pf/.pq` der `pk_*`). Eine Variante muss Byte für Byte geprüft werden (ein übrig gebliebenes `add a,a` hat einmal den Ton verdoppelt).
 - **Abgerollte Einsprungpunkte**: `snd_sum` springt für den Rest in die Mitte eines `rept`-Blocks.
 - **Slot 2** ist ein Arbeitsfenster: Eine Routine, die dort eine Seite braucht, mappt sie und stellt nichts zurück; der nächste Benutzer mappt seine eigene. **Slot 3** muss Seite 12 bleiben, solange der Ton spielt.
-- **Tabellen sind seitenausgerichtet**, damit `ld h,high table / ld l,index` der Zugriff ist: `edge_lo/edge_hi`, `obj_head`, `ov_exp2`/`ov_exp4`, `eg_*`, `bg_*`, die Palette.
+- **Tabellen sind seitenausgerichtet**, damit `ld h,high table / ld l,index` der Zugriff ist: `edge_lo/edge_hi`, `edge2_lo/edge2_hi`, `obj_head`, `ov_exp2`/`ov_exp4`, `eg_*`, `bg_*`, die Palette.
 - **Die Prüfungen**: nach jeder Änderung vergleicht `nxcheck` jedes Bild mit dem C++-Port: den
   Zustand, jede Flusszeile in Layer 2 mit den Ufern der Zeile des Ports, die Uferfarbe je
   Zeile, Liste und Speicher des Copper und das ganze Bild jedes Bildes. Der volle Satz dauert

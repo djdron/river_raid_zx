@@ -22,11 +22,8 @@ Czasy to takty rdzenia Nexta przy 28 MHz na klatkę, uśrednione, z histogramu n
 liczbę klatek), na wersji do sprawdzania (kod gry: pamięci ekranu nie ma w żadnej). Dwa
 przebiegi:
 
-- **A**: PAL, bot 1, 3 000 klatek od startu (zwykła wczesna gra): ~81 000 na klatkę średnio,
-  ~147 000 najwyżej;
-- **B**: `-stress` od mostu 80, PAL, 6 000 klatek (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: wszystkie
-  sloty zajęte, pełna prędkość, ciągły ogień): ~130 000 średnio, ~172 000 najwyżej (NTSC
-  ~126 000 / ~161 000; przy 14 MHz NTSC ~104 000 / ~132 000 z ~240 000).
+- **A**: PAL, bot 1, 3 000 klatek od startu (zwykła wczesna gra): ~69 900 na klatkę średnio, ~144 400 najwyżej;
+- **B**: `-stress` od mostu 80, PAL, 6 000 klatek (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: wszystkie sloty zajęte, pełna prędkość, ciągły ogień): ~122 700 średnio, ~161 900 najwyżej (NTSC ~118 900 / ~153 700; przy 14 MHz PAL ~100 700 / ~134 300 z ~283 500, NTSC ~97 600 / ~129 300 z ~240 000, dwie klatki na początku spóźnione).
 
 Klatka ma ~567 000 taktów w PAL i ~481 000 w NTSC (połowę przy 14 MHz). `apply` (a z nim
 `panel_frame`) idzie po mierzonej pracy (pod przewijanym napisem) i nie ma go w tych liczbach:
@@ -37,11 +34,11 @@ Według części (A / B):
 
 | część | A | B |
 |---|---|---|
-| wyświetlanie: rozmieszczanie obiektów i kolizje (`display_simple`, `display_objs`, `display_hits`, `sp_*`) | 29 300 | 43 500 |
+| wyświetlanie: rozmieszczanie obiektów i kolizje (`display_simple`, `display_objs`, `display_hits`) | 16 900 | 34 700 |
 | dźwięk (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 25 500 | 37 900 |
-| nowe wiersze rzeki (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 400 | 35 100 |
-| sprite'y i lista Coppera (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 000 | 2 400 |
-| logika gry i reszta (`prepare`, `main_loop`, `move_objects`, `random_step`, drukowanie panelu, …) | 11 000 | 12 400 |
+| nowe wiersze rzeki (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 300 | 35 300 |
+| sprite'y i lista Coppera (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
+| logika gry i reszta (`prepare`, `main_loop`, `move_objects`, `random_step`, drukowanie panelu, …) | 11 000 | 12 300 |
 
 Najdroższe procedury (A / B):
 
@@ -49,31 +46,29 @@ Najdroższe procedury (A / B):
 |---|---|---|---|
 | `rl_cols` | 11 300 | 26 000 | render |
 | `pk_noise` | 4 600 | 13 000 | sound_pulses |
-| `display` (własny kod) | 9 700 | 11 400 | display_simple |
+| `display` (własny kod) | 4 800 | 9 400 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
-| `ds_obj` | 6 000 | 8 500 | display_objs |
-| `ds_edge_test` | 2 600 | 8 300 | display_simple |
-| `dh_pf` | 4 400 | 6 000 | dh_pf |
+| `ds_edge_test` | 2 400 | 7 800 | display_simple |
+| `ds_obj` | 3 400 | 7 700 | display_objs |
+| `dh_pf` | 2 300 | 5 000 | dh_pf |
 | `move_objects` | 2 000 | 3 900 | game |
 | `ay_out` | 3 400 | 3 400 | sound_ay_run |
 | `snd_fill` | 2 800 | 2 800 | sound |
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
 | `ay_frame` | 2 200 | 2 800 | sound_ay_run |
 | `rl_next` | 1 000 | 2 300 | spans |
-| `dh_obj` | 1 300 | 1 700 | display_hits |
 | `scroll_objects` | 600 | 1 400 | river_gen |
 | `pk_g4` | 0 | 1 400 (~9 000 w klatce, gdy brzmi rakieta) | sound_pulses |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
-| `draw_line` | 500 | 1 100 | river_gen |
+| `draw_line` | 500 | 1 200 | river_gen |
 | `render_line` (własny kod) | 500 | 1 100 | render |
+| `dh_sprites` | 1 000 | 1 000 | display_hits |
 | `build_sprites` | 900 | 1 000 | sprites |
 | `obj_off` | 900 | 900 | sprites |
+| `dh_obj` | 300 | 800 | display_hits |
 | `deco_frame` | 400 | 400 | sprites |
 
-Najcięższa klatka B (~172 000): dźwięk do ~60 000 (szum i rakieta na DAC, ~180 impulsów),
-rozmieszczanie i testy krawędzi (`display`, `ds_obj`, `ds_edge_test`) ~30 000, kolizje
-(`dh_pf`, `dh_bits`, `dh_obj`, `hit_*`) ~25 000. Najdroższą procedurą jest teraz `rl_cols`:
-wypełnia cały wiersz kolorem brzegu, a potem wodę na nim.
+Najcięższa klatka B (~161 900): dźwięk ~49 000 (szum i rakieta na DAC: `pk_noise` ~13 800, `pk_g4` ~8 100), nowe linie rzeki ~35 000 (`rl_cols` ~25 600), rozmieszczanie i testy krawędzi (`display`, `ds_obj`, `ds_edge_test`) ~36 000, kolizje (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~16 000. `rl_cols` to najdroższa procedura: wypełnia cały wiersz kolorem brzegu, a potem wodę na nim.
 
 (`prof.py` bierze nazwę procedury z najbliższej globalnej etykiety poniżej adresu, więc etykieta
 danych tuż przed kodem może zabrać jego czas; symbole strony 12 pod $6000-$7FFF oznaczają
@@ -93,7 +88,7 @@ Sloty 8K ($0000, $2000, … $E000) i strony w nich:
 | 6 | $C000–$DFFF | 6: kod | — |
 | 7 | $E000–$FFFF | 1: zmienne, tablice (wśród nich przerwy brzegu `bg_*`), stos (od $0000 w dół, ponad $FF00) | — |
 
-Strona 4 kończy się pod ~$9A2D (z $A000), strona 6 pod ~$D546 (z $E000), strona 7 pod ~$6D51
+Strona 4 kończy się pod ~$9B79 (z $A000), strona 6 pod ~$D4C0 (z $E000), strona 7 pod ~$6DDC
 (budowanie je wypisuje): zniknięcie rozkładu DLI, pamięci ekranu i pamięci podręcznej sprite'ów
 zostawiło miejsce. Przenoszenie kodu między stronami to sposób, w jaki znajdowano miejsce
 wcześniej (`display_objs.asm` stał w luce przed wyrównaniem palety w stronie 4, teraz na jej
@@ -236,23 +231,23 @@ obiekt stoi na y swojego slotu, przycięty do rzeki, a jego kolizje to zwykła g
 zostawia: dwa sprite'y każdego obiektu na miejscu jego slotu (`ds_obj`), wyniki kolizji w HIT i
 flagi krawędzi slotów.
 
-`display` (~11 800 / 13 500 własnych):
+`display` (~4 800 / 9 400 własnych):
 
 1. `dh_lists` (deskryptory pozostałych sprite'ów), `dh_sprites` (HIT = $FF, potem pozostałe sprite'y z brzegiem i ze sobą).
-2. `.slot`, dla każdego slotu od FIRST_SLOT: IY na rodzaju slotu (strona 5: typ, X, rozmiar pod IY + 11, + 22, + 33, czytane tam, bez kopii), Y i flagi zachowane (`ds_y`, `ds_flags`), `ds_edge_kind`; początek = max(y, $5D); pierwszy wiersz = y + height[type] − początek (≥ $80: zniknął w górę, następny); X = początek + 3 (ponad 255: koniec); wierszy = min(wiersz + 1, 256 − X); `ds_rowp` bajt pierwszego wiersza; `ds_obj` (jego sprite'y). Pierwsze wiersze kształtu i kolorów wylicza się na miejscu (DE, BC dla `ds_obj`). Tablice ROM (wysokość, kształt, kolory) czytane są dodawaniem 8-bitowym (`ROM_SHAPES` i `ROM_COLOURS` zaczynają się od początku strony).
-3. Krawędź (P3PF) dla rodzajów 8–$0D (`ds_edge_kind`: helikoptery, balony, statki zawracają przy niej): `ds_edge_test`, potem flagi slotu (bit 0).
+2. `.slot`, dla każdego slotu od FIRST_SLOT: IY na rodzaju slotu (strona 5: typ, X, rozmiar pod IY + 11, + 22, + 33, czytane tam, bez kopii), Y i flagi zachowane (C, D; `ds_flags`); początek = max(y, $5D); pierwszy wiersz = y + height[type] − początek (≥ $80: zniknął w górę, następny); X = początek + 3 (ponad 255: koniec); wierszy = min(wiersz + 1, 256 − X); `ds_rowp` bajt pierwszego wiersza; `ds_obj` (jego sprite'y). Pierwsze wiersze kształtu i kolorów wylicza się na miejscu (DE, BC dla `ds_obj`). Tablice ROM (wysokość, kształt, kolory) czytane są dodawaniem 8-bitowym (`ROM_SHAPES` i `ROM_COLOURS` zaczynają się od początku strony). Pusty slot (rodzaje 0 i 1: pusty kształt ROM) jest pomijany w całości: żadnych sprite'ów, żadnych testów.
+3. Krawędź (P3PF) dla rodzajów 8–$0D (IY + 0: helikoptery, balony, statki zawracają przy niej): `ds_edge_test`, potem flagi slotu (bit 0).
 4. Wobec pocisku, pocisku czołgu (nie most) i samolotu: `dh_obj`; dotknięcie zapisuje slot (HIT_BULLET_OBJECT, HIT_SHELL_OBJECT, HIT_PLANE_OBJECT), więc zostaje ostatni w dół ekranu.
 5. `.end`: `test_ghost` (buildy testowe).
 
 | procedura | wywołanie | co i jak | A / B |
 |---|---|---|---|
-| `ds_edge_test` | `display`, na każdy obiekt rodzajów 8–$0D | A = $02, jeśli rozpiętość wiersza (od pierwszego punktu do ostatniego) trafia na krawędź w swojej linii (`edgeTouches` portu C++). Prostokąt obiektu (X do X + 8, 16 lub 32 taktów; nic za taktem 255) w każdym wierszu przeciw przerwom wody linii (`eg_*`, indeks linii rośnie o jeden); w przerwie — następny wiersz. Inaczej pierwszy i ostatni punkt wiersza (`edge_lo`/`edge_hi` według rozmiaru, plus X) przeciw liczbom linii (`ln_edge`), bez porównania punkt po punkcie. | 3 200 / 10 200 |
+| `ds_edge_test` | `display`, na każdy obiekt rodzajów 8–$0D | A = $02, jeśli rozpiętość wiersza (od pierwszego punktu do ostatniego) trafia na krawędź w swojej linii (`rowTouches` portu C++). Prostokąt obiektu (X do X + 8, 16 lub 32 taktów; nic za taktem 255) w każdym wierszu przeciw przerwom wody linii (`eg_*`, indeks linii rośnie o jeden); w przerwie — następny wiersz. Inaczej pierwszy i ostatni punkt wiersza (`edge_lo`/`edge_hi` według rozmiaru, plus X) przeciw liczbom linii (`ln_edge`), bez porównania punkt po punkcie. | 2 400 / 7 800 |
 
 ## display_objs.asm
 
 | procedura | wywołanie | co i jak | A / B |
 |---|---|---|---|
-| `ds_obj` | `display`, dla każdego obiektu z wierszami | Dwa sprite'y obiektu, zapisane w całości na miejscu jego slotu (`spr_obj` + 10 × slot): jego obraz z `obj_pic` (według rodzaju, typu i odbicia: strona + odbicie, rodzaj × 16 + typ; brak: `ob_miss`, wersje testowe, nierysowany), X = 2·(x − 52) z bankiem i bitem 8 X, skala (podwójna lub poczwórna szerokość), pierwsze 16 wierszy od jego pierwszego wiersza, następne 16 (wzór + 1), gdy typ jest wyższy niż 16 wierszy, inaczej ukryty (bajt 3 = $40); sprite, którego pierwszy wiersz jest pod rzeką, ukryty. Obiekt, którego pierwszy wiersz jest na linii 28 lub wyżej (nad górą rzeki), przesuwa się w górę o k = start − y wierszy, więc jego sprite'y to cały kształt, a okno sprite'ów go przycina. Na końcu strony 4. | 6 000 / 8 500 |
+| `ds_obj` | `display`, dla każdego obiektu z wierszami | Dwa sprite'y obiektu, zapisane w całości na miejscu jego slotu (`spr_obj` + 10 × slot): jego obraz z `obj_pic` (według rodzaju, typu i odbicia: strona + odbicie, rodzaj × 16 + typ; brak: `ob_miss`, wersje testowe, nierysowany), X = 2·(x − 52) z bankiem i bitem 8 X, skala (podwójna lub poczwórna szerokość), pierwsze 16 wierszy od jego pierwszego wiersza, następne 16 (wzór + 1), gdy typ jest wyższy niż 16 wierszy, inaczej ukryty (bajt 3 = $40); sprite, którego pierwszy wiersz jest pod rzeką, ukryty. Obiekt, którego pierwszy wiersz jest na linii 28 lub wyżej (nad górą rzeki), przesuwa się w górę o k = start − y wierszy, więc jego sprite'y to cały kształt, a okno sprite'ów go przycina. Na końcu strony 4. | 3 400 / 7 700 |
 
 ## display_hits.asm: kolizje jako geometria
 
@@ -262,18 +257,17 @@ wierszach sprite'ów. Pięć innych sprite'ów opisują 10-bajtowe deskryptory w
 rozmiar, numer sprite'a, pierwsza linia, wiersze, szerokość w taktach, baza (starsza)
 (`DH_SIZE` = 10; `DH_SHELL`, `DH_TANK`, `DH_PLANE`, `DH_MISSILE`, `DH_BULLET`). Wiersz na linii L
 to bajt pod bazą + L: kształt klatki z ROM (baza = jego adres − pierwsza linia, `dh_shape`,
-`dh_base`); wiersze rakiety i pocisku to `dh_ones` (wszystkie ustawione) pod ich maskami, obróconymi na miejsca punktów już w szablonie ($03 o 6: $C0; bit 5 pocisku o 2: $80), więc żaden wiersz nie jest obracany. Po resecie (`pm_empty`, do następnego `prepare`) brak wierszy.
+`dh_base`); wiersze rakiety i pocisku to `dh_ones` (wszystkie ustawione) pod ich maskami, obróconymi na miejsca punktów już w szablonie ($03 o 6: $C0; bit 5 pocisku o 2: $80), więc żaden wiersz nie jest obracany. Po resecie (`pm_empty`, do następnego `prepare`) brak wierszy. Pusta klatka (pusty kształt ROM pod $B900: samolot w demo, brak czołgu) nie ma wierszy (`dh_shape`) i niczego nie dotyka: `dh_pf` i `dh_pair` od razu wracają.
 
 | procedura | wywołanie | co i jak | A / B |
 |---|---|---|---|
 | `dh_lists` | początek `display` | Wiersze, pozycje i bazy deskryptorów; potem koniec każdego (pole 2). | 1 300 / 1 300 |
 | `dh_sprites` | `display` | HIT = $FF, potem HIT 0 tam, gdzie: czołg trafia na krawędź (P1PF), samolot na brzeg (P2PF), rakieta i pocisk na brzeg lub krawędź (M0PF, M2PF): `dh_pf`; samolot i pocisk czołgu (P2PL bit 0), rakieta i samolot (M0PL): `dh_pair`. | |
-| `dh_pf` | `dh_sprites` | W stronie 12 (`dh_pf.asm`, jak w TS-Conf). Najpierw prostokąt przeciw przerwom na wszystkich liniach sprite'a naraz (`DH_GAP`): w środku na każdej — nic; inaczej linia po linii: bajt wiersza pod maską (brak — następna linia), jego prostokąt (X do X + jego takty) w przerwach linii (A: bit 0 wody `eg_*`, bit 1 brzegu `bg_*`); w środku nic; inaczej funkcja `sp_*` (DE: `sp_edge`, `sp_bank`, `sp_under`). NZ przy pierwszym dotknięciu. | 4 400 / 6 000 |
-| `sp_edge`, `sp_bank`, `sp_under` | `dh_pf` | Wiersz sprite'a przeciw linii rzeki `bm_line` (`sp_line`: jej indeks), jak `spanTouches` portu C++: jego pierwszy i ostatni punkt (`sp_ends`: `edge_lo`, `edge_hi`, szerokość według rozmiaru, plus X), przycięte do taktów 32–224, przeciw liczbom linii: `ln_edge` nie w wodzie i na przerwie brzegu, `ln_bank` nie w przerwie brzegu, `ln_under` nie w wodzie (`LN_INSIDE`). | |
+| `dh_pf` | `dh_sprites` | W stronie 12 (`dh_pf.asm`, jak w TS-Conf). Pusty sprite (bez wierszy): nic. Najpierw prostokąt przeciw przerwom na wszystkich liniach sprite'a naraz (`DH_GAP`; A: bit 0 wody `eg_*`, bit 1 brzegu `bg_*`): w środku na każdej — nic; inaczej linia po linii: bajt wiersza pod maską (brak — następna linia), takt jego pierwszego punktu i za ostatnim z gotowych tablic (B: `edge_lo`, lub `edge2_lo` dla podwojonych punktów rakiety; plus X, 8 bitów, bez przycinania do playfieldu) do testu, na który wskazuje DE: `.tedge` (czołg: nie w wodzie i na przerwie brzegu), `.tbank` (samolot: nie w przerwie brzegu), `.tunder` (rakieta, pocisk: nie w wodzie); `rowTouches` portu C++. NZ przy pierwszym dotknięciu. | 2 300 / 5 000 |
 | `dh_pair` | `dh_sprites` | NZ: wiersze dwóch sprite'ów się spotykają: `hit_setup` na ich prostokątach (IX: dowolny rozmiar, rakieta podwójna; IY: pojedynczy), potem w każdej wspólnej linii ich bity (`dh_bits`) do `hit_test`. | |
 | `dh_bits`, `dh_end` | `dh_pf`, `dh_pair`, `dh_obj` | Bity sprite'a IX na linii A: bajt wiersza pod maską, już przy najstarszym bicie (Z: brak); linia po jego ostatnim wierszu (`dh_lists` wpisuje ją raz na klatkę do pola 2). | 400 / 500 |
-| `dh_obj` | `display`, na każdy obiekt (pocisk, pocisk czołgu, samolot) | NZ: sprite IX dotyka wierszy bieżącego obiektu (`ds_rowp`, od linii X = `ds_counter`, `ds_rows` ich, przy X i rozmiarze slotu: IY + 22, + 33). Najpierw wspólne linie (`ds_l1`, `ds_l2` z `display`, koniec sprite'a: większość obiektów nie ma żadnej), potem `hit_setup` na prostokącie obiektu (8, 16 lub 32 takty) i sprite'a; w każdej linii bajt wiersza obiektu (zero — następna) i bity sprite'a do `hit_test`. | 4 900 / 6 100 |
-| `hit_setup` | `dh_obj`, `dh_pair` | Z: prostokąty (A od B, szeroki na C, rozmiar A; B od D, szeroki na E) nie spotykają się na playfieldzie; inaczej `hit_test` ustawiony dla nich: bajt B przesunięty w prawo o D = (X B − X A) & 7 (strony `HT_LO` + D i `HT_HI` + D; D = 0: `HT_IDENT`, `HT_ZERO`), bajty K i K + 1 A (K = ta różnica >> 3: sam bajt, strony `ov_exp2` lub `ov_exp4`, za nimi `HT_ZERO`); tylko gdy prostokąty sięgają poza takty 32–223, maski dla dwóch bajtów A. | 500 / 700 |
+| `dh_obj` | `display`, na każdy obiekt (pocisk, pocisk czołgu, samolot) | NZ: sprite IX dotyka wierszy bieżącego obiektu (`ds_rowp`, od linii X = `ds_counter`, `ds_rows` ich, przy X i rozmiarze slotu: IY + 22, + 33). Najpierw wspólne linie (`ds_l1`, `ds_l2` z `display`, koniec sprite'a: większość obiektów nie ma żadnej), potem `hit_setup` na prostokącie obiektu (8, 16 lub 32 takty) i sprite'a; w każdej linii bajt wiersza obiektu (zero — następna) i bity sprite'a do `hit_test`. | 300 / 800 |
+| `hit_setup` | `dh_obj`, `dh_pair` | Z: prostokąty (A od B, szeroki na C, rozmiar A; B od D, szeroki na E) nie spotykają się; inaczej `hit_test` ustawiony dla nich: bajt B przesunięty w prawo o D = (X B − X A) & 7 (strony `HT_LO` + D i `HT_HI` + D; D = 0: `HT_IDENT`, `HT_ZERO`), bajty K i K + 1 A (K = ta różnica >> 3: sam bajt, strony `ov_exp2` lub `ov_exp4`, za nimi `HT_ZERO`). Bez przycinania do playfieldu: sprite'y z niego nie wychodzą (samolot-duch trzymany w taktach 33–215). | 100 / 300 |
 | `hit_test` | `dh_obj`, `dh_pair` | NZ: bajt L A i bajt C B się spotykają: cztery odczyty z tablic i AND, nic się nie liczy (~100 taktów). | |
 | `hit_init` | `tv_setup` | Tablice w pamięci Atari, której nic innego nie używa: zera w $0A00, bajt taki, jaki jest, w $1800, przesunięty w prawo o D w $1100 + D × 256 i to, co zostawia następnemu bajtowi, w $1800 + D × 256 (D 1–7); `start_attract` ich nie rusza. | raz |
 
@@ -355,7 +349,7 @@ pierścień (zob. NOTES: trzaski).
 
 | procedura | wywołanie | co i jak |
 |---|---|---|
-| `panel_init` | `start` (strona 7 pod $6000) | Zestawy znaków Atari budowane tam, gdzie buduje je gra (czcionka systemu z `font.inc`, symbole kartridża), każdy znak jako dwa kafelki (kafelki 0–127 panelu, 128–255 napisu) w stronach 10–11, paleta i rejestry tilemapy (NR $6B/$6C/$6E/$6F, przycinanie), wzory sprite'ów wskazówki i logo, `edge_lo`/`edge_hi` (pierwszy i ostatni ustawiony punkt każdego bajtu, dla testu krawędzi). |
+| `panel_init` | `start` (strona 7 pod $6000) | Zestawy znaków Atari budowane tam, gdzie buduje je gra (czcionka systemu z `font.inc`, symbole kartridża), każdy znak jako dwa kafelki (kafelki 0–127 panelu, 128–255 napisu) w stronach 10–11, paleta i rejestry tilemapy (NR $6B/$6C/$6E/$6F, przycinanie), wzory sprite'ów wskazówki i logo, `edge_lo`/`edge_hi` (pierwszy i ostatni ustawiony punkt każdego bajtu, dla testu krawędzi); `edge2_lo`/`edge2_hi`: to samo, podwojone (punkty sprite'a rozmiaru 1, dla `dh_pf`). |
 | `pl_pics` | `panel_init`, przed `obj_pics` (strona 7) | 10 klatek samolotu (14 wierszy), 8 czołgu (11 wierszy) i 7 pocisku czołgu (16 wierszy) z ich tablic wskaźników w ROM, tak jak `prepare` kopiuje je do pamięci player-missile: po 4-bitowym wzorze (punkt: 2 piksele wartości 1), wspólny dla klatek z jednym adresem, żaden dla całkiem pustej ($FF); pocisk (8 wierszy po punkcie) i rakieta helikoptera (jeden wiersz 4 punktów). Wzory od 0 (20 sztuk). |
 | `obj_pics` | `panel_init` (strona 7) | Obrazy obiektów: dla typów 7–15 rodzaje, które mogą mieć (własny, rodzaje `ROM_NEXT_KIND` poniżej $0C, wybuchu od 2 i 3), każdy też odbity, height + 1 wierszy; 58 obrazów jako 4-bitowe wzory od 24 (wzór na 16 wierszy), wartość punktu to miejsce koloru jego wiersza w banku palety 14 (typy 12, 15) lub 15 (pozostałe); `obj_lookup` (`obj_head`/`obj_e`) trzyma każdy obraz raz; `obj_pic` (2 strony: prosto, odbite; rodzaj × 16 + typ) to wzór z bankiem w bicie 7, dla `ds_obj`. |
 | `deco_pics` | `panel_init`, po `obj_pics` | Obrazy dekoracji dla każdej szerokości (3, 4, 5, 6, 8, 10 bajtów): jej bitmapa jako do 3 × 2 sprite'ów (16 punktów = 4 bajty w prawo, w podwójnej szerokości; 16 wierszy w dół), pierwszy wiersz bitmapy najniższy; wartość punktu: brzeg przezroczysty (0), czarny 1, krawędź 2, woda 3 (bank palety 7; 1 czarny tutaj, 2 i 3 przez `apply`); 18 wzorów po wzorach obiektów, `deco_pic` (6 × szerokość + 3 × wiersz + kolumna, $FF brak). |
@@ -376,10 +370,10 @@ pierścień (zob. NOTES: trzaski).
 
 ## Co warto wiedzieć, zanim zmieni się kod
 
-- **Kod samomodyfikujący się** jest częsty w gorących pętlach: wpisywane wartości natychmiastowe i cele skoków (`.bx1/.be1/.bx2/.be2/.ex1/.ex2/.s1/.s2/.pv/.pv_bits/.pv_end/.pv_x` w `ds_edge_test`; `.mode/.x0a…/.x1d/.bits/.fn` w `dh_pf`; `.jp` w `snd_sum`; `.pf/.pq` w `pk_*`). Wariant trzeba sprawdzać bajt po bajcie (pozostawione `add a,a` raz podwoiło dźwięk).
+- **Kod samomodyfikujący się** jest częsty w gorących pętlach: wpisywane wartości natychmiastowe i cele skoków (`.bx1/.be1/.bx2/.be2/.ex1/.ex2/.s1/.s2` w `ds_edge_test`; `.q/.bx0/.bx1/.mask/.k/.tab/.xs/.xe/.test` w `dh_pf`; `.jp` w `snd_sum`; `.pf/.pq` w `pk_*`). Wariant trzeba sprawdzać bajt po bajcie (pozostawione `add a,a` raz podwoiło dźwięk).
 - **Rozwinięte punkty wejścia**: `snd_sum` skacze w środek bloku `rept` dla reszty.
 - **Slot 2** to okno robocze: procedura, której potrzebna jest tam strona, mapuje ją i nie przywraca; następny użytkownik mapuje swoją. **Slot 3** musi zostać stroną 12, gdy gra dźwięk.
-- **Tablice są wyrównane do strony**, żeby odczytem było `ld h,high table / ld l,index`: `edge_lo/edge_hi`, `obj_head`, `ov_exp2`/`ov_exp4`, `eg_*`, `bg_*`, paleta.
+- **Tablice są wyrównane do strony**, żeby odczytem było `ld h,high table / ld l,index`: `edge_lo/edge_hi`, `edge2_lo/edge2_hi`, `obj_head`, `ov_exp2`/`ov_exp4`, `eg_*`, `bg_*`, paleta.
 - **Sprawdzenia**: po każdej zmianie `nxcheck` co klatkę porównuje z portem C++ stan, każdy
   wiersz rzeki w Layer 2 z brzegami wiersza portu, kolor brzegu w wierszach, listę i pamięć
   Coppera i cały obraz każdej klatki. Pełny zestaw trwa ~25 minut na 2 rdzeniach

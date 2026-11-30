@@ -47,13 +47,11 @@ Kod źródłowy procedura po procedurze, co zmieniono we wspólnym kodzie Next, 
   drugiego układu, 3 i 4 na B i C pierwszego. W Xpeccy: włącz General Sound (i TurboSound
   NedoPC dla AY).
 
-Przy 14 MHz praca klatki zajmuje ~41 000 taktów średnio w trybie pokazowym (~60 000 najwyżej),
-~62 000 przy pełnej prędkości i ciągłym ogniu od mostu 80 (-stress), ~91 000 najwyżej, z
-~287 000; przy 7 MHz -stress od mostu 80 ~54 000 / ~79 000 z ~143 400 (żadna klatka nie
-spóźniona); przy 3,5 MHz (CAPS + 3) żadna klatka nie spóźnia się ani w zwykłej grze, ani przy
-pełnej prędkości od startu (bot 1, -stress: ~50 000 najwyżej, z ~71 700); tylko przy pełnej
-prędkości od mostu 80, ze wszystkimi slotami zajętymi, spóźnia się mniej więcej jedna klatka na
-czterdzieści.
+Przy 14 MHz praca klatki zajmuje ~30 000 taktów średnio w trybie pokazowym (~43 000 najwyżej),
+~56 000 przy pełnej prędkości i ciągłym ogniu od mostu 80 (-stress), ~78 000 najwyżej, z ~287
+000; przy 7 MHz -stress od mostu 80 ~46 000 / ~61 000 z ~143 400; przy 3,5 MHz (CAPS + 3) ~46
+000 / ~66 000 z ~71 700. Przy żadnej prędkości żadna klatka się nie spóźnia, nawet przy pełnej
+prędkości od mostu 80 ze wszystkimi slotami zajętymi.
 
 Pamięć (okna po 16K): $0000 RAM Atari (strona 1; praca startu, strona 3, póki trwa), $4000
 bufory, czcionka OS pod $7D00 (strona 5; `render_line` wstawia tam stronę obrazu, gdy rysuje),

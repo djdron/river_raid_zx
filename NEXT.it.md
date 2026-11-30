@@ -43,11 +43,11 @@ scritta scorrevole sono più in alto, la pulizia della memoria dopo uno schianto
 fotogrammi invece di 8, sul PAL dal livello $2F i depositi sono un po' più rari e così via (le
 varianti PAL e NTSC del port in C++).
 
-Velocità: a 28 MHz il lavoro di un fotogramma occupa in media circa il 21% di un fotogramma a
-50 Hz all'inizio di una partita, al massimo circa il 41% nelle scene più pesanti (tutti gli
+Velocità: a 28 MHz il lavoro di un fotogramma occupa in media circa il 12% di un fotogramma a
+50 Hz all'inizio di una partita, al massimo circa il 29% nelle scene più pesanti (tutti gli
 slot dei nemici occupati, velocità massima, fuoco continuo, dal ponte 80); nessun fotogramma è
 in ritardo né in PAL né in NTSC. Quindi gira anche a 14 MHz: anche i fotogrammi più pesanti
-occupano circa l'83% di un fotogramma a 50 Hz e il 98% di uno a 60 Hz. Il suono ne è circa
+occupano circa l'47% di un fotogramma a 50 Hz e il 54% di uno a 60 Hz. Il suono ne è circa
 25 000 cicli (il 4% di un fotogramma), fino a ~40 000 con esplosioni e il missile
 dell'elicottero; in un fotogramma pieno fa meno campioni e lascia il resto ai fotogrammi
 successivi.

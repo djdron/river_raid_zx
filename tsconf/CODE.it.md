@@ -39,10 +39,10 @@ Dall'istogramma di tscheck (`TSHISTALL=file`, poi `python3 ../tools/prof.py buil
 memoria dello schermo non c'è in nessuna delle due). Con un General Sound, così i rumori non
 costano nulla alla CPU principale. Due esecuzioni:
 
-- **A**: bot 1, 3 000 fotogrammi dall'inizio: il lavoro ~40 000 a fotogramma in media, ~58 500
+- **A**: bot 1, 3 000 fotogrammi dall'inizio: il lavoro ~30 500 a fotogramma in media, ~50 000
   al massimo;
 - **B**: `-stress` dal ponte 80, 6 000 fotogrammi (`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1
-  -stress`: tutti gli slot occupati, piena velocità, fuoco continuo): ~62 000 in media, ~91 000
+  -stress`: tutti gli slot occupati, piena velocità, fuoco continuo): ~55 600 in media, ~78 400
   al massimo.
 
 Il lavoro va da `apply_done` a `frame_done` (le attese dell'interrupt del fotogramma non
@@ -52,26 +52,25 @@ Per parti (A / B):
 
 | parte | A | B |
 |---|---|---|
-| il display: posizionamento degli oggetti e collisioni, gli sprite degli oggetti (`display`, `ds_*`, `dh_*`, `sp_*`, `hit_*`, `obj_off`) | 25 500 | 38 200 |
-| nuove righe del fiume (`river_gen`, `render_line`, `line_done`, `push_line`) | 4 300 | 10 000 |
+| il display: posizionamento degli oggetti e collisioni, gli sprite degli oggetti (`display`, `ds_*`, `dh_*`, `hit_*`, `obj_off`) | 15 900 | 31 700 |
+| nuove righe del fiume (`river_gen`, `render_line`, `line_done`, `push_line`) | 4 300 | 10 100 |
 | gli altri sprite (`build_sprites`, `pl_*`, `deco_*`, `sfile_put`) | 2 600 | 3 400 |
 | `apply`, il pannello e gli interrupt (`apply`, `panel_frame`, `panel_draw`, `irq`, la stampa del pannello) | 5 100 | 5 200 |
-| suono (`sound_driver`, `snd_*`, `gs_*`; senza scheda `ay_*`: ~5 800 in A) | 3 100 | 3 300 |
-| la logica del gioco e il resto (`move_objects`, `main_loop`, `random_step`, `vbi`, …) | 6 200 | 8 400 |
+| suono (`sound_driver`, `snd_*`, `gs_*`; senza scheda `ay_*`: ~5 800 in A) | 3 200 | 3 300 |
+| la logica del gioco e il resto (`move_objects`, `main_loop`, `random_step`, `vbi`, …) | 6 200 | 8 500 |
 
 Le routine più costose (A / B):
 
 | routine | A | B | file |
 |---|---|---|---|
-| `display` (codice proprio) | 8 800 | 10 300 | display_simple |
-| `ds_edge_test` | 2 300 | 7 500 | display_simple |
-| `ds_obj` | 4 400 | 6 300 | display_objs |
-| `dh_pf` | 4 000 | 5 500 | dh_pf |
+| `display` (codice proprio) | 4 700 | 9 200 | display_simple |
+| `ds_edge_test` | 2 100 | 6 600 | display_simple |
+| `ds_obj` | 2 600 | 6 200 | display_objs |
+| `dh_pf` | 2 100 | 4 500 | dh_pf |
 | `render_line` | 1 600 | 3 800 | render |
 | `move_objects` | 1 700 | 3 400 | game |
 | `gs_send` + `gs_wait_c` + `gs_wait_d` | 2 200 | 2 100 | sound_gs |
 | `panel_frame` | 1 600 | 1 600 | panel_ts |
-| `dh_obj` | 1 200 | 1 600 | display_hits |
 | `dh_lists` | 1 400 | 1 400 | display_hits |
 | `scroll_objects` | 600 | 1 400 | river_gen |
 | `draw_line` | 500 | 1 200 | river_gen |
@@ -79,18 +78,19 @@ Le routine più costose (A / B):
 | `apply` (codice proprio) | 1 000 | 1 000 | river_raid |
 | `pl_sprite` | 500 | 1 000 | sprites |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
+| `dh_obj` | 300 | 800 | display_hits |
 | `irq` | 800 | 800 | river_raid |
 | `deco_frame` | 600 | 800 | sprites |
-| `hit_setup` | 600 | 800 | display_hits |
 | `obj_off` | 400 | 400 | sprites |
+| `hit_setup` | 100 | 300 | display_hits |
 | `sfile_put` | 300 | 300 | river_raid |
 | `panel_draw` | 200 | 200 | panel_ts |
 
 A 7 MHz (`TSSPEED=1`, ~143 400 tick a fotogramma) il lavoro è le stesse istruzioni: `-stress`
-dal ponte 80 ~54 000 in media, ~79 000 al massimo, nessuno in ritardo; a 3,5 MHz (`TSSPEED=0`,
-~71 700 a fotogramma) bot 1 ~35 000 / ~50 000 e `-stress` dall'inizio ~34 000 / ~49 000,
-nessuno di 3 000 in ritardo; `-stress` dal ponte 80 ~53 000 / ~72 000, 67 di 3 000 in ritardo
-(un fotogramma in ritardo mostra di nuovo l'ultimo).
+dal ponte 80 ~46 000 in media, ~60 500 al massimo, nessuno in ritardo; a 3,5 MHz (`TSSPEED=0`,
+~71 700 a fotogramma) bot 1 ~24 800 / ~41 000 e `-stress` dall'inizio ~23 800 / ~39 800,
+nessuno di 3 000 in ritardo; `-stress` dal ponte 80 ~45 800 / ~65 700 su 6 000 fotogrammi,
+anche lì nessuno in ritardo.
 
 (`prof.py` prende il nome di una routine dall'etichetta globale più vicina sotto l'indirizzo. Gli
 indirizzi sotto $4000 sono il lavoro dell'avvio in INIT_PAGE: lasciarli fuori.)
@@ -102,15 +102,15 @@ Finestre da 16K e le pagine al loro interno (le pagine da 16K della scheda):
 | finestra | indirizzo | normalmente | rimappata da |
 |---|---|---|---|
 | 0 | $0000–$3FFF | 1 (`ATARI_PAGE`): la RAM dell'Atari agli indirizzi dell'originale | all'avvio: 3 (`INIT_PAGE`: lì girano `sprite_pics.asm`, `gs_load.asm`, `load_rom.asm`) |
-| 1 | $4000–$7FFF | 5 (`WORK_PAGE`): $4000 libero (`SPANS`: il buffer dei settori di load_rom all'avvio), buffer da $6000 (`ov_exp2/4`, `eg_*`, `bg_*`, `edge_lo/hi`, `rnd_tab`), il font dell'OS a $7D00 | `render_line`: una pagina dell'immagine del fiume (32–47); `panel_draw`: la mappa dei tile (7); all'avvio anche i tile (8) e le immagini degli sprite (24–31); sempre rimessa a 5 |
-| 2 | $8000–$BFFF | 2 (`CODE_PAGE`): codice fino a ~$9C06, la cartuccia a $A000 | — |
-| 3 | $C000–$FFFF | 6 (`HIGH_PAGE`): codice fino a ~$D553, poi a $E000 la finestra FM (`CRAM_SHADOW`: CRAM $E000–$E1FF, lo SFILE $E200–$E3FF; le scritture vanno anche nella RAM sotto), tabelle e variabili fino a ~$F557, lo stack, i vettori IM 2 a $FE00 | — |
+| 1 | $4000–$7FFF | 5 (`WORK_PAGE`): $4000 libero (`SPANS`: il buffer dei settori di load_rom all'avvio), buffer da $6000 (`ov_exp2/4`, `eg_*`, `bg_*`, `edge_lo/hi`, `edge2_*`, `rnd_tab`), il font dell'OS a $7D00 | `render_line`: una pagina dell'immagine del fiume (32–47); `panel_draw`: la mappa dei tile (7); all'avvio anche i tile (8) e le immagini degli sprite (24–31); sempre rimessa a 5 |
+| 2 | $8000–$BFFF | 2 (`CODE_PAGE`): codice fino a ~$9C35, la cartuccia a $A000 | — |
+| 3 | $C000–$FFFF | 6 (`HIGH_PAGE`): codice fino a ~$D43D, poi a $E000 la finestra FM (`CRAM_SHADOW`: CRAM $E000–$E1FF, lo SFILE $E200–$E3FF; le scritture vanno anche nella RAM sotto), tabelle e variabili fino a ~$F557, lo stack, i vettori IM 2 a $FE00 | — |
 
 Le immagini: il fiume dalla pagina 32 (`VID_PAGE`, 16 pagine: 512 righe di 512 byte, di ognuna
 320 punti visibili), la mappa dei tile (entrambi i livelli) nella pagina 7, i punti dei tile
 (quelli del livello 0 e i caratteri del pannello) dalla pagina 8, i 512×512 punti degli sprite
 nelle pagine 24–31 (`SGPAGE`). Il codice di INIT_PAGE finisce a ~$0D68, i buffer della pagina
-di lavoro a $7400. La finestra FM è accesa per sempre: nient'altro può usare $E000–$E3FF, e
+di lavoro a $7600. La finestra FM è accesa per sempre: nient'altro può usare $E000–$E3FF, e
 $E400–$E4FF sono i suoi registri (`palette_lo` è lì, solo letta).
 
 ## Il fotogramma
@@ -172,7 +172,7 @@ l'interrupt, `apply`, le palette del fiume, variabili e buffer.
 | `sfile_put` | `apply` | Le voci dello SFILE sono sempre le stesse (`spr_list`, vedi *sprites.asm*); il DMA le copia tutte (DMACTRL $85, da RAM allo SFILE, una raffica; la CPU lo programma soltanto). Mentre il DMA è occupato (la cancellazione di un reset) la CPU le copia attraverso la finestra FM a $E200. | 300 / 300 |
 | `clear_layer2_page` | `main_frame` durante `busy`, `restart` | Metà dell'immagine del fiume (256 righe × 160 byte, 4 pagine) a fotogramma con il riempimento del DMA (DMACTRL $14, 80 parole × 256 righe da `dma_zero`); niente nel primo fotogramma del reset (`l2_wait`); niente mentre il DMA è occupato. Il processore lo programma soltanto (~150 cicli). | |
 | `dma_wait` | `restart`, `init_video` | Finché il DMA non è libero (DMACTRL bit 7). | |
-| `init_tables` | `start` | Come quelle del Next (`ov_exp2/4`, `edge_lo/hi`, `dh_init`). | una volta |
+| `init_tables` | `start` | Come quelle del Next (`ov_exp2/4`, `edge_lo/hi`, `edge2_*`, `dh_init`). | una volta |
 | `init_video` | `start` | La modalità del fiume (VPAGE 32, VCONFIG $81, PALSEL 0); la mappa dei tile (pagina 7: le righe del livello 0 0–23 tile 1 nero, 184 tile 3 una linea nera sopra il grigio, 185–223 tile 2 grigio, 224–239 nero, le righe del fiume nessuno) e i punti dei suoi tile (pagina 8); T1YOFFS 6, T1XOFFS quello del pannello; i 128K degli sprite cancellati dal DMA; TSCONFIG $E0 (livelli di tile 0 e 1 e gli sprite accesi); la finestra FM accesa per sempre, CRAM e SFILE azzerati; `bank_init`; il colore del carro; HSINT, solo l'interrupt del fotogramma (INTMASK 1). | una volta |
 | `screen_black` | per prima in `start` | TSCONFIG 0, BORDER 0, tutto il 1K di CRAM e SFILE azzerato attraverso la finestra FM: nero, qualunque modalità abbia lasciato Wild Commander (il suo schermo ZX nella pagina 5 è dove vanno i buffer dell'avvio). | una volta |
 | `tv_setup` | `restart` | Solo PAL: `init_line_tables`, le colonne PAL di RANDOM, `rnd_tables`. | |

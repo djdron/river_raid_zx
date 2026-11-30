@@ -43,10 +43,10 @@ Absturz dauert 13 Bilder statt 8, Depots sind auf PAL ab Level $2F etwas seltene
 weiter (die PAL- und NTSC-Varianten des C++-Ports).
 
 Geschwindigkeit: Bei 28 MHz braucht die Arbeit eines Bildes am Anfang eines Spiels im Schnitt
-etwa 21% eines 50-Hz-Bildes, in den schwersten Szenen (alle Gegnerplätze belegt, volle
-Geschwindigkeit, Dauerfeuer, ab Brücke 80) höchstens etwa 41%; kein Bild kommt zu spät, weder
+etwa 12% eines 50-Hz-Bildes, in den schwersten Szenen (alle Gegnerplätze belegt, volle
+Geschwindigkeit, Dauerfeuer, ab Brücke 80) höchstens etwa 29%; kein Bild kommt zu spät, weder
 auf PAL noch auf NTSC. Also läuft es auch mit 14 MHz: Selbst die schwersten Bilder brauchen
-etwa 83% eines 50-Hz-Bildes und 98% eines 60-Hz-Bildes. Der Ton macht davon etwa 25 000 Takte
+etwa 47% eines 50-Hz-Bildes und 54% eines 60-Hz-Bildes. Der Ton macht davon etwa 25 000 Takte
 aus (4% eines Bildes), bis ~40 000 mit Explosionen und der Rakete des Hubschraubers; in einem
 vollen Bild macht er weniger Samples und überlässt den Rest den nächsten Bildern.
 

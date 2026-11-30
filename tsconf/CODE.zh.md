@@ -32,8 +32,8 @@
 
 时间是 TSConf 内核在 14 MHz（CPU 的时钟）下的节拍数，一帧约 286 800。来自 tscheck 的直方图（`TSHISTALL=文件`，然后 `python3 ../tools/prof.py build/test.sym 文件 60`，除以帧数），在检查用的构建上（`-DTEST`：游戏的代码；两者都没有屏幕内存）。带 General Sound，所以噪声不花主 CPU 任何时间。两次运行：
 
-- **A**：bot 1，从开始起 3 000 帧：工作平均每帧约 40 000，最多约 58 500；
-- **B**：从第 80 座桥起 `-stress`，6 000 帧（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：所有槽位占满，全速，一直开火）：平均约 62 000，最多约 91 000。
+- **A**：bot 1，从开始起 3 000 帧：工作平均每帧约 30 500，最多约 50 000；
+- **B**：从第 80 座桥起 `-stress`，6 000 帧（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：所有槽位占满，全速，一直开火）：平均约 55 600，最多约 78 400。
 
 工作是从 `apply_done` 到 `frame_done`（不算等帧中断的时间）；下面各部分还算上了 `apply` 和中断（约 6 000）。
 
@@ -41,26 +41,25 @@
 
 | 部分 | A | B |
 |---|---|---|
-| 显示：物体的放置和碰撞、物体的精灵（`display`、`ds_*`、`dh_*`、`sp_*`、`hit_*`、`obj_off`） | 25 500 | 38 200 |
-| 新的河流行（`river_gen`、`render_line`、`line_done`、`push_line`） | 4 300 | 10 000 |
+| 显示：物体的放置和碰撞、物体的精灵（`display`、`ds_*`、`dh_*`、`hit_*`、`obj_off`） | 15 900 | 31 700 |
+| 新的河流行（`river_gen`、`render_line`、`line_done`、`push_line`） | 4 300 | 10 100 |
 | 其他精灵（`build_sprites`、`pl_*`、`deco_*`、`sfile_put`） | 2 600 | 3 400 |
 | `apply`、面板和中断（`apply`、`panel_frame`、`panel_draw`、`irq`、面板打印） | 5 100 | 5 200 |
-| 声音（`sound_driver`、`snd_*`、`gs_*`；没有卡时 `ay_*`：A 中约 5 800） | 3 100 | 3 300 |
-| 游戏逻辑及其余（`move_objects`、`main_loop`、`random_step`、`vbi`、…） | 6 200 | 8 400 |
+| 声音（`sound_driver`、`snd_*`、`gs_*`；没有卡时 `ay_*`：A 中约 5 800） | 3 200 | 3 300 |
+| 游戏逻辑及其余（`move_objects`、`main_loop`、`random_step`、`vbi`、…） | 6 200 | 8 500 |
 
 最耗时的例程（A / B）：
 
 | 例程 | A | B | 文件 |
 |---|---|---|---|
-| `display`（自身代码） | 8 800 | 10 300 | display_simple |
-| `ds_edge_test` | 2 300 | 7 500 | display_simple |
-| `ds_obj` | 4 400 | 6 300 | display_objs |
-| `dh_pf` | 4 000 | 5 500 | dh_pf |
+| `display`（自身代码） | 4 700 | 9 200 | display_simple |
+| `ds_edge_test` | 2 100 | 6 600 | display_simple |
+| `ds_obj` | 2 600 | 6 200 | display_objs |
+| `dh_pf` | 2 100 | 4 500 | dh_pf |
 | `render_line` | 1 600 | 3 800 | render |
 | `move_objects` | 1 700 | 3 400 | game |
 | `gs_send` + `gs_wait_c` + `gs_wait_d` | 2 200 | 2 100 | sound_gs |
 | `panel_frame` | 1 600 | 1 600 | panel_ts |
-| `dh_obj` | 1 200 | 1 600 | display_hits |
 | `dh_lists` | 1 400 | 1 400 | display_hits |
 | `scroll_objects` | 600 | 1 400 | river_gen |
 | `draw_line` | 500 | 1 200 | river_gen |
@@ -68,14 +67,15 @@
 | `apply`（自身代码） | 1 000 | 1 000 | river_raid |
 | `pl_sprite` | 500 | 1 000 | sprites |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
+| `dh_obj` | 300 | 800 | display_hits |
 | `irq` | 800 | 800 | river_raid |
 | `deco_frame` | 600 | 800 | sprites |
-| `hit_setup` | 600 | 800 | display_hits |
 | `obj_off` | 400 | 400 | sprites |
+| `hit_setup` | 100 | 300 | display_hits |
 | `sfile_put` | 300 | 300 | river_raid |
 | `panel_draw` | 200 | 200 | panel_ts |
 
-在 7 MHz（`TSSPEED=1`，每帧约 143 400 节拍）下工作是同样的指令：从第 80 座桥起 `-stress` 平均约 54 000，最多约 79 000，没有迟到；在 3.5 MHz（`TSSPEED=0`，每帧约 71 700）下 bot 1 约 35 000 / 约 50 000，从开始 `-stress` 约 34 000 / 约 49 000，3 000 帧中没有迟到；从第 80 座桥起 `-stress` 约 53 000 / 约 72 000，3 000 帧中迟到 67 帧（迟到的帧再显示一次上一帧）。
+在 7 MHz（`TSSPEED=1`，每帧约 143 400 节拍）下工作是同样的指令：从第 80 座桥起 `-stress` 平均约 46 000，最多约 60 500，没有迟到；在 3.5 MHz（`TSSPEED=0`，每帧约 71 700）下 bot 1 约 24 800 / 约 41 000，从开始 `-stress` 约 23 800 / 约 39 800，3 000 帧中没有迟到；从第 80 座桥起 `-stress` 约 45 800 / 约 65 700（6 000 帧），同样没有迟到。
 
 （`prof.py` 用地址下方最近的全局标号作为例程名。低于 $4000 的地址是 INIT_PAGE 中的启动工作：不计。）
 
@@ -86,11 +86,11 @@
 | 窗口 | 地址 | 平时 | 被谁换页 |
 |---|---|---|---|
 | 0 | $0000–$3FFF | 1（`ATARI_PAGE`）：位于原版地址的 Atari 内存 | 启动时：3（`INIT_PAGE`：`sprite_pics.asm`、`gs_load.asm`、`load_rom.asm` 在那里运行） |
-| 1 | $4000–$7FFF | 5（`WORK_PAGE`）：$4000 空闲（`SPANS`：启动时 load_rom 的扇区缓冲），$6000 起是缓冲区（`ov_exp2/4`、`eg_*`、`bg_*`、`edge_lo/hi`、`rnd_tab`），$7D00 起是系统字体 | `render_line`：河流图像的一页（32–47）；`panel_draw`：图块地图（7）；启动时还有图块（8）和精灵的图像（24–31）；总是换回 5 |
-| 2 | $8000–$BFFF | 2（`CODE_PAGE`）：代码到约 $9C06，卡带在 $A000 | — |
-| 3 | $C000–$FFFF | 6（`HIGH_PAGE`）：代码到约 $D553，然后 $E000 起是 FM 窗口（`CRAM_SHADOW`：CRAM $E000–$E1FF，SFILE $E200–$E3FF；写入也会写到它下面的 RAM），表和变量到约 $F557，栈，$FE00 起是 IM 2 向量 | — |
+| 1 | $4000–$7FFF | 5（`WORK_PAGE`）：$4000 空闲（`SPANS`：启动时 load_rom 的扇区缓冲），$6000 起是缓冲区（`ov_exp2/4`、`eg_*`、`bg_*`、`edge_lo/hi`、`edge2_*`、`rnd_tab`），$7D00 起是系统字体 | `render_line`：河流图像的一页（32–47）；`panel_draw`：图块地图（7）；启动时还有图块（8）和精灵的图像（24–31）；总是换回 5 |
+| 2 | $8000–$BFFF | 2（`CODE_PAGE`）：代码到约 $9C35，卡带在 $A000 | — |
+| 3 | $C000–$FFFF | 6（`HIGH_PAGE`）：代码到约 $D43D，然后 $E000 起是 FM 窗口（`CRAM_SHADOW`：CRAM $E000–$E1FF，SFILE $E200–$E3FF；写入也会写到它下面的 RAM），表和变量到约 $F557，栈，$FE00 起是 IM 2 向量 | — |
 
-图像：河流从第 32 页起（`VID_PAGE`，16 页：512 行，每行 512 字节，每行显示 320 点），图块地图（两层）在第 7 页，图块的点（第 0 层的和面板的字符）从第 8 页起，精灵的 512×512 点在第 24–31 页（`SGPAGE`）。INIT_PAGE 的代码到约 $0D68 为止，工作页的缓冲区到 $7400。FM 窗口一直打开：别的东西都不能用 $E000–$E3FF，而 $E400–$E4FF 是它的寄存器（`palette_lo` 在那里，只读）。
+图像：河流从第 32 页起（`VID_PAGE`，16 页：512 行，每行 512 字节，每行显示 320 点），图块地图（两层）在第 7 页，图块的点（第 0 层的和面板的字符）从第 8 页起，精灵的 512×512 点在第 24–31 页（`SGPAGE`）。INIT_PAGE 的代码到约 $0D68 为止，工作页的缓冲区到 $7600。FM 窗口一直打开：别的东西都不能用 $E000–$E3FF，而 $E400–$E4FF 是它的寄存器（`palette_lo` 在那里，只读）。
 
 ## 一帧
 
@@ -136,7 +136,7 @@
 | `sfile_put` | `apply` | SFILE 的各项总是相同的（`spr_list`，见 *sprites.asm*）；DMA 把它们全部复制过去（DMACTRL $85，RAM 到 SFILE，一次突发；CPU 只是设置它）。DMA 忙时（重置时的清除），由 CPU 通过 $E200 的 FM 窗口复制。 | 300 / 300 |
 | `clear_layer2_page` | `busy` 期间的 `main_frame`、`restart` | 每帧用 DMA 填充清半幅河流图像（256 行 × 160 字节，4 页）（DMACTRL $14，从 `dma_zero` 起 80 字 × 256 行）；重置第一帧不做（`l2_wait`）；DMA 忙时不做。处理器只负责编程（约 150 周期）。 | |
 | `dma_wait` | `restart`、`init_video` | 等 DMA 空闲（DMACTRL 第 7 位）。 | |
-| `init_tables` | `start` | 与 Next 的相同（`ov_exp2/4`、`edge_lo/hi`、`dh_init`）。 | 一次 |
+| `init_tables` | `start` | 与 Next 的相同（`ov_exp2/4`、`edge_lo/hi`、`edge2_*`、`dh_init`）。 | 一次 |
 | `init_video` | `start` | 河流的模式（VPAGE 32，VCONFIG $81，PALSEL 0）；图块地图（第 7 页：第 0 层的第 0–23 行为图块 1 黑色，184 行为图块 3（灰色上的一条黑线），185–223 行为图块 2 灰色，224–239 行黑色，河流的行无图块）及其图块的点（第 8 页）；T1YOFFS 6，T1XOFFS 为面板的；用 DMA 清除精灵的 128K；TSCONFIG $E0（打开图块层 0 和 1 以及精灵）；永久打开 FM 窗口，CRAM 和 SFILE 清零；`bank_init`；坦克的颜色；HSINT，只开帧中断（INTMASK 1）。 | 一次 |
 | `screen_black` | `start` 的第一步 | TSCONFIG 0，BORDER 0，经 FM 窗口把 CRAM 和 SFILE 的全部 1K 清零：无论 Wild Commander 留下什么模式都变黑（它在第 5 页的 ZX 屏幕正是启动缓冲区所在之处）。 | 一次 |
 | `tv_setup` | `restart` | 只有 PAL：`init_line_tables`，RANDOM 的 PAL 列，`rnd_tables`。 | |

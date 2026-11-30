@@ -40,14 +40,14 @@ Takte bei 14 MHz, ~286 800 pro Frame. tscheck: die Arbeit von `apply_done` bis `
 
 | Lauf | Mittel | schwerstes | verspätet |
 |---|---|---|---|
-| Bot 1, 3 000 Bilder vom Start | ~40 000 | ~58 000 | 0 |
-| `-stress` ab Brücke 80 (alle Slots belegt, volle Geschwindigkeit, Dauerfeuer), 6 000 | ~62 000 | ~91 000 | 0 |
-| dasselbe bei 7 MHz (~143 400 pro Bild) | ~54 000 | ~79 000 | 0 |
-| 3,5 MHz, Bot 1, 3 000 (~71 700 pro Bild) | ~35 000 | ~50 000 | 0 |
-| 3,5 MHz, `-stress` vom Start, 3 000 | ~34 000 | ~49 000 | 0 |
-| 3,5 MHz, `-stress` ab Brücke 80, 3 000 | ~53 000 | ~72 000 | 67 |
+| Bot 1, 3 000 Bilder vom Start | ~30 500 | ~50 000 | 0 |
+| `-stress` ab Brücke 80 (alle Slots belegt, volle Geschwindigkeit, Dauerfeuer), 6 000 | ~55 600 | ~78 400 | 0 |
+| dasselbe bei 7 MHz (~143 400 pro Bild) | ~45 800 | ~60 500 | 0 |
+| 3,5 MHz, Bot 1, 3 000 (~71 700 pro Bild) | ~24 800 | ~41 000 | 0 |
+| 3,5 MHz, `-stress` vom Start, 3 000 | ~23 800 | ~39 800 | 0 |
+| 3,5 MHz, `-stress` ab Brücke 80, 6 000 | ~45 800 | ~65 700 | 0 |
 
-Bei 3,5 MHz (CAPS + 3) kommen Bilder nur bei voller Geschwindigkeit ab Brücke 80 mit allen Slots belegt zu spät (`-stress`, etwa eins von vierzig): ein verspätetes Bild zeigt das letzte noch einmal (der Bild-INT setzt die Register von apply zurück, und `wait_frame` wartet auf den nächsten INT, wie der Next auf seine Zeile); das Ereignis der Laufschrift geht auch nicht verloren (der INT setzt zuerst das VSINT des nächsten und gibt INTs vor seinem Ende frei), also flackert das Panel nicht.
+Bei 3,5 MHz (CAPS + 3) kommt jetzt kein Bild zu spät, nicht einmal bei voller Geschwindigkeit ab Brücke 80 mit allen Slots belegt (`-stress`: höchstens ~65 700 von ~71 700). Käme eins zu spät: ein verspätetes Bild zeigt das letzte noch einmal (der Bild-INT setzt die Register von apply zurück, und `wait_frame` wartet auf den nächsten INT, wie der Next auf seine Zeile); das Ereignis der Laufschrift geht auch nicht verloren (der INT setzt zuerst das VSINT des nächsten und gibt INTs vor seinem Ende frei), also flackert das Panel nicht.
 
 Die Zahlen stammen vom Build der Prüfung (`-DTEST`), der der Code des Spiels ist: Bildschirmspeicher gibt es in keinem.
 

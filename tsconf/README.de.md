@@ -50,13 +50,11 @@ Der Quelltext Routine für Routine, was am gemeinsamen Code des Next geändert i
   (`sound_ay.asm`): POKEY-Kanäle 1 und 2 auf A und B des zweiten Chips, 3 und 4 auf B und C
   des ersten. In Xpeccy: General Sound einschalten (und TurboSound NedoPC für die AYs).
 
-Bei 14 MHz braucht die Arbeit eines Bildes im Attract-Modus ~41 000 Takte im Schnitt (~60 000
-höchstens), ~62 000 bei voller Geschwindigkeit und Dauerfeuer ab Brücke 80 (-stress), ~91 000
-höchstens, von ~287 000; bei 7 MHz -stress ab Brücke 80 ~54 000 / ~79 000 von ~143 400 (kein
-Bild zu spät); bei 3,5 MHz (CAPS + 3) kommt weder im gewöhnlichen Spiel noch bei voller
-Geschwindigkeit vom Start an ein Bild zu spät (Bot 1, -stress: ~50 000 höchstens, von ~71 700);
-nur bei voller Geschwindigkeit ab Brücke 80 mit allen Slots belegt kommt etwa eins von vierzig
-zu spät.
+Bei 14 MHz braucht die Arbeit eines Bildes im Attract-Modus ~30 000 Takte im Schnitt (~43 000
+höchstens), ~56 000 bei voller Geschwindigkeit und Dauerfeuer ab Brücke 80 (-stress), ~78 000
+höchstens, von ~287 000; bei 7 MHz -stress ab Brücke 80 ~46 000 / ~61 000 von ~143 400; bei 3,5
+MHz (CAPS + 3) ~46 000 / ~66 000 von ~71 700. Bei keiner Geschwindigkeit kommt ein Bild zu
+spät, nicht einmal bei voller Geschwindigkeit ab Brücke 80 mit allen Slots belegt.
 
 Speicher (16K-Fenster): $0000 das RAM des Atari (Seite 1; die Arbeit des Starts, Seite 3,
 während er läuft), $4000 Puffer, der OS-Zeichensatz bei $7D00 (Seite 5; `render_line` legt beim

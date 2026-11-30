@@ -52,13 +52,12 @@ El código fuente rutina a rutina, qué cambió en el código compartido con el 
   segundo chip, 3 y 4 en B y C del primero. En Xpeccy: activa la General Sound (y el TurboSound
   NedoPC para los AY).
 
-A 14 MHz el trabajo de un fotograma lleva de media ~41 000 ticks en el modo de demostración
-(~60 000 como máximo), ~62 000 a toda velocidad disparando siempre desde el puente 80
-(-stress), ~91 000 como máximo, de ~287 000; a 7 MHz -stress desde el puente 80 ~54 000 /
-~79 000 de ~143 400 (ningún fotograma tarde); a 3,5 MHz (CAPS + 3) ningún fotograma llega tarde
-ni en el juego normal ni a toda velocidad desde el principio (bot 1, -stress: ~50 000 como
-máximo, de ~71 700); solo a toda velocidad desde el puente 80, con todos los slots ocupados,
-llega tarde más o menos uno de cada cuarenta.
+A 14 MHz el trabajo de un fotograma lleva de media ~30 000 ticks en el modo de demostración
+(~43 000 como máximo), ~56 000 a toda velocidad disparando siempre desde el puente 80
+(-stress), ~78 000 como máximo, de ~287 000; a 7 MHz -stress desde el puente 80 ~46 000 / ~61
+000 de ~143 400; a 3,5 MHz (CAPS + 3) ~46 000 / ~66 000 de ~71 700. A ninguna velocidad llega
+tarde ningún fotograma, ni siquiera a toda velocidad desde el puente 80 con todos los slots
+ocupados.
 
 Memoria (ventanas de 16K): $0000 la RAM del Atari (página 1; el trabajo del arranque, página 3,
 mientras corre), $4000 búferes, la fuente del SO en $7D00 (página 5; `render_line` pone allí

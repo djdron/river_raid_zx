@@ -48,12 +48,11 @@ The source routine by routine, what changed in the Next's shared code, and a tab
   second chip's A and B, 3 and 4 the first's B and C. On Xpeccy: turn the General Sound on
   (and TurboSound NedoPC for the AYs).
 
-At 14 MHz a frame's work takes ~41 000 ticks on average in the attract mode (~60 000 at most),
-~62 000 at full speed always firing from bridge 80 (-stress), ~91 000 at most, of ~287 000; at
-7 MHz -stress from bridge 80 ~54 000 / ~79 000 of ~143 400 (no frame late); at 3.5 MHz (CAPS +
-3) no frame comes late in ordinary play nor at full speed from the start (bot 1, -stress:
-~50 000 at most, of ~71 700); only at full speed from bridge 80, all slots taken, about one
-frame in forty does.
+At 14 MHz a frame's work takes ~30 000 ticks on average in the attract mode (~43 000 at most),
+~56 000 at full speed always firing from bridge 80 (-stress), ~78 000 at most, of ~287 000; at
+7 MHz -stress from bridge 80 ~46 000 / ~61 000 of ~143 400; at 3.5 MHz (CAPS + 3) ~46 000 / ~66
+000 of ~71 700. No frame comes late at any speed, not even at full speed from bridge 80 with
+all slots taken.
 
 Memory (16K windows): $0000 the Atari's RAM (page 1; the start's work, page 3, while it runs),
 $4000 buffers, the OS font at $7D00 (page 5; `render_line` puts a page of the picture there

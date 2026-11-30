@@ -40,14 +40,14 @@ Ticks at 14 MHz, ~286 800 a frame. tscheck: the work from `apply_done` to `frame
 
 | run | average | heaviest | late |
 |---|---|---|---|
-| bot 1, 3 000 frames from the start | ~40 000 | ~58 000 | 0 |
-| `-stress` from bridge 80 (all slots taken, full speed, always firing), 6 000 | ~62 000 | ~91 000 | 0 |
-| the same at 7 MHz (~143 400 a frame) | ~54 000 | ~79 000 | 0 |
-| 3.5 MHz, bot 1, 3 000 (~71 700 a frame) | ~35 000 | ~50 000 | 0 |
-| 3.5 MHz, `-stress` from the start, 3 000 | ~34 000 | ~49 000 | 0 |
-| 3.5 MHz, `-stress` from bridge 80, 3 000 | ~53 000 | ~72 000 | 67 |
+| bot 1, 3 000 frames from the start | ~30 500 | ~50 000 | 0 |
+| `-stress` from bridge 80 (all slots taken, full speed, always firing), 6 000 | ~55 600 | ~78 400 | 0 |
+| the same at 7 MHz (~143 400 a frame) | ~45 800 | ~60 500 | 0 |
+| 3.5 MHz, bot 1, 3 000 (~71 700 a frame) | ~24 800 | ~41 000 | 0 |
+| 3.5 MHz, `-stress` from the start, 3 000 | ~23 800 | ~39 800 | 0 |
+| 3.5 MHz, `-stress` from bridge 80, 6 000 | ~45 800 | ~65 700 | 0 |
 
-At 3.5 MHz (CAPS + 3) frames come late only at full speed from bridge 80 with all slots taken (`-stress`, about one in forty): a late frame shows the last one again (the frame's INT puts apply's registers back, and `wait_frame` waits for the next INT, as the Next's for its line); the scrolling line's event is not lost either (the INT puts the next one's VSINT out first and enables INTs before its end), so the panel does not flicker.
+At 3.5 MHz (CAPS + 3) no frame comes late now, not even at full speed from bridge 80 with all slots taken (`-stress`: ~65 700 at most of ~71 700). If one did: a late frame shows the last one again (the frame's INT puts apply's registers back, and `wait_frame` waits for the next INT, as the Next's for its line); the scrolling line's event is not lost either (the INT puts the next one's VSINT out first and enables INTs before its end), so the panel does not flicker.
 
 The numbers are from the check's build (`-DTEST`), which is the game's code: there is no screen memory in either.
 

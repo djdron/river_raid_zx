@@ -40,14 +40,14 @@ Takty przy 14 MHz, ~286 800 na klatkę. tscheck: praca od `apply_done` do `frame
 
 | przebieg | średnio | najcięższa | spóźnione |
 |---|---|---|---|
-| bot 1, 3 000 klatek od startu | ~40 000 | ~58 000 | 0 |
-| `-stress` od mostu 80 (wszystkie sloty zajęte, pełna prędkość, ciągły ogień), 6 000 | ~62 000 | ~91 000 | 0 |
-| to samo przy 7 MHz (~143 400 na klatkę) | ~54 000 | ~79 000 | 0 |
-| 3,5 MHz, bot 1, 3 000 (~71 700 na klatkę) | ~35 000 | ~50 000 | 0 |
-| 3,5 MHz, `-stress` od startu, 3 000 | ~34 000 | ~49 000 | 0 |
-| 3,5 MHz, `-stress` od mostu 80, 3 000 | ~53 000 | ~72 000 | 67 |
+| bot 1, 3 000 klatek od startu | ~30 500 | ~50 000 | 0 |
+| `-stress` od mostu 80 (wszystkie sloty zajęte, pełna prędkość, ciągły ogień), 6 000 | ~55 600 | ~78 400 | 0 |
+| to samo przy 7 MHz (~143 400 na klatkę) | ~45 800 | ~60 500 | 0 |
+| 3,5 MHz, bot 1, 3 000 (~71 700 na klatkę) | ~24 800 | ~41 000 | 0 |
+| 3,5 MHz, `-stress` od startu, 3 000 | ~23 800 | ~39 800 | 0 |
+| 3,5 MHz, `-stress` od mostu 80, 6 000 | ~45 800 | ~65 700 | 0 |
 
-Przy 3,5 MHz (CAPS + 3) klatki spóźniają się tylko przy pełnej prędkości od mostu 80 ze wszystkimi slotami zajętymi (`-stress`, mniej więcej jedna na czterdzieści): spóźniona klatka pokazuje poprzednią jeszcze raz (INT klatki przywraca rejestry apply, a `wait_frame` czeka na następny INT, jak Next na swój wiersz); zdarzenie przewijanego napisu też nie ginie (INT najpierw wystawia VSINT następnego i zezwala na INT przed swoim końcem), więc panel nie miga.
+Przy 3,5 MHz (CAPS + 3) teraz nie spóźnia się żadna klatka, nawet przy pełnej prędkości od mostu 80 ze wszystkimi slotami zajętymi (`-stress`: najwyżej ~65 700 z ~71 700). Gdyby się spóźniła: spóźniona klatka pokazuje poprzednią jeszcze raz (INT klatki przywraca rejestry apply, a `wait_frame` czeka na następny INT, jak Next na swój wiersz); zdarzenie przewijanego napisu też nie ginie (INT najpierw wystawia VSINT następnego i zezwala na INT przed swoim końcem), więc panel nie miga.
 
 Liczby pochodzą z wersji do sprawdzania (`-DTEST`), która jest kodem gry: pamięci ekranu nie ma w żadnej.
 

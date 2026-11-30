@@ -40,14 +40,14 @@ Ciclos a 14 MHz, ~286 800 por fotograma. tscheck: el trabajo de `apply_done` a `
 
 | ejecución | media | más pesado | tardíos |
 |---|---|---|---|
-| bot 1, 3 000 fotogramas desde el principio | ~40 000 | ~58 000 | 0 |
-| `-stress` desde el puente 80 (todos los slots ocupados, velocidad máxima, disparando siempre), 6 000 | ~62 000 | ~91 000 | 0 |
-| lo mismo a 7 MHz (~143 400 por fotograma) | ~54 000 | ~79 000 | 0 |
-| 3,5 MHz, bot 1, 3 000 (~71 700 por fotograma) | ~35 000 | ~50 000 | 0 |
-| 3,5 MHz, `-stress` desde el principio, 3 000 | ~34 000 | ~49 000 | 0 |
-| 3,5 MHz, `-stress` desde el puente 80, 3 000 | ~53 000 | ~72 000 | 67 |
+| bot 1, 3 000 fotogramas desde el principio | ~30 500 | ~50 000 | 0 |
+| `-stress` desde el puente 80 (todos los slots ocupados, velocidad máxima, disparando siempre), 6 000 | ~55 600 | ~78 400 | 0 |
+| lo mismo a 7 MHz (~143 400 por fotograma) | ~45 800 | ~60 500 | 0 |
+| 3,5 MHz, bot 1, 3 000 (~71 700 por fotograma) | ~24 800 | ~41 000 | 0 |
+| 3,5 MHz, `-stress` desde el principio, 3 000 | ~23 800 | ~39 800 | 0 |
+| 3,5 MHz, `-stress` desde el puente 80, 6 000 | ~45 800 | ~65 700 | 0 |
 
-A 3,5 MHz (CAPS + 3) los fotogramas llegan tarde solo a toda velocidad desde el puente 80 con todos los slots ocupados (`-stress`, más o menos uno de cada cuarenta): un fotograma que llega tarde muestra otra vez el último (la INT del fotograma restaura los registros de apply, y `wait_frame` espera a la INT siguiente, como el Next a su línea); el evento de la línea que se desplaza tampoco se pierde (la INT pone primero el VSINT del siguiente y habilita las INT antes de su final), así que el panel no parpadea.
+A 3,5 MHz (CAPS + 3) ahora ningún fotograma llega tarde, ni siquiera a toda velocidad desde el puente 80 con todos los slots ocupados (`-stress`: como máximo ~65 700 de ~71 700). Si llegara uno: un fotograma que llega tarde muestra otra vez el último (la INT del fotograma restaura los registros de apply, y `wait_frame` espera a la INT siguiente, como el Next a su línea); el evento de la línea que se desplaza tampoco se pierde (la INT pone primero el VSINT del siguiente y habilita las INT antes de su final), así que el panel no parpadea.
 
 Los números son de la compilación de la comprobación (`-DTEST`), que es el código del juego: no hay memoria de pantalla en ninguna.
 

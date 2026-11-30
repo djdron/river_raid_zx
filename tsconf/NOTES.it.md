@@ -40,14 +40,14 @@ Cicli a 14 MHz, ~286 800 a fotogramma. tscheck: il lavoro da `apply_done` a `fra
 
 | esecuzione | media | più pesante | in ritardo |
 |---|---|---|---|
-| bot 1, 3 000 fotogrammi dall'inizio | ~40 000 | ~58 000 | 0 |
-| `-stress` dal ponte 80 (tutti gli slot occupati, velocità piena, fuoco continuo), 6 000 | ~62 000 | ~91 000 | 0 |
-| lo stesso a 7 MHz (~143 400 a fotogramma) | ~54 000 | ~79 000 | 0 |
-| 3,5 MHz, bot 1, 3 000 (~71 700 a fotogramma) | ~35 000 | ~50 000 | 0 |
-| 3,5 MHz, `-stress` dall'inizio, 3 000 | ~34 000 | ~49 000 | 0 |
-| 3,5 MHz, `-stress` dal ponte 80, 3 000 | ~53 000 | ~72 000 | 67 |
+| bot 1, 3 000 fotogrammi dall'inizio | ~30 500 | ~50 000 | 0 |
+| `-stress` dal ponte 80 (tutti gli slot occupati, velocità piena, fuoco continuo), 6 000 | ~55 600 | ~78 400 | 0 |
+| lo stesso a 7 MHz (~143 400 a fotogramma) | ~45 800 | ~60 500 | 0 |
+| 3,5 MHz, bot 1, 3 000 (~71 700 a fotogramma) | ~24 800 | ~41 000 | 0 |
+| 3,5 MHz, `-stress` dall'inizio, 3 000 | ~23 800 | ~39 800 | 0 |
+| 3,5 MHz, `-stress` dal ponte 80, 6 000 | ~45 800 | ~65 700 | 0 |
 
-A 3,5 MHz (CAPS + 3) i fotogrammi arrivano in ritardo solo a velocità piena dal ponte 80 con tutti gli slot occupati (`-stress`, circa uno su quaranta): un fotogramma in ritardo mostra di nuovo l'ultimo (l'INT del fotogramma rimette i registri di apply, e `wait_frame` aspetta l'INT successivo, come il Next la sua riga); nemmeno l'evento della riga scorrevole va perso (l'INT mette prima il VSINT del successivo e abilita gli INT prima della sua fine), così il pannello non sfarfalla.
+A 3,5 MHz (CAPS + 3) ora nessun fotogramma arriva in ritardo, nemmeno a velocità piena dal ponte 80 con tutti gli slot occupati (`-stress`: al massimo ~65 700 su ~71 700). Se ne arrivasse uno: un fotogramma in ritardo mostra di nuovo l'ultimo (l'INT del fotogramma rimette i registri di apply, e `wait_frame` aspetta l'INT successivo, come il Next la sua riga); nemmeno l'evento della riga scorrevole va perso (l'INT mette prima il VSINT del successivo e abilita gli INT prima della sua fine), così il pannello non sfarfalla.
 
 I numeri vengono dalla build del controllo (`-DTEST`), che è il codice del gioco: la memoria video non c'è in nessuna delle due.
 

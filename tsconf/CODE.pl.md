@@ -37,10 +37,10 @@ Czasy to takty rdzenia TSConf przy 14 MHz (zegar CPU), klatka ma ~286 800. Z his
 liczbę klatek), na kompilacji do sprawdzania (`-DTEST`: kod gry; pamięci ekranu nie ma w
 żadnej). Z General Sound, więc szumy nic nie kosztują głównego CPU. Dwa przebiegi:
 
-- **A**: bot 1, 3 000 klatek od startu: praca ~40 000 na klatkę średnio, ~58 500 najwyżej;
+- **A**: bot 1, 3 000 klatek od startu: praca ~30 500 na klatkę średnio, ~50 000 najwyżej;
 - **B**: `-stress` od mostu 80, 6 000 klatek (`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1
-  -stress`: wszystkie sloty zajęte, pełna prędkość, ogień bez przerwy): ~62 000 średnio,
-  ~91 000 najwyżej.
+  -stress`: wszystkie sloty zajęte, pełna prędkość, ogień bez przerwy): ~55 600 średnio,
+  ~78 400 najwyżej.
 
 Praca liczy się od `apply_done` do `frame_done` (oczekiwanie na przerwanie klatki nieliczone);
 części poniżej liczą też `apply` i przerwania (~6 000).
@@ -49,26 +49,25 @@ Według części (A / B):
 
 | część | A | B |
 |---|---|---|
-| wyświetlanie: rozmieszczenie obiektów i kolizje, sprite'y obiektów (`display`, `ds_*`, `dh_*`, `sp_*`, `hit_*`, `obj_off`) | 25 500 | 38 200 |
-| nowe linie rzeki (`river_gen`, `render_line`, `line_done`, `push_line`) | 4 300 | 10 000 |
+| wyświetlanie: rozmieszczenie obiektów i kolizje, sprite'y obiektów (`display`, `ds_*`, `dh_*`, `hit_*`, `obj_off`) | 15 900 | 31 700 |
+| nowe linie rzeki (`river_gen`, `render_line`, `line_done`, `push_line`) | 4 300 | 10 100 |
 | pozostałe sprite'y (`build_sprites`, `pl_*`, `deco_*`, `sfile_put`) | 2 600 | 3 400 |
 | `apply`, panel i przerwania (`apply`, `panel_frame`, `panel_draw`, `irq`, drukowanie panelu) | 5 100 | 5 200 |
-| dźwięk (`sound_driver`, `snd_*`, `gs_*`; bez karty `ay_*`: ~5 800 w A) | 3 100 | 3 300 |
-| logika gry i reszta (`move_objects`, `main_loop`, `random_step`, `vbi`, …) | 6 200 | 8 400 |
+| dźwięk (`sound_driver`, `snd_*`, `gs_*`; bez karty `ay_*`: ~5 800 w A) | 3 200 | 3 300 |
+| logika gry i reszta (`move_objects`, `main_loop`, `random_step`, `vbi`, …) | 6 200 | 8 500 |
 
 Najdroższe procedury (A / B):
 
 | procedura | A | B | plik |
 |---|---|---|---|
-| `display` (własny kod) | 8 800 | 10 300 | display_simple |
-| `ds_edge_test` | 2 300 | 7 500 | display_simple |
-| `ds_obj` | 4 400 | 6 300 | display_objs |
-| `dh_pf` | 4 000 | 5 500 | dh_pf |
+| `display` (własny kod) | 4 700 | 9 200 | display_simple |
+| `ds_edge_test` | 2 100 | 6 600 | display_simple |
+| `ds_obj` | 2 600 | 6 200 | display_objs |
+| `dh_pf` | 2 100 | 4 500 | dh_pf |
 | `render_line` | 1 600 | 3 800 | render |
 | `move_objects` | 1 700 | 3 400 | game |
 | `gs_send` + `gs_wait_c` + `gs_wait_d` | 2 200 | 2 100 | sound_gs |
 | `panel_frame` | 1 600 | 1 600 | panel_ts |
-| `dh_obj` | 1 200 | 1 600 | display_hits |
 | `dh_lists` | 1 400 | 1 400 | display_hits |
 | `scroll_objects` | 600 | 1 400 | river_gen |
 | `draw_line` | 500 | 1 200 | river_gen |
@@ -76,18 +75,18 @@ Najdroższe procedury (A / B):
 | `apply` (własny kod) | 1 000 | 1 000 | river_raid |
 | `pl_sprite` | 500 | 1 000 | sprites |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
+| `dh_obj` | 300 | 800 | display_hits |
 | `irq` | 800 | 800 | river_raid |
 | `deco_frame` | 600 | 800 | sprites |
-| `hit_setup` | 600 | 800 | display_hits |
 | `obj_off` | 400 | 400 | sprites |
+| `hit_setup` | 100 | 300 | display_hits |
 | `sfile_put` | 300 | 300 | river_raid |
 | `panel_draw` | 200 | 200 | panel_ts |
 
 Przy 7 MHz (`TSSPEED=1`, ~143 400 taktów na klatkę) praca to te same instrukcje: `-stress` od
-mostu 80 ~54 000 średnio, ~79 000 najwyżej, żadna spóźniona; przy 3,5 MHz (`TSSPEED=0`, ~71 700
-na klatkę) bot 1 ~35 000 / ~50 000 i `-stress` od startu ~34 000 / ~49 000, z 3 000 żadna
-spóźniona; `-stress` od mostu 80 ~53 000 / ~72 000, spóźnionych 67 z 3 000 (spóźniona klatka
-pokazuje poprzednią jeszcze raz).
+mostu 80 ~46 000 średnio, ~60 500 najwyżej, żadna spóźniona; przy 3,5 MHz (`TSSPEED=0`, ~71 700
+na klatkę) bot 1 ~24 800 / ~41 000 i `-stress` od startu ~23 800 / ~39 800, z 3 000 żadna
+spóźniona; `-stress` od mostu 80 ~45 800 / ~65 700 na 6 000 klatkach, też żadna spóźniona.
 
 (`prof.py` bierze nazwę procedury z najbliższej globalnej etykiety poniżej adresu. Adresy poniżej
 $4000 to praca startu w INIT_PAGE: pomijać.)
@@ -99,14 +98,14 @@ Okna 16K i strony w nich (strony 16K płyty):
 | okno | adres | zwykle | kto przemapowuje |
 |---|---|---|---|
 | 0 | $0000–$3FFF | 1 (`ATARI_PAGE`): RAM Atari pod adresami oryginału | przy starcie: 3 (`INIT_PAGE`: tam działają `sprite_pics.asm`, `gs_load.asm`, `load_rom.asm`) |
-| 1 | $4000–$7FFF | 5 (`WORK_PAGE`): $4000 wolne (`SPANS`: bufor sektorów load_rom przy starcie), bufory od $6000 (`ov_exp2/4`, `eg_*`, `bg_*`, `edge_lo/hi`, `rnd_tab`), czcionka OS od $7D00 | `render_line`: strona obrazu rzeki (32–47); `panel_draw`: mapa kafelków (7); przy starcie też kafelki (8) i obrazki sprite'ów (24–31); zawsze wraca 5 |
-| 2 | $8000–$BFFF | 2 (`CODE_PAGE`): kod do ~$9C06, cartridge od $A000 | — |
-| 3 | $C000–$FFFF | 6 (`HIGH_PAGE`): kod do ~$D553, potem od $E000 okno FM (`CRAM_SHADOW`: CRAM $E000–$E1FF, SFILE $E200–$E3FF; zapisy idą też do RAM pod nim), tablice i zmienne do ~$F557, stos, wektory IM 2 od $FE00 | — |
+| 1 | $4000–$7FFF | 5 (`WORK_PAGE`): $4000 wolne (`SPANS`: bufor sektorów load_rom przy starcie), bufory od $6000 (`ov_exp2/4`, `eg_*`, `bg_*`, `edge_lo/hi`, `edge2_*`, `rnd_tab`), czcionka OS od $7D00 | `render_line`: strona obrazu rzeki (32–47); `panel_draw`: mapa kafelków (7); przy starcie też kafelki (8) i obrazki sprite'ów (24–31); zawsze wraca 5 |
+| 2 | $8000–$BFFF | 2 (`CODE_PAGE`): kod do ~$9C35, cartridge od $A000 | — |
+| 3 | $C000–$FFFF | 6 (`HIGH_PAGE`): kod do ~$D43D, potem od $E000 okno FM (`CRAM_SHADOW`: CRAM $E000–$E1FF, SFILE $E200–$E3FF; zapisy idą też do RAM pod nim), tablice i zmienne do ~$F557, stos, wektory IM 2 od $FE00 | — |
 
 Obrazy: rzeka od strony 32 (`VID_PAGE`, 16 stron: 512 linii po 512 bajtów, z każdej widać 320
 punktów), mapa kafelków (obu warstw) w stronie 7, punkty kafelków (warstwy 0 i znaków panelu)
 od strony 8, 512×512 punktów sprite'ów w stronach 24–31 (`SGPAGE`). Kod INIT_PAGE kończy się na
-~$0D68, bufory strony roboczej na $7400. Okno FM jest włączone na stałe: nic innego nie może
+~$0D68, bufory strony roboczej na $7600. Okno FM jest włączone na stałe: nic innego nie może
 używać $E000–$E3FF, a $E400–$E4FF to jego rejestry (jest tam `palette_lo`, tylko do odczytu).
 
 ## Klatka
@@ -165,7 +164,7 @@ zmienne i bufory.
 | `sfile_put` | `apply` | Wpisy SFILE są zawsze te same (`spr_list`, zob. *sprites.asm*); DMA kopiuje je wszystkie (DMACTRL $85, RAM do SFILE, jedna seria; procesor tylko go programuje). Gdy DMA jest zajęty (czyszczenie przy resecie), procesor kopiuje je przez okno FM pod $E200. | 300 / 300 |
 | `clear_layer2_page` | `main_frame` podczas `busy`, `restart` | Połowa obrazu rzeki (256 linii × 160 bajtów, 4 strony) na klatkę przez wypełnienie DMA (DMACTRL $14, 80 słów × 256 linii z `dma_zero`); żadnej w pierwszej klatce resetu (`l2_wait`); nic, gdy DMA jest zajęty. Procesor tylko go programuje (~150 taktów). | |
 | `dma_wait` | `restart`, `init_video` | Aż DMA będzie wolny (DMACTRL bit 7). | |
-| `init_tables` | `start` | Jak na Next (`ov_exp2/4`, `edge_lo/hi`, `dh_init`). | raz |
+| `init_tables` | `start` | Jak na Next (`ov_exp2/4`, `edge_lo/hi`, `edge2_*`, `dh_init`). | raz |
 | `init_video` | `start` | Tryb rzeki (VPAGE 32, VCONFIG $81, PALSEL 0); mapa kafelków (strona 7: wiersze warstwy 0 0–23 kafelek 1 czarny, 184 kafelek 3 czarna linia nad szarym, 185–223 kafelek 2 szary, 224–239 czarny, wiersze rzeki puste) i punkty jej kafelków (strona 8); T1YOFFS 6, T1XOFFS panelu; 128K sprite'ów czyszczone przez DMA; TSCONFIG $E0 (warstwy kafelków 0 i 1 oraz sprite'y włączone); okno FM włączone na stałe, CRAM i SFILE wyzerowane; `bank_init`; kolor czołgu; HSINT, tylko przerwanie klatki (INTMASK 1). | raz |
 | `screen_black` | jako pierwsze w `start` | TSCONFIG 0, BORDER 0, cały 1K CRAM i SFILE wyzerowany przez okno FM: czerń, jakikolwiek tryb zostawił Wild Commander (jego ekran ZX w stronie 5 jest tam, gdzie idą bufory startu). | raz |
 | `tv_setup` | `restart` | Tylko PAL: `init_line_tables`, kolumny RANDOM dla PAL, `rnd_tables`. | |

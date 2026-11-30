@@ -33,8 +33,8 @@ TS-Conf 版のコードを読みたい、あるいは速くしたい Z80 プロ�
 
 時間は TSConf コアの 14 MHz（CPU のクロック）でのティック数で、1 フレームは約 286 800。tscheck のヒストグラム（`TSHISTALL=ファイル`、次に `python3 ../tools/prof.py build/test.sym ファイル 60`、フレーム数で割る）から、チェック用ビルド（`-DTEST`：ゲームのコード。どちらにも画面メモリーはない）で。General Sound あり、なのでノイズはメイン CPU に何も負担をかけない。2 つの実行：
 
-- **A**：bot 1、開始から 3 000 フレーム：仕事は 1 フレーム平均約 40 000、最大約 58 500；
-- **B**：橋 80 から `-stress`、6 000 フレーム（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：全スロット使用、全速、撃ちっぱなし）：平均約 62 000、最大約 91 000。
+- **A**：bot 1、開始から 3 000 フレーム：仕事は 1 フレーム平均約 30 500、最大約 50 000；
+- **B**：橋 80 から `-stress`、6 000 フレーム（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：全スロット使用、全速、撃ちっぱなし）：平均約 55 600、最大約 78 400。
 
 仕事は `apply_done` から `frame_done` まで（フレーム割り込みを待つ時間は含まない）。下の部分は `apply` と割り込み（約 6 000）も数える。
 
@@ -42,26 +42,25 @@ TS-Conf 版のコードを読みたい、あるいは速くしたい Z80 プロ�
 
 | 部分 | A | B |
 |---|---|---|
-| 表示：物体の配置と衝突、物体のスプライト（`display`、`ds_*`、`dh_*`、`sp_*`、`hit_*`、`obj_off`） | 25 500 | 38 200 |
-| 新しい川のライン（`river_gen`、`render_line`、`line_done`、`push_line`） | 4 300 | 10 000 |
+| 表示：物体の配置と衝突、物体のスプライト（`display`、`ds_*`、`dh_*`、`hit_*`、`obj_off`） | 15 900 | 31 700 |
+| 新しい川のライン（`river_gen`、`render_line`、`line_done`、`push_line`） | 4 300 | 10 100 |
 | ほかのスプライト（`build_sprites`、`pl_*`、`deco_*`、`sfile_put`） | 2 600 | 3 400 |
 | `apply`、パネル、割り込み（`apply`、`panel_frame`、`panel_draw`、`irq`、パネル表示） | 5 100 | 5 200 |
-| サウンド（`sound_driver`、`snd_*`、`gs_*`。カードなしでは `ay_*`：A で約 5 800） | 3 100 | 3 300 |
-| ゲームロジックとその他（`move_objects`、`main_loop`、`random_step`、`vbi`、…） | 6 200 | 8 400 |
+| サウンド（`sound_driver`、`snd_*`、`gs_*`。カードなしでは `ay_*`：A で約 5 800） | 3 200 | 3 300 |
+| ゲームロジックとその他（`move_objects`、`main_loop`、`random_step`、`vbi`、…） | 6 200 | 8 500 |
 
 最も重いルーチン（A / B）：
 
 | ルーチン | A | B | ファイル |
 |---|---|---|---|
-| `display`（自身のコード） | 8 800 | 10 300 | display_simple |
-| `ds_edge_test` | 2 300 | 7 500 | display_simple |
-| `ds_obj` | 4 400 | 6 300 | display_objs |
-| `dh_pf` | 4 000 | 5 500 | dh_pf |
+| `display`（自身のコード） | 4 700 | 9 200 | display_simple |
+| `ds_edge_test` | 2 100 | 6 600 | display_simple |
+| `ds_obj` | 2 600 | 6 200 | display_objs |
+| `dh_pf` | 2 100 | 4 500 | dh_pf |
 | `render_line` | 1 600 | 3 800 | render |
 | `move_objects` | 1 700 | 3 400 | game |
 | `gs_send` + `gs_wait_c` + `gs_wait_d` | 2 200 | 2 100 | sound_gs |
 | `panel_frame` | 1 600 | 1 600 | panel_ts |
-| `dh_obj` | 1 200 | 1 600 | display_hits |
 | `dh_lists` | 1 400 | 1 400 | display_hits |
 | `scroll_objects` | 600 | 1 400 | river_gen |
 | `draw_line` | 500 | 1 200 | river_gen |
@@ -69,14 +68,15 @@ TS-Conf 版のコードを読みたい、あるいは速くしたい Z80 プロ�
 | `apply`（自身のコード） | 1 000 | 1 000 | river_raid |
 | `pl_sprite` | 500 | 1 000 | sprites |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
+| `dh_obj` | 300 | 800 | display_hits |
 | `irq` | 800 | 800 | river_raid |
 | `deco_frame` | 600 | 800 | sprites |
-| `hit_setup` | 600 | 800 | display_hits |
 | `obj_off` | 400 | 400 | sprites |
+| `hit_setup` | 100 | 300 | display_hits |
 | `sfile_put` | 300 | 300 | river_raid |
 | `panel_draw` | 200 | 200 | panel_ts |
 
-7 MHz（`TSSPEED=1`、1 フレーム約 143 400 ティック）では仕事は同じ命令：橋 80 から `-stress` で平均約 54 000、最大約 79 000、遅れなし。3.5 MHz（`TSSPEED=0`、1 フレーム約 71 700）では bot 1 が約 35 000 / 約 50 000、開始から `-stress` が約 34 000 / 約 49 000、3 000 フレーム中遅れなし。橋 80 から `-stress` は約 53 000 / 約 72 000、3 000 中 67 フレームが遅れる（遅れたフレームは前のフレームをもう一度見せる）。
+7 MHz（`TSSPEED=1`、1 フレーム約 143 400 ティック）では仕事は同じ命令：橋 80 から `-stress` で平均約 46 000、最大約 60 500、遅れなし。3.5 MHz（`TSSPEED=0`、1 フレーム約 71 700）では bot 1 が約 24 800 / 約 41 000、開始から `-stress` が約 23 800 / 約 39 800、3 000 フレーム中遅れなし。橋 80 から `-stress` は約 45 800 / 約 65 700（6 000 フレーム）、こちらも遅れなし。
 
 （`prof.py` はアドレスの下で最も近いグローバルラベルをルーチン名にします。$4000 未満のアドレスは INIT_PAGE での
 起動処理なので除外してください。）
@@ -88,11 +88,11 @@ TS-Conf 版のコードを読みたい、あるいは速くしたい Z80 プロ�
 | 窓 | アドレス | 通常 | 切り替える者 |
 |---|---|---|---|
 | 0 | $0000–$3FFF | 1（`ATARI_PAGE`）：元のアドレスに置いた Atari の RAM | 起動時：3（`INIT_PAGE`：`sprite_pics.asm`、`gs_load.asm`、`load_rom.asm` がそこで動く） |
-| 1 | $4000–$7FFF | 5（`WORK_PAGE`）：$4000 は空き（`SPANS`：起動時の load_rom のセクターバッファー）、$6000 からバッファー（`ov_exp2/4`、`eg_*`、`bg_*`、`edge_lo/hi`、`rnd_tab`）、$7D00 から OS のフォント | `render_line`：川の画像の 1 ページ（32–47）。`panel_draw`：タイルマップ（7）。起動時はさらにタイル（8）とスプライトの画像（24–31）。必ず 5 に戻す |
-| 2 | $8000–$BFFF | 2（`CODE_PAGE`）：コードが約 $9C06 まで、カートリッジが $A000 | — |
-| 3 | $C000–$FFFF | 6（`HIGH_PAGE`）：コードが約 $D553 まで、次に $E000 から FM ウィンドウ（`CRAM_SHADOW`：CRAM $E000–$E1FF、SFILE $E200–$E3FF。書き込みはその下の RAM にも行く）、テーブルと変数が約 $F557 まで、スタック、$FE00 から IM 2 のベクター | — |
+| 1 | $4000–$7FFF | 5（`WORK_PAGE`）：$4000 は空き（`SPANS`：起動時の load_rom のセクターバッファー）、$6000 からバッファー（`ov_exp2/4`、`eg_*`、`bg_*`、`edge_lo/hi`、`edge2_*`、`rnd_tab`）、$7D00 から OS のフォント | `render_line`：川の画像の 1 ページ（32–47）。`panel_draw`：タイルマップ（7）。起動時はさらにタイル（8）とスプライトの画像（24–31）。必ず 5 に戻す |
+| 2 | $8000–$BFFF | 2（`CODE_PAGE`）：コードが約 $9C35 まで、カートリッジが $A000 | — |
+| 3 | $C000–$FFFF | 6（`HIGH_PAGE`）：コードが約 $D43D まで、次に $E000 から FM ウィンドウ（`CRAM_SHADOW`：CRAM $E000–$E1FF、SFILE $E200–$E3FF。書き込みはその下の RAM にも行く）、テーブルと変数が約 $F557 まで、スタック、$FE00 から IM 2 のベクター | — |
 
-画像：川はページ 32 から（`VID_PAGE`、16 ページ：512 行 × 512 バイト、各行 320 点が見える）、タイルマップ（両方の層）はページ 7、タイルのドット（層 0 のものとパネルの文字）はページ 8 から、スプライトの 512×512 点はページ 24–31（`SGPAGE`）。INIT_PAGE のコードは約 $0D68 で終わり、ワークページのバッファーは $7400 で終わる。FM ウィンドウはずっとオン：$E000–$E3FF はほかの何にも使えず、$E400–$E4FF はそのレジスター（`palette_lo` はそこにあり、読むだけ）。
+画像：川はページ 32 から（`VID_PAGE`、16 ページ：512 行 × 512 バイト、各行 320 点が見える）、タイルマップ（両方の層）はページ 7、タイルのドット（層 0 のものとパネルの文字）はページ 8 から、スプライトの 512×512 点はページ 24–31（`SGPAGE`）。INIT_PAGE のコードは約 $0D68 で終わり、ワークページのバッファーは $7600 で終わる。FM ウィンドウはずっとオン：$E000–$E3FF はほかの何にも使えず、$E400–$E4FF はそのレジスター（`palette_lo` はそこにあり、読むだけ）。
 
 ## 1 フレーム
 
@@ -139,7 +139,7 @@ TS-Conf 版のコードを読みたい、あるいは速くしたい Z80 プロ�
 | `sfile_put` | `apply` | SFILE のエントリはいつも同じ（`spr_list`、*sprites.asm* を参照）。DMA がそれを全部コピーする（DMACTRL $85、RAM から SFILE、1 回のバースト。CPU は設定するだけ）。DMA が使用中の間（リセット時の消去）は CPU が $E200 の FM ウィンドウ経由でコピーする。 | 300 / 300 |
 | `clear_layer2_page` | `busy` 中の `main_frame`、`restart` | 1 フレームに川の画像の半分（256 行 × 160 バイト、4 ページ）を DMA の塗りつぶしで（DMACTRL $14、`dma_zero` から 80 ワード × 256 行）。リセットの最初のフレームは何もしない（`l2_wait`）。DMA が使用中なら何もしない。プロセッサは設定するだけ（約 150 サイクル）。 | |
 | `dma_wait` | `restart`、`init_video` | DMA が空くまで（DMACTRL ビット 7）。 | |
-| `init_tables` | `start` | Next と同じ（`ov_exp2/4`、`edge_lo/hi`、`dh_init`）。 | 1 回 |
+| `init_tables` | `start` | Next と同じ（`ov_exp2/4`、`edge_lo/hi`、`edge2_*`、`dh_init`）。 | 1 回 |
 | `init_video` | `start` | 川のモード（VPAGE 32、VCONFIG $81、PALSEL 0）；タイルマップ（ページ 7：層 0 の 0–23 行はタイル 1 の黒、184 行はタイル 3（灰色の上に黒い線）、185–223 行はタイル 2 の灰色、224–239 行は黒、川の行はなし）とそのタイルのドット（ページ 8）；T1YOFFS 6、T1XOFFS はパネルのもの；スプライトの 128K を DMA で消す；TSCONFIG $E0（タイル層 0 と 1 とスプライトをオン）；FM ウィンドウをずっとオン、CRAM と SFILE をゼロに；`bank_init`；戦車の色；HSINT、フレーム割り込みだけ（INTMASK 1）。 | 1 回 |
 | `screen_black` | `start` の最初 | TSCONFIG 0、BORDER 0、FM 窓経由で CRAM と SFILE の 1K 全部をゼロに：Wild Commander がどのモードを残していても黒に（ページ 5 にある ZX の画面がちょうど起動時のバッファの場所）。 | 一度 |
 | `tv_setup` | `restart` | PAL のみ：`init_line_tables`、RANDOM の PAL 列、`rnd_tables`。 | |

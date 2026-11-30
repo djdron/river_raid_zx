@@ -51,12 +51,11 @@ Il sorgente routine per routine, cosa è cambiato nel codice in comune con il Ne
   POKEY su A e B del secondo chip, 3 e 4 su B e C del primo. In Xpeccy: attiva la General Sound
   (e il TurboSound NedoPC per gli AY).
 
-A 14 MHz il lavoro di un fotogramma prende in media ~41 000 tick nella modalità attract
-(~60 000 al massimo), ~62 000 a velocità piena sparando sempre dal ponte 80 (-stress), ~91 000
-al massimo, su ~287 000; a 7 MHz -stress dal ponte 80 ~54 000 / ~79 000 su ~143 400 (nessun
-fotogramma in ritardo); a 3,5 MHz (CAPS + 3) nessun fotogramma arriva in ritardo né nel gioco
-normale né a velocità piena dall'inizio (bot 1, -stress: ~50 000 al massimo, su ~71 700); solo
-a velocità piena dal ponte 80, con tutti gli slot occupati, ne ritarda circa uno su quaranta.
+A 14 MHz il lavoro di un fotogramma prende in media ~30 000 tick nella modalità attract (~43
+000 al massimo), ~56 000 a velocità piena sparando sempre dal ponte 80 (-stress), ~78 000 al
+massimo, su ~287 000; a 7 MHz -stress dal ponte 80 ~46 000 / ~61 000 su ~143 400; a 3,5 MHz
+(CAPS + 3) ~46 000 / ~66 000 su ~71 700. A nessuna velocità un fotogramma arriva in ritardo,
+nemmeno a velocità piena dal ponte 80 con tutti gli slot occupati.
 
 Memoria (finestre da 16K): $0000 la RAM dell'Atari (pagina 1; il lavoro dell'avvio, pagina 3,
 mentre gira), $4000 buffer, il font del SO a $7D00 (pagina 5; `render_line` ci mette una pagina
