@@ -83,8 +83,8 @@ make         # build/river_raid.nex
 ```
 
 `make` alone needs only sjasmplus (`make SJASMPLUS=...` for one installed elsewhere).
-`src/palette.inc` (the C++ port's palette model), `src/random.inc`, `src/font.inc`, `src/poly.inc`
-and `src/poly17.bin` (POKEY's noise) are made by `make palette`.
+`src/palette.inc` (the C++ port's palette model), `src/random.inc`, `src/font.inc` and
+`src/poly.inc` (POKEY's noise) are made by `make palette`.
 
 ## Checks
 

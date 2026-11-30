@@ -61,7 +61,7 @@ DLI більше немає зовсім, ні його тактів, ні йо�
 | `src/panel_init.asm` | 8K-сторінка 7, лише при старті: набори символів, тайли, незмінні шаблони спрайтів, палітри |
 | `src/obj_pics.asm` | сторінка 7, лише під час старту: картинки об'єктів (`obj_pics` і `obj_pic` за видом, типом і дзеркальністю), інших гравців і ракет (`pl_pics`) і декорацій (`deco_pics`) як 4-бітні зразки спрайтів |
 | `src/vars.inc` | адреси RAM і таблиці ROM оригіналу |
-| `src/palette.inc`, `src/random.inc`, `src/font.inc`, `src/poly.inc`, `src/poly17.bin` | робить `make palette` (tools/mkpalette, mkrandom, mkfont, mkpoly) |
+| `src/palette.inc`, `src/random.inc`, `src/font.inc`, `src/poly.inc` | робить `make palette` (tools/mkpalette, mkrandom, mkfont, mkpoly) |
 | `tools/nxcheck.cpp` | перевірки: програма на ядрі Next з Xpeccy+ поруч із C++-портом або проти прогонів rr_oracle (`-oracle`) |
 | `tools/check_original.sh` | `make check-original`: вісім прогонів оригіналу |
 | `tools/prof.py` | час за процедурами з гістограм nxcheck |

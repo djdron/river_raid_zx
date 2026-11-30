@@ -61,7 +61,7 @@ TS-Conf（ZX Evolution / Pentevo）的移植，是一个独立的项目，在 `t
 | `src/panel_init.asm` | 8K 第 7 页，仅在启动时：字符集、图块、固定的精灵图案、调色板 |
 | `src/obj_pics.asm` | 第 7 页，只在启动时：物体的画面（`obj_pics`，以及按种类、类型和镜像的 `obj_pic`）、其他玩家和导弹的画面（`pl_pics`）和装饰的画面（`deco_pics`），作为 4 位精灵图案 |
 | `src/vars.inc` | 原版的 RAM 地址和 ROM 表 |
-| `src/palette.inc`、`src/random.inc`、`src/font.inc`、`src/poly.inc`、`src/poly17.bin` | 由 `make palette` 生成（tools/mkpalette、mkrandom、mkfont、mkpoly） |
+| `src/palette.inc`、`src/random.inc`、`src/font.inc`、`src/poly.inc` | 由 `make palette` 生成（tools/mkpalette、mkrandom、mkfont、mkpoly） |
 | `tools/nxcheck.cpp` | 检查：程序在 Xpeccy+ 的 Next 内核上运行，旁边运行 C++ 移植，或与 rr_oracle 的录制比较（`-oracle`） |
 | `tools/check_original.sh` | `make check-original`：原版的八次运行 |
 | `tools/prof.py` | 根据 nxcheck 的直方图统计各例程耗时 |

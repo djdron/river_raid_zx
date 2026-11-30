@@ -80,7 +80,7 @@ Sloty 8K ($0000, $2000, … $E000) i strony w nich:
 
 | slot | adres | zwykle | kto przemapowuje |
 |---|---|---|---|
-| 0–1 | $0000–$3FFF | 30–31: RAM Atari pod adresami oryginału | `pokey_frame`: 14–15, 17-bitowy licznik POKEY (`poly17.bin`), gdy robi próbki |
+| 0–1 | $0000–$3FFF | 30–31: RAM Atari pod adresami oryginału | `pokey_frame`: 14–15, 17-bitowy licznik POKEY (`poly_make`), gdy robi próbki |
 | 2 | $4000–$5FFF | różnie: brak stałej strony | `render_line`: 18–27 (Layer 2, strona na 32 kolumny); `panel_frame`: 11 (mapa tilemapy); `panel_init`: 10, 11; `pokey_frame` i to, co wywołuje: 13 (`SOUND_PAGE`, kod dźwięku; także `sound_init`, dla `ay_quiet`) |
 | 3 | $6000–$7FFF | 12: bufory (`sprite_list`: `spr_deco`, `spr_obj`, `spr_pl`; `copper_list`, `ov_exp2`/`ov_exp4` (punkty bajtu poszerzone, `dh_obj`), przerwy krawędzi `eg_*` (`ds_edge_test`), pierścień DAC pod $7C00); `dh_pf` pod $7A00 (`P12_CODE`, kopiowany przy starcie ze strony 7: brak miejsca w stronie 6) | tylko przy starcie: 7 (`panel_init`, `sound_init7`, `load_rom`). **Nigdy, gdy gra dźwięk**: DMA czyta pierścień przez ten slot |
 | 4 | $8000–$9FFF | 4: kod | — |
@@ -339,6 +339,7 @@ zxnDMA w trybie burst z dzielnikiem 55 (15 909 Hz), restartowane na końcu. Pozi
 |---|---|---|---|
 | `ay_init` | `sound_init7` | TurboSound włączony, pierwszy AY mono, tylko tony, cisza. | |
 | `sound_init7` | `sound_init` | `ay_init`, tablice POKEY do strony 1, `snd_mod15/31`, DMA zaprogramowany (niewłączony). | |
+| `poly_make` | `start` | 17-bitowy licznik POKEY w tikach do stron 14–15 (16K, pod $0000): z jego rekurencji q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17), po 8 bitów z 3 bajtów przed nimi, wartości startowe $CF, $37, $33 (jak General Sound w TS-Conf); nie trzymany w .nex. | |
 | `ay_frame` | `pokey_frame` | Dla każdego kanału POKEY z czystym tonem (AUDC 101x lub 111x, nie tylko głośność, głośność ≠ 0): własny kanał AY (`ay_slot`: 1 A drugiego AY, 2 A trzeciego, 3 B pierwszego, 4 C pierwszego), okres N = (AUDF + 1) × 3,454 (PAL) / 3,422 (NTSC) przez `mul d,e`, głośność przez `ay_vol`, bit tonu miksera; `ay_mask` mówi `pokey_frame`, by je pominął. Rejestry tej klatki do `ay_q` (3 klatki × 33: 0–10 trzech układów, po kolei według `ay_qi`), na zewnątrz te sprzed 2 klatek. | 2 200 / 2 800 |
 | `ay_out` | `ay_frame`, `ay_init`, `ay_quiet` | Rejestry 0–10 trzech AY z HL (pierwszy zostaje wybrany, B = $FF). | 3 400 / 3 400 |
 | `ay_quiet` | `pokey_frame` (dźwięk wyłączony), `ay_init` | Wszystko wyciszone (głośności 0, miksery $3F). | |
@@ -367,7 +368,7 @@ pierścień (zob. NOTES: trzaski).
 - `palette.inc`: paleta Atari jako kolory Next (robi ją `tools/mkpalette`).
 - `random.inc`: kolumny kroku RANDOM (`tools/mkrandom`).
 - `font.inc`: czcionka systemu (`tools/mkfont`, z AltirraOS, z jej informacją).
-- `poly.inc`, `poly17.bin`: 4-, 5- i 17-bitowe ciągi POKEY (`tools/mkpoly`).
+- `poly.inc`: 4- i 5-bitowe ciągi POKEY (`tools/mkpoly`); 17-bitowy robi program przy starcie (`poly_make`).
 
 ## Co warto wiedzieć, zanim zmieni się kod
 

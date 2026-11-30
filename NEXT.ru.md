@@ -79,9 +79,9 @@ make deps    # sjasmplus, C++-порт и Xpeccy+ в deps/ (нужны git, ко
 make         # build/river_raid.nex
 ```
 
-Самому `make` нужен только sjasmplus (`make SJASMPLUS=...`, если он установлен в другом
-месте). `src/palette.inc` (модель палитры C++-порта), `src/random.inc`, `src/font.inc`, `src/poly.inc` и
-`src/poly17.bin` (шум POKEY) делаются командой `make palette`.
+Самому `make` нужен только sjasmplus (`make SJASMPLUS=...`, если он установлен в другом месте).
+`src/palette.inc` (модель палитры C++-порта), `src/random.inc`, `src/font.inc` и `src/poly.inc`
+(шум POKEY) делаются командой `make palette`.
 
 ## Проверки
 

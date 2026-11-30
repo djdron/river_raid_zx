@@ -81,7 +81,7 @@ stand for `panel_init` in page 7 at the same addresses, which runs once at the s
 
 | slot | address | normally | remapped by |
 |---|---|---|---|
-| 0–1 | $0000–$3FFF | 30–31: the Atari's RAM at the original's addresses | `pokey_frame`: 14–15, POKEY's 17-bit counter (`poly17.bin`), while it makes samples |
+| 0–1 | $0000–$3FFF | 30–31: the Atari's RAM at the original's addresses | `pokey_frame`: 14–15, POKEY's 17-bit counter (`poly_make`), while it makes samples |
 | 2 | $4000–$5FFF | varies: there is no fixed page | `render_line`: 18–27 (Layer 2, one page per 32 columns); `panel_frame`: 11 (the tilemap's map); `panel_init`: 10, 11; `pokey_frame` and what it calls: 13 (`SOUND_PAGE`, the sound's code; `sound_init` too, for `ay_quiet`) |
 | 3 | $6000–$7FFF | 12: buffers (`sprite_list`: `spr_deco`, `spr_obj`, `spr_pl`; `copper_list`, `ov_exp2`/`ov_exp4` (a byte's dots widened, `dh_obj`), the edge's gaps `eg_*` (`ds_edge_test`), the DAC's ring at $7C00); `dh_pf` at $7A00 (`P12_CODE`, copied from page 7 at the start: no room in page 6) | only at the start: 7 (`panel_init`, `sound_init7`, `load_rom`). **Never while the sound plays**: the DMA reads the ring through this slot |
 | 4 | $8000–$9FFF | 4: code | — |
@@ -336,6 +336,7 @@ burst mode with prescaler 55 (15 909 Hz), restarting at its end. Levels 0–240.
 |---|---|---|---|
 | `ay_init` | `sound_init7` | TurboSound on, the first AY mono, tones only, quiet. | |
 | `sound_init7` | `sound_init` | `ay_init`, POKEY's tables into page 1, `snd_mod15/31`, the DMA programmed (not enabled). | |
+| `poly_make` | `start` | POKEY's 17-bit counter at the ticks into pages 14–15 (16K, mapped at $0000): from its recurrence q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17), 8 bits at a time from the 3 bytes before, seeds $CF, $37, $33 (as TS-Conf's General Sound); not kept in the .nex. | |
 | `ay_frame` | `pokey_frame` | For each POKEY channel with a pure tone (AUDC 101x or 111x, not volume only, volume ≠ 0): its own AY channel (`ay_slot`: 1 the second AY's A, 2 the third's A, 3 the first's B, 4 the first's C), the period N = (AUDF + 1) × 3.454 (PAL) / 3.422 (NTSC) via `mul d,e`, the volume via `ay_vol`, the mixer's tone bit; `ay_mask` tells `pokey_frame` to skip them. This frame's registers into `ay_q` (3 frames × 33: the three chips' 0–10, in turn by `ay_qi`), out those of 2 frames ago. | 2 200 / 2 800 |
 | `ay_out` | `ay_frame`, `ay_init`, `ay_quiet` | The three AYs' registers 0–10 from HL (the first left selected, B = $FF). | 3 400 / 3 400 |
 | `ay_quiet` | `pokey_frame` (sound off), `ay_init` | All quiet (volumes 0, mixers $3F). | |
@@ -364,7 +365,7 @@ ring (see NOTES: the crackle).
 - `palette.inc`: the Atari palette as Next colours (made by `tools/mkpalette`).
 - `random.inc`: the RANDOM step's columns (`tools/mkrandom`).
 - `font.inc`: the OS font (`tools/mkfont`, AltirraOS's, with its notice).
-- `poly.inc`, `poly17.bin`: POKEY's 4-, 5- and 17-bit sequences (`tools/mkpoly`).
+- `poly.inc`: POKEY's 4- and 5-bit sequences (`tools/mkpoly`); the 17-bit one the program makes at the start (`poly_make`).
 
 ## Conventions worth knowing before changing code
 

@@ -216,7 +216,7 @@ Next の `pokey_frame`（サンプル、パルス、17 ビットカウンタ）�
 | `gs_start` | IM 2（全ベクタを `INT_AT` $4141 へ、ハンドラをそこへコピー）、変数をゼロに、$6000–$63FF の各バイトを自身の値に（$6000 + 256 (n − 1) + v を読むと v が DAC n にラッチされる）、4 つの音量を 63 に。`poly_make`、`tables_make`、リングを無音に、`GS_READY` を出力。 |
 | `main` | コマンドを待つ：$F4（`GS_RESET`）は DI、IM 1、JP 0（ファームウェアへ戻る）。$F0（`GS_STATE`）は `GS_READY` で応答。それ以外は 8 データバイトを `pokey_audf`/`pokey_audc` へ読んで `pokey_frame`。 |
 | `gs_int` | カードの割り込み、毎秒 37 500 回：DDA（`DDA_STEP` 108/256）が毎秒 15 820 回リングから 1 サンプルを取り、4 つの DAC 全部にラッチ（$6000、$6100、$6200、$6300 + レベルから `ld a,(hl)`）：1 と 2 が左、3 と 4 が右、各側は 2 つの和。 |
-| `poly_make` | POKEY の 17 ビットカウンタのビットを $C000–$FFFF（16K）へ。漸化式 q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17) と初期値から作る。Next は `poly17.bin` から読む（カードのプログラムに 16K を入れる余地はない）。 |
+| `poly_make` | POKEY の 17 ビットカウンタのビットを $C000–$FFFF（16K）へ。漸化式 q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17) と初期値から作る。Next も同じように作る（`poly_make`）。 |
 | `tables_make` | `snd_tables`、`snd_mod15/31`、`g4_tab`（Next の `sound_init7` と同じ）。 |
 | `pokey_frame`、`snd_fill`、`snd_sum` | Next のものから AY、zxnDMA、時間制限を除き、音量 1 段あたり 8 ではなく 4 に：ここでは 4 チャンネルすべてを扱い（Next では音程は AY が受け持つ）、最大 60 × 4 = 240。8 だと爆発が重なったとき 255 を超えた（シャーという音）、そして片側 2 つの DAC で同じ音量になる。さらに：割り込みの位置（`rp`）より先のサンプルを `SND_LEAD` まで、最大 `SND_CAP`、それより先は最後のレベルを保持（`SND_HOLD`）。 |
 | `gs_pulses.asm`、`gs_handlers.asm` | Next の `sound_pulses.asm`、`sound_handlers.asm`：17 ビットカウンタのポインタは $C0 で一周（16K は $C000）、`mul` なし。 |

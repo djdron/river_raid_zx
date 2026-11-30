@@ -782,7 +782,7 @@ int main(int argc, char **argv) {
 		const uint16_t fr = symbol(dir, "snd_frames", "gs.sym"), pa = symbol(dir, "snd_passed", "gs.sym");
 		std::printf("General Sound: %d frames played, %d after the INT had passed the samples; %ld samples\n",
 			readGs(comp, fr) | readGs(comp, uint16_t(fr + 1)) << 8, readGs(comp, pa) | readGs(comp, uint16_t(pa + 1)) << 8, gsSamples);
-		{   // its 17-bit counter's bits (made by the card from their recurrence) against tools/mkpoly's
+		{   // its 17-bit counter's bits (made by the card from their recurrence) against the counter's
 			std::vector<uint8_t> q(131071);
 			uint32_t r = 0x1FFFF;
 			for (size_t k = 0; k < q.size(); k++) { q[k] = uint8_t(r & 1); r = ((r << 1) | (((r >> 16) ^ (r >> 11)) & 1)) & 0x1FFFF; }

@@ -61,7 +61,7 @@ TS-Conf（ZX Evolution / Pentevo）への移植。`tsconf/` に独自のビル�
 | `src/panel_init.asm` | 8K ページ 7、起動時のみ：文字セット、タイル、固定のスプライトパターン、パレット |
 | `src/obj_pics.asm` | ページ 7、起動時のみ：物体の画像（`obj_pics`、と種類・タイプ・ミラーで引く `obj_pic`）、ほかのプレイヤーとミサイルの画像（`pl_pics`）、装飾の画像（`deco_pics`）を 4 ビットのスプライトパターンとして |
 | `src/vars.inc` | オリジナルの RAM アドレスと ROM テーブル |
-| `src/palette.inc`、`src/random.inc`、`src/font.inc`、`src/poly.inc`、`src/poly17.bin` | `make palette` が作る（tools/mkpalette、mkrandom、mkfont、mkpoly） |
+| `src/palette.inc`、`src/random.inc`、`src/font.inc`、`src/poly.inc` | `make palette` が作る（tools/mkpalette、mkrandom、mkfont、mkpoly） |
 | `tools/nxcheck.cpp` | 照合：Xpeccy+ の Next コアでプログラムを動かし C++ 移植と並べて、または rr_oracle の記録と比較（`-oracle`） |
 | `tools/check_original.sh` | `make check-original`：オリジナルの 8 回の実行 |
 | `tools/prof.py` | nxcheck のヒストグラムからルーチンごとの時間 |

@@ -72,7 +72,7 @@ B で最も重いフレーム（約 161 900）：音 約 49 000（DAC のノイ�
 
 | スロット | アドレス | 通常 | 切り替える者 |
 |---|---|---|---|
-| 0–1 | $0000–$3FFF | 30–31：元のアドレスに置いた Atari の RAM | `pokey_frame`：サンプル生成中は 14–15、POKEY の 17 ビットカウンタ（`poly17.bin`） |
+| 0–1 | $0000–$3FFF | 30–31：元のアドレスに置いた Atari の RAM | `pokey_frame`：サンプル生成中は 14–15、POKEY の 17 ビットカウンタ（`poly_make`） |
 | 2 | $4000–$5FFF | 不定：固定ページなし | `render_line`：18–27（Layer 2、32 列ごとに 1 ページ）；`panel_frame`：11（tilemap のマップ）；`panel_init`：10、11。`pokey_frame` とその呼び出し先：13（`SOUND_PAGE`、音のコード。`ay_quiet` のため `sound_init` も） |
 | 3 | $6000–$7FFF | 12：バッファ（`sprite_list`：`spr_deco`、`spr_obj`、`spr_pl`。`copper_list`、`ov_exp2`/`ov_exp4`（バイトのドットを広げたもの、`dh_obj`）、縁の隙間 `eg_*`（`ds_edge_test`）、$7C00 の DAC のリング）。$7A00 に `dh_pf`（`P12_CODE`、起動時にページ 7 からコピー：ページ 6 に空きがない） | 起動時のみ：7（`panel_init`、`sound_init7`、`load_rom`）。**音が鳴っている間は決して**：DMA がこのスロットを通してリングを読む |
 | 4 | $8000–$9FFF | 4：コード | — |
@@ -306,6 +306,7 @@ C++ 移植の `displayGeometry`（その唯一の表示、`oop` ブランチ）�
 |---|---|---|---|
 | `ay_init` | `sound_init7` | TurboSound をオン、1 つ目の AY をモノラル、音程のみ、無音。 | |
 | `sound_init7` | `sound_init` | `ay_init`、ページ 1 の POKEY テーブル、`snd_mod15/31`、DMA の設定（有効化はしない）。 | |
+| `poly_make` | `start` | POKEY の 17 ビットカウンタのティックごとのビットをページ 14–15 へ（16K、$0000 に置く）：漸化式 q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17) で、前の 3 バイトから 8 ビットずつ、初期値 $CF、$37、$33（TS-Conf の General Sound と同じ）。.nex には入れない。 | |
 | `ay_frame` | `pokey_frame` | 純音を鳴らす POKEY の各チャンネル（AUDC 101x か 111x、音量のみではない、音量 ≠ 0）について：専用の AY チャンネル（`ay_slot`：1 は 2 つ目の AY の A、2 は 3 つ目の A、3 は 1 つ目の B、4 は 1 つ目の C）、周期 N = (AUDF + 1) × 3.454（PAL）/ 3.422（NTSC）を `mul d,e` で、音量は `ay_vol` で、ミキサーの音程ビット。`ay_mask` で `pokey_frame` にそれらを飛ばさせる。このフレームのレジスタを `ay_q`（3 フレーム × 33：3 チップの 0–10、`ay_qi` で順番に）へ入れ、出力するのは 2 フレーム前のもの。 | 2 200 / 2 800 |
 | `ay_out` | `ay_frame`、`ay_init`、`ay_quiet` | HL から 3 つの AY のレジスタ 0–10（最後に 1 つ目を選択、B = $FF）。 | 3 400 / 3 400 |
 | `ay_quiet` | `pokey_frame`（音オフ）、`ay_init` | すべて無音（音量 0、ミキサー $3F）。 | |
@@ -334,7 +335,7 @@ C++ 移植の `displayGeometry`（その唯一の表示、`oop` ブランチ）�
 - `palette.inc`：Atari のパレットを Next の色にしたもの（`tools/mkpalette` が作る）。
 - `random.inc`：RANDOM の歩みの列（`tools/mkrandom`）。
 - `font.inc`：システムフォント（`tools/mkfont`、AltirraOS のもの、注記付き）。
-- `poly.inc`、`poly17.bin`：POKEY の 4、5、17 ビット系列（`tools/mkpoly`）。
+- `poly.inc`：POKEY の 4、5 ビット系列（`tools/mkpoly`）。17 ビットのものはプログラムが起動時に作る（`poly_make`）。
 
 ## コードを変える前に知っておくこと
 

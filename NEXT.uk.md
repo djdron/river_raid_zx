@@ -79,8 +79,8 @@ make         # build/river_raid.nex
 ```
 
 Для самого `make` потрібен лише sjasmplus (`make SJASMPLUS=...` для встановленого деінде).
-`src/palette.inc` (модель палітри C++-порту), `src/random.inc`, `src/font.inc`, `src/poly.inc` і
-`src/poly17.bin` (шум POKEY) робить `make palette`.
+`src/palette.inc` (модель палітри C++-порту), `src/random.inc`, `src/font.inc` і `src/poly.inc`
+(шум POKEY) робить `make palette`.
 
 ## Перевірки
 

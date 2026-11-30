@@ -71,7 +71,7 @@ B 中最重的一帧（约 161 900）：声音约 49 000（DAC 上的噪声和�
 
 | 槽 | 地址 | 平时 | 被谁换页 |
 |---|---|---|---|
-| 0–1 | $0000–$3FFF | 30–31：位于原版地址的 Atari 内存 | `pokey_frame`：生成采样时换成 14–15，即 POKEY 的 17 位计数器（`poly17.bin`） |
+| 0–1 | $0000–$3FFF | 30–31：位于原版地址的 Atari 内存 | `pokey_frame`：生成采样时换成 14–15，即 POKEY 的 17 位计数器（`poly_make`） |
 | 2 | $4000–$5FFF | 不固定：没有固定的页 | `render_line`：18–27（Layer 2，每 32 列一页）；`panel_frame`：11（tilemap 的映射）；`panel_init`：10、11；`pokey_frame` 及其调用的代码：13（`SOUND_PAGE`，声音的代码；`sound_init` 也用，为了 `ay_quiet`） |
 | 3 | $6000–$7FFF | 12：缓冲区（`sprite_list`：`spr_deco`、`spr_obj`、`spr_pl`；`copper_list`、`ov_exp2`/`ov_exp4`（一个字节的点加宽，`dh_obj`）、边缘的空隙 `eg_*`（`ds_edge_test`）、$7C00 处 DAC 的环）；$7A00 处的 `dh_pf`（`P12_CODE`，启动时从第 7 页复制：第 6 页没有空间） | 只在启动时：7（`panel_init`、`sound_init7`、`load_rom`）。**声音播放时绝不**：DMA 通过这个槽读取环 |
 | 4 | $8000–$9FFF | 4：代码 | — |
@@ -305,6 +305,7 @@ B 中最重的一帧（约 161 900）：声音约 49 000（DAC 上的噪声和�
 |---|---|---|---|
 | `ay_init` | `sound_init7` | 打开 TurboSound，第一片 AY 单声道，只用音调，静音。 | |
 | `sound_init7` | `sound_init` | `ay_init`，第 1 页的 POKEY 表，`snd_mod15/31`，编程 DMA（不启用）。 | |
+| `poly_make` | `start` | POKEY 的 17 位计数器在各个 tick 上的位写入第 14–15 页（16K，映射在 $0000）：按递推 q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17)，每次由前 3 个字节得出 8 位，初值 $CF、$37、$33（与 TS-Conf 的 General Sound 相同）；不存放在 .nex 中。 | |
 | `ay_frame` | `pokey_frame` | 对每个发纯音的 POKEY 通道（AUDC 101x 或 111x，不是仅音量，音量 ≠ 0）：分配其专属的 AY 通道（`ay_slot`：1 第二片 AY 的 A，2 第三片的 A，3 第一片的 B，4 第一片的 C），周期 N = (AUDF + 1) × 3.454（PAL）/ 3.422（NTSC）用 `mul d,e` 计算，音量经 `ay_vol`，混音器的音调位；`ay_mask` 告诉 `pokey_frame` 跳过它们。本帧寄存器写入 `ay_q`（3 帧 × 33：三片芯片的 0–10，经 `ay_qi` 轮换），输出的是 2 帧之前的那组。 | 2 200 / 2 800 |
 | `ay_out` | `ay_frame`、`ay_init`、`ay_quiet` | 从 HL 写三片 AY 的寄存器 0–10（最后选中第一片，B = $FF）。 | 3 400 / 3 400 |
 | `ay_quiet` | `pokey_frame`（声音关闭）、`ay_init` | 全部静音（音量 0，混音器 $3F）。 | |
@@ -333,7 +334,7 @@ NOTES：咔嗒声）。
 - `palette.inc`：Atari 调色板对应的 Next 颜色（由 `tools/mkpalette` 生成）。
 - `random.inc`：RANDOM 步进的各列（`tools/mkrandom`）。
 - `font.inc`：系统字体（`tools/mkfont`，来自 AltirraOS，附其说明）。
-- `poly.inc`、`poly17.bin`：POKEY 的 4、5 和 17 位序列（`tools/mkpoly`）。
+- `poly.inc`：POKEY 的 4 和 5 位序列（`tools/mkpoly`）；17 位的由程序在启动时生成（`poly_make`）。
 
 ## 修改代码前要知道的事
 

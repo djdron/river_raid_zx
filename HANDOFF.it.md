@@ -61,7 +61,7 @@ Un port per TS-Conf (ZX Evolution / Pentevo), un progetto a sé con la sua build
 | `src/panel_init.asm` | pagina da 8K 7, solo all'avvio: set di caratteri, tile, pattern fissi degli sprite, palette |
 | `src/obj_pics.asm` | pagina 7, solo all'avvio: le immagini degli oggetti (`obj_pics`, e `obj_pic` per tipo di oggetto, tipo e specchiatura), degli altri giocatori e missili (`pl_pics`) e delle decorazioni (`deco_pics`) come pattern di sprite a 4 bit |
 | `src/vars.inc` | gli indirizzi della RAM e le tabelle della ROM dell'originale |
-| `src/palette.inc`, `src/random.inc`, `src/font.inc`, `src/poly.inc`, `src/poly17.bin` | creati da `make palette` (tools/mkpalette, mkrandom, mkfont, mkpoly) |
+| `src/palette.inc`, `src/random.inc`, `src/font.inc`, `src/poly.inc` | creati da `make palette` (tools/mkpalette, mkrandom, mkfont, mkpoly) |
 | `tools/nxcheck.cpp` | le verifiche: il programma sul core Next di Xpeccy+ accanto al port in C++, o contro le esecuzioni di rr_oracle (`-oracle`) |
 | `tools/check_original.sh` | `make check-original`: le otto esecuzioni dell'originale |
 | `tools/prof.py` | tempo per routine dagli istogrammi di nxcheck |

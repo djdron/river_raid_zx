@@ -47,7 +47,7 @@ make deps    # sjasmplus、C++ 移植、Xpeccy+ を deps/ へ（git、C/C++ コ�
 make         # build/river_raid.nex
 ```
 
-`make` だけなら sjasmplus しか要りません（別の場所にあるなら `make SJASMPLUS=...`）。`src/palette.inc`（C++ 移植のパレットモデル）、`src/random.inc`、`src/font.inc`、`src/poly.inc`、`src/poly17.bin`（POKEY のノイズ）は `make palette` が作ります。
+`make` だけなら sjasmplus しか要りません（別の場所にあるなら `make SJASMPLUS=...`）。`src/palette.inc`（C++ 移植のパレットモデル）、`src/random.inc`、`src/font.inc`、`src/poly.inc`（POKEY のノイズ）は `make palette` が作ります。
 
 ## 照合
 

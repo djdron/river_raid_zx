@@ -213,7 +213,7 @@ POKEY 寄存器。
 | `gs_start` | IM 2（所有向量指向 `INT_AT` $4141，处理程序复制到那里），变量清零，$6000–$63FF 每个字节等于其自身的值（读 $6000 + 256 (n − 1) + v 会把 v 锁存到 DAC n），四个音量都设为 63；`poly_make`，`tables_make`，环形缓冲静音，输出 `GS_READY`。 |
 | `main` | 等待命令：$F4（`GS_RESET`）DI、IM 1、JP 0（回到固件）；$F0（`GS_STATE`）回应 `GS_READY`；其他命令则读入 8 个数据字节到 `pokey_audf`/`pokey_audc`，然后 `pokey_frame`。 |
 | `gs_int` | 卡的中断，每秒 37 500 次：一个 DDA（`DDA_STEP` 108/256）每秒 15 820 次从环形缓冲取一个采样，锁存到全部四个 DAC（`ld a,(hl)`，地址为 $6000、$6100、$6200、$6300 + 电平）：1 和 2 在左，3 和 4 在右，每侧是两路之和。 |
-| `poly_make` | 由递推 q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17) 及其初值生成 POKEY 17 位计数器的位，放在 $C000–$FFFF（16K）；Next 从 `poly17.bin` 读取（卡上的程序放不下 16K）。 |
+| `poly_make` | 由递推 q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17) 及其初值生成 POKEY 17 位计数器的位，放在 $C000–$FFFF（16K）；Next 也这样生成（`poly_make`）。 |
 | `tables_make` | `snd_tables`、`snd_mod15/31`、`g4_tab`（与 Next 的 `sound_init7` 一样）。 |
 | `pokey_frame`、`snd_fill`、`snd_sum` | Next 的那些，去掉 AY、zxnDMA 和时间限制，且每级音量为 4 而不是 8：这里四个通道都在（Next 上音调由 AY 承担），最高 60 × 4 = 240；用 8 时爆炸叠加会超过 255（嘶嘶声），而每侧两个 DAC 给出相同的音量。另外：采样领先中断位置（`rp`）最多到 `SND_LEAD`，最多 `SND_CAP`，超出部分保持最后的电平（`SND_HOLD`）。 |
 | `gs_pulses.asm`、`gs_handlers.asm` | Next 的 `sound_pulses.asm`、`sound_handlers.asm`：17 位计数器的指针在 $C0 回绕（其 16K 在 $C000），且不用 `mul`。 |

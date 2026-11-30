@@ -47,7 +47,7 @@ make deps    # 把 sjasmplus、C++ 移植和 Xpeccy+ 取到 deps/（需要 git�
 make         # build/river_raid.nex
 ```
 
-单独 `make` 只需要 sjasmplus（装在别处时用 `make SJASMPLUS=...`）。`src/palette.inc`（C++ 移植的调色板模型）、`src/random.inc`、`src/font.inc`、`src/poly.inc` 和 `src/poly17.bin`（POKEY 的噪声）由 `make palette` 生成。
+单独 `make` 只需要 sjasmplus（装在别处时用 `make SJASMPLUS=...`）。`src/palette.inc`（C++ 移植的调色板模型）、`src/random.inc`、`src/font.inc` 和 `src/poly.inc`（POKEY 的噪声）由 `make palette` 生成。
 
 ## 检查
 

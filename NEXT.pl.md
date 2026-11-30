@@ -78,8 +78,8 @@ make         # build/river_raid.nex
 ```
 
 Samo `make` potrzebuje tylko sjasmplus (`make SJASMPLUS=...` dla zainstalowanego gdzie
-indziej). `src/palette.inc` (model palety portu C++), `src/random.inc`, `src/font.inc`,
-`src/poly.inc` i `src/poly17.bin` (szum POKEY) tworzy `make palette`.
+indziej). `src/palette.inc` (model palety portu C++), `src/random.inc`, `src/font.inc` i
+`src/poly.inc` (szum POKEY) tworzy `make palette`.
 
 ## Testy
 
