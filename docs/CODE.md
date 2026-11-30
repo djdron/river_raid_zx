@@ -210,12 +210,13 @@ each carry is a line, so 0–2 lines a frame, more the faster the plane flies.
 ## spans.asm: each river line's numbers for the playfield collisions
 
 Each river line is a few numbers at its index in a ring of 256 (river line k from the top at
-`span_top` + k): its water's gaps `eg_e1`–`eg_s2` and `eg_e3`–`eg_s4` (page 12; the second
-with an island) and its bank's gaps `bg_e1`–`bg_s2`, `bg_e3`–`bg_s4` (page 1: between the runs
-of green; a flashing line, its bank in the edge's colour, has none). Clocks 32–224. `draw_line`
-writes them straight from the generator (above); the collisions read them, and `render_line`
-draws the line from them. The edge is in a bank's gap outside the water, the bank outside the
-bank's gaps. A box inside a gap touches nothing on the line.
+`span_top` + k): its water's gaps `eg_e1`–`eg_s2` and `eg_e3`–`eg_s4` (page 12; the second with
+an island, else $FF $FF: an empty gap, as a missing second bank gap too) and its bank's gaps
+`bg_e1`–`bg_s2`, `bg_e3`–`bg_s4` (page 1: between the runs of green; a flashing line, its bank
+in the edge's colour, has none). Clocks 32–224. `draw_line` writes them straight from the
+generator (above); the collisions read them, and `render_line` draws the line from them. The
+edge is in a bank's gap outside the water, the bank outside the bank's gaps. A box inside a gap
+touches nothing on the line.
 
 | routine | called | what and how | A / B |
 |---|---|---|---|

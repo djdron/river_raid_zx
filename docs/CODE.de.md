@@ -219,12 +219,13 @@ schneller das Flugzeug fliegt.
 
 Jede Flusszeile sind ein paar Zahlen an ihrem Index in einem Ring von 256 (Flusszeile k von
 oben bei `span_top` + k): die Lücken ihres Wassers `eg_e1`–`eg_s2` und `eg_e3`–`eg_s4` (Seite
-12; die zweite mit einer Insel) und die Lücken ihres Ufers `bg_e1`–`bg_s2`, `bg_e3`–`bg_s4`
-(Seite 1: zwischen den Grünstreifen; eine blinkende Zeile, deren Ufer die Farbe des Randes hat,
-hat keine). Takte 32–224. `draw_line` schreibt sie direkt aus dem Generator (oben); die
-Kollisionen lesen sie, und `render_line` zeichnet die Zeile danach. Der Rand liegt in einer
-Uferlücke außerhalb des Wassers, das Ufer außerhalb der Uferlücken. Ein Rechteck in einer Lücke
-berührt auf der Zeile nichts.
+12; die zweite mit einer Insel, sonst $FF $FF: eine leere Lücke, wie auch eine fehlende zweite
+Uferlücke) und die Lücken ihres Ufers `bg_e1`–`bg_s2`, `bg_e3`–`bg_s4` (Seite 1: zwischen den
+Grünstreifen; eine blinkende Zeile, deren Ufer die Farbe des Randes hat, hat keine). Takte
+32–224. `draw_line` schreibt sie direkt aus dem Generator (oben); die Kollisionen lesen sie,
+und `render_line` zeichnet die Zeile danach. Der Rand liegt in einer Uferlücke außerhalb des
+Wassers, das Ufer außerhalb der Uferlücken. Ein Rechteck in einer Lücke berührt auf der Zeile
+nichts.
 
 | Routine | aufgerufen | was und wie | A / B |
 |---|---|---|---|

@@ -218,9 +218,10 @@ vola l'aereo.
 
 Ogni riga del fiume è qualche numero al suo indice in un anello di 256 (la riga del fiume k
 dall'alto a `span_top` + k): i vuoti della sua acqua `eg_e1`–`eg_s2` e `eg_e3`–`eg_s4` (pagina
-12; il secondo con un'isola) e i vuoti della sua riva `bg_e1`–`bg_s2`, `bg_e3`–`bg_s4` (pagina
-1: tra le strisce di verde; una riga lampeggiante, la cui riva ha il colore del bordo, non ne
-ha). Clock 32–224. `draw_line` li scrive direttamente dal generatore (sopra); le collisioni li
+12; il secondo con un'isola, altrimenti $FF $FF: un vuoto senza nulla, come anche un secondo
+vuoto della riva mancante) e i vuoti della sua riva `bg_e1`–`bg_s2`, `bg_e3`–`bg_s4` (pagina 1:
+tra le strisce di verde; una riga lampeggiante, la cui riva ha il colore del bordo, non ne ha).
+Clock 32–224. `draw_line` li scrive direttamente dal generatore (sopra); le collisioni li
 leggono, e `render_line` disegna la riga da essi. Il bordo sta in un vuoto della riva fuori
 dall'acqua, la riva fuori dai vuoti della riva. Un rettangolo dentro un vuoto non tocca niente
 sulla riga.

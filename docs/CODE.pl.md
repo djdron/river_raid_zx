@@ -212,11 +212,12 @@ a każde przeniesienie to linia, więc 0–2 linie na klatkę, tym więcej, im s
 
 Każdy wiersz rzeki to kilka liczb pod jego indeksem w pierścieniu 256 (wiersz rzeki k od góry
 pod `span_top` + k): przerwy jego wody `eg_e1`–`eg_s2` i `eg_e3`–`eg_s4` (strona 12; druga z
-wyspą) i przerwy brzegu `bg_e1`–`bg_s2`, `bg_e3`–`bg_s4` (strona 1: między pasami zieleni;
-migający wiersz, którego brzeg ma kolor krawędzi, nie ma ich). Takty 32–224. `draw_line` pisze
-je wprost z generatora (wyżej); czytają je kolizje, a `render_line` rysuje według nich wiersz.
-Krawędź leży w przerwie brzegu poza wodą, brzeg poza przerwami brzegu. Prostokąt w przerwie
-niczego na wierszu nie dotyka.
+wyspą, inaczej $FF $FF: pusta przerwa, jak i brakująca druga przerwa brzegu) i przerwy brzegu
+`bg_e1`–`bg_s2`, `bg_e3`–`bg_s4` (strona 1: między pasami zieleni; migający wiersz, którego
+brzeg ma kolor krawędzi, nie ma ich). Takty 32–224. `draw_line` pisze je wprost z generatora
+(wyżej); czytają je kolizje, a `render_line` rysuje według nich wiersz. Krawędź leży w przerwie
+brzegu poza wodą, brzeg poza przerwami brzegu. Prostokąt w przerwie niczego na wierszu nie
+dotyka.
 
 | procedura | wywołanie | co i jak | A / B |
 |---|---|---|---|

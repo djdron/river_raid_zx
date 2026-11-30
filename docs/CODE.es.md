@@ -219,12 +219,13 @@ vuela el avión.
 
 Cada línea del río son unos pocos números en su índice de un anillo de 256 (la línea del río k
 desde arriba en `span_top` + k): los huecos de su agua `eg_e1`–`eg_s2` y `eg_e3`–`eg_s4`
-(página 12; el segundo con una isla) y los huecos de su orilla `bg_e1`–`bg_s2`, `bg_e3`–`bg_s4`
-(página 1: entre las franjas de verde; una línea que parpadea, cuya orilla tiene el color del
-borde, no tiene ninguno). Relojes 32–224. `draw_line` los escribe directamente desde el
-generador (arriba); las colisiones los leen, y `render_line` dibuja la línea con ellos. El
-borde está en un hueco de la orilla fuera del agua, la orilla fuera de los huecos de la orilla.
-Un rectángulo dentro de un hueco no toca nada en la línea.
+(página 12; el segundo con una isla, si no $FF $FF: un hueco vacío, igual que un segundo hueco
+de la orilla que falta) y los huecos de su orilla `bg_e1`–`bg_s2`, `bg_e3`–`bg_s4` (página 1:
+entre las franjas de verde; una línea que parpadea, cuya orilla tiene el color del borde, no
+tiene ninguno). Relojes 32–224. `draw_line` los escribe directamente desde el generador
+(arriba); las colisiones los leen, y `render_line` dibuja la línea con ellos. El borde está en
+un hueco de la orilla fuera del agua, la orilla fuera de los huecos de la orilla. Un rectángulo
+dentro de un hueco no toca nada en la línea.
 
 | rutina | llamada | qué y cómo | A / B |
 |---|---|---|---|
