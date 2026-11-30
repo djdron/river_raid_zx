@@ -181,20 +181,14 @@ public:
 			const int at = game.plane().x - 28;     // the plane's middle in the line's pixels
 			const int ahead = 100 + int(rnd() % 40);
 			if (size_t(ahead) < game.river().lines.size()) {
-				const auto &line = game.river().lines[size_t(ahead)];
-				auto water = [&](int p) {
-					return p >= 0 && p < rr::kLineBytes * 4 && ((line[size_t(p >> 2)] >> (6 - 2 * (p & 3))) & 3) == 3;
-				};
+				const rr::Shores &sh = game.river().lines[size_t(ahead)].shores;
 				// the run of water nearest to the plane
 				int best = -1, bestDist = 1 << 30;
-				for (int p = 0; p < rr::kLineBytes * 4;) {
-					if (!water(p)) { p++; continue; }
-					int e = p;
-					while (water(e)) e++;
+				for (int i = 0; i < sh.waters; i++) {
+					const int p = sh.water[i].a, e = sh.water[i].b;
 					const int mid = (p + e) / 2;
 					const int d = std::abs(mid - at) - (e - p) / 4;
 					if (d < bestDist) { bestDist = d; best = mid; }
-					p = e;
 				}
 				if (best >= 0) {
 					if (best < at - 2) stick &= ~0x04;

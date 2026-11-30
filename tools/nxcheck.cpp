@@ -178,20 +178,14 @@ public:
 			const int at = game.plane().x - 28;     // the plane's middle in the line's pixels
 			const int ahead = 100 + int(rnd() % 40);
 			if (size_t(ahead) < game.river().lines.size()) {
-				const auto &line = game.river().lines[size_t(ahead)];
-				auto water = [&](int p) {
-					return p >= 0 && p < rr::kLineBytes * 4 && ((line[size_t(p >> 2)] >> (6 - 2 * (p & 3))) & 3) == 3;
-				};
+				const rr::Shores &sh = game.river().lines[size_t(ahead)].shores;
 				// the run of water nearest to the plane
 				int best = -1, bestDist = 1 << 30;
-				for (int p = 0; p < rr::kLineBytes * 4;) {
-					if (!water(p)) { p++; continue; }
-					int e = p;
-					while (water(e)) e++;
+				for (int i = 0; i < sh.waters; i++) {
+					const int p = sh.water[i].a, e = sh.water[i].b;
 					const int mid = (p + e) / 2;
 					const int d = std::abs(mid - at) - (e - p) / 4;
 					if (d < bestDist) { bestDist = d; best = mid; }
-					p = e;
 				}
 				if (best >= 0) {
 					if (best < at - 2) stick &= ~0x04;
@@ -702,19 +696,21 @@ int main(int argc, char **argv) {
 			}
 		}
 		{   // the playfield: each river line in Layer 2 (its colour clocks 20-179, 2 columns each:
-			// 0, the bank's entries (1, 4..), 2, 3) against the C++ port's line (instead of screen
-			// memory, which the program does not keep); the decorations are sprites: under them
-			// Layer 2 has the bank (the picture's compare has them)
+			// 0, the bank's entries (1, 4..), 2, 3) against the C++ port's line's shores (its
+			// decoration apart: on the Next a sprite, the picture's compare has it)
 			const int sc = readZ80(comp, scrollAt);
 			for (int k = 0; k < kRiverLines && size_t(k) < game.river().lines.size(); k++) {
 				const int row = (sc + kRiverTop + k) & 255;
-				const auto &line = game.river().lines[size_t(k)];
+				rr::Line shores = game.river().lines[size_t(k)];
+				shores.deco = rr::DecoRow();
+				uint8_t line[rr::kLineBytes];
+				shores.bytes(line);
 				for (int x = 0; x < 320; x++) {
 					int c = comp->mem->ramData[sramOffset(kL2FirstPage + x / 32) + (x % 32) * 256 + row];
 					if (c >= 4) c = 1;
 					const int p = 20 + x / 2;
 					const int want = (line[size_t(p >> 2)] >> (6 - 2 * (p & 3))) & 3;
-					if (c != want && c != 1) {
+					if (c != want) {
 						playfieldBad++;
 						std::snprintf(b, sizeof b, "playfield, river line %d (row %d), column %d: %d, c++ %d", k, row, x, c, want);
 						diffs.push_back(b);
