@@ -44,6 +44,7 @@ Port na TS-Conf (ZX Evolution / Pentevo), osobny projekt z własnym budowaniem w
 | Ścieżka | Co |
 |---|---|
 | `src/river_raid.asm` | program: mapa pamięci, start i restart (PAL/NTSC), pętla klatki, tablice, strony danych; buduje .nex albo strony testowe |
+| `src/unpack.asm` | jedyny bank .nex: rozpakowywacz i pakowacz w Lua (strony 4–7, 12–13 pakowane przy asemblacji) |
 | `src/river_gen.asm` | generator rzeki (`river_gen.cpp` linia po linii) |
 | `src/game.asm` | start trybu attract, `prepare`, ruch obiektów, VBI (kolory, przewijany napis, licznik POKEY) |
 | `src/sound.asm`, `src/sound_frame.asm`, `src/sound_pulses.asm`, `src/sound_ay.asm`, `src/sound_ay_run.asm` | sterownik dźwięku (rejestry POKEY), czyste tony na AY, POKEY emulowany do pierścienia DMA, ustawienie DMA i DAC (impulsy kanałów i kod AY na każdą klatkę w stronie 6: DMA czyta pierścień pod $7C00 przez MMU, więc gdy gra dźwięk, nic nie może wstawić innej strony pod $6000-$7FFF) |

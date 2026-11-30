@@ -17,7 +17,7 @@ The TS-Conf port's own notes (its board, the INT for the Copper, the General Sou
 | $C000–$DFFF | 6 | game.asm, display.asm, sprites.asm, render.asm, bank_colours.asm (~1.5K free) |
 | $E000–$FFFF | 1 | variables, edge_lo/hi, edge2_lo/hi, obj_head/obj_e, obj_pic, rnd_tab, bg_* (the bank's gaps per line: draw_line, render_line, dh_pf, 4 pages), stack |
 
-Page 7 is mapped at $6000 only while `load_rom` and `panel_init` run at the start; `obj_pics` follows them there. The NEX holds 16K banks 2, 3 and 6 (pages 4–7, 12–13): 49 664 bytes; POKEY's 17-bit counter (pages 14–15) is made at the start (`poly_make`).
+Page 7 is mapped at $6000 only while `load_rom` and `panel_init` run at the start; `obj_pics` follows them there. The NEX holds one 16K bank, 7 (pages 14–15, mapped at $C000 by the loader: the entry bank): `unpack.asm` and pages 4–7, 12–13 packed while assembling (its Lua: an LZ as zx7's, 48K into ~14 100 bytes); `unpack` puts them in place and jumps to `entry`, then POKEY's 17-bit counter goes into pages 14–15 (`poly_make`). 16 896 bytes.
 
 Header at $8000 (for the checks, `tools/nxcheck.cpp`): `jp start`, the addresses of `line_done`, `frame_done`, `apply_done`, POKEY's counter at the first read (3 bytes), the controls (in_stick ×2, in_trig, in_console, in_key at 12–16), `tv_init` (17), `rnd_feed_on`, `rnd_feed`, `rnd_feed_reads` (18–20).
 

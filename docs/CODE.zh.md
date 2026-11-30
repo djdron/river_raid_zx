@@ -110,6 +110,7 @@ B 中最重的一帧（约 161 900）：声音约 49 000（DAC 上的噪声和�
 | `restart` | `start`；CAPS + 1 | 以 `tv_pal` 的制式“开机”：`tv_setup`，清空 Layer 2（10 页一次清完），`sound_init`，`start_attract`，落入 `main_frame`。 |
 | `main_frame` | 每帧 | 见 *一帧*。自身约 340 周期。 |
 | `wait_frame` | `main_frame` | 忙等 NR $1F 与 `wait_line` 比较。它的时间是空闲，不是工作。 |
+| `unpack` | NEX 加载器（bank 7 在 $C000） | 最先运行：把页 4–7、12–13 映射到 $0000–$BFFF，从 `packed` 解包到那里（B 中的标志位，长度用 Elias gamma 码，偏移一或两个字节，直到 $C000），其间关中断；恢复加载器的映射（ROM、bank 5、页 4、5）；跳到 `entry`。之后 `start` 把页 0 和 1 映射到 $C000。约 322 000 条指令；`nxcheck -nex` 在核心上运行它并比对这些页。 |
 | `init_tables` | `start` | 一次：碰撞的描述符（`dh_init`），加宽的字节（`ov_exp2`、`ov_exp4`），什么都不显示的精灵列表（`obj_off`、`deco_clear`，玩家隐藏），空的 Copper 列表。 |
 | `tv_setup` | `restart` | 制式相关设置：NR $05 50/60 Hz，`wait_line`，随机映射，Copper 的面板部分（复制 `copper_panel_ntsc`/`_pal`，填入灰色 `COPPER_GREY`），tilemap 的第一个 Y 滚动，裁剪窗口（Layer 2 到面板最后一条灰线、精灵、tilemap）。 |
 | `init_video` | `start` | 黑色边框，不用 ULA，全局透明色 $E3，Layer 2 320×256×8 在 bank 9，层顺序（tilemap 在精灵之上、精灵在 Layer 2 之上），调色板：Layer 2 的 4 项，精灵的 128–255 = Atari 颜色，NR $15 开启精灵覆盖边框的裁剪模式。 |

@@ -44,6 +44,7 @@ A port to TS-Conf (ZX Evolution / Pentevo), its own project with its own build i
 | Path | What |
 |---|---|
 | `src/river_raid.asm` | the program: memory map, start and restart (PAL/NTSC), the frame loop, tables, the data pages; builds the .nex or the test pages |
+| `src/unpack.asm` | the .nex's one bank: the unpacker and the Lua packer (pages 4–7, 12–13 packed while assembling) |
 | `src/river_gen.asm` | the river generator (`river_gen.cpp` line for line) |
 | `src/game.asm` | attract mode start, `prepare`, the objects' movement, the VBI (colours, scrolling line, POKEY's counter) |
 | `src/sound.asm`, `src/sound_frame.asm` (page 13), `src/sound_pulses.asm`, `src/sound_ay.asm`, `src/sound_ay_run.asm` | the sound driver (POKEY's registers), pure tones on the AY, POKEY emulated into the DMA's ring, the DMA and DAC set up (the channels' pulses and the AY's per-frame code in page 6: the DMA reads the ring at $7C00 through the MMU, so nothing may map another page at $6000-$7FFF while the sound plays) |

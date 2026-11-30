@@ -17,7 +17,7 @@ TS-Conf 移植独自のノート（ボード、Copper の代わりの割り込�
 | $C000–$DFFF | 6 | game.asm、display.asm、sprites.asm、render.asm、bank_colours.asm（空き約 1.5K） |
 | $E000–$FFFF | 1 | 変数、edge_lo/hi、edge2_lo/hi、obj_head/obj_e、obj_pic、rnd_tab、bg_*（行ごとの岸の隙間：draw_line、render_line、dh_pf、4 ページ）、スタック |
 
-ページ 7 が $6000 にマップされるのは、起動時に `load_rom` と `panel_init` が動いている間だけ。`obj_pics` がそこに続く。NEX には 16K バンク 2、3、6（ページ 4–7、12–13）が入っている：49 664 バイト。POKEY の 17 ビットカウンタ（ページ 14–15）は起動時に作る（`poly_make`）。
+ページ 7 が $6000 にマップされるのは、起動時に `load_rom` と `panel_init` が動いている間だけ。`obj_pics` がそこに続く。NEX には 16K バンクが 1 つだけ、7（ページ 14–15、ローダーが $C000 に置く：エントリーバンク）：`unpack.asm` と、アセンブル時に詰めたページ 4–7、12–13（その中の Lua：zx7 風の LZ、48K を約 14 100 バイトに）。`unpack` がそれらを元の場所に戻して `entry` へ飛び、その後ページ 14–15 には POKEY の 17 ビットカウンタが入る（`poly_make`）。16 896 バイト。
 
 $8000 のヘッダ（チェック用、`tools/nxcheck.cpp`）：`jp start`、`line_done`・`frame_done`・`apply_done` のアドレス、最初の読み出し時の POKEY カウンタ（3 バイト）、入力（in_stick ×2、in_trig、in_console、in_key が 12–16）、`tv_init`（17）、`rnd_feed_on`、`rnd_feed`、`rnd_feed_reads`（18–20）。
 

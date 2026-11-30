@@ -17,7 +17,7 @@
 | $C000–$DFFF | 6 | game.asm, display.asm, sprites.asm, render.asm, bank_colours.asm (~1,5K вільно) |
 | $E000–$FFFF | 1 | змінні, edge_lo/hi, edge2_lo/hi, obj_head/obj_e, obj_pic, rnd_tab, bg_* (проміжки берега за рядками: draw_line, render_line, dh_pf, 4 сторінки), стек |
 
-Сторінка 7 стоїть на $6000 лише поки при старті працюють `load_rom` і `panel_init`; за ними там же йде `obj_pics`. NEX містить 16K-банки 2, 3 і 6 (сторінки 4–7, 12–13): 49 664 байти; 17-бітний лічильник POKEY (сторінки 14–15) робиться під час старту (`poly_make`).
+Сторінка 7 стоїть на $6000 лише поки при старті працюють `load_rom` і `panel_init`; за ними там же йде `obj_pics`. NEX містить один 16K-банк, 7 (сторінки 14–15, завантажувач ставить його на $C000: стартовий банк): `unpack.asm` і сторінки 4–7, 12–13, упаковані під час збирання (його Lua: LZ, як у zx7, 48K у ~14 100 байт); `unpack` розкладає їх по місцях і стрибає на `entry`, потім у сторінки 14–15 лягає 17-бітний лічильник POKEY (`poly_make`). 16 896 байт.
 
 Заголовок на $8000 (для перевірок, `tools/nxcheck.cpp`): `jp start`, адреси `line_done`, `frame_done`, `apply_done`, лічильник POKEY при першому читанні (3 байти), керування (in_stick ×2, in_trig, in_console, in_key у 12–16), `tv_init` (17), `rnd_feed_on`, `rnd_feed`, `rnd_feed_reads` (18–20).
 

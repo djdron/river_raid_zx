@@ -44,6 +44,7 @@ TS-Conf（ZX Evolution / Pentevo）的移植，是一个独立的项目，在 `t
 | 路径 | 内容 |
 |---|---|
 | `src/river_raid.asm` | 程序：内存映射、启动和重新启动（PAL/NTSC）、帧循环、表、数据页；构建 .nex 或测试页 |
+| `src/unpack.asm` | .nex 唯一的 bank：解包器和 Lua 打包器（页 4–7、12–13 在汇编时打包） |
 | `src/river_gen.asm` | 河流生成器（逐行对应 `river_gen.cpp`） |
 | `src/game.asm` | 演示模式的开始、`prepare`、物体的移动、VBI（颜色、滚动字幕、POKEY 计数器） |
 | `src/sound.asm`、`src/sound_frame.asm`、`src/sound_pulses.asm`、`src/sound_ay.asm`、`src/sound_ay_run.asm` | 声音驱动（POKEY 寄存器）、AY 上的纯音、把 POKEY 仿真到 DMA 的环、DMA 和 DAC 的设置（声道的脉冲和 AY 的每帧代码在第 6 页：DMA 通过 MMU 读取 $7C00 处的环，所以声音播放时不能在 $6000-$7FFF 映射别的页） |

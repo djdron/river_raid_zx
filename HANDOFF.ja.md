@@ -44,6 +44,7 @@ TS-Conf（ZX Evolution / Pentevo）への移植。`tsconf/` に独自のビル�
 | パス | 内容 |
 |---|---|
 | `src/river_raid.asm` | プログラム：メモリーマップ、起動と再起動（PAL/NTSC）、フレームのループ、テーブル、データページ。.nex またはテストページをビルド |
+| `src/unpack.asm` | .nex の唯一のバンク：展開ルーチンと Lua の圧縮器（ページ 4–7、12–13 をアセンブル時に詰める） |
 | `src/river_gen.asm` | 川のジェネレーター（`river_gen.cpp` を 1 行ずつ） |
 | `src/game.asm` | アトラクトモードの開始、`prepare`、物体の移動、VBI（色、スクロール文字、POKEY のカウンター） |
 | `src/sound.asm`、`src/sound_frame.asm`、`src/sound_pulses.asm`、`src/sound_ay.asm`、`src/sound_ay_run.asm` | サウンドドライバー（POKEY のレジスター）、AY の純音、DMA のリングへの POKEY エミュレーション、DMA と DAC の設定（チャンネルのパルスと AY の毎フレームのコードはページ 6：DMA は MMU を通して $7C00 のリングを読むので、サウンドが鳴っている間は $6000-$7FFF に別のページを置いてはいけない） |

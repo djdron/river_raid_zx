@@ -17,7 +17,7 @@ Le note proprie del port per TS-Conf (la scheda, l'interrupt al posto del Copper
 | $C000–$DFFF | 6 | game.asm, display.asm, sprites.asm, render.asm, bank_colours.asm (~1,5K liberi) |
 | $E000–$FFFF | 1 | variabili, edge_lo/hi, edge2_lo/hi, obj_head/obj_e, obj_pic, rnd_tab, bg_* (i vuoti della riva per riga: draw_line, render_line, dh_pf, 4 pagine), stack |
 
-La pagina 7 è mappata a $6000 solo mentre all'avvio girano `load_rom` e `panel_init`; `obj_pics` li segue lì. Il NEX contiene i banchi da 16K 2, 3 e 6 (pagine 4–7, 12–13): 49 664 byte; il contatore a 17 bit di POKEY (pagine 14–15) è fatto all'avvio (`poly_make`).
+La pagina 7 è mappata a $6000 solo mentre all'avvio girano `load_rom` e `panel_init`; `obj_pics` li segue lì. Il NEX contiene un solo banco da 16K, il 7 (pagine 14–15, messo a $C000 dal loader: il banco d'avvio): `unpack.asm` e le pagine 4–7, 12–13 impacchettate durante l'assemblaggio (il suo Lua: un LZ come quello di zx7, 48K in ~14 100 byte); `unpack` le rimette al loro posto e salta a `entry`, poi nelle pagine 14–15 va il contatore a 17 bit di POKEY (`poly_make`). 16 896 byte.
 
 Intestazione a $8000 (per le verifiche, `tools/nxcheck.cpp`): `jp start`, gli indirizzi di `line_done`, `frame_done`, `apply_done`, il contatore del POKEY alla prima lettura (3 byte), i comandi (in_stick ×2, in_trig, in_console, in_key a 12–16), `tv_init` (17), `rnd_feed_on`, `rnd_feed`, `rnd_feed_reads` (18–20).
 

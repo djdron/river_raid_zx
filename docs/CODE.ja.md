@@ -112,6 +112,7 @@ T をオン（`tm_show`）にすると、各部分はまずボーダーの色を
 | `restart` | `start`；CAPS + 1 | `tv_pal` の方式でマシンを「電源オン」：`tv_setup`、Layer 2 のクリア（10 ページ一度に）、`sound_init`、`start_attract`、そのまま `main_frame` へ。 |
 | `main_frame` | 毎フレーム | *1 フレーム* を参照。自身約 340 サイクル。 |
 | `wait_frame` | `main_frame` | NR $1F を `wait_line` と比べながらビジーウェイト。時間は待ちであって仕事ではない。 |
+| `unpack` | NEX ローダー（バンク 7 を $C000 に） | 最初に：ページ 4–7、12–13 を $0000–$BFFF に置き、`packed` からそこへ展開（フラグのビットは B、長さはイライアスのガンマ符号、オフセットは 1 か 2 バイト、$C000 まで）、その間は割り込み禁止。ローダーのマップに戻す（ROM、バンク 5、ページ 4、5）。`entry` へ。その後 `start` がページ 0 と 1 を $C000 に置く。約 322 000 命令。`nxcheck -nex` がコア上で走らせてページを照合する。 |
 | `init_tables` | `start` | 一度だけ：衝突の記述子（`dh_init`）、広げたバイト（`ov_exp2`、`ov_exp4`）、何も表示しないスプライトのリスト（`obj_off`、`deco_clear`、プレイヤーは隠す）、空の Copper のリスト。 |
 | `tv_setup` | `restart` | 方式ごとの設定：NR $05 50/60 Hz、`wait_line`、ランダムの写像、Copper のパネル部分（`copper_panel_ntsc`/`_pal` をコピーし灰色 `COPPER_GREY` を埋め込む）、tilemap の最初の Y スクロール、クリップ窓（Layer 2 はパネル最後の灰色の行まで、スプライト、tilemap）。 |
 | `init_video` | `start` | 黒いボーダー、ULA なし、グローバル透明色 $E3、Layer 2 320×256×8 をバンク 9 に、レイヤー順（tilemap がスプライトの上、スプライトが Layer 2 の上）、パレット：Layer 2 の 4 エントリ、スプライトの 128–255 = Atari の色、NR $15 でスプライトのクリップをボーダー上モードに。 |
