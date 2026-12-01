@@ -22,7 +22,7 @@ Spiel ist nicht enthalten: Das Programm liest zur Laufzeit dein eigenes Cartridg
 | Gegner, Flugzeug, Raketen | Sprites | Sprites |
 | Anzeige, Laufschrift | die Tilemap | Tile-Ebene 1 (wie die Tilemap des Next), Sprites |
 | Ton | POKEY vom Programm emuliert in den DAC (zxnDMA), die reinen Töne auf dem AY | auf einer General Sound, wenn eine da ist (POKEY vom eigenen Z80 der Karte emuliert, mono); sonst auf dem Covox (POKEY von der Haupt-CPU emuliert, wie auf der Karte, mono) |
-| CPU | 28 MHz (reicht auch mit 14) | 14 MHz (mit General Sound reicht auch 7; auf dem Covox immer 14) |
+| CPU | 28 MHz (reicht auch mit 14) | 14 MHz (mit General Sound reicht auch 3,5; auf dem Covox immer 14) |
 | TV | PAL 50 Hz oder NTSC 60 Hz (CAPS + 1) | PAL 50 Hz |
 | Einzelheiten | [next/README.de.md](next/README.de.md) | [tsconf/README.de.md](tsconf/README.de.md) |
 

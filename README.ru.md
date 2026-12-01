@@ -21,7 +21,7 @@ C++-порта [djdron/river_raid](https://github.com/djdron/river_raid): в н�
 | Враги, самолёт, ракеты | спрайты | спрайты |
 | Панель, бегущая строка | tilemap | слой тайлов 1 (как tilemap у Next), спрайты |
 | Звук | POKEY эмулирует программа в ЦАП (zxnDMA), чистые тоны на AY | на General Sound, если она есть (POKEY эмулирует свой Z80 карты, моно); иначе на Covox (POKEY эмулирует основной процессор, как на карте, моно) |
-| Процессор | 28 МГц (успевает и на 14) | 14 МГц (с General Sound успевает и на 7; на Covox всегда 14) |
+| Процессор | 28 МГц (успевает и на 14) | 14 МГц (с General Sound успевает и на 3,5; на Covox всегда 14) |
 | ТВ | PAL 50 Гц или NTSC 60 Гц (CAPS + 1) | PAL 50 Гц |
 | Подробно | [next/README.ru.md](next/README.ru.md) | [tsconf/README.ru.md](tsconf/README.ru.md) |
 

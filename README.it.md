@@ -23,7 +23,7 @@ della cartuccia.
 | Nemici, aereo, missili | sprite | sprite |
 | Pannello, scritta scorrevole | la tilemap | il livello di tile 1 (come la tilemap del Next), sprite |
 | Il suono | POKEY emulato dal programma nel DAC (zxnDMA), i toni puri sull'AY | su una General Sound, se c'è (POKEY emulato dallo Z80 della scheda, mono); altrimenti sul Covox (POKEY emulato dalla CPU principale, come sulla scheda, mono) |
-| CPU | 28 MHz (basta anche 14) | 14 MHz (con la General Sound basta anche 7; sul Covox sempre 14) |
+| CPU | 28 MHz (basta anche 14) | 14 MHz (con la General Sound basta anche 3,5; sul Covox sempre 14) |
 | TV | PAL 50 Hz o NTSC 60 Hz (CAPS + 1) | PAL 50 Hz |
 | Dettagli | [next/README.it.md](next/README.it.md) | [tsconf/README.it.md](tsconf/README.it.md) |
 
