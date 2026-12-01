@@ -5,7 +5,8 @@
 ; the two greens, the bridge's road colours, as the C++ port's lineBank); the objects and players
 ; as sprites (sprites.asm); the panel's characters on tile layer 1 (panel_ts.asm); tile
 ; layer 0 black above the river and the panel's grey under it. The sound on a General
-; Sound (sound_gs.asm, gs/), else its pure tones on the AYs (sound_ay.asm).
+; Sound (sound_gs.asm, gs/), else its pure tones on the AYs (sound_ay.asm); the Covox build
+; (-DCOVOX) all of it on a Covox (sound_covox.asm).
 ;
 ; Memory (16K windows, the board's pages):
 ;   $0000-$3FFF  the Atari's RAM (ATARI_PAGE)

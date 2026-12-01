@@ -694,7 +694,7 @@ int main(int argc, char **argv) {
 				}
 			}
 		}
-		if (!gsOn) {   // the pure tones on the AY (sound_ay.asm): the registers the apply before this
+		if (!gsOn && !covox) {   // the pure tones on the AY (sound_ay.asm): the registers the apply before this
 			// frame put out, against the C++ port's POKEY of the frame before
 			static uint8_t prevAudf[4], prevAudc[4];
 			static bool havePrev = false;
@@ -777,8 +777,7 @@ int main(int argc, char **argv) {
 			havePrev = true;
 		}
 		if (covox) {   // the Covox build (sound_covox.asm): the samples it has made (main RAM's ring at
-			// $F800), the C++ port's POKEY of the frame before at the same rate, its pure tones
-			// left out (the AYs play them, checked above)
+			// $F800), the C++ port's POKEY of the frame before at the same rate
 			static uint8_t pf[4], pc[4];
 			static bool have = false;
 			static uint16_t lastW = 0;
@@ -793,9 +792,8 @@ int main(int argc, char **argv) {
 			lastW = w;
 			if (have) {
 				for (int c = 0; c < 4; c++) {
-					const bool tone = ((pc[c] & 0xF0) == 0xA0 || (pc[c] & 0xF0) == 0xE0);
 					cvPokey.write(2 * c, pf[c]);
-					cvPokey.write(2 * c + 1, tone ? uint8_t(pc[c] & 0xF0) : pc[c]);
+					cvPokey.write(2 * c + 1, pc[c]);
 				}
 				cvPokey.run(312L * 114, wavCv);
 			}

@@ -19,7 +19,7 @@ The same game, two ways of showing it. What differs, and where it shows in the c
 | Sprites | 128 patterns of 16×16, 4 or 8 bits, scale ×2 ×4; an object is a sprite per 16 rows, a decoration 6 sprites; the list's places fixed | one 512×512 4-bit picture memory (SGPAGE), any size to 64×64, no scale: each picture kept at 16, 32 and 64 dots across; an object is one sprite, a decoration two; the SFILE's entries fixed |
 | Colours | NR $41 etc., 9 bits | CRAM through the FM window at $E000 (`CRAM_SHADOW`): the colours, and the sprites' list (SFILE) at $E200, are plain memory writes |
 | The panel and the scrolling line | the tilemap over everything, its Y and X scroll by the Copper; the scrolling line a ring of tiles + one sprite at the wrap | tile layer 1: the characters as tiles drawn once (a character two tiles), the game writes only the map; its Y never changes (T1YOFFS 6), its X the panel's, from the scrolling line's row the line's (T1XOFFS by the frame INT); the scrolling line a ring of 32 characters across the map's 512 dots; tile layer 0 the grey under the characters and the black above and below the river |
-| Sound | the noises POKEY makes into a ring, the zxnDMA to the DAC (`pokey_frame` on the main CPU, ~26 000–39 000 of its 28 MHz ticks a frame); pure tones on 3 AYs | a General Sound's own Z80 plays all of POKEY (`src/tsconf/gs/`); the main CPU sends 8 bytes a frame (~3 400 with the driver). Without a card: the pure tones on TurboSound's 2 AYs The Covox build: the main CPU runs `pokey_frame` into a ring, the line INT puts it out to port $FB (~59 000 ticks a frame with the INT). |
+| Sound | the noises POKEY makes into a ring, the zxnDMA to the DAC (`pokey_frame` on the main CPU, ~26 000–39 000 of its 28 MHz ticks a frame); pure tones on 3 AYs | a General Sound's own Z80 plays all of POKEY (`src/tsconf/gs/`); the main CPU sends 8 bytes a frame (~3 400 with the driver). Without a card: the pure tones on TurboSound's 2 AYs The Covox build: the main CPU runs `pokey_frame` into a ring, the line INT puts it out to port $FB (~54 000 ticks a frame with the INT). |
 | The cartridge | esxDOS: River_Raid.rom from the program's folder | the program's own SD and FAT16/FAT32 code: the card searched (Wild Commander gives no folder) |
 | TV | 50 or 60 Hz (CAPS + 1) | 50 Hz only: the board's frame |
 | Clearing the picture | PUSH, two Layer 2 pages a frame | the DMA's fill, half the picture a frame |
@@ -268,9 +268,9 @@ The General Sound's work done by the main CPU: `pokey_frame` (`src/pokey_ring.as
 | routine | called | what and how |
 |---|---|---|
 | `covox_init` | `start` (instead of `gs_load`) | Page 4 at $0000: `poly_make` (the 17-bit counter's 16K), `tables_make` (`snd_tables`, `snd_mod15/31`, `g4_tab` in page 5); the ring ($F800–$FBFF) and the channels quiet; `snd_w` and the INT's place at the ring's start. |
-| `line_int` | the line INT (vector $FD), every line | The ring's sample × 2 (above 255: 255) to port $FB; a DDA (`DDA_STEP` 253 of 256) moves its place on (the operand of its `ld hl`: `SND_RP`) round the 1K ring. ~185 ticks, 320 a frame. |
-| `snd_frame` | `main_frame` | `ay_frame` (the pure tones, as without a card), then page 4 at $0000, `pokey_frame` (the samples from `snd_w`, up to `SND_LEAD` ahead of the INT; the pure-tone channels left out), the Atari's page back. |
-| `snd_out` | `apply` | `ay_out`. |
+| `line_int` | the line INT (vector $FD), every line | The ring's sample to port $FB; a DDA (`DDA_STEP` 253 of 256) moves its place on (the operand of its `ld hl`: `SND_RP`) round the 1K ring. ~170 ticks, 320 a frame. |
+| `snd_frame` | `main_frame` | Page 4 at $0000, `pokey_frame` (the samples from `snd_w`, up to `SND_LEAD` ahead of the INT; all four channels), the Atari's page back. |
+| `snd_out` | `apply` | Nothing: the INT plays the ring; the AYs stay quiet (`ay_quiet` at the start). |
 
 `restart` sets INTMASK 3 (the frame INT and the line INT) before its EI; the vector table has `line_int` at $FD. Memory: page 4 the 17-bit counter (at $0000 only during `pokey_frame`), page 5 the tables (`g4_tab` ending at $6200, `snd_tables`, `snd_mod15/31` after `rnd_tab`), page 6 the ring at $F800 with the stack above it (400 bytes at least, asserted). Built into `build/covox/` (the check's pages) and `build/river_raid_covox.spg`; checked by `make check-covox`.
 

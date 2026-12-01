@@ -19,7 +19,7 @@
 | 精灵 | 128 个 16×16 图案，4 或 8 位，缩放 ×2 ×4；一个物体每 16 行一个精灵，一个装饰 6 个精灵；列表中的位置固定 | 单一的 512×512、4 位图像内存（SGPAGE），任意大小至 64×64，不能缩放：每个图像都保存 16、32 和 64 点宽三种；一个物体就是一个精灵，一个装饰两个；SFILE 的各项固定 |
 | 颜色 | NR $41 等，9 位 | 经 $E000 处的 FM 窗口访问 CRAM（`CRAM_SHADOW`）：颜色和 $E200 处的精灵列表（SFILE）就是普通的内存写入 |
 | 面板和滚动字幕 | tilemap 在最上层，其 Y 和 X 滚动由 Copper 设置；滚动字幕是 tile 环 + 接缝处的一个精灵 | 图块层 1：字符是只画一次的图块（一个字符两个图块），游戏只写地图；它的 Y 从不改变（T1YOFFS 6），X 是面板的，从滚动字幕那一行起是字幕的（T1XOFFS 由帧中断设置）；滚动字幕是地图 512 点上 32 个字符的环；图块层 0 是字符下面的灰色以及河流上方和下方的黑色 |
-| 声音 | POKEY 发出的声音写入环形缓冲，由 zxnDMA 送到 DAC（`pokey_frame` 在主处理器上，每帧约 26 000–39 000 个 28 MHz 周期）；纯音在 3 片 AY 上 | General Sound 自己的 Z80 演奏全部 POKEY（`src/tsconf/gs/`）；主处理器每帧发送 8 字节（连驱动约 3 400）。没有该卡时：纯音放在 TurboSound 的 2 片 AY 上Covox 构建：主 CPU 运行 `pokey_frame` 写入环，行 INT 把它送到端口 $FB（连同中断每帧约 59 000 个时钟）。 |
+| 声音 | POKEY 发出的声音写入环形缓冲，由 zxnDMA 送到 DAC（`pokey_frame` 在主处理器上，每帧约 26 000–39 000 个 28 MHz 周期）；纯音在 3 片 AY 上 | General Sound 自己的 Z80 演奏全部 POKEY（`src/tsconf/gs/`）；主处理器每帧发送 8 字节（连驱动约 3 400）。没有该卡时：纯音放在 TurboSound 的 2 片 AY 上Covox 构建：主 CPU 运行 `pokey_frame` 写入环，行 INT 把它送到端口 $FB（连同中断每帧约 54 000 个时钟）。 |
 | 卡带 | esxDOS：从程序目录读取 River_Raid.rom | 自带的 SD 和 FAT16/FAT32 代码：搜索整张卡（Wild Commander 不提供目录） |
 | 电视制式 | 50 或 60 Hz（CAPS + 1） | 只有 50 Hz：板子的帧 |
 | 清空画面 | PUSH，每帧两页 Layer 2 | DMA 填充，每帧半幅画面 |
@@ -226,9 +226,9 @@ $8400 起；$C000 是 17 位计数器的位。
 | 例程 | 调用者 | 做什么、怎么做 |
 |---|---|---|
 | `covox_init` | `start`（代替 `gs_load`） | 第 4 页映射到 $0000：`poly_make`（17 位计数器的 16K），`tables_make`（`snd_tables`、`snd_mod15/31`、`g4_tab` 在第 5 页）；环（$F800–$FBFF）和通道静音；`snd_w` 和中断的位置放到环的开头。 |
-| `line_int` | 行 INT（向量 $FD），每一行 | 环中的采样 × 2（超过 255 取 255）送到端口 $FB；DDA（`DDA_STEP`，256 次中 253 次）让它的位置（它的 `ld hl` 的操作数：`SND_RP`）在 1K 的环中前进。约 185 个时钟，每帧 320 次。 |
-| `snd_frame` | `main_frame` | `ay_frame`（纯音，与没有声卡时一样），然后第 4 页映射到 $0000，`pokey_frame`（从 `snd_w` 起的采样，最多领先中断 `SND_LEAD`；纯音通道被跳过），再换回 Atari 的页。 |
-| `snd_out` | `apply` | `ay_out`。 |
+| `line_int` | 行 INT（向量 $FD），每一行 | 环中的采样送到端口 $FB；DDA（`DDA_STEP`，256 次中 253 次）让它的位置（它的 `ld hl` 的操作数：`SND_RP`）在 1K 的环中前进。约 170 个时钟，每帧 320 次。 |
+| `snd_frame` | `main_frame` | 第 4 页映射到 $0000，`pokey_frame`（从 `snd_w` 起的采样，最多领先中断 `SND_LEAD`；四个通道全部），再换回 Atari 的页。 |
+| `snd_out` | `apply` | 什么也不做：环由中断播放；AY 保持静音（启动时 `ay_quiet`）。 |
 
 `restart` 在它的 EI 之前设置 INTMASK 3（帧 INT 和行 INT）；向量表在 $FD 处放着 `line_int`。内存：第 4 页是 17 位计数器（只在 `pokey_frame` 期间映射到 $0000），第 5 页是表（`g4_tab` 结束于 $6200，`snd_tables`、`snd_mod15/31` 在 `rnd_tab` 之后），第 6 页是 $F800 处的环，栈在它上面（至少 400 字节，用 assert 检查）。构建到 `build/covox/`（核对用的页）和 `build/river_raid_covox.spg`；由 `make check-covox` 核对。
 

@@ -19,7 +19,7 @@ Ta sama gra, dwa sposoby jej pokazania. Co się różni i gdzie widać to w kodz
 | Sprite'y | 128 wzorów 16×16, 4 lub 8 bitów, skala ×2 ×4; obiekt to sprite na każde 16 wierszy, dekoracja 6 sprite'ów; miejsca na liście stałe | jedna pamięć obrazków 512×512 po 4 bity (SGPAGE), dowolny rozmiar do 64×64, bez skalowania: każdy obrazek trzymany w szerokości 16, 32 i 64 punktów; obiekt to jeden sprite, dekoracja dwa; wpisy SFILE stałe |
 | Kolory | NR $41 itd., 9 bitów | CRAM przez okno FM pod $E000 (`CRAM_SHADOW`): kolory i lista sprite'ów (SFILE) pod $E200 to zwykłe zapisy do pamięci |
 | Panel i przewijany napis | tilemapa nad wszystkim, jej przewinięcie Y i X przez Copper; napis to pierścień kafelków + jeden sprite na złączu | warstwa kafelków 1: znaki jako kafelki narysowane raz (znak to dwa kafelki), gra pisze tylko mapę; jej Y się nie zmienia (T1YOFFS 6), X panelu, a od wiersza napisu — napisu (T1XOFFS ustawia przerwanie klatki); napis to pierścień 32 znaków na 512 punktach mapy; warstwa kafelków 0 to szarość pod znakami i czerń nad rzeką i pod nią |
-| Dźwięk | szumy POKEY do pierścienia, zxnDMA do DAC (`pokey_frame` na głównym procesorze, ~26 000–39 000 jego taktów 28 MHz na klatkę); czyste tony na 3 AY | cały POKEY gra własny Z80 General Sound (`src/tsconf/gs/`); główny procesor wysyła 8 bajtów na klatkę (~3 400 ze sterownikiem). Bez karty: czyste tony na 2 AY TurboSound Wersja z Covox: główny procesor wykonuje `pokey_frame` do pierścienia, przerwanie liniowe wysyła go do portu $FB (~59 000 taktów na klatkę z przerwaniem). |
+| Dźwięk | szumy POKEY do pierścienia, zxnDMA do DAC (`pokey_frame` na głównym procesorze, ~26 000–39 000 jego taktów 28 MHz na klatkę); czyste tony na 3 AY | cały POKEY gra własny Z80 General Sound (`src/tsconf/gs/`); główny procesor wysyła 8 bajtów na klatkę (~3 400 ze sterownikiem). Bez karty: czyste tony na 2 AY TurboSound Wersja z Covox: główny procesor wykonuje `pokey_frame` do pierścienia, przerwanie liniowe wysyła go do portu $FB (~54 000 taktów na klatkę z przerwaniem). |
 | Kartridż | esxDOS: River_Raid.rom z folderu programu | własny kod SD i FAT16/FAT32: karta jest przeszukiwana (Wild Commander nie daje folderu) |
 | TV | 50 lub 60 Hz (CAPS + 1) | tylko 50 Hz: klatka płyty |
 | Czyszczenie obrazu | PUSH, dwie strony Layer 2 na klatkę | wypełnienie DMA, pół obrazu na klatkę |
@@ -266,9 +266,9 @@ Praca General Sound wykonywana przez główny procesor: `pokey_frame` (`src/poke
 | procedura | wywoływana | co i jak |
 |---|---|---|
 | `covox_init` | `start` (zamiast `gs_load`) | Strona 4 pod $0000: `poly_make` (16K licznika 17-bitowego), `tables_make` (`snd_tables`, `snd_mod15/31`, `g4_tab` w stronie 5); pierścień ($F800–$FBFF) i kanały wyciszone; `snd_w` i miejsce przerwania na początek pierścienia. |
-| `line_int` | przerwanie liniowe (wektor $FD), każda linia | Próbka z pierścienia × 2 (powyżej 255: 255) do portu $FB; DDA (`DDA_STEP` 253 z 256) przesuwa jej miejsce (operand jego `ld hl`: `SND_RP`) w pierścieniu 1K. ~185 taktów, 320 na klatkę. |
-| `snd_frame` | `main_frame` | `ay_frame` (czyste tony, jak bez karty), potem strona 4 pod $0000, `pokey_frame` (próbki od `snd_w`, do `SND_LEAD` przed przerwaniem; kanały z czystymi tonami pominięte), z powrotem strona Atari. |
-| `snd_out` | `apply` | `ay_out`. |
+| `line_int` | przerwanie liniowe (wektor $FD), każda linia | Próbka z pierścienia do portu $FB; DDA (`DDA_STEP` 253 z 256) przesuwa jej miejsce (operand jego `ld hl`: `SND_RP`) w pierścieniu 1K. ~170 taktów, 320 na klatkę. |
+| `snd_frame` | `main_frame` | Strona 4 pod $0000, `pokey_frame` (próbki od `snd_w`, do `SND_LEAD` przed przerwaniem; wszystkie cztery kanały), z powrotem strona Atari. |
+| `snd_out` | `apply` | Nic: pierścień gra przerwanie; AY milczą (`ay_quiet` na starcie). |
 
 `restart` ustawia INTMASK 3 (przerwanie klatki i liniowe) przed swoim EI; tablica wektorów ma `line_int` pod $FD. Pamięć: strona 4 licznik 17-bitowy (pod $0000 tylko w czasie `pokey_frame`), strona 5 tablice (`g4_tab` kończy się na $6200, `snd_tables`, `snd_mod15/31` za `rnd_tab`), strona 6 pierścień pod $F800 ze stosem nad nim (co najmniej 400 bajtów, sprawdzane przez assert). Budowane do `build/covox/` (strony testu) i `build/river_raid_covox.spg`; sprawdzane przez `make check-covox`.
 

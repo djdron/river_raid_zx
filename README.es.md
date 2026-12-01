@@ -22,7 +22,7 @@ del cartucho.
 | El río | Layer 2, los puntos de la orilla de cada línea dibujados con la entrada de su color (una paleta) | el modo de 16 colores con desplazamiento por hardware, los puntos de la orilla de cada línea dibujados con la entrada de su color (una paleta) |
 | Enemigos, avión, misiles | sprites | sprites |
 | Panel, texto desplazable | el tilemap | la capa de tiles 1 (como el tilemap del Next), sprites |
-| El sonido | POKEY emulado por el programa hacia el DAC (zxnDMA), los tonos puros en el AY | `_gs`: todo en una General Sound (POKEY emulado por el propio Z80 de la tarjeta, mono), sin ella los tonos puros en los AY de TurboSound; `_covox`: los ruidos de POKEY emulados por la CPU principal en un Covox, los tonos puros en los AY |
+| El sonido | POKEY emulado por el programa hacia el DAC (zxnDMA), los tonos puros en el AY | `_gs`: todo en una General Sound (POKEY emulado por el propio Z80 de la tarjeta, mono), sin ella los tonos puros en los AY de TurboSound; `_covox`: todo en un Covox (POKEY emulado por la CPU principal, como en la tarjeta, mono) |
 | CPU | 28 MHz (cabe también en 14) | 14 MHz (la versión para General Sound cabe también en 7, la de Covox necesita 14) |
 | TV | PAL 50 Hz o NTSC 60 Hz (CAPS + 1) | PAL 50 Hz |
 | Detalles | [next/README.es.md](next/README.es.md) | [tsconf/README.es.md](tsconf/README.es.md) |

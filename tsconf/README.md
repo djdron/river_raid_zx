@@ -12,8 +12,7 @@ Two builds, both for Wild Commander (SPG 1.0):
 
 - `river_raid_gs.spg`: the sound on a General Sound (the original card or a NeoGS); without one,
   the pure tones on TurboSound's AYs. 14, 7 or 3.5 MHz (CAPS + 3).
-- `river_raid_covox.spg`: the sound on a Covox (port $FB) and the AYs, no General Sound. 14 MHz
-  always.
+- `river_raid_covox.spg`: all of the sound on a Covox (port $FB), no General Sound. 14 MHz always.
 
 How it works on both machines, for everyone: [docs/HOW_IT_WORKS.md](../docs/HOW_IT_WORKS.md).
 
@@ -54,17 +53,17 @@ The source routine by routine, what changed in the Next's shared code, and a tab
   second chip's A and B, 3 and 4 the first's B and C. On Xpeccy: turn the General Sound on
   (and TurboSound NedoPC for the AYs).
 - The Covox build: the main CPU runs the card's code (`src/pokey_ring.asm`, the same as the
-  card's program) once a frame into a ring at $F800, and the board's line INT, at every line
-  (320 a frame), puts the next sample out to port $FB: 15 812 a second, doubled to sound as loud
-  next to the AYs (held at 255). The pure tones stay on TurboSound's AYs (`sound_ay.asm`). The
-  INT takes ~20% of a 14 MHz frame, so this build has no CAPS + 3 (`sound_covox.asm`). On
-  Xpeccy: turn the Covox on (and TurboSound NedoPC for the AYs).
+  card's program) once a frame into a ring at $F800, all four channels, and the board's line
+  INT, at every line (320 a frame), puts the next sample out to port $FB: 15 812 a second. The
+  AYs stay quiet, so the noises and the tones keep the original's balance. The INT takes ~20%
+  of a 14 MHz frame, so this build has no CAPS + 3 (`sound_covox.asm`). On Xpeccy: turn the
+  Covox on.
 
 At 14 MHz a frame's work takes ~30 000 ticks on average in the attract mode (~43 000 at most),
 ~56 000 at full speed always firing from bridge 80 (-stress), ~78 000 at most, of ~287 000; at
 7 MHz -stress from bridge 80 ~46 000 / ~61 000 of ~143 400; at 3.5 MHz (CAPS + 3) ~46 000 / ~66
 000 of ~71 700. No frame comes late at any speed, not even at full speed from bridge 80 with
-all slots taken. The Covox build at 14 MHz, its INTs included: ~72 000 / ~92 000 in the attract mode, ~127 000 / ~175 000 at full speed from bridge 80.
+all slots taken. The Covox build at 14 MHz, its INTs included: ~69 000 / ~88 000 in the attract mode, ~128 000 / ~183 000 at full speed from bridge 80.
 
 Memory (16K windows): $0000 the Atari's RAM (page 1; the start's work, page 3, while it runs),
 $4000 buffers, the OS font at $7D00 (page 5; `render_line` puts a page of the picture there
@@ -82,7 +81,7 @@ These commands run in `src/tsconf/` (from the top: `make -C src/tsconf …`; `ma
                     how many, 3000 by default), and with a General Sound (Xpeccy+'s, its
                     firmware gs105b.rom) the registers the card gets; both .spg's unpacking
     make check-covox  the Covox build's test pages the same way, and its samples: as many as the
-                    INT takes, and their loudness against the C++ port's POKEY without the tones
+                    INT takes, and their loudness against the C++ port's POKEY
     make palette    writes palette_ts.inc again (the C++ port's colours at the board's levels)
 
 `build/tools/tscheck` also plays: `-bot N` (nxcheck's made-up player), `-stress`, `-start N`;

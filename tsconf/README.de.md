@@ -12,8 +12,8 @@ Zwei Builds, beide für den Wild Commander (SPG 1.0):
 
 - `river_raid_gs.spg`: der Ton auf einer General Sound (der originalen Karte oder einer NeoGS);
   ohne sie die reinen Töne auf den AYs von TurboSound. 14, 7 oder 3,5 MHz (CAPS + 3).
-- `river_raid_covox.spg`: der Ton auf einem Covox (Port $FB) und den AYs, ohne General Sound.
-  Immer 14 MHz.
+- `river_raid_covox.spg`: der ganze Ton auf einem Covox (Port $FB), ohne General Sound. Immer
+  14 MHz.
 
 Wie es auf beiden Maschinen funktioniert, für alle: [docs/HOW_IT_WORKS.de.md](../docs/HOW_IT_WORKS.de.md).
 
@@ -55,18 +55,17 @@ Der Quelltext Routine für Routine, was am gemeinsamen Code des Next geändert i
   (`sound_ay.asm`): POKEY-Kanäle 1 und 2 auf A und B des zweiten Chips, 3 und 4 auf B und C
   des ersten. In Xpeccy: General Sound einschalten (und TurboSound NedoPC für die AYs).
 - Der Covox-Build: die Haupt-CPU lässt den Code der Karte (`src/pokey_ring.asm`, derselbe wie im
-  Programm der Karte) einmal pro Bild in einen Ring an $F800 laufen, und der Zeilen-INT der
-  Platine gibt an jeder Zeile (320 pro Bild) das nächste Sample an Port $FB aus: 15 812 pro
-  Sekunde, verdoppelt, damit sie neben den AYs genauso laut klingen (bei 255 gehalten). Die
-  reinen Töne bleiben auf den AYs von TurboSound (`sound_ay.asm`). Der INT braucht ~20% eines
-  Bildes bei 14 MHz, deshalb hat dieser Build kein CAPS + 3 (`sound_covox.asm`). In Xpeccy:
-  den Covox einschalten (und TurboSound NedoPC für die AYs).
+  Programm der Karte) einmal pro Bild in einen Ring an $F800 laufen, alle vier Kanäle, und der
+  Zeilen-INT der Platine gibt an jeder Zeile (320 pro Bild) das nächste Sample an Port $FB aus:
+  15 812 pro Sekunde. Die AYs bleiben still, so behalten Geräusche und Töne das Verhältnis des
+  Originals. Der INT braucht ~20% eines Bildes bei 14 MHz, deshalb hat dieser Build kein
+  CAPS + 3 (`sound_covox.asm`). In Xpeccy: den Covox einschalten.
 
 Bei 14 MHz braucht die Arbeit eines Bildes im Attract-Modus ~30 000 Takte im Schnitt (~43 000
 höchstens), ~56 000 bei voller Geschwindigkeit und Dauerfeuer ab Brücke 80 (-stress), ~78 000
 höchstens, von ~287 000; bei 7 MHz -stress ab Brücke 80 ~46 000 / ~61 000 von ~143 400; bei 3,5
 MHz (CAPS + 3) ~46 000 / ~66 000 von ~71 700. Bei keiner Geschwindigkeit kommt ein Bild zu
-spät, nicht einmal bei voller Geschwindigkeit ab Brücke 80 mit allen Slots belegt. Der Covox-Build bei 14 MHz, mit seinen INTs: ~72 000 / ~92 000 im Attract-Modus, ~127 000 / ~175 000 bei voller Geschwindigkeit ab Brücke 80.
+spät, nicht einmal bei voller Geschwindigkeit ab Brücke 80 mit allen Slots belegt. Der Covox-Build bei 14 MHz, mit seinen INTs: ~69 000 / ~88 000 im Attract-Modus, ~128 000 / ~183 000 bei voller Geschwindigkeit ab Brücke 80.
 
 Speicher (16K-Fenster): $0000 das RAM des Atari (Seite 1; die Arbeit des Starts, Seite 3,
 während er läuft), $4000 Puffer, der OS-Zeichensatz bei $7D00 (Seite 5; `render_line` legt beim
@@ -85,7 +84,7 @@ Diese Befehle laufen in `src/tsconf/` (von oben: `make -C src/tsconf …`; `make
                     von Xpeccy+, ihre Firmware gs105b.rom) die Register, die die Karte bekommt;
                     das Entpacken beider .spg
     make check-covox  die Testseiten des Covox-Builds ebenso, und seine Samples: so viele, wie der
-                    INT nimmt, und ihre Lautstärke gegen den POKEY des C++-Ports ohne die Töne
+                    INT nimmt, und ihre Lautstärke gegen den POKEY des C++-Ports
     make palette    schreibt palette_ts.inc neu (die Farben des C++-Ports in den Stufen der Platine)
 
 `build/tools/tscheck` spielt auch: `-bot N` (der erfundene Spieler von nxcheck), `-stress`,

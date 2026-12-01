@@ -1,7 +1,6 @@
-; The Covox build (-DCOVOX: build/river_raid_covox.spg): POKEY's noises, explosions and the
-; helicopter's missile as samples on the Covox (port $FB), the pure tones on the AYs
-; (sound_ay.asm), as the Next plays them with its DAC. At 14 MHz always (no CAPS + 3: the
-; samples' INT is ~20% of a 14 MHz frame).
+; The Covox build (-DCOVOX: build/river_raid_covox.spg): all of POKEY as samples on the
+; Covox (port $FB), as the General Sound plays it; the AYs quiet. At 14 MHz always (no
+; CAPS + 3: the samples' INT is ~20% of a 14 MHz frame).
 ;
 ; The line INT (every line: 320 a frame, 16 000 a second) puts the ring's next sample out
 ; (line_int); a DDA steps the ring 253 times in 256 (15 812 a second: POKEY's PAL rate is
@@ -31,16 +30,13 @@ CH_Q		equ 5			; and the 17-bit one: its byte (2) and bit (a mask)
 CH_QM		equ 7
 CH_SIZE		equ 8
 
-; The line INT: the next sample to the Covox, x 2 (~185 ticks)
+; The line INT: the next sample to the Covox (~170 ticks)
 line_int:
 	push af
 	push hl
 .p	ld hl,SND_RING
 	ld a,(hl)
-	add a,a				; x 2: the noises as loud as the AYs' tones are near (their
-	jr nc,1F			; levels up to 240, a frame's few noises ~120: above 255
-	ld a,255			; held there)
-1:	out (CVX_PORT),a
+	out (CVX_PORT),a
 .f	ld a,0				; the DDA's fraction
 	add a,DDA_STEP
 	ld (.f + 1),a
@@ -53,9 +49,8 @@ line_int:
 	ei
 	ret
 
-; the frame's sound (main_frame): the AY's tones worked out, the samples too
+; the frame's sound (main_frame): the samples
 snd_frame:
-	call ay_frame
 	ld bc,PAGE0
 	ld a,POLY_PAGE
 	out (c),a
@@ -65,8 +60,9 @@ snd_frame:
 	out (c),a
 	ret
 
-; and put out (apply): the AY's
-snd_out	equ ay_out
+; and put out (apply): nothing (the INT does)
+snd_out:
+	ret
 
 ; At the start: the 17-bit counter (page 4 at $0000 meanwhile), the tables, the ring and the
 ; channels quiet

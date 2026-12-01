@@ -17,7 +17,7 @@ River Raid（Activision，Atari 8 位机，1983，作者 Carol Shaw）在今天�
 | 河流 | Layer 2，每行的河岸点用其颜色的调色板项绘制（一套调色板） | 16 色模式，硬件卷动，每行的河岸点用其颜色的调色板项绘制（一套调色板） |
 | 敌人、飞机、导弹 | 精灵 | 精灵 |
 | 面板、滚动字幕 | tilemap | 图块层 1（与 Next 的 tilemap 一样）、精灵 |
-| 声音 | 程序模拟 POKEY 输出到 DAC（zxnDMA），纯音在 AY 上 | `_gs`：全部在 General Sound 上（由卡自己的 Z80 模拟 POKEY，单声道），没有卡时纯音在 TurboSound 的 AY 上；`_covox`：主 CPU 模拟 POKEY 的噪声输出到 Covox，纯音在 AY 上 |
+| 声音 | 程序模拟 POKEY 输出到 DAC（zxnDMA），纯音在 AY 上 | `_gs`：全部在 General Sound 上（由卡自己的 Z80 模拟 POKEY，单声道），没有卡时纯音在 TurboSound 的 AY 上；`_covox`：全部在 Covox 上（由主 CPU 像声卡那样模拟 POKEY，单声道） |
 | CPU | 28 MHz（14 MHz 也够） | 14 MHz（General Sound 版 7 MHz 也够，Covox 版需要 14 MHz） |
 | 电视制式 | PAL 50 Hz 或 NTSC 60 Hz（CAPS + 1） | PAL 50 Hz |
 | 详细说明 | [next/README.zh.md](next/README.zh.md) | [tsconf/README.zh.md](tsconf/README.zh.md) |

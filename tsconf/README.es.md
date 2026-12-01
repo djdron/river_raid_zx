@@ -12,8 +12,8 @@ Dos versiones, ambas para Wild Commander (SPG 1.0):
 
 - `river_raid_gs.spg`: el sonido en una General Sound (la tarjeta original o una NeoGS); sin
   ella, los tonos puros en los AY de TurboSound. 14, 7 o 3,5 MHz (CAPS + 3).
-- `river_raid_covox.spg`: el sonido en un Covox (puerto $FB) y los AY, sin General Sound.
-  Siempre 14 MHz.
+- `river_raid_covox.spg`: todo el sonido en un Covox (puerto $FB), sin General Sound. Siempre
+  14 MHz.
 
 Cómo funciona en las dos máquinas, para todos: [docs/HOW_IT_WORKS.es.md](../docs/HOW_IT_WORKS.es.md).
 
@@ -57,19 +57,18 @@ El código fuente rutina a rutina, qué cambió en el código compartido con el 
   segundo chip, 3 y 4 en B y C del primero. En Xpeccy: activa la General Sound (y el TurboSound
   NedoPC para los AY).
 - La versión Covox: la CPU principal ejecuta una vez por fotograma el código de la tarjeta
-  (`src/pokey_ring.asm`, el mismo que el programa de la tarjeta) hacia un anillo en $F800, y la
-  INT de línea de la placa, en cada línea (320 por fotograma), saca la muestra siguiente al puerto
-  $FB: 15 812 por segundo, duplicadas para sonar igual de fuerte junto a los AY (limitadas a
-  255). Los tonos puros siguen en los AY de TurboSound (`sound_ay.asm`). La INT toma ~20% de un
-  fotograma a 14 MHz, por eso esta versión no tiene CAPS + 3 (`sound_covox.asm`). En Xpeccy:
-  activar el Covox (y TurboSound NedoPC para los AY).
+  (`src/pokey_ring.asm`, el mismo que el programa de la tarjeta) hacia un anillo en $F800, los
+  cuatro canales, y la INT de línea de la placa, en cada línea (320 por fotograma), saca la
+  muestra siguiente al puerto $FB: 15 812 por segundo. Los AY callan, así que ruidos y tonos
+  mantienen las proporciones del original. La INT toma ~20% de un fotograma a 14 MHz, por eso
+  esta versión no tiene CAPS + 3 (`sound_covox.asm`). En Xpeccy: activar el Covox.
 
 A 14 MHz el trabajo de un fotograma lleva de media ~30 000 ticks en el modo de demostración
 (~43 000 como máximo), ~56 000 a toda velocidad disparando siempre desde el puente 80
 (-stress), ~78 000 como máximo, de ~287 000; a 7 MHz -stress desde el puente 80 ~46 000 / ~61
 000 de ~143 400; a 3,5 MHz (CAPS + 3) ~46 000 / ~66 000 de ~71 700. A ninguna velocidad llega
 tarde ningún fotograma, ni siquiera a toda velocidad desde el puente 80 con todos los slots
-ocupados. La versión Covox a 14 MHz, con sus INT: ~72 000 / ~92 000 en el attract mode, ~127 000 / ~175 000 a toda velocidad desde el puente 80.
+ocupados. La versión Covox a 14 MHz, con sus INT: ~69 000 / ~88 000 en el attract mode, ~128 000 / ~183 000 a toda velocidad desde el puente 80.
 
 Memoria (ventanas de 16K): $0000 la RAM del Atari (página 1; el trabajo del arranque, página 3,
 mientras corre), $4000 búferes, la fuente del SO en $7D00 (página 5; `render_line` pone allí
@@ -89,7 +88,7 @@ Estos comandos se ejecutan en `src/tsconf/` (desde la raíz: `make -C src/tsconf
                     su firmware gs105b.rom) los registros que recibe la tarjeta; el desempaquetado
                     de los dos .spg
     make check-covox  las páginas de prueba de la versión Covox igual, y sus muestras: tantas como
-                    toma la INT, y su volumen frente al POKEY del port a C++ sin los tonos
+                    toma la INT, y su volumen frente al POKEY del port a C++
     make palette    vuelve a escribir palette_ts.inc (los colores del port a C++ en los niveles de la placa)
 
 `build/tools/tscheck` también juega: `-bot N` (el jugador inventado de nxcheck), `-stress`,

@@ -3,9 +3,7 @@
 ; the Next's pokey_frame (src/next/sound_frame.asm) without its AY and time limit, the 17-bit
 ; counter made at the start (poly_make), the tables (tables_make). The includer sets
 ; SND_RING (1K-aligned), POLY17 (16K: $0000 or $C000), SND_RP (the INT's next sample: 2
-; bytes), SND_LEAD, SND_CAP, SND_HOLD, SND_HOLD_PAST, the CH_* fields and the variables;
-; with COVOX the channels the AY plays (pure tones: AUDC bits 7-4 1010 or 1110, as
-; sound_ay.asm's ay_frame) are left out.
+; bytes), SND_LEAD, SND_CAP, SND_HOLD, SND_HOLD_PAST, the CH_* fields and the variables.
 
 ; POKEY's 17-bit counter at the ticks (the Next's poly_make, sound_ay.asm), at POLY17: bit k is bit k
 ; mod 8 of byte k / 8; its recurrence q(k) = q(k - 9) ^ q(k - 11) ^ q(k - 12) ^ q(k - 17)
@@ -168,14 +166,6 @@ pokey_frame:
 	ld iy,pokey_audf
 	ld b,4
 .ch	push bc
-	ifdef COVOX
-	ld a,(iy+4)			; (a pure tone: the AY's)
-	and $F0
-	cp $A0
-	jr z,.next
-	cp $E0
-	jr z,.next
-	endif
 	ld a,(iy+4)			; AUDC
 	and $0F
 	jr z,.next			; volume 0: nothing to hear

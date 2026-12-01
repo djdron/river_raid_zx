@@ -22,7 +22,7 @@ run time.
 | The river | Layer 2, each line's bank dots drawn in its colour's entry (one palette) | the 16-colour mode scrolled by the hardware, each line's bank dots drawn in its colour's entry (one palette) |
 | Enemies, plane, missiles | sprites | sprites |
 | The panel, scrolling line | the tilemap | tile layer 1 (as the Next's tilemap), sprites |
-| The sound | POKEY emulated by the program into the DAC (zxnDMA), the pure tones on the AY | `_gs`: all of it on a General Sound (POKEY emulated by the card's own Z80, mono), without one the pure tones on TurboSound's AYs; `_covox`: POKEY's noises emulated by the main CPU onto a Covox, the pure tones on the AYs |
+| The sound | POKEY emulated by the program into the DAC (zxnDMA), the pure tones on the AY | `_gs`: all of it on a General Sound (POKEY emulated by the card's own Z80, mono), without one the pure tones on TurboSound's AYs; `_covox`: all of it on a Covox (POKEY emulated by the main CPU, as on the card, mono) |
 | CPU | 28 MHz (fits in 14) | 14 MHz (the General Sound build fits in 7, the Covox build needs 14) |
 | TV | PAL 50 Hz or NTSC 60 Hz (CAPS + 1) | PAL 50 Hz |
 | Details | [next/README.md](next/README.md) | [tsconf/README.md](tsconf/README.md) |
