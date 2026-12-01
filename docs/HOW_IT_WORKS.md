@@ -14,7 +14,7 @@ What is a DLI? An *interrupt* is the hardware tapping the processor on the shoul
 
 The **Next** has a much more generous video chip: a full-colour background layer (*Layer 2*), up to 128 hardware sprites of 16×16 dots that can be drawn two or four times as wide, a layer of tiles for text, and a helper called the *Copper* that can change colours at any line of the screen.
 
-**TS-Conf** is a set-up of the ZX Evolution (Pentevo) board's video chip: a background picture in 16 or 256 colours that the hardware can scroll, two layers of tiles, up to 85 sprites of any size up to 64×64 dots (but none can be stretched), its own DMA for copying memory fast, and an interrupt that can be set to come at any line of the screen. It has no Copper. Its sound is usually a *General Sound*: a card with a Z80 of its own and four 8-bit DACs.
+**TS-Conf** is a set-up of the ZX Evolution (Pentevo) board's video chip: a background picture in 16 or 256 colours that the hardware can scroll, two layers of tiles, up to 85 sprites of any size up to 64×64 dots (but none can be stretched), its own DMA for copying memory fast, and an interrupt that can be set to come at any line of the screen. It has no Copper. Its sound is usually a *General Sound*: a card with a Z80 of its own and four 8-bit DACs. Or a *Covox*: a plain 8-bit DAC on a port, which the main processor itself has to feed, number by number.
 
 Neither can do what the Atari does, re-using a sprite while the picture is being drawn. But neither needs to: they simply have enough sprites. So the ports do not copy what the Atari's chips do. They copy **what the Atari shows**, then build the same picture from each machine's parts.
 
@@ -22,7 +22,7 @@ Neither can do what the Atari does, re-using a sprite while the picture is being
 
 Fifty times a second (on the Next sixty too, as an American NTSC machine; TS-Conf's frame is 50) the program does exactly the work the Atari did for that frame: it moves the river on, moves the enemies, the plane, the bullet, reads the joystick, counts fuel and score. It keeps all of it in the same memory, at the same places, as the Atari did. That is what makes it checkable: the copy of the Atari's memory can be compared byte by byte with a real Atari's (an emulator of it) and with the C++ port, after every frame.
 
-This part is the same program on both machines: the TS-Conf port runs a copy of the Next's code for the game, the river's generator, the enemies' placing and the collisions. Only the picture and the sound are each machine's own.
+This part is the same program on both machines: both ports are built from the same source files for the game, the river's generator, the enemies' placing and the collisions. Only the picture and the sound are each machine's own.
 
 ## The river
 
@@ -85,6 +85,8 @@ Working the wave out tick by tick would be far too slow. Instead each channel ju
 **On the Next** the program works the wave out itself, and its DMA (a piece of hardware that copies a byte from memory to the DAC every 1/15 909 of a second on its own) plays it. The pure tones (the beeps, refuelling, firing, the shell's whistle) skip all this: the Next also has AY sound chips, which make exactly that square wave themselves, so those POKEY channels are just handed to an AY with the pitch and volume converted. Only the noises (the engine, explosions, the helicopter's missile) go to the DAC. This costs about 25 000 of the processor's ticks a frame, 4% of a fiftieth of a second; the busiest (engine, explosion, firing and a missile at once) more than twice that. When the game has more work than time, the sound gives way, not the game. The DMA reads memory through the same windows as the processor: when the code briefly put another piece of memory in the ring's window, the DMA played that instead, a click every frame, so nothing may move there while it plays.
 
 **On TS-Conf** the whole of it runs on the General Sound card. When the game starts, it puts a small program into the card (the same wave-making code as the Next's), and from then on it only sends the card POKEY's eight numbers once a frame; the card's own Z80 makes the wave, all four channels, and its own interrupt plays it, 15 820 numbers a second, into its DACs. The main processor spends about 3 400 ticks a frame on sound, mostly waiting for the card to take each number. Without a card, only the pure tones play, on the board's two AY chips, as the Next plays them.
+
+**On TS-Conf with a Covox** (the other build, `river_raid_covox.spg`) there is no second processor, so the main one does the card's work: once a frame it runs the same wave-making code into a ring in its own memory. Playing it needs a number on the Covox's port 15 800 times a second, so the board's interrupt is set to come at every line of the screen, 320 times a frame, and each time it puts the next number out. That is about a fifth of the processor's time, so this build always runs at 14 MHz. The pure tones play on the AYs here too, so the ring holds only the noises, and their numbers are doubled to sound as loud next to the AYs.
 
 ## Interrupts
 

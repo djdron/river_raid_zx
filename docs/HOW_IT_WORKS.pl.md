@@ -14,7 +14,7 @@ Czym jest DLI? *Przerwanie* to sprzęt klepiący procesor w ramię: procesor odk
 
 **Next** ma znacznie hojniejszy układ wideo: pełnokolorową warstwę tła (*Layer 2*), do 128 sprzętowych sprite'ów 16×16 punktów, które można narysować dwa lub cztery razy szerzej, warstwę kafelków na tekst i pomocnika zwanego *Copper*, który potrafi zmieniać kolory w dowolnej linii ekranu.
 
-**TS-Conf** to konfiguracja układu wideo płyty ZX Evolution (Pentevo): obraz tła w 16 lub 256 kolorach, który sprzęt umie przewijać, dwie warstwy kafelków, do 85 sprite'ów dowolnego rozmiaru do 64×64 punktów (ale żadnego nie da się rozciągnąć), własny DMA do szybkiego kopiowania pamięci i przerwanie, które można ustawić na dowolną linię ekranu. Coppera nie ma. Jej dźwięk to zwykle *General Sound*: karta z własnym Z80 i czterema 8-bitowymi przetwornikami DAC.
+**TS-Conf** to konfiguracja układu wideo płyty ZX Evolution (Pentevo): obraz tła w 16 lub 256 kolorach, który sprzęt umie przewijać, dwie warstwy kafelków, do 85 sprite'ów dowolnego rozmiaru do 64×64 punktów (ale żadnego nie da się rozciągnąć), własny DMA do szybkiego kopiowania pamięci i przerwanie, które można ustawić na dowolną linię ekranu. Coppera nie ma. Jej dźwięk to zwykle *General Sound*: karta z własnym Z80 i czterema 8-bitowymi przetwornikami DAC. Albo *Covox*: zwykły 8-bitowy DAC na porcie, który główny procesor musi karmić sam, liczba po liczbie.
 
 Żadna z nich nie umie tego, co robi Atari — ponownie używać sprite'a, gdy rysuje się obraz. Ale też nie musi: po prostu ma dość sprite'ów. Dlatego porty nie kopiują tego, co robią układy Atari. Kopiują **to, co Atari pokazuje**, i budują ten sam obraz z części każdej z maszyn.
 
@@ -22,7 +22,7 @@ Czym jest DLI? *Przerwanie* to sprzęt klepiący procesor w ramię: procesor odk
 
 Pięćdziesiąt razy na sekundę (na Next także sześćdziesiąt, jak na amerykańskiej maszynie NTSC; klatka TS-Conf to 50) program wykonuje dokładnie tę pracę, którą Atari wykonywało w tej klatce: przesuwa rzekę, wrogów, samolot, pocisk, czyta joystick, liczy paliwo i punkty. Trzyma to wszystko w tej samej pamięci, w tych samych miejscach co Atari. To właśnie pozwala to sprawdzać: kopię pamięci Atari można po każdej klatce porównać bajt po bajcie z prawdziwym Atari (jego emulatorem) i z portem C++.
 
-Ta część to na obu maszynach ten sam program: port na TS-Conf używa kopii kodu Next do gry, generatora rzeki, rozmieszczania wrogów i kolizji. Własne każdej maszyny są tylko obraz i dźwięk.
+Ta część to na obu maszynach ten sam program: oba porty są budowane z tych samych plików źródłowych dla gry, generatora rzeki, rozmieszczania wrogów i kolizji. Własne każdej maszyny są tylko obraz i dźwięk.
 
 ## Rzeka
 
@@ -85,6 +85,8 @@ Liczenie fali tyknięcie po tyknięciu byłoby o wiele za wolne. Zamiast tego ka
 **Na Next** program liczy falę sam, a gra ją jego DMA (kawałek sprzętu, który sam kopiuje bajt z pamięci do DAC co 1/15 909 sekundy). Czyste tony (piski, tankowanie, strzelanie, gwizd pocisku) omijają to wszystko: Next ma też układy dźwiękowe AY, które same robią dokładnie taką falę prostokątną, więc te kanały POKEY są po prostu oddawane AY z przeliczoną wysokością i głośnością. Do DAC idą tylko szumy (silnik, wybuchy, rakieta helikoptera). Kosztuje to około 25 000 taktów procesora na klatkę, 4% pięćdziesiątej części sekundy; najbardziej obciążone (silnik, wybuch, strzelanie i rakieta naraz) ponad dwa razy więcej. Gdy gra ma więcej pracy niż czasu, ustępuje dźwięk, nie gra. DMA czyta pamięć przez te same okna co procesor: gdy kod na chwilę wstawiał inny kawałek pamięci w okno pierścienia, DMA grało właśnie to, trzask co klatkę, więc gdy gra dźwięk, nic nie może się tam zmieniać.
 
 **Na TS-Conf** wszystko to działa na karcie General Sound. Przy starcie gra wkłada do karty mały program (ten sam kod robiący falę co na Next), a od tej pory tylko raz na klatkę wysyła karcie osiem liczb POKEY; falę robi własny Z80 karty, wszystkie cztery kanały, a jej własne przerwanie gra ją, 15 820 liczb na sekundę, do jej DAC. Procesor główny zużywa na dźwięk około 3 400 taktów na klatkę, głównie czekając, aż karta weźmie kolejną liczbę. Bez karty grają tylko czyste tony, na dwóch układach AY płyty, tak jak gra je Next.
+
+**Na TS-Conf z Covox** (druga wersja, `river_raid_covox.spg`) nie ma drugiego procesora, więc pracę karty wykonuje główny: raz na klatkę uruchamia ten sam kod, który robi falę, do pierścienia we własnej pamięci. Żeby ją grać, trzeba wysyłać liczbę na port Covox 15 800 razy na sekundę, więc przerwanie płyty jest ustawione tak, by przychodziło w każdej linii ekranu, 320 razy na klatkę, i za każdym razem wysyła następną liczbę. To około jednej piątej czasu procesora, dlatego ta wersja zawsze działa na 14 MHz. Czyste tony i tu grają na AY, więc w pierścieniu są tylko szumy, a ich liczby są podwojone, żeby obok AY brzmiały równie głośno.
 
 ## Przerwania
 

@@ -2,7 +2,7 @@
 
 [English](HANDOFF.md) | [Русский](HANDOFF.ru.md) | [Українська](HANDOFF.uk.md) | [Deutsch](HANDOFF.de.md) | [Polski](HANDOFF.pl.md) | [Italiano](HANDOFF.it.md) | [Español](HANDOFF.es.md) | [中文](HANDOFF.zh.md) | 日本語
 
-このファイルは、どのコンピューターでも、新しいチャットでも作業を引き継げるようにするためのものです。新しいセッションは「HANDOFF.ja.md と docs/NOTES.ja.md を読んで」から始めてください（TS-Conf 移植については tsconf/README.ja.md, tsconf/NOTES.ja.md も）。
+このファイルは、どのコンピューターでも、新しいチャットでも作業を引き継げるようにするためのものです。新しいセッションは「HANDOFF.ja.md と src/next/NOTES.ja.md を読んで」から始めてください（TS-Conf 移植については src/tsconf/README.ja.md, src/tsconf/NOTES.ja.md も）。
 
 ## 目標
 River Raid（Activision、Atari 800、1983、作者 Carol Shaw）を ZX Spectrum Next で。[djdron/river_raid](https://github.com/djdron/river_raid) の C++ 移植をもとにします：
@@ -18,23 +18,24 @@ DLI はもうまったくありません。そのクロックもループもあ�
 
 速度（1 フレームの処理をコアのクロックで数えたもの。60 Hz の 1 フレームは 28 MHz で約 481 000、14 MHz で約 240 000。50 Hz では約 567 000 / 約 283 000）：最も重い負荷、橋 80 からの `-stress`（全スロット使用、全速、常に射撃）は、NTSC 14 MHz で平均約 97 600、最大約 129 300（ゲーム開始時に 2 フレーム遅れ、その後はなし）、PAL で約 100 700 / 約 134 300。28 MHz では NTSC 約 118 900 / 約 153 700、PAL 約 122 700 / 約 161 900（28 MHz のクロックにはメモリのウェイトを含む）。アトラクトモードは 28 MHz PAL で約 63 300 / 約 76 600。最も重いフレーム：音が最大約 49 000（DAC 上のノイズとミサイル、1 フレームに約 180 パルス）、物体の配置と縁のテストが約 36 000、スプライトの衝突が約 16 000、川の新しいライン約 35 000。
 
-両方の移植の概要：[README.ja.md](README.ja.md)。Next の操作、ビルド、照合：[NEXT.ja.md](NEXT.ja.md)。
+両方の移植の概要：[README.ja.md](README.ja.md)。Next の操作、ビルド、照合：[src/next/README.ja.md](src/next/README.ja.md)。
 
-## TS-Conf 移植（tsconf/）
-TS-Conf（ZX Evolution / Pentevo）への移植。`tsconf/` に独自のビルドを持つ別プロジェクトです（`make -C tsconf`。共有するのは `deps/` だけ）。詳細は [tsconf/README.ja.md](tsconf/README.ja.md)。そちらでもゲームは完全です：アトラクトモード、ゲーム、パネル、スクロールする文字列、音。`tsconf/build/tools/tscheck` で Xpeccy+ の TSConf コア上で C++ 移植と毎フレーム後に照合し（状態、行ごとの岸の色）、マシンの毎フレームの画像をピクセル単位で照合しました。アトラクト、ボット、14 MHz と 7 MHz での橋 80 からの `-stress`、General Sound あり・なし、NeoGS。実機ではまだ動かしていません。ユーザーは自分の Xpeccy+ の Wild Commander から SPG を起動しています。
+## TS-Conf 移植（src/tsconf/）
+TS-Conf（ZX Evolution / Pentevo）への移植：独自のファイル、Makefile、ビルドは `src/tsconf/`（`make -C src/tsconf`）、ゲームのコードは Next と共有で `src/` にある；詳細は [src/tsconf/README.ja.md](src/tsconf/README.ja.md)。そちらでもゲームは完全です：アトラクトモード、ゲーム、パネル、スクロールする文字列、音。`src/tsconf/build/tools/tscheck` で Xpeccy+ の TSConf コア上で C++ 移植と毎フレーム後に照合し（状態、行ごとの岸の色）、マシンの毎フレームの画像をピクセル単位で照合しました。アトラクト、ボット、14 MHz と 7 MHz での橋 80 からの `-stress`、General Sound あり・なし、NeoGS。実機ではまだ動かしていません。ユーザーは自分の Xpeccy+ の Wild Commander から SPG を起動しています。
 
-- **コード**：ゲームロジック、表示、川の生成器、衝突は `tsconf/src/` にある Next のソースのコピーです（`mul` はシフトに置き換え）。動作の変更はまず C++ 移植に、次に Next に、それからここのコピーに入れます。`display.asm`、`display_simple.asm`、`display_hits.asm`、`dh_pf.asm` は Next のものそのまま、`river_gen.asm` は `dl_deco`（装飾のスプライト）以外は Next のもの、`spans.asm` は `rl_next` 以外は Next のものです。`display_objs.asm` の `ds_obj` はそれぞれのマシンのスプライトのエントリを書くので、変更は両方に手で入れます（[tsconf/CODE.ja.md](tsconf/CODE.ja.md)）。TS-Conf 独自のもの：`river_raid.asm`（メモリ、フレームのループ、`apply`、`irq`）、`render.asm`、`sprites.asm`、`sprite_pics.asm`、`panel_ts.asm`、`load_rom.asm`、`sound_ay.asm`、`sound_gs.asm`、`gs_load.asm`、`gs/`（General Sound のプログラム）。
+- **コード**：ゲームロジック、表示、川の生成器、衝突、パネルの文字、サウンドドライバ、POKEY のエミュレーションは Next のもので、`src/` で共有する（違いは `ifdef NEXTBUILD` / `TSBUILD` の下：`mul` か加算か、速度キー、ページ）；動作の変更はまず C++ 移植に入れ、次に `src/` へ入れ、両移植を照合する。TS-Conf 独自のもの（`src/tsconf/`）：`river_raid.asm` (メモリ、フレームループ、`apply`、`irq`), `render.asm`, `sprites.asm`, `display_objs.asm`, `sprite_pics.asm`, `panel_ts.asm`, `load_rom.asm`, `unpack.asm`, `sound_ay.asm`, `sound_gs.asm`, `gs_load.asm`, `gs/` (General Sound のプログラム), `sound_covox.asm`（[src/tsconf/CODE.ja.md](src/tsconf/CODE.ja.md)）。
 - **メモリ**（16K のウィンドウ、MEMCONFIG $0E：$0000 に RAM）：$0000 は Atari の RAM（ページ 1。起動処理の間はページ 3）、$4000 はバッファ（ページ 5）、$8000 はコードと $A000 のカートリッジ（ページ 2）、$C000 はコード、バッファ、スタック（ページ 6）。川の画像はページ 32 から（16 色、1 行 256 バイト、512 行のリングを GYOFFS でスクロール）、タイルマップはページ 7、タイルはページ 8、スプライトは 24 から。14 MHz でキャッシュあり（SYSCONFIG $06）。
 - **行ごとの岸の色**：パレットは 1 つ（PALSEL 0）で、岸の色はそこに固定されています（2 つの緑と橋の道路の色：エントリ 1、9-15）。新しい行の岸はそれぞれの色のエントリで描きます（`line_bank`、C++ 移植の `lineBankColour` と同じで、橋のところでだけ計算：`road_row`。行ごとに切り替えるものはなし）。そのため色は行とともに動き、INT は 1 フレームに 2 回だけ来ます（スクロールする文字列の X、フレーム）。ユーザーのアイデアです。以前は色ごとのパレットと、フレームを下りながら PALSEL を設定する INT でした（さらに前は行ごとの CRAM で、7 MHz で乱れました）。
 - **スプライト**：SFILE のエントリは常に同じで、スプライトごとに自分のエントリを持ちます（`spr_list`：装飾は 2 つずつ、物体はスロットごとに 1 つ、プレイヤーとミサイル。隠したものは ACT がオフ）。毎フレーム直接書き、1 回の DMA でコピーします（`sfile_put`）。物体の画像は起動時に 16、32、64 ドット幅で作り（スケールなし）、種類・タイプ・ミラーで引きます（`obj_pic`）。S0 はタイル層 0 の下、針とロゴ（S1）はパネルの上です。
 - **パネル**：Next のタイルマップと同じくタイル層 1 です。文字はタイルとして一度だけ描き（最初の行とスクロールする文字列は 4 ドットと 1 ドット下に描いたタイルも持つので、T1YOFFS は変わりません）、ゲームはマップだけを書きます。スクロールする文字列の X はその行からの T1XOFFS です（INT）。タイル層 0 はその下の灰色と川の上の黒です。
 - リセット後の**消去**：DMA で、リセットの 2 フレーム目から。その間、川の色は黒（川は C++ 移植と同じくすぐに黒くなる）。
 - **DMA** は毎フレーム、スプライトのエントリを SFILE にコピーし（`sfile_put`、`spr_list` から）、新しい川の行の色を塗ります（`render_line`：行全体を岸の色で、次に水の隙間を、ワード単位で）。DMA が使用中のとき（リセット時の消去）は CPU が行います。**T** は Next と同じくフレームの処理を枠に表示します（BORDER は CRAM のエントリを 1 つ使う：グループ 11 の 2 番以降の空き、`tm_cram`）。**CAPS + 3** は CPU：14、7、3.5 MHz を順に切り替えます（SYSCONFIG、`cpu_spd`。プログラムは 14 で起動）。
-- **SPG**（Wild Commander 用の SPG 1.0、`tools/mkspg.py`）：常駐部は $5B00（0 だと WC が起動しなかった）。プログラムは SD カードのどこにある `River_Raid.rom` でも自分で探します（Z-controller、FAT16/32、`load_rom.asm`）。GitHub のワークフロー `tsconf` がビルドします（アーティファクト `river_raid.spg`）。メインのブロックは詰めてある：ページ 4、`unpack.asm` とページ 5、2、6（`lz_pack.lua`、Next の圧縮器）：17 920 バイト。`make check` が展開ルーチンを走らせてページを照合する（`TSPAGES`）。
-- **サウンド**：General Sound があればすべてそれで：カードの Z80 が Next の `pokey_frame` とパルスを実行します（`tsconf/gs/gs_pokey.asm`、ページ 2 の $8400 にある約 1.9K のプログラム、リングは $8000、17 ビットカウンターの 16K は $C000 に漸化式 q(k) = q(k−9)^q(k−11)^q(k−12)^q(k−17) から作る）。カードの割り込み（毎秒 37 500 回）は 256 回中 108 回でサンプルを取り（毎秒 15 820）、4 つのチャンネルすべてへ、1 と 2 が左、3 と 4 が右、音量 1 段あたり 4（4 チャンネルとも 15 でレベル 0-240。Next と同じ 8 だと爆発が重なったとき 255 を超えて折り返し、シャーという音になった）（モノラル、ユーザーの希望：AY はステレオだった）。`gs_load`（起動時）はカードの状態を問い合わせ（$F0：プログラムは $5A と答えるので、2 回目の起動ではそのまま使う）、そうでなければファームウェア経由でアップロードします（#12 ページ、#18/#19/#1B バイト、#13 ジャンプ）—— $F4 リセットはしない：Xpeccy+ の 2M のカードではファームウェアの起動に約 5 秒かかる。`apply` は毎フレーム、コマンド 1 つとデータ 8 バイト（AUDF1-4、AUDC1-4）を送ります。応答しなくなったカードは AY に戻します。カードがなければ純音を TurboSound の 2 つの AY で（NedoPC。POKEY 1、2 は 2 つ目のチップの A、B、3、4 は 1 つ目の B、C）、Next と同じように。
-- **速度**（14 MHz、1 フレーム約 287 000）：アトラクトで平均約 29 600、最大約 43 400。橋 80 からの `-stress` で約 55 600 / 約 78 400。7 MHz（1 フレーム約 143 000）では橋 80 からの `-stress` で約 45 800 / 約 60 500（遅れたフレームなし）。3.5 MHz（CAPS + 3、1 フレーム約 71 700）ではボット 1 の最初からの `-stress` で約 23 800 / 約 39 800（遅れなし）。橋 80 からの `-stress` は約 45 800 / 約 65 700（遅れなし）。
-- **tscheck の環境変数**：TSGS（既定 gs、neo、0）、TSWAV / TSWAVCPP、TSSPEED、TSBRIDGE、TSGHOST、NXGAME、TSSHOT（TSFULL でボーダー込みのフレーム全体）、TSBORDER（T オン）、TSDIFF、TSTIME、TSBUSY。`-spg ファイル フレーム数 out.ppm -sd フォルダー` はホストのフォルダーをカードとして SPG を動かす。
-- **未解決**：実機の Evo/Pentevo ではない（キーボード、Kempston、SD の読み取り、GS と NeoGS の実際のファームウェアは Xpeccy+ のモデルどおり）。GS のプログラムは一度カードに入ると電源を切るまで残る（新しいビルドを上書きでアップロードはしない）。サウンドは C++ 移植と数値で比較済み（レジスターは完全一致、音量の包絡線は 0.96 の類似度）、ユーザーが Xpeccy+ で聴いている。DMA による SFILE のコピーと行の塗りつぶし、T キーは Xpeccy+ でしか試していない。
+- **SPG**（Wild Commander 用の SPG 1.0、`src/tsconf/tools/mkspg.py`）：2 つのビルド、`river_raid_gs.spg`（General Sound）と `river_raid_covox.spg`（`-DCOVOX`）；常駐部は $5B00（0 だと WC が起動しなかった）；プログラムは SD カード上のどこにある `River_Raid.rom` も自分で見つける（Z-controller、FAT16/32、`load_rom.asm`）。GitHub の workflow `build` が両方をビルドする（成果物）。メインブロックは圧縮してある：ページ 4、`unpack.asm` とページ 5、2、6（`src/lz_pack.lua`、Next と共有）：17 920 バイトと 17 408 バイト；`make check` が展開ルーチンをページと照合する（`TSPAGES`）。
+- **サウンド**：General Sound があればすべてそれで：カードの Z80 が Next の `pokey_frame` とパルスを実行します（`src/tsconf/gs/gs_pokey.asm`、ページ 2 の $8400 にある約 1.9K のプログラム、リングは $8000、17 ビットカウンターの 16K は $C000 に漸化式 q(k) = q(k−9)^q(k−11)^q(k−12)^q(k−17) から作る）。カードの割り込み（毎秒 37 500 回）は 256 回中 108 回でサンプルを取り（毎秒 15 820）、4 つのチャンネルすべてへ、1 と 2 が左、3 と 4 が右、音量 1 段あたり 4（4 チャンネルとも 15 でレベル 0-240。Next と同じ 8 だと爆発が重なったとき 255 を超えて折り返し、シャーという音になった）（モノラル、ユーザーの希望：AY はステレオだった）。`gs_load`（起動時）はカードの状態を問い合わせ（$F0：プログラムは $5A と答えるので、2 回目の起動ではそのまま使う）、そうでなければファームウェア経由でアップロードします（#12 ページ、#18/#19/#1B バイト、#13 ジャンプ）—— $F4 リセットはしない：Xpeccy+ の 2M のカードではファームウェアの起動に約 5 秒かかる。`apply` は毎フレーム、コマンド 1 つとデータ 8 バイト（AUDF1-4、AUDC1-4）を送ります。応答しなくなったカードは AY に戻します。カードがなければ純音を TurboSound の 2 つの AY で（NedoPC。POKEY 1、2 は 2 つ目のチップの A、B、3、4 は 1 つ目の B、C）、Next と同じように。
+- **Covox**（`river_raid_covox.spg`、General Sound なし）：メイン CPU が毎フレーム、カードと同じ `pokey_frame`（`src/pokey_ring.asm`、カードのプログラムと共有）を実行して $F800 のリングに書く（ページ 6、スタックの下；17 ビットカウンタの 16K はページ 4 で、その間 $0000 にマップ、テーブルはページ 5）；ライン割り込み（INTMASK 3、ベクタ $FD：毎ライン、1 フレーム 320 回）がサンプルをポート $FB に出し、DDA が 256 回中 253 回取る（毎秒 15 812）、レベルは ×2 で 255 で頭打ち；純音は AY のまま（そのチャンネルはリングに入れない）。常に 14 MHz（CAPS + 3 なし）：ライン割り込みは約 185 クロック、1 フレーム約 59 000。`TSCOVOX=1` で `build/covox` を照合し、サンプル（割り込みが取る数と同じ、一度も追い越されない）と、純音を除いた C++ 移植の PokeySound との RMS（約 2% 以内）を確かめる。
+- **速度**（14 MHz、1 フレーム約 287 000）：アトラクトで平均約 29 600、最大約 43 400。橋 80 からの `-stress` で約 55 600 / 約 78 400。7 MHz（1 フレーム約 143 000）では橋 80 からの `-stress` で約 45 800 / 約 60 500（遅れたフレームなし）。3.5 MHz（CAPS + 3、1 フレーム約 71 700）ではボット 1 の最初からの `-stress` で約 23 800 / 約 39 800（遅れなし）。橋 80 からの `-stress` は約 45 800 / 約 65 700（遅れなし）。 Covox 版（割り込み込み）：アトラクト約 72 400 / 約 91 800、ボット 1 約 79 000 / 約 116 600、橋 80 からの `-stress` 約 127 400 / 約 174 700（遅れなし）。
+- **tscheck の環境変数**：TSGS（既定 gs、neo、0）、TSWAV / TSWAVCPP、TSSPEED、TSBRIDGE、TSGHOST、NXGAME、TSSHOT（TSFULL でボーダー込みのフレーム全体）、TSBORDER（T オン）、TSDIFF、TSTIME、TSBUSY。`-spg ファイル フレーム数 out.ppm -sd フォルダー` はホストのフォルダーをカードとして SPG を動かす。 TSCOVOX=1 と `build/covox`：Covox 版。
+- **未解決**：実機の Evo/Pentevo ではない（キーボード、Kempston、SD の読み取り、GS と NeoGS の実際のファームウェアは Xpeccy+ のモデルどおり）。GS のプログラムは一度カードに入ると電源を切るまで残る（新しいビルドを上書きでアップロードはしない）。サウンドは C++ 移植と数値で比較済み（レジスターは完全一致、音量の包絡線は 0.96 の類似度）、ユーザーが Xpeccy+ で聴いている。DMA による SFILE のコピーと行の塗りつぶし、T キーは Xpeccy+ でしか試していない。 Covox 版は Xpeccy+ でしか聴いていない（その Covox はポート $FB）。
 
 ## 必要なもの
 - プロジェクトのフォルダー全体。`make deps` が sjasmplus、C++ 移植、Xpeccy+ を `deps/` に取得します。
@@ -43,34 +44,36 @@ TS-Conf（ZX Evolution / Pentevo）への移植。`tsconf/` に独自のビル�
 ## 構成
 | パス | 内容 |
 |---|---|
-| `src/river_raid.asm` | プログラム：メモリーマップ、起動と再起動（PAL/NTSC）、フレームのループ、テーブル、データページ。.nex またはテストページをビルド |
-| `src/unpack.asm`、`src/lz_pack.lua` | .nex の唯一のバンク：展開ルーチンと Lua の圧縮器（ページ 4–7、12–13 をアセンブル時に詰める） |
+| `src/next/river_raid.asm` | プログラム：メモリーマップ、起動と再起動（PAL/NTSC）、フレームのループ、テーブル、データページ。.nex またはテストページをビルド |
+| `src/next/unpack.asm`、`src/lz_pack.lua` | .nex の唯一のバンク：展開ルーチンと Lua の圧縮器（ページ 4–7、12–13 をアセンブル時に詰める） |
 | `src/river_gen.asm` | 川のジェネレーター（`river_gen.cpp` を 1 行ずつ） |
 | `src/game.asm` | アトラクトモードの開始、`prepare`、物体の移動、VBI（色、スクロール文字、POKEY のカウンター） |
-| `src/sound.asm`、`src/sound_frame.asm`、`src/sound_pulses.asm`、`src/sound_ay.asm`、`src/sound_ay_run.asm` | サウンドドライバー（POKEY のレジスター）、AY の純音、DMA のリングへの POKEY エミュレーション、DMA と DAC の設定（チャンネルのパルスと AY の毎フレームのコードはページ 6：DMA は MMU を通して $7C00 のリングを読むので、サウンドが鳴っている間は $6000-$7FFF に別のページを置いてはいけない） |
+| `src/sound.asm`、`src/next/sound_frame.asm`、`src/sound_pulses.asm`、`src/next/sound_ay.asm`、`src/next/sound_ay_run.asm` | サウンドドライバー（POKEY のレジスター）、AY の純音、DMA のリングへの POKEY エミュレーション、DMA と DAC の設定（チャンネルのパルスと AY の毎フレームのコードはページ 6：DMA は MMU を通して $7C00 のリングを読むので、サウンドが鳴っている間は $6000-$7FFF に別のページを置いてはいけない） |
+| `src/pokey_ring.asm` | 別の Z80 で POKEY をサンプルのリングにする：General Sound のプログラムと TS-Conf の Covox 版（`pokey_frame`、`snd_fill`、`snd_sum`、`poly_make`、`tables_make`） |
+| `src/next/`、`src/tsconf/` | 各機種独自のファイル、その Makefile、`tools/` と `build/`；`src/` の残りは共有 |
 | `src/play.asm` | メインループ：操作、ポーズ、飛行機、爆発、墜落、リセット、新しいゲーム |
 | `src/panel.asm` | パネルの文字（ページ 6）：`panel_put` は変わったときだけ書き、`panel_frame` 用に記録する。`print_bcd`、`show_lives` は既にあるものを書かない（`pb_cache`、`sl_last`） |
 | `src/display_simple.asm` | 表示：各物体をそのスロットの y に（IY はゲームがフィールドを保持する場所を指す。そのスプライトは `ds_obj` が書く）、物体の衝突（`dh_obj`）、その縁（`ds_edge_test`） |
 | `src/display_hits.asm` | 幾何学としての衝突：ほかのスプライトの行を ROM の形状から（`dh_lists`）、岸および互いと 1 フレームに 1 回（`dh_sprites`：`dh_pf`、`dh_pair`）、物体と弾、砲弾、飛行機（`dh_obj`）。両方に 1 つのテスト：矩形、次にラインごとに用意済みのシフト済みバイトの AND 1 回（`hit_setup`、`hit_test`。表は `hit_init` が、ほかに誰も使わない Atari の RAM に作る：$0A00、$1100–$1FFF）。スプライトと岸または縁を、行の両端とそのラインの数で比べる（`dh_pf`：`edge_lo`/`edge_hi`、`edge2_*`） |
-| `src/display_objs.asm` | `ds_obj`：物体の 2 つのスプライトをそのスロットの場所に（ページ 4、パレットの境界合わせの隙間） |
+| `src/next/display_objs.asm` | `ds_obj`：物体の 2 つのスプライトをそのスロットの場所に（ページ 4、パレットの境界合わせの隙間） |
 | `src/display.asm` | `RIVER_FIRST` と `display_simple.asm`（DLI の古いクロックモデルはもうない：チェックの基準は C++ 移植） |
-| `src/sprites.asm` | スプライトのリスト。常に同じスプライト（装飾は 6 つずつ、物体はスロットごとに 2 つ、プレイヤーとミサイル。隠したものは不可視）、装飾（`deco_add`、`deco_frame`）、プレイヤー（`build_sprites`）、Copper のリスト（パネルの部分）、`apply`（リストを丸ごと送る）、`panel_frame`（パネルの変わった文字、スクロールする文字列のリングとスプライト、針とロゴ） |
+| `src/next/sprites.asm` | スプライトのリスト。常に同じスプライト（装飾は 6 つずつ、物体はスロットごとに 2 つ、プレイヤーとミサイル。隠したものは不可視）、装飾（`deco_add`、`deco_frame`）、プレイヤー（`build_sprites`）、Copper のリスト（パネルの部分）、`apply`（リストを丸ごと送る）、`panel_frame`（パネルの変わった文字、スクロールする文字列のリングとスプライト、針とロゴ） |
 | `src/spans.asm` | `spans_clear`（まだ行の数がない）、`rl_next`（render_line 用：ページ 4 が満杯）。川の各行の数、つまり水の隙間（`eg_*`）と岸の隙間（`bg_*`）は、`draw_line` が生成器から直接書きます |
-| `src/load_rom.asm` | 起動時の `River_Raid.rom` の読み込み（ページ 7） |
-| `src/render.asm` | 川の行をその数から Layer 2 に描く：行全体を岸の色で（そのエントリ、`line_bank`）、水の隙間、縁、小さな島の内側（`rl_cols`）。装飾はスプライト |
-| `src/bank_colours.asm`、`src/copper_panels.asm` | 新しい各行の岸の色のエントリ（`line_bank`）、Layer 2 の岸のエントリ（`bank_set`）、Copper のリスト（`build_copper`）。両方式のリストのパネル部分（ページ 7、`tv_setup` がコピー） |
-| `src/panel_init.asm` | 8K ページ 7、起動時のみ：文字セット、タイル、固定のスプライトパターン、パレット |
-| `src/obj_pics.asm` | ページ 7、起動時のみ：物体の画像（`obj_pics`、と種類・タイプ・ミラーで引く `obj_pic`）、ほかのプレイヤーとミサイルの画像（`pl_pics`）、装飾の画像（`deco_pics`）を 4 ビットのスプライトパターンとして |
+| `src/next/load_rom.asm` | 起動時の `River_Raid.rom` の読み込み（ページ 7） |
+| `src/next/render.asm` | 川の行をその数から Layer 2 に描く：行全体を岸の色で（そのエントリ、`line_bank`）、水の隙間、縁、小さな島の内側（`rl_cols`）。装飾はスプライト |
+| `src/next/bank_colours.asm`、`src/next/copper_panels.asm` | 新しい各行の岸の色のエントリ（`line_bank`）、Layer 2 の岸のエントリ（`bank_set`）、Copper のリスト（`build_copper`）。両方式のリストのパネル部分（ページ 7、`tv_setup` がコピー） |
+| `src/next/panel_init.asm` | 8K ページ 7、起動時のみ：文字セット、タイル、固定のスプライトパターン、パレット |
+| `src/next/obj_pics.asm` | ページ 7、起動時のみ：物体の画像（`obj_pics`、と種類・タイプ・ミラーで引く `obj_pic`）、ほかのプレイヤーとミサイルの画像（`pl_pics`）、装飾の画像（`deco_pics`）を 4 ビットのスプライトパターンとして |
 | `src/vars.inc` | オリジナルの RAM アドレスと ROM テーブル |
-| `src/palette.inc`、`src/random.inc`、`src/font.inc`、`src/poly.inc` | `make palette` が作る（tools/mkpalette、mkrandom、mkfont、mkpoly） |
-| `tools/nxcheck.cpp` | 照合：Xpeccy+ の Next コアでプログラムを動かし C++ 移植と並べて、または rr_oracle の記録と比較（`-oracle`） |
-| `tools/check_original.sh` | `make check-original`：オリジナルの 8 回の実行 |
-| `tools/prof.py` | nxcheck のヒストグラムからルーチンごとの時間 |
-| [docs/NOTES.ja.md](docs/NOTES.ja.md) | どう作ったか、何がわかったか、数字付き |
-| [tsconf/NOTES.ja.md](tsconf/NOTES.ja.md) | TS-Conf 移植独自のもの：ボード、割り込み、General Sound、起動、数字付き |
+| `src/next/palette.inc`、`src/random.inc`、`src/font.inc`、`src/poly.inc` | `make palette` が作る（src/next/tools/mkpalette、mkrandom、mkfont、mkpoly） |
+| `src/next/tools/nxcheck.cpp` | 照合：Xpeccy+ の Next コアでプログラムを動かし C++ 移植と並べて、または rr_oracle の記録と比較（`-oracle`） |
+| `src/next/tools/check_original.sh` | `make check-original`：オリジナルの 8 回の実行 |
+| `src/next/tools/prof.py` | nxcheck のヒストグラムからルーチンごとの時間 |
+| [src/next/NOTES.ja.md](src/next/NOTES.ja.md) | どう作ったか、何がわかったか、数字付き |
+| [src/tsconf/NOTES.ja.md](src/tsconf/NOTES.ja.md) | TS-Conf 移植独自のもの：ボード、割り込み、General Sound、起動、数字付き |
 | [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md) | Atari の画面、衝突、音が Next と TS-Conf でどう作られているか、誰にでもわかるように |
-| [docs/CODE.ja.md](docs/CODE.ja.md) | Next のアセンブリファイルをルーチンごとに（ゲーム部分は TS-Conf と共有）：何を、いつ、どうやって、それぞれ何クロックかかるか |
-| [tsconf/CODE.ja.md](tsconf/CODE.ja.md) | TS-Conf 移植独自のファイルを同じ形で、共有ファイルへの変更、2 つのマシンの違い |
+| [src/next/CODE.ja.md](src/next/CODE.ja.md) | Next のアセンブリファイルをルーチンごとに（ゲーム部分は TS-Conf と共有）：何を、いつ、どうやって、それぞれ何クロックかかるか |
+| [src/tsconf/CODE.ja.md](src/tsconf/CODE.ja.md) | TS-Conf 移植独自のファイルを同じ形で、共有ファイルへの変更、2 つのマシンの違い |
 
 ## 確定した事実（すべて照合済み）
 1. **同じ RAM。** Atari の 16 KB の RAM は $0000–$3FFF の 8K ページ 30–31：すべての変数がオリジナルのアドレスにあります。RAM のダンプはオリジナルおよび C++ 移植とバイト単位で比較します（`Game::diffWithRam`）。
@@ -85,14 +88,14 @@ TS-Conf（ZX Evolution / Pentevo）への移植。`tsconf/` に独自のビル�
 ## 環境の制約
 - sjasmplus 1.24.1（コミット 5c44bea）、Xpeccy+ コミット 0ec06e33、river_raid コミット 7c3ac8c（ブランチ `oop`）：`tools/get_deps.sh`。プログラムが追う C++ 移植の変更のたびに、このコミットも進める必要があります。Xpeccy+ 2026.10.1（ユーザーのもの）は、ウィンドウなしのコアが描かない可視行より下の行を描きます（`NXFULL=1` でフレームバッファ全体を書き出す）。
 - Xpeccy+ の Next コアは libxpeccy を通してウィンドウなしで使います：ファームウェアなし（パレットは 0 から始まる）、`comp_power_on` なし。60 Hz では画面は Layer 2 の 0 行目から、50 Hz では 24 行目から始まります。
-- 照合には ROM が必要。CI は .nex をビルドするだけ（アーティファクトは zip にしない）。
+- 照合には ROM が必要；CI（`.github/workflows/build.yml`）はビルドだけ：.nex と 2 つの .spg（成果物は zip なし）。
 - コードはタブでインデント。ドキュメント：`X.md` が英語、`X.ru.md` がロシア語、そして `X.uk.md`、`X.de.md`、`X.pl.md`、`X.it.md`、`X.es.md`、`X.zh.md`、`X.ja.md`（C++ 移植と同じ）。`tools/doc_languages.py` が各タイトルの下に言語の行を書きます（新しい翻訳ではそこに LANGUAGES という語を置く）。ドキュメントの変更はすべての言語に入れます。
 - コミット：作成者 `djdron <djdron@gmail.com>`、メッセージの最後は `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`、セッションのリンクなし。
 
 ## 方法
 ゲームの動作を変えるものはすべて、まず C++ 移植（いまはブランチ `oop`）で行い、そこで照合し（`port/tools/trace/compare.sh`、そして `game_check` でオリジナルと）、ドキュメントとともにコミットします。それからここに移し、nxcheck で照合します。nxcheck は `deps/river_raid` から C++ 移植をリンクします（`tools/get_deps.sh` がコミットを固定）。アセンブリは単純に保ち、C++ 移植が照合の比べるもの（自分の行の岸と装飾、描いたとおりの物体、自分の画像）を与えます。Next のハードウェアだけに関わるもの（スプライト、Copper、テーブル）はここでだけ行います。
 
-nxcheck は毎フレーム後に照合します：ゲームの状態、Layer 2 の川の各行を C++ 移植のその行の岸と、各行の岸のエントリを C++ 移植の `lineBank` と、Copper のメモリをそのリストと、そして毎フレームの画像全体（川、スプライト、パネル。Next が 2 フレーム後に表示するフレーム）を C++ 移植のものとピクセル単位で。全セット（2 コアで約 25 分）：`-pal` と `-ntsc` を 3 000 フレーム、`-bot 2` と `-bot 3` を 20 000、`-bot 8` と `-bot 9` を 30 000、`-attract` を 20 000、`NXGAME=7` の PAL と NTSC と `NXGAME=5` を 10 000。先の橋：`NXBRIDGE=n NXGHOST=1 NXGAME=1`（どのゲームも橋 n から、飛行機は両側で墜落しない）。最も重いフレーム：`NXBRIDGE=80 NXGHOST=1 NXGAME=1` での `-stress`（ボットが全速、常に射撃、ポーズなし。全スロット使用）。速度：`NXHISTALL`（全フレーム）または `NXHIST`（1 フレーム）と `tools/prof.py`、`tools/prof_local.py`（ローカルラベルごと）。`NXSLOW=T` で T クロックを超えるフレームを列挙。`NXSPEED=2` で 14 MHz で実行。`NXPEEK=名前`（`NXPEEKN=n` バイト）で最後にプログラムのバイトを表示。`-DG4CHECK` と `NXG4=1` で `pk_g4` のカウンタとテーブルを照合。新しいやり方を毎フレーム古いものと比べて差を数えるテストビルドが、書き直しを確かめるいちばん速い方法です。
+nxcheck は毎フレーム後に照合します：ゲームの状態、Layer 2 の川の各行を C++ 移植のその行の岸と、各行の岸のエントリを C++ 移植の `lineBank` と、Copper のメモリをそのリストと、そして毎フレームの画像全体（川、スプライト、パネル。Next が 2 フレーム後に表示するフレーム）を C++ 移植のものとピクセル単位で。全セット（2 コアで約 25 分）：`-pal` と `-ntsc` を 3 000 フレーム、`-bot 2` と `-bot 3` を 20 000、`-bot 8` と `-bot 9` を 30 000、`-attract` を 20 000、`NXGAME=7` の PAL と NTSC と `NXGAME=5` を 10 000。先の橋：`NXBRIDGE=n NXGHOST=1 NXGAME=1`（どのゲームも橋 n から、飛行機は両側で墜落しない）。最も重いフレーム：`NXBRIDGE=80 NXGHOST=1 NXGAME=1` での `-stress`（ボットが全速、常に射撃、ポーズなし。全スロット使用）。速度：`NXHISTALL`（全フレーム）または `NXHIST`（1 フレーム）と `src/next/tools/prof.py`、`src/next/tools/prof_local.py`（ローカルラベルごと）。`NXSLOW=T` で T クロックを超えるフレームを列挙。`NXSPEED=2` で 14 MHz で実行。`NXPEEK=名前`（`NXPEEKN=n` バイト）で最後にプログラムのバイトを表示。`-DG4CHECK` と `NXG4=1` で `pk_g4` のカウンタとテーブルを照合。新しいやり方を毎フレーム古いものと比べて差を数えるテストビルドが、書き直しを確かめるいちばん速い方法です。
 
 ## 決定事項
 - 仕様は 6502 のリストではなく C++ 移植：Z80 でも速度が同じで、読みやすく、照合済み。
@@ -100,7 +103,7 @@ nxcheck は毎フレーム後に照合します：ゲームの状態、Layer 2 �
 - スプライトのリストは常に同じ 63 個のスプライトで、それぞれ自分の場所を持ちます：装飾は 6 つずつ（アンカー 1 つとそれに相対の 5 つ。毎フレーム変わるのはアンカーの Y だけ）、物体はスロットごとに 2 つ（各 16 行）、飛行機、その弾、戦車、ミサイル、砲弾。隠したものは可視ビットがオフです。各物体の画像は起動時に作った 4 ビットのパターンで、行はそれぞれの色です（`obj_pics`：ドットはその行の色のスプライトパレットバンク 14 または 15 での位置）。種類・タイプ・ミラーで引きます（`obj_pic`）。川の上端より上の物体は丸ごと描き、スプライトのクリップウィンドウで切ります。ほかのプレイヤーとミサイル：それぞれのフレームが起動時に作ったパターン（`pl_pics`）。装飾の 18 パターンも同じ（`deco_pics`）。プレイ中はパターンメモリに何も書かず、何もキャッシュしません。
 - display は C++ 移植の displayGeometry に従う：DLI なし、衝突は幾何学（0.01–0.25% のフレームでオリジナルと判定が異なり、1 フレーム早い）。14 MHz での速度のために選択：DLI のタイムテーブルと読み取りは最も重いフレームで約 145 000 クロック、今は約 56 000。
 - 基準は平均ではなく最悪のフレームです：何も変わらないときに処理を省くだけの近道（パネルの数）は平均を助けます。最悪のフレームを下げるのは、まったくしない処理（起動時に作る画像、スクロールする文字列のリング、画面メモリなし、固定の場所のスプライト）か、毎回安くなる処理（数による行、点ではなくシフト済みのマスク）です。
-- 使っている Z80N 命令：`nextreg`（あらゆる所）、`mul d,e`（AY の周期、`g4_crt`）。TS-Conf 移植のコピーでは `mul` を加算に置き換えている。
+- 使っている Z80N 命令：`nextreg`（あらゆる所）、`mul d,e`（AY の周期、`g4_crt`）。TS-Conf のビルドでは `mul` を加算に置き換える（`ifdef NEXTBUILD`）。
 - スクロール文字はタイルマップの 26 行目のリング（半文字 h は列 h mod 40、X スクロールは X0 mod 320。書くのは新しい半文字だけ）。右端へ回り込む列はそこでタイルマップのクリップウィンドウが切り（S = X0 & 7 ドット、毎フレーム設定）、スプライト 1 つ（パターン 20、パレットオフセット 6）がそこに次の半文字を表示し、その 64 バイトは変わったときだけ書く。パネルの文字は変わったときだけタイルマップに書く（`panel_put`、`pf_dirty`）。Copper はタイルマップの Y スクロールを 200 行目まで 0 に保つ（だからいつフレームを始めても、スクロール文字の下にパネルの何かが見えることはない。以前 Xpeccy+ 2026.10.1 はそこにもう一度スクロール文字を表示していたが、消えたことを確認済み）。
 - パネルとスクロール文字はタイルマップ。パネルの灰色は Layer 2（パネルのラインで Copper がその色 0–10 を灰色にし、クリップウィンドウはパネルの最後の灰色のラインまで）なので、川と同じく幅 320 ドット。フォールバック色は黒のまま、ボーダーも。
 - 画面は Next の 320 ドット、カラークロック 20–179：C++ 移植は 12–179（スクロール文字は 192 すべて）を表示する。左の 8 は外す（ボーダーは単色にしかできず、スプライトがその上で消えてしまう）。アトラクトモードではスクロール文字が左で 2 文字、右で約 1 文字欠ける。
@@ -123,4 +126,4 @@ nxcheck は毎フレーム後に照合します：ゲームの状態、Layer 2 �
 - `ds_edge_test`（重いフレームで約 12 000）：物体の矩形を全行の隙間と一度に比べる。目覚めのないフレームでは眠っている物体を飛ばす（平均 −8 000、最悪のフレームではない。まず C++ 移植で）。
 - 必要なら：AY の純音をステレオに（NR $09）。
 - 実機の Next で動かす（キーボード、ジョイスティック、DMA のサウンド、ROM の読み込み、メモリーウェイト込みの速度）。
-- TS-Conf：実機の Evo/Pentevo で SPG を動かす（General Sound または NeoGS ありと、なし）。
+- TS-Conf：2 つの SPG を本物の Evo/Pentevo で動かす（General Sound か NeoGS あり、なし、そして Covox で）。

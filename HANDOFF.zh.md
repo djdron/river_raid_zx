@@ -2,7 +2,7 @@
 
 [English](HANDOFF.md) | [Русский](HANDOFF.ru.md) | [Українська](HANDOFF.uk.md) | [Deutsch](HANDOFF.de.md) | [Polski](HANDOFF.pl.md) | [Italiano](HANDOFF.it.md) | [Español](HANDOFF.es.md) | 中文 | [日本語](HANDOFF.ja.md)
 
-这个文件用于在任何电脑上或新的对话中接手工作。新会话请以“阅读 HANDOFF.zh.md 和 docs/NOTES.zh.md”开始（TS-Conf 移植还要读 tsconf/README.zh.md, tsconf/NOTES.zh.md）。
+这个文件用于在任何电脑上或新的对话中接手工作。新会话请以“阅读 HANDOFF.zh.md 和 src/next/NOTES.zh.md”开始（TS-Conf 移植还要读 src/tsconf/README.zh.md, src/tsconf/NOTES.zh.md）。
 
 ## 目标
 River Raid（Activision，Atari 800，1983，作者 Carol Shaw）在 ZX Spectrum Next 上运行，基于 [djdron/river_raid](https://github.com/djdron/river_raid) 中的 C++ 移植：
@@ -18,23 +18,24 @@ DLI 已经完全没有了，它的时钟周期和它的循环都没有了：每�
 
 速度（一帧的工作量，以核心的时钟计；60 Hz 的一帧在 28 MHz 下约 481 000，在 14 MHz 下约 240 000；50 Hz 约 567 000 / 约 283 000）：最重的负载，从第 80 座桥开始的 `-stress`（所有槽位占满、全速、一直开火），NTSC 14 MHz 下平均约 97 600，最多约 129 300（游戏开始时有两帧迟到，之后没有），PAL 约 100 700 / 约 134 300；28 MHz 下 NTSC 约 118 900 / 约 153 700，PAL 约 122 700 / 约 161 900（28 MHz 的时钟包含内存等待）；演示模式在 28 MHz PAL 下约 63 300 / 约 76 600。最重的一帧：声音最多约 49 000（DAC 上的噪声和导弹，每帧约 180 个脉冲），物体的放置和边缘测试约 36 000，精灵的碰撞约 16 000，河流的新行约 35 000。
 
-两个移植的概述：[README.zh.md](README.zh.md)；Next 的操作、构建和检查：[NEXT.zh.md](NEXT.zh.md)。
+两个移植的概述：[README.zh.md](README.zh.md)；Next 的操作、构建和检查：[src/next/README.zh.md](src/next/README.zh.md)。
 
-## TS-Conf 移植（tsconf/）
-TS-Conf（ZX Evolution / Pentevo）的移植，是一个独立的项目，在 `tsconf/` 中有自己的构建（`make -C tsconf`；只共享 `deps/`）；详情见 [tsconf/README.zh.md](tsconf/README.zh.md)。那里的游戏也是完整的：演示模式、游戏、面板、滚动字幕、声音。用 `tsconf/build/tools/tscheck` 在 Xpeccy+ 的 TSConf 核心上与 C++ 移植在每帧之后核对（状态、每行的河岸颜色），并逐像素核对机器每一帧的画面；演示、机器人、14 和 7 MHz 下从第 80 座桥开始的 `-stress`，有和没有 General Sound，以及 NeoGS。还没有在真正的板子上运行过；用户在他的 Xpeccy+ 中从 Wild Commander 启动 SPG。
+## TS-Conf 移植（src/tsconf/）
+TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和构建在 `src/tsconf/` 中（`make -C src/tsconf`），游戏代码与 Next 共用，在 `src/` 中；详情见 [src/tsconf/README.zh.md](src/tsconf/README.zh.md)。那里的游戏也是完整的：演示模式、游戏、面板、滚动字幕、声音。用 `src/tsconf/build/tools/tscheck` 在 Xpeccy+ 的 TSConf 核心上与 C++ 移植在每帧之后核对（状态、每行的河岸颜色），并逐像素核对机器每一帧的画面；演示、机器人、14 和 7 MHz 下从第 80 座桥开始的 `-stress`，有和没有 General Sound，以及 NeoGS。还没有在真正的板子上运行过；用户在他的 Xpeccy+ 中从 Wild Commander 启动 SPG。
 
-- **代码**：游戏逻辑、显示、河流生成器和碰撞是 `tsconf/src/` 中 Next 源码的副本（`mul` 换成了移位）；行为的改动先进入 C++ 移植，再到 Next，再到这里的副本。`display.asm`、`display_simple.asm`、`display_hits.asm`、`dh_pf.asm` 与 Next 的完全相同，`river_gen.asm` 除 `dl_deco`（装饰的精灵）外与 Next 相同，`spans.asm` 除 `rl_next` 外与 Next 相同；`display_objs.asm` 的 `ds_obj` 写各台机器自己的精灵条目：对它的改动要在两边手工完成（[tsconf/CODE.zh.md](tsconf/CODE.zh.md)）。TS-Conf 自己的：`river_raid.asm`（内存、帧循环、`apply`、`irq`）、`render.asm`、`sprites.asm`、`sprite_pics.asm`、`panel_ts.asm`、`load_rom.asm`、`sound_ay.asm`、`sound_gs.asm`、`gs_load.asm` 和 `gs/`（General Sound 的程序）。
+- **代码**：游戏逻辑、显示、河流生成器、碰撞、面板的字符、声音驱动和 POKEY 的模拟都是 Next 的，共用于 `src/` 中（不同之处放在 `ifdef NEXTBUILD` / `TSBUILD` 下：`mul` 或加法、速度键、内存页）；行为的改动先进入 C++ 移植，再进入 `src/`，两个移植都要核对。TS-Conf 自己的，在 `src/tsconf/` 中：`river_raid.asm` (内存、帧循环、`apply`、`irq`), `render.asm`, `sprites.asm`, `display_objs.asm`, `sprite_pics.asm`, `panel_ts.asm`, `load_rom.asm`, `unpack.asm`, `sound_ay.asm`, `sound_gs.asm`, `gs_load.asm`, `gs/` (General Sound 的程序), `sound_covox.asm`（[src/tsconf/CODE.zh.md](src/tsconf/CODE.zh.md)）。
 - **内存**（16K 窗口，MEMCONFIG $0E：$0000 处为 RAM）：$0000 Atari 的 RAM（第 1 页；启动工作期间为第 3 页），$4000 缓冲区（第 5 页），$8000 代码，卡带在 $A000（第 2 页），$C000 代码、缓冲区、栈（第 6 页）；河流的画面从第 32 页开始（16 色，一行 256 字节，512 行成环，用 GYOFFS 滚动），图块地图第 7 页，图块第 8 页，精灵从第 24 页开始。14 MHz 带缓存（SYSCONFIG $06）。
 - **按行的河岸颜色**：一个调色板（PALSEL 0），其中河岸的颜色是固定的（两种绿色和桥上道路的颜色：条目 1、9-15）；每个新行的河岸用它的颜色所在的条目来画（`line_bank`，与 C++ 移植的 `lineBankColour` 相同，只在桥附近计算：`road_row`；不按行切换任何东西），所以颜色随行走，INT 每帧只来两次（滚动字幕的 X、帧）。这是用户的主意。以前：每种颜色一个调色板，INT 沿着帧往下走并设置 PALSEL（更早是每行写 CRAM，在 7 MHz 下会出错）。
 - **精灵**：SFILE 的条目始终相同，每个精灵有自己的条目（`spr_list`：装饰每个 2 个，物体每个槽位一个，玩家和导弹；隐藏的关掉 ACT），每帧直接写入并用一次 DMA 复制（`sfile_put`）；物体的画面在启动时做成 16、32 和 64 点宽（没有缩放），按种类、类型和镜像查找（`obj_pic`）；S0 在图块层 0 之下，指针和标志（S1）在面板之上。
 - **面板**：图块层 1，与 Next 的 tilemap 一样：字符作为图块画一次（第一行和滚动字幕还各有下移 4 点和 1 点画的图块，所以 T1YOFFS 永不改变），游戏只写地图；滚动字幕的 X 是从它那一行起的 T1XOFFS（INT）；图块层 0 是它下面的灰色和河流上方的黑色。
 - 复位后的**清除**：用 DMA，从复位的第二帧开始，期间河流的颜色为黑色（河流立即变黑，与 C++ 移植一样）。
 - **DMA** 还在每帧把精灵的条目复制到 SFILE（`sfile_put`，来自 `spr_list`），并填充新河流行的颜色（`render_line`：整行用河岸颜色，然后是水的空隙，按字）；它忙的时候（重置后的清除）由 CPU 来做。**T** 像在 Next 上一样在边框上显示一帧的工作（BORDER 占用一个 CRAM 条目：第 11 组从 2 开始的空闲条目，`tm_cram`）。**CAPS + 3** 切换 CPU：14、7、3.5 MHz 轮换（SYSCONFIG、`cpu_spd`；程序以 14 启动）。
-- **SPG**（给 Wild Commander 用的 SPG 1.0，`tools/mkspg.py`）：常驻部分在 $5B00（为 0 时 WC 不启动它）；程序自己在 SD 卡上任意位置找到 `River_Raid.rom`（Z-controller，FAT16/32，`load_rom.asm`）。GitHub workflow `tsconf` 构建它（构件 `river_raid.spg`）。它的主块是打包的：第 4 页，`unpack.asm` 和第 5、2、6 页（`lz_pack.lua`，Next 的打包器）：17 920 字节；`make check` 运行解包器并比对这些页（`TSPAGES`）。
-- **声音**：有 General Sound 时全部由它播放：声卡的 Z80 运行 Next 的 `pokey_frame` 和脉冲代码（`tsconf/gs/gs_pokey.asm`，约 1.9K 的程序位于第 2 页的 $8400，环在 $8000，17 位计数器的 16K 在 $C000 按递推公式 q(k) = q(k−9)^q(k−11)^q(k−12)^q(k−17) 生成），它的中断（每秒 37 500 次）在 256 次中取 108 次采样（每秒 15 820 个）送到全部四个声道，1 和 2 左，3 和 4 右，每级音量 4（四个声道都为 15 时电平 0-240；像 Next 那样每级 8 时，爆炸叠加会超过 255 而回绕：嘶嘶声）（单声道，用户的要求：AY 是立体声）。`gs_load`（启动时）询问声卡状态（$F0：程序回答 $5A，所以第二次运行会继续使用它），否则通过固件上传（#12 页，#18/#19/#1B 字节，#13 跳转）——不用 $F4 复位：在 Xpeccy+ 的 2M 声卡上固件启动约需 5 秒。`apply` 每帧发送一个命令和 8 个数据字节（AUDF1-4、AUDC1-4）；声卡不再应答时改用 AY。没有声卡时：纯音由 TurboSound 的两个 AY 播放（NedoPC；POKEY 1、2 用第二块芯片的 A、B；3、4 用第一块的 B、C），与 Next 相同。
-- **速度**（14 MHz，每帧约 287 000）：演示平均约 29 600，最多约 43 400；从第 80 座桥的 `-stress` 约 55 600 / 约 78 400；7 MHz 下（每帧约 143 000）从第 80 座桥的 `-stress` 约 45 800 / 约 60 500（没有迟到的帧）；3.5 MHz 下（CAPS + 3，每帧约 71 700）机器人 1 从开始的 `-stress` 约 23 800 / 约 39 800（没有迟到）；从第 80 座桥的 `-stress` 约 45 800 / 约 65 700（没有迟到）。
-- **tscheck 环境变量**：TSGS（默认 gs，neo，0）、TSWAV / TSWAVCPP、TSSPEED、TSBRIDGE、TSGHOST、NXGAME、TSSHOT（加 TSFULL 为带边框的整帧）、TSBORDER（打开 T）、TSDIFF、TSTIME、TSBUSY；`-spg 文件 帧数 out.ppm -sd 文件夹` 用主机文件夹充当卡运行 SPG。
-- **未决**：还没在真正的 Evo/Pentevo 上运行（键盘、Kempston、SD 读取、GS 和 NeoGS 的真实固件都按 Xpeccy+ 的模拟）；GS 程序一旦装进声卡就一直留到断电（更新的构建不会覆盖上传）；声音已与 C++ 移植做了数值比较（寄存器完全一致，音量包络相似度 0.96），用户在 Xpeccy+ 上试听。DMA 的 SFILE 复制和行填充以及 T 键只在 Xpeccy+ 上试过。
+- **SPG**（给 Wild Commander 用的 SPG 1.0，`src/tsconf/tools/mkspg.py`）：两个构建，`river_raid_gs.spg`（General Sound）和 `river_raid_covox.spg`（`-DCOVOX`）；常驻部分在 $5B00（为 0 时 WC 不启动它）；程序自己在 SD 卡上任意位置找到 `River_Raid.rom`（Z-controller，FAT16/32，`load_rom.asm`）。GitHub workflow `build` 构建两者（构件）。主块是打包的：第 4 页，`unpack.asm` 和第 5、2、6 页（`src/lz_pack.lua`，与 Next 共用）：17 920 和 17 408 字节；`make check` 用各页核对解包程序（`TSPAGES`）。
+- **声音**：有 General Sound 时全部由它播放：声卡的 Z80 运行 Next 的 `pokey_frame` 和脉冲代码（`src/tsconf/gs/gs_pokey.asm`，约 1.9K 的程序位于第 2 页的 $8400，环在 $8000，17 位计数器的 16K 在 $C000 按递推公式 q(k) = q(k−9)^q(k−11)^q(k−12)^q(k−17) 生成），它的中断（每秒 37 500 次）在 256 次中取 108 次采样（每秒 15 820 个）送到全部四个声道，1 和 2 左，3 和 4 右，每级音量 4（四个声道都为 15 时电平 0-240；像 Next 那样每级 8 时，爆炸叠加会超过 255 而回绕：嘶嘶声）（单声道，用户的要求：AY 是立体声）。`gs_load`（启动时）询问声卡状态（$F0：程序回答 $5A，所以第二次运行会继续使用它），否则通过固件上传（#12 页，#18/#19/#1B 字节，#13 跳转）——不用 $F4 复位：在 Xpeccy+ 的 2M 声卡上固件启动约需 5 秒。`apply` 每帧发送一个命令和 8 个数据字节（AUDF1-4、AUDC1-4）；声卡不再应答时改用 AY。没有声卡时：纯音由 TurboSound 的两个 AY 播放（NedoPC；POKEY 1、2 用第二块芯片的 A、B；3、4 用第一块的 B、C），与 Next 相同。
+- **Covox**（`river_raid_covox.spg`，没有 General Sound）：主 CPU 每帧运行与声卡相同的 `pokey_frame`（`src/pokey_ring.asm`，与声卡程序共用），写入 $F800 处的环（第 6 页，栈的下面；17 位计数器的 16K 在第 4 页，期间映射到 $0000，表在第 5 页）；行中断（INTMASK 3，向量 $FD：每行一次，每帧 320 次）把一个采样送到端口 $FB，DDA 在 256 次中取 253 次（每秒 15 812），电平 ×2，超过 255 时保持在 255；纯音仍在 AY 上（它们的通道不进入环）。始终 14 MHz（没有 CAPS + 3）：行中断约 185 个时钟，每帧约 59 000。`TSCOVOX=1` 配合 `build/covox` 核对采样（数量与中断取走的相同，从未被追上）以及它们与去掉纯音的 C++ 移植 PokeySound 的 RMS（相差约 2% 以内）。
+- **速度**（14 MHz，每帧约 287 000）：演示平均约 29 600，最多约 43 400；从第 80 座桥的 `-stress` 约 55 600 / 约 78 400；7 MHz 下（每帧约 143 000）从第 80 座桥的 `-stress` 约 45 800 / 约 60 500（没有迟到的帧）；3.5 MHz 下（CAPS + 3，每帧约 71 700）机器人 1 从开始的 `-stress` 约 23 800 / 约 39 800（没有迟到）；从第 80 座桥的 `-stress` 约 45 800 / 约 65 700（没有迟到）。 Covox 构建（含中断）：演示约 72 400 / 约 91 800，机器人 1 约 79 000 / 约 116 600，从第 80 座桥的 `-stress` 约 127 400 / 约 174 700（没有迟到）。
+- **tscheck 环境变量**：TSGS（默认 gs，neo，0）、TSWAV / TSWAVCPP、TSSPEED、TSBRIDGE、TSGHOST、NXGAME、TSSHOT（加 TSFULL 为带边框的整帧）、TSBORDER（打开 T）、TSDIFF、TSTIME、TSBUSY；`-spg 文件 帧数 out.ppm -sd 文件夹` 用主机文件夹充当卡运行 SPG。 TSCOVOX=1 配合 `build/covox`：Covox 构建。
+- **未决**：还没在真正的 Evo/Pentevo 上运行（键盘、Kempston、SD 读取、GS 和 NeoGS 的真实固件都按 Xpeccy+ 的模拟）；GS 程序一旦装进声卡就一直留到断电（更新的构建不会覆盖上传）；声音已与 C++ 移植做了数值比较（寄存器完全一致，音量包络相似度 0.96），用户在 Xpeccy+ 上试听。DMA 的 SFILE 复制和行填充以及 T 键只在 Xpeccy+ 上试过。 Covox 构建只在 Xpeccy+ 上听过（它的 Covox 在端口 $FB）。
 
 ## 需要什么
 - 整个项目文件夹；`make deps` 把 sjasmplus、C++ 移植和 Xpeccy+ 取到 `deps/`。
@@ -43,34 +44,36 @@ TS-Conf（ZX Evolution / Pentevo）的移植，是一个独立的项目，在 `t
 ## 结构
 | 路径 | 内容 |
 |---|---|
-| `src/river_raid.asm` | 程序：内存映射、启动和重新启动（PAL/NTSC）、帧循环、表、数据页；构建 .nex 或测试页 |
-| `src/unpack.asm`、`src/lz_pack.lua` | .nex 唯一的 bank：解包器和 Lua 打包器（页 4–7、12–13 在汇编时打包） |
+| `src/next/river_raid.asm` | 程序：内存映射、启动和重新启动（PAL/NTSC）、帧循环、表、数据页；构建 .nex 或测试页 |
+| `src/next/unpack.asm`、`src/lz_pack.lua` | .nex 唯一的 bank：解包器和 Lua 打包器（页 4–7、12–13 在汇编时打包） |
 | `src/river_gen.asm` | 河流生成器（逐行对应 `river_gen.cpp`） |
 | `src/game.asm` | 演示模式的开始、`prepare`、物体的移动、VBI（颜色、滚动字幕、POKEY 计数器） |
-| `src/sound.asm`、`src/sound_frame.asm`、`src/sound_pulses.asm`、`src/sound_ay.asm`、`src/sound_ay_run.asm` | 声音驱动（POKEY 寄存器）、AY 上的纯音、把 POKEY 仿真到 DMA 的环、DMA 和 DAC 的设置（声道的脉冲和 AY 的每帧代码在第 6 页：DMA 通过 MMU 读取 $7C00 处的环，所以声音播放时不能在 $6000-$7FFF 映射别的页） |
+| `src/sound.asm`、`src/next/sound_frame.asm`、`src/sound_pulses.asm`、`src/next/sound_ay.asm`、`src/next/sound_ay_run.asm` | 声音驱动（POKEY 寄存器）、AY 上的纯音、把 POKEY 仿真到 DMA 的环、DMA 和 DAC 的设置（声道的脉冲和 AY 的每帧代码在第 6 页：DMA 通过 MMU 读取 $7C00 处的环，所以声音播放时不能在 $6000-$7FFF 映射别的页） |
+| `src/pokey_ring.asm` | 在另一个 Z80 上把 POKEY 变成采样环：General Sound 的程序和 TS-Conf 的 Covox 构建（`pokey_frame`、`snd_fill`、`snd_sum`、`poly_make`、`tables_make`） |
+| `src/next/`、`src/tsconf/` | 各台机器自己的文件、它的 Makefile、`tools/` 和 `build/`；`src/` 中其余的是共用的 |
 | `src/play.asm` | 主循环：操作、暂停、飞机、爆炸、坠毁、复位、新游戏 |
 | `src/panel.asm` | 面板字符（第 6 页）：`panel_put` 只在字符变化时写入，并把它记入 `panel_frame` 的列表；`print_bcd`、`show_lives` 不打印已有的内容（`pb_cache`、`sl_last`） |
 | `src/display_simple.asm` | 显示：每个物体在它槽位的 y 上（IY 指向游戏保存它字段的地方；它的精灵由 `ds_obj` 写入），物体的碰撞（`dh_obj`），它的边缘（`ds_edge_test`） |
 | `src/display_hits.asm` | 碰撞的几何计算：其他精灵的行来自 ROM 中的形状（`dh_lists`），每帧一次与河岸及彼此比较（`dh_sprites`：`dh_pf`、`dh_pair`），物体与子弹、炮弹、飞机比较（`dh_obj`）；两者共用一个测试：先矩形框，再在每一行对现成的移位字节做一次 AND（`hit_setup`、`hit_test`；表由 `hit_init` 生成，放在没有别的用途的 Atari 内存里：$0A00、$1100–$1FFF）；精灵按其各行两端与该行的数字比较河岸或岸边（`dh_pf`：`edge_lo`/`edge_hi`、`edge2_*`） |
-| `src/display_objs.asm` | `ds_obj`：一个物体的两个精灵写在它槽位的位置（第 4 页，在调色板对齐的空隙中） |
+| `src/next/display_objs.asm` | `ds_obj`：一个物体的两个精灵写在它槽位的位置（第 4 页，在调色板对齐的空隙中） |
 | `src/display.asm` | `RIVER_FIRST` 和 `display_simple.asm`（旧的 DLI 周期模型已删除：检查的参照是 C++ 移植） |
-| `src/sprites.asm` | 精灵列表，始终是相同的精灵（装饰每个 6 个，物体每个槽位 2 个，玩家和导弹；隐藏的不可见），装饰（`deco_add`、`deco_frame`），玩家（`build_sprites`），Copper 的列表（面板部分），`apply`（整个列表上传），`panel_frame`（面板中改变的字符、滚动字幕的环和精灵、指针和标志） |
+| `src/next/sprites.asm` | 精灵列表，始终是相同的精灵（装饰每个 6 个，物体每个槽位 2 个，玩家和导弹；隐藏的不可见），装饰（`deco_add`、`deco_frame`），玩家（`build_sprites`），Copper 的列表（面板部分），`apply`（整个列表上传），`panel_frame`（面板中改变的字符、滚动字幕的环和精灵、指针和标志） |
 | `src/spans.asm` | `spans_clear`（还没有行的数字），`rl_next`（给 render_line 用：第 4 页已满）；每个河流行的数字，即它的水的空隙（`eg_*`）和河岸的空隙（`bg_*`），由 `draw_line` 直接从生成器写入 |
-| `src/load_rom.asm` | 启动时读取 `River_Raid.rom`（第 7 页） |
-| `src/render.asm` | 按河流行的数字把它画进 Layer 2：整行用河岸颜色（它的条目，`line_bank`），水的空隙，边缘，小岛的内部（`rl_cols`）；装饰是精灵 |
-| `src/bank_colours.asm`、`src/copper_panels.asm` | 每个新行的河岸颜色条目（`line_bank`），Layer 2 中的河岸条目（`bank_set`），Copper 的列表（`build_copper`）；两种制式下面板那部分列表（第 7 页，由 `tv_setup` 复制） |
-| `src/panel_init.asm` | 8K 第 7 页，仅在启动时：字符集、图块、固定的精灵图案、调色板 |
-| `src/obj_pics.asm` | 第 7 页，只在启动时：物体的画面（`obj_pics`，以及按种类、类型和镜像的 `obj_pic`）、其他玩家和导弹的画面（`pl_pics`）和装饰的画面（`deco_pics`），作为 4 位精灵图案 |
+| `src/next/load_rom.asm` | 启动时读取 `River_Raid.rom`（第 7 页） |
+| `src/next/render.asm` | 按河流行的数字把它画进 Layer 2：整行用河岸颜色（它的条目，`line_bank`），水的空隙，边缘，小岛的内部（`rl_cols`）；装饰是精灵 |
+| `src/next/bank_colours.asm`、`src/next/copper_panels.asm` | 每个新行的河岸颜色条目（`line_bank`），Layer 2 中的河岸条目（`bank_set`），Copper 的列表（`build_copper`）；两种制式下面板那部分列表（第 7 页，由 `tv_setup` 复制） |
+| `src/next/panel_init.asm` | 8K 第 7 页，仅在启动时：字符集、图块、固定的精灵图案、调色板 |
+| `src/next/obj_pics.asm` | 第 7 页，只在启动时：物体的画面（`obj_pics`，以及按种类、类型和镜像的 `obj_pic`）、其他玩家和导弹的画面（`pl_pics`）和装饰的画面（`deco_pics`），作为 4 位精灵图案 |
 | `src/vars.inc` | 原版的 RAM 地址和 ROM 表 |
-| `src/palette.inc`、`src/random.inc`、`src/font.inc`、`src/poly.inc` | 由 `make palette` 生成（tools/mkpalette、mkrandom、mkfont、mkpoly） |
-| `tools/nxcheck.cpp` | 检查：程序在 Xpeccy+ 的 Next 内核上运行，旁边运行 C++ 移植，或与 rr_oracle 的录制比较（`-oracle`） |
-| `tools/check_original.sh` | `make check-original`：原版的八次运行 |
-| `tools/prof.py` | 根据 nxcheck 的直方图统计各例程耗时 |
-| [docs/NOTES.zh.md](docs/NOTES.zh.md) | 做法和发现，附数据 |
-| [tsconf/NOTES.zh.md](tsconf/NOTES.zh.md) | TS-Conf 移植自己的部分：主板、中断、General Sound、启动，附数据 |
+| `src/next/palette.inc`、`src/random.inc`、`src/font.inc`、`src/poly.inc` | 由 `make palette` 生成（src/next/tools/mkpalette、mkrandom、mkfont、mkpoly） |
+| `src/next/tools/nxcheck.cpp` | 检查：程序在 Xpeccy+ 的 Next 内核上运行，旁边运行 C++ 移植，或与 rr_oracle 的录制比较（`-oracle`） |
+| `src/next/tools/check_original.sh` | `make check-original`：原版的八次运行 |
+| `src/next/tools/prof.py` | 根据 nxcheck 的直方图统计各例程耗时 |
+| [src/next/NOTES.zh.md](src/next/NOTES.zh.md) | 做法和发现，附数据 |
+| [src/tsconf/NOTES.zh.md](src/tsconf/NOTES.zh.md) | TS-Conf 移植自己的部分：主板、中断、General Sound、启动，附数据 |
 | [docs/HOW_IT_WORKS.zh.md](docs/HOW_IT_WORKS.zh.md) | Atari 的画面、碰撞和声音如何在 Next 和 TS-Conf 上实现，面向所有人 |
-| [docs/CODE.zh.md](docs/CODE.zh.md) | 逐个例程介绍 Next 的汇编文件（游戏部分与 TS-Conf 共用）：做什么、何时、怎样做、各花多少周期 |
-| [tsconf/CODE.zh.md](tsconf/CODE.zh.md) | TS-Conf 移植自己的文件（同样的写法）、对共用文件的改动，以及两台机器的区别 |
+| [src/next/CODE.zh.md](src/next/CODE.zh.md) | 逐个例程介绍 Next 的汇编文件（游戏部分与 TS-Conf 共用）：做什么、何时、怎样做、各花多少周期 |
+| [src/tsconf/CODE.zh.md](src/tsconf/CODE.zh.md) | TS-Conf 移植自己的文件（同样的写法）、对共用文件的改动，以及两台机器的区别 |
 
 ## 已确认的事实（全部核对过）
 1. **相同的 RAM。** Atari 的 16 KB RAM 是位于 $0000–$3FFF 的 8K 第 30–31 页：每个变量都在原版的地址上。RAM 转储与原版和 C++ 移植逐字节比较（`Game::diffWithRam`）。
@@ -85,14 +88,14 @@ TS-Conf（ZX Evolution / Pentevo）的移植，是一个独立的项目，在 `t
 ## 环境限制
 - sjasmplus 1.24.1（提交 5c44bea），Xpeccy+ 提交 0ec06e33，river_raid 提交 7c3ac8c（分支 `oop`）：`tools/get_deps.sh`。程序跟随的 C++ 移植的每一次改动，都需要把这个提交也移过去。Xpeccy+ 2026.10.1（用户的那个）会画出可见行以下的行，而无窗口的核心不画（`NXFULL=1` 写出整个帧缓冲）。
 - Xpeccy+ 的 Next 内核通过 libxpeccy 无窗口使用：没有固件（调色板从 0 开始），不调用 `comp_power_on`；60 Hz 时画面从 Layer 2 的第 0 行开始，50 Hz 时从第 24 行开始。
-- 检查需要 ROM；CI 只构建 .nex（构件不打成 zip）。
+- 检查需要 ROM；CI（`.github/workflows/build.yml`）只构建：.nex 和两个 .spg（构件不打成 zip）。
 - 代码用制表符缩进。文档：`X.md` 英文，`X.ru.md` 俄文，以及 `X.uk.md`、`X.de.md`、`X.pl.md`、`X.it.md`、`X.es.md`、`X.zh.md`、`X.ja.md`（与 C++ 移植相同）。`tools/doc_languages.py` 在每个标题下写出语言行（新译文中那里写 LANGUAGES 一词）。文档的改动要进入所有语言。
 - 提交：作者 `djdron <djdron@gmail.com>`，信息以 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` 结尾，不带会话链接。
 
 ## 方法
 凡是改变游戏行为的东西，都先在 C++ 移植中完成（现在是 `oop` 分支），在那里核对（`port/tools/trace/compare.sh`，以及用 `game_check` 与原版对照），连同文档一起提交；然后移植到这里并用 nxcheck 核对，nxcheck 从 `deps/river_raid` 链接 C++ 移植（`tools/get_deps.sh` 固定提交）。汇编保持简单；C++ 移植给核对提供它们要比较的东西（它的行的河岸和装饰、它画出的物体、它的画面）。只涉及 Next 硬件的东西（精灵、Copper、表）只在这里做。
 
-nxcheck 在每帧之后核对：游戏状态，Layer 2 中每个河流行对照 C++ 移植该行的河岸，每行的河岸条目对照 C++ 移植的 `lineBank`，Copper 的内存对照它的列表，以及每一帧的完整画面（河流、精灵、面板；Next 两帧之后显示的那一帧）与 C++ 移植的画面逐像素对照。完整的一组（2 个核心约 25 分钟）：`-pal` 和 `-ntsc` 各 3 000 帧，`-bot 2` 和 `-bot 3` 各 20 000，`-bot 8` 和 `-bot 9` 各 30 000，`-attract` 20 000，`NXGAME=7` PAL 和 NTSC 以及 `NXGAME=5` 各 10 000。后面的桥：`NXBRIDGE=n NXGHOST=1 NXGAME=1`（每局都从第 n 座桥开始，飞机两边都不会坠毁）。最重的帧：带 `NXBRIDGE=80 NXGHOST=1 NXGAME=1` 的 `-stress`（机器人全速、一直开火、不停顿；所有槽位占满）。速度：`NXHISTALL`（所有帧）或 `NXHIST`（一帧）以及 `tools/prof.py`、`tools/prof_local.py`（按局部标签）；`NXSLOW=T` 列出超过 T 个时钟的帧；`NXSPEED=2` 以 14 MHz 运行；`NXPEEK=名字`（`NXPEEKN=n` 个字节）在结束时打印程序的字节。`-DG4CHECK` 配合 `NXG4=1` 检查 `pk_g4` 的计数器和表。一个每帧把新方法和旧方法比较并统计差异的测试构建，是确认一次重写最快的办法。
+nxcheck 在每帧之后核对：游戏状态，Layer 2 中每个河流行对照 C++ 移植该行的河岸，每行的河岸条目对照 C++ 移植的 `lineBank`，Copper 的内存对照它的列表，以及每一帧的完整画面（河流、精灵、面板；Next 两帧之后显示的那一帧）与 C++ 移植的画面逐像素对照。完整的一组（2 个核心约 25 分钟）：`-pal` 和 `-ntsc` 各 3 000 帧，`-bot 2` 和 `-bot 3` 各 20 000，`-bot 8` 和 `-bot 9` 各 30 000，`-attract` 20 000，`NXGAME=7` PAL 和 NTSC 以及 `NXGAME=5` 各 10 000。后面的桥：`NXBRIDGE=n NXGHOST=1 NXGAME=1`（每局都从第 n 座桥开始，飞机两边都不会坠毁）。最重的帧：带 `NXBRIDGE=80 NXGHOST=1 NXGAME=1` 的 `-stress`（机器人全速、一直开火、不停顿；所有槽位占满）。速度：`NXHISTALL`（所有帧）或 `NXHIST`（一帧）以及 `src/next/tools/prof.py`、`src/next/tools/prof_local.py`（按局部标签）；`NXSLOW=T` 列出超过 T 个时钟的帧；`NXSPEED=2` 以 14 MHz 运行；`NXPEEK=名字`（`NXPEEKN=n` 个字节）在结束时打印程序的字节。`-DG4CHECK` 配合 `NXG4=1` 检查 `pk_g4` 的计数器和表。一个每帧把新方法和旧方法比较并统计差异的测试构建，是确认一次重写最快的办法。
 
 ## 决定
 - 规范是 C++ 移植，而不是 6502 的列表：在 Z80 上速度相同、易读、已经核对过。
@@ -100,7 +103,7 @@ nxcheck 在每帧之后核对：游戏状态，Layer 2 中每个河流行对照 
 - 精灵列表始终是同样的 63 个精灵，每个有自己的位置：装饰每个 6 个（一个锚点和 5 个相对于它的：每帧只改变锚点的 Y），物体每个槽位 2 个（每个 16 行），飞机、它的子弹、坦克、导弹、炮弹；隐藏的关掉可见位。每个物体的画面是启动时做好的 4 位图案，各行是它们的颜色（`obj_pics`：一个点是它那一行颜色在精灵调色板第 14 或 15 组中的位置），按种类、类型和镜像查找（`obj_pic`）；河流顶部以上的物体整个画出，由精灵的裁剪窗口裁掉。其他玩家和导弹：它们的每一帧都是启动时做好的图案（`pl_pics`）；装饰的 18 个图案也是（`deco_pics`）。游戏中不往图案内存写任何东西，也不缓存任何东西。
 - display 遵循 C++ 移植的 displayGeometry：没有 DLI，碰撞用几何计算（0.01–0.25% 的帧与原版判定不同，早一帧）。为了 14 MHz 下的速度而选择：DLI 的时间表和读取在最重的帧中约 145 000 个周期，现在约 56 000。
 - 衡量标准是最坏的一帧，而不是平均值：只在没有变化时跳过工作的捷径（面板的数字）对平均值有帮助；降低最坏一帧的是根本不做的工作（启动时做好的画面、滚动字幕的环、没有屏幕内存、精灵在固定位置），或每次都更省的工作（按数字画一行、用移位的掩码代替逐点）。
-- 用到的 Z80N 指令：`nextreg`（到处）、`mul d,e`（AY 的周期，`g4_crt`）。TS-Conf 移植的副本用加法代替 `mul`。
+- 用到的 Z80N 指令：`nextreg`（到处）、`mul d,e`（AY 的周期，`g4_crt`）。TS-Conf 的构建用加法代替 `mul`（`ifdef NEXTBUILD`）。
 - 滚动字幕是 tilemap 第 26 行中的一个环（半个字符 h 在第 h mod 40 列，X 卷动为 X0 mod 320；只写新的半字符）；回绕到右边缘的那一列在那里被 tilemap 的裁剪窗口切掉（S = X0 & 7 个点，每帧设置），由一个精灵（图案 20，调色板偏移 6）在那里显示下一个半字符，它的 64 字节只在变化时写入。面板字符只在变化时写入 tilemap（`panel_put`、`pf_dirty`）。Copper 在第 200 行之前保持 tilemap 的 Y 卷动为 0（这样无论它何时开始一帧，滚动字幕下方都不会出现面板的任何部分；以前 Xpeccy+ 2026.10.1 会在那里再次显示滚动字幕，现已确认不再出现）。
 - 面板和滚动字幕是 tilemap；面板的灰色来自 Layer 2（在面板的行上由 Copper 把它的 0–10 号颜色变成灰色，它的裁剪窗口延伸到面板最后一条灰色行），所以和河流一样宽 320 点；后备颜色（fallback）保持黑色，边框也是。
 - 画面是 Next 的 320 个点，色钟 20–179：C++ 移植显示 12–179（滚动字幕是全部 192）；左边的 8 个不显示（边框只能是单一颜色，精灵在它上面会消失）。演示模式中滚动字幕左边少 2 个字符，右边大约少 1 个。
@@ -123,4 +126,4 @@ nxcheck 在每帧之后核对：游戏状态，Layer 2 中每个河流行对照 
 - `ds_edge_test`（重帧中约 12 000）：一次性用物体的矩形框对比它所有行的空隙；在没有唤醒的帧中跳过沉睡的物体（平均 −8 000，不是最差的帧；先在 C++ 移植中做）。
 - 如果需要：AY 的纯音用立体声（NR $09）。
 - 在真正的 Next 上运行（键盘、摇杆、DMA 声音、ROM 加载、带内存等待的速度）。
-- TS-Conf：在真正的 Evo/Pentevo 上运行 SPG（有 General Sound 或 NeoGS，以及没有）。
+- TS-Conf：在真正的 Evo/Pentevo 上运行两个 SPG（有 General Sound 或 NeoGS、没有声卡、以及用 Covox）。

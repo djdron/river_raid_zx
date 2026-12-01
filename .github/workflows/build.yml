@@ -1,6 +1,6 @@
-# Builds the Next's river_raid.nex and TS-Conf's river_raid_gs.spg (for Wild Commander) on every
-# push and keeps both as artifacts. The checks need a ROM, which is not in the repository, so
-# they are run locally (make check).
+# Builds the Next's river_raid.nex and TS-Conf's river_raid_gs.spg and river_raid_covox.spg (for
+# Wild Commander) on every push and keeps them as artifacts. The checks need a ROM, which is not
+# in the repository, so they are run locally (make check).
 name: build
 
 on:

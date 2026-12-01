@@ -8,23 +8,26 @@ River Raid（Activision、Atari 8 ビット、1983、作者 Carol Shaw）を今�
 
 ## 移植
 
-| | [ZX Spectrum Next](NEXT.ja.md) | [TS-Conf](tsconf/README.ja.md)（ZX Evolution / Pentevo） |
+| | [ZX Spectrum Next](src/next/README.ja.md) | [TS-Conf](src/tsconf/README.ja.md)（ZX Evolution / Pentevo） |
 |---|---|---|
-| ファイル | `river_raid.nex`（Browser で開く） | `river_raid.spg`（Wild Commander から起動） |
+| ファイル | `river_raid.nex`（Browser で開く） | `river_raid_gs.spg` または `river_raid_covox.spg`（Wild Commander から起動） |
 | ROM | `River_Raid.rom` を .nex と同じフォルダーに | `River_Raid.rom` を SD カードのどこにでも（FAT16/32） |
 | 川 | Layer 2、各ラインの岸の点をその色のパレット項目で描く（パレット 1 つ） | 16 色モード、ハードウェアスクロール、各ラインの岸の点をその色のパレット項目で描く（パレット 1 つ） |
 | 敵、飛行機、ミサイル | スプライト | スプライト |
 | パネル、スクロール文字 | タイルマップ | タイル層 1（Next のタイルマップと同じ）、スプライト |
-| サウンド | プログラムが POKEY をエミュレートして DAC へ（zxnDMA）、純音は AY | すべて General Sound で（カード自身の Z80 が POKEY をエミュレート、モノラル）。カードがなければ純音を TurboSound の AY で |
-| CPU | 28 MHz（14 MHz でも間に合う） | 14 MHz（7 MHz でも間に合う） |
+| サウンド | プログラムが POKEY をエミュレートして DAC へ（zxnDMA）、純音は AY | `_gs`：すべて General Sound で（カード自身の Z80 が POKEY をエミュレート、モノラル）、カードがなければ純音を TurboSound の AY で；`_covox`：メイン CPU が POKEY のノイズをエミュレートして Covox へ、純音は AY |
+| CPU | 28 MHz（14 MHz でも間に合う） | 14 MHz（General Sound 版は 7 MHz でも間に合い、Covox 版は 14 MHz が必要） |
 | テレビ方式 | PAL 50 Hz または NTSC 60 Hz（CAPS + 1） | PAL 50 Hz |
-| 詳細 | [NEXT.ja.md](NEXT.ja.md) | [tsconf/README.ja.md](tsconf/README.ja.md) |
+| 詳細 | [src/next/README.ja.md](src/next/README.ja.md) | [src/tsconf/README.ja.md](src/tsconf/README.ja.md) |
 
 どちらでもゲームは完成しています：アトラクトモード、ゲーム 1-8（橋 1、5、20、50 から開始、1 人または 2 人交代）、飛行機、燃料と補給基地、敵、戦車、ヘリコプターのミサイル、橋、得点、残機、ハイスコア、ポーズ、パネル、虹色のロゴ付きのスクロール文字。実機ではまだ動かしていません。どちらもエミュレーター [Xpeccy+](https://github.com/dotkoval/xpeccy-plus)（その Next コアと TSConf コア）で照合しています。
 
 ## 入手方法
 
-プログラムは push のたびに GitHub でビルドされます：[Actions](https://github.com/djdron/river_raid_zx/actions) のワークフロー `build`（.nex）または `tsconf`（.spg）のアーティファクト。自分の `River_Raid.rom` が必要です：カートリッジイメージ、8192 バイト、ヘッダーなし（C++ 移植が使うものと同じ）。ないとそれを求めるメッセージが出て、キーを押すとプログラムがもう一度探します。
+プログラムは push のたびに GitHub でビルドされる：
+[Actions](https://github.com/djdron/river_raid_zx/actions)、workflow `build` の 3 つの成果物：`river_raid.nex`、
+`river_raid_gs.spg`、`river_raid_covox.spg`。自分の `River_Raid.rom`（カートリッジのイメージ、8192
+バイト、ヘッダなし、C++ 移植と同じもの）が必要。ないとそれを求めるメッセージが出て、キーを押すとプログラムが再び探す。
 
 ## 操作
 
@@ -36,35 +39,38 @@ River Raid（Activision、Atari 8 ビット、1983、作者 Carol Shaw）を今�
 | SELECT（ゲーム 1-8） | G | （Next：メガドライブパッドの A） |
 | ポーズ | H | |
 
-Next にはさらにいくつかのキーがあります（PAL/NTSC、サウンド、CPU 速度、フレームの処理時間のボーダー表示）：[NEXT.ja.md](NEXT.ja.md)。
+Next にはさらにいくつかのキーがあります（PAL/NTSC、サウンド、CPU 速度、フレームの処理時間のボーダー表示）：[src/next/README.ja.md](src/next/README.ja.md)。
 
 ## 照合の方法
 
-ゲームの動作を変えるものは、まず C++ 移植で行い、次に Next、次に TS-Conf 移植にある同じコードのコピーへ反映します。各移植には照合ツールがあり、プログラムをウィンドウなしで Xpeccy+ のコア上で動かし、同じ入力と同じ POKEY カウンターで C++ 移植を横で動かして、フレームごとに比較します：ゲームの状態、川のジェネレーター、パネル、そして画面をピクセル単位で（`make check`、`make -C tsconf check`。架空のプレイヤーが数十万フレームをプレイ）。Next のプログラムは、libatari800 上で動かしたオリジナルのカートリッジそのものとも比較しています（`make check-original`）。
+ゲームの動作を変えるものはすべて、まず C++ 移植で行い、次に両移植が共有するコード（`src/`）に入れる。各移植には照合があり、プログラムを Xpeccy+ のコア上でウィンドウなしに動かし、同じ入力・同じ POKEY カウンタの C++ 移植と並べて、毎フレーム後に比較する：ゲームの状態、川の生成器、パネル、そして画面をピクセル単位で（`make check` で両方、または `make -C src/next check`、`make -C src/tsconf check`；架空のプレイヤーが数十万フレームをプレイする）。Next のプログラムは libatari800 上で動かした元のカートリッジそのものとも比較してある（`make -C src/next check-original`）。
 
 ## ビルド
 
 ```
-make deps          # sjasmplus、C++ 移植、Xpeccy+ を deps/ へ（git、C/C++ コンパイラー、make、cmake、zlib が必要）
-make               # build/river_raid.nex
-make -C tsconf     # tsconf/build/river_raid.spg
+make deps          # sjasmplus, C++ 移植、Xpeccy+ を deps/ へ（git、C/C++ コンパイラ、make、cmake、zlib が必要）
+make               # 両方：src/next/build/river_raid.nex、src/tsconf/build/river_raid_gs.spg と river_raid_covox.spg
+make -C src/next   # Next のものだけ（make -C src/tsconf：TS-Conf のものだけ）
 ```
 
-ビルドに必要なのは sjasmplus だけです。照合にはそれ以外のものと、`rom/River_Raid.rom` に置いたあなたの ROM が必要です。
+ビルドに必要なのは sjasmplus だけ。照合には残りと `rom/River_Raid.rom` に置いた自分の ROM が必要。
 
 ## リポジトリ
 
 | パス | 内容 |
 |---|---|
-| `src/`、`tools/`、`Makefile` | ZX Spectrum Next 用のプログラムとその照合（[NEXT.ja.md](NEXT.ja.md)） |
-| `tsconf/` | TS-Conf 移植：独自のプロジェクトとビルド、ゲームのコードは `src/` からコピー（[tsconf/README.ja.md](tsconf/README.ja.md)） |
-| [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md) | Atari の画面、衝突、音が Next と TS-Conf でどう作られているか、誰にでもわかるように |
-| [docs/NOTES.ja.md](docs/NOTES.ja.md) | Next のプログラムをどう作ったか、何がわかったか、数字付き |
-| [tsconf/NOTES.ja.md](tsconf/NOTES.ja.md) | TS-Conf 移植独自のもの：ボード、割り込み、General Sound、起動、数字付き |
-| [docs/CODE.ja.md](docs/CODE.ja.md) | Next のアセンブリソース、ルーチンごと |
-| [tsconf/CODE.ja.md](tsconf/CODE.ja.md) | TS-Conf のアセンブリソース、ルーチンごと、そして 2 つのマシンの違い |
-| [HANDOFF.ja.md](HANDOFF.ja.md) | 作業を引き継ぐためのプロジェクトの状態 |
+| `src/` | 両移植が共有するコード：ゲームロジック、川の生成器、オブジェクトの配置と衝突、パネルの文字、サウンドドライバと POKEY のエミュレーション（機種ごとの違いは `ifdef NEXTBUILD` / `TSBUILD` の下） |
+| `src/next/` | ZX Spectrum Next 独自のコード、その Makefile、ツール、照合（[src/next/README.ja.md](src/next/README.ja.md)） |
+| `src/tsconf/` | TS-Conf 独自のコード、その Makefile、ツール、照合、`gs/` に General Sound 用プログラム（[src/tsconf/README.ja.md](src/tsconf/README.ja.md)） |
+| `Makefile`、`tools/` | 両移植の `make` と `make check`、`make deps`（`tools/get_deps.sh`）、`tools/doc_languages.py` |
+| `.github/workflows/build.yml` | GitHub でのビルド：.nex と 2 つの .spg |
+| [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md) | Atari の画面・衝突・サウンドを Next と TS-Conf でどう作っているか、誰にでも読める説明 |
+| [src/next/NOTES.ja.md](src/next/NOTES.ja.md) | Next のプログラムの作り方と分かったこと、数値つき |
+| [src/tsconf/NOTES.ja.md](src/tsconf/NOTES.ja.md) | TS-Conf 移植独自の部分：ボード、割り込み、General Sound と Covox、起動、数値つき |
+| [src/next/CODE.ja.md](src/next/CODE.ja.md) | Next のアセンブリソースをルーチンごとに（共有コードも） |
+| [src/tsconf/CODE.ja.md](src/tsconf/CODE.ja.md) | TS-Conf 移植のアセンブリソースをルーチンごとに、そして 2 機種の違い |
+| [HANDOFF.ja.md](HANDOFF.ja.md) | プロジェクトの状態、作業を引き継ぐために |
 
 ## ライセンス
 
-このプロジェクト自身のコードとドキュメントは MIT ライセンスです。[LICENSE](LICENSE) を参照してください。`src/palette.inc` と `tsconf/src/palette_ts.inc` は C++ 移植のパレットモデル（MIT）から生成しています。`src/font.inc` と `tsconf/src/font.inc` は AltirraOS のフォントです（Copyright (C) 2008-2018 Avery Lee。告知を残せば自由に複製・配布でき、ファイルはその告知を保持しています）。C++ 移植と同じく、Atari OS の ROM はカートリッジに含まれません。照合には [Xpeccy+](https://github.com/dotkoval/xpeccy-plus)（MIT）とアセンブラー [sjasmplus](https://github.com/z00m128/sjasmplus)（BSD-3）を使います。どちらも同梱しておらず、`make deps` が取得します。River Raid そのもの（ROM、そのコード、グラフィック、サウンド）は権利者に帰属し、このライセンスの対象ではありません。
+プロジェクト自身のコードとドキュメントは MIT ライセンス、[LICENSE](LICENSE) を参照。`src/next/palette.inc` と `src/tsconf/palette_ts.inc` は C++ 移植のパレットモデル（MIT）から作られている。`src/font.inc` は AltirraOS のフォント（Copyright (C) 2008-2018 Avery Lee；その告知とともに自由に複製・配布でき、ファイルはその告知を残している）で、C++ 移植と同じもの：Atari の OS ROM はカートリッジに含まれない。照合には [Xpeccy+](https://github.com/dotkoval/xpeccy-plus)（MIT）とアセンブラ [sjasmplus](https://github.com/z00m128/sjasmplus)（BSD-3）を使う；どちらも同梱しておらず、`make deps` が取得する。River Raid そのもの（ROM、そのコード、グラフィック、サウンド）は権利者に属し、このライセンスの対象ではない。
