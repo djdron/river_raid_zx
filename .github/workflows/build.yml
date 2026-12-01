@@ -1,5 +1,5 @@
-# Builds the Next's river_raid.nex and TS-Conf's river_raid_gs.spg and river_raid_covox.spg (for
-# Wild Commander) on every push and keeps them as artifacts. The checks need a ROM, which is not
+# Builds the Next's river_raid.nex and TS-Conf's river_raid.spg (for Wild Commander) on every
+# push and keeps both as artifacts. The checks need a ROM, which is not
 # in the repository, so they are run locally (make check).
 name: build
 
@@ -28,9 +28,5 @@ jobs:
           archive: false   # the file as it is, not zipped (the file's name is the artifact's)
       - uses: actions/upload-artifact@v7
         with:
-          path: src/tsconf/build/river_raid_gs.spg
-          archive: false
-      - uses: actions/upload-artifact@v7
-        with:
-          path: src/tsconf/build/river_raid_covox.spg
+          path: src/tsconf/build/river_raid.spg
           archive: false

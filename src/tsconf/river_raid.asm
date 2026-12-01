@@ -5,8 +5,8 @@
 ; the two greens, the bridge's road colours, as the C++ port's lineBank); the objects and players
 ; as sprites (sprites.asm); the panel's characters on tile layer 1 (panel_ts.asm); tile
 ; layer 0 black above the river and the panel's grey under it. The sound on a General
-; Sound (sound_gs.asm, gs/), with none silent; the Covox build (-DCOVOX) all of it on a
-; Covox (sound_covox.asm). The AYs are kept quiet (ay_off).
+; Sound on a General Sound (sound_gs.asm, gs/), else on the Covox (sound_covox.asm). The AYs
+; are kept quiet (ay_off).
 ;
 ; Memory (16K windows, the board's pages):
 ;   $0000-$3FFF  the Atari's RAM (ATARI_PAGE)
@@ -17,7 +17,7 @@
 ; The picture: pages VID_PAGE.. (512 lines of 512 bytes, 320 of each shown); the tile map
 ; (TMAP_PAGE) and the tile's dots (TGFX_PAGE).
 ;
-; Build: make (src/tsconf/Makefile): build/river_raid_gs.spg (-DSPG), for Wild Commander: the program
+; Build: make (src/tsconf/Makefile): build/river_raid.spg (-DSPG), for Wild Commander: the program
 ; finds River_Raid.rom on the SD card itself (load_rom.asm); make sna: build/river_raid.sna, a
 ; 128K snapshot with the cartridge in (your ROM, ../rom/River_Raid.rom: -DROM_FILE); with
 ; -DTEST the pages for tscheck (build/ts_page2.bin, ts_page6.bin), which puts the cartridge
@@ -25,23 +25,6 @@
 
 	device zxspectrum128
 	define TSBUILD		; (the code in src/ shared with the Next: its TS-Conf parts)
-	ifdef COVOX			; the .spg's blocks (tools/mkspg.py; -DCOVOX: the Covox's sound,
-	define BLK3 "build/covox_page3.bin"	; sound_covox.asm, no General Sound)
-	define BLK4 "build/covox_page4.bin"
-	define BLKS "build/covox_pages.bin"
-	define TP2 "build/covox/ts_page2.bin"	; (-DTEST: the check's pages, tscheck TSCOVOX)
-	define TP3 "build/covox/ts_page3.bin"
-	define TP5 "build/covox/ts_page5.bin"
-	define TP6 "build/covox/ts_page6.bin"
-	else
-	define TP2 "build/ts_page2.bin"
-	define TP3 "build/ts_page3.bin"
-	define TP5 "build/ts_page5.bin"
-	define TP6 "build/ts_page6.bin"
-	define BLK3 "build/spg_page3.bin"
-	define BLK4 "build/spg_page4.bin"
-	define BLKS "build/spg_pages.bin"
-	endif
 
 	include "vars.inc"
 
@@ -218,11 +201,12 @@ start:
 	call pl_pics
 	call panel_pics
 	call deco_pics
-	ifdef COVOX
-	call covox_init			; the Covox's samples: the 17-bit counter, the tables
-	else
+	xor a
+	ld (cv_on),a
 	call gs_load			; the General Sound's program, if there is one
-	endif
+	ld a,(gs_on)
+	or a
+	call z,covox_init		; else the Covox's samples: the 17-bit counter, the tables
 	ld bc,PAGE0
 	ld a,ATARI_PAGE
 	out (c),a
@@ -274,11 +258,11 @@ restart:
 	call deco_clear			; no decoration
 	ld hl,FRAME_LINE
 	call vsint_set
-	ifdef COVOX
-	ld a,3				; the frame INT and the samples' line INT
+	ld a,(cv_on)			; the frame INT, and on the Covox the samples' line INT
+	add a,a
+	inc a
 	ld bc,INTMASK
 	out (c),a
-	endif
 	ei
 	call start_attract		; frame 0: the attract mode starts, its first line
 	call panel_frame		; its panel, all of it drawn before the first frame
@@ -954,9 +938,7 @@ ay_off:
 	include "river_gen.asm"
 	include "play.asm"
 	include "sound.asm"
-	ifndef COVOX
 	include "sound_gs.asm"
-	endif
 	include "panel.asm"
 random_columns:
 	include "random.inc"
@@ -974,9 +956,7 @@ random_columns:
 	include "panel_ts.asm"
 	include "render.asm"		; (render.asm, display_objs.asm: from page $8000, room there)
 	include "display_objs.asm"
-	ifdef COVOX
 	include "sound_covox.asm"
-	endif
 
 	display "page $C000 end: ",$
 	assert $ <= CRAM_SHADOW
@@ -1167,8 +1147,8 @@ pl_missile:	ds 1			; the helicopter missile's
 pokey_audf:	ds 4			; what the sound driver wrote: AUDF1-4,
 pokey_audc:	ds 4			; AUDC1-4
 gs_on:		ds 1			; the General Sound plays it all (gs_load)
-	ifdef COVOX			; the Covox's samples (pokey_ring.asm, as the General Sound's)
-cv_vars:
+cv_on:		ds 1			; else the Covox does (covox_init)
+cv_vars:				; the Covox's samples (pokey_ring.asm, as the General Sound's)
 snd_ch:		ds 4 * CH_SIZE		; the channels' state
 snd_w:		ds 2			; the ring: where this frame's samples go,
 snd_n:		ds 2			; how many
@@ -1183,7 +1163,6 @@ pk_dma:		ds 2			; where the INT was
 snd_frames:	ds 2			; the frames played,
 snd_passed:	ds 2			; those the INT had passed the samples of
 CV_VARS		equ $ - cv_vars
-	endif
 	ifdef SPG			; load_rom: the card, the volume, the walk
 lr_lfn_buf	equ lfn_space		; (a long name: filled at the start)
 lr_sp:		ds 2			; the stack at load_rom (lr_fail: from anywhere)
@@ -1214,21 +1193,15 @@ LR_STATE	equ $ - lr_state
 lr_saved:	ds LR_STATE * LR_DEPTH	; the walks put aside, by depth
 	endif
 	display "buffers end: ",$
-	ifdef COVOX
 	assert $ <= SND_RING
 	org SND_RING			; the Covox's ring (sound_covox.asm), the stack above it
 	ds 1024
 	assert int_vectors - $ >= 400
-	endif
 	assert $ <= int_vectors - 64	; (the stack below the vectors)
 STACK_TOP	equ int_vectors - 2
 	org $FE00
 int_vectors:	ds $FD
-	ifdef COVOX
-		dw line_int		; the line INT's ($FD)
-	else
-		ds 2
-	endif
+		dw line_int		; the line INT's ($FD: the Covox's)
 		dw irq			; the frame INT's ($FF)
 
 ; ------------------------------------------------------------------------------------------
@@ -1236,9 +1209,7 @@ int_vectors:	ds $FD
 	mmu 0,INIT_PAGE
 	org $0000
 	include "sprite_pics.asm"
-	ifndef COVOX
 	include "gs_load.asm"
-	endif
 	ifdef SPG
 	include "load_rom.asm"
 	endif
@@ -1250,13 +1221,9 @@ init_end:
 ; The work page ($6000): buffers
 	mmu 1,WORK_PAGE
 	org $6000
-	ifdef COVOX
 G4_TAB		equ $6200 - 465		; pk_g4 (pokey_ring.asm): per state of the 5-bit and 4-bit
 	org G4_TAB			; counters, twice (from $6200 on: 465 back)
 g4_tab:		ds 2 * 465
-	else
-	ds 3 * 256			; (free)
-	endif
 	align 256
 ov_exp2:	ds 2 * 256		; dh_obj: a byte's dots doubled (2 bytes: pages), and
 ov_exp4:	ds 4 * 256		; quadrupled (4)
@@ -1273,13 +1240,11 @@ edge_hi:	ds 256			; its last dot + 1
 edge2_lo:	ds 256			; the same doubled (a size 1 sprite's: dh_pf)
 edge2_hi:	ds 256
 rnd_tab:	ds 256			; random_step: the columns' XORs, 4 bits at a time
-	ifdef COVOX
 snd_tables:	ds 256			; the Covox's samples: POKEY's 5-bit counter at the ticks,
 					; its 4-bit one at +$40, a bit's mask at +$80, the volume x
 					; 0-3 at +$90 (pk_channel)
 snd_mod15:	ds 256			; (AUDF + 1) mod 15, mod 31
 snd_mod31:	ds 256
-	endif
 	display "work page end: ",$
 	assert $ <= $7D00
 	org $7D00			; the OS font, for panel_init (at the start)
@@ -1288,17 +1253,17 @@ snd_mod31:	ds 256
 
 	mmu 2,CODE_PAGE
 	ifdef TEST
-	savebin TP2,$8000,$4000
+	savebin "build/ts_page2.bin",$8000,$4000
 	mmu 3,HIGH_PAGE
-	savebin TP6,$C000,$4000
+	savebin "build/ts_page6.bin",$C000,$4000
 	mmu 1,WORK_PAGE
-	savebin TP5,$7C00,$400
+	savebin "build/ts_page5.bin",$7C00,$400
 	mmu 0,INIT_PAGE
-	savebin TP3,$0000,$4000
+	savebin "build/ts_page3.bin",$0000,$4000
 	else
 	ifdef SPG			; the blocks for tools/mkspg.py: the start's work (page 3),
 	mmu 0,INIT_PAGE			; then page 4: the unpacker and pages 5, 2, 6 packed
-	savebin BLK3,$0000,(init_end + 511) & $FE00
+	savebin "build/spg_page3.bin",$0000,(init_end + 511) & $FE00
 	include "unpack.asm"
 	else
 	org $A000			; the cartridge

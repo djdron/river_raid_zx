@@ -99,7 +99,7 @@ packed:
 	mmu 1,WORK_PAGE			; what is packed, where it is unpacked
 	mmu 2,CODE_PAGE
 	mmu 3,HIGH_PAGE
-	savebin BLKS,$7C00,$8400	; (for tscheck -spg, TSPAGES)
+	savebin "build/spg_pages.bin",$7C00,$8400	; (for tscheck -spg, TSPAGES)
 	lua pass3 ; luamc-ok
 	local out = lz_pack(0x7C00, 0x10000)
 	local at = sj.current_address
@@ -107,4 +107,4 @@ packed:
 	print(string.format("> packed: $7C00-$FFFF into %d bytes, $%04X-$%04X", #out, at, at + #out))
 	if at + #out > 0x3F00 then sj.error("the packed pages reach the stack") end
 	endlua
-	savebin BLK4,$0000,$4000	; (tools/mkspg.py: its zeros at the end dropped)
+	savebin "build/spg_page4.bin",$0000,$4000	; (tools/mkspg.py: its zeros at the end dropped)

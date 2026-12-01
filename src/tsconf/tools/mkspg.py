@@ -21,16 +21,15 @@ def symbol(path, name):
 
 def main():
     build, out = sys.argv[1], sys.argv[2]
-    pre = sys.argv[3] if len(sys.argv) > 3 else 'spg'   # covox: the Covox build's
-    main = open(build + '/' + pre + '_page4.bin', 'rb').read().rstrip(b'\0')
+    main = open(build + '/spg_page4.bin', 'rb').read().rstrip(b'\0')
     main += bytes(-len(main) % 512)
-    blocks = [(3, 0x0000, open(build + '/' + pre + '_page3.bin', 'rb').read()),
+    blocks = [(3, 0x0000, open(build + '/spg_page3.bin', 'rb').read()),
               (4, 0x0000, main)]
-    start = 0xC000 + symbol(build + '/' + pre + '.sym', 'unpack')
+    start = 0xC000 + symbol(build + '/spg.sym', 'unpack')
     sp = 0x0000
     t = time.gmtime()
     head = bytearray(256)
-    head[0:32] = (b'River Raid (TS-Conf, Covox)' if pre == 'covox' else b'River Raid (TS-Conf)').ljust(32)
+    head[0:32] = b'River Raid (TS-Conf)'.ljust(32)
     head[0x20:0x2C] = b'SpectrumProg'
     head[0x2C] = 0x10                                  # SPG 1.0
     head[0x2D:0x30] = bytes([t.tm_mday, t.tm_mon, t.tm_year - 2000])

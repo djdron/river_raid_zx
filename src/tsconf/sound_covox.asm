@@ -1,6 +1,6 @@
-; The Covox build (-DCOVOX: build/river_raid_covox.spg): all of POKEY as samples on the
-; Covox (port $FB), as the General Sound plays it; the AYs quiet. At 14 MHz always (no
-; CAPS + 3: the samples' INT is ~20% of a 14 MHz frame).
+; The sound with no General Sound (covox_init at the start, cv_on): all of POKEY as samples
+; on the Covox (port $FB), as the card plays it. At 14 MHz always (no CAPS + 3: the samples'
+; INT is ~20% of a 14 MHz frame).
 ;
 ; The line INT (every line: 320 a frame, 16 000 a second) puts the ring's next sample out
 ; (line_int); a DDA steps the ring 253 times in 256 (15 812 a second: POKEY's PAL rate is
@@ -49,8 +49,8 @@ line_int:
 	ei
 	ret
 
-; the frame's sound (main_frame): the samples
-snd_frame:
+; the frame's samples (snd_frame, on the Covox)
+cvx_frame:
 	ld bc,PAGE0
 	ld a,POLY_PAGE
 	out (c),a
@@ -60,9 +60,6 @@ snd_frame:
 	out (c),a
 	ret
 
-; and put out (apply): nothing (the INT does)
-snd_out:
-	ret
 
 ; At the start: the 17-bit counter (page 4 at $0000 meanwhile), the tables, the ring and the
 ; channels quiet
@@ -85,6 +82,8 @@ covox_init:
 	ld hl,SND_RING
 	ld (snd_w),hl
 	ld (SND_RP),hl
+	ld a,1
+	ld (cv_on),a
 	ret
 
 	include "pokey_ring.asm"

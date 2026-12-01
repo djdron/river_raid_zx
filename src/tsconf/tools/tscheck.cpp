@@ -19,7 +19,7 @@
 //   from frame k (32, /tmp/tsm_N.ppm); TSBORDER=1: T's colours on the
 //   border (TSFULL=1: the picture written with it)
 //        tscheck -sna <river_raid.sna> <frames> <frame.ppm>: the snapshot, run for so many frames
-//        tscheck -spg <river_raid_gs.spg> <frames> <frame.ppm> [-sd folder]: the SPG (the folder as
+//        tscheck -spg <river_raid.spg> <frames> <frame.ppm> [-sd folder]: the SPG (the folder as
 //                the SD card, a FAT32 volume)
 //   TSFULL=1: the picture written is the core's whole buffer (blanking too)
 //   TSCRAM=1 (-sna, -spg): CRAM not black at the start (as a shell may leave it)
@@ -28,11 +28,10 @@
 //   TSPAGES=file (-spg): the unpacker run to `start` first, $7C00-$FFFF then against the file
 //   (build/spg_pages.bin: what the build packed)
 //   TSGS: the General Sound (its firmware started first): gs (the original card, gs105b.rom, the
-//   default), neo (a NeoGS, neogs111.rom) or 0 (none: no sound); with a
-//   card, the registers it got from apply are checked against the C++ port's POKEY;
-//   TSCOVOX=1: the Covox build's check pages (build/covox: no card; the samples from main RAM's
-//   ring, TSWAV and TSWAVCPP for them too)
-//   TSWAV=file: the samples the card made, TSWAVCPP=file: the C++ port's PokeySound at that
+//   default), neo (a NeoGS, neogs111.rom) or 0 (none: the program plays on the Covox, its
+//   samples from main RAM's ring checked); with a card, the registers it got from apply are
+//   checked against the C++ port's POKEY
+//   TSWAV=file: the samples the card (or the Covox) made, TSWAVCPP=file: the C++ port's PokeySound at that
 //   rate (16-bit WAVs to listen to)
 #include <algorithm>
 #include <filesystem>
@@ -403,8 +402,8 @@ int main(int argc, char **argv) {
 	comp->ts->type = TS_NEDOPC;          // and its TurboSound: two AYs
 	chip_set_type(comp->ts->chipB, SND_AY);
 	compReset(comp, RES_DEFAULT);
-	const bool covox = std::getenv("TSCOVOX") != nullptr;   // the Covox build (build/covox): no card
-	const bool gsOn = covox ? false : setupGs(comp);
+	const bool gsOn = setupGs(comp);
+	const bool covox = !gsOn;   // no card: the program plays on the Covox (sound_covox.asm)
 	bytesPerLine = comp->vid->full.x * 8;
 	bufSize = bytesPerLine * comp->vid->full.y;
 	uint8_t *ram = comp->mem->ramData;
