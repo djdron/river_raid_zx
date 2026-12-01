@@ -85,7 +85,8 @@ Do budowania potrzebny jest tylko sjasmplus; testom reszta i twój ROM w `rom/Ri
 | [docs/HOW_IT_WORKS.pl.md](docs/HOW_IT_WORKS.pl.md) | jak obraz, kolizje i dźwięk Atari zrobiono na Next i na TS-Conf, dla wszystkich |
 | [next/NOTES.pl.md](next/NOTES.pl.md) | jak zrobiono program na Next i co ustalono, z liczbami |
 | [tsconf/NOTES.pl.md](tsconf/NOTES.pl.md) | własne sprawy portu na TS-Conf: płyta, przerwanie, General Sound i Covox, start, z liczbami |
-| [CODE.pl.md](CODE.pl.md) | kod źródłowy w asemblerze na Next procedura po procedurze (także wspólny kod) |
+| [CODE.pl.md](CODE.pl.md) | wspólny kod obu portów procedura po procedurze: gra, rzeka, kolizje, dźwięk |
+| [next/CODE.pl.md](next/CODE.pl.md) | własne pliki Next procedura po procedurze, z liczbami zmierzonymi na nim |
 | [tsconf/CODE.pl.md](tsconf/CODE.pl.md) | kod źródłowy w asemblerze na TS-Conf procedura po procedurze i czym obie maszyny się różnią |
 | [HANDOFF.pl.md](HANDOFF.pl.md) | stan projektu, by kontynuować pracę |
 

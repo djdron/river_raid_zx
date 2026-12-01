@@ -72,7 +72,8 @@ TS-Conf（ZX Evolution / Pentevo）への移植：独自のファイル、Makefi
 | [next/NOTES.ja.md](next/NOTES.ja.md) | どう作ったか、何がわかったか、数字付き |
 | [tsconf/NOTES.ja.md](tsconf/NOTES.ja.md) | TS-Conf 移植独自のもの：ボード、割り込み、General Sound、起動、数字付き |
 | [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md) | Atari の画面、衝突、音が Next と TS-Conf でどう作られているか、誰にでもわかるように |
-| [CODE.ja.md](CODE.ja.md) | Next のアセンブリファイルをルーチンごとに（ゲーム部分は TS-Conf と共有）：何を、いつ、どうやって、それぞれ何クロックかかるか |
+| [CODE.ja.md](CODE.ja.md) | 両移植が共有するコードをルーチンごとに：ゲーム、川、衝突、サウンド |
+| [next/CODE.ja.md](next/CODE.ja.md) | Next 独自のファイルをルーチンごとに、Next で測った数値つき |
 | [tsconf/CODE.ja.md](tsconf/CODE.ja.md) | TS-Conf 移植独自のファイルを同じ形で、共有ファイルへの変更、2 つのマシンの違い |
 
 ## 確定した事実（すべて照合済み）

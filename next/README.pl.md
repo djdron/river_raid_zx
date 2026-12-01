@@ -11,7 +11,7 @@ ustala, jak oryginał robi wszystko, i jest z nim porównywany klatka po klatce.
 Nieoficjalny projekt fanowski w celach edukacyjnych, niezwiązany z Activision ani Microsoft.
 Gry w nim nie ma: program w czasie działania czyta twój własny obraz kartridża.
 
-Jak to działa na Next, dla wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md). Żeby podjąć pracę: [HANDOFF.pl.md](../HANDOFF.pl.md); jak to zrobiono, z liczbami: [NOTES.pl.md](NOTES.pl.md); kod źródłowy w asemblerze procedura po procedurze: [CODE.pl.md](../CODE.pl.md).
+Jak to działa na Next, dla wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md). Żeby podjąć pracę: [HANDOFF.pl.md](../HANDOFF.pl.md); jak to zrobiono, z liczbami: [NOTES.pl.md](NOTES.pl.md); kod źródłowy w asemblerze procedura po procedurze: [CODE.pl.md](CODE.pl.md).
 
 ## Stan
 

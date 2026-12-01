@@ -84,7 +84,8 @@ make -C src/next   # только для Next (make -C src/tsconf: только 
 | [docs/HOW_IT_WORKS.ru.md](docs/HOW_IT_WORKS.ru.md) | как картинка, столкновения и звук Atari сделаны на Next и на TS-Conf, для всех |
 | [next/NOTES.ru.md](next/NOTES.ru.md) | как сделана программа для Next и что выяснилось, с цифрами |
 | [tsconf/NOTES.ru.md](tsconf/NOTES.ru.md) | своё у порта для TS-Conf: плата, прерывание, General Sound и Covox, старт, с цифрами |
-| [CODE.ru.md](CODE.ru.md) | исходный код для Next на ассемблере по процедурам (и общий код) |
+| [CODE.ru.md](CODE.ru.md) | общий код обоих портов по процедурам: игра, река, столкновения, звук |
+| [next/CODE.ru.md](next/CODE.ru.md) | собственные файлы Next по процедурам, с цифрами, измеренными на нём |
 | [tsconf/CODE.ru.md](tsconf/CODE.ru.md) | исходный код для TS-Conf на ассемблере по процедурам и чем две машины отличаются |
 | [HANDOFF.ru.md](HANDOFF.ru.md) | состояние проекта, чтобы продолжить работу |
 

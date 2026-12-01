@@ -12,7 +12,7 @@ Un progetto amatoriale non ufficiale a scopo didattico, non affiliato ad Activis
 Microsoft. Il gioco non è incluso: il programma legge durante l'esecuzione la tua immagine
 della cartuccia.
 
-Come funziona sul Next, per tutti: [docs/HOW_IT_WORKS.it.md](../docs/HOW_IT_WORKS.it.md). Per riprendere il lavoro: [HANDOFF.it.md](../HANDOFF.it.md); come è fatto, con i numeri: [NOTES.it.md](NOTES.it.md); il sorgente assembly routine per routine: [CODE.it.md](../CODE.it.md).
+Come funziona sul Next, per tutti: [docs/HOW_IT_WORKS.it.md](../docs/HOW_IT_WORKS.it.md). Per riprendere il lavoro: [HANDOFF.it.md](../HANDOFF.it.md); come è fatto, con i numeri: [NOTES.it.md](NOTES.it.md); il sorgente assembly routine per routine: [CODE.it.md](CODE.it.md).
 
 ## Stato
 

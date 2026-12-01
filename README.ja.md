@@ -67,7 +67,8 @@ make -C src/next   # Next のものだけ（make -C src/tsconf：TS-Conf のも�
 | [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md) | Atari の画面・衝突・サウンドを Next と TS-Conf でどう作っているか、誰にでも読める説明 |
 | [next/NOTES.ja.md](next/NOTES.ja.md) | Next のプログラムの作り方と分かったこと、数値つき |
 | [tsconf/NOTES.ja.md](tsconf/NOTES.ja.md) | TS-Conf 移植独自の部分：ボード、割り込み、General Sound と Covox、起動、数値つき |
-| [CODE.ja.md](CODE.ja.md) | Next のアセンブリソースをルーチンごとに（共有コードも） |
+| [CODE.ja.md](CODE.ja.md) | 両移植が共有するコードをルーチンごとに：ゲーム、川、衝突、サウンド |
+| [next/CODE.ja.md](next/CODE.ja.md) | Next 独自のファイルをルーチンごとに、Next で測った数値つき |
 | [tsconf/CODE.ja.md](tsconf/CODE.ja.md) | TS-Conf 移植のアセンブリソースをルーチンごとに、そして 2 機種の違い |
 | [HANDOFF.ja.md](HANDOFF.ja.md) | プロジェクトの状態、作業を引き継ぐために |
 

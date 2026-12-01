@@ -72,7 +72,8 @@ TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和
 | [next/NOTES.zh.md](next/NOTES.zh.md) | 做法和发现，附数据 |
 | [tsconf/NOTES.zh.md](tsconf/NOTES.zh.md) | TS-Conf 移植自己的部分：主板、中断、General Sound、启动，附数据 |
 | [docs/HOW_IT_WORKS.zh.md](docs/HOW_IT_WORKS.zh.md) | Atari 的画面、碰撞和声音如何在 Next 和 TS-Conf 上实现，面向所有人 |
-| [CODE.zh.md](CODE.zh.md) | 逐个例程介绍 Next 的汇编文件（游戏部分与 TS-Conf 共用）：做什么、何时、怎样做、各花多少周期 |
+| [CODE.zh.md](CODE.zh.md) | 两个移植共用的代码，逐个例程：游戏、河流、碰撞、声音 |
+| [next/CODE.zh.md](next/CODE.zh.md) | Next 自己的文件，逐个例程，附在它上面测得的数字 |
 | [tsconf/CODE.zh.md](tsconf/CODE.zh.md) | TS-Conf 移植自己的文件（同样的写法）、对共用文件的改动，以及两台机器的区别 |
 
 ## 已确认的事实（全部核对过）

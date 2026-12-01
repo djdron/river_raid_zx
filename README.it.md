@@ -88,7 +88,8 @@ Per compilare serve solo sjasmplus; le verifiche richiedono il resto e la tua RO
 | [docs/HOW_IT_WORKS.it.md](docs/HOW_IT_WORKS.it.md) | come immagine, collisioni e suono dell'Atari sono fatti sul Next e su TS-Conf, per tutti |
 | [next/NOTES.it.md](next/NOTES.it.md) | come è fatto il programma per il Next e cosa si è scoperto, con i numeri |
 | [tsconf/NOTES.it.md](tsconf/NOTES.it.md) | ciò che è proprio del port per TS-Conf: la scheda, l'INT, la General Sound e il Covox, l'avvio, con i numeri |
-| [CODE.it.md](CODE.it.md) | il sorgente assembly del Next routine per routine (anche il codice comune) |
+| [CODE.it.md](CODE.it.md) | il codice che i due port condividono, routine per routine: il gioco, il fiume, le collisioni, il suono |
+| [next/CODE.it.md](next/CODE.it.md) | i file propri del Next routine per routine, con i numeri misurati su di esso |
 | [tsconf/CODE.it.md](tsconf/CODE.it.md) | il sorgente assembly del port per TS-Conf routine per routine, e come differiscono le due macchine |
 | [HANDOFF.it.md](HANDOFF.it.md) | lo stato del progetto, per riprendere il lavoro |
 

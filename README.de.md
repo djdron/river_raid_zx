@@ -87,7 +87,8 @@ Zum Bauen genügt sjasmplus; die Prüfungen brauchen den Rest und dein ROM unter
 | [docs/HOW_IT_WORKS.de.md](docs/HOW_IT_WORKS.de.md) | wie Bild, Kollisionen und Ton des Atari auf dem Next und auf TS-Conf entstehen, für alle |
 | [next/NOTES.de.md](next/NOTES.de.md) | wie das Programm für den Next gemacht ist und was sich gezeigt hat, mit Zahlen |
 | [tsconf/NOTES.de.md](tsconf/NOTES.de.md) | das Eigene des TS-Conf-Ports: die Platine, der INT, die General Sound und der Covox, der Start, mit Zahlen |
-| [CODE.de.md](CODE.de.md) | der Assembler-Quelltext des Next Routine für Routine (auch der gemeinsame Code) |
+| [CODE.de.md](CODE.de.md) | der Code, den beide Ports teilen, Routine für Routine: das Spiel, der Fluss, die Kollisionen, der Ton |
+| [next/CODE.de.md](next/CODE.de.md) | die eigenen Dateien des Next Routine für Routine, mit den auf ihm gemessenen Zahlen |
 | [tsconf/CODE.de.md](tsconf/CODE.de.md) | der Assembler-Quelltext des TS-Conf-Ports Routine für Routine, und wie sich die beiden Maschinen unterscheiden |
 | [HANDOFF.de.md](HANDOFF.de.md) | der Stand des Projekts, um die Arbeit fortzusetzen |
 

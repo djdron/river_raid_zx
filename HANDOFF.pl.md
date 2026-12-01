@@ -72,7 +72,8 @@ Port na TS-Conf (ZX Evolution / Pentevo): własne pliki, Makefile i budowanie w 
 | [next/NOTES.pl.md](next/NOTES.pl.md) | jak to zrobiono i co się okazało, z liczbami |
 | [tsconf/NOTES.pl.md](tsconf/NOTES.pl.md) | własne portu na TS-Conf: płyta, przerwanie, General Sound, start, z liczbami |
 | [docs/HOW_IT_WORKS.pl.md](docs/HOW_IT_WORKS.pl.md) | jak obraz, kolizje i dźwięk Atari powstają na Next i na TS-Conf, dla wszystkich |
-| [CODE.pl.md](CODE.pl.md) | pliki asemblera Next procedura po procedurze (część gry wspólna z TS-Conf): co, kiedy, jak i ile taktów kosztuje każda |
+| [CODE.pl.md](CODE.pl.md) | wspólny kod obu portów procedura po procedurze: gra, rzeka, kolizje, dźwięk |
+| [next/CODE.pl.md](next/CODE.pl.md) | własne pliki Next procedura po procedurze, z liczbami zmierzonymi na nim |
 | [tsconf/CODE.pl.md](tsconf/CODE.pl.md) | własne pliki portu na TS-Conf tak samo, zmiany we wspólnych i czym różnią się obie maszyny |
 
 ## Ustalone fakty (wszystkie sprawdzone)

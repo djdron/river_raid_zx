@@ -69,7 +69,8 @@ make -C src/next   # 只构建 Next 的（make -C src/tsconf：只构建 TS-Conf
 | [docs/HOW_IT_WORKS.zh.md](docs/HOW_IT_WORKS.zh.md) | Atari 的画面、碰撞和声音在 Next 和 TS-Conf 上是怎样做出来的，面向所有人 |
 | [next/NOTES.zh.md](next/NOTES.zh.md) | Next 的程序是怎样做的、发现了什么，附数字 |
 | [tsconf/NOTES.zh.md](tsconf/NOTES.zh.md) | TS-Conf 移植自己的部分：主板、中断、General Sound 和 Covox、启动，附数字 |
-| [CODE.zh.md](CODE.zh.md) | Next 的汇编源代码，逐个例程（包括共用代码） |
+| [CODE.zh.md](CODE.zh.md) | 两个移植共用的代码，逐个例程：游戏、河流、碰撞、声音 |
+| [next/CODE.zh.md](next/CODE.zh.md) | Next 自己的文件，逐个例程，附在它上面测得的数字 |
 | [tsconf/CODE.zh.md](tsconf/CODE.zh.md) | TS-Conf 移植的汇编源代码，逐个例程，以及两台机器的区别 |
 | [HANDOFF.zh.md](HANDOFF.zh.md) | 项目状态，用于接手工作 |
 

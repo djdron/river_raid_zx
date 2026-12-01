@@ -86,7 +86,8 @@ Building needs only sjasmplus; the checks need the rest and your ROM at `rom/Riv
 | [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) | how the Atari's picture, collisions and sound are made on the Next and on TS-Conf, for everyone |
 | [next/NOTES.md](next/NOTES.md) | how the Next's program is done and what was found, with numbers |
 | [tsconf/NOTES.md](tsconf/NOTES.md) | the TS-Conf port's own: the board, the INT, the General Sound and the Covox, the start, with numbers |
-| [CODE.md](CODE.md) | the Next's assembly source routine by routine (the shared code too) |
+| [CODE.md](CODE.md) | the code both ports share, routine by routine: the game, the river, the collisions, the sound |
+| [next/CODE.md](next/CODE.md) | the Next's own files routine by routine, with the numbers measured on it |
 | [tsconf/CODE.md](tsconf/CODE.md) | the TS-Conf port's assembly source routine by routine, and how the two machines differ |
 | [HANDOFF.md](HANDOFF.md) | the project's state, for picking the work up |
 

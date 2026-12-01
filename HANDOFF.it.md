@@ -72,7 +72,8 @@ Un port per TS-Conf (ZX Evolution / Pentevo): i suoi file, Makefile e compilazio
 | [next/NOTES.it.md](next/NOTES.it.md) | come è fatto e cosa si è scoperto, con i numeri |
 | [tsconf/NOTES.it.md](tsconf/NOTES.it.md) | il proprio del port per TS-Conf: la scheda, l'interrupt, la General Sound, l'avvio, con i numeri |
 | [docs/HOW_IT_WORKS.it.md](docs/HOW_IT_WORKS.it.md) | come l'immagine, le collisioni e il suono dell'Atari sono fatti sul Next e su TS-Conf, per tutti |
-| [CODE.it.md](CODE.it.md) | i file assembly del Next routine per routine (la parte di gioco in comune con TS-Conf): cosa, quando, come e quanti cicli costa ciascuna |
+| [CODE.it.md](CODE.it.md) | il codice che i due port condividono, routine per routine: il gioco, il fiume, le collisioni, il suono |
+| [next/CODE.it.md](next/CODE.it.md) | i file propri del Next routine per routine, con i numeri misurati su di esso |
 | [tsconf/CODE.it.md](tsconf/CODE.it.md) | i file propri del port per TS-Conf allo stesso modo, le modifiche a quelli in comune e in cosa differiscono le due macchine |
 
 ## Fatti accertati (tutti verificati)

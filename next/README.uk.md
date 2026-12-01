@@ -11,7 +11,7 @@
 Неофіційний аматорський проєкт з навчальною метою, не пов'язаний з Activision і Microsoft.
 Гри в ньому немає: програма читає ваш власний образ картриджа під час роботи.
 
-Як це працює на Next, для всіх: [docs/HOW_IT_WORKS.uk.md](../docs/HOW_IT_WORKS.uk.md). Щоб продовжити роботу: [HANDOFF.uk.md](../HANDOFF.uk.md); як зроблено, з цифрами: [NOTES.uk.md](NOTES.uk.md); вихідний код на асемблері за процедурами: [CODE.uk.md](../CODE.uk.md).
+Як це працює на Next, для всіх: [docs/HOW_IT_WORKS.uk.md](../docs/HOW_IT_WORKS.uk.md). Щоб продовжити роботу: [HANDOFF.uk.md](../HANDOFF.uk.md); як зроблено, з цифрами: [NOTES.uk.md](NOTES.uk.md); вихідний код на асемблері за процедурами: [CODE.uk.md](CODE.uk.md).
 
 ## Стан
 
