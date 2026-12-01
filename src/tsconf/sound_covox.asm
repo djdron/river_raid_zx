@@ -16,6 +16,8 @@ SND_RP		equ line_int.p + 1	; where the INT is (its LD A's operand)
 SND_LEAD	equ 760			; samples ahead of the INT: 2.4 frames (as the Next)
 SND_CAP		equ 700			; samples a frame at most
 	assert 4 * SND_CAP < 4096	; (pk_channel's division: 12 bits)
+SND_SKIP	equ 480			; more than this a frame (a frame late): SND_FRAME made, the
+SND_FRAME	equ 320			; last level before them (pokey_frame)
 SND_HOLD	equ 400			; past them, the last level held, when they are less than
 SND_HOLD_PAST	equ 600			; this far ahead
 DDA_STEP	equ 253			; the ring's steps in 256 INTs

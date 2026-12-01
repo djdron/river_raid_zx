@@ -32,6 +32,8 @@ SND_CAP		equ 700			; samples a frame at most
 	assert 4 * SND_CAP < 4096	; (pk_channel's division: 12 bits)
 SND_LEASE	equ SND_LEAD + 2 * 316	; samples the INT plays past the last frame's registers
 					; (then nothing: the ZX side has stopped, a RESET)
+SND_SKIP	equ 0			; (none skipped: the card has the time to make them all)
+SND_FRAME	equ 0
 SND_HOLD	equ 400			; past them, the last level held, when they are less than
 SND_HOLD_PAST	equ 600			; this far ahead
 DDA_STEP	equ 108
