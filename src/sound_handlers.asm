@@ -32,7 +32,7 @@ step17:	macro			; the 17-bit counter's next bit in A (0, 1)
 	rlc c
 	jr nc,1F
 	inc hl
-	ifdef NEXTBUILD
+	ifndef GSBUILD
 	bit 6,h
 	jr z,1F
 	ld h,0

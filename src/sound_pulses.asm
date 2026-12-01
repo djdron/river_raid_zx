@@ -305,7 +305,7 @@ pk_noise:
 	rlc c
 	jr nc,.q
 	inc hl
-	ifdef NEXTBUILD
+	ifndef GSBUILD
 	bit 6,h
 	jr z,.q
 	ld h,0
