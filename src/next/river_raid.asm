@@ -21,6 +21,7 @@
 ; (tools/check): no file loading, the cartridge put in page 5 by the check.
 
 	device zxspectrumnext
+	define NEXTBUILD		; (the code in src/ shared with TS-Conf: its Next parts)
 	opt --zxnext
 
 	include "vars.inc"

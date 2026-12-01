@@ -256,7 +256,7 @@ bool setupGs(Computer *comp) {
 	const std::string mode = e ? e : "gs";
 	if (mode == "0") return false;
 	const bool neo = mode == "neo";
-	const std::string path = std::string("../deps/xpeccy-plus/config/roms/") + (neo ? "neogs111.rom" : "gs105b.rom");
+	const std::string path = std::string("../../deps/xpeccy-plus/config/roms/") + (neo ? "neogs111.rom" : "gs105b.rom");
 	std::vector<uint8_t> rom;
 	if (!readFile(path, rom)) { std::printf("no General Sound: cannot read %s\n", path.c_str()); return false; }
 	std::memcpy(neo ? comp->gs->romNGS : comp->gs->romGS, rom.data(), std::min(rom.size(), size_t(neo ? NGS_ROM_SIZE : GS_ROM_SIZE)));

@@ -8,7 +8,7 @@
 set -e
 ROM=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-ORACLE="$HERE/deps/river_raid/oracle"
+ORACLE="$HERE/../../deps/river_raid/oracle"
 OUT="$HERE/build/oracle"
 [ -x "$ORACLE/rr_oracle" ] || (cd "$ORACLE" && sh build.sh)
 status=0

@@ -23,6 +23,7 @@
 ; at $A000 and starts the program at $8000.
 
 	device zxspectrum128
+	define TSBUILD		; (the code in src/ shared with the Next: its TS-Conf parts)
 
 	include "vars.inc"
 

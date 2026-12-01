@@ -6,7 +6,7 @@
 cmake_minimum_required(VERSION 3.13)
 project(river_raid_zx_tools C CXX)
 
-set(DEPS ${CMAKE_CURRENT_SOURCE_DIR}/../deps)
+set(DEPS ${CMAKE_CURRENT_SOURCE_DIR}/../../../deps)
 set(RR_SRC ${DEPS}/river_raid/port/src)
 set(XLIB ${DEPS}/xpeccy-plus/src/libxpeccy)
 

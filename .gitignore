@@ -1,4 +1,4 @@
-/build/
+/src/next/build/
+/src/tsconf/build/
 /deps/
 /rom/*.rom
-/tsconf/build/

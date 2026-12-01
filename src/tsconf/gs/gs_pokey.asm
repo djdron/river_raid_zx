@@ -21,6 +21,7 @@
 ; command) starts the firmware again.
 
 	device NOSLOT64K
+	define GSBUILD		; (the code in src/ shared with the Next: the card's parts)
 
 GS_ORG		equ $8400
 SND_RING	equ $8000		; 1024 bytes (1K-aligned)
