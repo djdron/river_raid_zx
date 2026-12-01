@@ -10,8 +10,7 @@ the sound driver) the code it shares with the ZX Spectrum Next's port in `src/`
 
 Two builds, both for Wild Commander (SPG 1.0):
 
-- `river_raid_gs.spg`: the sound on a General Sound (the original card or a NeoGS); without one,
-  the pure tones on TurboSound's AYs. 14, 7 or 3.5 MHz (CAPS + 3).
+- `river_raid_gs.spg`: the sound on a General Sound (the original card or a NeoGS). 14, 7 or 3.5 MHz (CAPS + 3).
 - `river_raid_covox.spg`: all of the sound on a Covox (port $FB), no General Sound. 14 MHz always.
 
 How it works on both machines, for everyone: [docs/HOW_IT_WORKS.md](../docs/HOW_IT_WORKS.md).
@@ -47,11 +46,7 @@ The source routine by routine, what changed in the Next's shared code, and a tab
   its pulses, the 17-bit counter's bits made by the card from their recurrence), in mono (the same samples to all four channels: 1 and 2 left, 3 and 4 right), at 15 820 samples a second (its INT, 37 500
   a second, takes 108 of 256). The start puts the program into the card through its firmware
   (`gs_load.asm`; run again, it finds the program still there); then the apply sends POKEY's
-  registers once a frame (`sound_gs.asm`). Without a card (or one that does not answer): the
-  pure tones only (the engine, the beeps, firing, the bonus, the shell's whistle) on
-  TurboSound's two AYs, as the Next plays them (`sound_ay.asm`): POKEY's channels 1 and 2 the
-  second chip's A and B, 3 and 4 the first's B and C. On Xpeccy: turn the General Sound on
-  (and TurboSound NedoPC for the AYs).
+  registers once a frame (`sound_gs.asm`). Without a card (or one that does not answer): no sound. On Xpeccy: turn the General Sound on.
 - The Covox build: the main CPU runs the card's code (`src/pokey_ring.asm`, the same as the
   card's program) once a frame into a ring at $F800, all four channels, and the board's line
   INT, at every line (320 a frame), puts the next sample out to port $FB: 15 812 a second. The
@@ -85,8 +80,7 @@ These commands run in `src/tsconf/` (from the top: `make -C src/tsconf …`; `ma
     make palette    writes palette_ts.inc again (the C++ port's colours at the board's levels)
 
 `build/tools/tscheck` also plays: `-bot N` (nxcheck's made-up player), `-stress`, `-start N`;
-TSBRIDGE, TSGHOST, NXGAME as nxcheck's; TSSPEED=1 at 7 MHz; TSBORDER=1 T on (TSFULL=1 with TSSHOT=k: the frames with the border); TSGS=neo a NeoGS, TSGS=0 no card
-(the AY's tones checked); TSWAV=file, TSWAVCPP=file the card's samples and the C++ port's
+TSBRIDGE, TSGHOST, NXGAME as nxcheck's; TSSPEED=1 at 7 MHz; TSBORDER=1 T on (TSFULL=1 with TSSHOT=k: the frames with the border); TSGS=neo a NeoGS, TSGS=0 no card; TSWAV=file, TSWAVCPP=file the card's samples and the C++ port's
 POKEY at that rate (WAVs to listen to). TSCOVOX=1 with `build/covox`: the Covox build (its samples; TSWAV and TSWAVCPP for them too).
 
 Both .spg are also built on GitHub (the workflow `build`: its artifacts). Put River_Raid.rom (the

@@ -9,8 +9,7 @@ oba: [strona główna](../README.pl.md)), pokazany po TS-Confowemu. Tylko 50 Hz 
 
 Dwie wersje, obie dla Wild Commandera (SPG 1.0):
 
-- `river_raid_gs.spg`: dźwięk na General Sound (oryginalnej karcie lub NeoGS); bez niej czyste
-  tony na AY TurboSound. 14, 7 lub 3,5 MHz (CAPS + 3).
+- `river_raid_gs.spg`: dźwięk na General Sound (oryginalnej karcie lub NeoGS). 14, 7 lub 3,5 MHz (CAPS + 3).
 - `river_raid_covox.spg`: cały dźwięk na Covox (port $FB), bez General Sound. Zawsze 14 MHz.
 
 Jak to działa na obu maszynach, dla wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md).
@@ -45,11 +44,7 @@ Kod źródłowy procedura po procedurze, co zmieniono we wspólnym kodzie Next, 
   gra POKEY tak jak DAC na Next (`src/tsconf/gs/`: `pokey_frame` z Next i jego impulsy, bity 17-bitowego
   licznika karta tworzy sama z ich rekurencji), mono (te same próbki do wszystkich czterech kanałów: 1 i 2 lewy, 3 i 4 prawy), 15 820 próbek na sekundę (jej przerwanie, 37 500 na sekundę, bierze 108 z 256).
   Start wgrywa program do karty przez jej firmware (`gs_load.asm`; uruchomiony ponownie, znajduje
-  program już tam); potem apply raz na klatkę wysyła rejestry POKEY (`sound_gs.asm`). Bez karty
-  (albo gdy nie odpowiada): tylko czyste tony (silnik, sygnały, strzał, premia, gwizd pocisku)
-  na dwóch AY TurboSound, tak jak gra je Next (`sound_ay.asm`): kanały POKEY 1 i 2 na A i B
-  drugiego układu, 3 i 4 na B i C pierwszego. W Xpeccy: włącz General Sound (i TurboSound
-  NedoPC dla AY).
+  program już tam); potem apply raz na klatkę wysyła rejestry POKEY (`sound_gs.asm`). Bez karty (albo gdy nie odpowiada): nie ma dźwięku. W Xpeccy: włącz General Sound.
 - Wersja z Covox: główny procesor raz na klatkę uruchamia kod karty (`src/pokey_ring.asm`, ten sam
   co w programie karty) do pierścienia pod $F800, wszystkie cztery kanały, a przerwanie liniowe
   płyty, w każdej linii (320 na klatkę), wysyła następną próbkę do portu $FB: 15 812 na sekundę.
@@ -82,7 +77,7 @@ Te polecenia wykonuje się w `src/tsconf/` (z katalogu głównego: `make -C src/
 
 `build/tools/tscheck` umie też grać: `-bot N` (wymyślony gracz z nxcheck), `-stress`,
 `-start N`; TSBRIDGE, TSGHOST, NXGAME jak w nxcheck; TSSPEED=1 przy 7 MHz; TSBORDER=1 T włączone (TSFULL=1 z TSSHOT=k: klatki z ramką); TSGS=neo NeoGS,
-TSGS=0 bez karty (sprawdzane są tony AY); TSWAV=plik, TSWAVCPP=plik próbki karty i POKEY portu
+TSGS=0 bez karty; TSWAV=plik, TSWAVCPP=plik próbki karty i POKEY portu
 C++ z tą samą częstotliwością (pliki WAV do posłuchania). TSCOVOX=1 z `build/covox`: wersja z Covox (jej próbki; TSWAV i TSWAVCPP także dla nich).
 
 Oba .spg są też budowane na GitHubie (workflow `build`: jego artefakty). Połóż River_Raid.rom (obraz

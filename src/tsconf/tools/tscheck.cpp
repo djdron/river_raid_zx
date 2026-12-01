@@ -28,7 +28,7 @@
 //   TSPAGES=file (-spg): the unpacker run to `start` first, $7C00-$FFFF then against the file
 //   (build/spg_pages.bin: what the build packed)
 //   TSGS: the General Sound (its firmware started first): gs (the original card, gs105b.rom, the
-//   default), neo (a NeoGS, neogs111.rom) or 0 (none: the AY's tones checked instead); with a
+//   default), neo (a NeoGS, neogs111.rom) or 0 (none: no sound); with a
 //   card, the registers it got from apply are checked against the C++ port's POKEY;
 //   TSCOVOX=1: the Covox build's check pages (build/covox: no card; the samples from main RAM's
 //   ring, TSWAV and TSWAVCPP for them too)
@@ -693,35 +693,6 @@ int main(int argc, char **argv) {
 					break;
 				}
 			}
-		}
-		if (!gsOn && !covox) {   // the pure tones on the AY (sound_ay.asm): the registers the apply before this
-			// frame put out, against the C++ port's POKEY of the frame before
-			static uint8_t prevAudf[4], prevAudc[4];
-			static bool havePrev = false;
-			static const int vol[16] = {0, 8, 10, 12, 13, 13, 14, 14, 15, 15, 15, 15, 15, 15, 15, 15};
-			// each POKEY channel's AY channel: 1 the second chip's A, 2 its B, 3 the first's B, 4 its
-			// C (the first: selected by #FF, Xpeccy+'s chipB; the second by #FE, its chipA)
-			aymChip *chips[4] = {comp->ts->chipA, comp->ts->chipA, comp->ts->chipB, comp->ts->chipB};
-			const int slot[4] = {0, 1, 1, 2};
-			for (int c = 0; havePrev && c < 4; c++) {
-				int n = 0, v = 0;
-				const bool tone = ((prevAudc[c] & 0xF0) == 0xA0 || (prevAudc[c] & 0xF0) == 0xE0) && (prevAudc[c] & 15);
-				if (tone) {
-					const int a = prevAudf[c] + 1;
-					n = a == 256 ? 884 : 3 * a + ((a * 116 + 128) >> 8);
-					v = vol[prevAudc[c] & 15];
-				}
-				aymChip *ay = chips[c];
-				const int k = slot[c];
-				const int zn = ay->reg[2 * k] | ((ay->reg[2 * k + 1] & 15) << 8), zv = ay->reg[8 + k] & 15;
-				const bool toneOn = !(ay->reg[7] & (1 << k));
-				if (zv != v || (v && (zn != n || !toneOn))) {
-					std::snprintf(b, sizeof b, "ay %d: period %d volume %d, expected %d %d", c + 1, zn, zv, n, v);
-					diffs.push_back(b);
-				}
-			}
-			for (int c = 0; c < 4; c++) { prevAudf[c] = game.pokey().audf[c]; prevAudc[c] = game.pokey().audc[c]; }
-			havePrev = true;
 		}
 		if (gsOn) {   // the General Sound (sound_gs.asm): the registers the apply before this frame
 			// sent it, against the C++ port's POKEY of the frame before; the samples it has made

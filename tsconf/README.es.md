@@ -10,8 +10,7 @@ manera de TS-Conf. Solo 50 Hz (PAL): el fotograma de la placa.
 
 Dos versiones, ambas para Wild Commander (SPG 1.0):
 
-- `river_raid_gs.spg`: el sonido en una General Sound (la tarjeta original o una NeoGS); sin
-  ella, los tonos puros en los AY de TurboSound. 14, 7 o 3,5 MHz (CAPS + 3).
+- `river_raid_gs.spg`: el sonido en una General Sound (la tarjeta original o una NeoGS). 14, 7 o 3,5 MHz (CAPS + 3).
 - `river_raid_covox.spg`: todo el sonido en un Covox (puerto $FB), sin General Sound. Siempre
   14 MHz.
 
@@ -51,11 +50,7 @@ El código fuente rutina a rutina, qué cambió en el código compartido con el 
   15 820 muestras por segundo (su INT, 37 500 por segundo, toma 108 de cada 256). El arranque
   carga el programa en la tarjeta mediante su firmware (`gs_load.asm`; ejecutado otra vez,
   encuentra el programa todavía allí); después el apply envía los registros del POKEY una vez
-  por fotograma (`sound_gs.asm`). Sin tarjeta (o si no responde): solo los tonos puros (el
-  motor, los pitidos, el disparo, la bonificación, el silbido del proyectil) en los dos AY del
-  TurboSound, como los toca el Next (`sound_ay.asm`): los canales 1 y 2 del POKEY en A y B del
-  segundo chip, 3 y 4 en B y C del primero. En Xpeccy: activa la General Sound (y el TurboSound
-  NedoPC para los AY).
+  por fotograma (`sound_gs.asm`). Sin tarjeta (o si no responde): no hay sonido. En Xpeccy: activa la General Sound.
 - La versión Covox: la CPU principal ejecuta una vez por fotograma el código de la tarjeta
   (`src/pokey_ring.asm`, el mismo que el programa de la tarjeta) hacia un anillo en $F800, los
   cuatro canales, y la INT de línea de la placa, en cada línea (320 por fotograma), saca la
@@ -93,7 +88,7 @@ Estos comandos se ejecutan en `src/tsconf/` (desde la raíz: `make -C src/tsconf
 
 `build/tools/tscheck` también juega: `-bot N` (el jugador inventado de nxcheck), `-stress`,
 `-start N`; TSBRIDGE, TSGHOST, NXGAME como en nxcheck; TSSPEED=1 a 7 MHz; TSBORDER=1 T encendido (TSFULL=1 con TSSHOT=k: los fotogramas con el borde); TSGS=neo una NeoGS,
-TSGS=0 sin tarjeta (se comprueban los tonos del AY); TSWAV=archivo, TSWAVCPP=archivo las
+TSGS=0 sin tarjeta; TSWAV=archivo, TSWAVCPP=archivo las
 muestras de la tarjeta y el POKEY del port a C++ a esa frecuencia (WAV para escuchar). TSCOVOX=1 con `build/covox`: la versión Covox (sus muestras; TSWAV y TSWAVCPP también para ellas).
 
 Los dos .spg se compilan también en GitHub (el workflow `build`: sus artefactos). Pon River_Raid.rom

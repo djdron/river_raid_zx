@@ -5,8 +5,8 @@
 ; the two greens, the bridge's road colours, as the C++ port's lineBank); the objects and players
 ; as sprites (sprites.asm); the panel's characters on tile layer 1 (panel_ts.asm); tile
 ; layer 0 black above the river and the panel's grey under it. The sound on a General
-; Sound (sound_gs.asm, gs/), else its pure tones on the AYs (sound_ay.asm); the Covox build
-; (-DCOVOX) all of it on a Covox (sound_covox.asm).
+; Sound (sound_gs.asm, gs/), with none silent; the Covox build (-DCOVOX) all of it on a
+; Covox (sound_covox.asm). The AYs are kept quiet (ay_off).
 ;
 ; Memory (16K windows, the board's pages):
 ;   $0000-$3FFF  the Atari's RAM (ATARI_PAGE)
@@ -227,7 +227,7 @@ start:
 	ld a,ATARI_PAGE
 	out (c),a
 	call panel_init			; the panel: its character sets, colours
-	call ay_quiet
+	call ay_off
 	ld hl,(rnd_init)
 	ld (rnd_state),hl
 	ld a,(rnd_init + 2)
@@ -311,7 +311,7 @@ main_frame:
 	TM_COLOUR TM_VBI
 	call vbi
 	TM_COLOUR TM_SOUND
-	call snd_frame			; the sound (sound_gs.asm, sound_ay.asm)
+	call snd_frame			; the sound (sound_gs.asm or sound_covox.asm)
 	jr .done
 .busy	dec a				; sub $B0F1 is clearing memory: the main loop is stuck,
 	ld (busy),a			; only the interrupts run
@@ -476,7 +476,7 @@ apply:
 	ld hl,(show_scroll)		; the river's picture again from the top, the panel's (its
 	ld (ap_scroll),hl		; INT's) after it
 	call river_regs
-	call snd_out			; the frame's sound: the AY's tones or the General Sound's
+	call snd_out			; the frame's sound: the General Sound's registers
 	call panel_frame
 	ld hl,(pf_gx)			; the panel's event: the scrolling line's X (read by its
 	ld (ev_panel + 8),hl		; INT, after this frame's apply)
@@ -925,10 +925,35 @@ init_video:
 	db 3, 2, 2, 2, 2		; 184 black, 185-223 grey
 	db 1, 1				; 224-239 black
 
+; The two AYs (TurboSound NedoPC: chip 1 selected by $FF, 2 by $FE) quiet: the mixers
+; neither tone nor noise, the volumes 0
+ay_off:
+	ld e,$FF
+.chip	ld bc,$FFFD
+	out (c),e
+	ld hl,.regs
+.r	ld a,(hl)
+	inc a
+	jr z,.n				; ($FF: the end)
+	dec a
+	ld b,$FF
+	out (c),a			; the register
+	inc hl
+	ld a,(hl)
+	inc hl
+	ld b,$BF
+	out (c),a			; its value
+	jr .r
+.n	dec e
+	ld a,e
+	cp $FD
+	jr nz,.chip
+	ret
+.regs	db 7, $3F, 8, 0, 9, 0, 10, 0, $FF
+
 	include "river_gen.asm"
 	include "play.asm"
 	include "sound.asm"
-	include "sound_ay.asm"
 	ifndef COVOX
 	include "sound_gs.asm"
 	endif
@@ -1141,8 +1166,6 @@ pl_bullet:	ds 1			; the bullet's
 pl_missile:	ds 1			; the helicopter missile's
 pokey_audf:	ds 4			; what the sound driver wrote: AUDF1-4,
 pokey_audc:	ds 4			; AUDC1-4
-ay_regs:	ds AYR			; ay_frame: the AY's registers for apply
-ay_ch:		ds 1			; the POKEY channel in .one
 gs_on:		ds 1			; the General Sound plays it all (gs_load)
 	ifdef COVOX			; the Covox's samples (pokey_ring.asm, as the General Sound's)
 cv_vars:

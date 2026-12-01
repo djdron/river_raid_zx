@@ -11,7 +11,7 @@ Ta sama gra, dwa sposoby jej pokazania. Co się różni i gdzie widać to w kodz
 | | ZX Spectrum Next | TS-Conf (ZX Evolution) |
 |---|---|---|
 | Procesor | Z80N na 28 MHz (3,5 / 7 / 14 / 28), przerwania wyłączone: klatka przez odpytywanie linii rastra | Z80 na 14 MHz (3,5 / 7 / 14), pamięć podręczna włączona; przerwanie klatki, IM 2, przesuwane w dół klatki od zdarzenia do zdarzenia |
-| Instrukcje Z80N | `nextreg`, `mul`, `outinb`… | brak: rejestr to `ld bc,port / out (c),a`; `mul` niepotrzebne (okres AY przez dodawanie) |
+| Instrukcje Z80N | `nextreg`, `mul`, `outinb`… | brak: rejestr to `ld bc,port / out (c),a`; `mul` niepotrzebne |
 | Pamięć | sloty 8K (MMU, NR $50–$57) | okna 16K (PAGE0–PAGE3); okno 0 to RAM z zapisem (MEMCONFIG), więc RAM Atari leży od $0000 |
 | Rzeka | Layer 2, 320×256, 8 bitów, kolumnami: linia to 320 zapisów w dół kolumn, 10 stron po kolei | 16 kolorów, 320×240, linia obrazu 256 bajtów (2 punkty w bajcie): linia to 160 bajtów wzdłuż wiersza, jedna strona, wypełniana głównie przez DMA |
 | Przewijanie | NR $17, pierścień 256 linii | GYOFFS, pierścień 512 linii (`scroll` 9 bitów) |
@@ -19,7 +19,7 @@ Ta sama gra, dwa sposoby jej pokazania. Co się różni i gdzie widać to w kodz
 | Sprite'y | 128 wzorów 16×16, 4 lub 8 bitów, skala ×2 ×4; obiekt to sprite na każde 16 wierszy, dekoracja 6 sprite'ów; miejsca na liście stałe | jedna pamięć obrazków 512×512 po 4 bity (SGPAGE), dowolny rozmiar do 64×64, bez skalowania: każdy obrazek trzymany w szerokości 16, 32 i 64 punktów; obiekt to jeden sprite, dekoracja dwa; wpisy SFILE stałe |
 | Kolory | NR $41 itd., 9 bitów | CRAM przez okno FM pod $E000 (`CRAM_SHADOW`): kolory i lista sprite'ów (SFILE) pod $E200 to zwykłe zapisy do pamięci |
 | Panel i przewijany napis | tilemapa nad wszystkim, jej przewinięcie Y i X przez Copper; napis to pierścień kafelków + jeden sprite na złączu | warstwa kafelków 1: znaki jako kafelki narysowane raz (znak to dwa kafelki), gra pisze tylko mapę; jej Y się nie zmienia (T1YOFFS 6), X panelu, a od wiersza napisu — napisu (T1XOFFS ustawia przerwanie klatki); napis to pierścień 32 znaków na 512 punktach mapy; warstwa kafelków 0 to szarość pod znakami i czerń nad rzeką i pod nią |
-| Dźwięk | szumy POKEY do pierścienia, zxnDMA do DAC (`pokey_frame` na głównym procesorze, ~26 000–39 000 jego taktów 28 MHz na klatkę); czyste tony na 3 AY | cały POKEY gra własny Z80 General Sound (`src/tsconf/gs/`); główny procesor wysyła 8 bajtów na klatkę (~3 400 ze sterownikiem). Bez karty: czyste tony na 2 AY TurboSound Wersja z Covox: główny procesor wykonuje `pokey_frame` do pierścienia, przerwanie liniowe wysyła go do portu $FB (~54 000 taktów na klatkę z przerwaniem). |
+| Dźwięk | szumy POKEY do pierścienia, zxnDMA do DAC (`pokey_frame` na głównym procesorze, ~26 000–39 000 jego taktów 28 MHz na klatkę); czyste tony na 3 AY | cały POKEY gra własny Z80 General Sound (`src/tsconf/gs/`); główny procesor wysyła 8 bajtów na klatkę (~3 400 ze sterownikiem). Bez karty: brak dźwięku. Wersja z Covox: główny procesor wykonuje `pokey_frame` do pierścienia, przerwanie liniowe wysyła go do portu $FB (~54 000 taktów na klatkę z przerwaniem). |
 | Kartridż | esxDOS: River_Raid.rom z folderu programu | własny kod SD i FAT16/FAT32: karta jest przeszukiwana (Wild Commander nie daje folderu) |
 | TV | 50 lub 60 Hz (CAPS + 1) | tylko 50 Hz: klatka płyty |
 | Czyszczenie obrazu | PUSH, dwie strony Layer 2 na klatkę | wypełnienie DMA, pół obrazu na klatkę |
@@ -48,7 +48,7 @@ Według części (A / B):
 | nowe linie rzeki (`river_gen`, `render_line`, `line_done`, `push_line`) | 4 300 | 10 100 |
 | pozostałe sprite'y (`build_sprites`, `pl_*`, `deco_*`, `sfile_put`) | 2 600 | 3 400 |
 | `apply`, panel i przerwania (`apply`, `panel_frame`, `panel_draw`, `irq`, drukowanie panelu) | 5 100 | 5 200 |
-| dźwięk (`sound_driver`, `snd_*`, `gs_*`; bez karty `ay_*`: ~5 800 w A) | 3 200 | 3 300 |
+| dźwięk (`sound_driver`, `snd_*`, `gs_*`) | 3 200 | 3 300 |
 | logika gry i reszta (`move_objects`, `main_loop`, `random_step`, `vbi`, …) | 6 200 | 8 500 |
 
 Najdroższe procedury (A / B):
@@ -135,7 +135,7 @@ Kod gry, jeden plik dla obu maszyn; to, co się różni, jest pod `ifdef NEXTBUI
 - `play.asm`: `clear_layer2_page` każda maszyna ma swój (tu w river_raid.asm, DMA); `read_input` tu bez CAPS + 1 (brak 60 Hz), CAPS + 2 (wyłączenie dźwięku), drugiego Kempstona i pada Mega Drive; jego CAPS + 3 przełącza po kolei trzy szybkości (14, 7, 3,5 MHz), a wersja z Covox go nie ma (`ifndef COVOX`).
 - `sound.asm`: tu tylko `sound_driver` i `sound_random`; `pokey_frame` i DMA z Next są pod `ifdef NEXTBUILD`.
 - `sound_pulses.asm`, `sound_handlers.asm`, `pokey_ring.asm`: próbki POKEY na innym procesorze: program dla General Sound (`src/tsconf/gs/gs_pokey.asm`, `-DGSBUILD`) i wersja z Covox (`sound_covox.asm`) obie dołączają `pokey_ring.asm`; bez `mul` (dodawania), a wskaźnik licznika 17-bitowego zawija się na karcie przy $C0 (jego 16K pod $C000), gdzie indziej przy $0000.
-- `display_objs.asm`, `render.asm`, `sprites.asm`, `sound_ay.asm`, `load_rom.asm`, `unpack.asm`, `river_raid.asm`: każda maszyna ma swoje (tu w `src/tsconf/`, niżej), z nazwami z Next tam, gdzie robią to samo; `ds_obj` pisze jeden wpis SFILE swojego slotu (`spr_obj`) z `obj_pic` (ten z Next — dwa sprite'y slotu).
+- `display_objs.asm`, `render.asm`, `sprites.asm`, `load_rom.asm`, `unpack.asm`, `river_raid.asm`: każda maszyna ma swoje (tu w `src/tsconf/`, niżej), z nazwami z Next tam, gdzie robią to samo; `ds_obj` pisze jeden wpis SFILE swojego slotu (`spr_obj`) z `obj_pic` (ten z Next — dwa sprite'y slotu).
 
 Wspólne procedury są opisane w [../CODE.pl.md](../CODE.pl.md); ich koszty tutaj są w tabeli wyżej.
 
@@ -146,13 +146,13 @@ zmienne i bufory.
 
 | procedura | wywołanie | co i jak | A / B |
 |---|---|---|---|
-| `start` | przy załadowaniu | 14 MHz i cache (SYSCONFIG $06), okno 0 jako RAM (MEMCONFIG $0E), strony, `screen_black`, `load_rom` (kompilacje SPG), `init_tables`, `init_video`, obrazki sprite'ów (`obj_pics`, `pl_pics`, `panel_pics`, `deco_pics`), `gs_load`, potem RAM Atari w oknie 0, `panel_init`, `ay_quiet`, ziarno RANDOM, IM 2 (wektory od $FE00), `restart`. | raz |
+| `start` | przy załadowaniu | 14 MHz i cache (SYSCONFIG $06), okno 0 jako RAM (MEMCONFIG $0E), strony, `screen_black`, `load_rom` (kompilacje SPG), `init_tables`, `init_video`, obrazki sprite'ów (`obj_pics`, `pl_pics`, `panel_pics`, `deco_pics`), `gs_load`, potem RAM Atari w oknie 0, `panel_init`, `ay_off`, ziarno RANDOM, IM 2 (wektory od $FE00), `restart`. | raz |
 | `restart` | `start` | `tv_setup`, obraz wyczyszczony (obie połowy przez DMA, z czekaniem), przerwanie klatki na `FRAME_LINE`, `deco_clear`, `start_attract`, panel narysowany w całości, przechodzi w `main_frame`. | raz |
 | `main_frame` | co klatkę | Zob. *Klatka*. | 630 / 630 |
 | `wait_frame` | `main_frame` | HALT do następnego przerwania klatki (`frame_flag` najpierw zerowany: to, które przyszło w trakcie pracy, jest dla `apply` za późne; to tuż przed HALT odsyła go do testu, `irq.frame`): bezczynność, nie praca. | — |
 | `irq` | przerwanie | Zdarzenie spod `ev_ptr`: EV_T1X T1XOFFS (X napisu); zdarzenie klatki (EV_END) `frame_flag`. Przy zdarzeniu klatki przywraca też rejestry i zdarzenia apply (`river_regs`, `ap_pal`, `ev_go` z `ap_list`): spóźniona klatka pokazuje poprzednią jeszcze raz. Rekord każdego zdarzenia zawiera linię VSINT następnego. EV_T1X najpierw pisze swój port (zatrzaskiwany na linię po następnej: przy 3,5 MHz w samą porę), potem VSINT, EI przed pop-ami. Przy 3,5 MHz (linia to 224 takty) nic się nie gubi ani nie spóźnia. Dwa na klatkę. | 800 / 800 |
 | `vsint_set` | `irq`, `apply`, `restart` | VSINT = HL (9 bitów). | 140 / 140 |
-| `apply` | po `wait_frame` | GYOFFS = `show_scroll` i X warstwy kafelków 1 panelu (`river_regs`); `snd_out` (rejestry AY albo klatka karty); `panel_frame` (X napisu do `ev_panel`); kolory pocisku czołgu i samolotu do CRAM; `sfile_put`; PALSEL `PAL_RIVER` z brzegiem i wodą tej klatki w jej pozycjach 2 i 3 (i dekoracji, `DECO_PAL`) albo `PAL_BLACK`, gdy obraz jest czyszczony po resecie (od jego drugiej klatki) lub kolory są wyłączone (`show_bank` 0); przerwanie ustawione na pierwsze zdarzenie `ev_panel` (wokół DI). | 1 000 / 1 000 |
+| `apply` | po `wait_frame` | GYOFFS = `show_scroll` i X warstwy kafelków 1 panelu (`river_regs`); `snd_out` (klatka karty); `panel_frame` (X napisu do `ev_panel`); kolory pocisku czołgu i samolotu do CRAM; `sfile_put`; PALSEL `PAL_RIVER` z brzegiem i wodą tej klatki w jej pozycjach 2 i 3 (i dekoracji, `DECO_PAL`) albo `PAL_BLACK`, gdy obraz jest czyszczony po resecie (od jego drugiej klatki) lub kolory są wyłączone (`show_bank` 0); przerwanie ustawione na pierwsze zdarzenie `ev_panel` (wokół DI). | 1 000 / 1 000 |
 | `sfile_put` | `apply` | Wpisy SFILE są zawsze te same (`spr_list`, zob. *sprites.asm*); DMA kopiuje je wszystkie (DMACTRL $85, RAM do SFILE, jedna seria; procesor tylko go programuje). Gdy DMA jest zajęty (czyszczenie przy resecie), procesor kopiuje je przez okno FM pod $E200. | 300 / 300 |
 | `clear_layer2_page` | `main_frame` podczas `busy`, `restart` | Połowa obrazu rzeki (256 linii × 160 bajtów, 4 strony) na klatkę przez wypełnienie DMA (DMACTRL $14, 80 słów × 256 linii z `dma_zero`); żadnej w pierwszej klatce resetu (`l2_wait`); nic, gdy DMA jest zajęty. Procesor tylko go programuje (~150 taktów). | |
 | `dma_wait` | `restart`, `init_video` | Aż DMA będzie wolny (DMACTRL bit 7). | |
@@ -238,9 +238,9 @@ pierścień 32 znaków na 512 punktach mapy.
 | procedura | wywołanie | co i jak | A / B |
 |---|---|---|---|
 | `sound_driver` | `vbi` | Sterownik oryginału (jak w Next). | 840 / 1 000 |
-| `snd_frame` | `main_frame` | Z kartą nic; inaczej `ay_frame`. | |
-| `snd_out` | `apply` | Z kartą `gs_send`; inaczej `ay_out`. | |
-| `gs_send` | `snd_out` | Komenda `GS_FRAME` ($A5) do portu $BB, potem AUDF1–4 i AUDC1–4 do $B3, każdy gdy karta przeczyta poprzedni (`gs_wait_c`: bit 0 $BB wyzerowany; `gs_wait_d`: bit 7). Przekroczenie czasu (~0,2 s): karta porzucona (`gs_on` 0), od tej pory AY. Większość czasu to czekanie na kartę. | 2 400 / 2 400 |
+| `snd_frame` | `main_frame` | Nic: dźwięk robi karta. | |
+| `snd_out` | `apply` | Z kartą `gs_send`; inaczej nic. | |
+| `gs_send` | `snd_out` | Komenda `GS_FRAME` ($A5) do portu $BB, potem AUDF1–4 i AUDC1–4 do $B3, każdy gdy karta przeczyta poprzedni (`gs_wait_c`: bit 0 $BB wyzerowany; `gs_wait_d`: bit 7). Przekroczenie czasu (~0,2 s): karta porzucona (`gs_on` 0), od tej pory bez dźwięku. Większość czasu to czekanie na kartę. | 2 400 / 2 400 |
 | `gs_load` | `start` (INIT_PAGE) | Komenda $F0 (status firmware'u): brak odpowiedzi, brak karty; `GS_READY` ($5A) program jest tam z poprzedniego uruchomienia, działamy z nim. Inaczej przez firmware: #12 strona 2 pod $8000, #18 adres, #19/#1B bajty programu (`gs_prog`: `build/gs_pokey.bin` przez incbin), #13 skok do `GS_ORG` ($8400), potem czekanie na `GS_READY` (program najpierw buduje tablice). `gs_on` = 1. | raz |
 
 Program karty, `src/tsconf/gs/gs_pokey.asm` (budowany osobno do `build/gs_pokey.bin`; jego część z POKEY to `src/pokey_ring.asm`, który wykonuje też wersja z Covox):
@@ -268,17 +268,9 @@ Praca General Sound wykonywana przez główny procesor: `pokey_frame` (`src/poke
 | `covox_init` | `start` (zamiast `gs_load`) | Strona 4 pod $0000: `poly_make` (16K licznika 17-bitowego), `tables_make` (`snd_tables`, `snd_mod15/31`, `g4_tab` w stronie 5); pierścień ($F800–$FBFF) i kanały wyciszone; `snd_w` i miejsce przerwania na początek pierścienia. |
 | `line_int` | przerwanie liniowe (wektor $FD), każda linia | Próbka z pierścienia do portu $FB; DDA (`DDA_STEP` 253 z 256) przesuwa jej miejsce (operand jego `ld hl`: `SND_RP`) w pierścieniu 1K. ~170 taktów, 320 na klatkę. |
 | `snd_frame` | `main_frame` | Strona 4 pod $0000, `pokey_frame` (próbki od `snd_w`, do `SND_LEAD` przed przerwaniem; wszystkie cztery kanały), z powrotem strona Atari. |
-| `snd_out` | `apply` | Nic: pierścień gra przerwanie; AY milczą (`ay_quiet` na starcie). |
+| `snd_out` | `apply` | Nic: pierścień gra przerwanie; AY milczą (`ay_off` na starcie). |
 
 `restart` ustawia INTMASK 3 (przerwanie klatki i liniowe) przed swoim EI; tablica wektorów ma `line_int` pod $FD. Pamięć: strona 4 licznik 17-bitowy (pod $0000 tylko w czasie `pokey_frame`), strona 5 tablice (`g4_tab` kończy się na $6200, `snd_tables`, `snd_mod15/31` za `rnd_tab`), strona 6 pierścień pod $F800 ze stosem nad nim (co najmniej 400 bajtów, sprawdzane przez assert). Budowane do `build/covox/` (strony testu) i `build/river_raid_covox.spg`; sprawdzane przez `make check-covox`.
-
-## sound_ay.asm: czyste tony bez karty
-
-| procedura | wywołanie | co i jak | A |
-|---|---|---|---|
-| `ay_frame` | `snd_frame` | Jak w Next: kanały POKEY grające czysty ton, każdy na własny kanał AY (1 A drugiego układu, 2 jego B, 3 B pierwszego, 4 jego C), N = (AUDF + 1) × 3,454 przez dodawania (`3a + round(a × 116 / 256)`, bez `mul`), głośność przez `ay_vol`; do `ay_regs`. Bez opóźnienia o 2 klatki: bez DAC, z którym trzeba iść w krok, `apply` wypuszcza rejestry tej klatki. | 1 100 |
-| `ay_out` | `snd_out` | Rejestry 0–10 dwóch układów (port $FFFD wybiera układ i rejestr, $BFFD wartość). | 2 100 (+ 600 `ay_clear`) |
-| `ay_quiet` | `start` | Wszystko wyciszone. | |
 
 ## load_rom.asm (INIT_PAGE, wersje SPG): kartridż z karty SD
 

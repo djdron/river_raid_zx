@@ -10,8 +10,7 @@ alla maniera di TS-Conf. Solo 50 Hz (PAL): il fotogramma della scheda.
 
 Due versioni, entrambe per Wild Commander (SPG 1.0):
 
-- `river_raid_gs.spg`: il suono su una General Sound (la scheda originale o una NeoGS); senza,
-  i toni puri sugli AY di TurboSound. 14, 7 o 3,5 MHz (CAPS + 3).
+- `river_raid_gs.spg`: il suono su una General Sound (la scheda originale o una NeoGS). 14, 7 o 3,5 MHz (CAPS + 3).
 - `river_raid_covox.spg`: tutto il suono su un Covox (porta $FB), senza General Sound. Sempre
   14 MHz.
 
@@ -49,11 +48,7 @@ Il sorgente routine per routine, cosa è cambiato nel codice in comune con il Ne
   bit del contatore a 17 bit li crea la scheda stessa dalla loro ricorrenza), in mono (gli stessi campioni a tutti e quattro i canali: 1 e 2 sinistro, 3 e 4 destro), a 15 820 campioni al secondo (il suo INT,
   37 500 al secondo, ne prende 108 su 256). L'avvio carica il programma nella scheda tramite il
   suo firmware (`gs_load.asm`; avviato di nuovo, trova il programma ancora lì); poi l'apply
-  invia i registri del POKEY una volta per fotogramma (`sound_gs.asm`). Senza scheda (o se non
-  risponde): solo i toni puri (il motore, i bip, lo sparo, il bonus, il fischio del colpo del
-  carro) sui due AY del TurboSound, come li suona il Next (`sound_ay.asm`): i canali 1 e 2 del
-  POKEY su A e B del secondo chip, 3 e 4 su B e C del primo. In Xpeccy: attiva la General Sound
-  (e il TurboSound NedoPC per gli AY).
+  invia i registri del POKEY una volta per fotogramma (`sound_gs.asm`). Senza scheda (o se non risponde): niente suono. In Xpeccy: attiva la General Sound.
 - La versione Covox: la CPU principale esegue una volta per fotogramma il codice della scheda
   (`src/pokey_ring.asm`, lo stesso del programma della scheda) in un anello a $F800, tutti e
   quattro i canali, e l'INT di riga della scheda madre, a ogni riga (320 per fotogramma), manda
@@ -89,7 +84,7 @@ Questi comandi si eseguono in `src/tsconf/` (dalla cartella principale: `make -C
 
 `build/tools/tscheck` sa anche giocare: `-bot N` (il giocatore inventato di nxcheck), `-stress`,
 `-start N`; TSBRIDGE, TSGHOST, NXGAME come in nxcheck; TSSPEED=1 a 7 MHz; TSBORDER=1 T acceso (TSFULL=1 con TSSHOT=k: i fotogrammi col bordo); TSGS=neo una NeoGS,
-TSGS=0 nessuna scheda (si verificano i toni dell'AY); TSWAV=file, TSWAVCPP=file i campioni
+TSGS=0 nessuna scheda; TSWAV=file, TSWAVCPP=file i campioni
 della scheda e il POKEY del port in C++ alla stessa frequenza (WAV da ascoltare). TSCOVOX=1 con `build/covox`: la versione Covox (i suoi campioni; TSWAV e TSWAVCPP anche per loro).
 
 Entrambi gli .spg vengono compilati anche su GitHub (il workflow `build`: i suoi artefatti). Metti

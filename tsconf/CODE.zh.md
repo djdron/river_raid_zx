@@ -11,7 +11,7 @@
 | | ZX Spectrum Next | TS-Conf（ZX Evolution） |
 |---|---|---|
 | 处理器 | Z80N 28 MHz（3.5 / 7 / 14 / 28），中断关闭：轮询光栅行来定帧 | Z80 14 MHz（3.5 / 7 / 14），开启缓存；帧中断 IM 2，从一个事件移到下一个事件，沿帧向下推进 |
-| Z80N 指令 | `nextreg`、`mul`、`outinb`…… | 没有：写寄存器是 `ld bc,端口 / out (c),a`；不需要 `mul`（AY 周期用加法） |
+| Z80N 指令 | `nextreg`、`mul`、`outinb`…… | 没有：写寄存器是 `ld bc,端口 / out (c),a`；不需要 `mul` 不需要 |
 | 内存 | 8K 槽（MMU，NR $50–$57） | 16K 窗口（PAGE0–PAGE3）；窗口 0 是可写 RAM（MEMCONFIG），因此 Atari 内存位于 $0000 |
 | 河流 | Layer 2，320×256，8 位，按列：一行是沿列向下的 320 次写入，10 页轮换 | 16 色，320×240，一行图像 256 字节（每字节 2 点）：一行是沿行的 160 字节，一页，大部分由 DMA 填充 |
 | 滚动 | NR $17，256 行的环 | GYOFFS，512 行的环（`scroll` 9 位） |
@@ -19,7 +19,7 @@
 | 精灵 | 128 个 16×16 图案，4 或 8 位，缩放 ×2 ×4；一个物体每 16 行一个精灵，一个装饰 6 个精灵；列表中的位置固定 | 单一的 512×512、4 位图像内存（SGPAGE），任意大小至 64×64，不能缩放：每个图像都保存 16、32 和 64 点宽三种；一个物体就是一个精灵，一个装饰两个；SFILE 的各项固定 |
 | 颜色 | NR $41 等，9 位 | 经 $E000 处的 FM 窗口访问 CRAM（`CRAM_SHADOW`）：颜色和 $E200 处的精灵列表（SFILE）就是普通的内存写入 |
 | 面板和滚动字幕 | tilemap 在最上层，其 Y 和 X 滚动由 Copper 设置；滚动字幕是 tile 环 + 接缝处的一个精灵 | 图块层 1：字符是只画一次的图块（一个字符两个图块），游戏只写地图；它的 Y 从不改变（T1YOFFS 6），X 是面板的，从滚动字幕那一行起是字幕的（T1XOFFS 由帧中断设置）；滚动字幕是地图 512 点上 32 个字符的环；图块层 0 是字符下面的灰色以及河流上方和下方的黑色 |
-| 声音 | POKEY 发出的声音写入环形缓冲，由 zxnDMA 送到 DAC（`pokey_frame` 在主处理器上，每帧约 26 000–39 000 个 28 MHz 周期）；纯音在 3 片 AY 上 | General Sound 自己的 Z80 演奏全部 POKEY（`src/tsconf/gs/`）；主处理器每帧发送 8 字节（连驱动约 3 400）。没有该卡时：纯音放在 TurboSound 的 2 片 AY 上Covox 构建：主 CPU 运行 `pokey_frame` 写入环，行 INT 把它送到端口 $FB（连同中断每帧约 54 000 个时钟）。 |
+| 声音 | POKEY 发出的声音写入环形缓冲，由 zxnDMA 送到 DAC（`pokey_frame` 在主处理器上，每帧约 26 000–39 000 个 28 MHz 周期）；纯音在 3 片 AY 上 | General Sound 自己的 Z80 演奏全部 POKEY（`src/tsconf/gs/`）；主处理器每帧发送 8 字节（连驱动约 3 400）。没有该卡时没有声音。Covox 构建：主 CPU 运行 `pokey_frame` 写入环，行 INT 把它送到端口 $FB（连同中断每帧约 54 000 个时钟）。 |
 | 卡带 | esxDOS：从程序目录读取 River_Raid.rom | 自带的 SD 和 FAT16/FAT32 代码：搜索整张卡（Wild Commander 不提供目录） |
 | 电视制式 | 50 或 60 Hz（CAPS + 1） | 只有 50 Hz：板子的帧 |
 | 清空画面 | PUSH，每帧两页 Layer 2 | DMA 填充，每帧半幅画面 |
@@ -42,7 +42,7 @@
 | 新的河流行（`river_gen`、`render_line`、`line_done`、`push_line`） | 4 300 | 10 100 |
 | 其他精灵（`build_sprites`、`pl_*`、`deco_*`、`sfile_put`） | 2 600 | 3 400 |
 | `apply`、面板和中断（`apply`、`panel_frame`、`panel_draw`、`irq`、面板打印） | 5 100 | 5 200 |
-| 声音（`sound_driver`、`snd_*`、`gs_*`；没有卡时 `ay_*`：A 中约 5 800） | 3 200 | 3 300 |
+| 声音（`sound_driver`、`snd_*`、`gs_*`） | 3 200 | 3 300 |
 | 游戏逻辑及其余（`move_objects`、`main_loop`、`random_step`、`vbi`、…） | 6 200 | 8 500 |
 
 最耗时的例程（A / B）：
@@ -113,7 +113,7 @@
 - `play.asm`：`clear_layer2_page` 每台机器各有自己的（这里在 river_raid.asm 中，用 DMA）；这里的 `read_input` 没有 CAPS + 1（没有 60 Hz）、CAPS + 2（关闭声音）、第二个 Kempston 和 Mega Drive 手柄；它的 CAPS + 3 轮流切换三种速度（14、7、3.5 MHz），Covox 构建没有它（`ifndef COVOX`）。
 - `sound.asm`：这里只有 `sound_driver` 和 `sound_random`；Next 的 `pokey_frame` 和 DMA 在 `ifdef NEXTBUILD` 下。
 - `sound_pulses.asm`、`sound_handlers.asm`、`pokey_ring.asm`：在另一个处理器上生成 POKEY 的采样：General Sound 的程序（`src/tsconf/gs/gs_pokey.asm`，`-DGSBUILD`）和 Covox 构建（`sound_covox.asm`）都包含 `pokey_ring.asm`；没有 `mul`（用加法），17 位计数器的指针在声卡上于 $C0 回绕（它的 16K 在 $C000），其他情况下于 $0000 回绕。
-- `display_objs.asm`、`render.asm`、`sprites.asm`、`sound_ay.asm`、`load_rom.asm`、`unpack.asm`、`river_raid.asm`：每台机器有自己的（这里在 `src/tsconf/` 中，见下文），做同样工作的地方沿用 Next 的名字；`ds_obj` 从 `obj_pic` 写它槽位的一个 SFILE 条目（`spr_obj`）（Next 的写槽位的两个精灵）。
+- `display_objs.asm`、`render.asm`、`sprites.asm`、`load_rom.asm`、`unpack.asm`、`river_raid.asm`：每台机器有自己的（这里在 `src/tsconf/` 中，见下文），做同样工作的地方沿用 Next 的名字；`ds_obj` 从 `obj_pic` 写它槽位的一个 SFILE 条目（`spr_obj`）（Next 的写槽位的两个精灵）。
 
 共用例程在 [../CODE.zh.md](../CODE.zh.md) 中描述；它们在这里的开销见上面的表。
 
@@ -123,13 +123,13 @@
 
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
-| `start` | 加载时 | 14 MHz 和缓存（SYSCONFIG $06），窗口 0 为 RAM（MEMCONFIG $0E），各页，`screen_black`，`load_rom`（SPG 构建），`init_tables`，`init_video`，精灵的图像（`obj_pics`、`pl_pics`、`panel_pics`、`deco_pics`），`gs_load`，然后窗口 0 换成 Atari 的 RAM，`panel_init`，`ay_quiet`，RANDOM 的种子，IM 2（向量在 $FE00），`restart`。 | 一次 |
+| `start` | 加载时 | 14 MHz 和缓存（SYSCONFIG $06），窗口 0 为 RAM（MEMCONFIG $0E），各页，`screen_black`，`load_rom`（SPG 构建），`init_tables`，`init_video`，精灵的图像（`obj_pics`、`pl_pics`、`panel_pics`、`deco_pics`），`gs_load`，然后窗口 0 换成 Atari 的 RAM，`panel_init`，`ay_off`，RANDOM 的种子，IM 2（向量在 $FE00），`restart`。 | 一次 |
 | `restart` | `start` | `tv_setup`，清除图像（两半都用 DMA，并等待完成），帧中断设在 `FRAME_LINE`，`deco_clear`，`start_attract`，整个面板画好，落入 `main_frame`。 | 一次 |
 | `main_frame` | 每帧 | 见 *一帧*。 | 630 / 630 |
 | `wait_frame` | `main_frame` | HALT 直到下一次帧中断（先清 `frame_flag`：工作期间来的那次对 `apply` 已太晚；恰在 HALT 之前来的会把它送回判断处，`irq.frame`）：空闲，不是工作。 | — |
 | `irq` | 中断 | `ev_ptr` 处的事件：EV_T1X 设 T1XOFFS（滚动字幕的 X）；帧的事件（EV_END）设 `frame_flag`。在帧的事件中它还把 apply 的寄存器和事件放回去（`river_regs`、`ap_pal`、从 `ap_list` 的 `ev_go`）：迟到的帧再显示一次上一帧。每条事件记录里有下一个事件的 VSINT 行。EV_T1X 先写它的端口（锁存到下下行：在 3.5 MHz 下刚好来得及），然后 VSINT，在 pop 之前 EI。在 3.5 MHz（一行 224 节拍）下没有丢失或迟到。每帧两次。 | 800 / 800 |
 | `vsint_set` | `irq`、`apply`、`restart` | VSINT = HL（9 位）。 | 140 / 140 |
-| `apply` | `wait_frame` 之后 | GYOFFS = `show_scroll`，图块层 1 的 X 为面板的（`river_regs`）；`snd_out`（AY 的寄存器或卡的帧数据）；`panel_frame`（滚动字幕的 X 写入 `ev_panel`）；炮弹和飞机的颜色写入 CRAM；`sfile_put`；PALSEL `PAL_RIVER`，其第 2、3 项为本帧的边缘和水的颜色（还有装饰的，`DECO_PAL`），或者在重置后清除画面期间（从其第二帧起）或颜色关闭时（`show_bank` 为 0）用 `PAL_BLACK`；把中断设在 `ev_panel` 的第一个事件（前后 DI）。 | 1 000 / 1 000 |
+| `apply` | `wait_frame` 之后 | GYOFFS = `show_scroll`，图块层 1 的 X 为面板的（`river_regs`）；`snd_out`（卡的帧数据）；`panel_frame`（滚动字幕的 X 写入 `ev_panel`）；炮弹和飞机的颜色写入 CRAM；`sfile_put`；PALSEL `PAL_RIVER`，其第 2、3 项为本帧的边缘和水的颜色（还有装饰的，`DECO_PAL`），或者在重置后清除画面期间（从其第二帧起）或颜色关闭时（`show_bank` 为 0）用 `PAL_BLACK`；把中断设在 `ev_panel` 的第一个事件（前后 DI）。 | 1 000 / 1 000 |
 | `sfile_put` | `apply` | SFILE 的各项总是相同的（`spr_list`，见 *sprites.asm*）；DMA 把它们全部复制过去（DMACTRL $85，RAM 到 SFILE，一次突发；CPU 只是设置它）。DMA 忙时（重置时的清除），由 CPU 通过 $E200 的 FM 窗口复制。 | 300 / 300 |
 | `clear_layer2_page` | `busy` 期间的 `main_frame`、`restart` | 每帧用 DMA 填充清半幅河流图像（256 行 × 160 字节，4 页）（DMACTRL $14，从 `dma_zero` 起 80 字 × 256 行）；重置第一帧不做（`l2_wait`）；DMA 忙时不做。处理器只负责编程（约 150 周期）。 | |
 | `dma_wait` | `restart`、`init_video` | 等 DMA 空闲（DMACTRL 第 7 位）。 | |
@@ -198,9 +198,9 @@ POKEY 寄存器。
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
 | `sound_driver` | `vbi` | 原版的驱动（与 Next 上一样）。 | 840 / 1 000 |
-| `snd_frame` | `main_frame` | 有卡时什么也不做；否则 `ay_frame`。 | |
-| `snd_out` | `apply` | 有卡时 `gs_send`；否则 `ay_out`。 | |
-| `gs_send` | `snd_out` | 向端口 $BB 发命令 `GS_FRAME`（$A5），然后向 $B3 发 AUDF1–4 和 AUDC1–4，每个都在卡读走前一个之后（`gs_wait_c`：$BB 第 0 位清零；`gs_wait_d`：第 7 位）。超时（约 0.2 秒）：放弃该卡（`gs_on` 0），此后改用 AY。大部分时间是在等卡。 | 2 400 / 2 400 |
+| `snd_frame` | `main_frame` | 什么也不做：声音由声卡生成。 | |
+| `snd_out` | `apply` | 有声卡时 `gs_send`；否则什么也不做。 | |
+| `gs_send` | `snd_out` | 向端口 $BB 发命令 `GS_FRAME`（$A5），然后向 $B3 发 AUDF1–4 和 AUDC1–4，每个都在卡读走前一个之后（`gs_wait_c`：$BB 第 0 位清零；`gs_wait_d`：第 7 位）。超时（约 0.2 秒）：放弃该卡（`gs_on` 0），此后没有声音。大部分时间是在等卡。 | 2 400 / 2 400 |
 | `gs_load` | `start`（INIT_PAGE） | 命令 $F0（固件状态）：无应答则没有卡；`GS_READY`（$5A）表示程序在上次运行时已加载，直接继续使用。否则通过固件：#12 第 2 页到 $8000，#18 地址，#19/#1B 程序字节（`gs_prog`：用 incbin 引入 `build/gs_pokey.bin`），#13 跳到 `GS_ORG`（$8400），然后等待 `GS_READY`（程序先生成它的表）。`gs_on` = 1。 | 一次 |
 
 声卡的程序，`src/tsconf/gs/gs_pokey.asm`（单独构建为 `build/gs_pokey.bin`；它的 POKEY 部分是 `src/pokey_ring.asm`，Covox 构建也运行它）：
@@ -228,17 +228,9 @@ $8400 起；$C000 是 17 位计数器的位。
 | `covox_init` | `start`（代替 `gs_load`） | 第 4 页映射到 $0000：`poly_make`（17 位计数器的 16K），`tables_make`（`snd_tables`、`snd_mod15/31`、`g4_tab` 在第 5 页）；环（$F800–$FBFF）和通道静音；`snd_w` 和中断的位置放到环的开头。 |
 | `line_int` | 行 INT（向量 $FD），每一行 | 环中的采样送到端口 $FB；DDA（`DDA_STEP`，256 次中 253 次）让它的位置（它的 `ld hl` 的操作数：`SND_RP`）在 1K 的环中前进。约 170 个时钟，每帧 320 次。 |
 | `snd_frame` | `main_frame` | 第 4 页映射到 $0000，`pokey_frame`（从 `snd_w` 起的采样，最多领先中断 `SND_LEAD`；四个通道全部），再换回 Atari 的页。 |
-| `snd_out` | `apply` | 什么也不做：环由中断播放；AY 保持静音（启动时 `ay_quiet`）。 |
+| `snd_out` | `apply` | 什么也不做：环由中断播放；AY 保持静音（启动时 `ay_off`）。 |
 
 `restart` 在它的 EI 之前设置 INTMASK 3（帧 INT 和行 INT）；向量表在 $FD 处放着 `line_int`。内存：第 4 页是 17 位计数器（只在 `pokey_frame` 期间映射到 $0000），第 5 页是表（`g4_tab` 结束于 $6200，`snd_tables`、`snd_mod15/31` 在 `rnd_tab` 之后），第 6 页是 $F800 处的环，栈在它上面（至少 400 字节，用 assert 检查）。构建到 `build/covox/`（核对用的页）和 `build/river_raid_covox.spg`；由 `make check-covox` 核对。
-
-## sound_ay.asm：没有卡时的纯音
-
-| 例程 | 调用 | 做什么、怎么做 | A |
-|---|---|---|---|
-| `ay_frame` | `snd_frame` | 与 Next 上一样：演奏纯音的 POKEY 通道，各分配一个 AY 通道（1 第二片的 A，2 其 B，3 第一片的 B，4 其 C），N = (AUDF + 1) × 3.454 用加法计算（`3a + round(a × 116 / 256)`，不用 `mul`），音量经 `ay_vol`；写入 `ay_regs`。没有 2 帧延迟：没有需要对齐的 DAC，`apply` 直接输出本帧的寄存器。 | 1 100 |
-| `ay_out` | `snd_out` | 两片芯片的寄存器 0–10（端口 $FFFD 选择芯片和寄存器，$BFFD 写值）。 | 2 100（+ 600 `ay_clear`） |
-| `ay_quiet` | `start` | 全部静音。 | |
 
 ## load_rom.asm（INIT_PAGE，SPG 构建）：从 SD 卡读取卡带
 

@@ -6,7 +6,7 @@ TS-Conf（ZX Evolution / Pentevo）への移植：独自のファイル、Makefi
 
 2 つのビルド、どちらも Wild Commander 用（SPG 1.0）：
 
-- `river_raid_gs.spg`：サウンドは General Sound（オリジナルのカードか NeoGS）；なければ純音を TurboSound の AY で。14、7、3.5 MHz（CAPS + 3）。
+- `river_raid_gs.spg`：サウンドは General Sound（オリジナルのカードか NeoGS）。14、7、3.5 MHz（CAPS + 3）。
 - `river_raid_covox.spg`：サウンドはすべて Covox（ポート $FB）、General Sound なし。常に 14 MHz。
 
 両方のマシンでどう動いているか（誰にでもわかるように）：[docs/HOW_IT_WORKS.ja.md](../docs/HOW_IT_WORKS.ja.md)。
@@ -21,7 +21,7 @@ TS-Conf（ZX Evolution / Pentevo）への移植：独自のファイル、Makefi
 - パネルとスクロールする文字列（`panel_ts.asm`）：行 184-239 は Next のタイルマップと同じくタイル層 1 です。各文字はタイル 2 枚で、起動時に一度だけ描きます（最初の行とスクロールする文字列は 4 ドットと 1 ドット下に描いたタイルも持つので、層の Y オフセットは変わりません）。ゲームはマップだけを書き、色のビットはタイルのパレットです。スクロールする文字列はマップの 512 ドットにわたる 32 文字のリングで、フレームの INT がその行で設定する T1XOFFS から表示します。タイル層 0 は文字の下の灰色（そこで川のスプライトを隠す）、針とロゴはその上のスプライトです。
 - タイルレイヤー 0 は川の上の黒でもあります。
 - 操作：Q A O P、スペースまたは M で発射、Enter で START、G で SELECT、H でポーズ、T でフレームの処理をボーダーに表示（部分ごとの色、Next と同じ）、CAPS + 3（General Sound 版） で CPU の速さ：14、7、3.5 MHz を順に。Kempston。
-- サウンド：General Sound（オリジナルのカードまたは NeoGS）があれば、すべてそれで鳴らします。カード自身の Z80 が Next の DAC と同じように POKEY を鳴らします（`src/tsconf/gs/`：Next の `pokey_frame` とそのパルス。17 ビットカウンターのビットはカードがその漸化式から自分で作ります）。モノラル（同じサンプルを 4 つのチャンネルすべてへ：1 と 2 が左、3 と 4 が右）、毎秒 15 820 サンプル（カードの割り込みは毎秒 37 500 回で、256 回中 108 回でサンプルを取ります）。起動時にファームウェア経由でプログラムをカードに入れ（`gs_load.asm`。もう一度起動すると、プログラムがまだそこにあるのを見つけます）、その後 apply が毎フレーム POKEY のレジスターを送ります（`sound_gs.asm`）。カードがない（または応答しない）場合：純音だけ（エンジン、ビープ音、発射、ボーナス、砲弾の笛の音）を TurboSound の 2 つの AY で、Next と同じように鳴らします（`sound_ay.asm`）：POKEY のチャンネル 1 と 2 は 2 つ目のチップの A と B、3 と 4 は 1 つ目のチップの B と C。Xpeccy では General Sound をオンにしてください（AY には TurboSound NedoPC も）。
+- サウンド：General Sound（オリジナルのカードまたは NeoGS）があれば、すべてそれで鳴らします。カード自身の Z80 が Next の DAC と同じように POKEY を鳴らします（`src/tsconf/gs/`：Next の `pokey_frame` とそのパルス。17 ビットカウンターのビットはカードがその漸化式から自分で作ります）。モノラル（同じサンプルを 4 つのチャンネルすべてへ：1 と 2 が左、3 と 4 が右）、毎秒 15 820 サンプル（カードの割り込みは毎秒 37 500 回で、256 回中 108 回でサンプルを取ります）。起動時にファームウェア経由でプログラムをカードに入れ（`gs_load.asm`。もう一度起動すると、プログラムがまだそこにあるのを見つけます）、その後 apply が毎フレーム POKEY のレジスターを送ります（`sound_gs.asm`）。カードがない（または応答しない）場合は音が出ません。Xpeccy では General Sound をオンにしてください。
 - Covox 版：メイン CPU が 1 フレームに 1 回カードのコード（`src/pokey_ring.asm`、カードのプログラムと同じ）を動かして $F800 のリングに 4 チャンネルすべてを書き、ボードのライン割り込みが毎ライン（1 フレーム 320 回）次のサンプルをポート $FB に出す：毎秒 15 812。AY は鳴らさないので、ノイズと純音はオリジナルの比率を保つ。割り込みは 14 MHz の 1 フレームの約 20% を使うので、このビルドには CAPS + 3 がない（`sound_covox.asm`）。Xpeccy では Covox をオンにする。
 
 14 MHz では 1 フレームの処理はアトラクトモードで平均約 30 000 クロック（最大約 43 000）、橋 80 から全速で常に射撃（-stress）で約 56 000、最大約 78 000（約 287 000 のうち）。7 MHz では橋 80 からの -stress で約 143 400 のうち約 46 000 / 約 61 000。3.5 MHz（CAPS + 3）では約 71 700 のうち約 46 000 / 約 66 000。どの速度でも遅れるフレームはありません。全スロットが埋まった状態で橋 80 から全速で飛ぶときもです。Covox 版は 14 MHz で、割り込み込み：アトラクトモードで約 69 000 / 約 88 000、橋 80 から全速で約 128 000 / 約 183 000。
@@ -41,7 +41,7 @@ TS-Conf（ZX Evolution / Pentevo）への移植：独自のファイル、Makefi
                     C++ 移植の POKEY と比べた音量
     make palette    palette_ts.inc を書き直す（C++ 移植の色をボードのレベルで）
 
-`build/tools/tscheck` は自分でプレイもできます：`-bot N`（nxcheck の架空のプレイヤー）、`-stress`、`-start N`。TSBRIDGE、TSGHOST、NXGAME は nxcheck と同じ。TSSPEED=1 で 7 MHz。TSBORDER=1 で T をオン（TSFULL=1 と TSSHOT=k：ボーダー付きのフレーム）。TSGS=neo で NeoGS、TSGS=0 でカードなし（AY の純音を照合）。TSWAV=ファイル、TSWAVCPP=ファイル：カードのサンプルと、同じレートの C++ 移植の POKEY（聴くための WAV）。TSCOVOX=1 と `build/covox`：Covox 版（そのサンプル；TSWAV と TSWAVCPP もそれに使える）。
+`build/tools/tscheck` は自分でプレイもできます：`-bot N`（nxcheck の架空のプレイヤー）、`-stress`、`-start N`。TSBRIDGE、TSGHOST、NXGAME は nxcheck と同じ。TSSPEED=1 で 7 MHz。TSBORDER=1 で T をオン（TSFULL=1 と TSSHOT=k：ボーダー付きのフレーム）。TSGS=neo で NeoGS、TSGS=0 でカードなし。TSWAV=ファイル、TSWAVCPP=ファイル：カードのサンプルと、同じレートの C++ 移植の POKEY（聴くための WAV）。TSCOVOX=1 と `build/covox`：Covox 版（そのサンプル；TSWAV と TSWAVCPP もそれに使える）。
 
 2 つの .spg は GitHub でもビルドされる（workflow `build` の成果物）。River_Raid.rom（カートリッジイメージ、8192 バイト）を SD カードのどこかに置いてください。プログラムは起動時にカードを探します（`load_rom.asm`：最初のパーティションまたはカード全体、FAT16 または FAT32、まずルート、次にそのフォルダー、8 階層まで。長い名前は大文字小文字を問わず、または短い名前 RIVER_~1.ROM）。見つからなければ画面中央にメッセージを出し、キーを押すとカードをもう一度探します。起動処理の間、画面は黒です（`screen_black`：Wild Commander がどのモードを残していても CRAM 全体を一度に黒にします。その ZX 画面はページ 5 にあり、ちょうど起動処理がバッファーを書く場所です）。
 

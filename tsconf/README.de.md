@@ -10,8 +10,7 @@ Nur 50 Hz (PAL): das Bild der Platine.
 
 Zwei Builds, beide für den Wild Commander (SPG 1.0):
 
-- `river_raid_gs.spg`: der Ton auf einer General Sound (der originalen Karte oder einer NeoGS);
-  ohne sie die reinen Töne auf den AYs von TurboSound. 14, 7 oder 3,5 MHz (CAPS + 3).
+- `river_raid_gs.spg`: der Ton auf einer General Sound (der originalen Karte oder einer NeoGS). 14, 7 oder 3,5 MHz (CAPS + 3).
 - `river_raid_covox.spg`: der ganze Ton auf einem Covox (Port $FB), ohne General Sound. Immer
   14 MHz.
 
@@ -50,10 +49,7 @@ Der Quelltext Routine für Routine, was am gemeinsamen Code des Next geändert i
   Samples pro Sekunde (ihr INT, 37 500 pro Sekunde, nimmt 108 von 256). Der Start legt das
   Programm über die Firmware der Karte hinein (`gs_load.asm`; erneut gestartet, findet er es
   noch dort); danach schickt das Apply einmal pro Bild die Register des POKEY (`sound_gs.asm`).
-  Ohne Karte (oder wenn sie nicht antwortet): nur die reinen Töne (Motor, Pieptöne, Schießen,
-  Bonus, das Pfeifen der Granate) auf den zwei AYs des TurboSound, wie sie der Next spielt
-  (`sound_ay.asm`): POKEY-Kanäle 1 und 2 auf A und B des zweiten Chips, 3 und 4 auf B und C
-  des ersten. In Xpeccy: General Sound einschalten (und TurboSound NedoPC für die AYs).
+  Ohne Karte (oder wenn sie nicht antwortet): kein Ton. In Xpeccy: General Sound einschalten.
 - Der Covox-Build: die Haupt-CPU lässt den Code der Karte (`src/pokey_ring.asm`, derselbe wie im
   Programm der Karte) einmal pro Bild in einen Ring an $F800 laufen, alle vier Kanäle, und der
   Zeilen-INT der Platine gibt an jeder Zeile (320 pro Bild) das nächste Sample an Port $FB aus:
@@ -89,7 +85,7 @@ Diese Befehle laufen in `src/tsconf/` (von oben: `make -C src/tsconf …`; `make
 
 `build/tools/tscheck` spielt auch: `-bot N` (der erfundene Spieler von nxcheck), `-stress`,
 `-start N`; TSBRIDGE, TSGHOST, NXGAME wie bei nxcheck; TSSPEED=1 mit 7 MHz; TSBORDER=1 T an (TSFULL=1 mit TSSHOT=k: die Frames mit Rand); TSGS=neo eine
-NeoGS, TSGS=0 keine Karte (die Töne des AY werden geprüft); TSWAV=Datei, TSWAVCPP=Datei die
+NeoGS, TSGS=0 keine Karte; TSWAV=Datei, TSWAVCPP=Datei die
 Samples der Karte und der POKEY des C++-Ports mit dieser Rate (WAVs zum Anhören). TSCOVOX=1 mit `build/covox`: der Covox-Build (seine Samples; TSWAV und TSWAVCPP auch für sie).
 
 Beide .spg werden auch auf GitHub gebaut (der Workflow `build`: seine Artefakte). Lege

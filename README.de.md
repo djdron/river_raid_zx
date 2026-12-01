@@ -21,7 +21,7 @@ Spiel ist nicht enthalten: Das Programm liest zur Laufzeit dein eigenes Cartridg
 | Der Fluss | Layer 2, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) | der 16-Farben-Modus, per Hardware gescrollt, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) |
 | Gegner, Flugzeug, Raketen | Sprites | Sprites |
 | Anzeige, Laufschrift | die Tilemap | Tile-Ebene 1 (wie die Tilemap des Next), Sprites |
-| Ton | POKEY vom Programm emuliert in den DAC (zxnDMA), die reinen Töne auf dem AY | `_gs`: alles auf einem General Sound (POKEY vom eigenen Z80 der Karte emuliert, mono), ohne Karte die reinen Töne auf den AYs von TurboSound; `_covox`: alles auf einem Covox (POKEY von der Haupt-CPU emuliert, wie auf der Karte, mono) |
+| Ton | POKEY vom Programm emuliert in den DAC (zxnDMA), die reinen Töne auf dem AY | `_gs`: alles auf einem General Sound (POKEY vom eigenen Z80 der Karte emuliert, mono); `_covox`: alles auf einem Covox (POKEY von der Haupt-CPU emuliert, wie auf der Karte, mono) |
 | CPU | 28 MHz (reicht auch mit 14) | 14 MHz (der General-Sound-Build reicht auch mit 7, der Covox-Build braucht 14) |
 | TV | PAL 50 Hz oder NTSC 60 Hz (CAPS + 1) | PAL 50 Hz |
 | Einzelheiten | [next/README.de.md](next/README.de.md) | [tsconf/README.de.md](tsconf/README.de.md) |

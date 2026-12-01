@@ -11,7 +11,7 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 | | ZX Spectrum Next | TS-Conf（ZX Evolution） |
 |---|---|---|
 | プロセッサ | Z80N 28 MHz（3.5 / 7 / 14 / 28）、割り込み無効：ラスタ行のポーリングでフレームを刻む | Z80 14 MHz（3.5 / 7 / 14）、キャッシュ有効。フレーム割り込み IM 2 をイベントからイベントへフレームの下方へ動かす |
-| Z80N 命令 | `nextreg`、`mul`、`outinb` など | なし：レジスタは `ld bc,ポート / out (c),a`。`mul` は不要（AY の周期は足し算で） |
+| Z80N 命令 | `nextreg`、`mul`、`outinb` など | なし：レジスタは `ld bc,ポート / out (c),a`。`mul` は不要 |
 | メモリ | 8K スロット（MMU、NR $50–$57） | 16K の窓（PAGE0–PAGE3）。窓 0 は書き込み可能な RAM（MEMCONFIG）なので Atari の RAM は $0000 に置ける |
 | 川 | Layer 2、320×256、8 ビット、列単位：1 行は列を下る 320 回の書き込み、10 ページを順に | 16 色、320×240、画像の 1 行 256 バイト（1 バイト 2 点）：1 行は行に沿った 160 バイト、1 ページ、ほとんどを DMA が塗る |
 | スクロール | NR $17、256 行のリング | GYOFFS、512 行のリング（`scroll` 9 ビット） |
@@ -19,7 +19,7 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 | スプライト | 16×16 のパターン 128 個、4 または 8 ビット、拡大 ×2 ×4。1 物体は 16 行ごとに 1 スプライト、装飾は 6 スプライト。リストの場所は固定 | 512×512、4 ビットの画像メモリ 1 枚（SGPAGE）、64×64 までの任意サイズ、拡大なし：各画像を幅 16、32、64 点の 3 通りで持つ。1 物体は 1 スプライト、装飾は 2。SFILE のエントリは固定 |
 | 色 | NR $41 など、9 ビット | $E000 の FM 窓経由の CRAM（`CRAM_SHADOW`）：色と $E200 のスプライトリスト（SFILE）は普通のメモリ書き込み |
 | パネルとスクロールテキスト | 最前面の tilemap、Y と X のスクロールは Copper から。スクロールテキストはタイルのリング + 継ぎ目の 1 スプライト | タイル層 1：文字は一度だけ描いたタイル（1 文字 2 タイル）、ゲームはマップだけを書く。Y は変わらない（T1YOFFS 6）、X はパネルのもの、スクロールテキストの行からはその X（T1XOFFS はフレーム割り込みが設定）。スクロールテキストはマップの 512 点にわたる 32 文字のリング。タイル層 0 は文字の下の灰色と、川の上下の黒 |
-| 音 | POKEY の音をリングへ、zxnDMA で DAC へ（メインプロセッサで `pokey_frame`、28 MHz で 1 フレーム約 26 000–39 000 サイクル）。純音は 3 つの AY で | General Sound 自身の Z80 が POKEY 全体を鳴らす（`src/tsconf/gs/`）。メインプロセッサは 1 フレーム 8 バイトを送るだけ（ドライバ込みで約 3 400）。カードがなければ：純音を TurboSound の 2 つの AY でCovox 版：メイン CPU が `pokey_frame` をリングに書き、ライン INT がそれをポート $FB に出す（割り込み込みで 1 フレーム約 54 000 クロック）。 |
+| 音 | POKEY の音をリングへ、zxnDMA で DAC へ（メインプロセッサで `pokey_frame`、28 MHz で 1 フレーム約 26 000–39 000 サイクル）。純音は 3 つの AY で | General Sound 自身の Z80 が POKEY 全体を鳴らす（`src/tsconf/gs/`）。メインプロセッサは 1 フレーム 8 バイトを送るだけ（ドライバ込みで約 3 400）。カードがなければ音は出ない。Covox 版：メイン CPU が `pokey_frame` をリングに書き、ライン INT がそれをポート $FB に出す（割り込み込みで 1 フレーム約 54 000 クロック）。 |
 | カートリッジ | esxDOS：プログラムのフォルダから River_Raid.rom | SD と FAT16/FAT32 の自前コード：カード全体を探す（Wild Commander はフォルダを渡さない） |
 | TV | 50 または 60 Hz（CAPS + 1） | 50 Hz のみ：ボードのフレーム |
 | 画面の消去 | PUSH、1 フレーム Layer 2 の 2 ページ | DMA の塗りつぶし、1 フレーム画面の半分 |
@@ -42,7 +42,7 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 | 新しい川のライン（`river_gen`、`render_line`、`line_done`、`push_line`） | 4 300 | 10 100 |
 | ほかのスプライト（`build_sprites`、`pl_*`、`deco_*`、`sfile_put`） | 2 600 | 3 400 |
 | `apply`、パネル、割り込み（`apply`、`panel_frame`、`panel_draw`、`irq`、パネル表示） | 5 100 | 5 200 |
-| サウンド（`sound_driver`、`snd_*`、`gs_*`。カードなしでは `ay_*`：A で約 5 800） | 3 200 | 3 300 |
+| サウンド（`sound_driver`、`snd_*`、`gs_*`） | 3 200 | 3 300 |
 | ゲームロジックとその他（`move_objects`、`main_loop`、`random_step`、`vbi`、…） | 6 200 | 8 500 |
 
 最も重いルーチン（A / B）：
@@ -114,7 +114,7 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 - `play.asm`：`clear_layer2_page` は機種ごとに独自（ここでは river_raid.asm、DMA）；ここの `read_input` には CAPS + 1（60 Hz なし）、CAPS + 2（サウンドオフ）、2 つ目の Kempston、メガドライブのパッドがない；その CAPS + 3 は 3 つの速さ（14、7、3.5 MHz）を順に切り替え、Covox 版にはない（`ifndef COVOX`）。
 - `sound.asm`：ここでは `sound_driver` と `sound_random` だけ；Next の `pokey_frame` と DMA は `ifdef NEXTBUILD` の下。
 - `sound_pulses.asm`、`sound_handlers.asm`、`pokey_ring.asm`：別のプロセッサでの POKEY のサンプル：General Sound のプログラム（`src/tsconf/gs/gs_pokey.asm`、`-DGSBUILD`）と Covox 版（`sound_covox.asm`）がどちらも `pokey_ring.asm` を取り込む；`mul` なし（加算）、17 ビットカウンタのポインタはカード上では $C0 で（その 16K は $C000）、それ以外では $0000 で折り返す。
-- `display_objs.asm`、`render.asm`、`sprites.asm`、`sound_ay.asm`、`load_rom.asm`、`unpack.asm`、`river_raid.asm`：機種ごとに独自（ここでは `src/tsconf/`、下記）、同じ仕事をするところは Next の名前；`ds_obj` はスロットの SFILE エントリ 1 つ（`spr_obj`）を `obj_pic` から書く（Next のものはスロットの 2 つのスプライト）。
+- `display_objs.asm`、`render.asm`、`sprites.asm`、`load_rom.asm`、`unpack.asm`、`river_raid.asm`：機種ごとに独自（ここでは `src/tsconf/`、下記）、同じ仕事をするところは Next の名前；`ds_obj` はスロットの SFILE エントリ 1 つ（`spr_obj`）を `obj_pic` から書く（Next のものはスロットの 2 つのスプライト）。
 
 共有ルーチンは [../CODE.ja.md](../CODE.ja.md) で説明している；ここでのコストは上の表にある。
 
@@ -125,13 +125,13 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 
 | ルーチン | 呼び出し | 何をどうする | A / B |
 |---|---|---|---|
-| `start` | ロード時 | 14 MHz とキャッシュ（SYSCONFIG $06）、ウィンドウ 0 を RAM に（MEMCONFIG $0E）、ページ、`screen_black`、`load_rom`（SPG ビルド）、`init_tables`、`init_video`、スプライトの画像（`obj_pics`、`pl_pics`、`panel_pics`、`deco_pics`）、`gs_load`、次にウィンドウ 0 に Atari の RAM、`panel_init`、`ay_quiet`、RANDOM の種、IM 2（ベクターは $FE00）、`restart`。 | 1 回 |
+| `start` | ロード時 | 14 MHz とキャッシュ（SYSCONFIG $06）、ウィンドウ 0 を RAM に（MEMCONFIG $0E）、ページ、`screen_black`、`load_rom`（SPG ビルド）、`init_tables`、`init_video`、スプライトの画像（`obj_pics`、`pl_pics`、`panel_pics`、`deco_pics`）、`gs_load`、次にウィンドウ 0 に Atari の RAM、`panel_init`、`ay_off`、RANDOM の種、IM 2（ベクターは $FE00）、`restart`。 | 1 回 |
 | `restart` | `start` | `tv_setup`、画像を消す（両半分を DMA で、完了を待つ）、フレーム割り込みを `FRAME_LINE` に、`deco_clear`、`start_attract`、パネルを全部描き、`main_frame` に落ちる。 | 1 回 |
 | `main_frame` | 毎フレーム | *1 フレーム* を参照。 | 630 / 630 |
 | `wait_frame` | `main_frame` | 次のフレーム割り込みまで HALT（先に `frame_flag` をクリア：処理中に来たものは `apply` には遅すぎる。HALT の直前に来たものは判定へ戻す、`irq.frame`）：待ちであって仕事ではない。 | — |
 | `irq` | 割り込み | `ev_ptr` のイベント：EV_T1X は T1XOFFS（スクロールテキストの X）、フレームのもの（EV_END）は `frame_flag`。フレームのイベントでは apply のレジスターとイベントも戻す（`river_regs`、`ap_pal`、`ap_list` からの `ev_go`）：遅れたフレームは前のフレームをもう一度見せる。各イベントのレコードには次のイベントの VSINT 行がある。EV_T1X はまず自分のポートを書き（次の次の行にラッチ：3.5 MHz でちょうど間に合う）、次に VSINT、pop の前に EI。3.5 MHz（1 行 224 ティック）でも何も失われず遅れない。1 フレームに 2 回。 | 800 / 800 |
 | `vsint_set` | `irq`、`apply`、`restart` | VSINT = HL（9 ビット）。 | 140 / 140 |
-| `apply` | `wait_frame` の後 | GYOFFS = `show_scroll`、タイル層 1 の X はパネルのもの（`river_regs`）；`snd_out`（AY のレジスターかカードのフレーム）；`panel_frame`（スクロールテキストの X を `ev_panel` に）；砲弾と飛行機の色を CRAM へ；`sfile_put`；PALSEL `PAL_RIVER` でその 2 番と 3 番にこのフレームの縁と水（装飾のもの、`DECO_PAL` にも）、またはリセット後に画像を消している間（その 2 フレーム目から）や色がオフの間（`show_bank` が 0）は `PAL_BLACK`；割り込みを `ev_panel` の最初のイベントに設定（前後に DI）。 | 1 000 / 1 000 |
+| `apply` | `wait_frame` の後 | GYOFFS = `show_scroll`、タイル層 1 の X はパネルのもの（`river_regs`）；`snd_out`（カードのフレーム）；`panel_frame`（スクロールテキストの X を `ev_panel` に）；砲弾と飛行機の色を CRAM へ；`sfile_put`；PALSEL `PAL_RIVER` でその 2 番と 3 番にこのフレームの縁と水（装飾のもの、`DECO_PAL` にも）、またはリセット後に画像を消している間（その 2 フレーム目から）や色がオフの間（`show_bank` が 0）は `PAL_BLACK`；割り込みを `ev_panel` の最初のイベントに設定（前後に DI）。 | 1 000 / 1 000 |
 | `sfile_put` | `apply` | SFILE のエントリはいつも同じ（`spr_list`、*sprites.asm* を参照）。DMA がそれを全部コピーする（DMACTRL $85、RAM から SFILE、1 回のバースト。CPU は設定するだけ）。DMA が使用中の間（リセット時の消去）は CPU が $E200 の FM ウィンドウ経由でコピーする。 | 300 / 300 |
 | `clear_layer2_page` | `busy` 中の `main_frame`、`restart` | 1 フレームに川の画像の半分（256 行 × 160 バイト、4 ページ）を DMA の塗りつぶしで（DMACTRL $14、`dma_zero` から 80 ワード × 256 行）。リセットの最初のフレームは何もしない（`l2_wait`）。DMA が使用中なら何もしない。プロセッサは設定するだけ（約 150 サイクル）。 | |
 | `dma_wait` | `restart`、`init_video` | DMA が空くまで（DMACTRL ビット 7）。 | |
@@ -200,9 +200,9 @@ Next の `pokey_frame`（サンプル、パルス、17 ビットカウンタ）�
 | ルーチン | 呼び出し | 何をどうする | A / B |
 |---|---|---|---|
 | `sound_driver` | `vbi` | 元のドライバ（Next と同じ）。 | 840 / 1 000 |
-| `snd_frame` | `main_frame` | カードがあれば何もしない。なければ `ay_frame`。 | |
-| `snd_out` | `apply` | カードがあれば `gs_send`、なければ `ay_out`。 | |
-| `gs_send` | `snd_out` | ポート $BB にコマンド `GS_FRAME`（$A5）、次に AUDF1–4 と AUDC1–4 を $B3 へ。それぞれカードが前のものを読んでから（`gs_wait_c`：$BB のビット 0 がクリア、`gs_wait_d`：ビット 7）。タイムアウト（約 0.2 秒）でカードを諦め（`gs_on` 0）、以後は AY。時間の大半はカード待ち。 | 2 400 / 2 400 |
+| `snd_frame` | `main_frame` | 何もしない：音はカードが作る。 | |
+| `snd_out` | `apply` | カードがあれば `gs_send`；なければ何もしない。 | |
+| `gs_send` | `snd_out` | ポート $BB にコマンド `GS_FRAME`（$A5）、次に AUDF1–4 と AUDC1–4 を $B3 へ。それぞれカードが前のものを読んでから（`gs_wait_c`：$BB のビット 0 がクリア、`gs_wait_d`：ビット 7）。タイムアウト（約 0.2 秒）でカードを諦め（`gs_on` 0）、以後は音なし。時間の大半はカード待ち。 | 2 400 / 2 400 |
 | `gs_load` | `start`（INIT_PAGE） | コマンド $F0（ファームウェアの状態）：応答がなければカードなし。`GS_READY`（$5A）なら前回の実行のプログラムが残っているのでそのまま使う。そうでなければファームウェア経由で：#12 でページ 2 を $8000 に、#18 でアドレス、#19/#1B でプログラムのバイト（`gs_prog`：incbin した `build/gs_pokey.bin`）、#13 で `GS_ORG`（$8400）へジャンプ、そして `GS_READY` を待つ（プログラムはまずテーブルを作る）。`gs_on` = 1。 | 一度 |
 
 カードのプログラム、`src/tsconf/gs/gs_pokey.asm`（別に `build/gs_pokey.bin` へビルド；その POKEY 部分は `src/pokey_ring.asm` で、Covox 版も同じものを動かす）：
@@ -230,17 +230,9 @@ General Sound の仕事をメイン CPU がする：1 フレームに 1 回 `pok
 | `covox_init` | `start`（`gs_load` の代わり） | ページ 4 を $0000 に：`poly_make`（17 ビットカウンタの 16K）、`tables_make`（`snd_tables`、`snd_mod15/31`、`g4_tab` はページ 5）；リング（$F800–$FBFF）とチャンネルを無音に；`snd_w` と割り込みの位置をリングの先頭に。 |
 | `line_int` | ライン INT（ベクタ $FD）、毎ライン | リングのサンプルをポート $FB へ；DDA（`DDA_STEP` 256 回中 253 回）がその位置（その `ld hl` のオペランド：`SND_RP`）を 1K のリングで進める。約 170 クロック、1 フレーム 320 回。 |
 | `snd_frame` | `main_frame` | ページ 4 を $0000 に、`pokey_frame`（`snd_w` から、割り込みより最大 `SND_LEAD` 先まで；4 チャンネルすべて）、Atari のページに戻す。 |
-| `snd_out` | `apply` | 何もしない：リングは割り込みが鳴らす；AY は無音（起動時の `ay_quiet`）。 |
+| `snd_out` | `apply` | 何もしない：リングは割り込みが鳴らす；AY は無音（起動時の `ay_off`）。 |
 
 `restart` は EI の前に INTMASK 3（フレーム INT とライン INT）を設定する；ベクタテーブルの $FD に `line_int`。メモリ：ページ 4 は 17 ビットカウンタ（`pokey_frame` の間だけ $0000）、ページ 5 はテーブル（`g4_tab` は $6200 で終わり、`snd_tables`、`snd_mod15/31` は `rnd_tab` の後）、ページ 6 は $F800 のリングとその上のスタック（最低 400 バイト、assert で確認）。`build/covox/`（照合用ページ）と `build/river_raid_covox.spg` にビルド；`make check-covox` で照合。
-
-## sound_ay.asm：カードなしの純音
-
-| ルーチン | 呼び出し | 何をどうする | A |
-|---|---|---|---|
-| `ay_frame` | `snd_frame` | Next と同じ：純音を鳴らす POKEY のチャンネルをそれぞれ AY のチャンネルへ（1 は 2 つ目のチップの A、2 はその B、3 は 1 つ目の B、4 はその C）、N = (AUDF + 1) × 3.454 を足し算で（`3a + round(a × 116 / 256)`、`mul` なし）、音量は `ay_vol` で。`ay_regs` へ。2 フレームの遅れはなし：合わせる DAC がないので `apply` はこのフレームのものを出す。 | 1 100 |
-| `ay_out` | `snd_out` | 2 つのチップのレジスタ 0–10（ポート $FFFD がチップとレジスタを選び、$BFFD が値）。 | 2 100（+ 600 `ay_clear`） |
-| `ay_quiet` | `start` | すべて無音。 | |
 
 ## load_rom.asm（INIT_PAGE、SPG ビルド）：SD カードからカートリッジ
 
