@@ -16,13 +16,13 @@ Spectrum: **ZX Spectrum Next** і **TS-Conf** (ZX Evolution / Pentevo). Обид
 
 | | [ZX Spectrum Next](next/README.uk.md) | [TS-Conf](tsconf/README.uk.md) (ZX Evolution / Pentevo) |
 |---|---|---|
-| Файл | `river_raid.nex` (відкривається в Browser) | `river_raid_gs.spg` або `river_raid_covox.spg` (запускається з Wild Commander) |
+| Файл | `river_raid.nex` (відкривається в Browser) | `river_raid.spg` (запускається з Wild Commander) |
 | ROM | `River_Raid.rom` у тій самій теці, що й .nex | `River_Raid.rom` будь-де на SD-картці (FAT16/32) |
 | Річка | Layer 2, точки берега кожного рядка малюються своїм індексом кольору (одна палітра) | режим 16 кольорів з апаратним прокручуванням, точки берега кожного рядка малюються своїм індексом кольору (одна палітра) |
 | Вороги, літак, ракети | спрайти | спрайти |
 | Панель, рядок, що біжить | tilemap | шар тайлів 1 (як tilemap у Next), спрайти |
-| Звук | POKEY емулює програма в ЦАП (zxnDMA), чисті тони на AY | `_gs`: увесь на General Sound (POKEY емулює власний Z80 карти, моно); `_covox`: увесь на Covox (POKEY емулює основний процесор, як на карті, моно) |
-| Процесор | 28 МГц (встигає і на 14) | 14 МГц (збірка для General Sound встигає і на 7, для Covox потрібно 14) |
+| Звук | POKEY емулює програма в ЦАП (zxnDMA), чисті тони на AY | на General Sound, якщо вона є (POKEY емулює власний Z80 карти, моно); інакше на Covox (POKEY емулює основний процесор, як на карті, моно) |
+| Процесор | 28 МГц (встигає і на 14) | 14 МГц (з General Sound встигає і на 7; на Covox завжди 14) |
 | ТБ | PAL 50 Гц або NTSC 60 Гц (CAPS + 1) | PAL 50 Гц |
 | Докладно | [next/README.uk.md](next/README.uk.md) | [tsconf/README.uk.md](tsconf/README.uk.md) |
 
@@ -35,8 +35,8 @@ Spectrum: **ZX Spectrum Next** і **TS-Conf** (ZX Evolution / Pentevo). Обид
 ## Де взяти
 
 Програми збираються на GitHub при кожному push:
-[Actions](https://github.com/djdron/river_raid_zx/actions), workflow `build`, три його артефакти: `river_raid.nex`,
-`river_raid_gs.spg` і `river_raid_covox.spg`. Потрібен свій `River_Raid.rom`: образ картриджа,
+[Actions](https://github.com/djdron/river_raid_zx/actions), workflow `build`, два його артефакти: `river_raid.nex` і
+`river_raid.spg`. Потрібен свій `River_Raid.rom`: образ картриджа,
 8192 байти, без заголовка (як у C++-порту). Без нього з'являється повідомлення з проханням
 його покласти, а після натискання клавіші програма шукає знову.
 
@@ -67,7 +67,7 @@ Spectrum: **ZX Spectrum Next** і **TS-Conf** (ZX Evolution / Pentevo). Обид
 
 ```
 make deps          # sjasmplus, C++-порт і Xpeccy+ у deps/ (git, компілятор C/C++, make, cmake, zlib)
-make               # обидва: src/next/build/river_raid.nex, src/tsconf/build/river_raid_gs.spg і river_raid_covox.spg
+make               # обидва: src/next/build/river_raid.nex, src/tsconf/build/river_raid.spg
 make -C src/next   # лише для Next (make -C src/tsconf: лише для TS-Conf)
 ```
 
@@ -81,7 +81,7 @@ make -C src/next   # лише для Next (make -C src/tsconf: лише для T
 | `src/next/` | власний код ZX Spectrum Next, його Makefile, інструменти й перевірки ([next/README.uk.md](next/README.uk.md)) |
 | `src/tsconf/` | власний код TS-Conf, його Makefile, інструменти й перевірки, програма для General Sound у `gs/` ([tsconf/README.uk.md](tsconf/README.uk.md)) |
 | `Makefile`, `tools/` | `make` і `make check` для обох портів, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
-| `.github/workflows/build.yml` | збирання на GitHub: .nex і обидва .spg |
+| `.github/workflows/build.yml` | збирання на GitHub: .nex і .spg |
 | [docs/HOW_IT_WORKS.uk.md](docs/HOW_IT_WORKS.uk.md) | як картинку, зіткнення і звук Atari зроблено на Next і на TS-Conf, для всіх |
 | [next/NOTES.uk.md](next/NOTES.uk.md) | як зроблено програму для Next і що з'ясувалося, з цифрами |
 | [tsconf/NOTES.uk.md](tsconf/NOTES.uk.md) | своє в порту для TS-Conf: плата, переривання, General Sound і Covox, старт, з цифрами |

@@ -8,10 +8,9 @@ the sound driver) the code it shares with the ZX Spectrum Next's port in `src/`
 ([next/README.md](../next/README.md); both: [the main page](../README.md)), shown the TS-Conf's way. 50 Hz
 (PAL) only: the board's frame.
 
-Two builds, both for Wild Commander (SPG 1.0):
-
-- `river_raid_gs.spg`: the sound on a General Sound (the original card or a NeoGS). 14, 7 or 3.5 MHz (CAPS + 3).
-- `river_raid_covox.spg`: all of the sound on a Covox (port $FB), no General Sound. 14 MHz always.
+One program, `river_raid.spg`, for Wild Commander (SPG 1.0). Its sound on a General Sound (the
+original card or a NeoGS), when the start finds one: 14, 7 or 3.5 MHz (CAPS + 3). Without one,
+all of it on the Covox (port $FB), the main CPU making the samples: 14 MHz always.
 
 How it works on both machines, for everyone: [docs/HOW_IT_WORKS.md](../docs/HOW_IT_WORKS.md).
 
@@ -40,25 +39,25 @@ The source routine by routine, what changed in the Next's shared code, and a tab
   frame INT sets at its row; tile layer 0 the grey under the characters (it hides the river's
   sprites there); the needle and the logo sprites over it.
 - Tile layer 0 also black above the river.
-- The controls: Q A O P, Space or M to fire, Enter START, G SELECT, H pause, T the frame's work on the border (a colour per part, as on the Next), CAPS + 3 (the General Sound build) the CPU's speed: 14, 7, 3.5 MHz in turn; Kempston.
+- The controls: Q A O P, Space or M to fire, Enter START, G SELECT, H pause, T the frame's work on the border (a colour per part, as on the Next), CAPS + 3 (with a General Sound) the CPU's speed: 14, 7, 3.5 MHz in turn; Kempston.
 - The sound: all of it on a General Sound (the original card or a NeoGS), when there is one:
   the card's own Z80 plays POKEY as the Next's DAC does (`src/tsconf/gs/`, the Next's `pokey_frame` and
   its pulses, the 17-bit counter's bits made by the card from their recurrence), in mono (the same samples to all four channels: 1 and 2 left, 3 and 4 right), at 15 820 samples a second (its INT, 37 500
   a second, takes 108 of 256). The start puts the program into the card through its firmware
   (`gs_load.asm`; run again, it finds the program still there); then the apply sends POKEY's
-  registers once a frame (`sound_gs.asm`). Without a card (or one that does not answer): no sound. On Xpeccy: turn the General Sound on.
-- The Covox build: the main CPU runs the card's code (`src/pokey_ring.asm`, the same as the
+  registers once a frame (`sound_gs.asm`). Without a card: the Covox (below); a card that stops answering: no sound. On Xpeccy: turn the General Sound on.
+- Without a General Sound (`covox_init` at the start): the main CPU runs the card's code (`src/pokey_ring.asm`, the same as the
   card's program) once a frame into a ring at $F800, all four channels, and the board's line
   INT, at every line (320 a frame), puts the next sample out to port $FB: 15 812 a second. The
   AYs stay quiet, so the noises and the tones keep the original's balance. The INT takes ~20%
-  of a 14 MHz frame, so this build has no CAPS + 3 (`sound_covox.asm`). On Xpeccy: turn the
+  of a 14 MHz frame, so then there is no CAPS + 3 (`sound_covox.asm`). On Xpeccy: turn the
   Covox on.
 
 At 14 MHz a frame's work takes ~30 000 ticks on average in the attract mode (~43 000 at most),
 ~56 000 at full speed always firing from bridge 80 (-stress), ~78 000 at most, of ~287 000; at
 7 MHz -stress from bridge 80 ~46 000 / ~61 000 of ~143 400; at 3.5 MHz (CAPS + 3) ~46 000 / ~66
 000 of ~71 700. No frame comes late at any speed, not even at full speed from bridge 80 with
-all slots taken. The Covox build at 14 MHz, its INTs included: ~69 000 / ~88 000 in the attract mode, ~128 000 / ~183 000 at full speed from bridge 80.
+all slots taken. On the Covox at 14 MHz, its INTs included: ~69 000 / ~88 000 in the attract mode, ~128 000 / ~183 000 at full speed from bridge 80.
 
 Memory (16K windows): $0000 the Atari's RAM (page 1; the start's work, page 3, while it runs),
 $4000 buffers, the OS font at $7D00 (page 5; `render_line` puts a page of the picture there
@@ -68,22 +67,22 @@ tiles' dots in page 8, the sprites' from 24.
 
 These commands run in `src/tsconf/` (from the top: `make -C src/tsconf …`; `make deps` at the top):
 
-    make            build/river_raid_gs.spg and build/river_raid_covox.spg: the programs for
-                    Wild Commander (SPG 1.0); they find River_Raid.rom on the SD card themselves (below)
+    make            build/river_raid.spg: the program for Wild Commander (SPG 1.0); it finds
+                    River_Raid.rom on the SD card itself (below)
     make sna        build/river_raid.sna: a 128K snapshot with your ROM in (rom/River_Raid.rom)
     make check      runs the test build on Xpeccy+'s TSConf core and compares it with the C++
                     port frame by frame: the state, and the picture of every frame (FRAMES=...
-                    how many, 3000 by default), and with a General Sound (Xpeccy+'s, its
-                    firmware gs105b.rom) the registers the card gets; both .spg's unpacking
-    make check-covox  the Covox build's test pages the same way, and its samples: as many as the
-                    INT takes, and their loudness against the C++ port's POKEY
+                    how many, 3000 by default); twice: with a General Sound (Xpeccy+'s, its
+                    firmware gs105b.rom: the registers the card gets) and without one (the
+                    Covox: its samples, as many as the INT takes, their loudness against the
+                    C++ port's POKEY); and the .spg's unpacking
     make palette    writes palette_ts.inc again (the C++ port's colours at the board's levels)
 
 `build/tools/tscheck` also plays: `-bot N` (nxcheck's made-up player), `-stress`, `-start N`;
-TSBRIDGE, TSGHOST, NXGAME as nxcheck's; TSSPEED=1 at 7 MHz; TSBORDER=1 T on (TSFULL=1 with TSSHOT=k: the frames with the border); TSGS=neo a NeoGS, TSGS=0 no card; TSWAV=file, TSWAVCPP=file the card's samples and the C++ port's
-POKEY at that rate (WAVs to listen to). TSCOVOX=1 with `build/covox`: the Covox build (its samples; TSWAV and TSWAVCPP for them too).
+TSBRIDGE, TSGHOST, NXGAME as nxcheck's; TSSPEED=1 at 7 MHz; TSBORDER=1 T on (TSFULL=1 with TSSHOT=k: the frames with the border); TSGS=neo a NeoGS, TSGS=0 no card (the Covox: its samples); TSWAV=file, TSWAVCPP=file the card's samples and the C++ port's
+POKEY at that rate (WAVs to listen to).
 
-Both .spg are also built on GitHub (the workflow `build`: its artifacts). Put River_Raid.rom (the
+The .spg is also built on GitHub (the workflow `build`: its artifact). Put River_Raid.rom (the
 cartridge image, 8192 bytes) anywhere on the SD card: the program searches the card at the
 start (`load_rom.asm`: its first partition or the whole card, FAT16 or FAT32, the root first,
 then its folders, 8 deep; the long name in any case, or the short RIVER_~1.ROM). Without it: a
@@ -91,6 +90,6 @@ message in the middle of the screen until a key, then the card is searched again
 start works the screen is black (`screen_black`: all of CRAM black at once, whatever mode Wild
 Commander left: its ZX screen in page 5 is where the start's buffers go).
 
-`build/tools/tscheck -spg build/river_raid_gs.spg 600 out.ppm -sd folder` runs the .spg with a
+`build/tools/tscheck -spg build/river_raid.spg 600 out.ppm -sd folder` runs the .spg with a
 host folder as the SD card (`-img file`: a card's image); `-sna build/river_raid.sna 600
 out.ppm` the snapshot.

@@ -19,7 +19,7 @@ Ta sama gra, dwa sposoby jej pokazania. Co się różni i gdzie widać to w kodz
 | Sprite'y | 128 wzorów 16×16, 4 lub 8 bitów, skala ×2 ×4; obiekt to sprite na każde 16 wierszy, dekoracja 6 sprite'ów; miejsca na liście stałe | jedna pamięć obrazków 512×512 po 4 bity (SGPAGE), dowolny rozmiar do 64×64, bez skalowania: każdy obrazek trzymany w szerokości 16, 32 i 64 punktów; obiekt to jeden sprite, dekoracja dwa; wpisy SFILE stałe |
 | Kolory | NR $41 itd., 9 bitów | CRAM przez okno FM pod $E000 (`CRAM_SHADOW`): kolory i lista sprite'ów (SFILE) pod $E200 to zwykłe zapisy do pamięci |
 | Panel i przewijany napis | tilemapa nad wszystkim, jej przewinięcie Y i X przez Copper; napis to pierścień kafelków + jeden sprite na złączu | warstwa kafelków 1: znaki jako kafelki narysowane raz (znak to dwa kafelki), gra pisze tylko mapę; jej Y się nie zmienia (T1YOFFS 6), X panelu, a od wiersza napisu — napisu (T1XOFFS ustawia przerwanie klatki); napis to pierścień 32 znaków na 512 punktach mapy; warstwa kafelków 0 to szarość pod znakami i czerń nad rzeką i pod nią |
-| Dźwięk | szumy POKEY do pierścienia, zxnDMA do DAC (`pokey_frame` na głównym procesorze, ~26 000–39 000 jego taktów 28 MHz na klatkę); czyste tony na 3 AY | cały POKEY gra własny Z80 General Sound (`src/tsconf/gs/`); główny procesor wysyła 8 bajtów na klatkę (~3 400 ze sterownikiem). Bez karty: brak dźwięku. Wersja z Covox: główny procesor wykonuje `pokey_frame` do pierścienia, przerwanie liniowe wysyła go do portu $FB (~54 000 taktów na klatkę z przerwaniem). |
+| Dźwięk | szumy POKEY do pierścienia, zxnDMA do DAC (`pokey_frame` na głównym procesorze, ~26 000–39 000 jego taktów 28 MHz na klatkę); czyste tony na 3 AY | cały POKEY gra własny Z80 General Sound (`src/tsconf/gs/`); główny procesor wysyła 8 bajtów na klatkę (~3 400 ze sterownikiem). Bez karty, na Covox: główny procesor wykonuje `pokey_frame` do pierścienia, przerwanie liniowe wysyła go do portu $FB (~54 000 taktów na klatkę z przerwaniem). |
 | Kartridż | esxDOS: River_Raid.rom z folderu programu | własny kod SD i FAT16/FAT32: karta jest przeszukiwana (Wild Commander nie daje folderu) |
 | TV | 50 lub 60 Hz (CAPS + 1) | tylko 50 Hz: klatka płyty |
 | Czyszczenie obrazu | PUSH, dwie strony Layer 2 na klatkę | wypełnienie DMA, pół obrazu na klatkę |
@@ -132,9 +132,9 @@ Kod gry, jeden plik dla obu maszyn; to, co się różni, jest pod `ifdef NEXTBUI
 - `river_gen.asm`, `panel.asm`, `display.asm`, `display_simple.asm`, `display_hits.asm`, `dh_pf.asm`, `vars.inc`, `font.inc`, `random.inc`, `poly.inc`: takie same dla obu.
 - `spans.asm`: `rl_next` (pomocnik `render_line` z Next) tylko na Next.
 - `game.asm`: `tm_colour` pisze tu BORDER (wpis CRAM: `TM_*` to wolne wpisy grupy 11 od 2, ich kolory ustawia `tm_cram`), a `TM_COLOUR` wywołuje go tylko, gdy T jest włączone; `push_line` przesuwa `scroll` w pierścieniu 512 linii (9 bitów) i rysuje w linię obrazu `scroll + RIVER_TOP`.
-- `play.asm`: `clear_layer2_page` każda maszyna ma swój (tu w river_raid.asm, DMA); `read_input` tu bez CAPS + 1 (brak 60 Hz), CAPS + 2 (wyłączenie dźwięku), drugiego Kempstona i pada Mega Drive; jego CAPS + 3 przełącza po kolei trzy szybkości (14, 7, 3,5 MHz), a wersja z Covox go nie ma (`ifndef COVOX`).
+- `play.asm`: `clear_layer2_page` każda maszyna ma swój (tu w river_raid.asm, DMA); `read_input` tu bez CAPS + 1 (brak 60 Hz), CAPS + 2 (wyłączenie dźwięku), drugiego Kempstona i pada Mega Drive; jego CAPS + 3 przełącza po kolei trzy szybkości (14, 7, 3,5 MHz), a na Covox go nie ma (`cv_on`).
 - `sound.asm`: tu tylko `sound_driver` i `sound_random`; `pokey_frame` i DMA z Next są pod `ifdef NEXTBUILD`.
-- `sound_pulses.asm`, `sound_handlers.asm`, `pokey_ring.asm`: próbki POKEY na innym procesorze: program dla General Sound (`src/tsconf/gs/gs_pokey.asm`, `-DGSBUILD`) i wersja z Covox (`sound_covox.asm`) obie dołączają `pokey_ring.asm`; bez `mul` (dodawania), a wskaźnik licznika 17-bitowego zawija się na karcie przy $C0 (jego 16K pod $C000), gdzie indziej przy $0000.
+- `sound_pulses.asm`, `sound_handlers.asm`, `pokey_ring.asm`: próbki POKEY na innym procesorze: program dla General Sound (`src/tsconf/gs/gs_pokey.asm`, `-DGSBUILD`) i dźwięk na Covox (`sound_covox.asm`) obie dołączają `pokey_ring.asm`; bez `mul` (dodawania), a wskaźnik licznika 17-bitowego zawija się na karcie przy $C0 (jego 16K pod $C000), gdzie indziej przy $0000.
 - `display_objs.asm`, `render.asm`, `sprites.asm`, `load_rom.asm`, `unpack.asm`, `river_raid.asm`: każda maszyna ma swoje (tu w `src/tsconf/`, niżej), z nazwami z Next tam, gdzie robią to samo; `ds_obj` pisze jeden wpis SFILE swojego slotu (`spr_obj`) z `obj_pic` (ten z Next — dwa sprite'y slotu).
 
 Wspólne procedury są opisane w [../CODE.pl.md](../CODE.pl.md); ich koszty tutaj są w tabeli wyżej.
@@ -238,12 +238,12 @@ pierścień 32 znaków na 512 punktach mapy.
 | procedura | wywołanie | co i jak | A / B |
 |---|---|---|---|
 | `sound_driver` | `vbi` | Sterownik oryginału (jak w Next). | 840 / 1 000 |
-| `snd_frame` | `main_frame` | Nic: dźwięk robi karta. | |
+| `snd_frame` | `main_frame` | Na Covox (`cv_on`) `cvx_frame`; z kartą nic (dźwięk robi karta). | |
 | `snd_out` | `apply` | Z kartą `gs_send`; inaczej nic. | |
 | `gs_send` | `snd_out` | Komenda `GS_FRAME` ($A5) do portu $BB, potem AUDF1–4 i AUDC1–4 do $B3, każdy gdy karta przeczyta poprzedni (`gs_wait_c`: bit 0 $BB wyzerowany; `gs_wait_d`: bit 7). Przekroczenie czasu (~0,2 s): karta porzucona (`gs_on` 0), od tej pory bez dźwięku. Większość czasu to czekanie na kartę. | 2 400 / 2 400 |
 | `gs_load` | `start` (INIT_PAGE) | Komenda $F0 (status firmware'u): brak odpowiedzi, brak karty; `GS_READY` ($5A) program jest tam z poprzedniego uruchomienia, działamy z nim. Inaczej przez firmware: #12 strona 2 pod $8000, #18 adres, #19/#1B bajty programu (`gs_prog`: `build/gs_pokey.bin` przez incbin), #13 skok do `GS_ORG` ($8400), potem czekanie na `GS_READY` (program najpierw buduje tablice). `gs_on` = 1. | raz |
 
-Program karty, `src/tsconf/gs/gs_pokey.asm` (budowany osobno do `build/gs_pokey.bin`; jego część z POKEY to `src/pokey_ring.asm`, który wykonuje też wersja z Covox):
+Program karty, `src/tsconf/gs/gs_pokey.asm` (budowany osobno do `build/gs_pokey.bin`; jego część z POKEY to `src/pokey_ring.asm`, który na Covox wykonuje też główny procesor):
 
 | procedura | co i jak |
 |---|---|
@@ -259,18 +259,17 @@ Jej pamięć: $4000 wektory, $4141 procedura obsługi, od $4200 zmienne, `snd_ta
 `snd_mod15/31` pod $4400/$4500, `g4_tab` kończy się na $4800, stos poniżej $6000; strona 2 pod
 $8000: pierścień $8000–$83FF, program od $8400; pod $C000 bity 17-bitowego licznika.
 
-## sound_covox.asm (`-DCOVOX`): dźwięk na Covox
+## sound_covox.asm: dźwięk na Covox, bez karty
 
-Praca General Sound wykonywana przez główny procesor: `pokey_frame` (`src/pokey_ring.asm`) raz na klatkę do pierścienia, który gra przerwanie liniowe.
+Praca General Sound wykonywana przez główny procesor, gdy start nie znajdzie karty: `pokey_frame` (`src/pokey_ring.asm`) raz na klatkę do pierścienia, który gra przerwanie liniowe.
 
 | procedura | wywoływana | co i jak |
 |---|---|---|
-| `covox_init` | `start` (zamiast `gs_load`) | Strona 4 pod $0000: `poly_make` (16K licznika 17-bitowego), `tables_make` (`snd_tables`, `snd_mod15/31`, `g4_tab` w stronie 5); pierścień ($F800–$FBFF) i kanały wyciszone; `snd_w` i miejsce przerwania na początek pierścienia. |
+| `covox_init` | `start`, gdy `gs_load` nie znalazł karty | Strona 4 pod $0000: `poly_make` (16K licznika 17-bitowego), `tables_make` (`snd_tables`, `snd_mod15/31`, `g4_tab` w stronie 5); pierścień ($F800–$FBFF) i kanały wyciszone; `snd_w` i miejsce przerwania na początek pierścienia; `cv_on` 1. |
 | `line_int` | przerwanie liniowe (wektor $FD), każda linia | Próbka z pierścienia do portu $FB; DDA (`DDA_STEP` 253 z 256) przesuwa jej miejsce (operand jego `ld hl`: `SND_RP`) w pierścieniu 1K. ~170 taktów, 320 na klatkę. |
-| `snd_frame` | `main_frame` | Strona 4 pod $0000, `pokey_frame` (próbki od `snd_w`, do `SND_LEAD` przed przerwaniem; wszystkie cztery kanały), z powrotem strona Atari. |
-| `snd_out` | `apply` | Nic: pierścień gra przerwanie; AY milczą (`ay_off` na starcie). |
+| `cvx_frame` | `snd_frame` (przy `cv_on`) | Strona 4 pod $0000, `pokey_frame` (próbki od `snd_w`, do `SND_LEAD` przed przerwaniem; wszystkie cztery kanały), z powrotem strona Atari. |
 
-`restart` ustawia INTMASK 3 (przerwanie klatki i liniowe) przed swoim EI; tablica wektorów ma `line_int` pod $FD. Pamięć: strona 4 licznik 17-bitowy (pod $0000 tylko w czasie `pokey_frame`), strona 5 tablice (`g4_tab` kończy się na $6200, `snd_tables`, `snd_mod15/31` za `rnd_tab`), strona 6 pierścień pod $F800 ze stosem nad nim (co najmniej 400 bajtów, sprawdzane przez assert). Budowane do `build/covox/` (strony testu) i `build/river_raid_covox.spg`; sprawdzane przez `make check-covox`.
+`restart` ustawia INTMASK 3 (przerwanie klatki i liniowe) przy `cv_on`, inaczej 1; tablica wektorów ma `line_int` pod $FD zawsze. CAPS + 3 w `read_input` przy `cv_on` nic nie robi: zawsze 14 MHz. Pamięć: strona 4 licznik 17-bitowy (pod $0000 tylko w czasie `pokey_frame`), strona 5 tablice (`g4_tab` kończy się na $6200, `snd_tables`, `snd_mod15/31` za `rnd_tab`), strona 6 pierścień pod $F800 ze stosem nad nim (co najmniej 400 bajtów, sprawdzane przez assert). Sprawdzane przebiegiem `make check` bez karty (`TSGS=0`).
 
 ## load_rom.asm (INIT_PAGE, wersje SPG): kartridż z karty SD
 
@@ -291,8 +290,8 @@ Z-kontroler (port $77 bit 1 jego /CS, port $57 bajt w każdą stronę). Bufor se
 - `palette_ts.inc`: kolor Atari → słowo CRAM (5 bitów na składową, poziomy 0–24), kolory PAL portu C++ (`make palette`: `tools/mkpalette_ts`).
 - `src/vars.inc`, `src/font.inc`, `src/random.inc`: wspólne.
 - `src/poly.inc`: 4- i 5-bitowe sekwencje POKEY (`src/next/tools/mkpoly`).
-- `src/tsconf/tools/mkspg.py`: plik SPG 1.0 z dwóch bloków: strona 3 (`spg_page3.bin`, kod INIT_PAGE) i strona 4 (`spg_page4.bin` bez zer na końcu: `unpack.asm` i $7C00–$FFFF stron 5, 2, 6 spakowane przez `lz_pack.lua`, ten sam co w Next); nagłówek mapuje stronę 4 pod $C000 i startuje tam od `unpack`, który mapuje stronę 4 także pod $0000, rozpakowuje do okien 1–3 i skacze do `start`. Trzeci argument `covox` bierze zamiast nich `covox_page3.bin`, `covox_page4.bin` i `covox.sym` (wersja z Covox).
-- `src/tsconf/tools/tscheck.cpp`: rdzeń TSConf z Xpeccy+ (i jego General Sound) obok portu C++, co klatkę. `TSCOVOX=1`: strony wersji z Covox (bez karty; jej próbki z pierścienia w pamięci głównej).
+- `src/tsconf/tools/mkspg.py`: plik SPG 1.0 z dwóch bloków: strona 3 (`spg_page3.bin`, kod INIT_PAGE) i strona 4 (`spg_page4.bin` bez zer na końcu: `unpack.asm` i $7C00–$FFFF stron 5, 2, 6 spakowane przez `lz_pack.lua`, ten sam co w Next); nagłówek mapuje stronę 4 pod $C000 i startuje tam od `unpack`, który mapuje stronę 4 także pod $0000, rozpakowuje do okien 1–3 i skacze do `start`.
+- `src/tsconf/tools/tscheck.cpp`: rdzeń TSConf z Xpeccy+ (i jego General Sound) obok portu C++, co klatkę. `TSGS=0`: bez karty, próbki Covox z pierścienia w pamięci głównej.
 
 ## Co warto wiedzieć, zanim zmieni się kod
 
@@ -306,7 +305,7 @@ Z-kontroler (port $77 bit 1 jego /CS, port $57 bajt w każdą stronę). Bufor se
 - **DMA** dzielą czyszczenie obrazu (`clear_layer2_page`), kopia SFILE (`sfile_put`,
   procesorem, gdy DMA jest zajęty) i wypełnienia nowej linii (`render_line`, który na niego
   czeka).
-- **Testy**: `make check` (3 000 klatek; `FRAMES=`), a także z botem, `-stress`, TSBRIDGE, TSSPEED=1 (7 MHz), TSGS=neo albo 0, jak w [README.pl.md](README.pl.md). Po każdej zmianie: stan, kolor brzegu linia po linii, rejestry General Sound i obraz maszyny co klatkę, piksel w piksel. Wersja z Covox: `make check-covox`.
+- **Testy**: `make check` (3 000 klatek; `FRAMES=`), a także z botem, `-stress`, TSBRIDGE, TSSPEED=1 (7 MHz), TSGS=neo albo 0, jak w [README.pl.md](README.pl.md). Po każdej zmianie: stan, kolor brzegu linia po linii, rejestry General Sound i obraz maszyny co klatkę, piksel w piksel.
 - **Pomiary**: `TSHISTALL=plik` (czas każdej instrukcji w przebiegu, ze startem, przerwaniami i
   czekaniem), potem `python3 src/next/tools/prof.py build/test.sym plik 60`; średnia i maksimum pracy
   są w ostatnich liniach tscheck. `TSMSHOT=k` zapisuje każdą klatkę maszyny od klatki k (32

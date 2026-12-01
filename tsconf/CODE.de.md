@@ -19,7 +19,7 @@ Dasselbe Spiel, zwei Arten, es zu zeigen. Was sich unterscheidet und wo es sich 
 | Sprites | 128 Muster zu 16×16, 4 oder 8 Bit, Skalierung ×2 ×4; ein Objekt ist ein Sprite pro 16 Zeilen, eine Dekoration 6 Sprites; die Plätze der Liste fest | ein Bildspeicher von 512×512 zu 4 Bit (SGPAGE), jede Größe bis 64×64, keine Skalierung: jedes Bild 16, 32 und 64 Punkte breit gehalten; ein Objekt ist ein Sprite, eine Dekoration zwei; die Einträge des SFILE fest |
 | Farben | NR $41 usw., 9 Bit | CRAM über das FM-Fenster bei $E000 (`CRAM_SHADOW`): die Farben und die Liste der Sprites (SFILE) bei $E200 sind einfache Speicherzugriffe |
 | Das Panel und die Laufschrift | die Tilemap über allem, ihr Y- und X-Scroll per Copper; die Laufschrift ein Ring aus Kacheln + ein Sprite an der Nahtstelle | Tile-Ebene 1: die Zeichen als einmal gezeichnete Tiles (ein Zeichen zwei Tiles), das Spiel schreibt nur die Map; ihr Y ändert sich nie (T1YOFFS 6), ihr X das des Panels, ab der Zeile der Laufschrift deren (T1XOFFS durch den Frame-Interrupt); die Laufschrift ein Ring aus 32 Zeichen über die 512 Punkte der Map; Tile-Ebene 0 das Grau unter den Zeichen und das Schwarz über und unter dem Fluss |
-| Ton | die Geräusche, die POKEY macht, in einen Ring, der zxnDMA zum DAC (`pokey_frame` auf dem Hauptprozessor, ~26 000–39 000 seiner 28-MHz-Takte pro Frame); reine Töne auf 3 AYs | der eigene Z80 einer General Sound spielt den ganzen POKEY (`src/tsconf/gs/`); der Hauptprozessor sendet 8 Byte pro Frame (~3 400 mit dem Treiber). Ohne Karte: kein Ton. Der Covox-Build: die Haupt-CPU lässt `pokey_frame` in einen Ring laufen, der Zeilen-INT gibt ihn an Port $FB aus (~54 000 Takte pro Bild mit dem INT). |
+| Ton | die Geräusche, die POKEY macht, in einen Ring, der zxnDMA zum DAC (`pokey_frame` auf dem Hauptprozessor, ~26 000–39 000 seiner 28-MHz-Takte pro Frame); reine Töne auf 3 AYs | der eigene Z80 einer General Sound spielt den ganzen POKEY (`src/tsconf/gs/`); der Hauptprozessor sendet 8 Byte pro Frame (~3 400 mit dem Treiber). Ohne Karte, auf dem Covox: die Haupt-CPU lässt `pokey_frame` in einen Ring laufen, der Zeilen-INT gibt ihn an Port $FB aus (~54 000 Takte pro Bild mit dem INT). |
 | Die Cartridge | esxDOS: River_Raid.rom aus dem Ordner des Programms | eigener Code für SD und FAT16/FAT32: die Karte wird durchsucht (Wild Commander gibt keinen Ordner) |
 | TV | 50 oder 60 Hz (CAPS + 1) | nur 50 Hz: das Frame der Platine |
 | Das Bild löschen | PUSH, zwei Seiten von Layer 2 pro Frame | die Füllung des DMA, ein halbes Bild pro Frame |
@@ -137,9 +137,9 @@ Der Code des Spiels, eine Datei für beide Maschinen; was sich unterscheidet, st
 - `river_gen.asm`, `panel.asm`, `display.asm`, `display_simple.asm`, `display_hits.asm`, `dh_pf.asm`, `vars.inc`, `font.inc`, `random.inc`, `poly.inc`: für beide gleich.
 - `spans.asm`: `rl_next` (die Hilfe von `render_line` des Next) nur auf dem Next.
 - `game.asm`: `tm_colour` schreibt hier BORDER (ein CRAM-Eintrag: `TM_*` sind die freien Einträge von Gruppe 11 ab 2, ihre Farben setzt `tm_cram`), und `TM_COLOUR` ruft es nur, solange T an ist; `push_line` bewegt `scroll` in einem Ring von 512 Zeilen (9 Bits) und zeichnet in die Bildzeile `scroll + RIVER_TOP`.
-- `play.asm`: `clear_layer2_page` hat jede Maschine für sich (hier in river_raid.asm, der DMA); `read_input` hier ohne CAPS + 1 (kein 60 Hz), CAPS + 2 (Ton aus), den zweiten Kempston und das Mega-Drive-Pad; sein CAPS + 3 geht reihum durch drei Takte (14, 7, 3,5 MHz), und der Covox-Build hat keines (`ifndef COVOX`).
+- `play.asm`: `clear_layer2_page` hat jede Maschine für sich (hier in river_raid.asm, der DMA); `read_input` hier ohne CAPS + 1 (kein 60 Hz), CAPS + 2 (Ton aus), den zweiten Kempston und das Mega-Drive-Pad; sein CAPS + 3 geht reihum durch drei Takte (14, 7, 3,5 MHz), und auf dem Covox keines (`cv_on`).
 - `sound.asm`: hier nur `sound_driver` und `sound_random`; das `pokey_frame` des Next und der DMA stehen unter `ifdef NEXTBUILD`.
-- `sound_pulses.asm`, `sound_handlers.asm`, `pokey_ring.asm`: POKEYs Samples auf einem anderen Prozessor: das Programm der General Sound (`src/tsconf/gs/gs_pokey.asm`, `-DGSBUILD`) und der Covox-Build (`sound_covox.asm`) binden beide `pokey_ring.asm` ein; kein `mul` (Additionen), und der Zeiger des 17-Bit-Zählers läuft auf der Karte bei $C0 um (seine 16K an $C000), sonst bei $0000.
+- `sound_pulses.asm`, `sound_handlers.asm`, `pokey_ring.asm`: POKEYs Samples auf einem anderen Prozessor: das Programm der General Sound (`src/tsconf/gs/gs_pokey.asm`, `-DGSBUILD`) und der Ton auf dem Covox (`sound_covox.asm`) binden beide `pokey_ring.asm` ein; kein `mul` (Additionen), und der Zeiger des 17-Bit-Zählers läuft auf der Karte bei $C0 um (seine 16K an $C000), sonst bei $0000.
 - `display_objs.asm`, `render.asm`, `sprites.asm`, `load_rom.asm`, `unpack.asm`, `river_raid.asm`: jede Maschine hat ihre eigenen (hier in `src/tsconf/`, unten), mit den Namen des Next, wo sie dieselbe Arbeit tun; `ds_obj` schreibt den einen SFILE-Eintrag seines Slots (`spr_obj`) aus `obj_pic` (das des Next die beiden Sprites des Slots).
 
 Die gemeinsamen Routinen sind in [../CODE.de.md](../CODE.de.md) beschrieben; ihre Kosten hier stehen in der Tabelle oben.
@@ -245,12 +245,12 @@ der Karte mit 12 MHz; der Hauptprozessor sendet einmal pro Frame POKEYs Register
 | Routine | aufgerufen | was und wie | A / B |
 |---|---|---|---|
 | `sound_driver` | `vbi` | Der Treiber des Originals (wie beim Next). | 840 / 1 000 |
-| `snd_frame` | `main_frame` | Nichts: den Ton macht die Karte. | |
+| `snd_frame` | `main_frame` | Auf dem Covox (`cv_on`) `cvx_frame`; mit Karte nichts (die Karte macht ihn). | |
 | `snd_out` | `apply` | Mit Karte `gs_send`; sonst nichts. | |
 | `gs_send` | `snd_out` | Kommando `GS_FRAME` ($A5) an Port $BB, dann AUDF1–4 und AUDC1–4 an $B3, jedes, sobald die Karte das vorige gelesen hat (`gs_wait_c`: Bit 0 von $BB gelöscht; `gs_wait_d`: Bit 7). Eine Zeitüberschreitung (~0,2 s): Die Karte wird fallen gelassen (`gs_on` 0), ab dann kein Ton. Die meiste Zeit ist Warten auf die Karte. | 2 400 / 2 400 |
 | `gs_load` | `start` (INIT_PAGE) | Kommando $F0 (der Status der Firmware): keine Antwort, keine Karte; `GS_READY` ($5A) das Programm ist von einem früheren Lauf da, damit weiter. Sonst über die Firmware: #12 Seite 2 bei $8000, #18 die Adresse, #19/#1B die Bytes des Programms (`gs_prog`: `build/gs_pokey.bin` per incbin), #13 ein Sprung nach `GS_ORG` ($8400), dann auf `GS_READY` warten (das Programm macht zuerst seine Tabellen). `gs_on` = 1. | einmal |
 
-Das Programm der Karte, `src/tsconf/gs/gs_pokey.asm` (getrennt nach `build/gs_pokey.bin` gebaut; sein POKEY-Teil ist `src/pokey_ring.asm`, den auch der Covox-Build ausführt):
+Das Programm der Karte, `src/tsconf/gs/gs_pokey.asm` (getrennt nach `build/gs_pokey.bin` gebaut; sein POKEY-Teil ist `src/pokey_ring.asm`, den auf dem Covox auch die Haupt-CPU ausführt):
 
 | Routine | was und wie |
 |---|---|
@@ -266,18 +266,17 @@ Ihr Speicher: $4000 die Vektoren, $4141 der Handler, ab $4200 die Variablen, `sn
 $4300, `snd_mod15/31` bei $4400/$4500, `g4_tab` endet bei $4800, der Stack unter $6000; Seite 2
 bei $8000: der Ring $8000–$83FF, das Programm ab $8400; $C000 die Bits des 17-Bit-Zählers.
 
-## sound_covox.asm (`-DCOVOX`): der Ton auf einem Covox
+## sound_covox.asm: der Ton auf dem Covox, ohne Karte
 
-Die Arbeit der General Sound, von der Haupt-CPU getan: `pokey_frame` (`src/pokey_ring.asm`) einmal pro Bild in einen Ring, den der Zeilen-INT spielt.
+Die Arbeit der General Sound, von der Haupt-CPU getan, wenn der Start keine Karte findet: `pokey_frame` (`src/pokey_ring.asm`) einmal pro Bild in einen Ring, den der Zeilen-INT spielt.
 
 | Routine | aufgerufen | was und wie |
 |---|---|---|
-| `covox_init` | `start` (statt `gs_load`) | Seite 4 an $0000: `poly_make` (die 16K des 17-Bit-Zählers), `tables_make` (`snd_tables`, `snd_mod15/31`, `g4_tab` in Seite 5); der Ring ($F800–$FBFF) und die Kanäle still; `snd_w` und die Stelle des INT an den Anfang des Rings. |
+| `covox_init` | `start`, wenn `gs_load` keine Karte fand | Seite 4 an $0000: `poly_make` (die 16K des 17-Bit-Zählers), `tables_make` (`snd_tables`, `snd_mod15/31`, `g4_tab` in Seite 5); der Ring ($F800–$FBFF) und die Kanäle still; `snd_w` und die Stelle des INT an den Anfang des Rings; `cv_on` 1. |
 | `line_int` | der Zeilen-INT (Vektor $FD), jede Zeile | Das Sample des Rings an Port $FB; ein DDA (`DDA_STEP` 253 von 256) rückt seine Stelle weiter (der Operand seines `ld hl`: `SND_RP`), im Ring von 1K. ~170 Takte, 320 pro Bild. |
-| `snd_frame` | `main_frame` | Seite 4 an $0000, `pokey_frame` (die Samples ab `snd_w`, bis `SND_LEAD` vor dem INT; alle vier Kanäle), die Seite des Atari zurück. |
-| `snd_out` | `apply` | Nichts: der INT spielt den Ring; die AYs bleiben still (`ay_off` beim Start). |
+| `cvx_frame` | `snd_frame` (mit `cv_on`) | Seite 4 an $0000, `pokey_frame` (die Samples ab `snd_w`, bis `SND_LEAD` vor dem INT; alle vier Kanäle), die Seite des Atari zurück. |
 
-`restart` setzt INTMASK 3 (der Bild-INT und der Zeilen-INT) vor seinem EI; die Vektortabelle hat `line_int` an $FD. Speicher: Seite 4 der 17-Bit-Zähler (an $0000 nur während `pokey_frame`), Seite 5 die Tabellen (`g4_tab` endet an $6200, `snd_tables`, `snd_mod15/31` nach `rnd_tab`), Seite 6 der Ring an $F800 mit dem Stack darüber (mindestens 400 Bytes, per assert geprüft). Gebaut nach `build/covox/` (die Seiten der Prüfung) und `build/river_raid_covox.spg`; geprüft von `make check-covox`.
+`restart` setzt INTMASK 3 (der Bild-INT und der Zeilen-INT) mit `cv_on`, sonst 1; die Vektortabelle hat `line_int` immer an $FD. CAPS + 3 in `read_input` tut mit `cv_on` nichts: immer 14 MHz. Speicher: Seite 4 der 17-Bit-Zähler (an $0000 nur während `pokey_frame`), Seite 5 die Tabellen (`g4_tab` endet an $6200, `snd_tables`, `snd_mod15/31` nach `rnd_tab`), Seite 6 der Ring an $F800 mit dem Stack darüber (mindestens 400 Bytes, per assert geprüft). Geprüft vom Lauf von `make check` ohne Karte (`TSGS=0`).
 
 ## load_rom.asm (INIT_PAGE, SPG-Builds): die Cartridge von der SD-Karte
 
@@ -299,8 +298,8 @@ Sektorpuffer ist SPANS (nach dem Start frei).
 - `palette_ts.inc`: Atari-Farbe → CRAM-Wort (5 Bit pro Komponente, Stufen 0–24), die PAL-Farben des C++-Ports (`make palette`: `tools/mkpalette_ts`).
 - `src/vars.inc`, `src/font.inc`, `src/random.inc`: gemeinsam.
 - `src/poly.inc`: POKEYs 4- und 5-Bit-Folgen (`src/next/tools/mkpoly`).
-- `src/tsconf/tools/mkspg.py`: die SPG-1.0-Datei aus zwei Blöcken: Seite 3 (`spg_page3.bin`, der Code der INIT_PAGE) und Seite 4 (`spg_page4.bin` ohne die Nullen am Ende: `unpack.asm` und $7C00–$FFFF der Seiten 5, 2, 6, gepackt von `lz_pack.lua`, dem des Next); der Header blendet Seite 4 bei $C000 ein und startet dort bei `unpack`, das Seite 4 auch bei $0000 einblendet, in die Fenster 1–3 entpackt und nach `start` springt. Ein drittes Argument `covox` nimmt stattdessen `covox_page3.bin`, `covox_page4.bin` und `covox.sym` (der Covox-Build).
-- `src/tsconf/tools/tscheck.cpp`: der TSConf-Kern von Xpeccy+ (und seine General Sound) neben dem C++-Port, jedes Frame. `TSCOVOX=1`: die Seiten des Covox-Builds (keine Karte; seine Samples aus dem Ring im Hauptspeicher).
+- `src/tsconf/tools/mkspg.py`: die SPG-1.0-Datei aus zwei Blöcken: Seite 3 (`spg_page3.bin`, der Code der INIT_PAGE) und Seite 4 (`spg_page4.bin` ohne die Nullen am Ende: `unpack.asm` und $7C00–$FFFF der Seiten 5, 2, 6, gepackt von `lz_pack.lua`, dem des Next); der Header blendet Seite 4 bei $C000 ein und startet dort bei `unpack`, das Seite 4 auch bei $0000 einblendet, in die Fenster 1–3 entpackt und nach `start` springt.
+- `src/tsconf/tools/tscheck.cpp`: der TSConf-Kern von Xpeccy+ (und seine General Sound) neben dem C++-Port, jedes Frame. `TSGS=0`: keine Karte, die Samples des Covox aus dem Ring im Hauptspeicher.
 
 ## Was man wissen sollte, bevor man Code ändert
 
@@ -314,7 +313,7 @@ Sektorpuffer ist SPANS (nach dem Start frei).
 - **Den DMA** teilen sich das Löschen des Bilds (`clear_layer2_page`), die Kopie des SFILE
   (`sfile_put`, per CPU, solange der DMA belegt ist) und die Füllungen einer neuen Zeile
   (`render_line`, das auf ihn wartet).
-- **Die Prüfungen**: `make check` (3 000 Frames; `FRAMES=`), und mit einem Bot, `-stress`, TSBRIDGE, TSSPEED=1 (7 MHz), TSGS=neo oder 0, wie in [README.de.md](README.de.md). Nach jeder Änderung: der Zustand, die Uferfarbe pro Zeile, die Register der General Sound und das Bild der Maschine jedes Frames Pixel für Pixel. Der Covox-Build: `make check-covox`.
+- **Die Prüfungen**: `make check` (3 000 Frames; `FRAMES=`), und mit einem Bot, `-stress`, TSBRIDGE, TSSPEED=1 (7 MHz), TSGS=neo oder 0, wie in [README.de.md](README.de.md). Nach jeder Änderung: der Zustand, die Uferfarbe pro Zeile, die Register der General Sound und das Bild der Maschine jedes Frames Pixel für Pixel.
 - **Messen**: `TSHISTALL=Datei` (die Zeit jedes Befehls über den Lauf, Start, Interrupts und
   Warten eingeschlossen), dann `python3 src/next/tools/prof.py build/test.sym Datei 60`; Mittel und
   Maximum der Arbeit stehen in den letzten Zeilen von tscheck. `TSMSHOT=k` schreibt jedes Frame der Maschine ab Frame k (32 davon: auch das zweite eines späten Frames); `TSBORDER=1`

@@ -16,13 +16,13 @@ Spiel ist nicht enthalten: Das Programm liest zur Laufzeit dein eigenes Cartridg
 
 | | [ZX Spectrum Next](next/README.de.md) | [TS-Conf](tsconf/README.de.md) (ZX Evolution / Pentevo) |
 |---|---|---|
-| Datei | `river_raid.nex` (im Browser geöffnet) | `river_raid_gs.spg` oder `river_raid_covox.spg` (aus Wild Commander gestartet) |
+| Datei | `river_raid.nex` (im Browser geöffnet) | `river_raid.spg` (aus Wild Commander gestartet) |
 | Das ROM | `River_Raid.rom` im selben Ordner wie die .nex | `River_Raid.rom` irgendwo auf der SD-Karte (FAT16/32) |
 | Der Fluss | Layer 2, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) | der 16-Farben-Modus, per Hardware gescrollt, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) |
 | Gegner, Flugzeug, Raketen | Sprites | Sprites |
 | Anzeige, Laufschrift | die Tilemap | Tile-Ebene 1 (wie die Tilemap des Next), Sprites |
-| Ton | POKEY vom Programm emuliert in den DAC (zxnDMA), die reinen Töne auf dem AY | `_gs`: alles auf einem General Sound (POKEY vom eigenen Z80 der Karte emuliert, mono); `_covox`: alles auf einem Covox (POKEY von der Haupt-CPU emuliert, wie auf der Karte, mono) |
-| CPU | 28 MHz (reicht auch mit 14) | 14 MHz (der General-Sound-Build reicht auch mit 7, der Covox-Build braucht 14) |
+| Ton | POKEY vom Programm emuliert in den DAC (zxnDMA), die reinen Töne auf dem AY | auf einer General Sound, wenn eine da ist (POKEY vom eigenen Z80 der Karte emuliert, mono); sonst auf dem Covox (POKEY von der Haupt-CPU emuliert, wie auf der Karte, mono) |
+| CPU | 28 MHz (reicht auch mit 14) | 14 MHz (mit General Sound reicht auch 7; auf dem Covox immer 14) |
 | TV | PAL 50 Hz oder NTSC 60 Hz (CAPS + 1) | PAL 50 Hz |
 | Einzelheiten | [next/README.de.md](next/README.de.md) | [tsconf/README.de.md](tsconf/README.de.md) |
 
@@ -36,8 +36,8 @@ TSConf-Kernen).
 ## Bezugsquelle
 
 Die Programme werden bei jedem Push auf GitHub gebaut:
-[Actions](https://github.com/djdron/river_raid_zx/actions), der Workflow `build`, seine drei Artefakte: `river_raid.nex`,
-`river_raid_gs.spg` und `river_raid_covox.spg`. Du brauchst dein eigenes `River_Raid.rom`: das
+[Actions](https://github.com/djdron/river_raid_zx/actions), der Workflow `build`, seine zwei Artefakte: `river_raid.nex` und
+`river_raid.spg`. Du brauchst dein eigenes `River_Raid.rom`: das
 Cartridge-Abbild, 8192 Bytes, ohne Header (wie es der C++-Port verwendet). Ohne es bittet eine
 Meldung darum, und nach einem Tastendruck sucht das Programm erneut.
 
@@ -69,7 +69,7 @@ selbst verglichen, auf libatari800 (`make -C src/next check-original`).
 
 ```
 make deps          # sjasmplus, den C++-Port und Xpeccy+ nach deps/ (git, ein C/C++-Compiler, make, cmake, zlib)
-make               # beide: src/next/build/river_raid.nex, src/tsconf/build/river_raid_gs.spg und river_raid_covox.spg
+make               # beide: src/next/build/river_raid.nex, src/tsconf/build/river_raid.spg
 make -C src/next   # nur den des Next (make -C src/tsconf: nur den von TS-Conf)
 ```
 
@@ -83,7 +83,7 @@ Zum Bauen genügt sjasmplus; die Prüfungen brauchen den Rest und dein ROM unter
 | `src/next/` | der eigene Code des ZX Spectrum Next, sein Makefile, Werkzeuge und Prüfungen ([next/README.de.md](next/README.de.md)) |
 | `src/tsconf/` | der eigene Code von TS-Conf, sein Makefile, Werkzeuge und Prüfungen, das Programm für die General Sound in `gs/` ([tsconf/README.de.md](tsconf/README.de.md)) |
 | `Makefile`, `tools/` | `make` und `make check` für beide Ports, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
-| `.github/workflows/build.yml` | der Build auf GitHub: die .nex und beide .spg |
+| `.github/workflows/build.yml` | der Build auf GitHub: die .nex und die .spg |
 | [docs/HOW_IT_WORKS.de.md](docs/HOW_IT_WORKS.de.md) | wie Bild, Kollisionen und Ton des Atari auf dem Next und auf TS-Conf entstehen, für alle |
 | [next/NOTES.de.md](next/NOTES.de.md) | wie das Programm für den Next gemacht ist und was sich gezeigt hat, mit Zahlen |
 | [tsconf/NOTES.de.md](tsconf/NOTES.de.md) | das Eigene des TS-Conf-Ports: die Platine, der INT, die General Sound und der Covox, der Start, mit Zahlen |

@@ -19,7 +19,7 @@
 | 精灵 | 128 个 16×16 图案，4 或 8 位，缩放 ×2 ×4；一个物体每 16 行一个精灵，一个装饰 6 个精灵；列表中的位置固定 | 单一的 512×512、4 位图像内存（SGPAGE），任意大小至 64×64，不能缩放：每个图像都保存 16、32 和 64 点宽三种；一个物体就是一个精灵，一个装饰两个；SFILE 的各项固定 |
 | 颜色 | NR $41 等，9 位 | 经 $E000 处的 FM 窗口访问 CRAM（`CRAM_SHADOW`）：颜色和 $E200 处的精灵列表（SFILE）就是普通的内存写入 |
 | 面板和滚动字幕 | tilemap 在最上层，其 Y 和 X 滚动由 Copper 设置；滚动字幕是 tile 环 + 接缝处的一个精灵 | 图块层 1：字符是只画一次的图块（一个字符两个图块），游戏只写地图；它的 Y 从不改变（T1YOFFS 6），X 是面板的，从滚动字幕那一行起是字幕的（T1XOFFS 由帧中断设置）；滚动字幕是地图 512 点上 32 个字符的环；图块层 0 是字符下面的灰色以及河流上方和下方的黑色 |
-| 声音 | POKEY 发出的声音写入环形缓冲，由 zxnDMA 送到 DAC（`pokey_frame` 在主处理器上，每帧约 26 000–39 000 个 28 MHz 周期）；纯音在 3 片 AY 上 | General Sound 自己的 Z80 演奏全部 POKEY（`src/tsconf/gs/`）；主处理器每帧发送 8 字节（连驱动约 3 400）。没有该卡时没有声音。Covox 构建：主 CPU 运行 `pokey_frame` 写入环，行 INT 把它送到端口 $FB（连同中断每帧约 54 000 个时钟）。 |
+| 声音 | POKEY 发出的声音写入环形缓冲，由 zxnDMA 送到 DAC（`pokey_frame` 在主处理器上，每帧约 26 000–39 000 个 28 MHz 周期）；纯音在 3 片 AY 上 | General Sound 自己的 Z80 演奏全部 POKEY（`src/tsconf/gs/`）；主处理器每帧发送 8 字节（连驱动约 3 400）。没有该卡时用 Covox：主 CPU 运行 `pokey_frame` 写入环，行 INT 把它送到端口 $FB（连同中断每帧约 54 000 个时钟）。 |
 | 卡带 | esxDOS：从程序目录读取 River_Raid.rom | 自带的 SD 和 FAT16/FAT32 代码：搜索整张卡（Wild Commander 不提供目录） |
 | 电视制式 | 50 或 60 Hz（CAPS + 1） | 只有 50 Hz：板子的帧 |
 | 清空画面 | PUSH，每帧两页 Layer 2 | DMA 填充，每帧半幅画面 |
@@ -110,9 +110,9 @@
 - `river_gen.asm`、`panel.asm`、`display.asm`、`display_simple.asm`、`display_hits.asm`、`dh_pf.asm`、`vars.inc`、`font.inc`、`random.inc`、`poly.inc`：两者相同。
 - `spans.asm`：`rl_next`（Next 的 `render_line` 的辅助）只在 Next 上。
 - `game.asm`：`tm_colour` 在这里写 BORDER（一个 CRAM 条目：`TM_*` 是第 11 组从 2 开始的空闲条目，颜色由 `tm_cram` 设置），`TM_COLOUR` 只在 T 打开时调用它；`push_line` 在 512 行（9 位）的环中移动 `scroll`，并画进画面的 `scroll + RIVER_TOP` 行。
-- `play.asm`：`clear_layer2_page` 每台机器各有自己的（这里在 river_raid.asm 中，用 DMA）；这里的 `read_input` 没有 CAPS + 1（没有 60 Hz）、CAPS + 2（关闭声音）、第二个 Kempston 和 Mega Drive 手柄；它的 CAPS + 3 轮流切换三种速度（14、7、3.5 MHz），Covox 构建没有它（`ifndef COVOX`）。
+- `play.asm`：`clear_layer2_page` 每台机器各有自己的（这里在 river_raid.asm 中，用 DMA）；这里的 `read_input` 没有 CAPS + 1（没有 60 Hz）、CAPS + 2（关闭声音）、第二个 Kempston 和 Mega Drive 手柄；它的 CAPS + 3 轮流切换三种速度（14、7、3.5 MHz），用 Covox 时没有它（`cv_on`）。
 - `sound.asm`：这里只有 `sound_driver` 和 `sound_random`；Next 的 `pokey_frame` 和 DMA 在 `ifdef NEXTBUILD` 下。
-- `sound_pulses.asm`、`sound_handlers.asm`、`pokey_ring.asm`：在另一个处理器上生成 POKEY 的采样：General Sound 的程序（`src/tsconf/gs/gs_pokey.asm`，`-DGSBUILD`）和 Covox 构建（`sound_covox.asm`）都包含 `pokey_ring.asm`；没有 `mul`（用加法），17 位计数器的指针在声卡上于 $C0 回绕（它的 16K 在 $C000），其他情况下于 $0000 回绕。
+- `sound_pulses.asm`、`sound_handlers.asm`、`pokey_ring.asm`：在另一个处理器上生成 POKEY 的采样：General Sound 的程序（`src/tsconf/gs/gs_pokey.asm`，`-DGSBUILD`）和 Covox 的声音（`sound_covox.asm`）都包含 `pokey_ring.asm`；没有 `mul`（用加法），17 位计数器的指针在声卡上于 $C0 回绕（它的 16K 在 $C000），其他情况下于 $0000 回绕。
 - `display_objs.asm`、`render.asm`、`sprites.asm`、`load_rom.asm`、`unpack.asm`、`river_raid.asm`：每台机器有自己的（这里在 `src/tsconf/` 中，见下文），做同样工作的地方沿用 Next 的名字；`ds_obj` 从 `obj_pic` 写它槽位的一个 SFILE 条目（`spr_obj`）（Next 的写槽位的两个精灵）。
 
 共用例程在 [../CODE.zh.md](../CODE.zh.md) 中描述；它们在这里的开销见上面的表。
@@ -198,12 +198,12 @@ POKEY 寄存器。
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
 | `sound_driver` | `vbi` | 原版的驱动（与 Next 上一样）。 | 840 / 1 000 |
-| `snd_frame` | `main_frame` | 什么也不做：声音由声卡生成。 | |
+| `snd_frame` | `main_frame` | 用 Covox 时（`cv_on`）`cvx_frame`；有声卡时什么也不做（声音由声卡生成）。 | |
 | `snd_out` | `apply` | 有声卡时 `gs_send`；否则什么也不做。 | |
 | `gs_send` | `snd_out` | 向端口 $BB 发命令 `GS_FRAME`（$A5），然后向 $B3 发 AUDF1–4 和 AUDC1–4，每个都在卡读走前一个之后（`gs_wait_c`：$BB 第 0 位清零；`gs_wait_d`：第 7 位）。超时（约 0.2 秒）：放弃该卡（`gs_on` 0），此后没有声音。大部分时间是在等卡。 | 2 400 / 2 400 |
 | `gs_load` | `start`（INIT_PAGE） | 命令 $F0（固件状态）：无应答则没有卡；`GS_READY`（$5A）表示程序在上次运行时已加载，直接继续使用。否则通过固件：#12 第 2 页到 $8000，#18 地址，#19/#1B 程序字节（`gs_prog`：用 incbin 引入 `build/gs_pokey.bin`），#13 跳到 `GS_ORG`（$8400），然后等待 `GS_READY`（程序先生成它的表）。`gs_on` = 1。 | 一次 |
 
-声卡的程序，`src/tsconf/gs/gs_pokey.asm`（单独构建为 `build/gs_pokey.bin`；它的 POKEY 部分是 `src/pokey_ring.asm`，Covox 构建也运行它）：
+声卡的程序，`src/tsconf/gs/gs_pokey.asm`（单独构建为 `build/gs_pokey.bin`；它的 POKEY 部分是 `src/pokey_ring.asm`，用 Covox 时主 CPU 也运行它）：
 
 | 例程 | 做什么、怎么做 |
 |---|---|
@@ -219,18 +219,17 @@ POKEY 寄存器。
 `snd_mod15/31`，`g4_tab` 结束于 $4800，栈在 $6000 以下；第 2 页在 $8000：环形缓冲 $8000–$83FF，程序从
 $8400 起；$C000 是 17 位计数器的位。
 
-## sound_covox.asm（`-DCOVOX`）：Covox 上的声音
+## sound_covox.asm：没有声卡时 Covox 上的声音
 
-由主 CPU 来做 General Sound 的工作：每帧一次 `pokey_frame`（`src/pokey_ring.asm`）写入环，由行 INT 播放。
+启动时找不到声卡时，由主 CPU 来做 General Sound 的工作：每帧一次 `pokey_frame`（`src/pokey_ring.asm`）写入环，由行 INT 播放。
 
 | 例程 | 调用者 | 做什么、怎么做 |
 |---|---|---|
-| `covox_init` | `start`（代替 `gs_load`） | 第 4 页映射到 $0000：`poly_make`（17 位计数器的 16K），`tables_make`（`snd_tables`、`snd_mod15/31`、`g4_tab` 在第 5 页）；环（$F800–$FBFF）和通道静音；`snd_w` 和中断的位置放到环的开头。 |
+| `covox_init` | `start`，`gs_load` 没有找到声卡时 | 第 4 页映射到 $0000：`poly_make`（17 位计数器的 16K），`tables_make`（`snd_tables`、`snd_mod15/31`、`g4_tab` 在第 5 页）；环（$F800–$FBFF）和通道静音；`snd_w` 和中断的位置放到环的开头；`cv_on` 为 1。 |
 | `line_int` | 行 INT（向量 $FD），每一行 | 环中的采样送到端口 $FB；DDA（`DDA_STEP`，256 次中 253 次）让它的位置（它的 `ld hl` 的操作数：`SND_RP`）在 1K 的环中前进。约 170 个时钟，每帧 320 次。 |
-| `snd_frame` | `main_frame` | 第 4 页映射到 $0000，`pokey_frame`（从 `snd_w` 起的采样，最多领先中断 `SND_LEAD`；四个通道全部），再换回 Atari 的页。 |
-| `snd_out` | `apply` | 什么也不做：环由中断播放；AY 保持静音（启动时 `ay_off`）。 |
+| `cvx_frame` | `snd_frame`（`cv_on` 时） | 第 4 页映射到 $0000，`pokey_frame`（从 `snd_w` 起的采样，最多领先中断 `SND_LEAD`；四个通道全部），再换回 Atari 的页。 |
 
-`restart` 在它的 EI 之前设置 INTMASK 3（帧 INT 和行 INT）；向量表在 $FD 处放着 `line_int`。内存：第 4 页是 17 位计数器（只在 `pokey_frame` 期间映射到 $0000），第 5 页是表（`g4_tab` 结束于 $6200，`snd_tables`、`snd_mod15/31` 在 `rnd_tab` 之后），第 6 页是 $F800 处的环，栈在它上面（至少 400 字节，用 assert 检查）。构建到 `build/covox/`（核对用的页）和 `build/river_raid_covox.spg`；由 `make check-covox` 核对。
+`restart` 在 `cv_on` 时设置 INTMASK 3（帧 INT 和行 INT），否则为 1；向量表在 $FD 处始终放着 `line_int`。`cv_on` 时 `read_input` 的 CAPS + 3 什么也不做：始终 14 MHz。内存：第 4 页是 17 位计数器（只在 `pokey_frame` 期间映射到 $0000），第 5 页是表（`g4_tab` 结束于 $6200，`snd_tables`、`snd_mod15/31` 在 `rnd_tab` 之后），第 6 页是 $F800 处的环，栈在它上面（至少 400 字节，用 assert 检查）。由 `make check` 中没有声卡的那次运行（`TSGS=0`）核对。
 
 ## load_rom.asm（INIT_PAGE，SPG 构建）：从 SD 卡读取卡带
 
@@ -251,8 +250,8 @@ Wild Commander 启动 .spg 时既不提供目录也不提供 DOS，所以程序�
 - `palette_ts.inc`：Atari 颜色 → CRAM 字（每分量 5 位，电平 0–24），C++ 移植版的 PAL 颜色（`make palette`：`tools/mkpalette_ts`）。
 - `src/vars.inc`、`src/font.inc`、`src/random.inc`：共用。
 - `src/poly.inc`：POKEY 的 4 位和 5 位序列（`src/next/tools/mkpoly`）。
-- `src/tsconf/tools/mkspg.py`：由两个块生成 SPG 1.0 文件：第 3 页（`spg_page3.bin`，INIT_PAGE 的代码）和第 4 页（`spg_page4.bin`，去掉末尾的零：`unpack.asm` 以及由 `lz_pack.lua`（与 Next 的相同）打包的第 5、2、6 页的 $7C00–$FFFF）；头部把第 4 页映射到 $C000 并从那里的 `unpack` 开始，它把第 4 页也映射到 $0000，解包到窗口 1–3，然后跳到 `start`。第三个参数 `covox` 改用 `covox_page3.bin`、`covox_page4.bin` 和 `covox.sym`（Covox 构建）。
-- `src/tsconf/tools/tscheck.cpp`：Xpeccy+ 的 TSConf 核心（及其 General Sound）与 C++ 移植版并行运行，逐帧比较。`TSCOVOX=1`：Covox 构建的页（没有声卡；它的采样取自主内存中的环）。
+- `src/tsconf/tools/mkspg.py`：由两个块生成 SPG 1.0 文件：第 3 页（`spg_page3.bin`，INIT_PAGE 的代码）和第 4 页（`spg_page4.bin`，去掉末尾的零：`unpack.asm` 以及由 `lz_pack.lua`（与 Next 的相同）打包的第 5、2、6 页的 $7C00–$FFFF）；头部把第 4 页映射到 $C000 并从那里的 `unpack` 开始，它把第 4 页也映射到 $0000，解包到窗口 1–3，然后跳到 `start`。
+- `src/tsconf/tools/tscheck.cpp`：Xpeccy+ 的 TSConf 核心（及其 General Sound）与 C++ 移植版并行运行，逐帧比较。`TSGS=0`：没有声卡，Covox 的采样取自主内存中的环。
 
 ## 修改代码前要知道的事
 
@@ -262,5 +261,5 @@ Wild Commander 启动 .spg 时既不提供目录也不提供 DOS，所以程序�
 - **中断的列表**只有一个（`ev_panel`）：`apply` 把滚动字幕的 X 写进去，并在 DI 下设置它；其中断随后在显示的帧中到来。
 - **在行尾才生效的寄存器**（GYOFFS、T1XOFFS）：在前一行的中断里设置；中断在 HSINT 208（右边框）到来，所以在 3.5–14 MHz 下都有时间。
 - **DMA** 由画面的清除（`clear_layer2_page`）、SFILE 的复制（`sfile_put`，DMA 忙时由 CPU 做）和新行的填充（`render_line`，会等待它）共用。
-- **校验**：`make check`（3 000 帧；`FRAMES=`），以及带 bot、`-stress`、TSBRIDGE、TSSPEED=1（7 MHz）、TSGS=neo 或 0 的运行，见 [README.zh.md](README.zh.md)。每次修改后都逐帧比较：状态、逐行河岸颜色、General Sound 的寄存器以及机器每帧的图像（逐像素）。Covox 构建：`make check-covox`。
+- **校验**：`make check`（3 000 帧；`FRAMES=`），以及带 bot、`-stress`、TSBRIDGE、TSSPEED=1（7 MHz）、TSGS=neo 或 0 的运行，见 [README.zh.md](README.zh.md)。每次修改后都逐帧比较：状态、逐行河岸颜色、General Sound 的寄存器以及机器每帧的图像（逐像素）。
 - **测量**：`TSHISTALL=文件`（整次运行中每条指令的时间，包括启动、中断和等待），然后 `python3 src/next/tools/prof.py build/test.sym 文件 60`；工作的平均值和最大值在 tscheck 的最后几行。`TSMSHOT=k` 从第 k 帧起写出机器的每一帧（32 帧：迟到帧的第二帧也写）；`TSBORDER=1` 打开 T；`TSSHOT=k` 加 `TSFULL=1` 写出第 k.. 帧并带边框（运行的最后一幅图边框上只有一种颜色：它停在 `apply_done`）。`TSTIME=N` 打印第 N−2..N+2 帧的工作。`TSVOL=1`：每帧 POKEY 音量之和以及卡的最高电平（必须保持在 255 以内）。`TSHISTMIN=n` 配合 `TSHISTALL`：只算工作达到 n 节拍或更多的帧（重的帧；打印其数量）。`TSHISTN=文件`（配合 `TSHISTALL`）：每条指令执行了多少次。`TSPAGES=1`：每帧对 PAGE0–3 的写入及其来源。

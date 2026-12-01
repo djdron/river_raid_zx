@@ -19,7 +19,7 @@ Lo stesso gioco, due modi di mostrarlo. Cosa differisce, e dove si vede nel codi
 | Sprite | 128 pattern di 16×16, 4 o 8 bit, scala ×2 ×4; un oggetto è uno sprite ogni 16 righe, una decorazione 6 sprite; i posti della lista fissi | una sola memoria di immagini 512×512 a 4 bit (SGPAGE), qualsiasi dimensione fino a 64×64, niente scala: ogni immagine tenuta larga 16, 32 e 64 punti; un oggetto è uno sprite, una decorazione due; le voci dello SFILE fisse |
 | Colori | NR $41 ecc., 9 bit | la CRAM attraverso la finestra FM a $E000 (`CRAM_SHADOW`): i colori e la lista degli sprite (SFILE) a $E200 sono semplici scritture in memoria |
 | Il pannello e la scritta scorrevole | la tilemap sopra tutto, il suo scorrimento Y e X dal Copper; la scritta scorrevole un anello di tile + uno sprite alla giuntura | il livello di tile 1: i caratteri come tile disegnati una volta (un carattere due tile), il gioco scrive solo la mappa; la sua Y non cambia mai (T1YOFFS 6), la sua X quella del pannello, dalla riga della scritta quella della scritta (T1XOFFS dall'interrupt del fotogramma); la scritta un anello di 32 caratteri sui 512 punti della mappa; il livello di tile 0 il grigio sotto i caratteri e il nero sopra e sotto il fiume |
-| Suono | i rumori che fa POKEY in un anello, lo zxnDMA al DAC (`pokey_frame` sul processore principale, ~26 000–39 000 dei suoi cicli a 28 MHz a fotogramma); toni puri su 3 AY | lo Z80 proprio di una General Sound suona tutto POKEY (`src/tsconf/gs/`); il processore principale invia 8 byte a fotogramma (~3 400 con il driver). Senza scheda: niente suono. La versione Covox: la CPU principale esegue `pokey_frame` in un anello, l'INT di riga lo manda alla porta $FB (~54 000 tick per fotogramma con l'INT). |
+| Suono | i rumori che fa POKEY in un anello, lo zxnDMA al DAC (`pokey_frame` sul processore principale, ~26 000–39 000 dei suoi cicli a 28 MHz a fotogramma); toni puri su 3 AY | lo Z80 proprio di una General Sound suona tutto POKEY (`src/tsconf/gs/`); il processore principale invia 8 byte a fotogramma (~3 400 con il driver). Senza scheda, sul Covox: la CPU principale esegue `pokey_frame` in un anello, l'INT di riga lo manda alla porta $FB (~54 000 tick per fotogramma con l'INT). |
 | La cartuccia | esxDOS: River_Raid.rom dalla cartella del programma | codice proprio per SD e FAT16/FAT32: la scheda viene perlustrata (Wild Commander non dà una cartella) |
 | TV | 50 o 60 Hz (CAPS + 1) | solo 50 Hz: il fotogramma della scheda |
 | Pulire l'immagine | PUSH, due pagine del Layer 2 a fotogramma | il riempimento del DMA, metà immagine a fotogramma |
@@ -138,9 +138,9 @@ Il codice del gioco, un solo file per le due macchine; ciò che differisce è so
 - `river_gen.asm`, `panel.asm`, `display.asm`, `display_simple.asm`, `display_hits.asm`, `dh_pf.asm`, `vars.inc`, `font.inc`, `random.inc`, `poly.inc`: uguali per entrambe.
 - `spans.asm`: `rl_next` (l'aiuto di `render_line` del Next) solo sul Next.
 - `game.asm`: `tm_colour` qui scrive BORDER (una voce di CRAM: `TM_*` sono le voci libere del gruppo 11 da 2, i loro colori li imposta `tm_cram`), e `TM_COLOUR` lo chiama solo mentre T è acceso; `push_line` muove `scroll` in un anello di 512 righe (9 bit) e disegna nella riga dell'immagine `scroll + RIVER_TOP`.
-- `play.asm`: `clear_layer2_page` ogni macchina ha il suo (qui in river_raid.asm, il DMA); `read_input` qui senza CAPS + 1 (niente 60 Hz), CAPS + 2 (suono spento), il secondo Kempston e il pad Mega Drive; il suo CAPS + 3 passa a turno tre velocità (14, 7, 3,5 MHz), e la versione Covox non ce l'ha (`ifndef COVOX`).
+- `play.asm`: `clear_layer2_page` ogni macchina ha il suo (qui in river_raid.asm, il DMA); `read_input` qui senza CAPS + 1 (niente 60 Hz), CAPS + 2 (suono spento), il secondo Kempston e il pad Mega Drive; il suo CAPS + 3 passa a turno tre velocità (14, 7, 3,5 MHz), e sul Covox non c'è (`cv_on`).
 - `sound.asm`: qui solo `sound_driver` e `sound_random`; il `pokey_frame` del Next e il DMA sono sotto `ifdef NEXTBUILD`.
-- `sound_pulses.asm`, `sound_handlers.asm`, `pokey_ring.asm`: i campioni di POKEY su un altro processore: il programma della General Sound (`src/tsconf/gs/gs_pokey.asm`, `-DGSBUILD`) e la versione Covox (`sound_covox.asm`) includono entrambi `pokey_ring.asm`; niente `mul` (somme), e il puntatore del contatore a 17 bit ricomincia a $C0 sulla scheda (i suoi 16K a $C000), a $0000 altrove.
+- `sound_pulses.asm`, `sound_handlers.asm`, `pokey_ring.asm`: i campioni di POKEY su un altro processore: il programma della General Sound (`src/tsconf/gs/gs_pokey.asm`, `-DGSBUILD`) e il suono sul Covox (`sound_covox.asm`) includono entrambi `pokey_ring.asm`; niente `mul` (somme), e il puntatore del contatore a 17 bit ricomincia a $C0 sulla scheda (i suoi 16K a $C000), a $0000 altrove.
 - `display_objs.asm`, `render.asm`, `sprites.asm`, `load_rom.asm`, `unpack.asm`, `river_raid.asm`: ogni macchina ha i suoi (qui in `src/tsconf/`, sotto), con i nomi del Next dove fanno lo stesso lavoro; `ds_obj` scrive l'unica voce SFILE del suo slot (`spr_obj`) da `obj_pic` (quello del Next i due sprite dello slot).
 
 Le routine comuni sono descritte in [../CODE.it.md](../CODE.it.md); i loro costi qui sono nella tabella sopra.
@@ -249,12 +249,12 @@ fotogramma.
 | routine | chiamata | cosa e come | A / B |
 |---|---|---|---|
 | `sound_driver` | `vbi` | Il driver dell'originale (come sul Next). | 840 / 1 000 |
-| `snd_frame` | `main_frame` | Niente: il suono lo fa la scheda. | |
+| `snd_frame` | `main_frame` | Sul Covox (`cv_on`) `cvx_frame`; con la scheda niente (il suono lo fa la scheda). | |
 | `snd_out` | `apply` | Con la scheda `gs_send`; altrimenti niente. | |
 | `gs_send` | `snd_out` | Il comando `GS_FRAME` ($A5) alla porta $BB, poi AUDF1–4 e AUDC1–4 a $B3, ciascuno quando la scheda ha letto il precedente (`gs_wait_c`: bit 0 di $BB azzerato; `gs_wait_d`: bit 7). Un timeout (~0,2 s): la scheda viene lasciata (`gs_on` 0), da lì niente suono. Gran parte del suo tempo è attesa della scheda. | 2 400 / 2 400 |
 | `gs_load` | `start` (INIT_PAGE) | Comando $F0 (lo stato del firmware): nessuna risposta, nessuna scheda; `GS_READY` ($5A) il programma c'è da un'esecuzione precedente, si prosegue con quello. Altrimenti attraverso il firmware: #12 pagina 2 a $8000, #18 l'indirizzo, #19/#1B i byte del programma (`gs_prog`: `build/gs_pokey.bin` con incbin), #13 un salto a `GS_ORG` ($8400), poi si aspetta `GS_READY` (il programma prima fa le sue tabelle). `gs_on` = 1. | una volta |
 
-Il programma della scheda, `src/tsconf/gs/gs_pokey.asm` (compilato a parte in `build/gs_pokey.bin`; la sua parte di POKEY è `src/pokey_ring.asm`, che esegue anche la versione Covox):
+Il programma della scheda, `src/tsconf/gs/gs_pokey.asm` (compilato a parte in `build/gs_pokey.bin`; la sua parte di POKEY è `src/pokey_ring.asm`, che sul Covox esegue anche la CPU principale):
 
 | routine | cosa e come |
 |---|---|
@@ -270,18 +270,17 @@ La sua memoria: $4000 i vettori, $4141 il gestore, da $4200 le variabili, `snd_t
 `snd_mod15/31` a $4400/$4500, `g4_tab` che finisce a $4800, lo stack sotto $6000; pagina 2 a
 $8000: l'anello $8000–$83FF, il programma da $8400; $C000 i bit del contatore a 17 bit.
 
-## sound_covox.asm (`-DCOVOX`): il suono su un Covox
+## sound_covox.asm: il suono sul Covox, senza scheda
 
-Il lavoro della General Sound fatto dalla CPU principale: `pokey_frame` (`src/pokey_ring.asm`) una volta per fotogramma in un anello, suonato dall'INT di riga.
+Il lavoro della General Sound fatto dalla CPU principale quando l'avvio non trova la scheda: `pokey_frame` (`src/pokey_ring.asm`) una volta per fotogramma in un anello, suonato dall'INT di riga.
 
 | routine | chiamata | cosa e come |
 |---|---|---|
-| `covox_init` | `start` (al posto di `gs_load`) | Pagina 4 a $0000: `poly_make` (i 16K del contatore a 17 bit), `tables_make` (`snd_tables`, `snd_mod15/31`, `g4_tab` nella pagina 5); l'anello ($F800–$FBFF) e i canali muti; `snd_w` e il posto dell'INT all'inizio dell'anello. |
+| `covox_init` | `start`, se `gs_load` non ha trovato la scheda | Pagina 4 a $0000: `poly_make` (i 16K del contatore a 17 bit), `tables_make` (`snd_tables`, `snd_mod15/31`, `g4_tab` nella pagina 5); l'anello ($F800–$FBFF) e i canali muti; `snd_w` e il posto dell'INT all'inizio dell'anello; `cv_on` 1. |
 | `line_int` | l'INT di riga (vettore $FD), ogni riga | Il campione dell'anello alla porta $FB; un DDA (`DDA_STEP` 253 su 256) ne fa avanzare il posto (l'operando del suo `ld hl`: `SND_RP`) nell'anello da 1K. ~170 tick, 320 per fotogramma. |
-| `snd_frame` | `main_frame` | La pagina 4 a $0000, `pokey_frame` (i campioni da `snd_w`, fino a `SND_LEAD` davanti all'INT; tutti e quattro i canali), di nuovo la pagina dell'Atari. |
-| `snd_out` | `apply` | Niente: l'anello lo suona l'INT; gli AY restano muti (`ay_off` all'avvio). |
+| `cvx_frame` | `snd_frame` (con `cv_on`) | La pagina 4 a $0000, `pokey_frame` (i campioni da `snd_w`, fino a `SND_LEAD` davanti all'INT; tutti e quattro i canali), di nuovo la pagina dell'Atari. |
 
-`restart` imposta INTMASK 3 (l'INT del fotogramma e quello di riga) prima del suo EI; la tabella dei vettori ha `line_int` a $FD. Memoria: pagina 4 il contatore a 17 bit (a $0000 solo durante `pokey_frame`), pagina 5 le tabelle (`g4_tab` che finisce a $6200, `snd_tables`, `snd_mod15/31` dopo `rnd_tab`), pagina 6 l'anello a $F800 con lo stack sopra (almeno 400 byte, verificati con un assert). Compilato in `build/covox/` (le pagine della verifica) e `build/river_raid_covox.spg`; verificato da `make check-covox`.
+`restart` imposta INTMASK 3 (l'INT del fotogramma e quello di riga) con `cv_on`, altrimenti 1; la tabella dei vettori ha sempre `line_int` a $FD. Il CAPS + 3 di `read_input` con `cv_on` non fa nulla: sempre 14 MHz. Memoria: pagina 4 il contatore a 17 bit (a $0000 solo durante `pokey_frame`), pagina 5 le tabelle (`g4_tab` che finisce a $6200, `snd_tables`, `snd_mod15/31` dopo `rnd_tab`), pagina 6 l'anello a $F800 con lo stack sopra (almeno 400 byte, verificati con un assert). Verificato dalla passata di `make check` senza scheda (`TSGS=0`).
 
 ## load_rom.asm (INIT_PAGE, build SPG): la cartuccia dalla scheda SD
 
@@ -303,8 +302,8 @@ buffer del settore è SPANS (libero dopo l'avvio).
 - `palette_ts.inc`: colore Atari → parola CRAM (5 bit per componente, livelli 0–24), i colori PAL del port in C++ (`make palette`: `tools/mkpalette_ts`).
 - `src/vars.inc`, `src/font.inc`, `src/random.inc`: comuni.
 - `src/poly.inc`: le sequenze a 4 e 5 bit di POKEY (`src/next/tools/mkpoly`).
-- `src/tsconf/tools/mkspg.py`: il file SPG 1.0 da due blocchi: la pagina 3 (`spg_page3.bin`, il codice della INIT_PAGE) e la pagina 4 (`spg_page4.bin` senza gli zeri finali: `unpack.asm` e $7C00–$FFFF delle pagine 5, 2, 6 impacchettate da `lz_pack.lua`, quello del Next); l'intestazione mappa la pagina 4 a $C000 e parte da `unpack`, che mappa la pagina 4 anche a $0000, spacchetta nelle finestre 1–3 e salta a `start`. Un terzo argomento `covox` prende invece `covox_page3.bin`, `covox_page4.bin` e `covox.sym` (la versione Covox).
-- `src/tsconf/tools/tscheck.cpp`: il core TSConf di Xpeccy+ (e la sua General Sound) accanto al port in C++, a ogni fotogramma. `TSCOVOX=1`: le pagine della versione Covox (niente scheda; i suoi campioni dall'anello nella memoria principale).
+- `src/tsconf/tools/mkspg.py`: il file SPG 1.0 da due blocchi: la pagina 3 (`spg_page3.bin`, il codice della INIT_PAGE) e la pagina 4 (`spg_page4.bin` senza gli zeri finali: `unpack.asm` e $7C00–$FFFF delle pagine 5, 2, 6 impacchettate da `lz_pack.lua`, quello del Next); l'intestazione mappa la pagina 4 a $C000 e parte da `unpack`, che mappa la pagina 4 anche a $0000, spacchetta nelle finestre 1–3 e salta a `start`.
+- `src/tsconf/tools/tscheck.cpp`: il core TSConf di Xpeccy+ (e la sua General Sound) accanto al port in C++, a ogni fotogramma. `TSGS=0`: niente scheda, i campioni del Covox dall'anello nella memoria principale.
 
 ## Cose da sapere prima di modificare il codice
 
@@ -317,7 +316,7 @@ buffer del settore è SPANS (libero dopo l'avvio).
 - **Il DMA** è condiviso dalla cancellazione dell'immagine (`clear_layer2_page`), dalla copia
   dello SFILE (`sfile_put`, con la CPU mentre il DMA è occupato) e dai riempimenti di una riga
   nuova (`render_line`, che lo aspetta).
-- **Le verifiche**: `make check` (3 000 fotogrammi; `FRAMES=`), e con un bot, `-stress`, TSBRIDGE, TSSPEED=1 (7 MHz), TSGS=neo o 0, come in [README.it.md](README.it.md). Dopo ogni modifica: lo stato, il colore della riva per riga, i registri della General Sound e l'immagine della macchina di ogni fotogramma, pixel per pixel. La versione Covox: `make check-covox`.
+- **Le verifiche**: `make check` (3 000 fotogrammi; `FRAMES=`), e con un bot, `-stress`, TSBRIDGE, TSSPEED=1 (7 MHz), TSGS=neo o 0, come in [README.it.md](README.it.md). Dopo ogni modifica: lo stato, il colore della riva per riga, i registri della General Sound e l'immagine della macchina di ogni fotogramma, pixel per pixel.
 - **Misurare**: `TSHISTALL=file` (il tempo di ogni istruzione nell'esecuzione, avvio, interrupt
   e attesa inclusi), poi `python3 src/next/tools/prof.py build/test.sym file 60`; la media e il
   massimo del lavoro sono nelle ultime righe di tscheck. `TSMSHOT=k` scrive ogni fotogramma

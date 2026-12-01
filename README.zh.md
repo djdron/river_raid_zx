@@ -12,13 +12,13 @@ River Raid（Activision，Atari 8 位机，1983，作者 Carol Shaw）在今天�
 
 | | [ZX Spectrum Next](next/README.zh.md) | [TS-Conf](tsconf/README.zh.md)（ZX Evolution / Pentevo） |
 |---|---|---|
-| 文件 | `river_raid.nex`（在 Browser 中打开） | `river_raid_gs.spg` 或 `river_raid_covox.spg`（从 Wild Commander 启动） |
+| 文件 | `river_raid.nex`（在 Browser 中打开） | `river_raid.spg`（从 Wild Commander 启动） |
 | ROM | `River_Raid.rom` 与 .nex 放在同一文件夹 | `River_Raid.rom` 放在 SD 卡上任意位置（FAT16/32） |
 | 河流 | Layer 2，每行的河岸点用其颜色的调色板项绘制（一套调色板） | 16 色模式，硬件卷动，每行的河岸点用其颜色的调色板项绘制（一套调色板） |
 | 敌人、飞机、导弹 | 精灵 | 精灵 |
 | 面板、滚动字幕 | tilemap | 图块层 1（与 Next 的 tilemap 一样）、精灵 |
-| 声音 | 程序模拟 POKEY 输出到 DAC（zxnDMA），纯音在 AY 上 | `_gs`：全部在 General Sound 上（由卡自己的 Z80 模拟 POKEY，单声道）；`_covox`：全部在 Covox 上（由主 CPU 像声卡那样模拟 POKEY，单声道） |
-| CPU | 28 MHz（14 MHz 也够） | 14 MHz（General Sound 版 7 MHz 也够，Covox 版需要 14 MHz） |
+| 声音 | 程序模拟 POKEY 输出到 DAC（zxnDMA），纯音在 AY 上 | 有 General Sound 时在它上面（由卡自己的 Z80 模拟 POKEY，单声道）；否则在 Covox 上（由主 CPU 像声卡那样模拟 POKEY，单声道） |
+| CPU | 28 MHz（14 MHz 也够） | 14 MHz（有 General Sound 时 7 MHz 也够；用 Covox 时始终 14 MHz） |
 | 电视制式 | PAL 50 Hz 或 NTSC 60 Hz（CAPS + 1） | PAL 50 Hz |
 | 详细说明 | [next/README.zh.md](next/README.zh.md) | [tsconf/README.zh.md](tsconf/README.zh.md) |
 
@@ -27,8 +27,8 @@ River Raid（Activision，Atari 8 位机，1983，作者 Carol Shaw）在今天�
 ## 获取
 
 每次 push 时程序都会在 GitHub 上构建：
-[Actions](https://github.com/djdron/river_raid_zx/actions)，workflow `build`，它的三个产物：`river_raid.nex`、
-`river_raid_gs.spg` 和 `river_raid_covox.spg`。需要你自己的 `River_Raid.rom`：卡带镜像，8192
+[Actions](https://github.com/djdron/river_raid_zx/actions)，workflow `build`，它的两个产物：`river_raid.nex` 和
+`river_raid.spg`。需要你自己的 `River_Raid.rom`：卡带镜像，8192
 字节，无文件头（与 C++ 移植所用的相同）。没有它时会显示一条消息请你放入，按任意键后程序再次查找。
 
 ## 操作
@@ -51,7 +51,7 @@ Next 还有几个按键（PAL/NTSC、声音、CPU 速度、在边框上显示一
 
 ```
 make deps          # sjasmplus, C++ 移植和 Xpeccy+ 下载到 deps/（需要 git、C/C++ 编译器、make、cmake、zlib）
-make               # 两者：src/next/build/river_raid.nex、src/tsconf/build/river_raid_gs.spg 和 river_raid_covox.spg
+make               # 两者：src/next/build/river_raid.nex、src/tsconf/build/river_raid.spg
 make -C src/next   # 只构建 Next 的（make -C src/tsconf：只构建 TS-Conf 的）
 ```
 
@@ -65,7 +65,7 @@ make -C src/next   # 只构建 Next 的（make -C src/tsconf：只构建 TS-Conf
 | `src/next/` | ZX Spectrum Next 自己的代码、它的 Makefile、工具和核对（[next/README.zh.md](next/README.zh.md)） |
 | `src/tsconf/` | TS-Conf 自己的代码、它的 Makefile、工具和核对，General Sound 的程序在 `gs/` 中（[tsconf/README.zh.md](tsconf/README.zh.md)） |
 | `Makefile`、`tools/` | 两个移植的 `make` 和 `make check`，`make deps`（`tools/get_deps.sh`），`tools/doc_languages.py` |
-| `.github/workflows/build.yml` | GitHub 上的构建：.nex 和两个 .spg |
+| `.github/workflows/build.yml` | GitHub 上的构建：.nex 和 .spg |
 | [docs/HOW_IT_WORKS.zh.md](docs/HOW_IT_WORKS.zh.md) | Atari 的画面、碰撞和声音在 Next 和 TS-Conf 上是怎样做出来的，面向所有人 |
 | [next/NOTES.zh.md](next/NOTES.zh.md) | Next 的程序是怎样做的、发现了什么，附数字 |
 | [tsconf/NOTES.zh.md](tsconf/NOTES.zh.md) | TS-Conf 移植自己的部分：主板、中断、General Sound 和 Covox、启动，附数字 |

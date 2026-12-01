@@ -19,7 +19,7 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 | スプライト | 16×16 のパターン 128 個、4 または 8 ビット、拡大 ×2 ×4。1 物体は 16 行ごとに 1 スプライト、装飾は 6 スプライト。リストの場所は固定 | 512×512、4 ビットの画像メモリ 1 枚（SGPAGE）、64×64 までの任意サイズ、拡大なし：各画像を幅 16、32、64 点の 3 通りで持つ。1 物体は 1 スプライト、装飾は 2。SFILE のエントリは固定 |
 | 色 | NR $41 など、9 ビット | $E000 の FM 窓経由の CRAM（`CRAM_SHADOW`）：色と $E200 のスプライトリスト（SFILE）は普通のメモリ書き込み |
 | パネルとスクロールテキスト | 最前面の tilemap、Y と X のスクロールは Copper から。スクロールテキストはタイルのリング + 継ぎ目の 1 スプライト | タイル層 1：文字は一度だけ描いたタイル（1 文字 2 タイル）、ゲームはマップだけを書く。Y は変わらない（T1YOFFS 6）、X はパネルのもの、スクロールテキストの行からはその X（T1XOFFS はフレーム割り込みが設定）。スクロールテキストはマップの 512 点にわたる 32 文字のリング。タイル層 0 は文字の下の灰色と、川の上下の黒 |
-| 音 | POKEY の音をリングへ、zxnDMA で DAC へ（メインプロセッサで `pokey_frame`、28 MHz で 1 フレーム約 26 000–39 000 サイクル）。純音は 3 つの AY で | General Sound 自身の Z80 が POKEY 全体を鳴らす（`src/tsconf/gs/`）。メインプロセッサは 1 フレーム 8 バイトを送るだけ（ドライバ込みで約 3 400）。カードがなければ音は出ない。Covox 版：メイン CPU が `pokey_frame` をリングに書き、ライン INT がそれをポート $FB に出す（割り込み込みで 1 フレーム約 54 000 クロック）。 |
+| 音 | POKEY の音をリングへ、zxnDMA で DAC へ（メインプロセッサで `pokey_frame`、28 MHz で 1 フレーム約 26 000–39 000 サイクル）。純音は 3 つの AY で | General Sound 自身の Z80 が POKEY 全体を鳴らす（`src/tsconf/gs/`）。メインプロセッサは 1 フレーム 8 バイトを送るだけ（ドライバ込みで約 3 400）。カードがなければ Covox で：メイン CPU が `pokey_frame` をリングに書き、ライン INT がそれをポート $FB に出す（割り込み込みで 1 フレーム約 54 000 クロック）。 |
 | カートリッジ | esxDOS：プログラムのフォルダから River_Raid.rom | SD と FAT16/FAT32 の自前コード：カード全体を探す（Wild Commander はフォルダを渡さない） |
 | TV | 50 または 60 Hz（CAPS + 1） | 50 Hz のみ：ボードのフレーム |
 | 画面の消去 | PUSH、1 フレーム Layer 2 の 2 ページ | DMA の塗りつぶし、1 フレーム画面の半分 |
@@ -111,9 +111,9 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 - `river_gen.asm`、`panel.asm`、`display.asm`、`display_simple.asm`、`display_hits.asm`、`dh_pf.asm`、`vars.inc`、`font.inc`、`random.inc`、`poly.inc`：両方で同じ。
 - `spans.asm`：`rl_next`（Next の `render_line` の補助）は Next だけ。
 - `game.asm`：`tm_colour` はここでは BORDER に書く（CRAM のエントリ：`TM_*` はグループ 11 の 2 以降の空きエントリで、色は `tm_cram` が設定）、`TM_COLOUR` は T がオンの間だけそれを呼ぶ；`push_line` は `scroll` を 512 ライン（9 ビット）のリングで進め、画面の `scroll + RIVER_TOP` 行に描く。
-- `play.asm`：`clear_layer2_page` は機種ごとに独自（ここでは river_raid.asm、DMA）；ここの `read_input` には CAPS + 1（60 Hz なし）、CAPS + 2（サウンドオフ）、2 つ目の Kempston、メガドライブのパッドがない；その CAPS + 3 は 3 つの速さ（14、7、3.5 MHz）を順に切り替え、Covox 版にはない（`ifndef COVOX`）。
+- `play.asm`：`clear_layer2_page` は機種ごとに独自（ここでは river_raid.asm、DMA）；ここの `read_input` には CAPS + 1（60 Hz なし）、CAPS + 2（サウンドオフ）、2 つ目の Kempston、メガドライブのパッドがない；その CAPS + 3 は 3 つの速さ（14、7、3.5 MHz）を順に切り替え、Covox のときはない（`cv_on`）。
 - `sound.asm`：ここでは `sound_driver` と `sound_random` だけ；Next の `pokey_frame` と DMA は `ifdef NEXTBUILD` の下。
-- `sound_pulses.asm`、`sound_handlers.asm`、`pokey_ring.asm`：別のプロセッサでの POKEY のサンプル：General Sound のプログラム（`src/tsconf/gs/gs_pokey.asm`、`-DGSBUILD`）と Covox 版（`sound_covox.asm`）がどちらも `pokey_ring.asm` を取り込む；`mul` なし（加算）、17 ビットカウンタのポインタはカード上では $C0 で（その 16K は $C000）、それ以外では $0000 で折り返す。
+- `sound_pulses.asm`、`sound_handlers.asm`、`pokey_ring.asm`：別のプロセッサでの POKEY のサンプル：General Sound のプログラム（`src/tsconf/gs/gs_pokey.asm`、`-DGSBUILD`）と Covox のサウンド（`sound_covox.asm`）がどちらも `pokey_ring.asm` を取り込む；`mul` なし（加算）、17 ビットカウンタのポインタはカード上では $C0 で（その 16K は $C000）、それ以外では $0000 で折り返す。
 - `display_objs.asm`、`render.asm`、`sprites.asm`、`load_rom.asm`、`unpack.asm`、`river_raid.asm`：機種ごとに独自（ここでは `src/tsconf/`、下記）、同じ仕事をするところは Next の名前；`ds_obj` はスロットの SFILE エントリ 1 つ（`spr_obj`）を `obj_pic` から書く（Next のものはスロットの 2 つのスプライト）。
 
 共有ルーチンは [../CODE.ja.md](../CODE.ja.md) で説明している；ここでのコストは上の表にある。
@@ -200,12 +200,12 @@ Next の `pokey_frame`（サンプル、パルス、17 ビットカウンタ）�
 | ルーチン | 呼び出し | 何をどうする | A / B |
 |---|---|---|---|
 | `sound_driver` | `vbi` | 元のドライバ（Next と同じ）。 | 840 / 1 000 |
-| `snd_frame` | `main_frame` | 何もしない：音はカードが作る。 | |
+| `snd_frame` | `main_frame` | Covox のとき（`cv_on`）は `cvx_frame`；カードがあれば何もしない（音はカードが作る）。 | |
 | `snd_out` | `apply` | カードがあれば `gs_send`；なければ何もしない。 | |
 | `gs_send` | `snd_out` | ポート $BB にコマンド `GS_FRAME`（$A5）、次に AUDF1–4 と AUDC1–4 を $B3 へ。それぞれカードが前のものを読んでから（`gs_wait_c`：$BB のビット 0 がクリア、`gs_wait_d`：ビット 7）。タイムアウト（約 0.2 秒）でカードを諦め（`gs_on` 0）、以後は音なし。時間の大半はカード待ち。 | 2 400 / 2 400 |
 | `gs_load` | `start`（INIT_PAGE） | コマンド $F0（ファームウェアの状態）：応答がなければカードなし。`GS_READY`（$5A）なら前回の実行のプログラムが残っているのでそのまま使う。そうでなければファームウェア経由で：#12 でページ 2 を $8000 に、#18 でアドレス、#19/#1B でプログラムのバイト（`gs_prog`：incbin した `build/gs_pokey.bin`）、#13 で `GS_ORG`（$8400）へジャンプ、そして `GS_READY` を待つ（プログラムはまずテーブルを作る）。`gs_on` = 1。 | 一度 |
 
-カードのプログラム、`src/tsconf/gs/gs_pokey.asm`（別に `build/gs_pokey.bin` へビルド；その POKEY 部分は `src/pokey_ring.asm` で、Covox 版も同じものを動かす）：
+カードのプログラム、`src/tsconf/gs/gs_pokey.asm`（別に `build/gs_pokey.bin` へビルド；その POKEY 部分は `src/pokey_ring.asm` で、Covox のときはメイン CPU も同じものを動かす）：
 
 | ルーチン | 何をどうする |
 |---|---|
@@ -221,18 +221,17 @@ Next の `pokey_frame`（サンプル、パルス、17 ビットカウンタ）�
 `snd_mod15/31`、$4800 で終わる `g4_tab`、$6000 の下にスタック。ページ 2 を $8000 に：リング $8000–$83FF、$8400
 からプログラム。$C000 に 17 ビットカウンタのビット。
 
-## sound_covox.asm（`-DCOVOX`）：Covox のサウンド
+## sound_covox.asm：カードがないときの Covox のサウンド
 
-General Sound の仕事をメイン CPU がする：1 フレームに 1 回 `pokey_frame`（`src/pokey_ring.asm`）でリングに書き、ライン INT が鳴らす。
+起動時にカードが見つからないとき、General Sound の仕事をメイン CPU がする：1 フレームに 1 回 `pokey_frame`（`src/pokey_ring.asm`）でリングに書き、ライン INT が鳴らす。
 
 | ルーチン | 呼び出し元 | 内容と方法 |
 |---|---|---|
-| `covox_init` | `start`（`gs_load` の代わり） | ページ 4 を $0000 に：`poly_make`（17 ビットカウンタの 16K）、`tables_make`（`snd_tables`、`snd_mod15/31`、`g4_tab` はページ 5）；リング（$F800–$FBFF）とチャンネルを無音に；`snd_w` と割り込みの位置をリングの先頭に。 |
+| `covox_init` | `start`、`gs_load` がカードを見つけなかったとき | ページ 4 を $0000 に：`poly_make`（17 ビットカウンタの 16K）、`tables_make`（`snd_tables`、`snd_mod15/31`、`g4_tab` はページ 5）；リング（$F800–$FBFF）とチャンネルを無音に；`snd_w` と割り込みの位置をリングの先頭に；`cv_on` を 1 に。 |
 | `line_int` | ライン INT（ベクタ $FD）、毎ライン | リングのサンプルをポート $FB へ；DDA（`DDA_STEP` 256 回中 253 回）がその位置（その `ld hl` のオペランド：`SND_RP`）を 1K のリングで進める。約 170 クロック、1 フレーム 320 回。 |
-| `snd_frame` | `main_frame` | ページ 4 を $0000 に、`pokey_frame`（`snd_w` から、割り込みより最大 `SND_LEAD` 先まで；4 チャンネルすべて）、Atari のページに戻す。 |
-| `snd_out` | `apply` | 何もしない：リングは割り込みが鳴らす；AY は無音（起動時の `ay_off`）。 |
+| `cvx_frame` | `snd_frame`（`cv_on` のとき） | ページ 4 を $0000 に、`pokey_frame`（`snd_w` から、割り込みより最大 `SND_LEAD` 先まで；4 チャンネルすべて）、Atari のページに戻す。 |
 
-`restart` は EI の前に INTMASK 3（フレーム INT とライン INT）を設定する；ベクタテーブルの $FD に `line_int`。メモリ：ページ 4 は 17 ビットカウンタ（`pokey_frame` の間だけ $0000）、ページ 5 はテーブル（`g4_tab` は $6200 で終わり、`snd_tables`、`snd_mod15/31` は `rnd_tab` の後）、ページ 6 は $F800 のリングとその上のスタック（最低 400 バイト、assert で確認）。`build/covox/`（照合用ページ）と `build/river_raid_covox.spg` にビルド；`make check-covox` で照合。
+`restart` は `cv_on` なら INTMASK 3（フレーム INT とライン INT）、そうでなければ 1 を設定する；ベクタテーブルの $FD には常に `line_int`。`cv_on` のとき `read_input` の CAPS + 3 は何もしない：常に 14 MHz。メモリ：ページ 4 は 17 ビットカウンタ（`pokey_frame` の間だけ $0000）、ページ 5 はテーブル（`g4_tab` は $6200 で終わり、`snd_tables`、`snd_mod15/31` は `rnd_tab` の後）、ページ 6 は $F800 のリングとその上のスタック（最低 400 バイト、assert で確認）。`make check` のカードなしの実行（`TSGS=0`）で照合。
 
 ## load_rom.asm（INIT_PAGE、SPG ビルド）：SD カードからカートリッジ
 
@@ -253,8 +252,8 @@ Wild Commander は .spg をフォルダも DOS もなしで起動するので、
 - `palette_ts.inc`：Atari の色 → CRAM のワード（成分あたり 5 ビット、レベル 0–24）、C++ 版の PAL の色（`make palette`：`tools/mkpalette_ts`）。
 - `src/vars.inc`、`src/font.inc`、`src/random.inc`：共有。
 - `src/poly.inc`：POKEY の 4 ビットと 5 ビットの系列（`src/next/tools/mkpoly`）。
-- `src/tsconf/tools/mkspg.py`：2 つのブロックから SPG 1.0 ファイルを作る：ページ 3（`spg_page3.bin`、INIT_PAGE のコード）とページ 4（`spg_page4.bin`、末尾のゼロは落とす：`unpack.asm` と、`lz_pack.lua`（Next と同じ）で詰めたページ 5、2、6 の $7C00–$FFFF）。ヘッダーはページ 4 を $C000 に置いてそこの `unpack` から始め、`unpack` はページ 4 を $0000 にも置き、ウィンドウ 1–3 へ展開して `start` へ飛ぶ。3 つ目の引数 `covox` で代わりに `covox_page3.bin`、`covox_page4.bin`、`covox.sym` を使う（Covox 版）。
-- `src/tsconf/tools/tscheck.cpp`：Xpeccy+ の TSConf コア（とその General Sound）を C++ 版と並べて毎フレーム比較。`TSCOVOX=1`：Covox 版のページ（カードなし；サンプルはメインメモリのリングから）。
+- `src/tsconf/tools/mkspg.py`：2 つのブロックから SPG 1.0 ファイルを作る：ページ 3（`spg_page3.bin`、INIT_PAGE のコード）とページ 4（`spg_page4.bin`、末尾のゼロは落とす：`unpack.asm` と、`lz_pack.lua`（Next と同じ）で詰めたページ 5、2、6 の $7C00–$FFFF）。ヘッダーはページ 4 を $C000 に置いてそこの `unpack` から始め、`unpack` はページ 4 を $0000 にも置き、ウィンドウ 1–3 へ展開して `start` へ飛ぶ。
+- `src/tsconf/tools/tscheck.cpp`：Xpeccy+ の TSConf コア（とその General Sound）を C++ 版と並べて毎フレーム比較。`TSGS=0`：カードなし、Covox のサンプルはメインメモリのリングから。
 
 ## コードを変える前に知っておくこと
 
@@ -264,5 +263,5 @@ Wild Commander は .spg をフォルダも DOS もなしで起動するので、
 - **割り込みのリスト**は 1 つ（`ev_panel`）：`apply` がスクロール文字の X を書き込み、DI の下でセットする。その割り込みはその後、表示中のフレームで来る。
 - **行の終わりで取り込まれるレジスター**（GYOFFS、T1XOFFS）：前の行の割り込みで設定する。割り込みは HSINT 208（右ボーダー）で来るので、3.5–14 MHz で時間がある。
 - **DMA** は画像の消去（`clear_layer2_page`）、SFILE のコピー（`sfile_put`、DMA が使用中なら CPU で）、新しいラインの塗りつぶし（`render_line`、DMA を待つ）で共有する。
-- **検証**：`make check`（3 000 フレーム、`FRAMES=`）、さらに bot、`-stress`、TSBRIDGE、TSSPEED=1（7 MHz）、TSGS=neo または 0 で、[README.ja.md](README.ja.md) の通り。変更のたびに毎フレーム：状態、行ごとの岸の色、General Sound のレジスタ、マシンの画像をピクセル単位で。Covox 版：`make check-covox`。
+- **検証**：`make check`（3 000 フレーム、`FRAMES=`）、さらに bot、`-stress`、TSBRIDGE、TSSPEED=1（7 MHz）、TSGS=neo または 0 で、[README.ja.md](README.ja.md) の通り。変更のたびに毎フレーム：状態、行ごとの岸の色、General Sound のレジスタ、マシンの画像をピクセル単位で。
 - **計測**：`TSHISTALL=ファイル`（実行全体での各命令の時間、起動・割り込み・待ちを含む）、次に `python3 src/next/tools/prof.py build/test.sym ファイル 60`；仕事の平均と最大は tscheck の最後の行にある。`TSMSHOT=k` はフレーム k からマシンの各フレームを書き出す（32 枚：遅れたフレームの 2 枚目も）；`TSBORDER=1` で T をオン；`TSSHOT=k` と `TSFULL=1` でフレーム k.. をボーダー付きで書き出す（実行の最後の画像はボーダーに 1 色しか出ない：`apply_done` で止まるため）。`TSTIME=N` はフレーム N−2..N+2 の仕事を表示。`TSVOL=1`：フレームごとの POKEY の音量の合計とカードの最高レベル（255 以下でなければならない）。`TSHISTMIN=n` と `TSHISTALL`：仕事が n ティック以上のフレームだけ（重いもの。その数を表示）。`TSHISTN=ファイル`（`TSHISTALL` と）：各命令の実行回数。`TSPAGES=1`：フレームごとの PAGE0–3 への書き込みとその出どころ。

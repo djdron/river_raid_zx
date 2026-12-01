@@ -17,13 +17,13 @@ della cartuccia.
 
 | | [ZX Spectrum Next](next/README.it.md) | [TS-Conf](tsconf/README.it.md) (ZX Evolution / Pentevo) |
 |---|---|---|
-| File | `river_raid.nex` (aperto dal Browser) | `river_raid_gs.spg` o `river_raid_covox.spg` (avviato da Wild Commander) |
+| File | `river_raid.nex` (aperto dal Browser) | `river_raid.spg` (avviato da Wild Commander) |
 | La ROM | `River_Raid.rom` nella stessa cartella del .nex | `River_Raid.rom` ovunque sulla scheda SD (FAT16/32) |
 | Il fiume | Layer 2, i punti della riva di ogni riga disegnati con la voce del loro colore (una palette) | la modalità a 16 colori con scorrimento hardware, i punti della riva di ogni riga disegnati con la voce del loro colore (una palette) |
 | Nemici, aereo, missili | sprite | sprite |
 | Pannello, scritta scorrevole | la tilemap | il livello di tile 1 (come la tilemap del Next), sprite |
-| Il suono | POKEY emulato dal programma nel DAC (zxnDMA), i toni puri sull'AY | `_gs`: tutto su una General Sound (POKEY emulato dallo Z80 della scheda, mono); `_covox`: tutto su un Covox (POKEY emulato dalla CPU principale, come sulla scheda, mono) |
-| CPU | 28 MHz (basta anche 14) | 14 MHz (la versione per General Sound basta anche a 7, quella per Covox richiede 14) |
+| Il suono | POKEY emulato dal programma nel DAC (zxnDMA), i toni puri sull'AY | su una General Sound, se c'è (POKEY emulato dallo Z80 della scheda, mono); altrimenti sul Covox (POKEY emulato dalla CPU principale, come sulla scheda, mono) |
+| CPU | 28 MHz (basta anche 14) | 14 MHz (con la General Sound basta anche 7; sul Covox sempre 14) |
 | TV | PAL 50 Hz o NTSC 60 Hz (CAPS + 1) | PAL 50 Hz |
 | Dettagli | [next/README.it.md](next/README.it.md) | [tsconf/README.it.md](tsconf/README.it.md) |
 
@@ -37,8 +37,8 @@ su hardware reale: entrambi sono verificati sull'emulatore
 ## Dove trovarlo
 
 I programmi vengono compilati su GitHub a ogni push:
-[Actions](https://github.com/djdron/river_raid_zx/actions), il workflow `build`, i suoi tre artefatti: `river_raid.nex`,
-`river_raid_gs.spg` e `river_raid_covox.spg`. Serve il tuo `River_Raid.rom`: l'immagine
+[Actions](https://github.com/djdron/river_raid_zx/actions), il workflow `build`, i suoi due artefatti: `river_raid.nex` e
+`river_raid.spg`. Serve il tuo `River_Raid.rom`: l'immagine
 della cartuccia, 8192 byte, senza intestazione (come la usa il port in C++). Senza, un messaggio
 la chiede, e dopo un tasto il programma la cerca di nuovo.
 
@@ -70,7 +70,7 @@ eseguita su libatari800 (`make -C src/next check-original`).
 
 ```
 make deps          # sjasmplus, il port in C++ e Xpeccy+ in deps/ (git, un compilatore C/C++, make, cmake, zlib)
-make               # entrambi: src/next/build/river_raid.nex, src/tsconf/build/river_raid_gs.spg e river_raid_covox.spg
+make               # entrambi: src/next/build/river_raid.nex, src/tsconf/build/river_raid.spg
 make -C src/next   # solo quello del Next (make -C src/tsconf: solo quello di TS-Conf)
 ```
 
@@ -84,7 +84,7 @@ Per compilare serve solo sjasmplus; le verifiche richiedono il resto e la tua RO
 | `src/next/` | il codice proprio dello ZX Spectrum Next, il suo Makefile, gli strumenti e le verifiche ([next/README.it.md](next/README.it.md)) |
 | `src/tsconf/` | il codice proprio di TS-Conf, il suo Makefile, gli strumenti e le verifiche, il programma per la General Sound in `gs/` ([tsconf/README.it.md](tsconf/README.it.md)) |
 | `Makefile`, `tools/` | `make` e `make check` per entrambi i port, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
-| `.github/workflows/build.yml` | la compilazione su GitHub: il .nex e entrambi gli .spg |
+| `.github/workflows/build.yml` | la compilazione su GitHub: il .nex e lo .spg |
 | [docs/HOW_IT_WORKS.it.md](docs/HOW_IT_WORKS.it.md) | come immagine, collisioni e suono dell'Atari sono fatti sul Next e su TS-Conf, per tutti |
 | [next/NOTES.it.md](next/NOTES.it.md) | come è fatto il programma per il Next e cosa si è scoperto, con i numeri |
 | [tsconf/NOTES.it.md](tsconf/NOTES.it.md) | ciò che è proprio del port per TS-Conf: la scheda, l'INT, la General Sound e il Covox, l'avvio, con i numeri |

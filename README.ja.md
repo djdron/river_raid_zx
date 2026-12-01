@@ -10,13 +10,13 @@ River Raid（Activision、Atari 8 ビット、1983、作者 Carol Shaw）を今�
 
 | | [ZX Spectrum Next](next/README.ja.md) | [TS-Conf](tsconf/README.ja.md)（ZX Evolution / Pentevo） |
 |---|---|---|
-| ファイル | `river_raid.nex`（Browser で開く） | `river_raid_gs.spg` または `river_raid_covox.spg`（Wild Commander から起動） |
+| ファイル | `river_raid.nex`（Browser で開く） | `river_raid.spg`（Wild Commander から起動） |
 | ROM | `River_Raid.rom` を .nex と同じフォルダーに | `River_Raid.rom` を SD カードのどこにでも（FAT16/32） |
 | 川 | Layer 2、各ラインの岸の点をその色のパレット項目で描く（パレット 1 つ） | 16 色モード、ハードウェアスクロール、各ラインの岸の点をその色のパレット項目で描く（パレット 1 つ） |
 | 敵、飛行機、ミサイル | スプライト | スプライト |
 | パネル、スクロール文字 | タイルマップ | タイル層 1（Next のタイルマップと同じ）、スプライト |
-| サウンド | プログラムが POKEY をエミュレートして DAC へ（zxnDMA）、純音は AY | `_gs`：すべて General Sound で（カード自身の Z80 が POKEY をエミュレート、モノラル）；`_covox`：すべて Covox で（メイン CPU がカードと同じように POKEY をエミュレート、モノラル） |
-| CPU | 28 MHz（14 MHz でも間に合う） | 14 MHz（General Sound 版は 7 MHz でも間に合い、Covox 版は 14 MHz が必要） |
+| サウンド | プログラムが POKEY をエミュレートして DAC へ（zxnDMA）、純音は AY | General Sound があればそれで（カード自身の Z80 が POKEY をエミュレート、モノラル）；なければ Covox で（メイン CPU がカードと同じように POKEY をエミュレート、モノラル） |
+| CPU | 28 MHz（14 MHz でも間に合う） | 14 MHz（General Sound なら 7 MHz でも間に合う；Covox では常に 14 MHz） |
 | テレビ方式 | PAL 50 Hz または NTSC 60 Hz（CAPS + 1） | PAL 50 Hz |
 | 詳細 | [next/README.ja.md](next/README.ja.md) | [tsconf/README.ja.md](tsconf/README.ja.md) |
 
@@ -25,8 +25,8 @@ River Raid（Activision、Atari 8 ビット、1983、作者 Carol Shaw）を今�
 ## 入手方法
 
 プログラムは push のたびに GitHub でビルドされる：
-[Actions](https://github.com/djdron/river_raid_zx/actions)、workflow `build` の 3 つの成果物：`river_raid.nex`、
-`river_raid_gs.spg`、`river_raid_covox.spg`。自分の `River_Raid.rom`（カートリッジのイメージ、8192
+[Actions](https://github.com/djdron/river_raid_zx/actions)、workflow `build` の 2 つの成果物：`river_raid.nex` と
+`river_raid.spg`。自分の `River_Raid.rom`（カートリッジのイメージ、8192
 バイト、ヘッダなし、C++ 移植と同じもの）が必要。ないとそれを求めるメッセージが出て、キーを押すとプログラムが再び探す。
 
 ## 操作
@@ -49,7 +49,7 @@ Next にはさらにいくつかのキーがあります（PAL/NTSC、サウン�
 
 ```
 make deps          # sjasmplus, C++ 移植、Xpeccy+ を deps/ へ（git、C/C++ コンパイラ、make、cmake、zlib が必要）
-make               # 両方：src/next/build/river_raid.nex、src/tsconf/build/river_raid_gs.spg と river_raid_covox.spg
+make               # 両方：src/next/build/river_raid.nex、src/tsconf/build/river_raid.spg
 make -C src/next   # Next のものだけ（make -C src/tsconf：TS-Conf のものだけ）
 ```
 
@@ -63,7 +63,7 @@ make -C src/next   # Next のものだけ（make -C src/tsconf：TS-Conf のも�
 | `src/next/` | ZX Spectrum Next 独自のコード、その Makefile、ツール、照合（[next/README.ja.md](next/README.ja.md)） |
 | `src/tsconf/` | TS-Conf 独自のコード、その Makefile、ツール、照合、`gs/` に General Sound 用プログラム（[tsconf/README.ja.md](tsconf/README.ja.md)） |
 | `Makefile`、`tools/` | 両移植の `make` と `make check`、`make deps`（`tools/get_deps.sh`）、`tools/doc_languages.py` |
-| `.github/workflows/build.yml` | GitHub でのビルド：.nex と 2 つの .spg |
+| `.github/workflows/build.yml` | GitHub でのビルド：.nex と .spg |
 | [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md) | Atari の画面・衝突・サウンドを Next と TS-Conf でどう作っているか、誰にでも読める説明 |
 | [next/NOTES.ja.md](next/NOTES.ja.md) | Next のプログラムの作り方と分かったこと、数値つき |
 | [tsconf/NOTES.ja.md](tsconf/NOTES.ja.md) | TS-Conf 移植独自の部分：ボード、割り込み、General Sound と Covox、起動、数値つき |

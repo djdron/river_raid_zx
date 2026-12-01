@@ -16,13 +16,13 @@ Gry w nim nie ma: program w czasie działania czyta twój własny obraz kartrid�
 
 | | [ZX Spectrum Next](next/README.pl.md) | [TS-Conf](tsconf/README.pl.md) (ZX Evolution / Pentevo) |
 |---|---|---|
-| Plik | `river_raid.nex` (otwierany w Browserze) | `river_raid_gs.spg` lub `river_raid_covox.spg` (uruchamiany z Wild Commandera) |
+| Plik | `river_raid.nex` (otwierany w Browserze) | `river_raid.spg` (uruchamiany z Wild Commandera) |
 | ROM | `River_Raid.rom` w tym samym folderze co .nex | `River_Raid.rom` gdziekolwiek na karcie SD (FAT16/32) |
 | Rzeka | Layer 2, punkty brzegu każdej linii rysowane wpisem jej koloru (jedna paleta) | tryb 16 kolorów przewijany sprzętowo, punkty brzegu każdej linii rysowane wpisem jej koloru (jedna paleta) |
 | Wrogowie, samolot, pociski | sprite'y | sprite'y |
 | Panel, przewijany napis | tilemap | warstwa kafelków 1 (jak tilemap Nexta), sprite'y |
-| Dźwięk | POKEY emulowany przez program do DAC (zxnDMA), czyste tony na AY | `_gs`: całość na General Sound (POKEY emuluje własny Z80 karty, mono); `_covox`: całość na Covox (POKEY emuluje główny procesor, jak na karcie, mono) |
-| Procesor | 28 MHz (mieści się i w 14) | 14 MHz (wersja na General Sound mieści się i w 7, wersja na Covox wymaga 14) |
+| Dźwięk | POKEY emulowany przez program do DAC (zxnDMA), czyste tony na AY | na General Sound, jeśli jest (POKEY emuluje własny Z80 karty, mono); inaczej na Covox (POKEY emuluje główny procesor, jak na karcie, mono) |
+| Procesor | 28 MHz (mieści się i w 14) | 14 MHz (z General Sound mieści się i w 7; na Covox zawsze 14) |
 | TV | PAL 50 Hz lub NTSC 60 Hz (CAPS + 1) | PAL 50 Hz |
 | Szczegóły | [next/README.pl.md](next/README.pl.md) | [tsconf/README.pl.md](tsconf/README.pl.md) |
 
@@ -35,8 +35,8 @@ jeszcze nie były uruchamiane: oba sprawdzane są na emulatorze
 ## Skąd wziąć
 
 Programy są budowane na GitHubie przy każdym pushu:
-[Actions](https://github.com/djdron/river_raid_zx/actions), workflow `build`, jego trzy artefakty: `river_raid.nex`,
-`river_raid_gs.spg` i `river_raid_covox.spg`. Potrzebny jest własny `River_Raid.rom`: obraz
+[Actions](https://github.com/djdron/river_raid_zx/actions), workflow `build`, jego dwa artefakty: `river_raid.nex` i
+`river_raid.spg`. Potrzebny jest własny `River_Raid.rom`: obraz
 kartridża, 8192 bajty, bez nagłówka (jak w porcie C++). Bez niego pojawia się komunikat z
 prośbą o niego, a po naciśnięciu klawisza program szuka ponownie.
 
@@ -67,7 +67,7 @@ klatek). Program na Next porównano też z samym oryginalnym kartridżem na liba
 
 ```
 make deps          # sjasmplus, port C++ i Xpeccy+ do deps/ (git, kompilator C/C++, make, cmake, zlib)
-make               # oba: src/next/build/river_raid.nex, src/tsconf/build/river_raid_gs.spg i river_raid_covox.spg
+make               # oba: src/next/build/river_raid.nex, src/tsconf/build/river_raid.spg
 make -C src/next   # tylko na Next (make -C src/tsconf: tylko na TS-Conf)
 ```
 
@@ -81,7 +81,7 @@ Do budowania potrzebny jest tylko sjasmplus; testom reszta i twój ROM w `rom/Ri
 | `src/next/` | własny kod ZX Spectrum Next, jego Makefile, narzędzia i testy ([next/README.pl.md](next/README.pl.md)) |
 | `src/tsconf/` | własny kod TS-Conf, jego Makefile, narzędzia i testy, program dla General Sound w `gs/` ([tsconf/README.pl.md](tsconf/README.pl.md)) |
 | `Makefile`, `tools/` | `make` i `make check` dla obu portów, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
-| `.github/workflows/build.yml` | budowanie na GitHubie: .nex i oba .spg |
+| `.github/workflows/build.yml` | budowanie na GitHubie: .nex i .spg |
 | [docs/HOW_IT_WORKS.pl.md](docs/HOW_IT_WORKS.pl.md) | jak obraz, kolizje i dźwięk Atari zrobiono na Next i na TS-Conf, dla wszystkich |
 | [next/NOTES.pl.md](next/NOTES.pl.md) | jak zrobiono program na Next i co ustalono, z liczbami |
 | [tsconf/NOTES.pl.md](tsconf/NOTES.pl.md) | własne sprawy portu na TS-Conf: płyta, przerwanie, General Sound i Covox, start, z liczbami |

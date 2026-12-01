@@ -30,12 +30,12 @@ TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和
 - **面板**：图块层 1，与 Next 的 tilemap 一样：字符作为图块画一次（第一行和滚动字幕还各有下移 4 点和 1 点画的图块，所以 T1YOFFS 永不改变），游戏只写地图；滚动字幕的 X 是从它那一行起的 T1XOFFS（INT）；图块层 0 是它下面的灰色和河流上方的黑色。
 - 复位后的**清除**：用 DMA，从复位的第二帧开始，期间河流的颜色为黑色（河流立即变黑，与 C++ 移植一样）。
 - **DMA** 还在每帧把精灵的条目复制到 SFILE（`sfile_put`，来自 `spr_list`），并填充新河流行的颜色（`render_line`：整行用河岸颜色，然后是水的空隙，按字）；它忙的时候（重置后的清除）由 CPU 来做。**T** 像在 Next 上一样在边框上显示一帧的工作（BORDER 占用一个 CRAM 条目：第 11 组从 2 开始的空闲条目，`tm_cram`）。**CAPS + 3** 切换 CPU：14、7、3.5 MHz 轮换（SYSCONFIG、`cpu_spd`；程序以 14 启动）。
-- **SPG**（给 Wild Commander 用的 SPG 1.0，`src/tsconf/tools/mkspg.py`）：两个构建，`river_raid_gs.spg`（General Sound）和 `river_raid_covox.spg`（`-DCOVOX`）；常驻部分在 $5B00（为 0 时 WC 不启动它）；程序自己在 SD 卡上任意位置找到 `River_Raid.rom`（Z-controller，FAT16/32，`load_rom.asm`）。GitHub workflow `build` 构建两者（构件）。主块是打包的：第 4 页，`unpack.asm` 和第 5、2、6 页（`src/lz_pack.lua`，与 Next 共用）：17 920 和 17 408 字节；`make check` 用各页核对解包程序（`TSPAGES`）。
-- **声音**：有 General Sound 时全部由它播放：声卡的 Z80 运行 Next 的 `pokey_frame` 和脉冲代码（`src/tsconf/gs/gs_pokey.asm`，约 1.9K 的程序位于第 2 页的 $8400，环在 $8000，17 位计数器的 16K 在 $C000 按递推公式 q(k) = q(k−9)^q(k−11)^q(k−12)^q(k−17) 生成），它的中断（每秒 37 500 次）在 256 次中取 108 次采样（每秒 15 820 个）送到全部四个声道，1 和 2 左，3 和 4 右，每级音量 4（四个声道都为 15 时电平 0-240；像 Next 那样每级 8 时，爆炸叠加会超过 255 而回绕：嘶嘶声）（单声道，用户的要求：AY 是立体声）。`gs_load`（启动时）询问声卡状态（$F0：程序回答 $5A，所以第二次运行会继续使用它），否则通过固件上传（#12 页，#18/#19/#1B 字节，#13 跳转）——不用 $F4 复位：在 Xpeccy+ 的 2M 声卡上固件启动约需 5 秒。`apply` 每帧发送一个命令和 8 个数据字节（AUDF1-4、AUDC1-4）；没有声卡或声卡不再应答时没有声音（AY 保持静音，`ay_off`）。
-- **Covox**（`river_raid_covox.spg`，没有 General Sound）：主 CPU 每帧运行与声卡相同的 `pokey_frame`（`src/pokey_ring.asm`，与声卡程序共用），写入 $F800 处的环（第 6 页，栈的下面；17 位计数器的 16K 在第 4 页，期间映射到 $0000，表在第 5 页），四个通道全部都在，与声卡一样；行中断（INTMASK 3，向量 $FD：每行一次，每帧 320 次）把一个采样送到端口 $FB，DDA 在 256 次中取 253 次（每秒 15 812）。AY 保持静音：纯音放在 AY、噪声放在 Covox 时，两者的比例由模拟器决定（Xpeccy+：Covox 的满量程只有一个 AY 通道的四分之一，噪声太轻）；全部放在 Covox 上就是原版的比例。始终 14 MHz（没有 CAPS + 3）：行中断约 170 个时钟，每帧约 54 000；纯音通道平均每帧多约 2 500。`TSCOVOX=1` 配合 `build/covox` 核对采样（数量与中断取走的相同，从未被追上）以及它们与 C++ 移植 PokeySound 的 RMS（相差约 1% 以内）；电平在机器人的游戏中最高 152，`-stress` 中 164。
-- **速度**（14 MHz，每帧约 287 000）：演示平均约 29 600，最多约 43 400；从第 80 座桥的 `-stress` 约 55 600 / 约 78 400；7 MHz 下（每帧约 143 000）从第 80 座桥的 `-stress` 约 45 800 / 约 60 500（没有迟到的帧）；3.5 MHz 下（CAPS + 3，每帧约 71 700）机器人 1 从开始的 `-stress` 约 23 800 / 约 39 800（没有迟到）；从第 80 座桥的 `-stress` 约 45 800 / 约 65 700（没有迟到）。 Covox 构建（含中断）：演示约 68 600 / 约 87 600，机器人 1 约 79 200 / 约 119 200，从第 80 座桥的 `-stress` 约 128 000 / 约 183 000（没有迟到）。
-- **tscheck 环境变量**：TSGS（默认 gs，neo，0）、TSWAV / TSWAVCPP、TSSPEED、TSBRIDGE、TSGHOST、NXGAME、TSSHOT（加 TSFULL 为带边框的整帧）、TSBORDER（打开 T）、TSDIFF、TSTIME、TSBUSY；`-spg 文件 帧数 out.ppm -sd 文件夹` 用主机文件夹充当卡运行 SPG。 TSCOVOX=1 配合 `build/covox`：Covox 构建。
-- **未决**：还没在真正的 Evo/Pentevo 上运行（键盘、Kempston、SD 读取、GS 和 NeoGS 的真实固件都按 Xpeccy+ 的模拟）；GS 程序一旦装进声卡就一直留到断电（更新的构建不会覆盖上传）；声音已与 C++ 移植做了数值比较（寄存器完全一致，音量包络相似度 0.96），用户在 Xpeccy+ 上试听。DMA 的 SFILE 复制和行填充以及 T 键只在 Xpeccy+ 上试过。 Covox 构建只在 Xpeccy+ 上听过（它的 Covox 在端口 $FB）。
+- **SPG**（给 Wild Commander 用的 SPG 1.0，`src/tsconf/tools/mkspg.py`）：一个构建，`river_raid.spg`（有 General Sound 用它，否则用 Covox）；常驻部分在 $5B00（为 0 时 WC 不启动它）；程序自己在 SD 卡上任意位置找到 `River_Raid.rom`（Z-controller，FAT16/32，`load_rom.asm`）。GitHub workflow `build` 构建它（构件）。主块是打包的：第 4 页，`unpack.asm` 和第 5、2、6 页（`src/lz_pack.lua`，与 Next 共用）：19 456 字节；`make check` 用各页核对解包程序（`TSPAGES`）。
+- **声音**：有 General Sound 时全部由它播放：声卡的 Z80 运行 Next 的 `pokey_frame` 和脉冲代码（`src/tsconf/gs/gs_pokey.asm`，约 1.9K 的程序位于第 2 页的 $8400，环在 $8000，17 位计数器的 16K 在 $C000 按递推公式 q(k) = q(k−9)^q(k−11)^q(k−12)^q(k−17) 生成），它的中断（每秒 37 500 次）在 256 次中取 108 次采样（每秒 15 820 个）送到全部四个声道，1 和 2 左，3 和 4 右，每级音量 4（四个声道都为 15 时电平 0-240；像 Next 那样每级 8 时，爆炸叠加会超过 255 而回绕：嘶嘶声）（单声道，用户的要求：AY 是立体声）。`gs_load`（启动时）询问声卡状态（$F0：程序回答 $5A，所以第二次运行会继续使用它），否则通过固件上传（#12 页，#18/#19/#1B 字节，#13 跳转）——不用 $F4 复位：在 Xpeccy+ 的 2M 声卡上固件启动约需 5 秒。`apply` 每帧发送一个命令和 8 个数据字节（AUDF1-4、AUDC1-4）；没有声卡时用 Covox（见下）；声卡不再应答时没有声音。AY 保持静音（`ay_off`）。
+- **Covox**（启动时没有找到 General Sound：`covox_init`，`cv_on`）：主 CPU 每帧运行与声卡相同的 `pokey_frame`（`src/pokey_ring.asm`，与声卡程序共用），写入 $F800 处的环（第 6 页，栈的下面；17 位计数器的 16K 在第 4 页，期间映射到 $0000，表在第 5 页），四个通道全部都在，与声卡一样；行中断（INTMASK 3，向量 $FD：每行一次，每帧 320 次）把一个采样送到端口 $FB，DDA 在 256 次中取 253 次（每秒 15 812）。AY 保持静音：纯音放在 AY、噪声放在 Covox 时，两者的比例由模拟器决定（Xpeccy+：Covox 的满量程只有一个 AY 通道的四分之一，噪声太轻）；全部放在 Covox 上就是原版的比例。始终 14 MHz（没有 CAPS + 3）：行中断约 170 个时钟，每帧约 54 000；纯音通道平均每帧多约 2 500。`TSGS=0` 核对采样（数量与中断取走的相同，从未被追上）以及它们与 C++ 移植 PokeySound 的 RMS（相差约 1% 以内）；电平在机器人的游戏中最高 152，`-stress` 中 164。在 7 MHz（强制：TSSPEED=1）下行中断占一帧的约 38%：机器人的游戏来得及（最多约 132 900，共约 143 400），`-stress` 来不及（差约 40 000，迟到的帧要算更多采样，落后得更多）；3.5 MHz 下约 76%：游戏极慢，声音断续，但不会崩溃。所以始终 14 MHz。它最初是单独的构建（`-DCOVOX`），后来与 GS 构建合并。
+- **速度**（14 MHz，每帧约 287 000）：演示平均约 29 600，最多约 43 400；从第 80 座桥的 `-stress` 约 55 600 / 约 78 400；7 MHz 下（每帧约 143 000）从第 80 座桥的 `-stress` 约 45 800 / 约 60 500（没有迟到的帧）；3.5 MHz 下（CAPS + 3，每帧约 71 700）机器人 1 从开始的 `-stress` 约 23 800 / 约 39 800（没有迟到）；从第 80 座桥的 `-stress` 约 45 800 / 约 65 700（没有迟到）。 用 Covox 时（含中断）：演示约 68 600 / 约 87 600，机器人 1 约 79 200 / 约 119 200，从第 80 座桥的 `-stress` 约 128 000 / 约 183 000（没有迟到）。
+- **tscheck 环境变量**：TSGS（默认 gs，neo，0）、TSWAV / TSWAVCPP、TSSPEED、TSBRIDGE、TSGHOST、NXGAME、TSSHOT（加 TSFULL 为带边框的整帧）、TSBORDER（打开 T）、TSDIFF、TSTIME、TSBUSY；`-spg 文件 帧数 out.ppm -sd 文件夹` 用主机文件夹充当卡运行 SPG。 TSGS=0：没有声卡，用 Covox（核对它的采样）。
+- **未决**：还没在真正的 Evo/Pentevo 上运行（键盘、Kempston、SD 读取、GS 和 NeoGS 的真实固件都按 Xpeccy+ 的模拟）；GS 程序一旦装进声卡就一直留到断电（更新的构建不会覆盖上传）；声音已与 C++ 移植做了数值比较（寄存器完全一致，音量包络相似度 0.96），用户在 Xpeccy+ 上试听。DMA 的 SFILE 复制和行填充以及 T 键只在 Xpeccy+ 上试过。 Covox 只在 Xpeccy+ 上听过（它的 Covox 在端口 $FB）。
 
 ## 需要什么
 - 整个项目文件夹；`make deps` 把 sjasmplus、C++ 移植和 Xpeccy+ 取到 `deps/`。
@@ -49,7 +49,7 @@ TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和
 | `src/river_gen.asm` | 河流生成器（逐行对应 `river_gen.cpp`） |
 | `src/game.asm` | 演示模式的开始、`prepare`、物体的移动、VBI（颜色、滚动字幕、POKEY 计数器） |
 | `src/sound.asm`、`src/next/sound_frame.asm`、`src/sound_pulses.asm`、`src/next/sound_ay.asm`、`src/next/sound_ay_run.asm` | 声音驱动（POKEY 寄存器）、AY 上的纯音、把 POKEY 仿真到 DMA 的环、DMA 和 DAC 的设置（声道的脉冲和 AY 的每帧代码在第 6 页：DMA 通过 MMU 读取 $7C00 处的环，所以声音播放时不能在 $6000-$7FFF 映射别的页） |
-| `src/pokey_ring.asm` | 在另一个 Z80 上把 POKEY 变成采样环：General Sound 的程序和 TS-Conf 的 Covox 构建（`pokey_frame`、`snd_fill`、`snd_sum`、`poly_make`、`tables_make`） |
+| `src/pokey_ring.asm` | 在另一个 Z80 上把 POKEY 变成采样环：General Sound 的程序和 TS-Conf 在 Covox 上的声音（`pokey_frame`、`snd_fill`、`snd_sum`、`poly_make`、`tables_make`） |
 | `src/next/`、`src/tsconf/` | 各台机器自己的文件、它的 Makefile、`tools/` 和 `build/`；`src/` 中其余的是共用的 |
 | `src/play.asm` | 主循环：操作、暂停、飞机、爆炸、坠毁、复位、新游戏 |
 | `src/panel.asm` | 面板字符（第 6 页）：`panel_put` 只在字符变化时写入，并把它记入 `panel_frame` 的列表；`print_bcd`、`show_lives` 不打印已有的内容（`pb_cache`、`sl_last`） |
@@ -89,7 +89,7 @@ TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和
 ## 环境限制
 - sjasmplus 1.24.1（提交 5c44bea），Xpeccy+ 提交 0ec06e33，river_raid 提交 7c3ac8c（分支 `oop`）：`tools/get_deps.sh`。程序跟随的 C++ 移植的每一次改动，都需要把这个提交也移过去。Xpeccy+ 2026.10.1（用户的那个）会画出可见行以下的行，而无窗口的核心不画（`NXFULL=1` 写出整个帧缓冲）。
 - Xpeccy+ 的 Next 内核通过 libxpeccy 无窗口使用：没有固件（调色板从 0 开始），不调用 `comp_power_on`；60 Hz 时画面从 Layer 2 的第 0 行开始，50 Hz 时从第 24 行开始。
-- 检查需要 ROM；CI（`.github/workflows/build.yml`）只构建：.nex 和两个 .spg（构件不打成 zip）。
+- 检查需要 ROM；CI（`.github/workflows/build.yml`）只构建：.nex 和 .spg（构件不打成 zip）。
 - 代码用制表符缩进。文档：`X.md` 英文，`X.ru.md` 俄文，以及 `X.uk.md`、`X.de.md`、`X.pl.md`、`X.it.md`、`X.es.md`、`X.zh.md`、`X.ja.md`（与 C++ 移植相同）。`tools/doc_languages.py` 在每个标题下写出语言行（新译文中那里写 LANGUAGES 一词）。文档的改动要进入所有语言。
 - 提交：作者 `djdron <djdron@gmail.com>`，信息以 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` 结尾，不带会话链接。
 
@@ -127,4 +127,4 @@ nxcheck 在每帧之后核对：游戏状态，Layer 2 中每个河流行对照 
 - `ds_edge_test`（重帧中约 12 000）：一次性用物体的矩形框对比它所有行的空隙；在没有唤醒的帧中跳过沉睡的物体（平均 −8 000，不是最差的帧；先在 C++ 移植中做）。
 - 如果需要：AY 的纯音用立体声（NR $09）。
 - 在真正的 Next 上运行（键盘、摇杆、DMA 声音、ROM 加载、带内存等待的速度）。
-- TS-Conf：在真正的 Evo/Pentevo 上运行两个 SPG（有 General Sound 或 NeoGS，以及用 Covox）。
+- TS-Conf：在真正的 Evo/Pentevo 上运行 SPG（有 General Sound 或 NeoGS，以及没有声卡时用 Covox）。

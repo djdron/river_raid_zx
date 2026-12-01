@@ -15,13 +15,13 @@ C++-порта [djdron/river_raid](https://github.com/djdron/river_raid): в н�
 
 | | [ZX Spectrum Next](next/README.ru.md) | [TS-Conf](tsconf/README.ru.md) (ZX Evolution / Pentevo) |
 |---|---|---|
-| Файл | `river_raid.nex` (открывается в Browser) | `river_raid_gs.spg` или `river_raid_covox.spg` (запускается из Wild Commander) |
+| Файл | `river_raid.nex` (открывается в Browser) | `river_raid.spg` (запускается из Wild Commander) |
 | ROM | `River_Raid.rom` в той же папке, что и .nex | `River_Raid.rom` где угодно на SD-карте (FAT16/32) |
 | Река | Layer 2, точки берега каждой строки рисуются своим индексом цвета (одна палитра) | режим 16 цветов с аппаратной прокруткой, точки берега каждой строки рисуются своим индексом цвета (одна палитра) |
 | Враги, самолёт, ракеты | спрайты | спрайты |
 | Панель, бегущая строка | tilemap | слой тайлов 1 (как tilemap у Next), спрайты |
-| Звук | POKEY эмулирует программа в ЦАП (zxnDMA), чистые тоны на AY | `_gs`: весь на General Sound (POKEY эмулирует свой Z80 карты, моно); `_covox`: весь на Covox (POKEY эмулирует основной процессор, как на карте, моно) |
-| Процессор | 28 МГц (успевает и на 14) | 14 МГц (сборка для General Sound успевает и на 7, для Covox нужно 14) |
+| Звук | POKEY эмулирует программа в ЦАП (zxnDMA), чистые тоны на AY | на General Sound, если она есть (POKEY эмулирует свой Z80 карты, моно); иначе на Covox (POKEY эмулирует основной процессор, как на карте, моно) |
+| Процессор | 28 МГц (успевает и на 14) | 14 МГц (с General Sound успевает и на 7; на Covox всегда 14) |
 | ТВ | PAL 50 Гц или NTSC 60 Гц (CAPS + 1) | PAL 50 Гц |
 | Подробно | [next/README.ru.md](next/README.ru.md) | [tsconf/README.ru.md](tsconf/README.ru.md) |
 
@@ -34,8 +34,8 @@ C++-порта [djdron/river_raid](https://github.com/djdron/river_raid): в н�
 ## Где взять
 
 Программы собираются на GitHub при каждом push:
-[Actions](https://github.com/djdron/river_raid_zx/actions), workflow `build`, три его артефакта: `river_raid.nex`,
-`river_raid_gs.spg` и `river_raid_covox.spg`. Нужен свой `River_Raid.rom`: образ картриджа,
+[Actions](https://github.com/djdron/river_raid_zx/actions), workflow `build`, два его артефакта: `river_raid.nex` и
+`river_raid.spg`. Нужен свой `River_Raid.rom`: образ картриджа,
 8192 байта, без заголовка (как у C++-порта). Без него появляется сообщение с просьбой его
 положить, а после нажатия клавиши программа ищет снова.
 
@@ -66,7 +66,7 @@ C++-порта [djdron/river_raid](https://github.com/djdron/river_raid): в н�
 
 ```
 make deps          # sjasmplus, C++-порт и Xpeccy+ в deps/ (git, компилятор C/C++, make, cmake, zlib)
-make               # оба: src/next/build/river_raid.nex, src/tsconf/build/river_raid_gs.spg и river_raid_covox.spg
+make               # оба: src/next/build/river_raid.nex, src/tsconf/build/river_raid.spg
 make -C src/next   # только для Next (make -C src/tsconf: только для TS-Conf)
 ```
 
@@ -80,7 +80,7 @@ make -C src/next   # только для Next (make -C src/tsconf: только 
 | `src/next/` | свой код ZX Spectrum Next, его Makefile, инструменты и проверки ([next/README.ru.md](next/README.ru.md)) |
 | `src/tsconf/` | свой код TS-Conf, его Makefile, инструменты и проверки, программа для General Sound в `gs/` ([tsconf/README.ru.md](tsconf/README.ru.md)) |
 | `Makefile`, `tools/` | `make` и `make check` для обоих портов, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
-| `.github/workflows/build.yml` | сборка на GitHub: .nex и оба .spg |
+| `.github/workflows/build.yml` | сборка на GitHub: .nex и .spg |
 | [docs/HOW_IT_WORKS.ru.md](docs/HOW_IT_WORKS.ru.md) | как картинка, столкновения и звук Atari сделаны на Next и на TS-Conf, для всех |
 | [next/NOTES.ru.md](next/NOTES.ru.md) | как сделана программа для Next и что выяснилось, с цифрами |
 | [tsconf/NOTES.ru.md](tsconf/NOTES.ru.md) | своё у порта для TS-Conf: плата, прерывание, General Sound и Covox, старт, с цифрами |

@@ -19,7 +19,7 @@ The same game, two ways of showing it. What differs, and where it shows in the c
 | Sprites | 128 patterns of 16×16, 4 or 8 bits, scale ×2 ×4; an object is a sprite per 16 rows, a decoration 6 sprites; the list's places fixed | one 512×512 4-bit picture memory (SGPAGE), any size to 64×64, no scale: each picture kept at 16, 32 and 64 dots across; an object is one sprite, a decoration two; the SFILE's entries fixed |
 | Colours | NR $41 etc., 9 bits | CRAM through the FM window at $E000 (`CRAM_SHADOW`): the colours, and the sprites' list (SFILE) at $E200, are plain memory writes |
 | The panel and the scrolling line | the tilemap over everything, its Y and X scroll by the Copper; the scrolling line a ring of tiles + one sprite at the wrap | tile layer 1: the characters as tiles drawn once (a character two tiles), the game writes only the map; its Y never changes (T1YOFFS 6), its X the panel's, from the scrolling line's row the line's (T1XOFFS by the frame INT); the scrolling line a ring of 32 characters across the map's 512 dots; tile layer 0 the grey under the characters and the black above and below the river |
-| Sound | the noises POKEY makes into a ring, the zxnDMA to the DAC (`pokey_frame` on the main CPU, ~26 000–39 000 of its 28 MHz ticks a frame); pure tones on 3 AYs | a General Sound's own Z80 plays all of POKEY (`src/tsconf/gs/`); the main CPU sends 8 bytes a frame (~3 400 with the driver). Without a card: no sound. The Covox build: the main CPU runs `pokey_frame` into a ring, the line INT puts it out to port $FB (~54 000 ticks a frame with the INT). |
+| Sound | the noises POKEY makes into a ring, the zxnDMA to the DAC (`pokey_frame` on the main CPU, ~26 000–39 000 of its 28 MHz ticks a frame); pure tones on 3 AYs | a General Sound's own Z80 plays all of POKEY (`src/tsconf/gs/`); the main CPU sends 8 bytes a frame (~3 400 with the driver). Without a card, on the Covox: the main CPU runs `pokey_frame` into a ring, the line INT puts it out to port $FB (~54 000 ticks a frame with the INT). |
 | The cartridge | esxDOS: River_Raid.rom from the program's folder | the program's own SD and FAT16/FAT32 code: the card searched (Wild Commander gives no folder) |
 | TV | 50 or 60 Hz (CAPS + 1) | 50 Hz only: the board's frame |
 | Clearing the picture | PUSH, two Layer 2 pages a frame | the DMA's fill, half the picture a frame |
@@ -133,9 +133,9 @@ The game's code, one file for both machines; what differs is under `ifdef NEXTBU
 - `river_gen.asm`, `panel.asm`, `display.asm`, `display_simple.asm`, `display_hits.asm`, `dh_pf.asm`, `vars.inc`, `font.inc`, `random.inc`, `poly.inc`: the same for both.
 - `spans.asm`: `rl_next` (the Next's `render_line` helper) only on the Next.
 - `game.asm`: `tm_colour` writes BORDER here (a CRAM entry: `TM_*` are group 11's free entries from 2, their colours set by `tm_cram`), and `TM_COLOUR` calls it only while T is on; `push_line` moves `scroll` in a ring of 512 lines (9 bits) and draws into the picture's line `scroll + RIVER_TOP`.
-- `play.asm`: `clear_layer2_page` is each machine's own (here in river_raid.asm, the DMA); `read_input` here without CAPS + 1 (no 60 Hz), CAPS + 2 (sound off), the second Kempston and the Mega Drive pad; its CAPS + 3 goes round three speeds (14, 7, 3.5 MHz), and the Covox build has none (`ifndef COVOX`).
+- `play.asm`: `clear_layer2_page` is each machine's own (here in river_raid.asm, the DMA); `read_input` here without CAPS + 1 (no 60 Hz), CAPS + 2 (sound off), the second Kempston and the Mega Drive pad; its CAPS + 3 goes round three speeds (14, 7, 3.5 MHz), and on the Covox none (`cv_on`).
 - `sound.asm`: here only `sound_driver` and `sound_random`; the Next's `pokey_frame` and the DMA are `ifdef NEXTBUILD`.
-- `sound_pulses.asm`, `sound_handlers.asm`, `pokey_ring.asm`: POKEY's samples on another processor: the General Sound's program (`src/tsconf/gs/gs_pokey.asm`, `-DGSBUILD`) and the Covox build (`sound_covox.asm`) both include `pokey_ring.asm`; no `mul` (adds), and the 17-bit counter's pointer wraps at $C0 on the card (its 16K at $C000), at $0000 elsewhere.
+- `sound_pulses.asm`, `sound_handlers.asm`, `pokey_ring.asm`: POKEY's samples on another processor: the General Sound's program (`src/tsconf/gs/gs_pokey.asm`, `-DGSBUILD`) and the Covox's sound (`sound_covox.asm`) both include `pokey_ring.asm`; no `mul` (adds), and the 17-bit counter's pointer wraps at $C0 on the card (its 16K at $C000), at $0000 elsewhere.
 - `display_objs.asm`, `render.asm`, `sprites.asm`, `load_rom.asm`, `unpack.asm`, `river_raid.asm`: each machine has its own (here in `src/tsconf/`, below), with the Next's names where they do the same job; `ds_obj` writes its slot's one SFILE entry (`spr_obj`) from `obj_pic` (the Next's writes the slot's two sprites).
 
 The shared routines are described in [../CODE.md](../CODE.md); their costs here are in the table above.
@@ -240,12 +240,12 @@ Z80 at 12 MHz; the main CPU sends POKEY's registers once a frame.
 | routine | called | what and how | A / B |
 |---|---|---|---|
 | `sound_driver` | `vbi` | The original's driver (as the Next's). | 840 / 1 000 |
-| `snd_frame` | `main_frame` | Nothing: the card makes the sound. | |
+| `snd_frame` | `main_frame` | On the Covox (`cv_on`) `cvx_frame`; with a card nothing (the card makes it). | |
 | `snd_out` | `apply` | With a card `gs_send`; else nothing. | |
 | `gs_send` | `snd_out` | Command `GS_FRAME` ($A5) to port $BB, then AUDF1–4 and AUDC1–4 to $B3, each once the card has read the one before (`gs_wait_c`: bit 0 of $BB clear; `gs_wait_d`: bit 7). A timeout (~0.2 s): the card is dropped (`gs_on` 0), no sound from then on. Most of its time is waiting for the card. | 2 400 / 2 400 |
 | `gs_load` | `start` (INIT_PAGE) | Command $F0 (the firmware's status): no answer, no card; `GS_READY` ($5A) the program is there from a run before, go on with it. Else through the firmware: #12 page 2 at $8000, #18 the address, #19/#1B the program's bytes (`gs_prog`: `build/gs_pokey.bin` incbin'd), #13 a jump to `GS_ORG` ($8400), then wait for `GS_READY` (the program makes its tables first). `gs_on` = 1. | once |
 
-The card's program, `src/tsconf/gs/gs_pokey.asm` (built separately into `build/gs_pokey.bin`; its POKEY part is `src/pokey_ring.asm`, which the Covox build runs too):
+The card's program, `src/tsconf/gs/gs_pokey.asm` (built separately into `build/gs_pokey.bin`; its POKEY part is `src/pokey_ring.asm`, which the main CPU runs too on the Covox):
 
 | routine | what and how |
 |---|---|
@@ -261,18 +261,17 @@ Its memory: $4000 the vectors, $4141 the handler, $4200 on the variables, `snd_t
 $4300, `snd_mod15/31` at $4400/$4500, `g4_tab` ending at $4800, the stack below $6000; page 2
 at $8000: the ring $8000–$83FF, the program from $8400; $C000 the 17-bit bits.
 
-## sound_covox.asm (`-DCOVOX`): the sound on a Covox
+## sound_covox.asm: the sound on the Covox, with no card
 
-The General Sound's work done by the main CPU: `pokey_frame` (`src/pokey_ring.asm`) once a frame into a ring, played by the line INT.
+The General Sound's work done by the main CPU when the start finds no card: `pokey_frame` (`src/pokey_ring.asm`) once a frame into a ring, played by the line INT.
 
 | routine | called | what and how |
 |---|---|---|
-| `covox_init` | `start` (instead of `gs_load`) | Page 4 at $0000: `poly_make` (the 17-bit counter's 16K), `tables_make` (`snd_tables`, `snd_mod15/31`, `g4_tab` in page 5); the ring ($F800–$FBFF) and the channels quiet; `snd_w` and the INT's place at the ring's start. |
+| `covox_init` | `start`, when `gs_load` found no card | Page 4 at $0000: `poly_make` (the 17-bit counter's 16K), `tables_make` (`snd_tables`, `snd_mod15/31`, `g4_tab` in page 5); the ring ($F800–$FBFF) and the channels quiet; `snd_w` and the INT's place at the ring's start; `cv_on` 1. |
 | `line_int` | the line INT (vector $FD), every line | The ring's sample to port $FB; a DDA (`DDA_STEP` 253 of 256) moves its place on (the operand of its `ld hl`: `SND_RP`) round the 1K ring. ~170 ticks, 320 a frame. |
-| `snd_frame` | `main_frame` | Page 4 at $0000, `pokey_frame` (the samples from `snd_w`, up to `SND_LEAD` ahead of the INT; all four channels), the Atari's page back. |
-| `snd_out` | `apply` | Nothing: the INT plays the ring; the AYs stay quiet (`ay_off` at the start). |
+| `cvx_frame` | `snd_frame` (with `cv_on`) | Page 4 at $0000, `pokey_frame` (the samples from `snd_w`, up to `SND_LEAD` ahead of the INT; all four channels), the Atari's page back. |
 
-`restart` sets INTMASK 3 (the frame INT and the line INT) before its EI; the vector table has `line_int` at $FD. Memory: page 4 the 17-bit counter (at $0000 only during `pokey_frame`), page 5 the tables (`g4_tab` ending at $6200, `snd_tables`, `snd_mod15/31` after `rnd_tab`), page 6 the ring at $F800 with the stack above it (400 bytes at least, asserted). Built into `build/covox/` (the check's pages) and `build/river_raid_covox.spg`; checked by `make check-covox`.
+`restart` sets INTMASK 3 (the frame INT and the line INT) with `cv_on`, else 1; the vector table has `line_int` at $FD always. `read_input`'s CAPS + 3 does nothing with `cv_on`: 14 MHz always. Memory: page 4 the 17-bit counter (at $0000 only during `pokey_frame`), page 5 the tables (`g4_tab` ending at $6200, `snd_tables`, `snd_mod15/31` after `rnd_tab`), page 6 the ring at $F800 with the stack above it (400 bytes at least, asserted). Checked by `make check`'s run without a card (`TSGS=0`).
 
 ## load_rom.asm (INIT_PAGE, SPG builds): the cartridge from the SD card
 
@@ -294,8 +293,8 @@ sector buffer is SPANS (free after the start).
 - `palette_ts.inc`: Atari colour → CRAM word (5 bits a component, levels 0–24), the C++ port's PAL colours (`make palette`: `tools/mkpalette_ts`).
 - `src/vars.inc`, `src/font.inc`, `src/random.inc`: shared.
 - `src/poly.inc`: POKEY's 4- and 5-bit sequences (`src/next/tools/mkpoly`).
-- `src/tsconf/tools/mkspg.py`: the SPG 1.0 file from two blocks: page 3 (`spg_page3.bin`, the INIT_PAGE's code) and page 4 (`spg_page4.bin`, its zeros at the end dropped: `unpack.asm` and $7C00–$FFFF of pages 5, 2, 6 packed by `lz_pack.lua`, the Next's); the header maps page 4 at $C000 and starts at `unpack` there, which maps page 4 at $0000 too, unpacks into windows 1–3 and jumps to `start`. A third argument `covox` takes `covox_page3.bin`, `covox_page4.bin` and `covox.sym` instead (the Covox build).
-- `src/tsconf/tools/tscheck.cpp`: Xpeccy+'s TSConf core (and its General Sound) beside the C++ port, every frame. `TSCOVOX=1`: the Covox build's pages (no card; its samples from the ring in main RAM).
+- `src/tsconf/tools/mkspg.py`: the SPG 1.0 file from two blocks: page 3 (`spg_page3.bin`, the INIT_PAGE's code) and page 4 (`spg_page4.bin`, its zeros at the end dropped: `unpack.asm` and $7C00–$FFFF of pages 5, 2, 6 packed by `lz_pack.lua`, the Next's); the header maps page 4 at $C000 and starts at `unpack` there, which maps page 4 at $0000 too, unpacks into windows 1–3 and jumps to `start`.
+- `src/tsconf/tools/tscheck.cpp`: Xpeccy+'s TSConf core (and its General Sound) beside the C++ port, every frame. `TSGS=0`: no card, the Covox's samples from the ring in main RAM.
 
 ## Conventions worth knowing before changing code
 
@@ -308,7 +307,7 @@ sector buffer is SPANS (free after the start).
 - **The DMA** is shared by the picture's clearing (`clear_layer2_page`), the SFILE's copy
   (`sfile_put`, by the CPU while the DMA is busy) and a new line's fills (`render_line`, which
   waits for it).
-- **The checks**: `make check` (3 000 frames; `FRAMES=`), and with a bot, `-stress`, TSBRIDGE, TSSPEED=1 (7 MHz), TSGS=neo or 0, as in [README.md](README.md). After any change: the state, the bank colour by line, the General Sound's registers and the machine's picture of every frame pixel for pixel. The Covox build: `make check-covox`.
+- **The checks**: `make check` (3 000 frames; `FRAMES=`), and with a bot, `-stress`, TSBRIDGE, TSSPEED=1 (7 MHz), TSGS=neo or 0, as in [README.md](README.md). After any change: the state, the bank colour by line, the General Sound's registers and the machine's picture of every frame pixel for pixel.
 - **Measuring**: `TSHISTALL=file` (every instruction's time over the run, the start, the INTs
   and the wait included), then `python3 src/next/tools/prof.py build/test.sym file 60`; the work's
   average and maximum are in tscheck's last lines. `TSMSHOT=k` writes each machine frame from
