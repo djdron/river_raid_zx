@@ -11,9 +11,8 @@ import os
 import re
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-DOCUMENTS = ['README.md', 'HANDOFF.md', 'docs/HOW_IT_WORKS.md',
-	'src/next/README.md', 'src/next/NOTES.md', 'src/next/CODE.md',
-	'src/tsconf/README.md', 'src/tsconf/NOTES.md', 'src/tsconf/CODE.md']
+DOCUMENTS = ['README.md', 'HANDOFF.md', 'CODE.md', 'docs/HOW_IT_WORKS.md',
+	'next/README.md', 'next/NOTES.md', 'tsconf/README.md', 'tsconf/NOTES.md', 'tsconf/CODE.md']
 LANGUAGES = [('en', 'English'), ('ru', 'Русский'), ('uk', 'Українська'), ('de', 'Deutsch'),
 	('pl', 'Polski'), ('it', 'Italiano'), ('es', 'Español'), ('zh', '中文'), ('ja', '日本語')]
 

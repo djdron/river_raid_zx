@@ -14,7 +14,7 @@ Spectrum: **ZX Spectrum Next** і **TS-Conf** (ZX Evolution / Pentevo). Обид
 
 ## Порти
 
-| | [ZX Spectrum Next](src/next/README.uk.md) | [TS-Conf](src/tsconf/README.uk.md) (ZX Evolution / Pentevo) |
+| | [ZX Spectrum Next](next/README.uk.md) | [TS-Conf](tsconf/README.uk.md) (ZX Evolution / Pentevo) |
 |---|---|---|
 | Файл | `river_raid.nex` (відкривається в Browser) | `river_raid_gs.spg` або `river_raid_covox.spg` (запускається з Wild Commander) |
 | ROM | `River_Raid.rom` у тій самій теці, що й .nex | `River_Raid.rom` будь-де на SD-картці (FAT16/32) |
@@ -24,7 +24,7 @@ Spectrum: **ZX Spectrum Next** і **TS-Conf** (ZX Evolution / Pentevo). Обид
 | Звук | POKEY емулює програма в ЦАП (zxnDMA), чисті тони на AY | `_gs`: увесь на General Sound (POKEY емулює власний Z80 карти, моно), без неї — чисті тони на AY TurboSound; `_covox`: шуми POKEY емулює основний процесор у Covox, чисті тони на AY |
 | Процесор | 28 МГц (встигає і на 14) | 14 МГц (збірка для General Sound встигає і на 7, для Covox потрібно 14) |
 | ТБ | PAL 50 Гц або NTSC 60 Гц (CAPS + 1) | PAL 50 Гц |
-| Докладно | [src/next/README.uk.md](src/next/README.uk.md) | [src/tsconf/README.uk.md](src/tsconf/README.uk.md) |
+| Докладно | [next/README.uk.md](next/README.uk.md) | [tsconf/README.uk.md](tsconf/README.uk.md) |
 
 Гра готова на обох: attract mode, ігри 1-8 (старт з мосту 1, 5, 20 або 50; один гравець або
 двоє по черзі), літак, пальне й бази, вороги, танки, ракети гелікоптерів, мости, очки, життя,
@@ -51,7 +51,7 @@ Spectrum: **ZX Spectrum Next** і **TS-Conf** (ZX Evolution / Pentevo). Обид
 | пауза | H | |
 
 На Next є ще кілька клавіш (PAL/NTSC, звук, частота процесора, час кадру на бордюрі):
-[src/next/README.uk.md](src/next/README.uk.md).
+[next/README.uk.md](next/README.uk.md).
 
 ## Як перевіряється
 
@@ -78,15 +78,15 @@ make -C src/next   # лише для Next (make -C src/tsconf: лише для T
 | Шлях | Що |
 |---|---|
 | `src/` | спільний код обох портів: логіка гри, генератор річки, розстановка об'єктів і зіткнення, символи панелі, звуковий драйвер та емуляція POKEY (те, чим машини відрізняються, під `ifdef NEXTBUILD` / `TSBUILD`) |
-| `src/next/` | власний код ZX Spectrum Next, його Makefile, інструменти й перевірки ([src/next/README.uk.md](src/next/README.uk.md)) |
-| `src/tsconf/` | власний код TS-Conf, його Makefile, інструменти й перевірки, програма для General Sound у `gs/` ([src/tsconf/README.uk.md](src/tsconf/README.uk.md)) |
+| `src/next/` | власний код ZX Spectrum Next, його Makefile, інструменти й перевірки ([next/README.uk.md](next/README.uk.md)) |
+| `src/tsconf/` | власний код TS-Conf, його Makefile, інструменти й перевірки, програма для General Sound у `gs/` ([tsconf/README.uk.md](tsconf/README.uk.md)) |
 | `Makefile`, `tools/` | `make` і `make check` для обох портів, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
 | `.github/workflows/build.yml` | збирання на GitHub: .nex і обидва .spg |
 | [docs/HOW_IT_WORKS.uk.md](docs/HOW_IT_WORKS.uk.md) | як картинку, зіткнення і звук Atari зроблено на Next і на TS-Conf, для всіх |
-| [src/next/NOTES.uk.md](src/next/NOTES.uk.md) | як зроблено програму для Next і що з'ясувалося, з цифрами |
-| [src/tsconf/NOTES.uk.md](src/tsconf/NOTES.uk.md) | своє в порту для TS-Conf: плата, переривання, General Sound і Covox, старт, з цифрами |
-| [src/next/CODE.uk.md](src/next/CODE.uk.md) | вихідний код для Next на асемблері за процедурами (і спільний код) |
-| [src/tsconf/CODE.uk.md](src/tsconf/CODE.uk.md) | вихідний код для TS-Conf на асемблері за процедурами і чим дві машини відрізняються |
+| [next/NOTES.uk.md](next/NOTES.uk.md) | як зроблено програму для Next і що з'ясувалося, з цифрами |
+| [tsconf/NOTES.uk.md](tsconf/NOTES.uk.md) | своє в порту для TS-Conf: плата, переривання, General Sound і Covox, старт, з цифрами |
+| [CODE.uk.md](CODE.uk.md) | вихідний код для Next на асемблері за процедурами (і спільний код) |
+| [tsconf/CODE.uk.md](tsconf/CODE.uk.md) | вихідний код для TS-Conf на асемблері за процедурами і чим дві машини відрізняються |
 | [HANDOFF.uk.md](HANDOFF.uk.md) | стан проєкту, щоб продовжити роботу |
 
 ## Ліцензія

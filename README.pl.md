@@ -14,7 +14,7 @@ Gry w nim nie ma: program w czasie działania czyta twój własny obraz kartrid�
 
 ## Porty
 
-| | [ZX Spectrum Next](src/next/README.pl.md) | [TS-Conf](src/tsconf/README.pl.md) (ZX Evolution / Pentevo) |
+| | [ZX Spectrum Next](next/README.pl.md) | [TS-Conf](tsconf/README.pl.md) (ZX Evolution / Pentevo) |
 |---|---|---|
 | Plik | `river_raid.nex` (otwierany w Browserze) | `river_raid_gs.spg` lub `river_raid_covox.spg` (uruchamiany z Wild Commandera) |
 | ROM | `River_Raid.rom` w tym samym folderze co .nex | `River_Raid.rom` gdziekolwiek na karcie SD (FAT16/32) |
@@ -24,7 +24,7 @@ Gry w nim nie ma: program w czasie działania czyta twój własny obraz kartrid�
 | Dźwięk | POKEY emulowany przez program do DAC (zxnDMA), czyste tony na AY | `_gs`: całość na General Sound (POKEY emuluje własny Z80 karty, mono), bez niej czyste tony na AY TurboSound; `_covox`: szumy POKEY emuluje główny procesor na Covox, czyste tony na AY |
 | Procesor | 28 MHz (mieści się i w 14) | 14 MHz (wersja na General Sound mieści się i w 7, wersja na Covox wymaga 14) |
 | TV | PAL 50 Hz lub NTSC 60 Hz (CAPS + 1) | PAL 50 Hz |
-| Szczegóły | [src/next/README.pl.md](src/next/README.pl.md) | [src/tsconf/README.pl.md](src/tsconf/README.pl.md) |
+| Szczegóły | [next/README.pl.md](next/README.pl.md) | [tsconf/README.pl.md](tsconf/README.pl.md) |
 
 Gra jest kompletna na obu: tryb attract, gry 1-8 (start od mostu 1, 5, 20 lub 50; jeden gracz
 albo dwóch na zmianę), samolot, paliwo i składy, wrogowie, czołgi, pociski helikopterów, mosty,
@@ -51,7 +51,7 @@ prośbą o niego, a po naciśnięciu klawisza program szuka ponownie.
 | pauza | H | |
 
 Next ma jeszcze kilka klawiszy (PAL/NTSC, dźwięk, szybkość procesora, czas klatki na ramce):
-[src/next/README.pl.md](src/next/README.pl.md).
+[next/README.pl.md](next/README.pl.md).
 
 ## Jak to jest sprawdzane
 
@@ -78,15 +78,15 @@ Do budowania potrzebny jest tylko sjasmplus; testom reszta i twój ROM w `rom/Ri
 | Ścieżka | Co |
 |---|---|
 | `src/` | wspólny kod obu portów: logika gry, generator rzeki, rozmieszczanie obiektów i kolizje, znaki panelu, sterownik dźwięku i emulacja POKEY (to, czym maszyny się różnią, pod `ifdef NEXTBUILD` / `TSBUILD`) |
-| `src/next/` | własny kod ZX Spectrum Next, jego Makefile, narzędzia i testy ([src/next/README.pl.md](src/next/README.pl.md)) |
-| `src/tsconf/` | własny kod TS-Conf, jego Makefile, narzędzia i testy, program dla General Sound w `gs/` ([src/tsconf/README.pl.md](src/tsconf/README.pl.md)) |
+| `src/next/` | własny kod ZX Spectrum Next, jego Makefile, narzędzia i testy ([next/README.pl.md](next/README.pl.md)) |
+| `src/tsconf/` | własny kod TS-Conf, jego Makefile, narzędzia i testy, program dla General Sound w `gs/` ([tsconf/README.pl.md](tsconf/README.pl.md)) |
 | `Makefile`, `tools/` | `make` i `make check` dla obu portów, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
 | `.github/workflows/build.yml` | budowanie na GitHubie: .nex i oba .spg |
 | [docs/HOW_IT_WORKS.pl.md](docs/HOW_IT_WORKS.pl.md) | jak obraz, kolizje i dźwięk Atari zrobiono na Next i na TS-Conf, dla wszystkich |
-| [src/next/NOTES.pl.md](src/next/NOTES.pl.md) | jak zrobiono program na Next i co ustalono, z liczbami |
-| [src/tsconf/NOTES.pl.md](src/tsconf/NOTES.pl.md) | własne sprawy portu na TS-Conf: płyta, przerwanie, General Sound i Covox, start, z liczbami |
-| [src/next/CODE.pl.md](src/next/CODE.pl.md) | kod źródłowy w asemblerze na Next procedura po procedurze (także wspólny kod) |
-| [src/tsconf/CODE.pl.md](src/tsconf/CODE.pl.md) | kod źródłowy w asemblerze na TS-Conf procedura po procedurze i czym obie maszyny się różnią |
+| [next/NOTES.pl.md](next/NOTES.pl.md) | jak zrobiono program na Next i co ustalono, z liczbami |
+| [tsconf/NOTES.pl.md](tsconf/NOTES.pl.md) | własne sprawy portu na TS-Conf: płyta, przerwanie, General Sound i Covox, start, z liczbami |
+| [CODE.pl.md](CODE.pl.md) | kod źródłowy w asemblerze na Next procedura po procedurze (także wspólny kod) |
+| [tsconf/CODE.pl.md](tsconf/CODE.pl.md) | kod źródłowy w asemblerze na TS-Conf procedura po procedurze i czym obie maszyny się różnią |
 | [HANDOFF.pl.md](HANDOFF.pl.md) | stan projektu, by kontynuować pracę |
 
 ## Licencja

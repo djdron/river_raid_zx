@@ -13,7 +13,7 @@ C++-порта [djdron/river_raid](https://github.com/djdron/river_raid): в н�
 
 ## Порты
 
-| | [ZX Spectrum Next](src/next/README.ru.md) | [TS-Conf](src/tsconf/README.ru.md) (ZX Evolution / Pentevo) |
+| | [ZX Spectrum Next](next/README.ru.md) | [TS-Conf](tsconf/README.ru.md) (ZX Evolution / Pentevo) |
 |---|---|---|
 | Файл | `river_raid.nex` (открывается в Browser) | `river_raid_gs.spg` или `river_raid_covox.spg` (запускается из Wild Commander) |
 | ROM | `River_Raid.rom` в той же папке, что и .nex | `River_Raid.rom` где угодно на SD-карте (FAT16/32) |
@@ -23,7 +23,7 @@ C++-порта [djdron/river_raid](https://github.com/djdron/river_raid): в н�
 | Звук | POKEY эмулирует программа в ЦАП (zxnDMA), чистые тоны на AY | `_gs`: весь на General Sound (POKEY эмулирует свой Z80 карты, моно), без неё — чистые тоны на AY TurboSound; `_covox`: шумы POKEY эмулирует основной процессор в Covox, чистые тоны на AY |
 | Процессор | 28 МГц (успевает и на 14) | 14 МГц (сборка для General Sound успевает и на 7, для Covox нужно 14) |
 | ТВ | PAL 50 Гц или NTSC 60 Гц (CAPS + 1) | PAL 50 Гц |
-| Подробно | [src/next/README.ru.md](src/next/README.ru.md) | [src/tsconf/README.ru.md](src/tsconf/README.ru.md) |
+| Подробно | [next/README.ru.md](next/README.ru.md) | [tsconf/README.ru.md](tsconf/README.ru.md) |
 
 Игра готова на обоих: attract mode, игры 1-8 (старт с моста 1, 5, 20 или 50; один игрок или
 двое по очереди), самолёт, топливо и базы, враги, танки, ракеты вертолётов, мосты, очки,
@@ -50,7 +50,7 @@ C++-порта [djdron/river_raid](https://github.com/djdron/river_raid): в н�
 | пауза | H | |
 
 На Next есть ещё несколько клавиш (PAL/NTSC, звук, частота процессора, время кадра на
-бордюре): [src/next/README.ru.md](src/next/README.ru.md).
+бордюре): [next/README.ru.md](next/README.ru.md).
 
 ## Как проверяется
 
@@ -77,15 +77,15 @@ make -C src/next   # только для Next (make -C src/tsconf: только 
 | Путь | Что |
 |---|---|
 | `src/` | общий код обоих портов: логика игры, генератор реки, расстановка объектов и столкновения, символы панели, звуковой драйвер и эмуляция POKEY (то, чем машины отличаются, под `ifdef NEXTBUILD` / `TSBUILD`) |
-| `src/next/` | свой код ZX Spectrum Next, его Makefile, инструменты и проверки ([src/next/README.ru.md](src/next/README.ru.md)) |
-| `src/tsconf/` | свой код TS-Conf, его Makefile, инструменты и проверки, программа для General Sound в `gs/` ([src/tsconf/README.ru.md](src/tsconf/README.ru.md)) |
+| `src/next/` | свой код ZX Spectrum Next, его Makefile, инструменты и проверки ([next/README.ru.md](next/README.ru.md)) |
+| `src/tsconf/` | свой код TS-Conf, его Makefile, инструменты и проверки, программа для General Sound в `gs/` ([tsconf/README.ru.md](tsconf/README.ru.md)) |
 | `Makefile`, `tools/` | `make` и `make check` для обоих портов, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
 | `.github/workflows/build.yml` | сборка на GitHub: .nex и оба .spg |
 | [docs/HOW_IT_WORKS.ru.md](docs/HOW_IT_WORKS.ru.md) | как картинка, столкновения и звук Atari сделаны на Next и на TS-Conf, для всех |
-| [src/next/NOTES.ru.md](src/next/NOTES.ru.md) | как сделана программа для Next и что выяснилось, с цифрами |
-| [src/tsconf/NOTES.ru.md](src/tsconf/NOTES.ru.md) | своё у порта для TS-Conf: плата, прерывание, General Sound и Covox, старт, с цифрами |
-| [src/next/CODE.ru.md](src/next/CODE.ru.md) | исходный код для Next на ассемблере по процедурам (и общий код) |
-| [src/tsconf/CODE.ru.md](src/tsconf/CODE.ru.md) | исходный код для TS-Conf на ассемблере по процедурам и чем две машины отличаются |
+| [next/NOTES.ru.md](next/NOTES.ru.md) | как сделана программа для Next и что выяснилось, с цифрами |
+| [tsconf/NOTES.ru.md](tsconf/NOTES.ru.md) | своё у порта для TS-Conf: плата, прерывание, General Sound и Covox, старт, с цифрами |
+| [CODE.ru.md](CODE.ru.md) | исходный код для Next на ассемблере по процедурам (и общий код) |
+| [tsconf/CODE.ru.md](tsconf/CODE.ru.md) | исходный код для TS-Conf на ассемблере по процедурам и чем две машины отличаются |
 | [HANDOFF.ru.md](HANDOFF.ru.md) | состояние проекта, чтобы продолжить работу |
 
 ## Лицензия

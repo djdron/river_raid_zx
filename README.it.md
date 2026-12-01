@@ -15,7 +15,7 @@ della cartuccia.
 
 ## I port
 
-| | [ZX Spectrum Next](src/next/README.it.md) | [TS-Conf](src/tsconf/README.it.md) (ZX Evolution / Pentevo) |
+| | [ZX Spectrum Next](next/README.it.md) | [TS-Conf](tsconf/README.it.md) (ZX Evolution / Pentevo) |
 |---|---|---|
 | File | `river_raid.nex` (aperto dal Browser) | `river_raid_gs.spg` o `river_raid_covox.spg` (avviato da Wild Commander) |
 | La ROM | `River_Raid.rom` nella stessa cartella del .nex | `River_Raid.rom` ovunque sulla scheda SD (FAT16/32) |
@@ -25,7 +25,7 @@ della cartuccia.
 | Il suono | POKEY emulato dal programma nel DAC (zxnDMA), i toni puri sull'AY | `_gs`: tutto su una General Sound (POKEY emulato dallo Z80 della scheda, mono), senza scheda i toni puri sugli AY di TurboSound; `_covox`: i rumori di POKEY emulati dalla CPU principale su un Covox, i toni puri sugli AY |
 | CPU | 28 MHz (basta anche 14) | 14 MHz (la versione per General Sound basta anche a 7, quella per Covox richiede 14) |
 | TV | PAL 50 Hz o NTSC 60 Hz (CAPS + 1) | PAL 50 Hz |
-| Dettagli | [src/next/README.it.md](src/next/README.it.md) | [src/tsconf/README.it.md](src/tsconf/README.it.md) |
+| Dettagli | [next/README.it.md](next/README.it.md) | [tsconf/README.it.md](tsconf/README.it.md) |
 
 Il gioco è completo su entrambi: la modalità attract, le partite 1-8 (partenza dal ponte 1, 5,
 20 o 50; un giocatore o due a turno), l'aereo, il carburante e i depositi, i nemici, i carri
@@ -53,7 +53,7 @@ la chiede, e dopo un tasto il programma la cerca di nuovo.
 | pausa | H | |
 
 Il Next ha qualche tasto in più (PAL/NTSC, il suono, la velocità della CPU, il tempo del
-fotogramma sul bordo): [src/next/README.it.md](src/next/README.it.md).
+fotogramma sul bordo): [next/README.it.md](next/README.it.md).
 
 ## Come viene verificato
 
@@ -81,15 +81,15 @@ Per compilare serve solo sjasmplus; le verifiche richiedono il resto e la tua RO
 | Percorso | Cosa |
 |---|---|
 | `src/` | il codice che i due port condividono: la logica del gioco, il generatore del fiume, il posizionamento degli oggetti e le collisioni, i caratteri del pannello, il driver audio e l'emulazione di POKEY (ciò che differisce tra le macchine sotto `ifdef NEXTBUILD` / `TSBUILD`) |
-| `src/next/` | il codice proprio dello ZX Spectrum Next, il suo Makefile, gli strumenti e le verifiche ([src/next/README.it.md](src/next/README.it.md)) |
-| `src/tsconf/` | il codice proprio di TS-Conf, il suo Makefile, gli strumenti e le verifiche, il programma per la General Sound in `gs/` ([src/tsconf/README.it.md](src/tsconf/README.it.md)) |
+| `src/next/` | il codice proprio dello ZX Spectrum Next, il suo Makefile, gli strumenti e le verifiche ([next/README.it.md](next/README.it.md)) |
+| `src/tsconf/` | il codice proprio di TS-Conf, il suo Makefile, gli strumenti e le verifiche, il programma per la General Sound in `gs/` ([tsconf/README.it.md](tsconf/README.it.md)) |
 | `Makefile`, `tools/` | `make` e `make check` per entrambi i port, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
 | `.github/workflows/build.yml` | la compilazione su GitHub: il .nex e entrambi gli .spg |
 | [docs/HOW_IT_WORKS.it.md](docs/HOW_IT_WORKS.it.md) | come immagine, collisioni e suono dell'Atari sono fatti sul Next e su TS-Conf, per tutti |
-| [src/next/NOTES.it.md](src/next/NOTES.it.md) | come è fatto il programma per il Next e cosa si è scoperto, con i numeri |
-| [src/tsconf/NOTES.it.md](src/tsconf/NOTES.it.md) | ciò che è proprio del port per TS-Conf: la scheda, l'INT, la General Sound e il Covox, l'avvio, con i numeri |
-| [src/next/CODE.it.md](src/next/CODE.it.md) | il sorgente assembly del Next routine per routine (anche il codice comune) |
-| [src/tsconf/CODE.it.md](src/tsconf/CODE.it.md) | il sorgente assembly del port per TS-Conf routine per routine, e come differiscono le due macchine |
+| [next/NOTES.it.md](next/NOTES.it.md) | come è fatto il programma per il Next e cosa si è scoperto, con i numeri |
+| [tsconf/NOTES.it.md](tsconf/NOTES.it.md) | ciò che è proprio del port per TS-Conf: la scheda, l'INT, la General Sound e il Covox, l'avvio, con i numeri |
+| [CODE.it.md](CODE.it.md) | il sorgente assembly del Next routine per routine (anche il codice comune) |
+| [tsconf/CODE.it.md](tsconf/CODE.it.md) | il sorgente assembly del port per TS-Conf routine per routine, e come differiscono le due macchine |
 | [HANDOFF.it.md](HANDOFF.it.md) | lo stato del progetto, per riprendere il lavoro |
 
 ## Licenza

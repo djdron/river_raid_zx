@@ -10,7 +10,7 @@ River Raid（Activision，Atari 8 位机，1983，作者 Carol Shaw）在今天�
 
 ## 两个移植
 
-| | [ZX Spectrum Next](src/next/README.zh.md) | [TS-Conf](src/tsconf/README.zh.md)（ZX Evolution / Pentevo） |
+| | [ZX Spectrum Next](next/README.zh.md) | [TS-Conf](tsconf/README.zh.md)（ZX Evolution / Pentevo） |
 |---|---|---|
 | 文件 | `river_raid.nex`（在 Browser 中打开） | `river_raid_gs.spg` 或 `river_raid_covox.spg`（从 Wild Commander 启动） |
 | ROM | `River_Raid.rom` 与 .nex 放在同一文件夹 | `River_Raid.rom` 放在 SD 卡上任意位置（FAT16/32） |
@@ -20,7 +20,7 @@ River Raid（Activision，Atari 8 位机，1983，作者 Carol Shaw）在今天�
 | 声音 | 程序模拟 POKEY 输出到 DAC（zxnDMA），纯音在 AY 上 | `_gs`：全部在 General Sound 上（由卡自己的 Z80 模拟 POKEY，单声道），没有卡时纯音在 TurboSound 的 AY 上；`_covox`：主 CPU 模拟 POKEY 的噪声输出到 Covox，纯音在 AY 上 |
 | CPU | 28 MHz（14 MHz 也够） | 14 MHz（General Sound 版 7 MHz 也够，Covox 版需要 14 MHz） |
 | 电视制式 | PAL 50 Hz 或 NTSC 60 Hz（CAPS + 1） | PAL 50 Hz |
-| 详细说明 | [src/next/README.zh.md](src/next/README.zh.md) | [src/tsconf/README.zh.md](src/tsconf/README.zh.md) |
+| 详细说明 | [next/README.zh.md](next/README.zh.md) | [tsconf/README.zh.md](tsconf/README.zh.md) |
 
 两个移植的游戏都已完整：演示模式（attract mode）、游戏 1-8（从第 1、5、20 或 50 座桥开始；单人或双人轮流）、飞机、燃料与补给站、敌人、坦克、直升机的导弹、桥、得分、生命、最高分、暂停、面板以及带彩虹标志的滚动字幕。两者都还没有在真机上运行过：都在模拟器 [Xpeccy+](https://github.com/dotkoval/xpeccy-plus)（它的 Next 和 TSConf 内核）上核对。
 
@@ -41,7 +41,7 @@ River Raid（Activision，Atari 8 位机，1983，作者 Carol Shaw）在今天�
 | SELECT（游戏 1-8） | G | （Next：Mega Drive 手柄的 A） |
 | 暂停 | H | |
 
-Next 还有几个按键（PAL/NTSC、声音、CPU 速度、在边框上显示一帧的时间）：[src/next/README.zh.md](src/next/README.zh.md)。
+Next 还有几个按键（PAL/NTSC、声音、CPU 速度、在边框上显示一帧的时间）：[next/README.zh.md](next/README.zh.md)。
 
 ## 如何核对
 
@@ -62,15 +62,15 @@ make -C src/next   # 只构建 Next 的（make -C src/tsconf：只构建 TS-Conf
 | 路径 | 内容 |
 |---|---|
 | `src/` | 两个移植共用的代码：游戏逻辑、河流生成器、对象的放置与碰撞、面板的字符、声音驱动和 POKEY 的模拟（机器之间的差别放在 `ifdef NEXTBUILD` / `TSBUILD` 下） |
-| `src/next/` | ZX Spectrum Next 自己的代码、它的 Makefile、工具和核对（[src/next/README.zh.md](src/next/README.zh.md)） |
-| `src/tsconf/` | TS-Conf 自己的代码、它的 Makefile、工具和核对，General Sound 的程序在 `gs/` 中（[src/tsconf/README.zh.md](src/tsconf/README.zh.md)） |
+| `src/next/` | ZX Spectrum Next 自己的代码、它的 Makefile、工具和核对（[next/README.zh.md](next/README.zh.md)） |
+| `src/tsconf/` | TS-Conf 自己的代码、它的 Makefile、工具和核对，General Sound 的程序在 `gs/` 中（[tsconf/README.zh.md](tsconf/README.zh.md)） |
 | `Makefile`、`tools/` | 两个移植的 `make` 和 `make check`，`make deps`（`tools/get_deps.sh`），`tools/doc_languages.py` |
 | `.github/workflows/build.yml` | GitHub 上的构建：.nex 和两个 .spg |
 | [docs/HOW_IT_WORKS.zh.md](docs/HOW_IT_WORKS.zh.md) | Atari 的画面、碰撞和声音在 Next 和 TS-Conf 上是怎样做出来的，面向所有人 |
-| [src/next/NOTES.zh.md](src/next/NOTES.zh.md) | Next 的程序是怎样做的、发现了什么，附数字 |
-| [src/tsconf/NOTES.zh.md](src/tsconf/NOTES.zh.md) | TS-Conf 移植自己的部分：主板、中断、General Sound 和 Covox、启动，附数字 |
-| [src/next/CODE.zh.md](src/next/CODE.zh.md) | Next 的汇编源代码，逐个例程（包括共用代码） |
-| [src/tsconf/CODE.zh.md](src/tsconf/CODE.zh.md) | TS-Conf 移植的汇编源代码，逐个例程，以及两台机器的区别 |
+| [next/NOTES.zh.md](next/NOTES.zh.md) | Next 的程序是怎样做的、发现了什么，附数字 |
+| [tsconf/NOTES.zh.md](tsconf/NOTES.zh.md) | TS-Conf 移植自己的部分：主板、中断、General Sound 和 Covox、启动，附数字 |
+| [CODE.zh.md](CODE.zh.md) | Next 的汇编源代码，逐个例程（包括共用代码） |
+| [tsconf/CODE.zh.md](tsconf/CODE.zh.md) | TS-Conf 移植的汇编源代码，逐个例程，以及两台机器的区别 |
 | [HANDOFF.zh.md](HANDOFF.zh.md) | 项目状态，用于接手工作 |
 
 ## 许可证

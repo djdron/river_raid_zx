@@ -15,7 +15,7 @@ run time.
 
 ## The ports
 
-| | [ZX Spectrum Next](src/next/README.md) | [TS-Conf](src/tsconf/README.md) (ZX Evolution / Pentevo) |
+| | [ZX Spectrum Next](next/README.md) | [TS-Conf](tsconf/README.md) (ZX Evolution / Pentevo) |
 |---|---|---|
 | File | `river_raid.nex` (opened in the Browser) | `river_raid_gs.spg` or `river_raid_covox.spg` (started from Wild Commander) |
 | The ROM | `River_Raid.rom` in the same folder as the .nex | `River_Raid.rom` anywhere on the SD card (FAT16/32) |
@@ -25,7 +25,7 @@ run time.
 | The sound | POKEY emulated by the program into the DAC (zxnDMA), the pure tones on the AY | `_gs`: all of it on a General Sound (POKEY emulated by the card's own Z80, mono), without one the pure tones on TurboSound's AYs; `_covox`: POKEY's noises emulated by the main CPU onto a Covox, the pure tones on the AYs |
 | CPU | 28 MHz (fits in 14) | 14 MHz (the General Sound build fits in 7, the Covox build needs 14) |
 | TV | PAL 50 Hz or NTSC 60 Hz (CAPS + 1) | PAL 50 Hz |
-| Details | [src/next/README.md](src/next/README.md) | [src/tsconf/README.md](src/tsconf/README.md) |
+| Details | [next/README.md](next/README.md) | [tsconf/README.md](tsconf/README.md) |
 
 The game is complete on both: the attract mode, games 1-8 (starting at bridge 1, 5, 20 or 50;
 one player or two taking turns), the plane, fuel and depots, enemies, tanks, helicopters'
@@ -52,7 +52,7 @@ it, and after a key the program looks again.
 | pause | H | |
 
 The Next has a few more keys (PAL/NTSC, the sound, the CPU's speed, the frame's time on the
-border): [src/next/README.md](src/next/README.md).
+border): [next/README.md](next/README.md).
 
 ## How it is checked
 
@@ -79,15 +79,15 @@ Building needs only sjasmplus; the checks need the rest and your ROM at `rom/Riv
 | Path | What |
 |---|---|
 | `src/` | the code both ports share: the game's logic, the river generator, the objects' placement and collisions, the panel's characters, the sound driver and POKEY's emulation (what differs between the machines under `ifdef NEXTBUILD` / `TSBUILD`) |
-| `src/next/` | the ZX Spectrum Next's own code, its Makefile, tools and checks ([src/next/README.md](src/next/README.md)) |
-| `src/tsconf/` | TS-Conf's own code, its Makefile, tools and checks, the General Sound's program in `gs/` ([src/tsconf/README.md](src/tsconf/README.md)) |
+| `src/next/` | the ZX Spectrum Next's own code, its Makefile, tools and checks ([next/README.md](next/README.md)) |
+| `src/tsconf/` | TS-Conf's own code, its Makefile, tools and checks, the General Sound's program in `gs/` ([tsconf/README.md](tsconf/README.md)) |
 | `Makefile`, `tools/` | `make` and `make check` for both ports, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
 | `.github/workflows/build.yml` | the build on GitHub: the .nex and both .spg |
 | [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) | how the Atari's picture, collisions and sound are made on the Next and on TS-Conf, for everyone |
-| [src/next/NOTES.md](src/next/NOTES.md) | how the Next's program is done and what was found, with numbers |
-| [src/tsconf/NOTES.md](src/tsconf/NOTES.md) | the TS-Conf port's own: the board, the INT, the General Sound and the Covox, the start, with numbers |
-| [src/next/CODE.md](src/next/CODE.md) | the Next's assembly source routine by routine (the shared code too) |
-| [src/tsconf/CODE.md](src/tsconf/CODE.md) | the TS-Conf port's assembly source routine by routine, and how the two machines differ |
+| [next/NOTES.md](next/NOTES.md) | how the Next's program is done and what was found, with numbers |
+| [tsconf/NOTES.md](tsconf/NOTES.md) | the TS-Conf port's own: the board, the INT, the General Sound and the Covox, the start, with numbers |
+| [CODE.md](CODE.md) | the Next's assembly source routine by routine (the shared code too) |
+| [tsconf/CODE.md](tsconf/CODE.md) | the TS-Conf port's assembly source routine by routine, and how the two machines differ |
 | [HANDOFF.md](HANDOFF.md) | the project's state, for picking the work up |
 
 ## Licence

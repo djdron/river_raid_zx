@@ -2,7 +2,7 @@
 
 [English](HANDOFF.md) | [Русский](HANDOFF.ru.md) | [Українська](HANDOFF.uk.md) | [Deutsch](HANDOFF.de.md) | [Polski](HANDOFF.pl.md) | [Italiano](HANDOFF.it.md) | [Español](HANDOFF.es.md) | 中文 | [日本語](HANDOFF.ja.md)
 
-这个文件用于在任何电脑上或新的对话中接手工作。新会话请以“阅读 HANDOFF.zh.md 和 src/next/NOTES.zh.md”开始（TS-Conf 移植还要读 src/tsconf/README.zh.md, src/tsconf/NOTES.zh.md）。
+这个文件用于在任何电脑上或新的对话中接手工作。新会话请以“阅读 HANDOFF.zh.md 和 next/NOTES.zh.md”开始（TS-Conf 移植还要读 tsconf/README.zh.md, tsconf/NOTES.zh.md）。
 
 ## 目标
 River Raid（Activision，Atari 800，1983，作者 Carol Shaw）在 ZX Spectrum Next 上运行，基于 [djdron/river_raid](https://github.com/djdron/river_raid) 中的 C++ 移植：
@@ -18,12 +18,12 @@ DLI 已经完全没有了，它的时钟周期和它的循环都没有了：每�
 
 速度（一帧的工作量，以核心的时钟计；60 Hz 的一帧在 28 MHz 下约 481 000，在 14 MHz 下约 240 000；50 Hz 约 567 000 / 约 283 000）：最重的负载，从第 80 座桥开始的 `-stress`（所有槽位占满、全速、一直开火），NTSC 14 MHz 下平均约 97 600，最多约 129 300（游戏开始时有两帧迟到，之后没有），PAL 约 100 700 / 约 134 300；28 MHz 下 NTSC 约 118 900 / 约 153 700，PAL 约 122 700 / 约 161 900（28 MHz 的时钟包含内存等待）；演示模式在 28 MHz PAL 下约 63 300 / 约 76 600。最重的一帧：声音最多约 49 000（DAC 上的噪声和导弹，每帧约 180 个脉冲），物体的放置和边缘测试约 36 000，精灵的碰撞约 16 000，河流的新行约 35 000。
 
-两个移植的概述：[README.zh.md](README.zh.md)；Next 的操作、构建和检查：[src/next/README.zh.md](src/next/README.zh.md)。
+两个移植的概述：[README.zh.md](README.zh.md)；Next 的操作、构建和检查：[next/README.zh.md](next/README.zh.md)。
 
 ## TS-Conf 移植（src/tsconf/）
-TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和构建在 `src/tsconf/` 中（`make -C src/tsconf`），游戏代码与 Next 共用，在 `src/` 中；详情见 [src/tsconf/README.zh.md](src/tsconf/README.zh.md)。那里的游戏也是完整的：演示模式、游戏、面板、滚动字幕、声音。用 `src/tsconf/build/tools/tscheck` 在 Xpeccy+ 的 TSConf 核心上与 C++ 移植在每帧之后核对（状态、每行的河岸颜色），并逐像素核对机器每一帧的画面；演示、机器人、14 和 7 MHz 下从第 80 座桥开始的 `-stress`，有和没有 General Sound，以及 NeoGS。还没有在真正的板子上运行过；用户在他的 Xpeccy+ 中从 Wild Commander 启动 SPG。
+TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和构建在 `src/tsconf/` 中（`make -C src/tsconf`），游戏代码与 Next 共用，在 `src/` 中；详情见 [tsconf/README.zh.md](tsconf/README.zh.md)。那里的游戏也是完整的：演示模式、游戏、面板、滚动字幕、声音。用 `src/tsconf/build/tools/tscheck` 在 Xpeccy+ 的 TSConf 核心上与 C++ 移植在每帧之后核对（状态、每行的河岸颜色），并逐像素核对机器每一帧的画面；演示、机器人、14 和 7 MHz 下从第 80 座桥开始的 `-stress`，有和没有 General Sound，以及 NeoGS。还没有在真正的板子上运行过；用户在他的 Xpeccy+ 中从 Wild Commander 启动 SPG。
 
-- **代码**：游戏逻辑、显示、河流生成器、碰撞、面板的字符、声音驱动和 POKEY 的模拟都是 Next 的，共用于 `src/` 中（不同之处放在 `ifdef NEXTBUILD` / `TSBUILD` 下：`mul` 或加法、速度键、内存页）；行为的改动先进入 C++ 移植，再进入 `src/`，两个移植都要核对。TS-Conf 自己的，在 `src/tsconf/` 中：`river_raid.asm` (内存、帧循环、`apply`、`irq`), `render.asm`, `sprites.asm`, `display_objs.asm`, `sprite_pics.asm`, `panel_ts.asm`, `load_rom.asm`, `unpack.asm`, `sound_ay.asm`, `sound_gs.asm`, `gs_load.asm`, `gs/` (General Sound 的程序), `sound_covox.asm`（[src/tsconf/CODE.zh.md](src/tsconf/CODE.zh.md)）。
+- **代码**：游戏逻辑、显示、河流生成器、碰撞、面板的字符、声音驱动和 POKEY 的模拟都是 Next 的，共用于 `src/` 中（不同之处放在 `ifdef NEXTBUILD` / `TSBUILD` 下：`mul` 或加法、速度键、内存页）；行为的改动先进入 C++ 移植，再进入 `src/`，两个移植都要核对。TS-Conf 自己的，在 `src/tsconf/` 中：`river_raid.asm` (内存、帧循环、`apply`、`irq`), `render.asm`, `sprites.asm`, `display_objs.asm`, `sprite_pics.asm`, `panel_ts.asm`, `load_rom.asm`, `unpack.asm`, `sound_ay.asm`, `sound_gs.asm`, `gs_load.asm`, `gs/` (General Sound 的程序), `sound_covox.asm`（[tsconf/CODE.zh.md](tsconf/CODE.zh.md)）。
 - **内存**（16K 窗口，MEMCONFIG $0E：$0000 处为 RAM）：$0000 Atari 的 RAM（第 1 页；启动工作期间为第 3 页），$4000 缓冲区（第 5 页），$8000 代码，卡带在 $A000（第 2 页），$C000 代码、缓冲区、栈（第 6 页）；河流的画面从第 32 页开始（16 色，一行 256 字节，512 行成环，用 GYOFFS 滚动），图块地图第 7 页，图块第 8 页，精灵从第 24 页开始。14 MHz 带缓存（SYSCONFIG $06）。
 - **按行的河岸颜色**：一个调色板（PALSEL 0），其中河岸的颜色是固定的（两种绿色和桥上道路的颜色：条目 1、9-15）；每个新行的河岸用它的颜色所在的条目来画（`line_bank`，与 C++ 移植的 `lineBankColour` 相同，只在桥附近计算：`road_row`；不按行切换任何东西），所以颜色随行走，INT 每帧只来两次（滚动字幕的 X、帧）。这是用户的主意。以前：每种颜色一个调色板，INT 沿着帧往下走并设置 PALSEL（更早是每行写 CRAM，在 7 MHz 下会出错）。
 - **精灵**：SFILE 的条目始终相同，每个精灵有自己的条目（`spr_list`：装饰每个 2 个，物体每个槽位一个，玩家和导弹；隐藏的关掉 ACT），每帧直接写入并用一次 DMA 复制（`sfile_put`）；物体的画面在启动时做成 16、32 和 64 点宽（没有缩放），按种类、类型和镜像查找（`obj_pic`）；S0 在图块层 0 之下，指针和标志（S1）在面板之上。
@@ -69,11 +69,11 @@ TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和
 | `src/next/tools/nxcheck.cpp` | 检查：程序在 Xpeccy+ 的 Next 内核上运行，旁边运行 C++ 移植，或与 rr_oracle 的录制比较（`-oracle`） |
 | `src/next/tools/check_original.sh` | `make check-original`：原版的八次运行 |
 | `src/next/tools/prof.py` | 根据 nxcheck 的直方图统计各例程耗时 |
-| [src/next/NOTES.zh.md](src/next/NOTES.zh.md) | 做法和发现，附数据 |
-| [src/tsconf/NOTES.zh.md](src/tsconf/NOTES.zh.md) | TS-Conf 移植自己的部分：主板、中断、General Sound、启动，附数据 |
+| [next/NOTES.zh.md](next/NOTES.zh.md) | 做法和发现，附数据 |
+| [tsconf/NOTES.zh.md](tsconf/NOTES.zh.md) | TS-Conf 移植自己的部分：主板、中断、General Sound、启动，附数据 |
 | [docs/HOW_IT_WORKS.zh.md](docs/HOW_IT_WORKS.zh.md) | Atari 的画面、碰撞和声音如何在 Next 和 TS-Conf 上实现，面向所有人 |
-| [src/next/CODE.zh.md](src/next/CODE.zh.md) | 逐个例程介绍 Next 的汇编文件（游戏部分与 TS-Conf 共用）：做什么、何时、怎样做、各花多少周期 |
-| [src/tsconf/CODE.zh.md](src/tsconf/CODE.zh.md) | TS-Conf 移植自己的文件（同样的写法）、对共用文件的改动，以及两台机器的区别 |
+| [CODE.zh.md](CODE.zh.md) | 逐个例程介绍 Next 的汇编文件（游戏部分与 TS-Conf 共用）：做什么、何时、怎样做、各花多少周期 |
+| [tsconf/CODE.zh.md](tsconf/CODE.zh.md) | TS-Conf 移植自己的文件（同样的写法）、对共用文件的改动，以及两台机器的区别 |
 
 ## 已确认的事实（全部核对过）
 1. **相同的 RAM。** Atari 的 16 KB RAM 是位于 $0000–$3FFF 的 8K 第 30–31 页：每个变量都在原版的地址上。RAM 转储与原版和 C++ 移植逐字节比较（`Game::diffWithRam`）。

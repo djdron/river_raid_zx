@@ -2,7 +2,7 @@
 
 [English](HANDOFF.md) | [Русский](HANDOFF.ru.md) | [Українська](HANDOFF.uk.md) | [Deutsch](HANDOFF.de.md) | Polski | [Italiano](HANDOFF.it.md) | [Español](HANDOFF.es.md) | [中文](HANDOFF.zh.md) | [日本語](HANDOFF.ja.md)
 
-Ten plik służy do podjęcia pracy na dowolnym komputerze albo w nowym czacie. Zacznij nową sesję od „przeczytaj HANDOFF.pl.md i src/next/NOTES.pl.md” (dla portu na TS-Conf także src/tsconf/README.pl.md, src/tsconf/NOTES.pl.md).
+Ten plik służy do podjęcia pracy na dowolnym komputerze albo w nowym czacie. Zacznij nową sesję od „przeczytaj HANDOFF.pl.md i next/NOTES.pl.md” (dla portu na TS-Conf także tsconf/README.pl.md, tsconf/NOTES.pl.md).
 
 ## Cel
 River Raid (Activision, Atari 800, 1983, autorka Carol Shaw) na ZX Spectrum Next, na bazie portu C++ w [djdron/river_raid](https://github.com/djdron/river_raid):
@@ -18,12 +18,12 @@ DLI nie ma już wcale, ani jego taktów, ani jego pętli: każdy obiekt stoi na 
 
 Szybkość (praca klatki w taktach rdzenia; klatka 60 Hz to ~481 000 przy 28 MHz, ~240 000 przy 14 MHz; 50 Hz ~567 000 / ~283 000): najcięższe obciążenie, `-stress` od mostu 80 (wszystkie sloty zajęte, pełna prędkość, ciągłe strzelanie), NTSC przy 14 MHz ~97 600 średnio i ~129 300 najwyżej (dwie klatki spóźnione na początku gry, potem żadna), PAL ~100 700 / ~134 300; przy 28 MHz ~118 900 / ~153 700 NTSC, ~122 700 / ~161 900 PAL (takty 28 MHz zawierają oczekiwanie na pamięć); tryb pokazowy przy 28 MHz PAL ~63 300 / ~76 600. Najcięższa klatka: dźwięk do ~49 000 (szum i rakieta na DAC, ~180 impulsów na klatkę), rozmieszczanie obiektów i testy krawędzi ~36 000, kolizje sprite'ów ~16 000, nowe linie rzeki ~35 000.
 
-Przegląd obu portów: [README.pl.md](README.pl.md); sterowanie, budowanie i testy Next: [src/next/README.pl.md](src/next/README.pl.md).
+Przegląd obu portów: [README.pl.md](README.pl.md); sterowanie, budowanie i testy Next: [next/README.pl.md](next/README.pl.md).
 
 ## Port na TS-Conf (src/tsconf/)
-Port na TS-Conf (ZX Evolution / Pentevo): własne pliki, Makefile i budowanie w `src/tsconf/` (`make -C src/tsconf`), kod gry wspólny z Next w `src/`; szczegóły w [src/tsconf/README.pl.md](src/tsconf/README.pl.md). Gra jest tam też kompletna: tryb pokazowy, gry, panel, przewijany napis, dźwięk. Sprawdzone `src/tsconf/build/tools/tscheck` na rdzeniu TSConf z Xpeccy+ z portem C++ po każdej klatce (stan, kolor brzegu w wierszach) i obraz maszyny w każdej klatce piksel w piksel; tryb pokazowy, boty, `-stress` od mostu 80 przy 14 i 7 MHz, z General Sound i bez, z NeoGS. Jeszcze nie uruchomione na prawdziwej płycie; użytkownik uruchamia SPG z Wild Commandera w swoim Xpeccy+.
+Port na TS-Conf (ZX Evolution / Pentevo): własne pliki, Makefile i budowanie w `src/tsconf/` (`make -C src/tsconf`), kod gry wspólny z Next w `src/`; szczegóły w [tsconf/README.pl.md](tsconf/README.pl.md). Gra jest tam też kompletna: tryb pokazowy, gry, panel, przewijany napis, dźwięk. Sprawdzone `src/tsconf/build/tools/tscheck` na rdzeniu TSConf z Xpeccy+ z portem C++ po każdej klatce (stan, kolor brzegu w wierszach) i obraz maszyny w każdej klatce piksel w piksel; tryb pokazowy, boty, `-stress` od mostu 80 przy 14 i 7 MHz, z General Sound i bez, z NeoGS. Jeszcze nie uruchomione na prawdziwej płycie; użytkownik uruchamia SPG z Wild Commandera w swoim Xpeccy+.
 
-- **Kod**: logika gry, wyświetlanie, generator rzeki, kolizje, znaki panelu, sterownik dźwięku i emulacja POKEY są te same co na Next, wspólne w `src/` (to, co się różni, pod `ifdef NEXTBUILD` / `TSBUILD`: `mul` albo dodawania, klawisze szybkości, strony); zmiana zachowania idzie najpierw do portu C++, potem do `src/`, i sprawdzane są oba porty. Własne TS-Conf, w `src/tsconf/`: `river_raid.asm` (pamięć, pętla klatki, `apply`, `irq`), `render.asm`, `sprites.asm`, `display_objs.asm`, `sprite_pics.asm`, `panel_ts.asm`, `load_rom.asm`, `unpack.asm`, `sound_ay.asm`, `sound_gs.asm`, `gs_load.asm`, `gs/` (program dla General Sound), `sound_covox.asm` ([src/tsconf/CODE.pl.md](src/tsconf/CODE.pl.md)).
+- **Kod**: logika gry, wyświetlanie, generator rzeki, kolizje, znaki panelu, sterownik dźwięku i emulacja POKEY są te same co na Next, wspólne w `src/` (to, co się różni, pod `ifdef NEXTBUILD` / `TSBUILD`: `mul` albo dodawania, klawisze szybkości, strony); zmiana zachowania idzie najpierw do portu C++, potem do `src/`, i sprawdzane są oba porty. Własne TS-Conf, w `src/tsconf/`: `river_raid.asm` (pamięć, pętla klatki, `apply`, `irq`), `render.asm`, `sprites.asm`, `display_objs.asm`, `sprite_pics.asm`, `panel_ts.asm`, `load_rom.asm`, `unpack.asm`, `sound_ay.asm`, `sound_gs.asm`, `gs_load.asm`, `gs/` (program dla General Sound), `sound_covox.asm` ([tsconf/CODE.pl.md](tsconf/CODE.pl.md)).
 - **Pamięć** (okna po 16K, MEMCONFIG $0E: RAM pod $0000): $0000 RAM Atari (strona 1; strona 3, praca startu, póki trwa), $4000 bufory (strona 5), $8000 kod i kartridż pod $A000 (strona 2), $C000 kod, bufory, stos (strona 6); obraz rzeki od strony 32 (16 kolorów, wiersz 256 bajtów, 512 wierszy w pierścieniu przewijanym przez GYOFFS), mapa kafli 7, kafle 8, sprite'y od 24. 14 MHz z cache (SYSCONFIG $06).
 - **Kolor brzegu w wierszach**: jedna paleta (PALSEL 0) z kolorami brzegu ustawionymi na stałe (dwie zielenie i kolory drogi mostu: wpisy 1, 9-15); brzeg każdego nowego wiersza rysowany jest we wpisie swojego koloru (`line_bank`, jak `lineBankColour` portu C++, liczony tylko przy moście: `road_row`; nic nie jest przełączane w wierszach), więc kolor idzie z wierszem, a INT przychodzi tylko dwa razy na klatkę (X przewijanego napisu, klatka). Pomysł użytkownika. Wcześniej: paleta na kolor i INT schodzący w dół klatki i ustawiający PALSEL (a jeszcze wcześniej CRAM na wiersz, co psuło się przy 7 MHz).
 - **Sprite'y**: wpisy SFILE są zawsze te same, każdy sprite ma swój (`spr_list`: dekoracje po 2, obiekty po jednym na slot, gracze i rakiety; u ukrytego ACT wyłączone), co klatkę pisane wprost i kopiowane jednym DMA (`sfile_put`); obrazy obiektów zrobione przy starcie w szerokości 16, 32 i 64 punktów (bez skalowania), wybierane według rodzaju, typu i odbicia (`obj_pic`); S0 pod warstwą kafli 0, wskazówka i logo (S1) nad panelem.
@@ -69,11 +69,11 @@ Port na TS-Conf (ZX Evolution / Pentevo): własne pliki, Makefile i budowanie w 
 | `src/next/tools/nxcheck.cpp` | testy: program na rdzeniu Next z Xpeccy+ obok portu C++ albo przeciw przebiegom rr_oracle (`-oracle`) |
 | `src/next/tools/check_original.sh` | `make check-original`: osiem przebiegów oryginału |
 | `src/next/tools/prof.py` | czas na procedurę z histogramów nxcheck |
-| [src/next/NOTES.pl.md](src/next/NOTES.pl.md) | jak to zrobiono i co się okazało, z liczbami |
-| [src/tsconf/NOTES.pl.md](src/tsconf/NOTES.pl.md) | własne portu na TS-Conf: płyta, przerwanie, General Sound, start, z liczbami |
+| [next/NOTES.pl.md](next/NOTES.pl.md) | jak to zrobiono i co się okazało, z liczbami |
+| [tsconf/NOTES.pl.md](tsconf/NOTES.pl.md) | własne portu na TS-Conf: płyta, przerwanie, General Sound, start, z liczbami |
 | [docs/HOW_IT_WORKS.pl.md](docs/HOW_IT_WORKS.pl.md) | jak obraz, kolizje i dźwięk Atari powstają na Next i na TS-Conf, dla wszystkich |
-| [src/next/CODE.pl.md](src/next/CODE.pl.md) | pliki asemblera Next procedura po procedurze (część gry wspólna z TS-Conf): co, kiedy, jak i ile taktów kosztuje każda |
-| [src/tsconf/CODE.pl.md](src/tsconf/CODE.pl.md) | własne pliki portu na TS-Conf tak samo, zmiany we wspólnych i czym różnią się obie maszyny |
+| [CODE.pl.md](CODE.pl.md) | pliki asemblera Next procedura po procedurze (część gry wspólna z TS-Conf): co, kiedy, jak i ile taktów kosztuje każda |
+| [tsconf/CODE.pl.md](tsconf/CODE.pl.md) | własne pliki portu na TS-Conf tak samo, zmiany we wspólnych i czym różnią się obie maszyny |
 
 ## Ustalone fakty (wszystkie sprawdzone)
 1. **Ten sam RAM.** 16 KB RAM-u Atari to 8K strony 30–31 pod $0000–$3FFF: każda zmienna pod adresem oryginału. Zrzut RAM-u zgadza się bajt w bajt z oryginałem i portem C++ (`Game::diffWithRam`).

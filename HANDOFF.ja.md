@@ -2,7 +2,7 @@
 
 [English](HANDOFF.md) | [Русский](HANDOFF.ru.md) | [Українська](HANDOFF.uk.md) | [Deutsch](HANDOFF.de.md) | [Polski](HANDOFF.pl.md) | [Italiano](HANDOFF.it.md) | [Español](HANDOFF.es.md) | [中文](HANDOFF.zh.md) | 日本語
 
-このファイルは、どのコンピューターでも、新しいチャットでも作業を引き継げるようにするためのものです。新しいセッションは「HANDOFF.ja.md と src/next/NOTES.ja.md を読んで」から始めてください（TS-Conf 移植については src/tsconf/README.ja.md, src/tsconf/NOTES.ja.md も）。
+このファイルは、どのコンピューターでも、新しいチャットでも作業を引き継げるようにするためのものです。新しいセッションは「HANDOFF.ja.md と next/NOTES.ja.md を読んで」から始めてください（TS-Conf 移植については tsconf/README.ja.md, tsconf/NOTES.ja.md も）。
 
 ## 目標
 River Raid（Activision、Atari 800、1983、作者 Carol Shaw）を ZX Spectrum Next で。[djdron/river_raid](https://github.com/djdron/river_raid) の C++ 移植をもとにします：
@@ -18,12 +18,12 @@ DLI はもうまったくありません。そのクロックもループもあ�
 
 速度（1 フレームの処理をコアのクロックで数えたもの。60 Hz の 1 フレームは 28 MHz で約 481 000、14 MHz で約 240 000。50 Hz では約 567 000 / 約 283 000）：最も重い負荷、橋 80 からの `-stress`（全スロット使用、全速、常に射撃）は、NTSC 14 MHz で平均約 97 600、最大約 129 300（ゲーム開始時に 2 フレーム遅れ、その後はなし）、PAL で約 100 700 / 約 134 300。28 MHz では NTSC 約 118 900 / 約 153 700、PAL 約 122 700 / 約 161 900（28 MHz のクロックにはメモリのウェイトを含む）。アトラクトモードは 28 MHz PAL で約 63 300 / 約 76 600。最も重いフレーム：音が最大約 49 000（DAC 上のノイズとミサイル、1 フレームに約 180 パルス）、物体の配置と縁のテストが約 36 000、スプライトの衝突が約 16 000、川の新しいライン約 35 000。
 
-両方の移植の概要：[README.ja.md](README.ja.md)。Next の操作、ビルド、照合：[src/next/README.ja.md](src/next/README.ja.md)。
+両方の移植の概要：[README.ja.md](README.ja.md)。Next の操作、ビルド、照合：[next/README.ja.md](next/README.ja.md)。
 
 ## TS-Conf 移植（src/tsconf/）
-TS-Conf（ZX Evolution / Pentevo）への移植：独自のファイル、Makefile、ビルドは `src/tsconf/`（`make -C src/tsconf`）、ゲームのコードは Next と共有で `src/` にある；詳細は [src/tsconf/README.ja.md](src/tsconf/README.ja.md)。そちらでもゲームは完全です：アトラクトモード、ゲーム、パネル、スクロールする文字列、音。`src/tsconf/build/tools/tscheck` で Xpeccy+ の TSConf コア上で C++ 移植と毎フレーム後に照合し（状態、行ごとの岸の色）、マシンの毎フレームの画像をピクセル単位で照合しました。アトラクト、ボット、14 MHz と 7 MHz での橋 80 からの `-stress`、General Sound あり・なし、NeoGS。実機ではまだ動かしていません。ユーザーは自分の Xpeccy+ の Wild Commander から SPG を起動しています。
+TS-Conf（ZX Evolution / Pentevo）への移植：独自のファイル、Makefile、ビルドは `src/tsconf/`（`make -C src/tsconf`）、ゲームのコードは Next と共有で `src/` にある；詳細は [tsconf/README.ja.md](tsconf/README.ja.md)。そちらでもゲームは完全です：アトラクトモード、ゲーム、パネル、スクロールする文字列、音。`src/tsconf/build/tools/tscheck` で Xpeccy+ の TSConf コア上で C++ 移植と毎フレーム後に照合し（状態、行ごとの岸の色）、マシンの毎フレームの画像をピクセル単位で照合しました。アトラクト、ボット、14 MHz と 7 MHz での橋 80 からの `-stress`、General Sound あり・なし、NeoGS。実機ではまだ動かしていません。ユーザーは自分の Xpeccy+ の Wild Commander から SPG を起動しています。
 
-- **コード**：ゲームロジック、表示、川の生成器、衝突、パネルの文字、サウンドドライバ、POKEY のエミュレーションは Next のもので、`src/` で共有する（違いは `ifdef NEXTBUILD` / `TSBUILD` の下：`mul` か加算か、速度キー、ページ）；動作の変更はまず C++ 移植に入れ、次に `src/` へ入れ、両移植を照合する。TS-Conf 独自のもの（`src/tsconf/`）：`river_raid.asm` (メモリ、フレームループ、`apply`、`irq`), `render.asm`, `sprites.asm`, `display_objs.asm`, `sprite_pics.asm`, `panel_ts.asm`, `load_rom.asm`, `unpack.asm`, `sound_ay.asm`, `sound_gs.asm`, `gs_load.asm`, `gs/` (General Sound のプログラム), `sound_covox.asm`（[src/tsconf/CODE.ja.md](src/tsconf/CODE.ja.md)）。
+- **コード**：ゲームロジック、表示、川の生成器、衝突、パネルの文字、サウンドドライバ、POKEY のエミュレーションは Next のもので、`src/` で共有する（違いは `ifdef NEXTBUILD` / `TSBUILD` の下：`mul` か加算か、速度キー、ページ）；動作の変更はまず C++ 移植に入れ、次に `src/` へ入れ、両移植を照合する。TS-Conf 独自のもの（`src/tsconf/`）：`river_raid.asm` (メモリ、フレームループ、`apply`、`irq`), `render.asm`, `sprites.asm`, `display_objs.asm`, `sprite_pics.asm`, `panel_ts.asm`, `load_rom.asm`, `unpack.asm`, `sound_ay.asm`, `sound_gs.asm`, `gs_load.asm`, `gs/` (General Sound のプログラム), `sound_covox.asm`（[tsconf/CODE.ja.md](tsconf/CODE.ja.md)）。
 - **メモリ**（16K のウィンドウ、MEMCONFIG $0E：$0000 に RAM）：$0000 は Atari の RAM（ページ 1。起動処理の間はページ 3）、$4000 はバッファ（ページ 5）、$8000 はコードと $A000 のカートリッジ（ページ 2）、$C000 はコード、バッファ、スタック（ページ 6）。川の画像はページ 32 から（16 色、1 行 256 バイト、512 行のリングを GYOFFS でスクロール）、タイルマップはページ 7、タイルはページ 8、スプライトは 24 から。14 MHz でキャッシュあり（SYSCONFIG $06）。
 - **行ごとの岸の色**：パレットは 1 つ（PALSEL 0）で、岸の色はそこに固定されています（2 つの緑と橋の道路の色：エントリ 1、9-15）。新しい行の岸はそれぞれの色のエントリで描きます（`line_bank`、C++ 移植の `lineBankColour` と同じで、橋のところでだけ計算：`road_row`。行ごとに切り替えるものはなし）。そのため色は行とともに動き、INT は 1 フレームに 2 回だけ来ます（スクロールする文字列の X、フレーム）。ユーザーのアイデアです。以前は色ごとのパレットと、フレームを下りながら PALSEL を設定する INT でした（さらに前は行ごとの CRAM で、7 MHz で乱れました）。
 - **スプライト**：SFILE のエントリは常に同じで、スプライトごとに自分のエントリを持ちます（`spr_list`：装飾は 2 つずつ、物体はスロットごとに 1 つ、プレイヤーとミサイル。隠したものは ACT がオフ）。毎フレーム直接書き、1 回の DMA でコピーします（`sfile_put`）。物体の画像は起動時に 16、32、64 ドット幅で作り（スケールなし）、種類・タイプ・ミラーで引きます（`obj_pic`）。S0 はタイル層 0 の下、針とロゴ（S1）はパネルの上です。
@@ -69,11 +69,11 @@ TS-Conf（ZX Evolution / Pentevo）への移植：独自のファイル、Makefi
 | `src/next/tools/nxcheck.cpp` | 照合：Xpeccy+ の Next コアでプログラムを動かし C++ 移植と並べて、または rr_oracle の記録と比較（`-oracle`） |
 | `src/next/tools/check_original.sh` | `make check-original`：オリジナルの 8 回の実行 |
 | `src/next/tools/prof.py` | nxcheck のヒストグラムからルーチンごとの時間 |
-| [src/next/NOTES.ja.md](src/next/NOTES.ja.md) | どう作ったか、何がわかったか、数字付き |
-| [src/tsconf/NOTES.ja.md](src/tsconf/NOTES.ja.md) | TS-Conf 移植独自のもの：ボード、割り込み、General Sound、起動、数字付き |
+| [next/NOTES.ja.md](next/NOTES.ja.md) | どう作ったか、何がわかったか、数字付き |
+| [tsconf/NOTES.ja.md](tsconf/NOTES.ja.md) | TS-Conf 移植独自のもの：ボード、割り込み、General Sound、起動、数字付き |
 | [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md) | Atari の画面、衝突、音が Next と TS-Conf でどう作られているか、誰にでもわかるように |
-| [src/next/CODE.ja.md](src/next/CODE.ja.md) | Next のアセンブリファイルをルーチンごとに（ゲーム部分は TS-Conf と共有）：何を、いつ、どうやって、それぞれ何クロックかかるか |
-| [src/tsconf/CODE.ja.md](src/tsconf/CODE.ja.md) | TS-Conf 移植独自のファイルを同じ形で、共有ファイルへの変更、2 つのマシンの違い |
+| [CODE.ja.md](CODE.ja.md) | Next のアセンブリファイルをルーチンごとに（ゲーム部分は TS-Conf と共有）：何を、いつ、どうやって、それぞれ何クロックかかるか |
+| [tsconf/CODE.ja.md](tsconf/CODE.ja.md) | TS-Conf 移植独自のファイルを同じ形で、共有ファイルへの変更、2 つのマシンの違い |
 
 ## 確定した事実（すべて照合済み）
 1. **同じ RAM。** Atari の 16 KB の RAM は $0000–$3FFF の 8K ページ 30–31：すべての変数がオリジナルのアドレスにあります。RAM のダンプはオリジナルおよび C++ 移植とバイト単位で比較します（`Game::diffWithRam`）。
