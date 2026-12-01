@@ -1151,6 +1151,9 @@ read_input:
 	push bc
 	ld bc,SYSCONFIG
 	out (c),a
+	ifdef COVOX
+	call covox_mask			; the Covox's line INT: at 14 MHz only
+	endif
 	pop bc
 	endif
 .spd	ld a,h

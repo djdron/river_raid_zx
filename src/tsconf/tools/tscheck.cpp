@@ -30,6 +30,8 @@
 //   TSGS: the General Sound (its firmware started first): gs (the original card, gs105b.rom, the
 //   default), neo (a NeoGS, neogs111.rom) or 0 (none: the AY's tones checked instead); with a
 //   card, the registers it got from apply are checked against the C++ port's POKEY;
+//   TSCOVOX=1: the Covox build's check pages (build/covox: no card; the samples from main RAM's
+//   ring, TSWAV and TSWAVCPP for them too)
 //   TSWAV=file: the samples the card made, TSWAVCPP=file: the C++ port's PokeySound at that
 //   rate (16-bit WAVs to listen to)
 #include <algorithm>
@@ -401,7 +403,8 @@ int main(int argc, char **argv) {
 	comp->ts->type = TS_NEDOPC;          // and its TurboSound: two AYs
 	chip_set_type(comp->ts->chipB, SND_AY);
 	compReset(comp, RES_DEFAULT);
-	const bool gsOn = setupGs(comp);
+	const bool covox = std::getenv("TSCOVOX") != nullptr;   // the Covox build (build/covox): no card
+	const bool gsOn = covox ? false : setupGs(comp);
 	bytesPerLine = comp->vid->full.x * 8;
 	bufSize = bytesPerLine * comp->vid->full.y;
 	uint8_t *ram = comp->mem->ramData;
@@ -527,6 +530,11 @@ int main(int argc, char **argv) {
 	std::vector<int16_t> wavGs, wavCpp;
 	rr::PokeySound cppPokey(kGsRate, rr::kPal.clock);
 	long gsSamples = 0;
+	constexpr int kCvRate = 16000 * 253 / 256;   // the Covox's: the line INT's DDA (sound_covox.asm)
+	const uint16_t cvW = covox ? symbol(dir, "snd_w") : 0;
+	std::vector<int> cvLevels;
+	std::vector<int16_t> wavCv;
+	rr::PokeySound cvPokey(kCvRate, rr::kPal.clock);
 	std::vector<std::vector<uint8_t>> history;   // the C++ port's river of the frames before
 	std::vector<int> applySwaps;   // per frame: the machine's frames done at its apply
 	long picBad = 0, picCompared = 0;
@@ -768,6 +776,32 @@ int main(int argc, char **argv) {
 			}
 			havePrev = true;
 		}
+		if (covox) {   // the Covox build (sound_covox.asm): the samples it has made (main RAM's ring at
+			// $F800), the C++ port's POKEY of the frame before at the same rate, its pure tones
+			// left out (the AYs play them, checked above)
+			static uint8_t pf[4], pc[4];
+			static bool have = false;
+			static uint16_t lastW = 0;
+			const uint16_t w = uint16_t(readZ80(comp, cvW) | readZ80(comp, uint16_t(cvW + 1)) << 8);
+			if (have)
+				for (uint16_t a = lastW; a != w; a = uint16_t(0xF800 | ((a + 1) & 0x3FF))) {
+					const int lv = readZ80(comp, a);
+					levelMax = std::max(levelMax, lv);
+					cvLevels.push_back(lv);
+					gsSamples++;
+				}
+			lastW = w;
+			if (have) {
+				for (int c = 0; c < 4; c++) {
+					const bool tone = ((pc[c] & 0xF0) == 0xA0 || (pc[c] & 0xF0) == 0xE0);
+					cvPokey.write(2 * c, pf[c]);
+					cvPokey.write(2 * c + 1, tone ? uint8_t(pc[c] & 0xF0) : pc[c]);
+				}
+				cvPokey.run(312L * 114, wavCv);
+			}
+			for (int c = 0; c < 4; c++) { pf[c] = game.pokey().audf[c]; pc[c] = game.pokey().audc[c]; }
+			have = true;
+		}
 		if (!diffs.empty()) {
 			std::printf("frame %d (level %d): %zu differences\n", f, game.world().gen.s.level, diffs.size());
 			for (size_t i = 0; i < diffs.size() && i < 24; i++) std::printf("  %s\n", diffs[i].c_str());
@@ -807,6 +841,33 @@ int main(int argc, char **argv) {
 	}
 	if (std::getenv("TSVOL")) { std::printf("the volumes' sum: "); for (int v = 0; v < 61; v++) if (volHist[v]) std::printf("%d:%ld ", v, volHist[v]); std::printf("\nthe card's highest level: %d (of 255); the Next's DAC channels' sum at most %d (31 its limit)\n", levelMax, dacMax); }
 	std::printf("%d frames compared: %s\n", frames, errors ? "with differences" : "the same");
+	if (covox) {   // the Covox's samples: how many, how loud against the C++ port's (RMS, in its units)
+		const uint16_t fr = symbol(dir, "snd_frames"), pa = symbol(dir, "snd_passed");
+		double s1 = 0, s2 = 0, dc = 0;   // its DC taken out as the C++ port's is (pokey_sound.cpp)
+		for (int v : cvLevels) { dc += (v - dc) * 0.0005; s1 += (v - dc) * (v - dc); }
+		for (int16_t v : wavCv) s2 += double(v) * v;
+		std::printf("Covox: %d frames played, %d after the INT had passed the samples; %ld samples (%.1f a frame), the highest level %d; RMS %.2f against the C++ port's %.2f (volume units)\n",
+			readZ80(comp, fr) | readZ80(comp, uint16_t(fr + 1)) << 8, readZ80(comp, pa) | readZ80(comp, uint16_t(pa + 1)) << 8,
+			gsSamples, double(gsSamples) / std::max(1, frames - 1), levelMax,
+			cvLevels.empty() ? 0.0 : std::sqrt(s1 / double(cvLevels.size())) / 4, wavCv.empty() ? 0.0 : std::sqrt(s2 / double(wavCv.size())) / 800);
+		if (wavPath || wavCppPath) {
+			auto wr = [&](const char *path, const std::vector<int16_t> &v) {
+				FILE *wf = std::fopen(path, "wb");
+				if (!wf) return;
+				auto u32 = [&](uint32_t x) { std::fwrite(&x, 4, 1, wf); };
+				auto u16 = [&](uint16_t x) { std::fwrite(&x, 2, 1, wf); };
+				std::fwrite("RIFF", 1, 4, wf); u32(uint32_t(36 + 2 * v.size())); std::fwrite("WAVEfmt ", 1, 8, wf);
+				u32(16); u16(1); u16(1); u32(kCvRate); u32(kCvRate * 2); u16(2); u16(16);
+				std::fwrite("data", 1, 4, wf); u32(uint32_t(2 * v.size()));
+				std::fwrite(v.data(), 2, v.size(), wf);
+				std::fclose(wf);
+			};
+			std::vector<int16_t> mine;
+			for (int v : cvLevels) mine.push_back(int16_t((v - 30) * 256));
+			if (wavPath) wr(wavPath, mine);
+			if (wavCppPath) wr(wavCppPath, wavCv);
+		}
+	}
 	if (gsOn) {
 		const uint16_t fr = symbol(dir, "snd_frames", "gs.sym"), pa = symbol(dir, "snd_passed", "gs.sym");
 		std::printf("General Sound: %d frames played, %d after the INT had passed the samples; %ld samples\n",
