@@ -31,13 +31,16 @@ CH_Q		equ 5			; and the 17-bit one: its byte (2) and bit (a mask)
 CH_QM		equ 7
 CH_SIZE		equ 8
 
-; The line INT: the next sample to the Covox (~170 ticks)
+; The line INT: the next sample to the Covox, x 2 (~185 ticks)
 line_int:
 	push af
 	push hl
 .p	ld hl,SND_RING
 	ld a,(hl)
-	out (CVX_PORT),a
+	add a,a				; x 2: the noises as loud as the AYs' tones are near (their
+	jr nc,1F			; levels up to 240, a frame's few noises ~120: above 255
+	ld a,255			; held there)
+1:	out (CVX_PORT),a
 .f	ld a,0				; the DDA's fraction
 	add a,DDA_STEP
 	ld (.f + 1),a
