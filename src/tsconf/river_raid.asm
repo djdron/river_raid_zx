@@ -274,7 +274,9 @@ restart:
 	ld hl,FRAME_LINE
 	call vsint_set
 	ifdef COVOX
-	call covox_mask			; the samples' line INT at 14 MHz
+	ld a,3				; the frame INT and the samples' line INT
+	ld bc,INTMASK
+	out (c),a
 	endif
 	ei
 	call start_attract		; frame 0: the attract mode starts, its first line

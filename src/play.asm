@@ -1117,8 +1117,9 @@ read_input:
 	pop bc
 .tm	ld a,h
 	ld (tm_keys),a
-	ld b,$FE			; CAPS + 3: 14, 7 and 3.5 MHz in turn (when pressed)
-	endif
+	ld b,$FE			; CAPS + 3: 14, 7 and 3.5 MHz in turn (when pressed; not in the
+	endif				; Covox build: 14 MHz always)
+	ifndef COVOX
 	in a,(c)
 	ld h,a
 	ld b,$F7
@@ -1151,13 +1152,11 @@ read_input:
 	push bc
 	ld bc,SYSCONFIG
 	out (c),a
-	ifdef COVOX
-	call covox_mask			; the Covox's line INT: at 14 MHz only
-	endif
 	pop bc
 	endif
 .spd	ld a,h
 	ld (spd_keys),a
+	endif
 	ifdef NEXTBUILD
 	ld b,$FB			; T: the frame's work on the border, on and off (when
 	in a,(c)			; pressed)
