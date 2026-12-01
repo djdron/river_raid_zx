@@ -1,4 +1,5 @@
-; The sound (sound_pulses.asm): what a pulse does in pk_other (page 4)
+; The sound (sound_pulses.asm): what a pulse does in pk_other (the Next: page 4; also the
+; General Sound's, gs/gs_pokey.asm)
 
 pk_handlers:				; by AUDC's bits 7-5 (100, 101, 111: the loops above)
 	dw ph_g17, ph_gtone, ph_g4, ph_gtone, 0, 0, ph_4, 0
@@ -31,9 +32,16 @@ step17:	macro			; the 17-bit counter's next bit in A (0, 1)
 	rlc c
 	jr nc,1F
 	inc hl
+	ifdef NEXTBUILD
 	bit 6,h
 	jr z,1F
 	ld h,0
+	else
+	ld a,h
+	or a
+	jr nz,1F
+	ld h,high POLY17
+	endif
 1:	ld a,(hl)
 	and c
 	jr z,2F

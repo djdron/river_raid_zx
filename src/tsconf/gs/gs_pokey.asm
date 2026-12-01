@@ -557,8 +557,8 @@ snd_sum:
 	jr nz,snd_sum
 	ret
 
-	include "gs_pulses.asm"
-	include "gs_handlers.asm"
+	include "sound_pulses.asm"
+	include "sound_handlers.asm"
 
 gs_end:
 	display "GS program: ",GS_ORG,"-",gs_end

@@ -1,7 +1,13 @@
-; The sound on the General Sound (gs_pokey.asm): a channel's pulses into the ring. The Next's
-; sound_pulses.asm, but for the 17-bit counter's bits at $C000-$FFFF and no MUL.
+; The sound (sound.asm): a channel's pulses into the ring (the Next: page 6). Also the General
+; Sound's (gs/gs_pokey.asm, without NEXTBUILD): there the 17-bit counter's bits at $C000-$FFFF
+; and no MUL.
 
+	ifdef NEXTBUILD
+; One channel (IX its state, IY its AUDF, AUDC at IY + 4, C its level (the volume x the
+; frame's gain, snd_gain_set), its AUDF 5 or
+	else
 ; One channel (IX its state, IY its AUDF, AUDC at IY + 4, C its volume x 2, its AUDF 5 or
+	endif
 ; more): its changes from snd_w on. Its next pulse is CH_D samples and CH_F / 64 ticks
 ; ahead; every AUDF + 1 ticks after that another (K of them in this frame's samples). In the
 ; loops: HL the pulse's sample, E the ticks past it (x 64), B the pulses left (and pk_kh
@@ -9,8 +15,12 @@
 ; HL and C the 17-bit counter's byte and bit (a mask), B the 5-bit counter, D its step, E
 ; the 4-bit counter.
 pk_channel:
+	ifdef NEXTBUILD
+	ld a,c				; its level x 0-3 (the part of a turn before it, pk_on, pk_off)
+	else
 	sla c				; the volume x 4 (four channels at 15: 240)
 	ld a,c				; and x 0-3 (the part of a turn before it, pk_on, pk_off)
+	endif
 	rrca
 	rrca
 	and $3F
@@ -295,10 +305,16 @@ pk_noise:
 	rlc c
 	jr nc,.q
 	inc hl
+	ifdef NEXTBUILD
+	bit 6,h
+	jr z,.q
+	ld h,0
+	else
 	ld a,h
 	or a
 	jr nz,.q
 	ld h,high POLY17
+	endif
 .q	ld a,(hl)
 	and c
 	exx
@@ -554,8 +570,16 @@ g4_crt:	ld a,c
 	jr c,.t
 	sub 15
 	jr .m
+	ifdef NEXTBUILD
+.t	ld e,a
+	ld d,31
+	mul d,e
+	ld l,b
+	else
 .t	ld l,a				; (31 x it: 32 x it less it)
+	endif
 	ld h,0
+	ifndef NEXTBUILD
 	ld e,a
 	ld d,h
 	add hl,hl
@@ -565,5 +589,6 @@ g4_crt:	ld a,c
 	add hl,hl
 	sbc hl,de
 	ld e,b
+	endif
 	add hl,de
 	ret

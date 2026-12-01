@@ -13,7 +13,35 @@
 ; every cycle, so a pulse on tick k sees their bit 28k (tools/mkpoly: poly4, poly5 and the
 ; 17-bit one in pages 14-15, mapped at $0000 while the samples are made).
 ;
+	ifdef NEXTBUILD
+; A sample is 4 ticks (the DMA's rate is 0.5% above POKEY's 15 834 PAL or 15 980 NTSC). The
+; frame makes as many as the DMA has sent since the last one, SND_LEAD ahead of where it is,
+; so the two never drift apart. The level is the sum of the channels' volumes that are on,
+; times 8 (the game's add up to 30 at most here: 0-240; past 31 the levels would wrap). Instead of counting each tick, each channel goes from pulse to pulse: the
+; samples in between have its output as the pulse left it.
+
+SND_RING	equ $7C00		; page 12, 1024 bytes (1K-aligned)
+SND_PRESCALER	equ 55
+SND_LEAD	equ 760			; samples ahead of the DMA: 2.4 frames (48 ms), as many
+SND_MIN_LEAD	equ 200			; as the time left allows, but 0.6 frames at least
+SND_CAP		equ 700			; samples a frame at most
+	assert 4 * SND_CAP < 4096	; (pk_channel's division: 12 bits)
+SND_HOLD	equ 400			; past them, the last level held, when they are less than
+SND_HOLD_PAST	equ 600			; this far ahead
+DAC_PORT	equ $DF			; DAC A and D (SpecDrum)
+POLY_PAGE	equ 14			; POKEY's 17-bit counter (poly_make): pages 14 and 15
+
+CH_D		equ 0			; a channel's state: samples to its next pulse,
+CH_F		equ 1			; the ticks past them (x 64),
+CH_OUT		equ 2			; its output (0, 1),
+CH_P31		equ 3			; where the 5-bit counter is, the 4-bit one,
+CH_P15		equ 4
+CH_Q		equ 5			; and the 17-bit one: its byte (2) and bit (a mask)
+CH_QM		equ 7
+CH_SIZE		equ 8
+	else
 ; (TS-Conf: pokey_frame runs on the General Sound, gs/gs_pokey.asm; here only the driver.)
+	endif
 
 ; ------------------------------------------------------------------------------------------
 ; B2A5-B3D8: the sound driver. Channel 1: the start beep, an event sound (crash, out of fuel,
@@ -269,3 +297,38 @@ sound_random:
 	rra
 	ret
 
+	ifdef NEXTBUILD
+; ------------------------------------------------------------------------------------------
+; The DACs on, the channels and the ring quiet, the zxnDMA sending the ring round and round
+sound_init:
+	ld bc,$243B
+	ld a,$08
+	out (c),a
+	inc b
+	in a,(c)
+	and $7F
+	or $08				; the DACs
+	out (c),a
+	ld hl,SND_RING
+	ld de,SND_RING + 1
+	ld bc,1023
+	ld (hl),0
+	ldir
+	ld hl,pokey_audf
+	ld de,pokey_audf + 1
+	ld bc,8 + 4 * CH_SIZE - 1
+	ld (hl),0
+	ldir
+	xor a
+	ld (snd_off),a
+	ld (snd_keys),a
+	nextreg $53,INIT_PAGE		; the AY, the tables, the DMA (sound_ay.asm; its ay_quiet in
+	nextreg $52,SOUND_PAGE		; the sound's page)
+	call sound_init7
+	nextreg $53,12
+	ld a,$87			; the DMA going, now that it reads the ring
+	out ($6B),a
+	ld hl,SND_RING + SND_LEAD
+	ld (snd_w),hl
+	ret
+	endif

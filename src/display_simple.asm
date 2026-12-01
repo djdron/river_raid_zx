@@ -3,8 +3,8 @@
 ; followed by scanlines: X (ds_counter) goes up by one at every STA WSYNC, so the scanline
 ; drawn while X = c is c - 69 (one more for each scanline the DLI fell behind: ds_slip).
 ; Which rows each object shows, where each collision read and HITCLR comes, follow from that
-; (a schedule, no scanlines gone over): each object's sprite from its rows (ds_obj: its
-; slot's SFILE entry), the collisions from the sprites' rows (display_hits.asm).
+; (a schedule, no scanlines gone over): each object's sprite(s) from its rows (ds_obj: its
+; slot's own; TS-Conf: its SFILE entry), the collisions from the sprites' rows (display_hits.asm).
 ; What it leaves: the objects' sprites, the collisions (HIT, the slots' edge flags).
 
 
@@ -105,7 +105,7 @@ display:
 	ld b,a
 	ld (ds_rowp),de
 	assert low ROM_SHAPES == 0 && low ROM_COLOURS == 0
-	call ds_obj			; (its sprite)
+	call ds_obj			; (its sprite(s))
 	ld a,(iy + 0)			; P3PF: the edge, only for the kinds that turn at it (8-$0D;
 	sub 8				; the others 0)
 	cp 6

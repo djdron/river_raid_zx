@@ -672,18 +672,75 @@ reset:
 	jr z,.busy
 	ld a,8
 .busy	ld (busy),a
+	ifdef NEXTBUILD
+	ld a,L2_PAGES			; Layer 2 cleared in the frames to come: from the next
+	ld (l2_clear),a			; one, while the river's rows are hidden (apply), as the
+	ld a,1				; C++ port's screen goes black at once (this frame still
+	ld (l2_wait),a			; shows the river: the reset came after the display)
+	else
 	ld a,L2_PAGES			; the picture cleared in the frames to come: from the
 	ld (l2_clear),a			; next one, while the river's colours are black (apply),
 	ld a,1				; as the C++ port's screen goes black at once (this frame
 	ld (l2_wait),a			; still shows the river: the reset came after the display)
+	endif
 	ret
 
+	ifdef NEXTBUILD
+; One page of Layer 2 cleared, while there are any left (frames of the reset)
+clear_layer2_page:			; (two; none in the reset's first frame, l2_wait: its
+	ld hl,l2_wait			; picture is still being shown)
+	ld a,(hl)
+	or a
+	jr z,.two
+	ld (hl),0
+	ret
+.two	call .page
+.page	ld a,(l2_clear)
+	or a
+	ret z
+	dec a
+	ld (l2_clear),a
+	add a,L2_FIRST_PAGE
+	nextreg $52,a
+	ld (cs_sp),sp
+	ld hl,0
+	ld sp,$6000
+	ld b,0				; 2 x 256 x 16 bytes
+.a
+	push hl
+	push hl
+	push hl
+	push hl
+	push hl
+	push hl
+	push hl
+	push hl
+	djnz .a
+.b
+	push hl
+	push hl
+	push hl
+	push hl
+	push hl
+	push hl
+	push hl
+	push hl
+	djnz .b
+	ld sp,(cs_sp)
+	ret
+	else
 ; (clear_layer2_page: the TS-Conf's, river_raid.asm: the DMA)
+	endif
 
 ; The main loop continues after sub $B0F1.
 finish_reset:
+	ifdef NEXTBUILD
+	call deco_clear			; (the decorations gone with the picture; their colours
+					; black while it was cleared, apply)
+	else
 	call deco_clear			; (TS-Conf: the decorations gone with the picture; black
 					; while it was cleared, apply)
+	endif
 	ld hl,resume
 	ld a,(hl)
 	ld (hl),0
@@ -950,15 +1007,22 @@ select_game:
 ; (pb_forget, panel_put, show_lives, show_bridges, show_score, print_bcd: panel.asm, page 6)
 
 ; ------------------------------------------------------------------------------------------
+	ifndef NEXTBUILD
 ; ------------------------------------------------------------------------------------------
+	endif
 ; The controls, as the original reads them (Input of the C++ port): in_stick for the two
 ; joysticks (bits 0 up, 1 down, 2 left, 3 right; 0 = pressed), in_trig (bit 0 the first
 ; joystick's fire, bit 1 the second's), in_console (bit 0 START, 1 SELECT, 2 OPTION), in_key
 ; (a key of the keyboard: pause).
 ;
 ; Keyboard: Q A O P to fly, Space or M to fire (both players: they take turns); Enter START,
+	ifdef NEXTBUILD
+; G SELECT (the game number), H pause. Kempston joystick 1 (port $1F) and 2 ($37); on a
+; Mega Drive pad also START, and A for SELECT.
+	else
 ; G SELECT (the game number), H pause; T the frame's work on the border, CAPS + 3 the CPU (14,
 ; 7, 3.5 MHz in turn). Kempston joystick (port $1F).
+	endif
 	ifndef TEST
 read_input:
 	ld e,$0F			; E: the keyboard as a stick
@@ -991,17 +1055,60 @@ read_input:
 	and %00000101
 	jr z,$+4
 	set 0,d
+	ifdef NEXTBUILD
+	ld b,$FE			; CAPS + 1: the other standard (when pressed)
+	in a,(c)
+	else
 	ld b,$FB			; T: the frame's work on the border, on and off (when
 	in a,(c)			; pressed)
 	cpl
 	and $10
+	endif
 	ld h,a
+	ifdef NEXTBUILD
+	ld b,$F7
+	in a,(c)
+	or h
+	cpl
+	and 1
+	ld h,a
+	ld a,(tv_keys)
+	else
 	ld a,(tm_keys)
+	endif
 	cpl
 	and h
+	ifdef NEXTBUILD
+	ld (tv_toggle),a
+	ld a,h
+	ld (tv_keys),a
+	ld b,$FE			; CAPS + 2: the sound off and on (when pressed)
+	in a,(c)
+	ld h,a
+	ld b,$F7
+	in a,(c)
+	rrca
+	or h
+	cpl
+	and 1
+	ld h,a
+	ld a,(snd_keys)
+	cpl
+	and h
+	jr z,.snd
+	ld a,(snd_off)
+	else
 	jr z,.tm
 	ld a,(tm_show)
+	endif
 	xor 1
+	ifdef NEXTBUILD
+	ld (snd_off),a
+	ld (snd_clear),a
+.snd	ld a,h
+	ld (snd_keys),a
+	ld b,$FE			; CAPS + 3: 28 MHz and 14 MHz in turn (when pressed)
+	else
 	ld (tm_show),a
 	jr nz,.tm
 	push bc
@@ -1011,6 +1118,7 @@ read_input:
 .tm	ld a,h
 	ld (tm_keys),a
 	ld b,$FE			; CAPS + 3: 14, 7 and 3.5 MHz in turn (when pressed)
+	endif
 	in a,(c)
 	ld h,a
 	ld b,$F7
@@ -1025,6 +1133,15 @@ read_input:
 	cpl
 	and h
 	jr z,.spd
+	ifdef NEXTBUILD
+	ld a,(cpu_14)
+	xor 1
+	ld (cpu_14),a
+	ld b,a				; NR $07: 3 28 MHz, 2 14 MHz
+	ld a,3
+	sub b
+	nextreg $07,a
+	else
 	ld a,(cpu_spd)
 	dec a
 	jp p,$+5
@@ -1035,8 +1152,27 @@ read_input:
 	ld bc,SYSCONFIG
 	out (c),a
 	pop bc
+	endif
 .spd	ld a,h
 	ld (spd_keys),a
+	ifdef NEXTBUILD
+	ld b,$FB			; T: the frame's work on the border, on and off (when
+	in a,(c)			; pressed)
+	cpl
+	and $10
+	ld h,a
+	ld a,(tm_keys)
+	cpl
+	and h
+	jr z,.tm
+	ld a,(tm_show)
+	xor 1
+	ld (tm_show),a
+	jr nz,.tm
+	nextreg $4A,0			; off: black again
+.tm	ld a,h
+	ld (tm_keys),a
+	endif
 	ld b,$BF			; Enter: START; H: pause
 	in a,(c)
 	bit 0,a
@@ -1061,20 +1197,62 @@ read_input:
 	rra
 	and 1
 	ld (in_key),a
+	ifdef NEXTBUILD
+	in a,($1F)			; joystick 1
+	ld hl,in_stick
+	ld c,1				; (its fire: in_trig bit 0)
+	call .joy
+	in a,($37)			; joystick 2 (nothing there: $FF)
+	cp $FF
+	jr nz,$+3
+	xor a
+	inc hl
+	ld c,2
+.joy	ld b,a
+	else
 	in a,($1F)			; the joystick: both players'
 	ld b,a
+	endif
 	and $0F				; the directions
+	ifdef NEXTBUILD
+	push hl
+	endif
 	add a,low kempston_stick
 	ld l,a
 	ld h,high kempston_stick
 	ld a,(hl)
+	ifdef NEXTBUILD
+	pop hl
+	endif
 	and e				; with the keyboard's
+	ifdef NEXTBUILD
+	ld (hl),a
+	else
 	ld (in_stick),a
 	ld (in_stick + 1),a
+	endif
 	bit 4,b				; fire
+	ifdef NEXTBUILD
+	jr z,.start
+	ld a,(in_trig)
+	or c
+	else
 	ret z
 	ld a,3
+	endif
 	ld (in_trig),a
+	ifdef NEXTBUILD
+.start	bit 7,b				; Mega Drive pad: START, A
+	jr z,.a
+	ld a,(in_console)
+	or 1
+	ld (in_console),a
+.a	bit 6,b
+	ret z
+	ld a,(in_console)
+	or 2
+	ld (in_console),a
+	endif
 	ret
 
 	align 16

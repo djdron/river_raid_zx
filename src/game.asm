@@ -279,22 +279,65 @@ start_attract:
 	djnz .scroll
 	jp push_line
 
-; ------------------------------------------------------------------------------------------
-; A new river line at the top of the screen (Game::pushLine): the generator, screen memory
-; (the address of the top line moves up by one line), and the line on Layer 2.
-; T: the border's colour A (TM_COLOUR, while tm_show is on)
+; T: the border's colour A (TM_COLOUR, while tm_show is on; TS-Conf: A spent)
 tm_colour:
+	ifdef NEXTBUILD
 	nextreg $4A,a
+	else
+	push bc
+	ld bc,BORDER
+	out (c),a
+	pop bc
+	endif
 	ret
 
+	ifndef NEXTBUILD
+; T's colours into CRAM (the FM window): TM_APPLY.. (the Next's RRRGGGBB as 5 bits each)
+tm_cram:
+	ld hl,.c
+	ld de,CRAM_SHADOW + 2 * TM_APPLY
+	ld bc,.end - .c
+	ldir
+	ret
+	assert NEEDLE_PAL == 11
+tm_rgb	macro n				; RRRGGGBB to 0RRRRRGG GGGBBBBB
+	dw ((n >> 5) * 31 / 7) << 10 | (((n >> 2) & 7) * 31 / 7) << 5 | (n & 3) * 31 / 3
+	endm
+.c	tm_rgb $F0			; TM_APPLY orange
+	tm_rgb $92			; TM_PREPARE grey
+	tm_rgb $E0			; TM_DISPLAY red
+	tm_rgb $FC			; TM_SPRITES yellow
+	tm_rgb $03			; TM_LOGIC blue
+	tm_rgb $E7			; TM_RIVER magenta
+	tm_rgb $FF			; TM_VBI white
+	tm_rgb $1F			; TM_SOUND cyan
+	tm_rgb $1C			; TM_PANEL green
+.end
+	endif
+
+; ------------------------------------------------------------------------------------------
+; A new river line at the top of the screen (Game::pushLine): the generator, and the line in
+; the picture (the Next: screen memory's top line moves up by one line, the line on Layer 2;
+; TS-Conf: no screen memory, the check compares the picture with the C++ port's).
 push_line:
 	TM_COLOUR TM_RIVER
 	call next_line
 line_done:				; the checks look at the generator here
+	ifdef NEXTBUILD
 	ld a,(scroll)
 	dec a
 	ld (scroll),a
 	add a,RIVER_TOP
+	else
+	ld hl,(scroll)			; (TS-Conf: the picture's 512 lines a ring)
+	dec hl
+	ld a,h
+	and 1
+	ld h,a
+	ld (scroll),hl
+	ld de,RIVER_TOP
+	add hl,de
+	endif
 	call render_line
 	TM_COLOUR TM_LOGIC		; (back to main_loop's)
 	ret
