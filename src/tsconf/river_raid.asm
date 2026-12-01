@@ -16,7 +16,7 @@
 ; The picture: pages VID_PAGE.. (512 lines of 512 bytes, 320 of each shown); the tile map
 ; (TMAP_PAGE) and the tile's dots (TGFX_PAGE).
 ;
-; Build: make (tsconf/Makefile): build/river_raid.spg (-DSPG), for Wild Commander: the program
+; Build: make (src/tsconf/Makefile): build/river_raid_gs.spg (-DSPG), for Wild Commander: the program
 ; finds River_Raid.rom on the SD card itself (load_rom.asm); make sna: build/river_raid.sna, a
 ; 128K snapshot with the cartridge in (your ROM, ../rom/River_Raid.rom: -DROM_FILE); with
 ; -DTEST the pages for tscheck (build/ts_page2.bin, ts_page6.bin), which puts the cartridge

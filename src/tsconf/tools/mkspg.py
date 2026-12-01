@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Writes build/river_raid.spg: Wild Commander's program file (SPG 1.0, as Xpeccy+'s loader
+# Writes build/river_raid_gs.spg: Wild Commander's program file (SPG 1.0, as Xpeccy+'s loader
 # reads it) from the pages the SPG build saved: build/spg_page3.bin (the start's work, page 3)
 # and build/spg_page4.bin (page 4, its zeros at the end dropped: unpack.asm and pages 5, 2, 6
 # packed; mapped at $C000). The program starts at `unpack` (build/spg.sym, + $C000), 14 MHz,

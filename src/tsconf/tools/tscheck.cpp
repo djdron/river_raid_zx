@@ -19,7 +19,7 @@
 //   from frame k (32, /tmp/tsm_N.ppm); TSBORDER=1: T's colours on the
 //   border (TSFULL=1: the picture written with it)
 //        tscheck -sna <river_raid.sna> <frames> <frame.ppm>: the snapshot, run for so many frames
-//        tscheck -spg <river_raid.spg> <frames> <frame.ppm> [-sd folder]: the SPG (the folder as
+//        tscheck -spg <river_raid_gs.spg> <frames> <frame.ppm> [-sd folder]: the SPG (the folder as
 //                the SD card, a FAT32 volume)
 //   TSFULL=1: the picture written is the core's whole buffer (blanking too)
 //   TSCRAM=1 (-sna, -spg): CRAM not black at the start (as a shell may leave it)

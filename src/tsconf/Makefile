@@ -2,7 +2,7 @@
 # The code shared with the Next in ../, TS-Conf's own here. Uses the repository's deps/
 # (../../deps: make deps at the top: sjasmplus, the C++ port, Xpeccy+).
 #
-# make            build/river_raid.spg: the game for Wild Commander; it
+# make            build/river_raid_gs.spg: the game for Wild Commander; it
 #                 reads River_Raid.rom from the SD card itself (anywhere on it)
 # make sna        build/river_raid.sna: a 128K snapshot with your ROM in (../../rom/River_Raid.rom)
 # make check      runs it on Xpeccy+'s TSConf core and compares it with the C++ port (needs
@@ -15,9 +15,9 @@ FRAMES ?= 3000
 SOURCES := $(wildcard ../*.asm ../*.inc ../*.lua *.asm *.inc) build/gs_pokey.bin
 GS_SOURCES := $(wildcard gs/*.asm gs/*.inc ../*.asm ../*.inc)
 
-all: build/river_raid.spg
+all: build/river_raid_gs.spg
 
-build/river_raid.spg: $(SOURCES) tools/mkspg.py
+build/river_raid_gs.spg: $(SOURCES) tools/mkspg.py
 	@mkdir -p build
 	$(SJASMPLUS) --nologo --msg=war -i. -i.. -ibuild -DSPG --sym=build/spg.sym river_raid.asm
 	python3 tools/mkspg.py build $@
@@ -42,8 +42,8 @@ build/tools/tscheck build/tools/mkpalette_ts: tools/*.cpp tools/*.h tools/CMakeL
 	cmake -S tools -B build/tools -DCMAKE_BUILD_TYPE=Release
 	cmake --build build/tools -j8
 
-check: build/ts_page2.bin build/river_raid.spg build/tools/tscheck
-	TSPAGES=build/spg_pages.bin build/tools/tscheck -spg build/river_raid.spg 1 build/check_spg.ppm
+check: build/ts_page2.bin build/river_raid_gs.spg build/tools/tscheck
+	TSPAGES=build/spg_pages.bin build/tools/tscheck -spg build/river_raid_gs.spg 1 build/check_spg.ppm
 	build/tools/tscheck $(ROM) build $(FRAMES) build/check_frame.ppm
 
 palette: build/tools/mkpalette_ts
