@@ -1,5 +1,6 @@
-# Builds river_raid.nex on every push and keeps it as an artifact. The checks need a ROM,
-# which is not in the repository, so they are run locally (make -C src/next check).
+# Builds the Next's river_raid.nex and TS-Conf's river_raid_gs.spg (for Wild Commander) on every
+# push and keeps both as artifacts. The checks need a ROM, which is not in the repository, so
+# they are run locally (make check).
 name: build
 
 on:
@@ -8,7 +9,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  nex:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,8 +21,12 @@ jobs:
           git -C deps/sjasmplus checkout -q FETCH_HEAD
           git -C deps/sjasmplus submodule -q update --init --depth 1 --recursive
           make -C deps/sjasmplus -j4 > /dev/null
-      - run: make -C src/next
+      - run: make
       - uses: actions/upload-artifact@v7
         with:
           path: src/next/build/river_raid.nex
-          archive: false   # the .nex as it is, not zipped (the file's name is the artifact's)
+          archive: false   # the file as it is, not zipped (the file's name is the artifact's)
+      - uses: actions/upload-artifact@v7
+        with:
+          path: src/tsconf/build/river_raid_gs.spg
+          archive: false
