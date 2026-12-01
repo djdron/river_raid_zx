@@ -9,10 +9,10 @@
 ; counter's page at $0000 meanwhile. The ring is in page 6 ($F800, under the stack), the
 ; INT's code here: neither is ever mapped out.
 
-SND_RING	equ $F800		; 1024 bytes (2K-aligned: line_int wraps it with RES 2,H)
+SND_RING	equ $F800		; 1024 bytes (line_int wraps it with AND $FB)
 POLY_PAGE	equ 4			; POKEY's 17-bit counter (poly_make), at $0000 in
 POLY17		equ $0000		; pokey_frame (the unpacker's page before)
-SND_RP		equ line_int.p + 1	; where the INT is (its LD HL's operand)
+SND_RP		equ line_int.p + 1	; where the INT is (its LD A's operand)
 SND_LEAD	equ 760			; samples ahead of the INT: 2.4 frames (as the Next)
 SND_CAP		equ 700			; samples a frame at most
 	assert 4 * SND_CAP < 4096	; (pk_channel's division: 12 bits)
@@ -30,21 +30,28 @@ CH_Q		equ 5			; and the 17-bit one: its byte (2) and bit (a mask)
 CH_QM		equ 7
 CH_SIZE		equ 8
 
-; The line INT: the next sample to the Covox (~170 ticks)
+; The line INT: the next sample to the Covox (~140 ticks). The sample's address is the LD's
+; operand: its low byte steps, the high one a time in 256 (wrapped to the ring by AND)
+	assert SND_RING == $F800
 line_int:
 	push af
-	push hl
-.p	ld hl,SND_RING
-	ld a,(hl)
+.p	ld a,(SND_RING)
 	out (CVX_PORT),a
 .f	ld a,0				; the DDA's fraction
 	add a,DDA_STEP
 	ld (.f + 1),a
 	jr nc,.k			; (no carry: this sample again)
-	inc hl
-	res 2,h
-	ld (.p + 1),hl
-.k	pop hl
+	ld a,(.p + 1)
+	inc a
+	ld (.p + 1),a
+	jr z,.hi
+.k	pop af
+	ei
+	ret
+.hi	ld a,(.p + 2)			; the next page: $F8-$FB
+	inc a
+	and $FB
+	ld (.p + 2),a
 	pop af
 	ei
 	ret
