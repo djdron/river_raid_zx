@@ -1,6 +1,6 @@
-# Builds the TS-Conf viewer (tsconf/build/river_raid.spg, for Wild Commander) on every push
+# Builds the TS-Conf viewer (src/tsconf/build/river_raid.spg, for Wild Commander) on every push
 # and keeps it as an artifact. The program reads River_Raid.rom from the SD card itself; the
-# checks need a ROM, which is not in the repository, so they are run locally (make -C tsconf
+# checks need a ROM, which is not in the repository, so they are run locally (make -C src/tsconf
 # check).
 name: tsconf
 
@@ -22,8 +22,8 @@ jobs:
           git -C deps/sjasmplus checkout -q FETCH_HEAD
           git -C deps/sjasmplus submodule -q update --init --depth 1 --recursive
           make -C deps/sjasmplus -j4 > /dev/null
-      - run: make -C tsconf
+      - run: make -C src/tsconf
       - uses: actions/upload-artifact@v7
         with:
-          path: tsconf/build/river_raid.spg
+          path: src/tsconf/build/river_raid.spg
           archive: false   # the .spg as it is, not zipped (the file's name is the artifact's)
