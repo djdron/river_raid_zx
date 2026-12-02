@@ -51,13 +51,13 @@ Il sorgente routine per routine, cosa è cambiato nel codice in comune con il Ne
   (`src/pokey_ring.asm`, lo stesso del programma della scheda) in un anello a $F800, tutti e
   quattro i canali, e l'INT di riga della scheda madre, a ogni riga (320 per fotogramma), manda
   il campione successivo alla porta $FB: 15 812 al secondo. Gli AY restano muti, così rumori e
-  toni mantengono le proporzioni dell'originale. L'INT prende ~20% di un fotogramma a 14 MHz, per questo allora non c'è CAPS + 3 (`sound_covox.asm`). Su Xpeccy: accendere il Covox.
+  toni mantengono le proporzioni dell'originale. L'INT prende ~17% di un fotogramma a 14 MHz, per questo allora non c'è CAPS + 3 (`sound_covox.asm`). L'anello lo riempie il DMA della scheda madre; a 7 MHz la partita del bot ci sta, a velocità piena dal ponte 80 ~2% dei fotogrammi arriva in ritardo (il suono allora salta un attimo). Su Xpeccy: accendere il Covox.
 
 A 14 MHz il lavoro di un fotogramma prende in media ~30 000 tick nella modalità attract (~43
 000 al massimo), ~56 000 a velocità piena sparando sempre dal ponte 80 (-stress), ~78 000 al
 massimo, su ~287 000; a 7 MHz -stress dal ponte 80 ~46 000 / ~61 000 su ~143 400; a 3,5 MHz
 (CAPS + 3) ~46 000 / ~66 000 su ~71 700. A nessuna velocità un fotogramma arriva in ritardo,
-nemmeno a velocità piena dal ponte 80 con tutti gli slot occupati. Sul Covox a 14 MHz, INT inclusi: ~69 000 / ~88 000 nell'attract mode, ~128 000 / ~183 000 a piena velocità dal ponte 80.
+nemmeno a velocità piena dal ponte 80 con tutti gli slot occupati. Sul Covox a 14 MHz, INT inclusi: ~49 000 / ~66 000 nell'attract mode, ~100 000 / ~166 000 a piena velocità dal ponte 80.
 
 Memoria (finestre da 16K): $0000 la RAM dell'Atari (pagina 1; il lavoro dell'avvio, pagina 3,
 mentre gira), $4000 buffer, il font del SO a $7D00 (pagina 5; `render_line` ci mette una pagina

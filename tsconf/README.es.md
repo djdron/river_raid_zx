@@ -54,14 +54,14 @@ El código fuente rutina a rutina, qué cambió en el código compartido con el 
   (`src/pokey_ring.asm`, el mismo que el programa de la tarjeta) hacia un anillo en $F800, los
   cuatro canales, y la INT de línea de la placa, en cada línea (320 por fotograma), saca la
   muestra siguiente al puerto $FB: 15 812 por segundo. Los AY callan, así que ruidos y tonos
-  mantienen las proporciones del original. La INT toma ~20% de un fotograma a 14 MHz, por eso entonces no hay CAPS + 3 (`sound_covox.asm`). En Xpeccy: activar el Covox.
+  mantienen las proporciones del original. La INT toma ~17% de un fotograma a 14 MHz, por eso entonces no hay CAPS + 3 (`sound_covox.asm`). El anillo lo rellena el DMA de la placa; a 7 MHz la partida del bot cabe, a toda velocidad desde el puente 80 ~2% de los fotogramas llega tarde (el sonido salta un poco entonces). En Xpeccy: activar el Covox.
 
 A 14 MHz el trabajo de un fotograma lleva de media ~30 000 ticks en el modo de demostración
 (~43 000 como máximo), ~56 000 a toda velocidad disparando siempre desde el puente 80
 (-stress), ~78 000 como máximo, de ~287 000; a 7 MHz -stress desde el puente 80 ~46 000 / ~61
 000 de ~143 400; a 3,5 MHz (CAPS + 3) ~46 000 / ~66 000 de ~71 700. A ninguna velocidad llega
 tarde ningún fotograma, ni siquiera a toda velocidad desde el puente 80 con todos los slots
-ocupados. En el Covox a 14 MHz, con las INT: ~69 000 / ~88 000 en el attract mode, ~128 000 / ~183 000 a toda velocidad desde el puente 80.
+ocupados. En el Covox a 14 MHz, con las INT: ~49 000 / ~66 000 en el attract mode, ~100 000 / ~166 000 a toda velocidad desde el puente 80.
 
 Memoria (ventanas de 16K): $0000 la RAM del Atari (página 1; el trabajo del arranque, página 3,
 mientras corre), $4000 búferes, la fuente del SO en $7D00 (página 5; `render_line` pone allí

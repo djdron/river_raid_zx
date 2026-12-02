@@ -12,7 +12,7 @@ por los fotogramas), en la compilación de la comprobación (el código del jueg
 de pantalla en ninguna). Dos partidas:
 
 - **A**: PAL, bot 1, 3 000 fotogramas desde el principio (la partida temprana de siempre): ~69 900 por fotograma de media, ~144 400 como máximo;
-- **B**: `-stress` desde el puente 80, PAL, 6 000 fotogramas (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: todos los slots ocupados, velocidad máxima, disparando siempre): ~122 700 de media, ~161 900 como máximo (NTSC ~118 900 / ~153 700; a 14 MHz PAL ~100 700 / ~134 300 de ~283 500, NTSC ~97 600 / ~129 300 de ~240 000, dos fotogramas tarde al principio).
+- **B**: `-stress` desde el puente 80, PAL, 6 000 fotogramas (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: todos los slots ocupados, velocidad máxima, disparando siempre): ~122 700 de media, ~161 900 como máximo (NTSC ~118 900 / ~153 700; a 14 MHz PAL ~100 700 / ~134 300 de ~283 500, NTSC ~97 600 / ~129 300 de ~240 000, ninguno tarde).
 
 Un fotograma tiene ~567 000 ticks en PAL y ~481 000 en NTSC (la mitad a 14 MHz). `apply` (y con
 él `panel_frame`) corre después del trabajo medido (debajo de la línea que se desplaza) y no

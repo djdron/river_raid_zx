@@ -12,7 +12,7 @@ frames), on the check's build (the game's code: there is no screen memory in eit
 runs:
 
 - **A**: PAL, bot 1, 3 000 frames from the start (the usual early game): ~69 900 a frame on average, ~144 400 at most;
-- **B**: `-stress` from bridge 80, PAL, 6 000 frames (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: all slots taken, full speed, always firing): ~122 700 on average, ~161 900 at most (NTSC ~118 900 / ~153 700; at 14 MHz PAL ~100 700 / ~134 300 of ~283 500, NTSC ~97 600 / ~129 300 of ~240 000, two frames late at the start).
+- **B**: `-stress` from bridge 80, PAL, 6 000 frames (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: all slots taken, full speed, always firing): ~122 700 on average, ~161 900 at most (NTSC ~118 900 / ~153 700; at 14 MHz PAL ~100 700 / ~134 300 of ~283 500, NTSC ~97 600 / ~129 300 of ~240 000, none late).
 
 A frame has ~567 000 ticks on PAL and ~481 000 on NTSC (half that at 14 MHz). `apply` (and
 so `panel_frame`) runs after the measured work (below the scrolling line) and is not in these

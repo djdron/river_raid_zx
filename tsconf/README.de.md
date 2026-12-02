@@ -53,14 +53,14 @@ Der Quelltext Routine für Routine, was am gemeinsamen Code des Next geändert i
   Programm der Karte) einmal pro Bild in einen Ring an $F800 laufen, alle vier Kanäle, und der
   Zeilen-INT der Platine gibt an jeder Zeile (320 pro Bild) das nächste Sample an Port $FB aus:
   15 812 pro Sekunde. Die AYs bleiben still, so behalten Geräusche und Töne das Verhältnis des
-  Originals. Der INT braucht ~20% eines Bildes bei 14 MHz, deshalb gibt es dann kein
-  CAPS + 3 (`sound_covox.asm`). In Xpeccy: den Covox einschalten.
+  Originals. Der INT braucht ~17% eines Bildes bei 14 MHz, deshalb gibt es dann kein
+  CAPS + 3 (`sound_covox.asm`). Den Ring füllt der DMA der Platine; bei 7 MHz reicht das Spiel des Bots, bei voller Geschwindigkeit ab Brücke 80 kommen ~2% der Bilder zu spät (der Ton setzt dann kurz aus). In Xpeccy: den Covox einschalten.
 
 Bei 14 MHz braucht die Arbeit eines Bildes im Attract-Modus ~30 000 Takte im Schnitt (~43 000
 höchstens), ~56 000 bei voller Geschwindigkeit und Dauerfeuer ab Brücke 80 (-stress), ~78 000
 höchstens, von ~287 000; bei 7 MHz -stress ab Brücke 80 ~46 000 / ~61 000 von ~143 400; bei 3,5
 MHz (CAPS + 3) ~46 000 / ~66 000 von ~71 700. Bei keiner Geschwindigkeit kommt ein Bild zu
-spät, nicht einmal bei voller Geschwindigkeit ab Brücke 80 mit allen Slots belegt. Auf dem Covox bei 14 MHz, mit den INTs: ~69 000 / ~88 000 im Attract-Modus, ~128 000 / ~183 000 bei voller Geschwindigkeit ab Brücke 80.
+spät, nicht einmal bei voller Geschwindigkeit ab Brücke 80 mit allen Slots belegt. Auf dem Covox bei 14 MHz, mit den INTs: ~49 000 / ~66 000 im Attract-Modus, ~100 000 / ~166 000 bei voller Geschwindigkeit ab Brücke 80.
 
 Speicher (16K-Fenster): $0000 das RAM des Atari (Seite 1; die Arbeit des Starts, Seite 3,
 während er läuft), $4000 Puffer, der OS-Zeichensatz bei $7D00 (Seite 5; `render_line` legt beim

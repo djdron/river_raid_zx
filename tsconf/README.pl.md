@@ -47,14 +47,14 @@ Kod źródłowy procedura po procedurze, co zmieniono we wspólnym kodzie Next, 
 - Bez General Sound (`covox_init` na starcie): główny procesor raz na klatkę uruchamia kod karty (`src/pokey_ring.asm`, ten sam
   co w programie karty) do pierścienia pod $F800, wszystkie cztery kanały, a przerwanie liniowe
   płyty, w każdej linii (320 na klatkę), wysyła następną próbkę do portu $FB: 15 812 na sekundę.
-  AY milczą, więc szumy i tony zachowują proporcje oryginału. Przerwanie zajmuje ~20% klatki przy
-  14 MHz, dlatego wtedy nie ma CAPS + 3 (`sound_covox.asm`). W Xpeccy: włącz Covox.
+  AY milczą, więc szumy i tony zachowują proporcje oryginału. Przerwanie zajmuje ~17% klatki przy
+  14 MHz, dlatego wtedy nie ma CAPS + 3 (`sound_covox.asm`). Pierścień wypełnia DMA płyty; przy 7 MHz gra bota się mieści, a przy pełnej prędkości od mostu 80 spóźnia się ~2% klatek (dźwięk wtedy trochę przeskakuje). W Xpeccy: włącz Covox.
 
 Przy 14 MHz praca klatki zajmuje ~30 000 taktów średnio w trybie pokazowym (~43 000 najwyżej),
 ~56 000 przy pełnej prędkości i ciągłym ogniu od mostu 80 (-stress), ~78 000 najwyżej, z ~287
 000; przy 7 MHz -stress od mostu 80 ~46 000 / ~61 000 z ~143 400; przy 3,5 MHz (CAPS + 3) ~46
 000 / ~66 000 z ~71 700. Przy żadnej prędkości żadna klatka się nie spóźnia, nawet przy pełnej
-prędkości od mostu 80 ze wszystkimi slotami zajętymi. Na Covox przy 14 MHz, z przerwaniami: ~69 000 / ~88 000 w demie, ~128 000 / ~183 000 przy pełnej prędkości od mostu 80.
+prędkości od mostu 80 ze wszystkimi slotami zajętymi. Na Covox przy 14 MHz, z przerwaniami: ~49 000 / ~66 000 w demie, ~100 000 / ~166 000 przy pełnej prędkości od mostu 80.
 
 Pamięć (okna po 16K): $0000 RAM Atari (strona 1; praca startu, strona 3, póki trwa), $4000
 bufory, czcionka OS pod $7D00 (strona 5; `render_line` wstawia tam stronę obrazu, gdy rysuje),

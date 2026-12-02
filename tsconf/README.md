@@ -49,15 +49,15 @@ The source routine by routine, what changed in the Next's shared code, and a tab
 - Without a General Sound (`covox_init` at the start): the main CPU runs the card's code (`src/pokey_ring.asm`, the same as the
   card's program) once a frame into a ring at $F800, all four channels, and the board's line
   INT, at every line (320 a frame), puts the next sample out to port $FB: 15 812 a second. The
-  AYs stay quiet, so the noises and the tones keep the original's balance. The INT takes ~20%
-  of a 14 MHz frame, so then there is no CAPS + 3 (`sound_covox.asm`). On Xpeccy: turn the
+  AYs stay quiet, so the noises and the tones keep the original's balance. The INT takes ~17%
+  of a 14 MHz frame, so then there is no CAPS + 3 (`sound_covox.asm`). Its ring is filled by the board's DMA; at 7 MHz the bot's game fits, and at full speed from bridge 80 ~2% of frames come late (the sound then skips a little). On Xpeccy: turn the
   Covox on.
 
 At 14 MHz a frame's work takes ~30 000 ticks on average in the attract mode (~43 000 at most),
 ~56 000 at full speed always firing from bridge 80 (-stress), ~78 000 at most, of ~287 000; at
 7 MHz -stress from bridge 80 ~46 000 / ~61 000 of ~143 400; at 3.5 MHz (CAPS + 3) ~46 000 / ~66
 000 of ~71 700. No frame comes late at any speed, not even at full speed from bridge 80 with
-all slots taken. On the Covox at 14 MHz, its INTs included: ~69 000 / ~88 000 in the attract mode, ~128 000 / ~183 000 at full speed from bridge 80.
+all slots taken. On the Covox at 14 MHz, its INTs included: ~49 000 / ~66 000 in the attract mode, ~100 000 / ~166 000 at full speed from bridge 80.
 
 Memory (16K windows): $0000 the Atari's RAM (page 1; the start's work, page 3, while it runs),
 $4000 buffers, the OS font at $7D00 (page 5; `render_line` puts a page of the picture there

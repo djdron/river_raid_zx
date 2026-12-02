@@ -12,7 +12,7 @@ liczbę klatek), na wersji do sprawdzania (kod gry: pamięci ekranu nie ma w ża
 przebiegi:
 
 - **A**: PAL, bot 1, 3 000 klatek od startu (zwykła wczesna gra): ~69 900 na klatkę średnio, ~144 400 najwyżej;
-- **B**: `-stress` od mostu 80, PAL, 6 000 klatek (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: wszystkie sloty zajęte, pełna prędkość, ciągły ogień): ~122 700 średnio, ~161 900 najwyżej (NTSC ~118 900 / ~153 700; przy 14 MHz PAL ~100 700 / ~134 300 z ~283 500, NTSC ~97 600 / ~129 300 z ~240 000, dwie klatki na początku spóźnione).
+- **B**: `-stress` od mostu 80, PAL, 6 000 klatek (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: wszystkie sloty zajęte, pełna prędkość, ciągły ogień): ~122 700 średnio, ~161 900 najwyżej (NTSC ~118 900 / ~153 700; przy 14 MHz PAL ~100 700 / ~134 300 z ~283 500, NTSC ~97 600 / ~129 300 z ~240 000, żadna spóźniona).
 
 Klatka ma ~567 000 taktów w PAL i ~481 000 w NTSC (połowę przy 14 MHz). `apply` (a z nim
 `panel_frame`) idzie po mierzonej pracy (pod przewijanym napisem) i nie ma go w tych liczbach:

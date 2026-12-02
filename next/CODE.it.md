@@ -12,7 +12,7 @@ fotogrammi), sulla build del controllo (il codice del gioco: la memoria video no
 nessuna delle due). Due corse:
 
 - **A**: PAL, bot 1, 3 000 fotogrammi dall'inizio (la solita partita iniziale): ~69 900 a fotogramma in media, ~144 400 al massimo;
-- **B**: `-stress` dal ponte 80, PAL, 6 000 fotogrammi (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: tutti gli slot occupati, velocità piena, fuoco continuo): ~122 700 in media, ~161 900 al massimo (NTSC ~118 900 / ~153 700; a 14 MHz PAL ~100 700 / ~134 300 su ~283 500, NTSC ~97 600 / ~129 300 su ~240 000, due fotogrammi in ritardo all'inizio).
+- **B**: `-stress` dal ponte 80, PAL, 6 000 fotogrammi (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: tutti gli slot occupati, velocità piena, fuoco continuo): ~122 700 in media, ~161 900 al massimo (NTSC ~118 900 / ~153 700; a 14 MHz PAL ~100 700 / ~134 300 su ~283 500, NTSC ~97 600 / ~129 300 su ~240 000, nessuno in ritardo).
 
 Un fotogramma ha ~567 000 tick in PAL e ~481 000 in NTSC (la metà a 14 MHz). `apply` (e quindi
 `panel_frame`) gira dopo il lavoro misurato (sotto la riga scorrevole) e non è in questi

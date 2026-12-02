@@ -12,7 +12,7 @@ die Bilder), auf dem Build der Prüfung (der Code des Spiels: Bildschirmspeicher
 keinem). Zwei Läufe:
 
 - **A**: PAL, Bot 1, 3 000 Bilder vom Start (das übliche frühe Spiel): ~69 900 pro Bild im Schnitt, ~144 400 höchstens;
-- **B**: `-stress` ab Brücke 80, PAL, 6 000 Bilder (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~122 700 im Schnitt, ~161 900 höchstens (NTSC ~118 900 / ~153 700; bei 14 MHz PAL ~100 700 / ~134 300 von ~283 500, NTSC ~97 600 / ~129 300 von ~240 000, zwei Bilder am Anfang zu spät).
+- **B**: `-stress` ab Brücke 80, PAL, 6 000 Bilder (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~122 700 im Schnitt, ~161 900 höchstens (NTSC ~118 900 / ~153 700; bei 14 MHz PAL ~100 700 / ~134 300 von ~283 500, NTSC ~97 600 / ~129 300 von ~240 000, keines zu spät).
 
 Ein Bild hat ~567 000 Takte bei PAL und ~481 000 bei NTSC (halb so viel bei 14 MHz). `apply`
 (und damit `panel_frame`) läuft nach der gemessenen Arbeit (unter der Laufschrift) und ist
