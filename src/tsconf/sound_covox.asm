@@ -18,7 +18,7 @@ SND_CAP		equ 700			; samples a frame at most
 	assert 4 * SND_CAP < 4096	; (pk_channel's division: 12 bits)
 SND_SKIP	equ 480			; more than this a frame (a frame late): SND_FRAME made, the
 SND_FRAME	equ 320			; last level before them (pokey_frame)
-SND_DMA		equ 1			; the ring zeroed by the DMA (snd_zero)
+SND_DMA		equ 1			; the ring filled by the DMA (snd_dma_fill)
 SND_HOLD	equ 400			; past them, the last level held, when they are less than
 SND_HOLD_PAST	equ 600			; this far ahead
 DDA_STEP	equ 253			; the ring's steps in 256 INTs
@@ -96,10 +96,12 @@ covox_init:
 	ld (cv_on),a
 	ret
 
-; DE bytes (an odd number: SND_DMA) of 0 from HL (even) on in the ring, by the DMA's fill: their
-; words (the last one a byte past them: ahead, zeroed again before it is made), up to the
-; ring's end and on from its start, 256 at most a time; done when it returns
-snd_zero:
+; DE bytes of A from HL (even) on in the ring, by the DMA's fill (pokey_ring.asm's fill_ring):
+; their words (DE odd: a byte more, ahead, made again before it is played), up to the
+; ring's end and on from its start, 256 at most a time; done when it returns, HL past them
+snd_dma_fill:
+	ld (cv_word),a
+	ld (cv_word + 1),a
 	inc de				; the words
 	srl d
 	rr e
@@ -133,14 +135,14 @@ snd_zero:
 	dec c
 	ld a,c
 	ld (.len + 1),a
-	ld bc,DMASADDRX			; from cv_zero
+	ld bc,DMASADDRX			; from cv_word
 	ld a,HIGH_PAGE
 	out (c),a
 	dec b
-	ld a,high (cv_zero - $C000)
+	ld a,high (cv_word - $C000)
 	out (c),a
 	dec b
-	ld a,low cv_zero
+	ld a,low cv_word
 	out (c),a
 	ld bc,DMADADDRX			; to HL (page 6 at $C000)
 	ld a,HIGH_PAGE
@@ -177,7 +179,7 @@ snd_zero:
 	jp dma_wait
 
 	align 2
-cv_zero:	dw 0			; the fill's word
-	assert cv_zero >= $C000 && SND_RING >= $C000
+cv_word:	dw 0			; the fill's word (its value twice)
+	assert cv_word >= $C000 && SND_RING >= $C000
 
 	include "pokey_ring.asm"
