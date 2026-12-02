@@ -18,6 +18,7 @@ SND_CAP		equ 700			; samples a frame at most
 	assert 4 * SND_CAP < 4096	; (pk_channel's division: 12 bits)
 SND_SKIP	equ 480			; more than this a frame (a frame late): SND_FRAME made, the
 SND_FRAME	equ 320			; last level before them (pokey_frame)
+SND_DMA		equ 1			; the ring zeroed by the DMA (snd_zero)
 SND_HOLD	equ 400			; past them, the last level held, when they are less than
 SND_HOLD_PAST	equ 600			; this far ahead
 DDA_STEP	equ 253			; the ring's steps in 256 INTs
@@ -94,5 +95,89 @@ covox_init:
 	ld a,1
 	ld (cv_on),a
 	ret
+
+; DE bytes (an odd number: SND_DMA) of 0 from HL (even) on in the ring, by the DMA's fill: their
+; words (the last one a byte past them: ahead, zeroed again before it is made), up to the
+; ring's end and on from its start, 256 at most a time; done when it returns
+snd_zero:
+	inc de				; the words
+	srl d
+	rr e
+.part	call dma_wait
+	ld a,l				; BC: the words to the ring's end (1-512)
+	cpl
+	ld c,a
+	ld a,high (SND_RING + $400) - 1
+	sub h
+	ld b,a
+	srl b
+	rr c
+	inc bc
+	ld a,e				; no more than are left
+	sub c
+	ld a,d
+	sbc a,b
+	jr nc,1F
+	ld b,d
+	ld c,e
+1:	ld a,b				; nor than a burst's 256
+	or a
+	jr z,2F
+	ld bc,256
+2:	ex de,hl			; those left after these
+	or a
+	sbc hl,bc
+	ex de,hl
+	push de
+	push hl
+	dec c
+	ld a,c
+	ld (.len + 1),a
+	ld bc,DMASADDRX			; from cv_zero
+	ld a,HIGH_PAGE
+	out (c),a
+	dec b
+	ld a,high (cv_zero - $C000)
+	out (c),a
+	dec b
+	ld a,low cv_zero
+	out (c),a
+	ld bc,DMADADDRX			; to HL (page 6 at $C000)
+	ld a,HIGH_PAGE
+	out (c),a
+	dec b
+	ld a,h
+	sub $C0
+	out (c),a
+	dec b
+	out (c),l
+	ld bc,DMANUM			; one burst
+	xor a
+	out (c),a
+	ld bc,DMALEN
+.len	ld a,0
+	out (c),a
+	ld bc,DMACTRL			; the fill
+	ld a,$04
+	out (c),a
+	pop hl				; HL on past them, in the ring
+	ld a,(.len + 1)
+	ld e,a
+	ld d,0
+	inc de
+	add hl,de
+	add hl,de
+	ld a,h
+	and $FB
+	ld h,a
+	pop de
+	ld a,d
+	or e
+	jr nz,.part
+	jp dma_wait
+
+	align 2
+cv_zero:	dw 0			; the fill's word
+	assert cv_zero >= $C000 && SND_RING >= $C000
 
 	include "pokey_ring.asm"
