@@ -594,6 +594,7 @@ int main(int argc, char **argv) {
 	const uint16_t pokeyFrame = symbol(argv[2], "pokey_frame");
 	int errors = 0;
 	long long lastApply = -1, longestFrame = 0, applyTick = -1, workMax = 0, workSum = 0;
+	long long applyStart = -1, workFrom = -1;   // where the last apply started: a frame's work from it
 	int lateFrames = 0, workMaxFrame = 0, worked = 0;
 	// Each frame's picture: the machine's last whole frame against the C++ port's of the frame
 	// whose apply it shows (NXLAG: how many of the machine's frames after that apply)
@@ -648,8 +649,9 @@ int main(int argc, char **argv) {
 			}
 		} else
 			runTo(frameHook);
-		if (applyTick >= 0) {   // the frame's work, from the apply before it
-			const long long w = comp->tickTotal - applyTick;
+		if (workFrom >= 0) {   // the frame's work, from the start of the apply before it (all of a
+			// Next frame but the wait)
+			const long long w = comp->tickTotal - workFrom;
 			if (getenv("NXSLOW") && w > std::atol(getenv("NXSLOW"))) {
 				std::printf("frame %d: work %lld, pokey_frame %lld (lines left %d, %d samples); regs", f, w, lastSnd,
 					readZ80(comp, symbol(argv[2], "pk_left")), readZ80(comp, symbol(argv[2], "snd_n")) | (readZ80(comp, uint16_t(symbol(argv[2], "snd_n") + 1)) << 8));
@@ -920,6 +922,7 @@ int main(int argc, char **argv) {
 		if (getenv("NXSLOW")) {   // the wait for the raster line, then apply
 			runTo(uint16_t(frameHook + 3));
 			const long long t0 = comp->tickTotal;
+			applyStart = t0;
 			const int line = readZ80(comp, 0) * 0;   // (unused)
 			(void)line;
 			runTo(applyHook);
@@ -928,6 +931,7 @@ int main(int argc, char **argv) {
 		} else if (histApplyPath) {   // NXHISTAPPLY=file: apply's time per instruction (after the wait)
 			runTo(uint16_t(frameHook + 3));
 			const long long t0 = comp->tickTotal;
+			applyStart = t0;
 			long long t = t0;
 			for (;;) {
 				const uint16_t pc = comp->cpu->regPC;
@@ -938,8 +942,11 @@ int main(int argc, char **argv) {
 			}
 			applySum += t - t0; applyN++;
 			if (t - t0 > applyMax) { applyMax = t - t0; applyMaxFrame = f; }
-		} else
+		} else {
+			runTo(uint16_t(frameHook + 3));
+			applyStart = comp->tickTotal;
 			runTo(applyHook);
+		}
 		{   // the Copper's memory as apply left it: the list the program made (the parts it sends)
 			const int n = readZ80(comp, copperBytes) | readZ80(comp, uint16_t(copperBytes + 1)) << 8;
 			const uint8_t *list = &comp->mem->ramData[sramOffset(12) + (copperList - 0x6000)];
@@ -968,6 +975,7 @@ int main(int argc, char **argv) {
 			if (n > longestFrame) longestFrame = n;
 		}
 		applyTick = comp->tickTotal;
+		workFrom = applyStart;
 		applySwaps.push_back(bufSwaps);
 		(void)lastApply;
 	}

@@ -573,7 +573,8 @@ int main(int argc, char **argv) {
 		if (!runTo(frameHook)) { std::printf("frame %d: the program never got to frame_done (PC %04X)\n", f, comp->cpu->regPC); return 1; }
 		if (f == 1) swapsFirst = bufSwaps;
 		if (pagesOn) { pageTotal += pageFrame; pageFrameMax = std::max(pageFrameMax, pageFrame); pageFrame = 0; }   // (the start's frames before it: not counted)
-		if (applyTick >= 0) {   // the frame's work, from the apply before it
+		if (applyTick >= 0) {   // the frame's work, from the start of the apply before it (all of a
+			// machine's frame but the wait)
 			const long long w = comp->tickTotal - applyTick;
 			workSum += w;
 			if (w > workMax) { workMax = w; workMaxFrame = f; }
@@ -808,10 +809,13 @@ int main(int argc, char **argv) {
 			game.loadFromRam(mine);   // go on from the Z80's state
 		}
 		const long long beforeApply = comp->tickTotal;
+		if (!runTo(uint16_t(frameHook + 3))) { std::printf("frame %d: the program never got past wait_frame\n", f); return 1; }
+		const long long applyStart = comp->tickTotal;   // (frame_done: CALL wait_frame, then apply)
 		if (!runTo(applyHook)) { std::printf("frame %d: the program never got to apply_done\n", f); return 1; }
 		if (std::getenv("TSTIME") && std::abs(f - std::atoi(std::getenv("TSTIME"))) <= 2)
-			std::printf("frame %d: work %lld, then to apply_done %lld\n", f, applyTick >= 0 ? beforeApply - applyTick : 0, comp->tickTotal - beforeApply);
-		applyTick = comp->tickTotal;
+			std::printf("frame %d: work %lld, then the wait %lld, apply %lld\n", f, applyTick >= 0 ? beforeApply - applyTick : 0,
+				applyStart - beforeApply, comp->tickTotal - applyStart);
+		applyTick = applyStart;   // the next frame's work from its apply on (the apply is the frame's too)
 		applySwaps.push_back(bufSwaps);   // (one machine's frame a frame: else late)
 		if (applySwaps.size() > 1 && applySwaps.back() - applySwaps[applySwaps.size() - 2] > 1 && lateShown++ < 5)
 			std::printf("frame %d: late (its apply %d of the machine's frames after the last)\n", f, applySwaps.back() - applySwaps[applySwaps.size() - 2]);
