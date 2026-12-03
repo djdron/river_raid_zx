@@ -5,8 +5,8 @@
 ; the two greens, the bridge's road colours, as the C++ port's lineBank); the objects and players
 ; as sprites (sprites.asm); the panel's characters on tile layer 1 (panel_ts.asm); tile
 ; layer 0 black above the river and the panel's grey under it. The sound on a General
-; Sound on a General Sound (sound_gs.asm, gs/), else on the Covox (sound_covox.asm). The AYs
-; are kept quiet (ay_off).
+; Sound (sound_gs.asm, gs/), else on the Covox (sound_covox.asm) with its pure tones on the
+; AYs (sound_ay.asm); the AYs quiet at the start (ay_off).
 ;
 ; Memory (16K windows, the board's pages):
 ;   $0000-$3FFF  the Atari's RAM (ATARI_PAGE)
@@ -460,7 +460,7 @@ apply:
 	ld hl,(show_scroll)		; the river's picture again from the top, the panel's (its
 	ld (ap_scroll),hl		; INT's) after it
 	call river_regs
-	call snd_out			; the frame's sound: the General Sound's registers
+	call snd_out			; the frame's sound: the General Sound's registers, or the AYs'
 	call panel_frame
 	ld hl,(pf_gx)			; the panel's event: the scrolling line's X (read by its
 	ld (ev_panel + 8),hl		; INT, after this frame's apply)
@@ -939,6 +939,7 @@ ay_off:
 	include "play.asm"
 	include "sound.asm"
 	include "sound_gs.asm"
+	include "sound_ay.asm"
 	include "panel.asm"
 random_columns:
 	include "random.inc"
@@ -1148,6 +1149,8 @@ pokey_audf:	ds 4			; what the sound driver wrote: AUDF1-4,
 pokey_audc:	ds 4			; AUDC1-4
 gs_on:		ds 1			; the General Sound plays it all (gs_load)
 cv_on:		ds 1			; else the Covox does (covox_init)
+ay_regs:	ds AYR			; ay_frame: the AYs' tones for apply
+ay_ch:		ds 1			; the POKEY channel in .one
 cv_vars:				; the Covox's samples (pokey_ring.asm, as the General Sound's)
 snd_ch:		ds 4 * CH_SIZE		; the channels' state
 snd_w:		ds 2			; the ring: where this frame's samples go,

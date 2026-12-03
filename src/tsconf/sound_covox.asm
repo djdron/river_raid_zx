@@ -1,6 +1,7 @@
-; The sound with no General Sound (covox_init at the start, cv_on): all of POKEY as samples
-; on the Covox (port $FB), as the card plays it. At 14 MHz always (no CAPS + 3: the samples'
-; INT is ~20% of a 14 MHz frame).
+; The sound with no General Sound (covox_init at the start, cv_on): POKEY's noises, explosions
+; and the helicopter's missile as samples on the Covox (port $FB), its pure tones on the AYs
+; (sound_ay.asm), as the Next plays them with its DAC. At 14 MHz always (no CAPS + 3: the
+; samples' INT is ~17% of a 14 MHz frame).
 ;
 ; The line INT (every line: 320 a frame, 16 000 a second) puts the ring's next sample out
 ; (line_int); a DDA steps the ring 253 times in 256 (15 812 a second: POKEY's PAL rate is
@@ -19,6 +20,7 @@ SND_CAP		equ 700			; samples a frame at most
 SND_SKIP	equ 480			; more than this a frame (a frame late): SND_FRAME made, the
 SND_FRAME	equ 320			; last level before them (pokey_frame)
 SND_DMA		equ 1			; the ring filled by the DMA (snd_dma_fill)
+SND_NOTONE	equ 1			; the pure tones left out (the AYs')
 SND_HOLD	equ 400			; past them, the last level held, when they are less than
 SND_HOLD_PAST	equ 600			; this far ahead
 DDA_STEP	equ 253			; the ring's steps in 256 INTs
@@ -61,6 +63,7 @@ line_int:
 
 ; the frame's samples (snd_frame, on the Covox)
 cvx_frame:
+	call ay_frame			; the AYs' tones (apply puts them out)
 	ld bc,PAGE0
 	ld a,POLY_PAGE
 	out (c),a

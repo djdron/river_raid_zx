@@ -5,7 +5,7 @@
 ; SND_RING (1K-aligned), POLY17 (16K: $0000 or $C000), SND_RP (the INT's next sample: 2
 ; bytes), SND_LEAD, SND_CAP, SND_SKIP (0: none skipped), SND_FRAME, SND_HOLD, SND_HOLD_PAST,
 ; SND_DMA (1: the ring filled by the includer's snd_dma_fill, the samples made an even number
-; at a time), the CH_* fields and the variables.
+; at a time), SND_NOTONE (1: the pure tones left out, AUDC bits 7-4 1010 or 1110: the AY's), the CH_* fields and the variables.
 
 ; POKEY's 17-bit counter at the ticks (the Next's poly_make, sound_ay.asm), at POLY17: bit k is bit k
 ; mod 8 of byte k / 8; its recurrence q(k) = q(k - 9) ^ q(k - 11) ^ q(k - 12) ^ q(k - 17)
@@ -199,6 +199,14 @@ pokey_frame:
 	ld iy,pokey_audf
 	ld b,4
 .ch	push bc
+	if SND_NOTONE
+	ld a,(iy+4)			; (a pure tone: the AY's)
+	and $F0
+	cp $A0
+	jr z,.next
+	cp $E0
+	jr z,.next
+	endif
 	ld a,(iy+4)			; AUDC
 	and $0F
 	jr z,.next			; volume 0: nothing to hear
