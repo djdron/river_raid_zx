@@ -27,11 +27,13 @@ GS_ORG		equ $8400
 SND_RING	equ $8000		; 1024 bytes (1K-aligned)
 POLY17		equ $C000		; 16K (poly_make)
 SND_RP		equ rp			; (pokey_ring.asm: the INT's next sample)
-SND_LEAD	equ 760			; samples ahead of the INT: 2.4 frames (as the Next)
+rp		equ gs_int.p + 1	; (its LD's operand)
+SND_LEAD	equ 640			; samples ahead of the INT: 2 frames (a frame's samples take up to
+					; ~180 of the INT's while they are made: ~140 to spare)
 SND_CAP		equ 700			; samples a frame at most
 	assert 4 * SND_CAP < 4096	; (pk_channel's division: 12 bits)
-SND_LEASE	equ SND_LEAD + 2 * 316	; samples the INT plays past the last frame's registers
-					; (then nothing: the ZX side has stopped, a RESET)
+LEASE_PAGES	equ (SND_LEAD + 2 * 316 + 255) / 256	; 256 samples the INT plays past the last
+					; frame's registers (then nothing: the ZX side has stopped, a RESET)
 SND_SKIP	equ 0			; (none skipped: the card has the time to make them all)
 SND_FRAME	equ 0
 SND_DMA		equ 0			; (no DMA: snd_fill zeroes the ring)
@@ -65,9 +67,8 @@ CH_SIZE		equ 8
 ; ------------------------------------------------------------------------------------------
 	org $4200			; the variables (cleared at the start)
 vars:
-dda:		ds 1			; the INT's: its fraction of a sample,
-lease:		ds 2			; the samples it may still play (bit 15: none, quiet),
-rp:		ds 2			; the next sample in the ring
+lease:		ds 1			; the INT's: the 256 samples it may still play (negative:
+					; none, quiet)
 pokey_audf:	ds 4			; this frame's registers from the ZX: AUDF1-4,
 pokey_audc:	ds 4			; AUDC1-4
 snd_ch:		ds 4 * CH_SIZE		; the channels' state
@@ -186,8 +187,10 @@ main:	in a,(P_STAT)
 	inc hl
 	djnz .d
 	call pokey_frame
-	ld hl,SND_LEASE			; the INT plays on
-	ld (lease),hl
+	ld a,LEASE_PAGES		; the INT plays on (again, if it had gone quiet)
+	ld (lease),a
+	ld a,gs_int.s - gs_int.j - 2
+	ld (gs_int.j + 1),a
 	jr main
 .state	ld a,GS_READY			; the state: running (the firmware says its error code)
 	out (P_DATWR),a
@@ -196,32 +199,27 @@ main:	in a,(P_STAT)
 	im 1
 	jp 0
 
-; The INT: a sample (DDA_STEP / 256 of the INTs) into the DACs of channels 1 and 3
+; The INT: a sample (DDA_STEP / 256 of the INTs) into the four DACs. The DDA's fraction and
+; the ring's place are its LDs' operands (rp); once in 256 samples the place's page steps and
+; the lease is counted down (none left: the DACs 0, no samples until the next frame)
 int_code:
 	phase INT_AT
 gs_int:	push af
-	ld a,(dda)
+.f	ld a,0				; the DDA's fraction
 	add a,DDA_STEP
-	ld (dda),a
-	jr c,.s
+	ld (.f + 1),a
+.j	jr c,.s				; (quiet: jr c,$ + 2, no sample)
 	pop af
 	ei
 	ret
 .s	push hl
-	ld hl,(lease)			; no frame for long (the ZX reset): the DACs 0, the ring
-	bit 7,h				; left where it was
-	jr nz,.quiet
-	dec hl
-	ld (lease),hl
-	ld hl,(rp)
-	ld a,(hl)
-	inc l
-	jr nz,.n
-	inc h
-	res 2,h				; (the ring's end: its start)
-.n	ld (rp),hl
+.p	ld a,(SND_RING)			; the ring's next sample
 	ld l,a
-	ld h,$60			; channels 1 and 2 (left), 3 and 4 (right)
+	ld a,(.p + 1)
+	inc a
+	ld (.p + 1),a
+	jr z,.page
+.dac	ld h,$60			; channels 1 and 2 (left), 3 and 4 (right)
 	ld a,(hl)
 	inc h
 	ld a,(hl)
@@ -233,21 +231,22 @@ gs_int:	push af
 	pop af
 	ei
 	ret
-.quiet	ld hl,$6000
-	ld a,(hl)
-	inc h
-	ld a,(hl)
-	inc h
-	ld a,(hl)
-	inc h
-	ld a,(hl)
-	pop hl
-	pop af
-	ei
-	ret
+.page	ld a,(.p + 2)			; the next 256, in the ring
+	inc a
+	and high SND_RING + 3
+	ld (.p + 2),a
+	ld a,(lease)			; no frame for long (the ZX reset): quiet from now on
+	dec a
+	ld (lease),a
+	jp p,.dac
+	xor a
+	ld (.j + 1),a
+	ld l,a				; (the DACs 0)
+	jr .dac
 	dephase
 INT_LEN		equ $ - int_code
 	assert INT_AT + INT_LEN <= vars
+	assert SND_RING == $8000		; (.page: AND $83)
 
 	include "pokey_ring.asm"
 
