@@ -1149,8 +1149,7 @@ pokey_audf:	ds 4			; what the sound driver wrote: AUDF1-4,
 pokey_audc:	ds 4			; AUDC1-4
 gs_on:		ds 1			; the General Sound plays it all (gs_load)
 cv_on:		ds 1			; else the Covox does (covox_init)
-ay_regs:	ds AYR			; ay_frame: the AYs' tones for apply
-ay_ch:		ds 1			; the POKEY channel in .one
+ay_regs:	ds AYR			; ay_frame: the AYs' tones for apply (ay_out's order)
 cv_vars:				; the Covox's samples (pokey_ring.asm, as the General Sound's)
 snd_ch:		ds 4 * CH_SIZE		; the channels' state
 snd_w:		ds 2			; the ring: where this frame's samples go,

@@ -7,190 +7,103 @@
 ; is linear, the AY's logarithmic: ay_vol takes the AY's nearest to it. The balance between
 ; them and the Covox is the board's (or the emulator's: Xpeccy+'s Covox a quarter as loud as
 ; it should be, its issue 24). ay_frame works the registers out (cvx_frame, after the VBI's
-; sound driver), apply puts them out (ay_out): at the frame's start, as the Next's AY.
+; sound driver), apply puts them out (ay_out): at the frame's start, as the Next's AY. Only
+; the registers of the four channels used (their periods and volumes, the mixers: 14 of the
+; 22); the others stay as ay_off left them.
 
-AYR		equ 22			; a frame's AY registers: the two chips' 0-10
+; the registers ay_out writes, in its order: the second chip's (selected by $FE) 0-3, 7-9,
+; then the first's ($FF) 2-5, 7, 9, 10
+AYR		equ 14
 
 ay_vol:	db 0, 8, 10, 12, 13, 13, 14, 14, 15, 15, 15, 15, 15, 15, 15, 15
-ay_slot:	db AYR / 2, 0, AYR / 2, 1, 0, 1, 0, 2	; per POKEY channel: the chip's
-					; registers, the channel (0-2)
+	assert high ay_vol == high (ay_vol + 15)
 
-ay_frame:
-	call ay_clear			; all quiet
-	ld c,0
-.ch	push bc
-	call .one
-	pop bc
-	inc c
-	ld a,c
-	cp 4
-	jr c,.ch
-	ret
-.one	ld a,c
-	ld (ay_ch),a
-	ld hl,pokey_audc
-	add a,l
-	ld l,a
-	adc a,h
-	sub l
-	ld h,a
-	ld b,(hl)			; B: AUDC
-	ld a,b				; (only the pure tones)
-	and $F0
+; a tone's N by AUDF: 3 a + round(a x 116 / 256), a = AUDF + 1 (884 for 256)
+ay_n:
+.a = 1
+	dup 256
+	dw 3 * .a + ((.a * 116 + 128) >> 8)
+.a = .a + 1
+	edup
+
+; One POKEY channel (p_ch: 0-3) to its AY channel: the period at p_reg (2 bytes), the volume
+; at p_vol, the mixer's tone bit p_bit at p_mix (a pure tone: AUDC bits 7-4 1010 or 1110, volume not 0;
+; else volume 0)
+	macro AY_CH p_ch, p_reg, p_vol, p_mix, p_bit
+	ld a,(pokey_audc + p_ch)
+	ld c,a
+	and $B0				; (1010 or 1110)
 	cp $A0
-	jr z,.mine
-	cp $E0
-	ret nz
-.mine	ld a,b
+	jr nz,.q
+	ld a,c
 	and $0F
-	ret z				; quiet
+	jr z,.q
 	ld hl,ay_vol
 	add a,l
 	ld l,a
-	adc a,h
-	sub l
-	ld h,a
 	ld a,(hl)
-	ld (.vol + 1),a
-	ld a,(ay_ch)			; IX: the chip's registers, C: the channel
-	add a,a
-	ld hl,ay_slot
-	add a,l
-	ld l,a
-	adc a,h
-	sub l
-	ld h,a
-	ld e,(hl)
-	inc hl
-	ld c,(hl)
-	ld d,0
-	ld ix,ay_regs
-	add ix,de
-	ld a,c				; its volume
-	add a,8
-	ld e,a
-	push ix
-	pop hl
-	add hl,de
-.vol	ld (hl),0
-	call .period			; HL: N
-	ld a,c				; registers 2C, 2C + 1, the mixer's tone bit
-	add a,a
-	ld e,a
-	ld d,0
-	ex de,hl
-	push ix
-	pop bc
-	add hl,bc
-	ld (hl),e
-	inc hl
-	ld (hl),d
-	ld a,(ay_ch)
-	add a,a
-	ld hl,ay_slot + 1
-	add a,l
-	ld l,a
-	adc a,h
-	sub l
-	ld h,a
-	ld b,(hl)			; the channel again
-	ld a,$FE
-	inc b
-.tb	dec b
-	jr z,.mix
-	rlca
-	jr .tb
-.mix	and (ix+7)
-	ld (ix+7),a
-	ret
-; HL: a tone's N for this channel's AUDF: 3 a + round(a x 116 / 256), a = AUDF + 1
-; (884 for 256); BC kept
-.period	push bc
-	ld a,(ay_ch)
-	ld hl,pokey_audf
-	add a,l
-	ld l,a
-	adc a,h
-	sub l
-	ld h,a
-	ld a,(hl)
-	inc a
-	jr z,.max
-	ld c,a				; a x 116 = a x 128 - a x 12 (16 bits)
+	ld (p_vol),a
+	ld a,(pokey_audf + p_ch)
 	ld l,a
 	ld h,0
 	add hl,hl
-	add hl,hl			; x 4
-	ld d,h
-	ld e,l
-	add hl,hl			; x 8
+	ld de,ay_n
 	add hl,de
-	ex de,hl			; DE: x 12
-	ld h,c				; HL: x 128
-	ld l,0
-	srl h
-	rr l
-	or a
-	sbc hl,de
-	ld a,l				; / 256, rounded
-	rla
-	ld a,h
-	adc a,0
-	ld e,a
-	ld d,0
-	ld a,(ay_ch)			; (C was AUDF + 1: again)
-	ld hl,pokey_audf
-	add a,l
-	ld l,a
-	adc a,h
-	sub l
-	ld h,a
 	ld a,(hl)
-	inc a
+	inc hl
+	ld h,(hl)
 	ld l,a
-	ld h,0
-	ld c,l
-	ld b,h
-	add hl,hl
-	add hl,bc			; 3 a
-	add hl,de
-	pop bc
-	ret
-.max	ld hl,884			; 256 ticks
-	pop bc
+	ld (p_reg),hl
+	ld hl,p_mix
+	res p_bit,(hl)
+	jr .n
+.q	xor a
+	ld (p_vol),a
+.n
+	endm
+
+ay_frame:
+	ld a,$3F			; the mixers: no tone, no noise (bits cleared below)
+	ld (ay_regs + 4),a
+	ld (ay_regs + 11),a
+ay_c1:
+	AY_CH 0, ay_regs + 0, ay_regs + 5, ay_regs + 4, 0	; 1: the second chip's A
+ay_c2:
+	AY_CH 1, ay_regs + 2, ay_regs + 6, ay_regs + 4, 1	; 2: its B
+ay_c3:
+	AY_CH 2, ay_regs + 7, ay_regs + 12, ay_regs + 11, 1	; 3: the first chip's B
+ay_c4:
+	AY_CH 3, ay_regs + 9, ay_regs + 13, ay_regs + 11, 2	; 4: its C
 	ret
 
-; ay_regs to the two chips (registers 0-10 each; the first left selected)
-ay_out:	ld bc,$FFFD
-	ld a,$FE			; the second chip first
-	ld hl,ay_regs + AYR / 2
-	call .chip
-	ld a,$FF
-	ld hl,ay_regs
-	call .chip
-	ret
-.chip	ld b,$FF
+; ay_regs to the two chips (the first left selected)
+	macro AY_OUT r
+	ld a,r
 	out (c),a
-	ld d,0
-.r	ld b,$FF
-	out (c),d
 	ld b,$BF
 	ld a,(hl)
 	out (c),a
 	inc hl
-	inc d
-	ld a,d
-	cp 11
-	jr c,.r
-	ret
-
-ay_clear:				; (the mixers: neither tone nor noise)
+	ld b,$FF
+	endm
+ay_out:	ld bc,$FFFD
 	ld hl,ay_regs
-	ld de,ay_regs + 1
-	ld (hl),0
-	ld bc,AYR - 1
-	ldir
-	ld a,$3F
-	ld (ay_regs + 7),a
-	ld (ay_regs + AYR / 2 + 7),a
+	ld a,$FE			; the second chip
+	out (c),a
+	AY_OUT 0
+	AY_OUT 1
+	AY_OUT 2
+	AY_OUT 3
+	AY_OUT 7
+	AY_OUT 8
+	AY_OUT 9
+	ld a,$FF			; the first
+	out (c),a
+	AY_OUT 2
+	AY_OUT 3
+	AY_OUT 4
+	AY_OUT 5
+	AY_OUT 7
+	AY_OUT 9
+	AY_OUT 10
 	ret
