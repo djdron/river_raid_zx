@@ -82,6 +82,7 @@ covox_init:
 	out (c),a
 	call poly_make
 	call tables_make
+	call ay_tables			; (the AYs' tones)
 	ld hl,SND_RING
 	ld de,SND_RING + 1
 	ld bc,1023

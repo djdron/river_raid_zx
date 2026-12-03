@@ -1,18 +1,10 @@
-; The sound's pure tones on the AY: the setting up here (page 7, after panel_init), what
-; runs every frame in sound_ay_run.asm (page 6; the variables in page 1). POKEY's channels 1, 3
-; and 4 when they play a pure tone (AUDC bits 7-5 101 or 111, not volume only) go to the
-; first AY's channels A, B and C instead of the DAC: the same square wave, no samples to
-; make. (Channel 2 never plays one.) A tone of AUDF + 1 ticks a half period (POKEY's
-; 64 kHz clock: the Atari's / 28) is an AY period of 1.75 MHz / 16 = 109 375 Hz:
-; N = (AUDF + 1) x 3.454 (PAL) or 3.422 (NTSC). The volume: POKEY's is linear, the AY's
-; logarithmic (the Next's YM table): ay_vol takes the AY's nearest to it, at the DAC's
-; scale (a channel's volume v is 32 v in the mix, an AY volume V is the table's 2V + 1; from
-; v = 8, the game's usual, the AY's top, 255).
-; The AY plays what the registers were 2 frames ago: the DAC's samples are about that far
-; ahead.
+; The sound's pure tones on the AYs: the setting up here (page 7, after panel_init); what runs
+; every frame in sound_ay_run.asm (page 13) and ay_tones.asm (shared with TS-Conf), which say
+; how. The AYs play what the registers were 2 frames ago: the DAC's samples are about that
+; far ahead.
 
-; the AY's ports: TurboSound on (NR $08 bit 1), the chips mono (NR $09 bits 7-5), the first's
-; tones on, the others' noise on A, quiet
+; the AY's ports: TurboSound on (NR $08 bit 1), the chips mono (NR $09 bits 7-5); the tones'
+; table, all quiet
 ay_init:
 	ld bc,$243B
 	ld a,$08
@@ -32,6 +24,7 @@ ay_init:
 	ld (ay_mask),a
 	ld (ay_qi),a
 	ld (snd_idle),a
+	call ay_tables
 	jp ay_quiet
 
 ; POKEY's 17-bit counter at the 64 kHz ticks (pages POLY_PAGE, POLY_PAGE + 1, at $0000 while

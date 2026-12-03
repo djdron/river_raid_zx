@@ -672,10 +672,10 @@ snd_level:	ds 1			; the level at its start
 snd_gain:	ds 1			; a volume step's level this frame (8; less when loud)
 pk_d:		ds 1
 pk_k:		ds 1
-AYR		equ 33			; a frame's AY registers (ay_q): the three chips' 0-10 each
 ay_q:		ds 3 * AYR		; 3 frames' (round: ay_qi now, the next one 2 frames ago)
 ay_qi:		ds 1
-ay_now:		ds 2			; ay_frame: this frame's
+ay_regs:	ds AYR			; ay_frame: this frame's (sound_ay_run.asm's order)
+ay_ftab:	ds 2			; (ay_tones.asm: PAL's or NTSC's)
 snd_idle:	ds 1			; the ring quiet while all is on the AY
 	ifdef G4CHECK
 g4c_kh:		ds 1
@@ -687,7 +687,6 @@ g4c_n:		ds 2			; its calls
 	endif
 ay_mask:	ds 1			; the POKEY channels on the AY (bits 0-3)
 ay_skip:	ds 1			; (pokey_frame's copy)
-ay_ch:		ds 1			; the POKEY channel in .one
 	align 256
 edge_lo:	ds 256			; a player's byte: its first dot (bit 7 dot 0; panel_init),
 edge_hi:	ds 256			; its last dot + 1

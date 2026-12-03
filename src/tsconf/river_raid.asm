@@ -909,32 +909,6 @@ init_video:
 	db 3, 2, 2, 2, 2		; 184 black, 185-223 grey
 	db 1, 1				; 224-239 black
 
-; The two AYs (TurboSound NedoPC: chip 1 selected by $FF, 2 by $FE) quiet: the mixers
-; neither tone nor noise, the volumes 0
-ay_off:
-	ld e,$FF
-.chip	ld bc,$FFFD
-	out (c),e
-	ld hl,.regs
-.r	ld a,(hl)
-	inc a
-	jr z,.n				; ($FF: the end)
-	dec a
-	ld b,$FF
-	out (c),a			; the register
-	inc hl
-	ld a,(hl)
-	inc hl
-	ld b,$BF
-	out (c),a			; its value
-	jr .r
-.n	dec e
-	ld a,e
-	cp $FD
-	jr nz,.chip
-	ret
-.regs	db 7, $3F, 8, 0, 9, 0, 10, 0, $FF
-
 	include "river_gen.asm"
 	include "play.asm"
 	include "sound.asm"
@@ -1150,6 +1124,8 @@ pokey_audc:	ds 4			; AUDC1-4
 gs_on:		ds 1			; the General Sound plays it all (gs_load)
 cv_on:		ds 1			; else the Covox does (covox_init)
 ay_regs:	ds AYR			; ay_frame: the AYs' tones for apply (ay_out's order)
+ay_ftab:	ds 2			; (ay_tones.asm: PAL's or NTSC's)
+ay_mask:	ds 1			; (its tones: bit n - 1, channel n)
 cv_vars:				; the Covox's samples (pokey_ring.asm, as the General Sound's)
 snd_ch:		ds 4 * CH_SIZE		; the channels' state
 snd_w:		ds 2			; the ring: where this frame's samples go,
@@ -1247,6 +1223,8 @@ snd_tables:	ds 256			; the Covox's samples: POKEY's 5-bit counter at the ticks,
 					; 0-3 at +$90 (pk_channel)
 snd_mod15:	ds 256			; (AUDF + 1) mod 15, mod 31
 snd_mod31:	ds 256
+ay_fpal:	ds 256			; the AYs' tones: N's fraction by AUDF (ay_tables)
+ay_fntsc:	ds 256
 	display "work page end: ",$
 	assert $ <= $7D00
 	org $7D00			; the OS font, for panel_init (at the start)
