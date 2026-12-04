@@ -18,6 +18,8 @@ SND_LEAD	equ 640			; samples ahead of the INT: 2 frames (as the General Sound's:
 					; made at the same moment, apply's end)
 SND_CAP		equ 700			; samples a frame at most
 	assert 4 * SND_CAP < 4096	; (pk_channel's division: 12 bits)
+SND_SKIP	equ 480			; more than this a frame (a frame late): SND_FRAME made, the
+SND_FRAME	equ 320			; last level before them (pokey_frame)
 SND_DMA		equ 1			; the ring filled by the DMA (snd_dma_fill)
 DDA_STEP	equ 253			; the ring's steps in 256 INTs
 CVX_PORT	equ $FB			; the Covox

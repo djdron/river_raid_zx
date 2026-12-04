@@ -34,6 +34,8 @@ SND_CAP		equ 700			; samples a frame at most
 	assert 4 * SND_CAP < 4096	; (pk_channel's division: 12 bits)
 LEASE_PAGES	equ (SND_LEAD + 2 * 316 + 255) / 256	; 256 samples the INT plays past the last
 					; frame's registers (then nothing: the ZX side has stopped, a RESET)
+SND_SKIP	equ 0			; (none skipped: the card has the time to make them all)
+SND_FRAME	equ 0
 SND_DMA		equ 0			; (no DMA: snd_fill zeroes the ring)
 DDA_STEP	equ 108
 INT_TAB		equ $4000
