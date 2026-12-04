@@ -477,28 +477,56 @@ drive_tank:
 
 ; A26C-A2ED: animation and movement of the objects in the slots.
 move_objects:
-	ld a,(FIRST_SLOT)
-	ld c,a
-.slot	ld a,c
-	cp SLOTS
-	ret nc
-	ld e,c
+	ld a,(FIRST_SLOT)		; B: the slots from the first on
+	ld e,a
+	ld a,SLOTS
+	sub e
+	ret c
+	ret z
+	ld b,a
+	ld a,(FRAME_COUNT)		; what this frame lets them do, once for all of them:
+	ld d,a
+	ld l,0				; the kinds animated from (all every 8 frames, 7+ every 2)
+	and 7
+	jr z,.af
+	ld l,7
+	ld a,d
+	rra
+	jr nc,.af
+	ld l,$0C
+.af	ld a,l
+	ld (.an + 1),a
+	ld a,(SLOT_PARITY)		; C: bit 0 the parity of the slots that move (odd and even
+	xor d				; slots in turn), bit 1 the balloons' half speed, bit 7 any
+	and 1				; moving at all (not until the plane flies, nor before
+	bit 1,d				; bridge 2)
+	jr z,.c
+	or 2
+.c	ld c,a
+	ld a,(ATTRACT_FLAGS)
+	rla
+	jr c,.lv
+	ld a,(PLANE_STATE)
+	or a
+	jr nz,.cs
+.lv	ld a,(LEVEL)
+	srl a
+	jr z,.cs
+	set 7,c
+.cs	ld h,high SLOT_KIND		; HL: the slot's kind (L the slot), DE: its flags
+	ld l,e
+	ld a,e
+	add a,SLOT_FLAGS
+	ld e,a
 	ld d,0
-	ld hl,SLOT_KIND
-	add hl,de
-	ld a,(hl)
+	assert low SLOT_KIND == 0 && SLOT_FLAGS + SLOTS <= $100 && high SLOT_X == high SLOT_KIND
+.slot	ld a,(hl)
 	cp $0E				; bridges and depots stay put
-	jp nc,.next
+	jr nc,.next
 	cp $0C
 	jr nc,.move
-	ld b,$07			; animation every 8 frames, or 2 for kinds 7+
-	cp 7
-	jr c,.anim
-	ld b,$01
-.anim	ld a,(FRAME_COUNT)
-	and b
-	jr nz,.move
-	ld a,(hl)
+.an	cp 0				; animated this frame
+	jr c,.move
 	push hl
 	add a,low ROM_NEXT_KIND
 	ld l,a
@@ -508,33 +536,20 @@ move_objects:
 	ld a,(hl)
 	pop hl
 	ld (hl),a
-.move	ld a,(ATTRACT_FLAGS)		; nothing moves until the plane flies
-	rla
-	jr c,.level
-	ld a,(PLANE_STATE)
-	or a
-	jr nz,.next
-.level	ld a,(LEVEL)			; nothing moves before bridge 2
-	srl a
+.move	bit 7,c				; nothing moves (the plane, the level)
 	jr z,.next
-	ld a,(hl)
 	cp 7
 	jr z,.step			; jets always fly
 	jr c,.next			; not explosions
 	cp $0C
 	jr nz,.parity
-	ld a,(FRAME_COUNT)		; balloons at half speed
-	and 2
+	bit 1,c				; balloons at half speed
 	jr nz,.next
-.parity	ld a,(FRAME_COUNT)		; odd and even slots in turn
+.parity	ld a,l				; odd and even slots in turn
 	xor c
-	ld hl,SLOT_PARITY
-	xor (hl)
-	and 1
-	jr nz,.next
-	ld hl,SLOT_FLAGS
-	add hl,de
-	ld a,(hl)
+	rra
+	jr c,.next
+	ld a,(de)
 	bit 6,a
 	jr z,.next
 	bit 0,a
@@ -542,15 +557,15 @@ move_objects:
 	bit 4,a				; turn round once, at the first contact with the bank edge
 	jr nz,.step
 	xor $18
-	ld (hl),a
+	ld (de),a
 	jr .step
 .free	and $EF
-	ld (hl),a
-.step	ld hl,SLOT_FLAGS		; A2CA: one step, wrapping round the screen
-	add hl,de
-	bit 3,(hl)
-	ld hl,SLOT_X
-	add hl,de
+	ld (de),a
+.step	ld a,l				; A2CA: one step, wrapping round the screen
+	add a,low SLOT_X
+	ld l,a
+	ld a,(de)
+	and 8
 	ld a,(hl)
 	jr z,.right
 	dec a
@@ -563,8 +578,13 @@ move_objects:
 	jr c,.x
 	ld a,$2C
 .x	ld (hl),a
-.next	inc c
-	jp .slot
+	ld a,l
+	sub low SLOT_X
+	ld l,a
+.next	inc l
+	inc e
+	djnz .slot
+	ret
 
 ; A5B7-A605: the shooting helicopter fires a missile the way it faces.
 move_missile:
