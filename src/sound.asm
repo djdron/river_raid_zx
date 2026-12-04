@@ -26,8 +26,6 @@ SND_LEAD	equ 640			; samples ahead of the DMA: 2 frames (as TS-Conf's: made righ
 					; after apply)
 SND_CAP		equ 700			; samples a frame at most
 	assert 4 * SND_CAP < 4096	; (pk_channel's division: 12 bits)
-SND_HOLD	equ 400			; past them, the last level held, when they are less than
-SND_HOLD_PAST	equ 600			; this far ahead
 DAC_PORT	equ $DF			; DAC A and D (SpecDrum)
 POLY_PAGE	equ 14			; POKEY's 17-bit counter (poly_make): pages 14 and 15
 

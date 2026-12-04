@@ -1,11 +1,10 @@
 ; POKEY on a ring of samples, made a frame at a time, without the zxnDMA (the General Sound's
 ; program, src/tsconf/gs/gs_pokey.asm, and TS-Conf's Covox build, src/tsconf/sound_covox.asm):
-; the Next's pokey_frame (src/next/sound_frame.asm) without its AY and time limit, the 17-bit
-; counter made at the start (poly_make), the tables (tables_make). The includer sets
-; SND_RING (1K-aligned), POLY17 (16K: $0000 or $C000), SND_RP (the INT's next sample: 2
-; bytes), SND_LEAD, SND_CAP, SND_SKIP (0: none skipped), SND_FRAME, SND_HOLD, SND_HOLD_PAST,
-; SND_DMA (1: the ring filled by the includer's snd_dma_fill, the samples made an even number
-; at a time), the CH_* fields and the variables.
+; the Next's pokey_frame (src/next/sound_frame.asm) without its AY, the 17-bit counter made
+; at the start (poly_make), the tables (tables_make). The includer sets SND_RING
+; (1K-aligned), POLY17 (16K: $0000 or $C000), SND_RP (the INT's next sample: 2 bytes),
+; SND_LEAD, SND_CAP, SND_DMA (1: the ring filled by the includer's snd_dma_fill, the samples
+; made an even number at a time), the CH_* fields and the variables.
 
 ; POKEY's 17-bit counter at the ticks (the Next's poly_make, sound_ay.asm), at POLY17: bit k is bit k
 ; mod 8 of byte k / 8; its recurrence q(k) = q(k - 9) ^ q(k - 11) ^ q(k - 12) ^ q(k - 17)
@@ -126,7 +125,6 @@ pokey_frame:
 	inc hl
 	ld (snd_frames),hl
 	ld de,(SND_RP)			; where the INT is
-	ld (pk_dma),de
 	ld hl,(snd_w)			; how far ahead the samples are
 	or a
 	sbc hl,de
@@ -156,28 +154,6 @@ pokey_frame:
 	ld a,h
 	or l
 	ret z
-	endif
-	if SND_SKIP			; far more than a frame's (a frame late): a frame's at the
-	ld de,SND_SKIP + 1		; end, the last level up to them (making them all would
-	push hl				; take as long again: late again)
-	sbc hl,de
-	pop hl
-	jr c,.n
-	ld de,-SND_FRAME
-	add hl,de
-	ex de,hl			; DE: the ones skipped
-	ld hl,(snd_w)
-	dec hl
-	ld a,h
-	and 3
-	or high SND_RING
-	ld h,a
-	ld a,(hl)			; the last level
-	ld hl,(snd_w)
-	call fill_ring			; (past them: HL)
-	ld (snd_w),hl
-	ld hl,SND_FRAME
-	jr .n
 	endif
 	ld de,SND_CAP + 1
 	push hl
@@ -236,45 +212,15 @@ pokey_frame:
 	ld hl,(snd_w)
 	ld de,(snd_n)
 	call snd_sum
-	ld a,c				; the last level
-	ld hl,(snd_w)
+	ld hl,(snd_w)			; the next frame's from past them
 	ld de,(snd_n)
 	add hl,de
-	ld b,a
 	ld a,h
 	and 3
 	or high SND_RING
 	ld h,a
 	ld (snd_w),hl
-	push bc				; past them, up to SND_HOLD, the last level held: if the
-	ld de,(pk_dma)			; INT gets there before the next frame's samples it plays
-	or a				; that, not what the ring had a round ago
-	sbc hl,de
-	ld a,h
-	and 3
-	ld h,a
-	ex de,hl
-	ld hl,SND_HOLD_PAST		; far enough ahead: none (the next frame's come first)
-	sbc hl,de
-	pop bc
-	ret c
-	ld hl,1024 - 8
-	or a
-	sbc hl,de
-	ret c
-	ld de,SND_HOLD
-	push hl
-	sbc hl,de
-	pop hl
-	jr c,.hold
-	ex de,hl
-.hold	ld a,h
-	or l
-	ret z
-	ex de,hl
-	ld hl,(snd_w)
-	ld a,b
-	jp fill_ring
+	ret
 
 ; DE bytes (1-1023) of A from HL on in the ring (HL past them); fill_ring: this, or the
 ; includer's by the DMA (SND_DMA: snd_dma_fill, the same with DE even or one byte more)

@@ -34,11 +34,7 @@ SND_CAP		equ 700			; samples a frame at most
 	assert 4 * SND_CAP < 4096	; (pk_channel's division: 12 bits)
 LEASE_PAGES	equ (SND_LEAD + 2 * 316 + 255) / 256	; 256 samples the INT plays past the last
 					; frame's registers (then nothing: the ZX side has stopped, a RESET)
-SND_SKIP	equ 0			; (none skipped: the card has the time to make them all)
-SND_FRAME	equ 0
 SND_DMA		equ 0			; (no DMA: snd_fill zeroes the ring)
-SND_HOLD	equ 400			; past them, the last level held, when they are less than
-SND_HOLD_PAST	equ 600			; this far ahead
 DDA_STEP	equ 108
 INT_TAB		equ $4000
 INT_AT		equ $4141
@@ -80,7 +76,6 @@ snd_level:	ds 1			; the level at its start
 pk_d:		ds 1
 pk_k:		ds 1
 pk_kh:		ds 1
-pk_dma:		ds 2			; where the INT was
 snd_frames:	ds 2			; the frames played,
 snd_passed:	ds 2			; those the INT had passed the samples of
 	ifdef G4CHECK

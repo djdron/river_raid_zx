@@ -49,7 +49,6 @@ pokey_frame:
 	and 3
 	or high SND_RING
 	ld d,a
-	ld (pk_dma),de
 	ld hl,(snd_w)			; how far ahead the samples are
 	or a
 	sbc hl,de
@@ -141,45 +140,15 @@ pokey_frame:
 	call snd_sum
 	nextreg $50,ATARI_RAM_PAGE
 	nextreg $51,ATARI_RAM_PAGE + 1
-	ld a,c				; the last level
-	ld hl,(snd_w)
+	ld hl,(snd_w)			; the next frame's from past them
 	ld de,(snd_n)
 	add hl,de
-	ld b,a
 	ld a,h
 	and 3
 	or high SND_RING
 	ld h,a
 	ld (snd_w),hl
-	push bc				; past them, up to SND_HOLD, the last level held: if the
-	ld de,(pk_dma)			; DMA gets there before the next frame's samples it plays
-	or a				; that, not what the ring had a round ago
-	sbc hl,de
-	ld a,h
-	and 3
-	ld h,a
-	ex de,hl
-	ld hl,SND_HOLD_PAST		; far enough ahead: none (the next frame's come first)
-	sbc hl,de
-	pop bc
-	ret c
-	ld hl,1024 - 8
-	or a
-	sbc hl,de
-	ret c
-	ld de,SND_HOLD
-	push hl
-	sbc hl,de
-	pop hl
-	jr c,.hold
-	ex de,hl
-.hold	ld a,h
-	or l
-	ret z
-	ex de,hl
-	ld hl,(snd_w)
-	ld a,b
-	jp snd_fill
+	ret
 
 ; DE bytes (1-1023) of A from HL on in the ring: two stretches at most, each pushed from its
 ; end down (the stack pointer kept)

@@ -651,7 +651,6 @@ snd_tables:	ds 256			; the sound (sound.asm): POKEY's 5-bit counter at the ticks
 snd_mod15:	ds 256			; (AUDF + 1) mod 15, mod 31
 snd_mod31:	ds 256
 pk_kh:		ds 1
-pk_dma:		ds 2			; where the DMA was
 snd_off:	ds 1			; CAPS + 2: the sound off,
 snd_clear:	ds 1			; the ring to be made quiet,
 snd_keys:	ds 1			; the keys last frame

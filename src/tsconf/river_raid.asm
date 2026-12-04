@@ -1147,7 +1147,6 @@ snd_level:	ds 1			; the level at its start
 pk_d:		ds 1
 pk_k:		ds 1
 pk_kh:		ds 1
-pk_dma:		ds 2			; where the INT was
 snd_frames:	ds 2			; the frames played,
 snd_passed:	ds 2			; those the INT had passed the samples of
 CV_VARS		equ $ - cv_vars
