@@ -98,45 +98,37 @@ covox_init:
 	ret
 
 ; DE bytes of A from HL (even) on in the ring, by the DMA's fill (pokey_ring.asm's fill_ring):
-; their words (DE odd: a byte more, ahead, made again before it is played), up to the
-; ring's end and on from its start, 256 at most a time; done when it returns, HL past them
+; their words (DE odd: a byte more, ahead, made again before it is played; 256 words at most:
+; SND_SKIP), in one burst, or two over the ring's end; done when it returns, HL past them
+	assert SND_SKIP + 2 <= 512
 snd_dma_fill:
 	ld (cv_word),a
 	ld (cv_word + 1),a
-	inc de				; the words
+	inc de				; E: the words
 	srl d
 	rr e
-.part	call dma_wait
-	ld a,l				; BC: the words to the ring's end (1-512)
-	cpl
+	xor a				; BC: the words to the ring's end (1-512)
+	sub l
 	ld c,a
-	ld a,high (SND_RING + $400) - 1
-	sub h
+	ld a,high (SND_RING + $400)
+	sbc a,h
 	ld b,a
 	srl b
 	rr c
-	inc bc
-	ld a,e				; no more than are left
-	sub c
-	ld a,d
-	sbc a,b
-	jr nc,1F
-	ld b,d
-	ld c,e
-1:	ld a,b				; nor than a burst's 256
-	or a
-	jr z,2F
-	ld bc,256
-2:	ex de,hl			; those left after these
-	or a
-	sbc hl,bc
-	ex de,hl
-	push de
-	push hl
-	dec c
 	ld a,c
-	ld (.len + 1),a
-	ld bc,DMASADDRX			; from cv_word
+	sub e
+	ld a,b
+	sbc a,0
+	ld a,e
+	jr nc,.go			; all before it
+	sub c				; over it: those to it, then the rest from its start
+	push af
+	ld a,c
+	call .go
+	pop af
+.go	ld e,a				; E words from HL: the source (cv_word), one burst
+	call dma_wait
+	ld bc,DMASADDRX
 	ld a,HIGH_PAGE
 	out (c),a
 	dec b
@@ -145,7 +137,10 @@ snd_dma_fill:
 	dec b
 	ld a,low cv_word
 	out (c),a
-	ld bc,DMADADDRX			; to HL (page 6 at $C000)
+	ld bc,DMANUM
+	xor a
+	out (c),a
+.dest	ld bc,DMADADDRX			; to HL (page 6 at $C000)
 	ld a,HIGH_PAGE
 	out (c),a
 	dec b
@@ -154,29 +149,19 @@ snd_dma_fill:
 	out (c),a
 	dec b
 	out (c),l
-	ld bc,DMANUM			; one burst
-	xor a
-	out (c),a
 	ld bc,DMALEN
-.len	ld a,0
+	ld a,e
+	dec a
 	out (c),a
 	ld bc,DMACTRL			; the fill
 	ld a,$04
 	out (c),a
-	pop hl				; HL on past them, in the ring
-	ld a,(.len + 1)
-	ld e,a
-	ld d,0
-	inc de
+	ld d,0				; HL past them, in the ring
 	add hl,de
 	add hl,de
 	ld a,h
 	and $FB
 	ld h,a
-	pop de
-	ld a,d
-	or e
-	jr nz,.part
 	jp dma_wait
 
 	align 2
