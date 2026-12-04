@@ -57,7 +57,7 @@ The source routine by routine, what changed in the Next's shared code, and a tab
   $F800, 2 frames ahead, the tones on the AYs as with the card; the board's line INT, at every
   line (320 a frame), puts the next sample out to port $FB: 15 812 a second. The INT takes ~17%
   of a 14 MHz frame, so then there is no CAPS + 3 (`sound_covox.asm`). Its ring is filled by the
-  board's DMA; at 7 MHz the bot's game fits, and at full speed from bridge 80 ~0.6% of frames come
+  board's DMA; at 7 MHz the bot's game fits, and at full speed from bridge 80 ~0.1% of frames come
   late (the sound then skips a little). On Xpeccy: turn the Covox on (Xpeccy+'s Covox was a
   quarter as loud as it should be next to the AYs: its issue 24, fixed).
 
@@ -66,7 +66,7 @@ ticks on average in the attract mode (~50 300 at most), ~61 600 at full speed al
 bridge 80 (-stress), ~85 300 at most, of ~287 000; at 7 MHz -stress from bridge 80 ~50 100 /
 ~70 700 of ~143 400; at 3.5 MHz (CAPS + 3) ~49 700 / ~70 600 of ~71 700. No frame comes late at
 any speed, not even at full speed from bridge 80 with all slots taken. On the Covox at 14 MHz,
-its INTs included: ~55 900 / ~72 300 in the attract mode, ~101 400 / ~143 300 at full speed from
+its INTs included: ~55 900 / ~72 300 in the attract mode, ~99 300 / ~138 800 at full speed from
 bridge 80.
 
 Memory (16K windows): $0000 the Atari's RAM (page 1; the start's work, page 3, while it runs),

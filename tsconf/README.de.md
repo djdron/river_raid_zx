@@ -59,7 +59,7 @@ Der Quelltext Routine für Routine, was am gemeinsamen Code des Next geändert i
   gibt an jeder Zeile (320 pro Bild) das nächste Sample auf Port $FB aus: 15 812 pro Sekunde. Der
   INT braucht ~17% eines 14-MHz-Bildes, also gibt es dann kein CAPS + 3 (`sound_covox.asm`). Den
   Ring füllt der DMA der Platine; bei 7 MHz passt das Spiel des Bots, und mit voller
-  Geschwindigkeit ab Brücke 80 kommen ~0,6% der Bilder zu spät (der Ton springt dann ein wenig).
+  Geschwindigkeit ab Brücke 80 kommen ~0,1% der Bilder zu spät (der Ton springt dann ein wenig).
   In Xpeccy: den Covox einschalten (der Covox von Xpeccy+ war neben den AYs ein Viertel so laut,
   wie er sein sollte: sein Issue 24, behoben).
 
@@ -69,7 +69,7 @@ Geschwindigkeit und Dauerfeuer ab Brücke 80 (-stress), ~85 300 höchstens, von 
 MHz -stress ab Brücke 80 ~50 100 / ~70 700 von ~143 400; bei 3,5 MHz (CAPS + 3) ~49 700 /
 ~70 600 von ~71 700. Bei keiner Geschwindigkeit kommt ein Bild zu spät, nicht einmal mit voller
 Geschwindigkeit ab Brücke 80 mit allen Plätzen belegt. Auf dem Covox bei 14 MHz, seine INTs
-mitgezählt: ~55 900 / ~72 300 im Attract-Modus, ~101 400 / ~143 300 mit voller Geschwindigkeit
+mitgezählt: ~55 900 / ~72 300 im Attract-Modus, ~99 300 / ~138 800 mit voller Geschwindigkeit
 ab Brücke 80.
 
 Speicher (16K-Fenster): $0000 das RAM des Atari (Seite 1; die Arbeit des Starts, Seite 3,

@@ -54,7 +54,7 @@ Kod źródłowy procedura po procedurze, co zmieniono we wspólnym kodzie Next, 
   klatki naprzód, tony na AY jak z kartą; liniowe INT płyty, w każdej linii (320 na klatkę),
   wysyła następną próbkę do portu $FB: 15 812 na sekundę. INT zajmuje ~17% klatki przy 14 MHz,
   więc wtedy nie ma CAPS + 3 (`sound_covox.asm`). Pierścień wypełnia DMA płyty; przy 7 MHz gra
-  bota się mieści, a na pełnej prędkości od mostu 80 spóźnia się ~0,6% klatek (dźwięk wtedy
+  bota się mieści, a na pełnej prędkości od mostu 80 spóźnia się ~0,1% klatek (dźwięk wtedy
   trochę przeskakuje). W Xpeccy: włączyć Covox (Covox w Xpeccy+ był obok AY cztery razy cichszy,
   niż powinien: jego issue 24, naprawione).
 
@@ -64,7 +64,7 @@ ciągłym ogniem od mostu 80 (-stress), ~85 300 najwyżej, z ~287 000; przy 7 MH
 80 ~50 100 / ~70 700 z ~143 400; przy 3,5 MHz (CAPS + 3) ~49 700 / ~70 600 z ~71 700. Przy
 żadnej prędkości żadna klatka się nie spóźnia, nawet na pełnej prędkości od mostu 80 ze
 wszystkimi miejscami zajętymi. Na Covox przy 14 MHz, z jego INT: ~55 900 / ~72 300 w trybie
-pokazowym, ~101 400 / ~143 300 na pełnej prędkości od mostu 80.
+pokazowym, ~99 300 / ~138 800 na pełnej prędkości od mostu 80.
 
 Pamięć (okna po 16K): $0000 RAM Atari (strona 1; praca startu, strona 3, póki trwa), $4000
 bufory, czcionka OS pod $7D00 (strona 5; `render_line` wstawia tam stronę obrazu, gdy rysuje),

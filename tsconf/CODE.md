@@ -35,7 +35,7 @@ memory in either). With a General Sound, so the noises cost the main CPU nothing
 - **A**: bot 1, 3 000 frames from the start: the work ~37 500 a frame on average, ~57 000 at
   most;
 - **B**: `-stress` from bridge 80, 6 000 frames (`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1
-  -stress`: all slots taken, full speed, always firing): ~62 800 on average, ~86 000 at most.
+  -stress`: all slots taken, full speed, always firing): ~62 800 on average, ~85 800 at most.
 
 The work is from the start of `apply` (after `wait_frame`) to `frame_done`: all but the wait for the frame INT. The parts below come from the histogram, which counts every instruction: `apply` and the INTs too.
 
@@ -276,7 +276,7 @@ The General Sound's work done by the main CPU when the start finds no card: `pok
 | `cvx_frame` | `snd_frame` (with `cv_on`) | `ay_frame` (the tones out at once), then page 4 at $0000, `pokey_frame` (the samples from `snd_w`, up to `SND_LEAD` (640) ahead of the INT; the tones left out), the Atari's page back. |
 | `snd_dma_fill` | `pokey_frame` (its `fill_ring`, `SND_DMA`) | DE bytes of A from HL (even) in the ring by the DMA's fill (mode $04, its word `cv_word`), up to the ring's end and on from its start, 256 words at most a time; waits for the DMA first and at the end. Each frame's stretch zeroed, a late frame's skipped samples, the held level: ~17 000 ticks a frame less than `snd_fill`'s loop (~49 a byte). |
 
-`restart` sets INTMASK 3 (the frame INT and the line INT) with `cv_on`, else 1; the vector table has `line_int` at $FD always. `read_input`'s CAPS + 3 does nothing with `cv_on`: 14 MHz always. Memory: page 4 the 17-bit counter (at $0000 only during `pokey_frame`), page 5 the tables (`g4_tab` ending at $6200, `snd_tables`, `snd_mod15/31` after `rnd_tab`), page 6 the ring at $F800 with the stack above it (400 bytes at least, asserted). Checked by `make check`'s run without a card (`TSGS=0`).
+`restart` sets INTMASK 1 (the frame INT); with `cv_on`, after the next frame INT (`wait_frame`), the ring, `snd_w` and the DDA from their start and INTMASK 3 (the line INT too): the samples stand to the frames the same way however long the start took; the vector table has `line_int` at $FD always. `read_input`'s CAPS + 3 does nothing with `cv_on`: 14 MHz always. Memory: page 4 the 17-bit counter (at $0000 only during `pokey_frame`), page 5 the tables (`g4_tab` ending at $6200, `snd_tables`, `snd_mod15/31` after `rnd_tab`), page 6 the ring at $F800 with the stack above it (400 bytes at least, asserted). Checked by `make check`'s run without a card (`TSGS=0`).
 
 ## load_rom.asm (INIT_PAGE, SPG builds): the cartridge from the SD card
 

@@ -35,7 +35,7 @@ liczbę klatek), na kompilacji do sprawdzania (`-DTEST`: kod gry; pamięci ekran
 - **A**: bot 1, 3 000 klatek od startu: praca ~37 500 na klatkę średnio, ~57 000 najwyżej;
 - **B**: `-stress` od mostu 80, 6 000 klatek (`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1
   -stress`: wszystkie sloty zajęte, pełna prędkość, ogień bez przerwy): ~62 800 średnio,
-  ~86 000 najwyżej.
+  ~85 800 najwyżej.
 
 Praca to czas od początku `apply` (po `wait_frame`) do `frame_done`: wszystko oprócz czekania na INT klatki. Części niżej pochodzą z histogramu, który liczy każdą instrukcję: także `apply` i INT.
 
@@ -274,7 +274,7 @@ Praca General Sound wykonywana przez główny procesor, gdy start nie znajdzie k
 | `cvx_frame` | `snd_frame` (przy `cv_on`) | `ay_frame` (tony wysyłane od razu), potem strona 4 pod $0000, `pokey_frame` (próbki od `snd_w`, do `SND_LEAD` (640) przed INT; tony pominięte), strona Atari z powrotem. |
 | `snd_dma_fill` | `pokey_frame` (jego `fill_ring`, `SND_DMA`) | DE bajtów wartości A od HL (parzystego) w pierścieniu wypełnieniem DMA (tryb $04, jego słowo `cv_word`), do końca pierścienia i dalej od jego początku, najwyżej 256 słów naraz; czeka na DMA przed i na końcu. Odcinek każdej klatki zerowany, pominięte próbki spóźnionej klatki, trzymany poziom: ~17 000 taktów na klatkę mniej niż pętla `snd_fill` (~49 na bajt). |
 
-`restart` ustawia INTMASK 3 (przerwanie klatki i liniowe) przy `cv_on`, inaczej 1; tablica wektorów ma `line_int` pod $FD zawsze. CAPS + 3 w `read_input` przy `cv_on` nic nie robi: zawsze 14 MHz. Pamięć: strona 4 licznik 17-bitowy (pod $0000 tylko w czasie `pokey_frame`), strona 5 tablice (`g4_tab` kończy się na $6200, `snd_tables`, `snd_mod15/31` za `rnd_tab`), strona 6 pierścień pod $F800 ze stosem nad nim (co najmniej 400 bajtów, sprawdzane przez assert). Sprawdzane przebiegiem `make check` bez karty (`TSGS=0`).
+`restart` ustawia INTMASK 1 (INT klatki); przy `cv_on` po następnym INT klatki (`wait_frame`) pierścień, `snd_w` i DDA od początku oraz INTMASK 3 (także INT linii): próbki stoją względem klatek tak samo, jakkolwiek długo trwał start; tablica wektorów ma `line_int` pod $FD zawsze. CAPS + 3 w `read_input` przy `cv_on` nic nie robi: zawsze 14 MHz. Pamięć: strona 4 licznik 17-bitowy (pod $0000 tylko w czasie `pokey_frame`), strona 5 tablice (`g4_tab` kończy się na $6200, `snd_tables`, `snd_mod15/31` za `rnd_tab`), strona 6 pierścień pod $F800 ze stosem nad nim (co najmniej 400 bajtów, sprawdzane przez assert). Sprawdzane przebiegiem `make check` bez karty (`TSGS=0`).
 
 ## load_rom.asm (INIT_PAGE, wersje SPG): kartridż z karty SD
 

@@ -38,7 +38,7 @@ pasadas:
   ~57 000 como máximo;
 - **B**: `-stress` desde el puente 80, 6 000 fotogramas (`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot
   1 -stress`: todos los slots ocupados, velocidad máxima, disparando siempre): ~62 800 de
-  media, ~86 000 como máximo.
+  media, ~85 800 como máximo.
 
 El trabajo va desde el inicio de `apply` (tras `wait_frame`) hasta `frame_done`: todo menos la espera de la INT del fotograma. Las partes de abajo salen del histograma, que cuenta cada instrucción: también `apply` y las INT.
 
@@ -286,7 +286,7 @@ El trabajo de la General Sound hecho por la CPU principal cuando el arranque no 
 | `cvx_frame` | `snd_frame` (con `cv_on`) | `ay_frame` (los tonos enviados enseguida), luego la página 4 en $0000, `pokey_frame` (las muestras desde `snd_w`, hasta `SND_LEAD` (640) por delante de la INT; los tonos fuera), la página del Atari de vuelta. |
 | `snd_dma_fill` | `pokey_frame` (su `fill_ring`, `SND_DMA`) | DE bytes de A desde HL (par) en el anillo con el relleno del DMA (modo $04, su palabra `cv_word`), hasta el final del anillo y luego desde su inicio, como mucho 256 palabras de cada vez; espera al DMA antes y al final. El tramo de cada fotograma a cero, las muestras saltadas de un fotograma tardío, el nivel mantenido: ~17 000 ticks por fotograma menos que el bucle de `snd_fill` (~49 por byte). |
 
-`restart` pone INTMASK 3 (la INT del fotograma y la de línea) con `cv_on`, si no 1; la tabla de vectores tiene siempre `line_int` en $FD. El CAPS + 3 de `read_input` con `cv_on` no hace nada: siempre 14 MHz. Memoria: página 4 el contador de 17 bits (en $0000 solo durante `pokey_frame`), página 5 las tablas (`g4_tab` acaba en $6200, `snd_tables`, `snd_mod15/31` tras `rnd_tab`), página 6 el anillo en $F800 con la pila encima (al menos 400 bytes, comprobados con un assert). Se comprueba con la pasada de `make check` sin tarjeta (`TSGS=0`).
+`restart` pone INTMASK 1 (la INT del fotograma); con `cv_on`, tras la INT del fotograma siguiente (`wait_frame`), el anillo, `snd_w` y el DDA desde el principio e INTMASK 3 (también la INT de línea): las muestras quedan respecto a los fotogramas igual, dure lo que dure el arranque; la tabla de vectores tiene siempre `line_int` en $FD. El CAPS + 3 de `read_input` con `cv_on` no hace nada: siempre 14 MHz. Memoria: página 4 el contador de 17 bits (en $0000 solo durante `pokey_frame`), página 5 las tablas (`g4_tab` acaba en $6200, `snd_tables`, `snd_mod15/31` tras `rnd_tab`), página 6 el anillo en $F800 con la pila encima (al menos 400 bytes, comprobados con un assert). Se comprueba con la pasada de `make check` sin tarjeta (`TSGS=0`).
 
 ## load_rom.asm (INIT_PAGE, compilación SPG): el cartucho desde la tarjeta SD
 

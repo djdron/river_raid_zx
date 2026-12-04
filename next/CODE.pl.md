@@ -11,8 +11,8 @@ Czasy to takty rdzenia Nexta przy 28 MHz na klatkę, uśrednione, z histogramu n
 liczbę klatek), na wersji do sprawdzania (kod gry: pamięci ekranu nie ma w żadnej). Dwa
 przebiegi:
 
-- **A**: PAL, bot 1, 3 000 klatek od startu (zwykła wczesna gra): ~79 300 na klatkę średnio, ~159 700 najwyżej;
-- **B**: `-stress` od mostu 80, PAL, 6 000 klatek (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: wszystkie sloty zajęte, pełna prędkość, ciągły ogień): ~131 600 średnio, ~168 700 najwyżej (NTSC ~127 800 / ~162 700; przy 14 MHz PAL ~108 300 / ~141 800 z ~283 500, NTSC ~105 200 / ~140 700 z ~240 000, żadna spóźniona).
+- **A**: PAL, bot 1, 3 000 klatek od startu (zwykła wczesna gra): ~78 900 na klatkę średnio, ~160 000 najwyżej;
+- **B**: `-stress` od mostu 80, PAL, 6 000 klatek (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: wszystkie sloty zajęte, pełna prędkość, ciągły ogień): ~129 900 średnio, ~165 000 najwyżej (NTSC ~126 500 / ~161 600; przy 14 MHz PAL ~106 900 / ~142 200 z ~283 500, NTSC ~104 100 / ~140 600 z ~240 000, żadna spóźniona).
 
 Klatka ma ~567 000 taktów w PAL i ~481 000 w NTSC (połowę przy 14 MHz). Praca klatki to czas od początku `apply` (po `wait_frame`) do `frame_done`: wszystko oprócz czekania. `apply` (a z nim `panel_frame`) to ~13 900 z niej (`NXHISTAPPLY`), połowa to lista sprite'ów (315 bajtów); histogram niżej zaczyna się po nim. Czas procedury to tylko jej własne instrukcje: procedury, które wywołuje, liczą się pod własnymi nazwami.
 
@@ -21,7 +21,7 @@ Według części (A / B):
 | część | A | B |
 |---|---|---|
 | wyświetlanie: rozmieszczanie obiektów i kolizje (`display_simple`, `display_objs`, `display_hits`) | 16 900 | 34 700 |
-| dźwięk (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 700 | 33 600 |
+| dźwięk (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 300 | 32 200 |
 | nowe wiersze rzeki (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 300 | 35 300 |
 | sprite'y i lista Coppera (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
 | logika gry i reszta (`prepare`, `main_loop`, `move_objects`, `random_step`, drukowanie panelu, …) | 11 000 | 12 300 |
@@ -31,7 +31,7 @@ Najdroższe procedury (A / B):
 | procedura | A | B | plik |
 |---|---|---|---|
 | `rl_cols` | 11 300 | 26 000 | render |
-| `pk_noise` | 4 600 | 13 000 | sound_pulses |
+| `pk_noise` | 4 200 | 11 500 | sound_pulses |
 | `display` (własny kod) | 4 800 | 9 400 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
 | `ds_edge_test` | 2 400 | 7 800 | display_simple |
@@ -42,10 +42,10 @@ Najdroższe procedury (A / B):
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
 | `rl_next` | 1 000 | 2 300 | spans |
 | `scroll_objects` | 600 | 1 400 | river_gen |
-| `pk_g4` | 0 | 1 400 (~9 000 w klatce, gdy brzmi rakieta) | sound_pulses |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
 | `draw_line` | 500 | 1 200 | river_gen |
 | `ay_out` | 1 200 | 1 200 | sound_ay_run |
+| `pk_g4` | 0 | 1 200 (~11 000 w klatce, gdy brzmi rakieta) | sound_pulses |
 | `render_line` (własny kod) | 500 | 1 100 | render |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
 | `build_sprites` | 900 | 1 000 | sprites |
@@ -54,7 +54,7 @@ Najdroższe procedury (A / B):
 | `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-Najcięższa klatka B (~168 700): dźwięk ~46 000 (szum i rakieta na DAC: `pk_noise` ~12 500, `pk_g4` ~13 600), nowe linie rzeki ~35 000 (`rl_cols` ~25 600), rozmieszczanie i testy krawędzi (`display`, `ds_obj`, `ds_edge_test`) ~36 000, kolizje (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` to najdroższa procedura: wypełnia cały wiersz kolorem brzegu, a potem wodę na nim.
+Najcięższa klatka B (~165 000): dźwięk ~43 000 (szum i rakieta na DAC: `pk_noise` ~10 600, `pk_g4` ~11 400), nowe linie rzeki ~35 000 (`rl_cols` ~25 600), rozmieszczanie i testy krawędzi (`display`, `ds_obj`, `ds_edge_test`) ~36 000, kolizje (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` to najdroższa procedura: wypełnia cały wiersz kolorem brzegu, a potem wodę na nim.
 
 (`prof.py` bierze nazwę procedury z najbliższej globalnej etykiety poniżej adresu, więc etykieta
 danych tuż przed kodem może zabrać jego czas; symbole strony 12 pod $6000-$7FFF oznaczają

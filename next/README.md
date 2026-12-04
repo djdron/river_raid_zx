@@ -42,7 +42,7 @@ the scrolling line are higher, the memory clearing after a crash takes 13 frames
 8, fuel depots are a little rarer on PAL from level $2F on, and so on (the C++ port's PAL
 and NTSC variants).
 
-Speed: at 28 MHz a frame's work (from the picture going live to the next one built, all but the wait) takes about 14% of a 50 Hz frame on average at the start of a game, about 30% at most in the heaviest scenes (all enemy slots taken, full speed, firing all the time, from bridge 80); no frame is late on PAL or NTSC. So it runs at 14 MHz too: even the heaviest frames take about 50% of a 50 Hz frame and 58% of a 60 Hz one. The sound is about 22 000 ticks of it (4% of a frame), up to ~55 000 with explosions and the helicopter's missile; it is made right after the picture goes live, for that picture.
+Speed: at 28 MHz a frame's work (from the picture going live to the next one built, all but the wait) takes about 14% of a 50 Hz frame on average at the start of a game, about 30% at most in the heaviest scenes (all enemy slots taken, full speed, firing all the time, from bridge 80); no frame is late on PAL or NTSC. So it runs at 14 MHz too: even the heaviest frames take about 50% of a 50 Hz frame and 58% of a 60 Hz one. The sound is about 22 000 ticks of it (4% of a frame), up to ~51 000 with explosions and the helicopter's missile; it is made right after the picture goes live, for that picture.
 
 ## Running it
 

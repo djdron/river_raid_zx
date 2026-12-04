@@ -11,8 +11,8 @@ nxcheck (`NXHISTALL=archivo`, luego `python3 src/next/tools/prof.py build/test.s
 por los fotogramas), en la compilación de la comprobación (el código del juego: no hay memoria
 de pantalla en ninguna). Dos partidas:
 
-- **A**: PAL, bot 1, 3 000 fotogramas desde el principio (la partida temprana de siempre): ~79 300 por fotograma de media, ~159 700 como máximo;
-- **B**: `-stress` desde el puente 80, PAL, 6 000 fotogramas (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: todos los slots ocupados, velocidad máxima, disparando siempre): ~131 600 de media, ~168 700 como máximo (NTSC ~127 800 / ~162 700; a 14 MHz PAL ~108 300 / ~141 800 de ~283 500, NTSC ~105 200 / ~140 700 de ~240 000, ninguno tarde).
+- **A**: PAL, bot 1, 3 000 fotogramas desde el principio (la partida temprana de siempre): ~78 900 por fotograma de media, ~160 000 como máximo;
+- **B**: `-stress` desde el puente 80, PAL, 6 000 fotogramas (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: todos los slots ocupados, velocidad máxima, disparando siempre): ~129 900 de media, ~165 000 como máximo (NTSC ~126 500 / ~161 600; a 14 MHz PAL ~106 900 / ~142 200 de ~283 500, NTSC ~104 100 / ~140 600 de ~240 000, ninguno tarde).
 
 Un fotograma tiene ~567 000 ticks en PAL y ~481 000 en NTSC (la mitad a 14 MHz). El trabajo de un fotograma va desde el inicio de `apply` (tras `wait_frame`) hasta `frame_done`: todo menos la espera. `apply` (y con él `panel_frame`) es ~13 900 de él (`NXHISTAPPLY`), la mitad la lista de sprites (315 bytes); el histograma de abajo empieza después. El tiempo de una rutina son solo sus propias instrucciones: las rutinas que llama se cuentan con sus propios nombres.
 
@@ -21,7 +21,7 @@ Por partes (A / B):
 | parte | A | B |
 |---|---|---|
 | la visualización: colocación de los objetos y colisiones (`display_simple`, `display_objs`, `display_hits`) | 16 900 | 34 700 |
-| sonido (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 700 | 33 600 |
+| sonido (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 300 | 32 200 |
 | líneas nuevas del río (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 300 | 35 300 |
 | sprites y la lista del Copper (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
 | la lógica del juego y el resto (`prepare`, `main_loop`, `move_objects`, `random_step`, la impresión del panel, …) | 11 000 | 12 300 |
@@ -31,7 +31,7 @@ Las rutinas más costosas (A / B):
 | rutina | A | B | archivo |
 |---|---|---|---|
 | `rl_cols` | 11 300 | 26 000 | render |
-| `pk_noise` | 4 600 | 13 000 | sound_pulses |
+| `pk_noise` | 4 200 | 11 500 | sound_pulses |
 | `display` (código propio) | 4 800 | 9 400 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
 | `ds_edge_test` | 2 400 | 7 800 | display_simple |
@@ -42,10 +42,10 @@ Las rutinas más costosas (A / B):
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
 | `rl_next` | 1 000 | 2 300 | spans |
 | `scroll_objects` | 600 | 1 400 | river_gen |
-| `pk_g4` | 0 | 1 400 (~9 000 en un fotograma cuando suena el misil) | sound_pulses |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
 | `draw_line` | 500 | 1 200 | river_gen |
 | `ay_out` | 1 200 | 1 200 | sound_ay_run |
+| `pk_g4` | 0 | 1 200 (~11 000 en un fotograma cuando suena el misil) | sound_pulses |
 | `render_line` (código propio) | 500 | 1 100 | render |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
 | `build_sprites` | 900 | 1 000 | sprites |
@@ -54,7 +54,7 @@ Las rutinas más costosas (A / B):
 | `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-El fotograma más pesado de B (~168 700): el sonido ~46 000 (el ruido y el misil en el DAC: `pk_noise` ~12 500, `pk_g4` ~13 600), las líneas nuevas del río ~35 000 (`rl_cols` ~25 600), la colocación y las pruebas del borde (`display`, `ds_obj`, `ds_edge_test`) ~36 000, las colisiones (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` es la rutina más cara: llena toda la fila con el color de la orilla y luego el agua encima.
+El fotograma más pesado de B (~165 000): el sonido ~43 000 (el ruido y el misil en el DAC: `pk_noise` ~10 600, `pk_g4` ~11 400), las líneas nuevas del río ~35 000 (`rl_cols` ~25 600), la colocación y las pruebas del borde (`display`, `ds_obj`, `ds_edge_test`) ~36 000, las colisiones (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` es la rutina más cara: llena toda la fila con el color de la orilla y luego el agua encima.
 
 (`prof.py` toma el nombre de una rutina de la etiqueta global más cercana por debajo de la
 dirección, así que una etiqueta de datos justo antes del código puede quedarse con su tiempo;

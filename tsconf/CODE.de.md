@@ -36,7 +36,7 @@ kosten die Haupt-CPU also nichts. Zwei Läufe:
 - **A**: Bot 1, 3 000 Frames vom Start: die Arbeit ~37 500 pro Frame im Mittel, ~57 000
   höchstens;
 - **B**: `-stress` ab Brücke 80, 6 000 Frames (`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1
-  -stress`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~62 800 im Mittel, ~86 000
+  -stress`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~62 800 im Mittel, ~85 800
   höchstens.
 
 Die Arbeit reicht vom Beginn von `apply` (nach `wait_frame`) bis `frame_done`: alles außer dem Warten auf den Bild-INT. Die Teile unten stammen aus dem Histogramm, das jeden Befehl zählt: auch `apply` und die INTs.
@@ -281,7 +281,7 @@ Die Arbeit der General Sound, von der Haupt-CPU getan, wenn der Start keine Kart
 | `cvx_frame` | `snd_frame` (mit `cv_on`) | `ay_frame` (die Töne sofort ausgegeben), dann Seite 4 bei $0000, `pokey_frame` (die Samples ab `snd_w`, bis `SND_LEAD` (640) vor dem INT; die Töne ausgelassen), die Seite des Atari zurück. |
 | `snd_dma_fill` | `pokey_frame` (sein `fill_ring`, `SND_DMA`) | DE Bytes mit A ab HL (gerade) im Ring per Fill des DMA (Modus $04, sein Wort `cv_word`), bis zum Ende des Rings und weiter ab seinem Anfang, höchstens 256 Wörter auf einmal; wartet vorher und am Ende auf den DMA. Der Abschnitt jedes Bildes genullt, die übersprungenen Samples eines verspäteten Bildes, der gehaltene Pegel: ~17 000 Takte pro Bild weniger als die Schleife von `snd_fill` (~49 pro Byte). |
 
-`restart` setzt INTMASK 3 (der Bild-INT und der Zeilen-INT) mit `cv_on`, sonst 1; die Vektortabelle hat `line_int` immer an $FD. CAPS + 3 in `read_input` tut mit `cv_on` nichts: immer 14 MHz. Speicher: Seite 4 der 17-Bit-Zähler (an $0000 nur während `pokey_frame`), Seite 5 die Tabellen (`g4_tab` endet an $6200, `snd_tables`, `snd_mod15/31` nach `rnd_tab`), Seite 6 der Ring an $F800 mit dem Stack darüber (mindestens 400 Bytes, per assert geprüft). Geprüft vom Lauf von `make check` ohne Karte (`TSGS=0`).
+`restart` setzt INTMASK 1 (der Bild-INT); mit `cv_on` nach dem nächsten Bild-INT (`wait_frame`) Ring, `snd_w` und DDA von vorn und INTMASK 3 (auch der Zeilen-INT): Die Samples stehen zu den Bildern gleich, wie lange der Start auch dauerte; die Vektortabelle hat `line_int` immer an $FD. CAPS + 3 in `read_input` tut mit `cv_on` nichts: immer 14 MHz. Speicher: Seite 4 der 17-Bit-Zähler (an $0000 nur während `pokey_frame`), Seite 5 die Tabellen (`g4_tab` endet an $6200, `snd_tables`, `snd_mod15/31` nach `rnd_tab`), Seite 6 der Ring an $F800 mit dem Stack darüber (mindestens 400 Bytes, per assert geprüft). Geprüft vom Lauf von `make check` ohne Karte (`TSGS=0`).
 
 ## load_rom.asm (INIT_PAGE, SPG-Builds): die Cartridge von der SD-Karte
 

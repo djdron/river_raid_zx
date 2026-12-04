@@ -11,8 +11,8 @@ Times are the Next core's ticks at 28 MHz, per frame, averaged, from nxcheck's h
 frames), on the check's build (the game's code: there is no screen memory in either). Two
 runs:
 
-- **A**: PAL, bot 1, 3 000 frames from the start (the usual early game): ~79 300 a frame on average, ~159 700 at most;
-- **B**: `-stress` from bridge 80, PAL, 6 000 frames (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: all slots taken, full speed, always firing): ~131 600 on average, ~168 700 at most (NTSC ~127 800 / ~162 700; at 14 MHz PAL ~108 300 / ~141 800 of ~283 500, NTSC ~105 200 / ~140 700 of ~240 000, none late).
+- **A**: PAL, bot 1, 3 000 frames from the start (the usual early game): ~78 900 a frame on average, ~160 000 at most;
+- **B**: `-stress` from bridge 80, PAL, 6 000 frames (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: all slots taken, full speed, always firing): ~129 900 on average, ~165 000 at most (NTSC ~126 500 / ~161 600; at 14 MHz PAL ~106 900 / ~142 200 of ~283 500, NTSC ~104 100 / ~140 600 of ~240 000, none late).
 
 A frame has ~567 000 ticks on PAL and ~481 000 on NTSC (half that at 14 MHz). A frame's work is from the start of `apply` (after `wait_frame`) to `frame_done`: all but the wait. `apply` (and so `panel_frame`) is ~13 900 of it (`NXHISTAPPLY`), half of it the sprites' list (315 bytes); the histogram below starts after it. A routine's time is its own instructions only: the routines it calls are counted under their own names.
 
@@ -21,7 +21,7 @@ By part (A / B):
 | part | A | B |
 |---|---|---|
 | the display: objects' placement and collisions (`display_simple`, `display_objs`, `display_hits`) | 16 900 | 34 700 |
-| sound (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 700 | 33 600 |
+| sound (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 300 | 32 200 |
 | new river lines (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 300 | 35 300 |
 | sprites and the Copper's list (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
 | the game logic and the rest (`prepare`, `main_loop`, `move_objects`, `random_step`, the panel's printing, …) | 11 000 | 12 300 |
@@ -31,7 +31,7 @@ The most expensive routines (A / B):
 | routine | A | B | file |
 |---|---|---|---|
 | `rl_cols` | 11 300 | 26 000 | render |
-| `pk_noise` | 4 600 | 13 000 | sound_pulses |
+| `pk_noise` | 4 200 | 11 500 | sound_pulses |
 | `display` (own code) | 4 800 | 9 400 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
 | `ds_edge_test` | 2 400 | 7 800 | display_simple |
@@ -42,10 +42,10 @@ The most expensive routines (A / B):
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
 | `rl_next` | 1 000 | 2 300 | spans |
 | `scroll_objects` | 600 | 1 400 | river_gen |
-| `pk_g4` | 0 | 1 400 (~9 000 in a frame when the missile sounds) | sound_pulses |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
 | `draw_line` | 500 | 1 200 | river_gen |
 | `ay_out` | 1 200 | 1 200 | sound_ay_run |
+| `pk_g4` | 0 | 1 200 (~11 000 in a frame when the missile sounds) | sound_pulses |
 | `render_line` (own code) | 500 | 1 100 | render |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
 | `build_sprites` | 900 | 1 000 | sprites |
@@ -54,7 +54,7 @@ The most expensive routines (A / B):
 | `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-The heaviest frame of B (~168 700): the sound ~46 000 (the noise and the missile on the DAC: `pk_noise` ~12 500, `pk_g4` ~13 600), the river's new lines ~35 000 (`rl_cols` ~25 600), the placement and edge tests (`display`, `ds_obj`, `ds_edge_test`) ~36 000, the collisions (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` is the dearest routine: it fills the whole row with the bank's colour and then the water over it.
+The heaviest frame of B (~165 000): the sound ~43 000 (the noise and the missile on the DAC: `pk_noise` ~10 600, `pk_g4` ~11 400), the river's new lines ~35 000 (`rl_cols` ~25 600), the placement and edge tests (`display`, `ds_obj`, `ds_edge_test`) ~36 000, the collisions (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` is the dearest routine: it fills the whole row with the bank's colour and then the water over it.
 
 (`prof.py` takes a routine's name from the nearest global label below the address, so a
 data label right in front of code can take its time; the symbols of page 12 at $6000-$7FFF

@@ -8,8 +8,8 @@
 
 时间是 Next 核心在 28 MHz 下每帧的时钟数，取平均，来自 nxcheck 的直方图（`NXHISTALL=文件`，然后 `python3 src/next/tools/prof.py build/test.sym 文件 60`，再除以帧数），在校验用的构建上测得（游戏的代码：两者都没有屏幕内存）。两次运行：
 
-- **A**：PAL，机器人 1，从开始起 3 000 帧（通常的前期游戏）：平均每帧约 79 300，最多约 159 700；
-- **B**：从第 80 座桥开始的 `-stress`，PAL，6 000 帧（`NXBRIDGE=80 NXGHOST=1 NXGAME=1`：所有槽位占满、全速、一直开火）：平均约 131 600，最多约 168 700（NTSC 约 127 800 / 约 162 700；14 MHz 下 PAL 约 108 300 / 约 141 800（共约 283 500），NTSC 约 105 200 / 约 140 700（共约 240 000），没有迟到）。
+- **A**：PAL，机器人 1，从开始起 3 000 帧（通常的前期游戏）：平均每帧约 78 900，最多约 160 000；
+- **B**：从第 80 座桥开始的 `-stress`，PAL，6 000 帧（`NXBRIDGE=80 NXGHOST=1 NXGAME=1`：所有槽位占满、全速、一直开火）：平均约 129 900，最多约 165 000（NTSC 约 126 500 / 约 161 600；14 MHz 下 PAL 约 106 900 / 约 142 200（共约 283 500），NTSC 约 104 100 / 约 140 600（共约 240 000），没有迟到）。
 
 一帧在 PAL 下约 567 000 个时钟，NTSC 下约 481 000（14 MHz 下减半）。一帧的工作从 `apply` 开始（`wait_frame` 之后）到 `frame_done`：除了等待都算。其中 `apply`（以及其中的 `panel_frame`）约 13 900（`NXHISTAPPLY`），一半是精灵列表（315 字节）；下面的直方图从它之后开始。一个例程的时间只算它自己的指令：它调用的例程记在各自名下。
 
@@ -18,7 +18,7 @@
 | 部分 | A | B |
 |---|---|---|
 | 显示：物体的放置和碰撞（`display_simple`、`display_objs`、`display_hits`） | 16 900 | 34 700 |
-| 声音（`pokey_frame`、`snd_*`、`pk_*`、`ay_*`、`sound_driver`） | 21 700 | 33 600 |
+| 声音（`pokey_frame`、`snd_*`、`pk_*`、`ay_*`、`sound_driver`） | 21 300 | 32 200 |
 | 新的河流行（`river_gen`、`render_line`、`rl_cols`、`rl_next`） | 15 300 | 35 300 |
 | 精灵和 Copper 的列表（`build_sprites`、`deco_frame`、`pl_*`、`build_copper`） | 2 900 | 3 300 |
 | 游戏逻辑和其余（`prepare`、`main_loop`、`move_objects`、`random_step`、面板的打印……） | 11 000 | 12 300 |
@@ -28,7 +28,7 @@
 | 例程 | A | B | 文件 |
 |---|---|---|---|
 | `rl_cols` | 11 300 | 26 000 | render |
-| `pk_noise` | 4 600 | 13 000 | sound_pulses |
+| `pk_noise` | 4 200 | 11 500 | sound_pulses |
 | `display`（自身代码） | 4 800 | 9 400 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
 | `ds_edge_test` | 2 400 | 7 800 | display_simple |
@@ -39,10 +39,10 @@
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
 | `rl_next` | 1 000 | 2 300 | spans |
 | `scroll_objects` | 600 | 1 400 | river_gen |
-| `pk_g4` | 0 | 1 400 （导弹发声的帧中约 9 000） | sound_pulses |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
 | `draw_line` | 500 | 1 200 | river_gen |
 | `ay_out` | 1 200 | 1 200 | sound_ay_run |
+| `pk_g4` | 0 | 1 200 （导弹发声的帧中约 11 000） | sound_pulses |
 | `render_line`（自身代码） | 500 | 1 100 | render |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
 | `build_sprites` | 900 | 1 000 | sprites |
@@ -51,7 +51,7 @@
 | `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-B 中最重的一帧（约 168 700）：声音约 46 000（DAC 上的噪声和导弹：`pk_noise` 约 12 500，`pk_g4` 约 13 600），河流的新行约 35 000（`rl_cols` 约 25 600），放置和边缘检测（`display`、`ds_obj`、`ds_edge_test`）约 36 000，碰撞（`dh_pf`、`dh_pair`、`dh_bits`、`dh_obj`）约 14 000。`rl_cols` 是最贵的例程：它先用河岸的颜色填满整行，再在上面画水。
+B 中最重的一帧（约 165 000）：声音约 43 000（DAC 上的噪声和导弹：`pk_noise` 约 10 600，`pk_g4` 约 11 400），河流的新行约 35 000（`rl_cols` 约 25 600），放置和边缘检测（`display`、`ds_obj`、`ds_edge_test`）约 36 000，碰撞（`dh_pf`、`dh_pair`、`dh_bits`、`dh_obj`）约 14 000。`rl_cols` 是最贵的例程：它先用河岸的颜色填满整行，再在上面画水。
 
 （`prof.py` 用地址下方最近的全局标号作为例程名，所以紧挨在代码前的数据标号可能会把时间算到自己头上；
 第 12 页 $6000-$7FFF 的符号对应的是第 7 页同地址的 `panel_init`，它只在启动时运行一次。）

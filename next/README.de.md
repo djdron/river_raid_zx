@@ -42,7 +42,7 @@ Sekunde statt 50), Anzeige und Laufschrift liegen höher, das Löschen des Speic
 Absturz dauert 13 Bilder statt 8, Depots sind auf PAL ab Level $2F etwas seltener und so
 weiter (die PAL- und NTSC-Varianten des C++-Ports).
 
-Geschwindigkeit: Bei 28 MHz braucht die Arbeit eines Bildes (vom Sichtbarwerden des Bildes bis das nächste gebaut ist, alles außer dem Warten) am Anfang eines Spiels im Schnitt etwa 14% eines 50-Hz-Bildes, höchstens etwa 30% in den schwersten Szenen (alle Plätze der Gegner belegt, volle Geschwindigkeit, Dauerfeuer, ab Brücke 80); kein Bild kommt zu spät, weder bei PAL noch bei NTSC. Also läuft es auch mit 14 MHz: Selbst die schwersten Bilder brauchen etwa 50% eines 50-Hz-Bildes und 58% eines 60-Hz-Bildes. Der Ton macht davon etwa 22 000 Takte aus (4% eines Bildes), bis ~55 000 mit Explosionen und der Rakete des Hubschraubers; er entsteht gleich, wenn das Bild sichtbar wird, für dieses Bild.
+Geschwindigkeit: Bei 28 MHz braucht die Arbeit eines Bildes (vom Sichtbarwerden des Bildes bis das nächste gebaut ist, alles außer dem Warten) am Anfang eines Spiels im Schnitt etwa 14% eines 50-Hz-Bildes, höchstens etwa 30% in den schwersten Szenen (alle Plätze der Gegner belegt, volle Geschwindigkeit, Dauerfeuer, ab Brücke 80); kein Bild kommt zu spät, weder bei PAL noch bei NTSC. Also läuft es auch mit 14 MHz: Selbst die schwersten Bilder brauchen etwa 50% eines 50-Hz-Bildes und 58% eines 60-Hz-Bildes. Der Ton macht davon etwa 22 000 Takte aus (4% eines Bildes), bis ~51 000 mit Explosionen und der Rakete des Hubschraubers; er entsteht gleich, wenn das Bild sichtbar wird, für dieses Bild.
 
 ## Starten
 

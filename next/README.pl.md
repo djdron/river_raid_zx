@@ -38,7 +38,7 @@ NTSC idzie o 17% szybciej (60 klatek na sekundę zamiast 50), panel i przewijany
 wyżej, czyszczenie pamięci po katastrofie trwa 13 klatek zamiast 8, na PAL od poziomu $2F
 składy paliwa są trochę rzadsze itd. (warianty PAL i NTSC portu C++).
 
-Szybkość: przy 28 MHz praca klatki (od pojawienia się obrazu na ekranie do zbudowania następnego, wszystko oprócz czekania) zajmuje średnio około 14% klatki 50 Hz na początku gry, najwyżej około 30% w najcięższych scenach (wszystkie miejsca wrogów zajęte, pełna prędkość, ciągły ogień, od mostu 80); żadna klatka się nie spóźnia, ani w PAL, ani w NTSC. Więc działa też przy 14 MHz: nawet najcięższe klatki zajmują około 50% klatki 50 Hz i 58% klatki 60 Hz. Dźwięk to z tego około 22 000 taktów (4% klatki), do ~55 000 z wybuchami i rakietą helikoptera; powstaje zaraz, gdy obraz pojawia się na ekranie, dla tego obrazu.
+Szybkość: przy 28 MHz praca klatki (od pojawienia się obrazu na ekranie do zbudowania następnego, wszystko oprócz czekania) zajmuje średnio około 14% klatki 50 Hz na początku gry, najwyżej około 30% w najcięższych scenach (wszystkie miejsca wrogów zajęte, pełna prędkość, ciągły ogień, od mostu 80); żadna klatka się nie spóźnia, ani w PAL, ani w NTSC. Więc działa też przy 14 MHz: nawet najcięższe klatki zajmują około 50% klatki 50 Hz i 58% klatki 60 Hz. Dźwięk to z tego około 22 000 taktów (4% klatki), do ~51 000 z wybuchami i rakietą helikoptera; powstaje zaraz, gdy obraz pojawia się na ekranie, dla tego obrazu.
 
 ## Uruchamianie
 

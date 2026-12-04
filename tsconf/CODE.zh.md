@@ -30,7 +30,7 @@
 时间是 TSConf 内核在 14 MHz（CPU 的时钟）下的节拍数，一帧约 286 800。来自 tscheck 的直方图（`TSHISTALL=文件`，然后 `python3 src/next/tools/prof.py build/test.sym 文件 60`，除以帧数），在检查用的构建上（`-DTEST`：游戏的代码；两者都没有屏幕内存）。带 General Sound，所以噪声不花主 CPU 任何时间。两次运行：
 
 - **A**：bot 1，从开始起 3 000 帧：工作平均每帧约 37 500，最多约 57 000；
-- **B**：从第 80 座桥起 `-stress`，6 000 帧（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：所有槽位占满，全速，一直开火）：平均约 62 800，最多约 86 000。
+- **B**：从第 80 座桥起 `-stress`，6 000 帧（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：所有槽位占满，全速，一直开火）：平均约 62 800，最多约 85 800。
 
 工作从 `apply` 开始（`wait_frame` 之后）到 `frame_done`：除了等待帧中断都算。下面的各部分来自直方图，它计算每条指令：`apply` 和中断也算在内。
 
@@ -235,7 +235,7 @@ $8400 起；$C000 是 17 位计数器的位。
 | `cvx_frame` | `snd_frame`（`cv_on` 时） | `ay_frame`（纯音立即输出），然后第 4 页映射到 $0000，`pokey_frame`（从 `snd_w` 起的采样，领先 INT 到 `SND_LEAD`（640）；跳过纯音），再换回 Atari 的页。 |
 | `snd_dma_fill` | `pokey_frame`（它的 `fill_ring`，`SND_DMA`） | 用 DMA 的填充（模式 $04，它的字 `cv_word`）把 A 写入环中从 HL（偶数）起的 DE 个字节，到环的末尾再从开头继续，每次最多 256 个字；之前和结束时都等待 DMA。每帧的那一段清零、迟到帧跳过的采样、保持的电平：每帧比 `snd_fill` 的循环（每字节约 49）少约 17 000 个时钟。 |
 
-`restart` 在 `cv_on` 时设置 INTMASK 3（帧 INT 和行 INT），否则为 1；向量表在 $FD 处始终放着 `line_int`。`cv_on` 时 `read_input` 的 CAPS + 3 什么也不做：始终 14 MHz。内存：第 4 页是 17 位计数器（只在 `pokey_frame` 期间映射到 $0000），第 5 页是表（`g4_tab` 结束于 $6200，`snd_tables`、`snd_mod15/31` 在 `rnd_tab` 之后），第 6 页是 $F800 处的环，栈在它上面（至少 400 字节，用 assert 检查）。由 `make check` 中没有声卡的那次运行（`TSGS=0`）核对。
+`restart` 设置 INTMASK 1（帧 INT）；`cv_on` 时在下一次帧 INT 之后（`wait_frame`）环、`snd_w` 和 DDA 从头开始，并设置 INTMASK 3（加上行 INT）：无论启动用了多久，采样与帧的相对位置都一样；向量表在 $FD 处始终放着 `line_int`。`cv_on` 时 `read_input` 的 CAPS + 3 什么也不做：始终 14 MHz。内存：第 4 页是 17 位计数器（只在 `pokey_frame` 期间映射到 $0000），第 5 页是表（`g4_tab` 结束于 $6200，`snd_tables`、`snd_mod15/31` 在 `rnd_tab` 之后），第 6 页是 $F800 处的环，栈在它上面（至少 400 字节，用 assert 检查）。由 `make check` 中没有声卡的那次运行（`TSGS=0`）核对。
 
 ## load_rom.asm（INIT_PAGE，SPG 构建）：从 SD 卡读取卡带
 

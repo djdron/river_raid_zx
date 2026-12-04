@@ -11,8 +11,8 @@ nxcheck (`NXHISTALL=Datei`, dann `python3 src/next/tools/prof.py build/test.sym 
 die Bilder), auf dem Build der Prüfung (der Code des Spiels: Bildschirmspeicher gibt es in
 keinem). Zwei Läufe:
 
-- **A**: PAL, Bot 1, 3 000 Bilder vom Start (das übliche frühe Spiel): ~79 300 pro Bild im Schnitt, ~159 700 höchstens;
-- **B**: `-stress` ab Brücke 80, PAL, 6 000 Bilder (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~131 600 im Schnitt, ~168 700 höchstens (NTSC ~127 800 / ~162 700; bei 14 MHz PAL ~108 300 / ~141 800 von ~283 500, NTSC ~105 200 / ~140 700 von ~240 000, keines zu spät).
+- **A**: PAL, Bot 1, 3 000 Bilder vom Start (das übliche frühe Spiel): ~78 900 pro Bild im Schnitt, ~160 000 höchstens;
+- **B**: `-stress` ab Brücke 80, PAL, 6 000 Bilder (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~129 900 im Schnitt, ~165 000 höchstens (NTSC ~126 500 / ~161 600; bei 14 MHz PAL ~106 900 / ~142 200 von ~283 500, NTSC ~104 100 / ~140 600 von ~240 000, keines zu spät).
 
 Ein Bild hat ~567 000 Takte bei PAL und ~481 000 bei NTSC (halb so viel bei 14 MHz). Die Arbeit eines Bildes reicht vom Beginn von `apply` (nach `wait_frame`) bis `frame_done`: alles außer dem Warten. `apply` (und damit `panel_frame`) ist ~13 900 davon (`NXHISTAPPLY`), die Hälfte davon die Liste der Sprites (315 Bytes); das Histogramm unten beginnt danach. Die Zeit einer Routine sind nur ihre eigenen Befehle: Die Routinen, die sie aufruft, zählen unter ihren eigenen Namen.
 
@@ -21,7 +21,7 @@ Nach Teilen (A / B):
 | Teil | A | B |
 |---|---|---|
 | die Anzeige: Platzieren der Objekte und Kollisionen (`display_simple`, `display_objs`, `display_hits`) | 16 900 | 34 700 |
-| Ton (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 700 | 33 600 |
+| Ton (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 300 | 32 200 |
 | neue Flusszeilen (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 300 | 35 300 |
 | Sprites und die Liste des Copper (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
 | die Spiellogik und der Rest (`prepare`, `main_loop`, `move_objects`, `random_step`, das Drucken der Anzeige, …) | 11 000 | 12 300 |
@@ -31,7 +31,7 @@ Die teuersten Routinen (A / B):
 | Routine | A | B | Datei |
 |---|---|---|---|
 | `rl_cols` | 11 300 | 26 000 | render |
-| `pk_noise` | 4 600 | 13 000 | sound_pulses |
+| `pk_noise` | 4 200 | 11 500 | sound_pulses |
 | `display` (eigener Code) | 4 800 | 9 400 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
 | `ds_edge_test` | 2 400 | 7 800 | display_simple |
@@ -42,10 +42,10 @@ Die teuersten Routinen (A / B):
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
 | `rl_next` | 1 000 | 2 300 | spans |
 | `scroll_objects` | 600 | 1 400 | river_gen |
-| `pk_g4` | 0 | 1 400 (~9 000 in einem Bild, wenn die Rakete klingt) | sound_pulses |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
 | `draw_line` | 500 | 1 200 | river_gen |
 | `ay_out` | 1 200 | 1 200 | sound_ay_run |
+| `pk_g4` | 0 | 1 200 (~11 000 in einem Bild, wenn die Rakete klingt) | sound_pulses |
 | `render_line` (eigener Code) | 500 | 1 100 | render |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
 | `build_sprites` | 900 | 1 000 | sprites |
@@ -54,7 +54,7 @@ Die teuersten Routinen (A / B):
 | `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-Das schwerste Bild von B (~168 700): der Ton ~46 000 (das Rauschen und die Rakete auf dem DAC: `pk_noise` ~12 500, `pk_g4` ~13 600), die neuen Flusszeilen ~35 000 (`rl_cols` ~25 600), das Platzieren und die Kantentests (`display`, `ds_obj`, `ds_edge_test`) ~36 000, die Kollisionen (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` ist die teuerste Routine: sie füllt die ganze Zeile mit der Farbe des Ufers und dann das Wasser darüber.
+Das schwerste Bild von B (~165 000): der Ton ~43 000 (das Rauschen und die Rakete auf dem DAC: `pk_noise` ~10 600, `pk_g4` ~11 400), die neuen Flusszeilen ~35 000 (`rl_cols` ~25 600), das Platzieren und die Kantentests (`display`, `ds_obj`, `ds_edge_test`) ~36 000, die Kollisionen (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` ist die teuerste Routine: sie füllt die ganze Zeile mit der Farbe des Ufers und dann das Wasser darüber.
 
 (`prof.py` nimmt den Namen einer Routine vom nächsten globalen Label unterhalb der Adresse,
 also kann ein Daten-Label direkt vor Code dessen Zeit bekommen; die Symbole von Seite 12 bei

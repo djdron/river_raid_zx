@@ -36,7 +36,7 @@ costano nulla alla CPU principale. Due esecuzioni:
 - **A**: bot 1, 3 000 fotogrammi dall'inizio: il lavoro ~37 500 a fotogramma in media, ~57 000
   al massimo;
 - **B**: `-stress` dal ponte 80, 6 000 fotogrammi (`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1
-  -stress`: tutti gli slot occupati, piena velocità, fuoco continuo): ~62 800 in media, ~86 000
+  -stress`: tutti gli slot occupati, piena velocità, fuoco continuo): ~62 800 in media, ~85 800
   al massimo.
 
 Il lavoro va dall'inizio di `apply` (dopo `wait_frame`) a `frame_done`: tutto tranne l'attesa dell'INT del fotogramma. Le parti sotto vengono dall'istogramma, che conta ogni istruzione: anche `apply` e gli INT.
@@ -285,7 +285,7 @@ Il lavoro della General Sound fatto dalla CPU principale quando l'avvio non trov
 | `cvx_frame` | `snd_frame` (con `cv_on`) | `ay_frame` (i toni mandati fuori subito), poi la pagina 4 a $0000, `pokey_frame` (i campioni da `snd_w`, fino a `SND_LEAD` (640) avanti all'INT; i toni lasciati fuori), la pagina dell'Atari di nuovo. |
 | `snd_dma_fill` | `pokey_frame` (il suo `fill_ring`, `SND_DMA`) | DE byte di A da HL (pari) nell'anello col fill del DMA (modo $04, la sua parola `cv_word`), fino alla fine dell'anello e poi dal suo inizio, al massimo 256 parole alla volta; aspetta il DMA prima e alla fine. Il tratto di ogni fotogramma azzerato, i campioni saltati di un fotogramma in ritardo, il livello tenuto: ~17 000 tick per fotogramma in meno del ciclo di `snd_fill` (~49 per byte). |
 
-`restart` imposta INTMASK 3 (l'INT del fotogramma e quello di riga) con `cv_on`, altrimenti 1; la tabella dei vettori ha sempre `line_int` a $FD. Il CAPS + 3 di `read_input` con `cv_on` non fa nulla: sempre 14 MHz. Memoria: pagina 4 il contatore a 17 bit (a $0000 solo durante `pokey_frame`), pagina 5 le tabelle (`g4_tab` che finisce a $6200, `snd_tables`, `snd_mod15/31` dopo `rnd_tab`), pagina 6 l'anello a $F800 con lo stack sopra (almeno 400 byte, verificati con un assert). Verificato dalla passata di `make check` senza scheda (`TSGS=0`).
+`restart` imposta INTMASK 1 (l'INT del fotogramma); con `cv_on`, dopo l'INT del fotogramma seguente (`wait_frame`), l'anello, `snd_w` e il DDA dall'inizio e INTMASK 3 (anche l'INT di riga): i campioni stanno rispetto ai fotogrammi allo stesso modo, quanto che duri l'avvio; la tabella dei vettori ha sempre `line_int` a $FD. Il CAPS + 3 di `read_input` con `cv_on` non fa nulla: sempre 14 MHz. Memoria: pagina 4 il contatore a 17 bit (a $0000 solo durante `pokey_frame`), pagina 5 le tabelle (`g4_tab` che finisce a $6200, `snd_tables`, `snd_mod15/31` dopo `rnd_tab`), pagina 6 l'anello a $F800 con lo stack sopra (almeno 400 byte, verificati con un assert). Verificato dalla passata di `make check` senza scheda (`TSGS=0`).
 
 ## load_rom.asm (INIT_PAGE, build SPG): la cartuccia dalla scheda SD
 

@@ -60,7 +60,7 @@ Il sorgente routine per routine, cosa è cambiato nel codice in comune con il Ne
   madre, a ogni riga (320 a fotogramma), manda il campione successivo alla porta $FB: 15 812 al
   secondo. L'INT prende ~17% di un fotogramma a 14 MHz, quindi allora non c'è CAPS + 3
   (`sound_covox.asm`). L'anello lo riempie il DMA della scheda madre; a 7 MHz la partita del bot ci
-  sta, e a piena velocità dal ponte 80 arriva in ritardo ~0,6% dei fotogrammi (il suono allora
+  sta, e a piena velocità dal ponte 80 arriva in ritardo ~0,1% dei fotogrammi (il suono allora
   salta un po'). In Xpeccy: accendere il Covox (il Covox di Xpeccy+ era un quarto di quanto
   dovrebbe accanto agli AY: la sua issue 24, corretta).
 
@@ -70,7 +70,7 @@ velocità sparando sempre dal ponte 80 (-stress), ~85 300 al massimo, su ~287 00
 -stress dal ponte 80 ~50 100 / ~70 700 su ~143 400; a 3,5 MHz (CAPS + 3) ~49 700 / ~70 600 su
 ~71 700. A nessuna velocità un fotogramma arriva in ritardo, nemmeno a piena velocità dal ponte
 80 con tutti i posti occupati. Sul Covox a 14 MHz, i suoi INT compresi: ~55 900 / ~72 300 in
-modalità attract, ~101 400 / ~143 300 a piena velocità dal ponte 80.
+modalità attract, ~99 300 / ~138 800 a piena velocità dal ponte 80.
 
 Memoria (finestre da 16K): $0000 la RAM dell'Atari (pagina 1; il lavoro dell'avvio, pagina 3,
 mentre gira), $4000 buffer, il font del SO a $7D00 (pagina 5; `render_line` ci mette una pagina

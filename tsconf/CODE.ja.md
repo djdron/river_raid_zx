@@ -30,7 +30,7 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 時間は TSConf コアの 14 MHz（CPU のクロック）でのティック数で、1 フレームは約 286 800。tscheck のヒストグラム（`TSHISTALL=ファイル`、次に `python3 src/next/tools/prof.py build/test.sym ファイル 60`、フレーム数で割る）から、チェック用ビルド（`-DTEST`：ゲームのコード。どちらにも画面メモリーはない）で。General Sound あり、なのでノイズはメイン CPU に何も負担をかけない。2 つの実行：
 
 - **A**：bot 1、開始から 3 000 フレーム：仕事は 1 フレーム平均約 37 500、最大約 57 000；
-- **B**：橋 80 から `-stress`、6 000 フレーム（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：全スロット使用、全速、撃ちっぱなし）：平均約 62 800、最大約 86 000。
+- **B**：橋 80 から `-stress`、6 000 フレーム（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：全スロット使用、全速、撃ちっぱなし）：平均約 62 800、最大約 85 800。
 
 処理は `apply` の始め（`wait_frame` の後）から `frame_done` まで：フレーム割り込みの待ち以外すべて。下の各部分はヒストグラムからで、すべての命令を数える：`apply` と割り込みも含む。
 
@@ -237,7 +237,7 @@ Next の `pokey_frame`（サンプル、パルス、17 ビットカウンタ）�
 | `cvx_frame` | `snd_frame`（`cv_on` のとき） | `ay_frame`（純音をすぐ出力）、次にページ 4 を $0000 に、`pokey_frame`（`snd_w` から、INT より `SND_LEAD`（640）先まで；純音は除く）、Atari のページを戻す。 |
 | `snd_dma_fill` | `pokey_frame`（その `fill_ring`、`SND_DMA`） | DMA のフィル（モード $04、そのワード `cv_word`）でリングの HL（偶数）から DE バイトを A で埋める。リングの終わりまで、続きはその先頭から、1 回に最大 256 ワード；前と最後に DMA を待つ。各フレームの区間を 0 に、遅れたフレームの飛ばしたサンプル、保持するレベル：`snd_fill` のループ（1 バイト約 49）より 1 フレーム約 17 000 クロック少ない。 |
 
-`restart` は `cv_on` なら INTMASK 3（フレーム INT とライン INT）、そうでなければ 1 を設定する；ベクタテーブルの $FD には常に `line_int`。`cv_on` のとき `read_input` の CAPS + 3 は何もしない：常に 14 MHz。メモリ：ページ 4 は 17 ビットカウンタ（`pokey_frame` の間だけ $0000）、ページ 5 はテーブル（`g4_tab` は $6200 で終わり、`snd_tables`、`snd_mod15/31` は `rnd_tab` の後）、ページ 6 は $F800 のリングとその上のスタック（最低 400 バイト、assert で確認）。`make check` のカードなしの実行（`TSGS=0`）で照合。
+`restart` は INTMASK 1（フレーム INT）を設定する；`cv_on` なら次のフレーム INT の後（`wait_frame`）にリング、`snd_w`、DDA を最初からにして INTMASK 3（ライン INT も）：起動の長さにかかわらずサンプルとフレームの位置関係は同じ；ベクタテーブルの $FD には常に `line_int`。`cv_on` のとき `read_input` の CAPS + 3 は何もしない：常に 14 MHz。メモリ：ページ 4 は 17 ビットカウンタ（`pokey_frame` の間だけ $0000）、ページ 5 はテーブル（`g4_tab` は $6200 で終わり、`snd_tables`、`snd_mod15/31` は `rnd_tab` の後）、ページ 6 は $F800 のリングとその上のスタック（最低 400 バイト、assert で確認）。`make check` のカードなしの実行（`TSGS=0`）で照合。
 
 ## load_rom.asm（INIT_PAGE、SPG ビルド）：SD カードからカートリッジ
 
