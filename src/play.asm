@@ -1021,7 +1021,7 @@ select_game:
 ; Mega Drive pad also START, and A for SELECT.
 	else
 ; G SELECT (the game number), H pause; T the frame's work on the border, CAPS + 3 the CPU (14,
-; 7, 3.5 MHz in turn). Kempston joystick (port $1F).
+; 7, 3.5 MHz in turn; on the Covox 14 and 7). Kempston joystick (port $1F).
 	endif
 	ifndef TEST
 read_input:
@@ -1117,11 +1117,8 @@ read_input:
 	pop bc
 .tm	ld a,h
 	ld (tm_keys),a
-	ld b,$FE			; CAPS + 3: 14, 7 and 3.5 MHz in turn (when pressed; not on the
-	ld a,(cv_on)			; Covox: 14 MHz always)
-	or a
-	jr nz,.nospd
-	endif
+	ld b,$FE			; CAPS + 3: 14, 7 and 3.5 MHz in turn (when pressed; on the
+	endif				; Covox 14 and 7: its samples' INT)
 	in a,(c)
 	ld h,a
 	ld b,$F7
@@ -1145,11 +1142,18 @@ read_input:
 	sub b
 	nextreg $07,a
 	else
+	ld a,(cv_on)			; (the Covox: 2 past 1)
+	ld l,a
 	ld a,(cpu_spd)
 	dec a
-	jp p,$+5
+	jr z,1F
+	jp p,2F
 	ld a,2
-	ld (cpu_spd),a
+	jr 2F
+1:	or l
+	jr z,2F
+	ld a,2
+2:	ld (cpu_spd),a
 	or 4				; the cache on
 	push bc
 	ld bc,SYSCONFIG
@@ -1158,9 +1162,6 @@ read_input:
 	endif
 .spd	ld a,h
 	ld (spd_keys),a
-	ifdef TSBUILD
-.nospd
-	endif
 	ifdef NEXTBUILD
 	ld b,$FB			; T: the frame's work on the border, on and off (when
 	in a,(c)			; pressed)

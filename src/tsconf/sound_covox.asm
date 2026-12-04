@@ -1,7 +1,7 @@
 ; The sound with no General Sound (covox_init at the start, cv_on): POKEY's noises, explosions
 ; and the helicopter's missile as samples on the Covox (port $FB), its pure tones on the AYs
-; (sound_ay.asm), as the Next plays them with its DAC. At 14 MHz always (no CAPS + 3: the
-; samples' INT is ~17% of a 14 MHz frame).
+; (sound_ay.asm), as the Next plays them with its DAC. At 14 MHz or 7 (CAPS + 3: no 3.5, the
+; samples' INT alone is ~30% of a 7 MHz frame).
 ;
 ; The line INT (every line: 320 a frame, 16 000 a second) puts the ring's next sample out
 ; (line_int); a DDA steps the ring 253 times in 256 (15 812 a second: POKEY's PAL rate is
