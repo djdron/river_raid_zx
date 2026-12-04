@@ -5,11 +5,9 @@
 ; picture from obj_pic (by kind, type and mirroring), the line of its first row, its position
 ; and size. An object whose first line is at or above line 28 (the river's top) is moved up
 ; by k = start - y rows, so that its sprites are its whole shape and the clip window cuts it.
-; A sprite whose first row is below the river not shown (visible off, 5 bytes kept). DE, BC,
-; IY kept.
+; A sprite whose first row is below the river not shown (visible off, 5 bytes kept). IY
+; kept.
 ds_obj:
-	push bc
-	push de
 	ld a,(ds_counter)
 	sub $44
 	cp RIVER_FIRST + 1
@@ -60,8 +58,6 @@ ds_obj:
 	endif
 	call .hide
 	call .hide
-	pop de
-	pop bc
 	ret
 .found	ld c,a				; C: the pattern, its bank in bit 7
 	ld a,(iy + 33)			; D: the scale (double 2x, quadruple 4x), 4 bits
@@ -102,12 +98,8 @@ ds_obj:
 	ld b,a
 	inc c
 	call .sprite
-	pop de
-	pop bc
 	ret
 6:	call .hide
-	pop de
-	pop bc
 	ret
 ; the sprite at HL (HL past it): pattern C (bank: bit 7), its first row on line B, X E, byte
 ; 2 ob_b2, byte 4 D but for N6; none whose first row is below the river (no part of it shows

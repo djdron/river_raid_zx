@@ -58,7 +58,7 @@ display:
 	ld a,$5D
 1:	ld b,a				; B: the start
 	ld e,(iy + 11)			; E: the type
-	assert high ROM_OBJECT_HEIGHT == high ROM_SHAPE_OFFSET && high ROM_SHAPE_OFFSET == high ROM_COLOURS_OFFSET
+	assert high ROM_OBJECT_HEIGHT == high ROM_SHAPE_OFFSET
 	ld h,high ROM_OBJECT_HEIGHT	; (the ROM's tables by type and kind: one page, no carry)
 	ld a,e				; the first row (by its type)
 	add a,low ROM_OBJECT_HEIGHT
@@ -85,26 +85,17 @@ display:
 	and $08
 	add a,a
 	add a,(iy + 0)			; (the kind)
-	add a,low ROM_SHAPE_OFFSET	; (the ROM's tables by 8-bit sums: ROM_SHAPES and
-	ld l,a				; ROM_COLOURS start pages)
+	add a,low ROM_SHAPE_OFFSET	; (the ROM's table by 8-bit sums: ROM_SHAPES starts a
+	ld l,a				; page)
 	ld a,c
 	add a,(hl)
 	ld l,a
 	ld a,high ROM_SHAPES
 	adc a,0
 	ld d,a
-	ld a,e				; BC: its colour's (ds_obj)
 	ld e,l
-	add a,low ROM_COLOURS_OFFSET
-	ld l,a
-	ld a,c
-	add a,(hl)
-	ld c,a
-	ld a,high ROM_COLOURS
-	adc a,0
-	ld b,a
 	ld (ds_rowp),de
-	assert low ROM_SHAPES == 0 && low ROM_COLOURS == 0
+	assert low ROM_SHAPES == 0
 	call ds_obj			; (its sprite(s))
 	ld a,(iy + 0)			; P3PF: the edge, only for the kinds that turn at it (8-$0D;
 	sub 8				; the others 0)

@@ -1,16 +1,12 @@
 ; (page 4: display_simple.asm's page is full)
 
 ; The object's sprite: its slot's own SFILE entry (spr_obj + 6 x slot), from the line of its
-; first row, the low bytes of the first row's shape and colour addresses (E, C), its position
-; and size. An object whose first line is at or above line 28 (the river's top) is moved up by
-; k = start - y rows, its addresses on by k, so that its sprite is its whole shape and the
-; clip window cuts it. Its picture from obj_pic (by kind, type and mirroring) and the entry
-; written whole every frame;
-; a hidden one only its ACT off. None for an object whose first row is below the river. DE,
-; BC, IY kept.
+; first row, its position and size. An object whose first line is at or above line 28 (the
+; river's top) is moved up by k = start - y rows, so that its sprite is its whole shape and
+; the clip window cuts it. Its picture from obj_pic (by kind, type and mirroring) and the
+; entry written whole every frame; a hidden one only its ACT off. None for an object whose
+; first row is below the river. IY kept.
 ds_obj:
-	push bc
-	push de
 	ld a,(ds_counter)
 	sub $44
 	cp RIVER_FIRST + 1
@@ -26,14 +22,6 @@ ds_obj:
 	ld d,a				; D: k
 	ld a,b
 	sub d
-	ld b,a
-	ld a,e
-	add a,d
-	ld e,a
-	ld a,c
-	add a,d
-	ld c,a
-	ld a,b
 .in	ld b,a				; B: the line
 	ld a,(ds_current)		; HL: its entry
 	ld l,a
@@ -119,8 +107,6 @@ ds_obj:
 	ld a,(de)
 	or b
 	ld (hl),a
-	pop de
-	pop bc
 	ret
 	assert OBJ_PAL_B == OBJ_PAL_A + 1
 .miss
@@ -132,6 +118,4 @@ ds_obj:
 	endif
 .off	inc l				; not shown
 	ld (hl),0
-	pop de
-	pop bc
 	ret
