@@ -193,7 +193,7 @@ dh_sprites:
 	ret
 
 ; NZ: sprites IX and IY touch on a scanline both have (IX: A, any size: the missile's; IY:
-; B, single)
+; B, single). IX and IY spent: each row's pointer there, the masks patched in
 dh_pair:
 	ld a,(ix + 7)			; (an empty sprite: none)
 	or a
@@ -214,29 +214,47 @@ dh_pair:
 	ld a,(iy + 6)
 1:	ld d,a
 	ld a,(ix + 2)			; to the earlier end
-	ld e,(iy + 2)
-	cp e
-	jr nc,.l
-	ld e,a
-.l	ld a,d
-	cp e
-	jr nc,.no
-	call dh_bits			; the first's dots
-	jr z,.n
-	ld c,a
-	push ix
-	push iy
-	pop ix				; (IX: the second)
+	cp (iy + 2)
+	jr c,2F
+	ld a,(iy + 2)
+2:	sub d
+	jr c,.no
+	jr z,.no
+	ld e,a				; E: the lines both have
+	ld a,(ix + 1)			; the masks
+	ld (.m1 + 1),a
+	ld a,(iy + 1)
+	ld (.m2 + 1),a
+	ld a,d				; IY: the second's row on line D, IX: the first's
+	add a,(iy + 0)
+	ld l,a
+	ld a,(iy + 9)
+	adc a,0
+	ld h,a
+	push hl
 	ld a,d
-	call dh_bits
+	add a,(ix + 0)
+	ld l,a
+	ld a,(ix + 9)
+	adc a,0
+	ld h,a
+	push hl
 	pop ix
+	pop iy
+.l	ld a,(ix + 0)			; the first's dots
+.m1	and 0
 	jr z,.n
-	ld l,c
+	ld l,a
+	ld a,(iy + 0)			; the second's
+.m2	and 0
+	jr z,.n
 	ld c,a
 	call hit_test
 	ret nz
-.n	inc d
-	jr .l
+.n	inc ix
+	inc iy
+	dec e
+	jr nz,.l
 .no	xor a
 	ret
 
