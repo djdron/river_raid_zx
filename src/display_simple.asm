@@ -166,7 +166,8 @@ display:
 
 
 ; The object's rows against the edge (P3PF): A = $02 if a row's span (its first dot to its
-; last) meets the edge pixels on its line (ln_edge: the line's numbers), else 0 (the C++ port's edgeTouches). Its rows from ds_rowp (going down in memory), the first on the scanline of X =
+; last) meets the edge pixels on its line (ln_edge: the line's numbers), else 0 (the C++ port's
+; edgeTouches). Its rows from ds_rowp (going down in memory), the first on the scanline of X =
 ; ds_counter, ds_rows of them; none past clock 255.
 ds_edge_test:
 	ld a,(iy + 33)			; its width: 8, 16 or 32 clocks (sizes 0 and 2, 1, 3)
@@ -175,38 +176,47 @@ ds_edge_test:
 	ld l,a
 	ld h,high ds_clocks
 	ld c,(hl)
-	ld a,(iy + 22)
-	ld (.bx1 + 1),a
-	ld (.bx2 + 1),a
-	add a,c				; (never past clock 255: the kinds tested turn at the
-	ld (.be1 + 1),a			; bank, so they stay on the river)
-	ld (.be2 + 1),a
-	ld a,(ds_counter)		; DE: the row (ds_rowp: display's, kept by ds_obj), L: its
-	sub $44 + RIVER_FIRST		; line's span record (the objects' rows are all on the
-	ld hl,span_top			; river's lines, the next line's the next), B: the rows left
+	ld a,(iy + 22)			; E: X, D: past its box (never past clock 255: the kinds
+	ld e,a				; tested turn at the bank, so they stay on the river)
+	add a,c
+	ld d,a
+	ld a,(ds_counter)		; L: the row's line's span record (the objects' rows are all
+	sub $44 + RIVER_FIRST		; on the river's lines, the next line's the next), B: the
+	ld hl,span_top			; rows left, C: all of them
 	add a,(hl)
 	ld l,a
 	ld a,(ds_rows)
 	ld b,a
+	ld c,a
 .row	ld h,high eg_e1			; first the object's box (X to X + its width) against the
-.bx1	ld a,0				; line's water gaps (eg_*): inside one, no edge pixel near
+	ld a,e				; line's water gaps (eg_*): inside one, no edge pixel near
 	cp (hl)
 	jr c,.g2
 	inc h
 	ld a,(hl)
-.be1	cp 0
+	cp d
 	jr nc,.row_on
 .g2	ld h,high eg_e3
-.bx2	ld a,0
+	ld a,e
 	cp (hl)
 	jr c,.look
 	inc h
 	ld a,(hl)
-.be2	cp 0
+	cp d
 	jr nc,.row_on
-.look	ld a,(de)			; else the row's first and last dots against the line's
-	or a				; numbers (ln_edge)
-	jr z,.row_on
+.look	push de				; else the row's first and last dots against the line's
+	push hl				; numbers (ln_edge); DE: the row, ds_rowp less the rows gone
+	ld a,c				; (C >= B: no carry)
+	sub b
+	ld e,a
+	ld d,0
+	ld hl,(ds_rowp)
+	sbc hl,de
+	ex de,hl
+	pop hl
+	ld a,(de)
+	or a
+	jr z,.next
 	push bc
 	push hl
 	ld a,(iy + 22)			; (X, and the dots' clocks: 1, 2 or 4 a dot, sizes 0 and 2,
@@ -240,11 +250,12 @@ ds_edge_test:
 	pop hl
 	call ln_edge			; (the C++ port's edgeTouches: no dot by dot)
 	pop bc
-	jr z,.row_on
+	jr z,.next
+	pop de
 	ld a,$02
 	ret
-.row_on	dec de
-	inc l
+.next	pop de
+.row_on	inc l
 	djnz .row
 .none	xor a
 	ret
