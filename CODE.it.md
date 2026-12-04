@@ -39,7 +39,7 @@ Lo stato sta agli indirizzi della RAM dell'originale.
 | `push_line` | `scroll_river`, `start_attract` | Una nuova riga del fiume: `next_line` (river_gen) scrive i numeri della riga (`draw_line`), poi a `line_done` lo scorrimento avanza di una riga e `render_line` la disegna in Layer 2. | |
 | `prepare` | `main_frame` | AE99–AF38 all'inizio del fotogramma: il carro e il colpo usciti in basso dallo schermo, il colore del colpo, vite, ponti e punti del pannello. L'originale mette anche le forme nella memoria player-missile; qui gli sprite e le collisioni le prendono dalla ROM. | ~2 000 (3 000 con le copie) |
 | `drive_tank` | `main_loop` | A21B: il carro sulla strada avanza, spara sul bordo del fiume. | |
-| `move_objects` | `main_loop` | A26C–A2ED: gli oggetti negli slot si animano e si muovono (navi ed elicotteri girano al bordo: il flag del bordo dello slot dal display). | 2 000 / 3 700 |
+| `move_objects` | `main_loop` | A26C–A2ED: gli oggetti negli slot si animano e si muovono (navi ed elicotteri girano al bordo: il flag del bordo dello slot dal display). | 1 200 / 2 300 |
 | `move_missile`, `move_shell` | `main_loop_end` | Il missile dell'elicottero, il colpo del carro. | |
 | `vbi` | `main_frame` | B2A5–B43E: `sound_driver`, il contatore dei fotogrammi, i colori del fotogramma successivo (`bank_colour`), `scroller_step`, `random_step`. In PAL a fine partita vede alcuni valori di prima di sub $B21A (`vbi_before`). | 420 / 430 |
 | `scroller_step` | `vbi`, `start_attract` | B44B: la scritta scorrevole di un ciclo di colore a fotogramma in modalità attract, ferma in gioco. | |
@@ -94,17 +94,17 @@ Ogni oggetto sta alla y del suo slot, tagliato al fiume, e le sue collisioni son
 geometria. Ciò che lascia: i due sprite di ogni oggetto al posto del suo slot (`ds_obj`), i
 risultati delle collisioni in HIT e i flag del bordo degli slot.
 
-`display` (~4 800 / 9 400 propri):
+`display` (~4 500 / 8 700 propri):
 
 1. `dh_lists` (i descrittori degli altri sprite), `dh_sprites` (HIT = $FF, poi gli altri sprite con la riva e tra loro).
-2. `.slot`, per ogni slot da FIRST_SLOT: IY sul tipo d'aspetto dello slot (pagina 5: tipo, X, dimensione a IY + 11, + 22, + 33, letti lì, nessuna copia), Y e i flag tenuti (C, D; `ds_flags`); l'inizio = max(y, $5D); la prima riga = y + height[type] − inizio (≥ $80: sparita in alto, il successivo); X = inizio + 3 (oltre 255: la fine); righe = min(riga + 1, 256 − X); `ds_rowp` il byte della prima riga; `ds_obj` (i suoi sprite). Le prime righe di forma e colori si calcolano sul posto (DE, BC per `ds_obj`). Le tabelle della ROM (altezza, forma, colori) si leggono con somme a 8 bit (`ROM_SHAPES` e `ROM_COLOURS` iniziano a inizio pagina). Uno slot vuoto (tipi 0 e 1: la forma vuota della ROM) è saltato del tutto: niente sprite, niente test.
+2. `.slot`, per ogni slot da FIRST_SLOT: IY sul tipo d'aspetto dello slot (pagina 5: tipo, X, dimensione a IY + 11, + 22, + 33, letti lì, nessuna copia), Y, i flag e il tipo d'aspetto tenuti (C, D, E; `ds_flags`); l'inizio = max(y, $5D); la prima riga = y + height[type] − inizio (≥ $80: sparita in alto, il successivo); X = inizio + 3 (oltre 255: la fine); righe = min(riga + 1, 256 − X); `ds_rowp` il byte della prima riga; `ds_obj` (i suoi sprite). La prima riga della forma si calcola sul posto (`ds_rowp`; la riga dei colori non serve: i colori li portano le immagini degli sprite). Le tabelle della ROM (altezza, forma) si leggono con somme a 8 bit (`ROM_SHAPES` inizia a inizio pagina). Uno slot vuoto (tipi 0 e 1: la forma vuota della ROM) è saltato del tutto: niente sprite, niente test.
 3. Il bordo (P3PF) per i tipi 8–$0D (IY + 0: elicotteri, mongolfiere, navi ci girano): `ds_edge_test`, poi i flag dello slot (bit 0).
 4. Contro il proiettile, il colpo del carro (non un ponte) e l'aereo: `dh_obj`; un contatto memorizza lo slot (HIT_BULLET_OBJECT, HIT_SHELL_OBJECT, HIT_PLANE_OBJECT), quindi resta l'ultimo scendendo lungo lo schermo.
 5. `.end`: `test_ghost` (build di test).
 
 | routine | chiamata | cosa e come | A / B |
 |---|---|---|---|
-| `ds_edge_test` | `display`, per ogni oggetto dei tipi 8–$0D | A = $02 se l'estensione di una riga (dal primo punto all'ultimo) tocca il bordo sulla sua riga del fiume (l'`rowTouches` del port in C++). Il riquadro dell'oggetto (da X a X + 8, 16 o 32 cicli; niente oltre il ciclo 255) per riga contro i varchi d'acqua della riga (`eg_*`, l'indice della riga avanza di uno); dentro uno, la riga successiva. Altrimenti il primo e l'ultimo punto della riga (`edge_lo`/`edge_hi` secondo la dimensione, più X) contro i numeri della riga (`ln_edge`), niente punto per punto. | 2 400 / 7 800 |
+| `ds_edge_test` | `display`, per ogni oggetto dei tipi 8–$0D | A = $02 se l'estensione di una riga (dal primo punto all'ultimo) tocca il bordo sulla sua riga del fiume (l'`rowTouches` del port in C++). Il riquadro dell'oggetto (da X a X + 8, 16 o 32 cicli, in E e D; niente oltre il ciclo 255) per riga contro i varchi d'acqua della riga (`eg_*`, l'indice della riga avanza di uno); dentro uno, la riga successiva. Altrimenti il primo e l'ultimo punto della riga (il byte della riga: `ds_rowp` meno le righe passate, calcolato solo qui; `edge_lo`/`edge_hi` secondo la dimensione, più X) contro i numeri della riga (`ln_edge`), niente punto per punto. | 2 000 / 6 600 |
 
 ## display_hits.asm: le collisioni come geometria
 
@@ -195,7 +195,7 @@ Ogni port dice quale canale AY è ogni canale POKEY e dove sono i suoi registri 
 
 ## Cose da sapere prima di modificare il codice
 
-- **Il codice automodificante** è comune nei cicli caldi: valori immediati e destinazioni di salto inseriti (`.bx1/.be1/.bx2/.be2/.ex1/.ex2/.s1/.s2` di `ds_edge_test`; `.q/.bx0/.bx1/.mask/.k/.tab/.xs/.xe/.test` di `dh_pf`; `.jp` di `snd_sum`; `.pf/.pq` dei `pk_*`). Una variante va verificata byte per byte (un `add a,a` rimasto ha una volta raddoppiato il suono).
+- **Il codice automodificante** è comune nei cicli caldi: valori immediati e destinazioni di salto inseriti (`.ex1/.ex2/.s1/.s2` di `ds_edge_test`; `.q/.bx0/.bx1/.mask/.k/.tab/.xs/.xe/.test` di `dh_pf`; `.jp` di `snd_sum`; `.pf/.pq` dei `pk_*`). Una variante va verificata byte per byte (un `add a,a` rimasto ha una volta raddoppiato il suono).
 - **Punti d'ingresso srotolati**: `snd_sum` salta nel mezzo di un blocco `rept` per il resto.
 - **Le tabelle sono allineate alla pagina** così che `ld h,high table / ld l,index` sia la ricerca: `edge_lo/edge_hi`, `edge2_lo/edge2_hi`, `obj_head`, `ov_exp2`/`ov_exp4`, `eg_*`, `bg_*`, la palette.
 - **I controlli**: dopo ogni modifica, `nxcheck` confronta a ogni fotogramma con il port C++ lo

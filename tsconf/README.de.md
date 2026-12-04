@@ -11,7 +11,7 @@ Nur 50 Hz (PAL): das Bild der Platine.
 Ein Programm, `river_raid.spg`, für Wild Commander (SPG 1.0). Die reinen Töne auf den AYs des
 TurboSound; die Geräusche auf einer General Sound (der Originalkarte oder einer NeoGS), wenn der
 Start eine findet: 14, 7 oder 3,5 MHz (CAPS + 3). Ohne sie die Geräusche auf dem Covox (Port
-$FB), die Samples macht die Haupt-CPU: immer 14 MHz.
+$FB), die Samples macht die Haupt-CPU: 14 oder 7 MHz (bei 3,5 nur die Töne).
 
 Wie es auf beiden Maschinen funktioniert, für alle: [docs/HOW_IT_WORKS.de.md](../docs/HOW_IT_WORKS.de.md).
 
@@ -40,7 +40,7 @@ Der Quelltext Routine für Routine, was am gemeinsamen Code des Next geändert i
   das der Bild-INT an ihrer Zeile setzt; Tile-Ebene 0 das Grau unter den Zeichen (sie verdeckt
   dort die Sprites des Flusses); Nadel und Logo als Sprites darüber.
 - Tile-Ebene 0 auch schwarz über dem Fluss.
-- Steuerung: Q A O P, Leertaste oder M feuern, Enter START, G SELECT, H Pause, T die Arbeit des Frames am Rand (eine Farbe je Teil, wie auf dem Next), CAPS + 3 (mit General Sound) der Takt der CPU: 14, 7, 3,5 MHz im Wechsel; Kempston.
+- Steuerung: Q A O P, Leertaste oder M feuern, Enter START, G SELECT, H Pause, T die Arbeit des Frames am Rand (eine Farbe je Teil, wie auf dem Next), CAPS + 3 der Takt der CPU: 14, 7, 3,5 MHz im Wechsel (auf dem Covox bei 3,5 nur die Töne der AYs); Kempston.
 - Der Ton: die reinen Töne auf den zwei AYs des TurboSound, wie auf dem Next (`sound_ay.asm`;
   der mit dem Next geteilte AY-Code, `src/ay_tones.asm`); der Rest (Rauschen, Explosionen, die
   Rakete) auf einer General Sound (der Originalkarte oder einer NeoGS), wenn eine da ist: Der
@@ -57,20 +57,20 @@ Der Quelltext Routine für Routine, was am gemeinsamen Code des Next geändert i
   (`src/pokey_ring.asm`, derselbe wie im Programm der Karte), gleich nach dem apply in einen Ring
   bei $F800, 2 Bilder voraus, die Töne auf den AYs wie mit der Karte; der Zeilen-INT der Platine
   gibt an jeder Zeile (320 pro Bild) das nächste Sample auf Port $FB aus: 15 812 pro Sekunde. Der
-  INT braucht ~17% eines 14-MHz-Bildes, also gibt es dann kein CAPS + 3 (`sound_covox.asm`). Den
-  Ring füllt der DMA der Platine; bei 7 MHz passt das Spiel des Bots, und mit voller
-  Geschwindigkeit ab Brücke 80 kommen ~0,1% der Bilder zu spät (der Ton springt dann ein wenig).
-  In Xpeccy: den Covox einschalten (der Covox von Xpeccy+ war neben den AYs ein Viertel so laut,
-  wie er sein sollte: sein Issue 24, behoben).
+  INT braucht ~16% eines 14-MHz-Bildes und ~31% eines 7-MHz-Bildes: beide passen, keins zu spät,
+  auch nicht mit voller Geschwindigkeit ab Brücke 80; bei 3,5 MHz bräuchte er ~60%, also hören dort
+  die Samples auf und nur die Töne der AYs spielen (`sound_covox.asm`). Den Ring füllt der DMA der
+  Platine. In Xpeccy: den Covox einschalten (der Covox von Xpeccy+ war neben den AYs ein Viertel so
+  laut, wie er sein sollte: sein Issue 24, behoben).
 
-Bei 14 MHz braucht die Arbeit eines Bildes (vom apply bis das nächste gebaut ist, alles außer
-dem Warten) im Attract-Modus im Schnitt ~36 500 Takte (~50 300 höchstens), ~61 600 mit voller
-Geschwindigkeit und Dauerfeuer ab Brücke 80 (-stress), ~85 300 höchstens, von ~287 000; bei 7
-MHz -stress ab Brücke 80 ~50 100 / ~70 700 von ~143 400; bei 3,5 MHz (CAPS + 3) ~49 700 /
-~70 600 von ~71 700. Bei keiner Geschwindigkeit kommt ein Bild zu spät, nicht einmal mit voller
-Geschwindigkeit ab Brücke 80 mit allen Plätzen belegt. Auf dem Covox bei 14 MHz, seine INTs
-mitgezählt: ~55 900 / ~72 300 im Attract-Modus, ~99 300 / ~138 800 mit voller Geschwindigkeit
-ab Brücke 80.
+Bei 14 MHz braucht die Arbeit eines Bildes (vom apply bis das nächste gebaut ist, alles außer dem
+Warten) im Attract-Modus im Schnitt ~36 500 Takte (~50 300 höchstens), ~59 200 mit voller
+Geschwindigkeit und Dauerfeuer ab Brücke 80 (-stress), ~81 200 höchstens, von ~287 000; bei 7 MHz
+-stress ab Brücke 80 ~47 600 / ~66 400 von ~143 400; bei 3,5 MHz (CAPS + 3) ~47 200 / ~65 800 von
+~71 700. Bei keiner Geschwindigkeit kommt ein Bild zu spät, nicht einmal mit voller Geschwindigkeit
+ab Brücke 80 mit allen Plätzen belegt. Auf dem Covox, seine INTs mitgezählt: bei 14 MHz ~53 500 /
+~69 800 im Attract-Modus, ~101 000 / ~131 500 mit voller Geschwindigkeit ab Brücke 80; bei 7 MHz
+~101 700 / ~135 400 von ~143 400; bei 3,5 MHz (ohne Samples) ~46 400 / ~60 200. Keins zu spät.
 
 Speicher (16K-Fenster): $0000 das RAM des Atari (Seite 1; die Arbeit des Starts, Seite 3,
 während er läuft), $4000 Puffer, der OS-Zeichensatz bei $7D00 (Seite 5; `render_line` legt beim
@@ -92,7 +92,7 @@ Diese Befehle laufen in `src/tsconf/` (von oben: `make -C src/tsconf …`; `make
     make palette    schreibt palette_ts.inc neu (die Farben des C++-Ports in den Stufen der Platine)
 
 `build/tools/tscheck` spielt auch: `-bot N` (der erfundene Spieler von nxcheck), `-stress`,
-`-start N`; TSBRIDGE, TSGHOST, NXGAME wie bei nxcheck; TSSPEED=1 mit 7 MHz; TSBORDER=1 T an (TSFULL=1 mit TSSHOT=k: die Frames mit Rand); TSGS=neo eine
+`-start N`; TSBRIDGE, TSGHOST, NXGAME wie bei nxcheck; TSSPEED=1 mit 7 MHz, 0 mit 3,5; TSTRACE=n Takt und PC jedes Befehls über die Bilder n − 1 und n und die Übertragungen des DMA (die Zeitachse eines Bildes, nach TSTRACEOUT oder /tmp/tstrace.txt); TSBORDER=1 T an (TSFULL=1 mit TSSHOT=k: die Frames mit Rand); TSGS=neo eine
 NeoGS, TSGS=0 keine Karte (der Covox: seine Samples); TSWAV=Datei, TSWAVCPP=Datei die
 Samples der Karte und der POKEY des C++-Ports mit dieser Rate (WAVs zum Anhören).
 

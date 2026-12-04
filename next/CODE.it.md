@@ -11,8 +11,8 @@ nxcheck (`NXHISTALL=file`, poi `python3 src/next/tools/prof.py build/test.sym fi
 fotogrammi), sulla build del controllo (il codice del gioco: la memoria video non c'è in
 nessuna delle due). Due corse:
 
-- **A**: PAL, bot 1, 3 000 fotogrammi dall'inizio (la solita partita iniziale): ~78 900 a fotogramma in media, ~160 000 al massimo;
-- **B**: `-stress` dal ponte 80, PAL, 6 000 fotogrammi (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: tutti gli slot occupati, velocità piena, fuoco continuo): ~129 900 in media, ~165 000 al massimo (NTSC ~126 500 / ~161 600; a 14 MHz PAL ~106 900 / ~142 200 su ~283 500, NTSC ~104 100 / ~140 600 su ~240 000, nessuno in ritardo).
+- **A**: PAL, bot 1, 3 000 fotogrammi dall'inizio (la solita partita iniziale): ~76 800 a fotogramma in media, ~159 900 al massimo;
+- **B**: `-stress` dal ponte 80, PAL, 6 000 fotogrammi (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: tutti gli slot occupati, velocità piena, fuoco continuo): ~125 400 in media, ~159 500 al massimo (NTSC ~122 000 / ~157 600; a 14 MHz PAL ~103 300 / ~142 100 su ~283 500, NTSC ~100 400 / ~140 500 su ~240 000, nessuno in ritardo).
 
 Un fotogramma ha ~567 000 tick in PAL e ~481 000 in NTSC (la metà a 14 MHz). Il lavoro di un fotogramma va dall'inizio di `apply` (dopo `wait_frame`) a `frame_done`: tutto tranne l'attesa. `apply` (e quindi `panel_frame`) ne è ~13 900 (`NXHISTAPPLY`), metà la lista degli sprite (315 byte); l'istogramma sotto comincia dopo di esso. Il tempo di una routine sono solo le sue istruzioni: le routine che chiama sono contate sotto i loro nomi.
 
@@ -20,11 +20,11 @@ Per parti (A / B):
 
 | parte | A | B |
 |---|---|---|
-| la visualizzazione: piazzamento degli oggetti e collisioni (`display_simple`, `display_objs`, `display_hits`) | 16 900 | 34 700 |
+| la visualizzazione: piazzamento degli oggetti e collisioni (`display_simple`, `display_objs`, `display_hits`) | 16 000 | 32 400 |
 | suono (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 300 | 32 200 |
-| nuove righe del fiume (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 300 | 35 300 |
+| nuove righe del fiume (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 100 | 34 900 |
 | sprite e lista del Copper (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
-| la logica di gioco e il resto (`prepare`, `main_loop`, `move_objects`, `random_step`, la stampa del pannello, …) | 11 000 | 12 300 |
+| la logica di gioco e il resto (`prepare`, `main_loop`, `move_objects`, `random_step`, la stampa del pannello, …) | 10 200 | 10 700 |
 
 Le routine più costose (A / B):
 
@@ -32,16 +32,16 @@ Le routine più costose (A / B):
 |---|---|---|---|
 | `rl_cols` | 11 300 | 26 000 | render |
 | `pk_noise` | 4 200 | 11 500 | sound_pulses |
-| `display` (codice proprio) | 4 800 | 9 400 | display_simple |
+| `display` (codice proprio) | 4 500 | 8 700 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
-| `ds_edge_test` | 2 400 | 7 800 | display_simple |
-| `ds_obj` | 3 400 | 7 700 | display_objs |
+| `ds_obj` | 3 200 | 7 300 | display_objs |
+| `ds_edge_test` | 2 000 | 6 600 | display_simple |
 | `dh_pf` | 2 300 | 5 000 | dh_pf |
-| `move_objects` | 2 000 | 3 900 | game |
+| `move_objects` | 1 200 | 2 300 | game |
 | `snd_fill` | 2 800 | 2 800 | sound |
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
 | `rl_next` | 1 000 | 2 300 | spans |
-| `scroll_objects` | 600 | 1 400 | river_gen |
+| `scroll_objects` | 400 | 1 000 | river_gen |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
 | `draw_line` | 500 | 1 200 | river_gen |
 | `ay_out` | 1 200 | 1 200 | sound_ay_run |
@@ -54,7 +54,7 @@ Le routine più costose (A / B):
 | `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-Il fotogramma più pesante di B (~165 000): il suono ~43 000 (il rumore e il missile sul DAC: `pk_noise` ~10 600, `pk_g4` ~11 400), le nuove righe del fiume ~35 000 (`rl_cols` ~25 600), il posizionamento e i test del bordo (`display`, `ds_obj`, `ds_edge_test`) ~36 000, le collisioni (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` è la routine più cara: riempie tutta la riga col colore della riva e poi l'acqua sopra.
+Il fotogramma più pesante di B (~165 000, prima delle ultime modifiche a display e oggetti): il suono ~43 000 (il rumore e il missile sul DAC: `pk_noise` ~10 600, `pk_g4` ~11 400), le nuove righe del fiume ~35 000 (`rl_cols` ~25 600), il posizionamento e i test del bordo (`display`, `ds_obj`, `ds_edge_test`) ~36 000, le collisioni (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` è la routine più cara: riempie tutta la riga col colore della riva e poi l'acqua sopra.
 
 (`prof.py` prende il nome di una routine dall'etichetta globale più vicina sotto l'indirizzo,
 quindi un'etichetta di dati subito prima del codice può prenderne il tempo; i simboli della
@@ -138,7 +138,7 @@ Inoltre: la
 
 | routine | chiamata | cosa e come | A / B |
 |---|---|---|---|
-| `ds_obj` | `display`, per oggetto con righe | I due sprite dell'oggetto, scritti interi al posto del suo slot (`spr_obj` + 10 × slot): la sua immagine da `obj_pic` (per tipo di oggetto, tipo e specchiatura: pagina + specchiato, tipo di oggetto × 16 + tipo; nessuna: `ob_miss`, build di prova, non disegnato), X = 2·(x − 52) con il banco e il bit 8 di X, la scala (larghezza doppia o quadrupla), le prime 16 righe dalla sua prima riga, le 16 seguenti (pattern + 1) quando il tipo è più alto di 16 righe, altrimenti nascosto (byte 3 = $40); uno sprite la cui prima riga è sotto il fiume nascosto. Un oggetto la cui prima riga è alla riga 28 o sopra (sopra la cima del fiume) è spostato in su di k = start − y righe, così i suoi sprite sono tutta la sua forma e la finestra di clip degli sprite la taglia. Alla fine della pagina 4. | 3 400 / 7 700 |
+| `ds_obj` | `display`, per oggetto con righe | I due sprite dell'oggetto, scritti interi al posto del suo slot (`spr_obj` + 10 × slot): la sua immagine da `obj_pic` (per tipo di oggetto, tipo e specchiatura: pagina + specchiato, tipo di oggetto × 16 + tipo; nessuna: `ob_miss`, build di prova, non disegnato), X = 2·(x − 52) con il banco e il bit 8 di X, la scala (larghezza doppia o quadrupla), le prime 16 righe dalla sua prima riga, le 16 seguenti (pattern + 1) quando il tipo è più alto di 16 righe, altrimenti nascosto (byte 3 = $40); uno sprite la cui prima riga è sotto il fiume nascosto. Un oggetto la cui prima riga è alla riga 28 o sopra (sopra la cima del fiume) è spostato in su di k = start − y righe, così i suoi sprite sono tutta la sua forma e la finestra di clip degli sprite la taglia. Alla fine della pagina 4. | 3 200 / 7 300 |
 
 ## sprites.asm: sprite, il Copper, `apply`, il pannello
 

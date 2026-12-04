@@ -39,7 +39,7 @@ Zustand liegt an den RAM-Adressen des Originals.
 | `push_line` | `scroll_river`, `start_attract` | Eine neue Flusszeile: `next_line` (river_gen) schreibt die Zahlen der Zeile (`draw_line`), dann bei `line_done` rückt das Scrollen eine Zeile weiter und `render_line` zeichnet sie in Layer 2. | |
 | `prepare` | `main_frame` | AE99–AF38 am Anfang des Frames: Panzer und Granate unten aus dem Bild verschwunden, die Farbe der Granate, Leben, Brücken und Punkte im Panel. Das Original legt die Formen auch in den Player-Missile-Speicher; hier nehmen Sprites und Kollisionen sie aus dem ROM. | ~2 000 (3 000 mit den Kopien) |
 | `drive_tank` | `main_loop` | A21B: Der Panzer auf der Straße fährt, schießt an der Flusskante. | |
-| `move_objects` | `main_loop` | A26C–A2ED: Die Objekte in den Slots werden animiert und bewegt (Schiffe und Hubschrauber wenden an der Kante: das Kantenflag des Slots aus dem Display). | 2 000 / 3 700 |
+| `move_objects` | `main_loop` | A26C–A2ED: Die Objekte in den Slots werden animiert und bewegt (Schiffe und Hubschrauber wenden an der Kante: das Kantenflag des Slots aus dem Display). | 1 200 / 2 300 |
 | `move_missile`, `move_shell` | `main_loop_end` | Die Rakete des Hubschraubers, die Granate des Panzers. | |
 | `vbi` | `main_frame` | B2A5–B43E: `sound_driver`, der Framezähler, die Farben des nächsten Frames (`bank_colour`), `scroller_step`, `random_step`. Bei PAL sieht es am Spielende einige Werte von vor sub $B21A (`vbi_before`). | 420 / 430 |
 | `scroller_step` | `vbi`, `start_attract` | B44B: die Laufschrift einen Farbtakt pro Frame im Attract-Modus, still im Spiel. | |
@@ -94,17 +94,17 @@ Jedes Objekt steht beim y seines Slots, auf den Fluss zugeschnitten, und seine K
 schlichte Geometrie. Was es hinterlässt: die zwei Sprites jedes Objekts am Platz seines Slots
 (`ds_obj`), die Ergebnisse der Kollisionen in HIT und die Randflags der Slots.
 
-`display` (~4 800 / 9 400 eigene):
+`display` (~4 500 / 8 700 eigene):
 
 1. `dh_lists` (die Deskriptoren der anderen Sprites), `dh_sprites` (HIT = $FF, dann die anderen Sprites mit dem Ufer und untereinander).
-2. `.slot`, pro Slot ab FIRST_SLOT: IY auf der Art des Slots (Seite 5: Typ, X, Größe bei IY + 11, + 22, + 33, dort gelesen, keine Kopien), Y und die Flags behalten (C, D; `ds_flags`); der Anfang = max(y, $5D); die erste Zeile = y + height[type] − Anfang (≥ $80: nach oben verschwunden, der nächste); X = Anfang + 3 (über 255: das Ende); Zeilen = min(Zeile + 1, 256 − X); `ds_rowp` das Byte der ersten Zeile; `ds_obj` (seine Sprites). Die ersten Zeilen von Form und Farben werden an Ort und Stelle ermittelt (DE, BC für `ds_obj`). Die Tabellen des ROM (Höhe, Form, Farben) werden mit 8-Bit-Summen gelesen (`ROM_SHAPES` und `ROM_COLOURS` beginnen am Seitenanfang). Ein leerer Slot (Arten 0 und 1: die leere Form des ROM) wird ganz übersprungen: keine Sprites, keine Tests.
+2. `.slot`, pro Slot ab FIRST_SLOT: IY auf der Art des Slots (Seite 5: Typ, X, Größe bei IY + 11, + 22, + 33, dort gelesen, keine Kopien), Y, die Flags und die Art behalten (C, D, E; `ds_flags`); der Anfang = max(y, $5D); die erste Zeile = y + height[type] − Anfang (≥ $80: nach oben verschwunden, der nächste); X = Anfang + 3 (über 255: das Ende); Zeilen = min(Zeile + 1, 256 − X); `ds_rowp` das Byte der ersten Zeile; `ds_obj` (seine Sprites). Die erste Zeile der Form wird an Ort und Stelle ermittelt (`ds_rowp`; die Zeile der Farben braucht es nicht: die Bilder der Sprites tragen sie). Die Tabellen des ROM (Höhe, Form) werden mit 8-Bit-Summen gelesen (`ROM_SHAPES` beginnt am Seitenanfang). Ein leerer Slot (Arten 0 und 1: die leere Form des ROM) wird ganz übersprungen: keine Sprites, keine Tests.
 3. Die Kante (P3PF) für die Arten 8–$0D (IY + 0: Hubschrauber, Ballons, Schiffe wenden an ihr): `ds_edge_test`, dann die Flags des Slots (Bit 0).
 4. Gegen die Kugel, die Granate (keine Brücke) und das Flugzeug: `dh_obj`; eine Berührung speichert den Slot (HIT_BULLET_OBJECT, HIT_SHELL_OBJECT, HIT_PLANE_OBJECT), also bleibt der letzte den Bildschirm hinunter.
 5. `.end`: `test_ghost` (Test-Builds).
 
 | Routine | aufgerufen | was und wie | A / B |
 |---|---|---|---|
-| `ds_edge_test` | `display`, pro Objekt der Arten 8–$0D | A = $02, wenn die Spanne einer Zeile (vom ersten Punkt zum letzten) die Kante auf ihrer Flusszeile trifft (das `rowTouches` des C++-Ports). Das Rechteck des Objekts (X bis X + 8, 16 oder 32 Takte; nichts über Takt 255) pro Zeile gegen die Wasserlücken der Zeile (`eg_*`, der Index der Zeile um eins weiter); darin: die nächste Zeile. Sonst erster und letzter Punkt der Zeile (`edge_lo`/`edge_hi` nach der Größe, plus X) gegen die Zahlen der Zeile (`ln_edge`), kein Punkt für Punkt. | 2 400 / 7 800 |
+| `ds_edge_test` | `display`, pro Objekt der Arten 8–$0D | A = $02, wenn die Spanne einer Zeile (vom ersten Punkt zum letzten) die Kante auf ihrer Flusszeile trifft (das `rowTouches` des C++-Ports). Das Rechteck des Objekts (X bis X + 8, 16 oder 32 Takte, in E und D; nichts über Takt 255) pro Zeile gegen die Wasserlücken der Zeile (`eg_*`, der Index der Zeile um eins weiter); darin: die nächste Zeile. Sonst erster und letzter Punkt der Zeile (das Byte der Zeile: `ds_rowp` minus die erledigten Zeilen, nur hier ermittelt; `edge_lo`/`edge_hi` nach der Größe, plus X) gegen die Zahlen der Zeile (`ln_edge`), kein Punkt für Punkt. | 2 000 / 6 600 |
 
 ## display_hits.asm: die Kollisionen als Geometrie
 
@@ -195,7 +195,7 @@ Jeder Port sagt, welcher AY-Kanal jeder POKEY-Kanal ist und wo seine Register in
 
 ## Was man wissen sollte, bevor man Code ändert
 
-- **Selbstmodifizierender Code** ist in heißen Schleifen üblich: gepatchte Direktwerte und Sprungziele (`.bx1/.be1/.bx2/.be2/.ex1/.ex2/.s1/.s2` von `ds_edge_test`; `.q/.bx0/.bx1/.mask/.k/.tab/.xs/.xe/.test` von `dh_pf`; `.jp` von `snd_sum`; `.pf/.pq` der `pk_*`). Eine Variante muss Byte für Byte geprüft werden (ein übrig gebliebenes `add a,a` hat einmal den Ton verdoppelt).
+- **Selbstmodifizierender Code** ist in heißen Schleifen üblich: gepatchte Direktwerte und Sprungziele (`.ex1/.ex2/.s1/.s2` von `ds_edge_test`; `.q/.bx0/.bx1/.mask/.k/.tab/.xs/.xe/.test` von `dh_pf`; `.jp` von `snd_sum`; `.pf/.pq` der `pk_*`). Eine Variante muss Byte für Byte geprüft werden (ein übrig gebliebenes `add a,a` hat einmal den Ton verdoppelt).
 - **Abgerollte Einsprungpunkte**: `snd_sum` springt für den Rest in die Mitte eines `rept`-Blocks.
 - **Tabellen sind seitenausgerichtet**, damit `ld h,high table / ld l,index` der Zugriff ist: `edge_lo/edge_hi`, `edge2_lo/edge2_hi`, `obj_head`, `ov_exp2`/`ov_exp4`, `eg_*`, `bg_*`, die Palette.
 - **Die Prüfungen**: nach jeder Änderung vergleicht `nxcheck` jedes Bild mit dem C++-Port: den

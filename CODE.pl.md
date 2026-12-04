@@ -39,7 +39,7 @@ adresami RAM oryginału.
 | `push_line` | `scroll_river`, `start_attract` | Nowy wiersz rzeki: `next_line` (river_gen) pisze liczby wiersza (`draw_line`), potem w `line_done` przewijanie przesuwa się o wiersz i `render_line` rysuje go w Layer 2. | |
 | `prepare` | `main_frame` | AE99–AF38 na początku klatki: czołg i pocisk czołgu, które zeszły poniżej ekranu, kolor pocisku czołgu, życia, mosty i punkty na panelu. Oryginał kładzie też kształty do pamięci player-missile; tu sprite'y i kolizje biorą je z ROM-u. | ~2 000 (3 000 z kopiami) |
 | `drive_tank` | `main_loop` | A21B: czołg na drodze jedzie, strzela przy brzegu rzeki. | |
-| `move_objects` | `main_loop` | A26C–A2ED: obiekty w slotach animują się i poruszają (statki i helikoptery zawracają przy krawędzi: flaga krawędzi slotu z wyświetlania). | 2 000 / 3 700 |
+| `move_objects` | `main_loop` | A26C–A2ED: obiekty w slotach animują się i poruszają (statki i helikoptery zawracają przy krawędzi: flaga krawędzi slotu z wyświetlania). | 1 200 / 2 300 |
 | `move_missile`, `move_shell` | `main_loop_end` | Rakieta helikoptera, pocisk czołgu. | |
 | `vbi` | `main_frame` | B2A5–B43E: `sound_driver`, licznik klatek, kolory następnej klatki (`bank_colour`), `scroller_step`, `random_step`. W PAL przy końcu gry widzi niektóre wartości sprzed sub $B21A (`vbi_before`). | 420 / 430 |
 | `scroller_step` | `vbi`, `start_attract` | B44B: przewijany napis o takt koloru na klatkę w trybie demonstracyjnym, nieruchomy w grze. | |
@@ -91,17 +91,17 @@ obiekt stoi na y swojego slotu, przycięty do rzeki, a jego kolizje to zwykła g
 zostawia: dwa sprite'y każdego obiektu na miejscu jego slotu (`ds_obj`), wyniki kolizji w HIT i
 flagi krawędzi slotów.
 
-`display` (~4 800 / 9 400 własnych):
+`display` (~4 500 / 8 700 własnych):
 
 1. `dh_lists` (deskryptory pozostałych sprite'ów), `dh_sprites` (HIT = $FF, potem pozostałe sprite'y z brzegiem i ze sobą).
-2. `.slot`, dla każdego slotu od FIRST_SLOT: IY na rodzaju slotu (strona 5: typ, X, rozmiar pod IY + 11, + 22, + 33, czytane tam, bez kopii), Y i flagi zachowane (C, D; `ds_flags`); początek = max(y, $5D); pierwszy wiersz = y + height[type] − początek (≥ $80: zniknął w górę, następny); X = początek + 3 (ponad 255: koniec); wierszy = min(wiersz + 1, 256 − X); `ds_rowp` bajt pierwszego wiersza; `ds_obj` (jego sprite'y). Pierwsze wiersze kształtu i kolorów wylicza się na miejscu (DE, BC dla `ds_obj`). Tablice ROM (wysokość, kształt, kolory) czytane są dodawaniem 8-bitowym (`ROM_SHAPES` i `ROM_COLOURS` zaczynają się od początku strony). Pusty slot (rodzaje 0 i 1: pusty kształt ROM) jest pomijany w całości: żadnych sprite'ów, żadnych testów.
+2. `.slot`, dla każdego slotu od FIRST_SLOT: IY na rodzaju slotu (strona 5: typ, X, rozmiar pod IY + 11, + 22, + 33, czytane tam, bez kopii), Y, flagi i rodzaj zachowane (C, D, E; `ds_flags`); początek = max(y, $5D); pierwszy wiersz = y + height[type] − początek (≥ $80: zniknął w górę, następny); X = początek + 3 (ponad 255: koniec); wierszy = min(wiersz + 1, 256 − X); `ds_rowp` bajt pierwszego wiersza; `ds_obj` (jego sprite'y). Pierwszy wiersz kształtu wylicza się na miejscu (`ds_rowp`; wiersz kolorów nie jest potrzebny: kolory niosą obrazki sprite'ów). Tablice ROM (wysokość, kształt) czytane są dodawaniem 8-bitowym (`ROM_SHAPES` zaczyna się od początku strony). Pusty slot (rodzaje 0 i 1: pusty kształt ROM) jest pomijany w całości: żadnych sprite'ów, żadnych testów.
 3. Krawędź (P3PF) dla rodzajów 8–$0D (IY + 0: helikoptery, balony, statki zawracają przy niej): `ds_edge_test`, potem flagi slotu (bit 0).
 4. Wobec pocisku, pocisku czołgu (nie most) i samolotu: `dh_obj`; dotknięcie zapisuje slot (HIT_BULLET_OBJECT, HIT_SHELL_OBJECT, HIT_PLANE_OBJECT), więc zostaje ostatni w dół ekranu.
 5. `.end`: `test_ghost` (buildy testowe).
 
 | procedura | wywołanie | co i jak | A / B |
 |---|---|---|---|
-| `ds_edge_test` | `display`, na każdy obiekt rodzajów 8–$0D | A = $02, jeśli rozpiętość wiersza (od pierwszego punktu do ostatniego) trafia na krawędź w swojej linii (`rowTouches` portu C++). Prostokąt obiektu (X do X + 8, 16 lub 32 taktów; nic za taktem 255) w każdym wierszu przeciw przerwom wody linii (`eg_*`, indeks linii rośnie o jeden); w przerwie — następny wiersz. Inaczej pierwszy i ostatni punkt wiersza (`edge_lo`/`edge_hi` według rozmiaru, plus X) przeciw liczbom linii (`ln_edge`), bez porównania punkt po punkcie. | 2 400 / 7 800 |
+| `ds_edge_test` | `display`, na każdy obiekt rodzajów 8–$0D | A = $02, jeśli rozpiętość wiersza (od pierwszego punktu do ostatniego) trafia na krawędź w swojej linii (`rowTouches` portu C++). Prostokąt obiektu (X do X + 8, 16 lub 32 taktów, w E i D; nic za taktem 255) w każdym wierszu przeciw przerwom wody linii (`eg_*`, indeks linii rośnie o jeden); w przerwie — następny wiersz. Inaczej pierwszy i ostatni punkt wiersza (bajt wiersza: `ds_rowp` minus przebyte wiersze, liczony tylko tu; `edge_lo`/`edge_hi` według rozmiaru, plus X) przeciw liczbom linii (`ln_edge`), bez porównania punkt po punkcie. | 2 000 / 6 600 |
 
 ## display_hits.asm: kolizje jako geometria
 
@@ -191,7 +191,7 @@ Każdy port mówi, który kanał AY ma każdy kanał POKEY i gdzie są jego reje
 
 ## Co warto wiedzieć, zanim zmieni się kod
 
-- **Kod samomodyfikujący się** jest częsty w gorących pętlach: wpisywane wartości natychmiastowe i cele skoków (`.bx1/.be1/.bx2/.be2/.ex1/.ex2/.s1/.s2` w `ds_edge_test`; `.q/.bx0/.bx1/.mask/.k/.tab/.xs/.xe/.test` w `dh_pf`; `.jp` w `snd_sum`; `.pf/.pq` w `pk_*`). Wariant trzeba sprawdzać bajt po bajcie (pozostawione `add a,a` raz podwoiło dźwięk).
+- **Kod samomodyfikujący się** jest częsty w gorących pętlach: wpisywane wartości natychmiastowe i cele skoków (`.ex1/.ex2/.s1/.s2` w `ds_edge_test`; `.q/.bx0/.bx1/.mask/.k/.tab/.xs/.xe/.test` w `dh_pf`; `.jp` w `snd_sum`; `.pf/.pq` w `pk_*`). Wariant trzeba sprawdzać bajt po bajcie (pozostawione `add a,a` raz podwoiło dźwięk).
 - **Rozwinięte punkty wejścia**: `snd_sum` skacze w środek bloku `rept` dla reszty.
 - **Tablice są wyrównane do strony**, żeby odczytem było `ld h,high table / ld l,index`: `edge_lo/edge_hi`, `edge2_lo/edge2_hi`, `obj_head`, `ov_exp2`/`ov_exp4`, `eg_*`, `bg_*`, paleta.
 - **Sprawdzenia**: po każdej zmianie `nxcheck` co klatkę porównuje z portem C++ stan, każdy

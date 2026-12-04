@@ -11,7 +11,7 @@ manera de TS-Conf. Solo 50 Hz (PAL): el fotograma de la placa.
 Un solo programa, `river_raid.spg`, para Wild Commander (SPG 1.0). Los tonos puros en los AY del
 TurboSound; los ruidos en una General Sound (la tarjeta original o una NeoGS), si el arranque
 encuentra una: 14, 7 o 3,5 MHz (CAPS + 3). Sin ella, los ruidos en el Covox (puerto $FB), las
-muestras las hace la CPU principal: siempre 14 MHz.
+muestras las hace la CPU principal: 14 o 7 MHz (a 3,5 solo los tonos).
 
 Cómo funciona en las dos máquinas, para todos: [docs/HOW_IT_WORKS.es.md](../docs/HOW_IT_WORKS.es.md).
 
@@ -41,7 +41,7 @@ El código fuente rutina a rutina, qué cambió en el código compartido con el 
   en su fila; la capa de tiles 0 el gris bajo los caracteres (allí tapa los sprites del río);
   la aguja y el logo sprites encima.
 - La capa de tiles 0 también es el negro por encima del río.
-- Los controles: Q A O P, Espacio o M para disparar, Enter START, G SELECT, H pausa, T el trabajo del fotograma en el borde (un color por parte, como en la Next), CAPS + 3 (con General Sound) la velocidad de la CPU: 14, 7, 3,5 MHz por turno; Kempston.
+- Los controles: Q A O P, Espacio o M para disparar, Enter START, G SELECT, H pausa, T el trabajo del fotograma en el borde (un color por parte, como en la Next), CAPS + 3 la velocidad de la CPU: 14, 7, 3,5 MHz por turno (en el Covox a 3,5 solo los tonos de los AY); Kempston.
 - El sonido: los tonos puros en los dos AY del TurboSound, como en el Next (`sound_ay.asm`; el
   código AY compartido con el Next, `src/ay_tones.asm`); el resto (ruido, explosiones, el misil) en
   una General Sound (la tarjeta original o una NeoGS), si la hay: el propio Z80 de la tarjeta lo
@@ -57,21 +57,21 @@ El código fuente rutina a rutina, qué cambió en el código compartido con el 
 - Sin General Sound (`covox_init` al arrancar): la CPU principal ejecuta el código de la tarjeta
   (`src/pokey_ring.asm`, el mismo que el programa de la tarjeta) justo después del apply hacia un
   anillo en $F800, 2 fotogramas por delante, los tonos en los AY como con la tarjeta; la INT de
-  línea de la placa, en cada línea (320 por fotograma), saca la muestra siguiente al puerto $FB:
-  15 812 por segundo. La INT ocupa ~17% de un fotograma a 14 MHz, así que entonces no hay CAPS + 3
-  (`sound_covox.asm`). El anillo lo llena el DMA de la placa; a 7 MHz la partida del bot cabe, y a
-  toda velocidad desde el puente 80 llega tarde ~0,1% de los fotogramas (el sonido entonces salta
-  un poco). En Xpeccy: encender el Covox (el Covox de Xpeccy+ sonaba a un cuarto de lo debido
-  junto a los AY: su issue 24, corregida).
+  línea de la placa, en cada línea (320 por fotograma), saca la muestra siguiente al puerto $FB: 15
+  812 por segundo. La INT ocupa ~16% de un fotograma a 14 MHz y ~31% a 7: ambos caben, ninguno tarde
+  ni siquiera a toda velocidad desde el puente 80; a 3,5 MHz ocuparía ~60%, así que ahí las muestras
+  se detienen y solo suenan los tonos de los AY (`sound_covox.asm`). El anillo lo llena el DMA de la
+  placa. En Xpeccy: encender el Covox (el Covox de Xpeccy+ sonaba a un cuarto de lo debido junto a
+  los AY: su issue 24, corregida).
 
-A 14 MHz el trabajo de un fotograma (desde el apply hasta que el siguiente está hecho, todo
-menos la espera) ocupa de media ~36 500 ciclos en el modo de demostración (~50 300 como mucho),
-~61 600 a toda velocidad disparando siempre desde el puente 80 (-stress), ~85 300 como mucho, de
-~287 000; a 7 MHz -stress desde el puente 80 ~50 100 / ~70 700 de ~143 400; a 3,5 MHz (CAPS + 3)
-~49 700 / ~70 600 de ~71 700. A ninguna velocidad llega tarde un fotograma, ni siquiera a toda
-velocidad desde el puente 80 con todos los huecos ocupados. En el Covox a 14 MHz, sus INT
-incluidas: ~55 900 / ~72 300 en el modo de demostración, ~99 300 / ~138 800 a toda velocidad
-desde el puente 80.
+A 14 MHz el trabajo de un fotograma (desde el apply hasta que el siguiente está hecho, todo menos la
+espera) ocupa de media ~36 500 ciclos en el modo de demostración (~50 300 como mucho), ~59 200 a
+toda velocidad disparando siempre desde el puente 80 (-stress), ~81 200 como mucho, de ~287 000; a 7
+MHz -stress desde el puente 80 ~47 600 / ~66 400 de ~143 400; a 3,5 MHz (CAPS + 3) ~47 200 / ~65 800
+de ~71 700. A ninguna velocidad llega tarde un fotograma, ni siquiera a toda velocidad desde el
+puente 80 con todos los huecos ocupados. En el Covox, sus INT incluidas: a 14 MHz ~53 500 / ~69 800
+en el modo de demostración, ~101 000 / ~131 500 a toda velocidad desde el puente 80; a 7 MHz ~101
+700 / ~135 400 de ~143 400; a 3,5 MHz (sin muestras) ~46 400 / ~60 200. Ninguno tarde.
 
 Memoria (ventanas de 16K): $0000 la RAM del Atari (página 1; el trabajo del arranque, página 3,
 mientras corre), $4000 búferes, la fuente del SO en $7D00 (página 5; `render_line` pone allí
@@ -94,7 +94,7 @@ Estos comandos se ejecutan en `src/tsconf/` (desde la raíz: `make -C src/tsconf
     make palette    vuelve a escribir palette_ts.inc (los colores del port a C++ en los niveles de la placa)
 
 `build/tools/tscheck` también juega: `-bot N` (el jugador inventado de nxcheck), `-stress`,
-`-start N`; TSBRIDGE, TSGHOST, NXGAME como en nxcheck; TSSPEED=1 a 7 MHz; TSBORDER=1 T encendido (TSFULL=1 con TSSHOT=k: los fotogramas con el borde); TSGS=neo una NeoGS,
+`-start N`; TSBRIDGE, TSGHOST, NXGAME como en nxcheck; TSSPEED=1 a 7 MHz, 0 a 3,5; TSTRACE=n el tick y el PC de cada instrucción en los fotogramas n − 1 y n y las transferencias del DMA (la línea de tiempo de un fotograma, a TSTRACEOUT o /tmp/tstrace.txt); TSBORDER=1 T encendido (TSFULL=1 con TSSHOT=k: los fotogramas con el borde); TSGS=neo una NeoGS,
 TSGS=0 sin tarjeta (el Covox: sus muestras); TSWAV=archivo, TSWAVCPP=archivo las
 muestras de la tarjeta y el POKEY del port a C++ a esa frecuencia (WAV para escuchar).
 

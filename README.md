@@ -23,7 +23,7 @@ run time.
 | Enemies, plane, missiles | sprites | sprites |
 | The panel, scrolling line | the tilemap | tile layer 1 (as the Next's tilemap), sprites |
 | The sound | POKEY emulated by the program into the DAC (zxnDMA), the pure tones on the AY | the pure tones on the AYs, the rest (noise, explosions, the missile) on a General Sound when there is one (POKEY emulated by the card's own Z80), else on the Covox (by the main CPU, as on the card); mono |
-| CPU | 28 MHz (fits in 14) | 14 MHz (with a General Sound it fits even in 3.5; on the Covox 14 always) |
+| CPU | 28 MHz (fits in 14) | 14 MHz (fits in 7 on the Covox too, in 3.5 with a General Sound; on the Covox at 3.5 only the AYs' tones) |
 | TV | PAL 50 Hz or NTSC 60 Hz (CAPS + 1) | PAL 50 Hz |
 | Details | [next/README.md](next/README.md) | [tsconf/README.md](tsconf/README.md) |
 

@@ -11,8 +11,8 @@ nxcheck (`NXHISTALL=Datei`, dann `python3 src/next/tools/prof.py build/test.sym 
 die Bilder), auf dem Build der Prüfung (der Code des Spiels: Bildschirmspeicher gibt es in
 keinem). Zwei Läufe:
 
-- **A**: PAL, Bot 1, 3 000 Bilder vom Start (das übliche frühe Spiel): ~78 900 pro Bild im Schnitt, ~160 000 höchstens;
-- **B**: `-stress` ab Brücke 80, PAL, 6 000 Bilder (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~129 900 im Schnitt, ~165 000 höchstens (NTSC ~126 500 / ~161 600; bei 14 MHz PAL ~106 900 / ~142 200 von ~283 500, NTSC ~104 100 / ~140 600 von ~240 000, keines zu spät).
+- **A**: PAL, Bot 1, 3 000 Bilder vom Start (das übliche frühe Spiel): ~76 800 pro Bild im Schnitt, ~159 900 höchstens;
+- **B**: `-stress` ab Brücke 80, PAL, 6 000 Bilder (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~125 400 im Schnitt, ~159 500 höchstens (NTSC ~122 000 / ~157 600; bei 14 MHz PAL ~103 300 / ~142 100 von ~283 500, NTSC ~100 400 / ~140 500 von ~240 000, keines zu spät).
 
 Ein Bild hat ~567 000 Takte bei PAL und ~481 000 bei NTSC (halb so viel bei 14 MHz). Die Arbeit eines Bildes reicht vom Beginn von `apply` (nach `wait_frame`) bis `frame_done`: alles außer dem Warten. `apply` (und damit `panel_frame`) ist ~13 900 davon (`NXHISTAPPLY`), die Hälfte davon die Liste der Sprites (315 Bytes); das Histogramm unten beginnt danach. Die Zeit einer Routine sind nur ihre eigenen Befehle: Die Routinen, die sie aufruft, zählen unter ihren eigenen Namen.
 
@@ -20,11 +20,11 @@ Nach Teilen (A / B):
 
 | Teil | A | B |
 |---|---|---|
-| die Anzeige: Platzieren der Objekte und Kollisionen (`display_simple`, `display_objs`, `display_hits`) | 16 900 | 34 700 |
+| die Anzeige: Platzieren der Objekte und Kollisionen (`display_simple`, `display_objs`, `display_hits`) | 16 000 | 32 400 |
 | Ton (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 300 | 32 200 |
-| neue Flusszeilen (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 300 | 35 300 |
+| neue Flusszeilen (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 100 | 34 900 |
 | Sprites und die Liste des Copper (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
-| die Spiellogik und der Rest (`prepare`, `main_loop`, `move_objects`, `random_step`, das Drucken der Anzeige, …) | 11 000 | 12 300 |
+| die Spiellogik und der Rest (`prepare`, `main_loop`, `move_objects`, `random_step`, das Drucken der Anzeige, …) | 10 200 | 10 700 |
 
 Die teuersten Routinen (A / B):
 
@@ -32,16 +32,16 @@ Die teuersten Routinen (A / B):
 |---|---|---|---|
 | `rl_cols` | 11 300 | 26 000 | render |
 | `pk_noise` | 4 200 | 11 500 | sound_pulses |
-| `display` (eigener Code) | 4 800 | 9 400 | display_simple |
+| `display` (eigener Code) | 4 500 | 8 700 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
-| `ds_edge_test` | 2 400 | 7 800 | display_simple |
-| `ds_obj` | 3 400 | 7 700 | display_objs |
+| `ds_obj` | 3 200 | 7 300 | display_objs |
+| `ds_edge_test` | 2 000 | 6 600 | display_simple |
 | `dh_pf` | 2 300 | 5 000 | dh_pf |
-| `move_objects` | 2 000 | 3 900 | game |
+| `move_objects` | 1 200 | 2 300 | game |
 | `snd_fill` | 2 800 | 2 800 | sound |
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
 | `rl_next` | 1 000 | 2 300 | spans |
-| `scroll_objects` | 600 | 1 400 | river_gen |
+| `scroll_objects` | 400 | 1 000 | river_gen |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
 | `draw_line` | 500 | 1 200 | river_gen |
 | `ay_out` | 1 200 | 1 200 | sound_ay_run |
@@ -54,7 +54,7 @@ Die teuersten Routinen (A / B):
 | `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-Das schwerste Bild von B (~165 000): der Ton ~43 000 (das Rauschen und die Rakete auf dem DAC: `pk_noise` ~10 600, `pk_g4` ~11 400), die neuen Flusszeilen ~35 000 (`rl_cols` ~25 600), das Platzieren und die Kantentests (`display`, `ds_obj`, `ds_edge_test`) ~36 000, die Kollisionen (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` ist die teuerste Routine: sie füllt die ganze Zeile mit der Farbe des Ufers und dann das Wasser darüber.
+Das schwerste Bild von B (~165 000, vor den letzten Änderungen an Anzeige und Objekten): der Ton ~43 000 (das Rauschen und die Rakete auf dem DAC: `pk_noise` ~10 600, `pk_g4` ~11 400), die neuen Flusszeilen ~35 000 (`rl_cols` ~25 600), das Platzieren und die Kantentests (`display`, `ds_obj`, `ds_edge_test`) ~36 000, die Kollisionen (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` ist die teuerste Routine: sie füllt die ganze Zeile mit der Farbe des Ufers und dann das Wasser darüber.
 
 (`prof.py` nimmt den Namen einer Routine vom nächsten globalen Label unterhalb der Adresse,
 also kann ein Daten-Label direkt vor Code dessen Zeit bekommen; die Symbole von Seite 12 bei
@@ -138,7 +138,7 @@ Außerdem: die
 
 | Routine | aufgerufen | was und wie | A / B |
 |---|---|---|---|
-| `ds_obj` | `display`, pro Objekt mit Zeilen | Die zwei Sprites des Objekts, ganz an den Platz seines Slots geschrieben (`spr_obj` + 10 × Slot): sein Bild aus `obj_pic` (nach Art, Typ und Spiegelung: Seite + gespiegelt, Art × 16 + Typ; keins: `ob_miss`, Test-Builds, nicht gezeichnet), X = 2·(x − 52) mit der Bank und Bit 8 von X, die Skalierung (doppelte oder vierfache Breite), die ersten 16 Zeilen ab seiner ersten Zeile, die nächsten 16 (Muster + 1), wenn der Typ höher als 16 Zeilen ist, sonst verborgen (Byte 3 = $40); ein Sprite, dessen erste Zeile unter dem Fluss liegt, verborgen. Ein Objekt, dessen erste Zeile auf oder über Zeile 28 liegt (über dem oberen Rand des Flusses), wird um k = start − y Zeilen nach oben gerückt, sodass seine Sprites seine ganze Form sind und das Clip-Fenster der Sprites sie beschneidet. Am Ende von Seite 4. | 3 400 / 7 700 |
+| `ds_obj` | `display`, pro Objekt mit Zeilen | Die zwei Sprites des Objekts, ganz an den Platz seines Slots geschrieben (`spr_obj` + 10 × Slot): sein Bild aus `obj_pic` (nach Art, Typ und Spiegelung: Seite + gespiegelt, Art × 16 + Typ; keins: `ob_miss`, Test-Builds, nicht gezeichnet), X = 2·(x − 52) mit der Bank und Bit 8 von X, die Skalierung (doppelte oder vierfache Breite), die ersten 16 Zeilen ab seiner ersten Zeile, die nächsten 16 (Muster + 1), wenn der Typ höher als 16 Zeilen ist, sonst verborgen (Byte 3 = $40); ein Sprite, dessen erste Zeile unter dem Fluss liegt, verborgen. Ein Objekt, dessen erste Zeile auf oder über Zeile 28 liegt (über dem oberen Rand des Flusses), wird um k = start − y Zeilen nach oben gerückt, sodass seine Sprites seine ganze Form sind und das Clip-Fenster der Sprites sie beschneidet. Am Ende von Seite 4. | 3 200 / 7 300 |
 
 ## sprites.asm: Sprites, der Copper, `apply`, das Panel
 

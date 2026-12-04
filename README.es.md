@@ -23,7 +23,7 @@ del cartucho.
 | Enemigos, avión, misiles | sprites | sprites |
 | Panel, texto desplazable | el tilemap | la capa de tiles 1 (como el tilemap del Next), sprites |
 | El sonido | POKEY emulado por el programa hacia el DAC (zxnDMA), los tonos puros en el AY | los tonos puros en los AY, el resto (ruido, explosiones, el misil) en una General Sound, si la hay (POKEY emulado por el propio Z80 de la tarjeta), si no, en el Covox (por la CPU principal, como en la tarjeta); mono |
-| CPU | 28 MHz (cabe también en 14) | 14 MHz (con General Sound cabe también en 3,5; en el Covox siempre 14) |
+| CPU | 28 MHz (cabe también en 14) | 14 MHz (en el Covox cabe también en 7, con General Sound también en 3,5; en el Covox a 3,5 solo los tonos de los AY) |
 | TV | PAL 50 Hz o NTSC 60 Hz (CAPS + 1) | PAL 50 Hz |
 | Detalles | [next/README.es.md](next/README.es.md) | [tsconf/README.es.md](tsconf/README.es.md) |
 

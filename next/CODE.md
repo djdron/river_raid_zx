@@ -11,8 +11,8 @@ Times are the Next core's ticks at 28 MHz, per frame, averaged, from nxcheck's h
 frames), on the check's build (the game's code: there is no screen memory in either). Two
 runs:
 
-- **A**: PAL, bot 1, 3 000 frames from the start (the usual early game): ~78 900 a frame on average, ~160 000 at most;
-- **B**: `-stress` from bridge 80, PAL, 6 000 frames (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: all slots taken, full speed, always firing): ~129 900 on average, ~165 000 at most (NTSC ~126 500 / ~161 600; at 14 MHz PAL ~106 900 / ~142 200 of ~283 500, NTSC ~104 100 / ~140 600 of ~240 000, none late).
+- **A**: PAL, bot 1, 3 000 frames from the start (the usual early game): ~76 800 a frame on average, ~159 900 at most;
+- **B**: `-stress` from bridge 80, PAL, 6 000 frames (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: all slots taken, full speed, always firing): ~125 400 on average, ~159 500 at most (NTSC ~122 000 / ~157 600; at 14 MHz PAL ~103 300 / ~142 100 of ~283 500, NTSC ~100 400 / ~140 500 of ~240 000, none late).
 
 A frame has ~567 000 ticks on PAL and ~481 000 on NTSC (half that at 14 MHz). A frame's work is from the start of `apply` (after `wait_frame`) to `frame_done`: all but the wait. `apply` (and so `panel_frame`) is ~13 900 of it (`NXHISTAPPLY`), half of it the sprites' list (315 bytes); the histogram below starts after it. A routine's time is its own instructions only: the routines it calls are counted under their own names.
 
@@ -20,11 +20,11 @@ By part (A / B):
 
 | part | A | B |
 |---|---|---|
-| the display: objects' placement and collisions (`display_simple`, `display_objs`, `display_hits`) | 16 900 | 34 700 |
+| the display: objects' placement and collisions (`display_simple`, `display_objs`, `display_hits`) | 16 000 | 32 400 |
 | sound (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 300 | 32 200 |
-| new river lines (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 300 | 35 300 |
+| new river lines (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 100 | 34 900 |
 | sprites and the Copper's list (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
-| the game logic and the rest (`prepare`, `main_loop`, `move_objects`, `random_step`, the panel's printing, …) | 11 000 | 12 300 |
+| the game logic and the rest (`prepare`, `main_loop`, `move_objects`, `random_step`, the panel's printing, …) | 10 200 | 10 700 |
 
 The most expensive routines (A / B):
 
@@ -32,16 +32,16 @@ The most expensive routines (A / B):
 |---|---|---|---|
 | `rl_cols` | 11 300 | 26 000 | render |
 | `pk_noise` | 4 200 | 11 500 | sound_pulses |
-| `display` (own code) | 4 800 | 9 400 | display_simple |
+| `display` (own code) | 4 500 | 8 700 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
-| `ds_edge_test` | 2 400 | 7 800 | display_simple |
-| `ds_obj` | 3 400 | 7 700 | display_objs |
+| `ds_obj` | 3 200 | 7 300 | display_objs |
+| `ds_edge_test` | 2 000 | 6 600 | display_simple |
 | `dh_pf` | 2 300 | 5 000 | dh_pf |
-| `move_objects` | 2 000 | 3 900 | game |
+| `move_objects` | 1 200 | 2 300 | game |
 | `snd_fill` | 2 800 | 2 800 | sound |
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
 | `rl_next` | 1 000 | 2 300 | spans |
-| `scroll_objects` | 600 | 1 400 | river_gen |
+| `scroll_objects` | 400 | 1 000 | river_gen |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
 | `draw_line` | 500 | 1 200 | river_gen |
 | `ay_out` | 1 200 | 1 200 | sound_ay_run |
@@ -54,7 +54,7 @@ The most expensive routines (A / B):
 | `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-The heaviest frame of B (~165 000): the sound ~43 000 (the noise and the missile on the DAC: `pk_noise` ~10 600, `pk_g4` ~11 400), the river's new lines ~35 000 (`rl_cols` ~25 600), the placement and edge tests (`display`, `ds_obj`, `ds_edge_test`) ~36 000, the collisions (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` is the dearest routine: it fills the whole row with the bank's colour and then the water over it.
+A heavy frame of B (~165 000, before the latest display and object work): the sound ~43 000 (the noise and the missile on the DAC: `pk_noise` ~10 600, `pk_g4` ~11 400), the river's new lines ~35 000 (`rl_cols` ~25 600), the placement and edge tests (`display`, `ds_obj`, `ds_edge_test`) ~36 000, the collisions (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` is the dearest routine: it fills the whole row with the bank's colour and then the water over it.
 
 (`prof.py` takes a routine's name from the nearest global label below the address, so a
 data label right in front of code can take its time; the symbols of page 12 at $6000-$7FFF
@@ -133,7 +133,7 @@ variables (`start_bridges_hi`, `snd_passed`, `test_ghost_on`).
 
 | routine | called | what and how | A / B |
 |---|---|---|---|
-| `ds_obj` | `display`, per object with rows | The object's two sprites, written whole into its slot's place (`spr_obj` + 10 × slot): its picture from `obj_pic` (by kind, type and mirroring: page + mirrored, kind × 16 + type; none: `ob_miss`, test builds, not drawn), X = 2·(x − 52) with the bank and X's bit 8, the scale (double or quadruple width), the first 16 rows from its first line, the next 16 (pattern + 1) when the type is taller than 16 rows, else hidden (byte 3 = $40); a sprite whose first row is below the river hidden. An object whose first line is at or above line 28 (above the river's top) is moved up by k = start − y rows, so its sprites are its whole shape and the sprites' clip window cuts it. At the end of page 4. | 3 400 / 7 700 |
+| `ds_obj` | `display`, per object with rows | The object's two sprites, written whole into its slot's place (`spr_obj` + 10 × slot): its picture from `obj_pic` (by kind, type and mirroring: page + mirrored, kind × 16 + type; none: `ob_miss`, test builds, not drawn), X = 2·(x − 52) with the bank and X's bit 8, the scale (double or quadruple width), the first 16 rows from its first line, the next 16 (pattern + 1) when the type is taller than 16 rows, else hidden (byte 3 = $40); a sprite whose first row is below the river hidden. An object whose first line is at or above line 28 (above the river's top) is moved up by k = start − y rows, so its sprites are its whole shape and the sprites' clip window cuts it. At the end of page 4. | 3 200 / 7 300 |
 
 ## sprites.asm: sprites, the Copper, `apply`, the panel
 

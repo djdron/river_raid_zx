@@ -38,7 +38,7 @@
 | `push_line` | `scroll_river`、`start_attract` | 新的河流行：`next_line`（river_gen）写出这一行的数字（`draw_line`），然后在 `line_done` 中滚动前进一行，`render_line` 把它画进 Layer 2。 | |
 | `prepare` | `main_frame` | AE99–AF38，帧开始时：坦克和炮弹离开屏幕底部，炮弹的颜色，面板上的命数、桥数和分数。原版还把形状放进 player-missile 内存；这里精灵和碰撞直接从 ROM 取。 | 约 2 000（带副本 3 000） |
 | `drive_tank` | `main_loop` | A21B：路上的坦克前进，在河边开火。 | |
-| `move_objects` | `main_loop` | A26C–A2ED：槽位中的物体动画和移动（船和直升机碰到河岸会掉头：槽位的河岸标志来自 display）。 | 2 000 / 3 700 |
+| `move_objects` | `main_loop` | A26C–A2ED：槽位中的物体动画和移动（船和直升机碰到河岸会掉头：槽位的河岸标志来自 display）。 | 1 200 / 2 300 |
 | `move_missile`、`move_shell` | `main_loop_end` | 直升机的导弹，坦克的炮弹。 | |
 | `vbi` | `main_frame` | B2A5–B43E：`sound_driver`，帧计数器，下一帧的颜色（`bank_colour`），`scroller_step`，`random_step`。PAL 下游戏结束时会看到 sub $B21A 之前的一些值（`vbi_before`）。 | 420 / 430 |
 | `scroller_step` | `vbi`、`start_attract` | B44B：演示模式下滚动字幕每帧移动一个色钟，游戏中静止。 | |
@@ -77,17 +77,17 @@
 
 与 C++ 移植的 `displayGeometry`（它唯一的显示方式，在 `oop` 分支上）相同：没有 DLI。每个物体位于它槽位的 y 上，按河流裁剪，它的碰撞是简单的几何。它留下的：每个物体在它槽位位置的两个精灵（`ds_obj`），HIT 中的碰撞结果，以及槽位的边缘标志。
 
-`display`（自身约 4 800 / 9 400）：
+`display`（自身约 4 500 / 8 700）：
 
 1. `dh_lists`（其他精灵的描述符），`dh_sprites`（HIT = $FF，然后其他精灵与河岸及彼此之间的检测）。
-2. `.slot`，从 FIRST_SLOT 起的每个槽位：IY 指向槽位的外观类型（第 5 页：类型、X、尺寸分别在 IY + 11、+ 22、+ 33，就地读取，不复制），保存 Y 和标志（C、D；`ds_flags`）；起点 = max(y, $5D)；第一行 = y + height[type] − 起点（≥ $80：已从顶部消失，下一个）；X = 起点 + 3（超过 255：结束）；行数 = min(行 + 1, 256 − X)；`ds_rowp` 为第一行的字节；`ds_obj`（它的精灵）。形状和颜色的首行就地计算（DE、BC 传给 `ds_obj`）。ROM 的表（高度、形状、颜色）用 8 位加法读取（`ROM_SHAPES` 和 `ROM_COLOURS` 从页首开始）。空槽位（类型 0 和 1：ROM 的空形状）整个跳过：没有精灵，也不做检测。
+2. `.slot`，从 FIRST_SLOT 起的每个槽位：IY 指向槽位的外观类型（第 5 页：类型、X、尺寸分别在 IY + 11、+ 22、+ 33，就地读取，不复制），保存 Y、标志和外观类型（C、D、E；`ds_flags`）；起点 = max(y, $5D)；第一行 = y + height[type] − 起点（≥ $80：已从顶部消失，下一个）；X = 起点 + 3（超过 255：结束）；行数 = min(行 + 1, 256 − X)；`ds_rowp` 为第一行的字节；`ds_obj`（它的精灵）。形状的首行就地计算（`ds_rowp`；颜色的行用不到：精灵的图里已带着颜色）。ROM 的表（高度、形状）用 8 位加法读取（`ROM_SHAPES` 从页首开始）。空槽位（类型 0 和 1：ROM 的空形状）整个跳过：没有精灵，也不做检测。
 3. 对类型 8–$0D 检测边缘（P3PF）（IY + 0：直升机、气球、船会在那里掉头）：`ds_edge_test`，然后 槽位的标志（位 0）。
 4. 与子弹、坦克炮弹（桥除外）和飞机检测：`dh_obj`；碰到时记录槽位（HIT_BULLET_OBJECT、HIT_SHELL_OBJECT、HIT_PLANE_OBJECT），因此保留的是沿屏幕向下的最后一个。
 5. `.end`：`test_ghost`（测试构建）。
 
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
-| `ds_edge_test` | `display`，对类型 8–$0D 的每个物体 | 若某一行的跨度（从第一个点到最后一个点）碰到所在河流行的岸边，A = $02（C++ 移植的 `rowTouches`）。物体的矩形框（X 到 X + 8、16 或 32 个色钟；超过色钟 255 则没有）逐行与该行的水域空隙（`eg_*`，行的索引每次加一）比较；落在空隙内就看下一行。否则用该行的第一个和最后一个点（`edge_lo`/`edge_hi` 按尺寸放大，加上 X）与该行的数字比较（`ln_edge`），不逐点比较。 | 2 400 / 7 800 |
+| `ds_edge_test` | `display`，对类型 8–$0D 的每个物体 | 若某一行的跨度（从第一个点到最后一个点）碰到所在河流行的岸边，A = $02（C++ 移植的 `rowTouches`）。物体的矩形框（X 到 X + 8、16 或 32 个色钟，放在 E 和 D 中；超过色钟 255 则没有）逐行与该行的水域空隙（`eg_*`，行的索引每次加一）比较；落在空隙内就看下一行。否则用该行的第一个和最后一个点（该行的字节为 `ds_rowp` 减去已走过的行数，只在这里计算；`edge_lo`/`edge_hi` 按尺寸放大，加上 X）与该行的数字比较（`ln_edge`），不逐点比较。 | 2 000 / 6 600 |
 
 ## display_hits.asm：把碰撞当作几何
 
@@ -174,7 +174,7 @@
 
 ## 修改代码前要知道的事
 
-- **自修改代码**在热循环中很常见：填入的立即数和跳转目标（`ds_edge_test` 的 `.bx1/.be1/.bx2/.be2/.ex1/.ex2/.s1/.s2`；`dh_pf` 的 `.q/.bx0/.bx1/.mask/.k/.tab/.xs/.xe/.test`；`snd_sum` 的 `.jp`；各 `pk_*` 的 `.pf/.pq`）。任何变体都要逐字节核对（曾经有一个遗留的 `add a,a` 让声音翻了倍）。
+- **自修改代码**在热循环中很常见：填入的立即数和跳转目标（`ds_edge_test` 的 `.ex1/.ex2/.s1/.s2`；`dh_pf` 的 `.q/.bx0/.bx1/.mask/.k/.tab/.xs/.xe/.test`；`snd_sum` 的 `.jp`；各 `pk_*` 的 `.pf/.pq`）。任何变体都要逐字节核对（曾经有一个遗留的 `add a,a` 让声音翻了倍）。
 - **展开代码的入口点**：`snd_sum` 为处理余数会跳进 `rept` 块的中间。
 - **表按页对齐**，这样查表就是 `ld h,high table / ld l,index`：`edge_lo/edge_hi`、`edge2_lo/edge2_hi`、`obj_head`、`ov_exp2`/`ov_exp4`、`eg_*`、`bg_*`、调色板。
 - **校验**：每次修改后，`nxcheck` 每帧都与 C++ 移植比较状态、Layer 2 中每个河流行与移植中该行的河岸、逐行的河岸颜色、Copper 的列表和内存，以及每一帧的完整画面。完整一套在 2 个核心上约 25 分钟（HANDOFF.zh.md，*方法*）。汇编失败会留下旧的页：先看构建的输出。

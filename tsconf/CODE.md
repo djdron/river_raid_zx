@@ -32,10 +32,10 @@ tscheck's histogram (`TSHISTALL=file`, then `python3 src/next/tools/prof.py buil
 divided by the frames), on the check's build (`-DTEST`: the game's code; there is no screen
 memory in either). With a General Sound, so the noises cost the main CPU nothing. Two runs:
 
-- **A**: bot 1, 3 000 frames from the start: the work ~37 500 a frame on average, ~57 000 at
+- **A**: bot 1, 3 000 frames from the start: the work ~36 100 a frame on average, ~54 500 at
   most;
 - **B**: `-stress` from bridge 80, 6 000 frames (`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1
-  -stress`: all slots taken, full speed, always firing): ~62 800 on average, ~85 800 at most.
+  -stress`: all slots taken, full speed, always firing): ~59 200 on average, ~81 200 at most.
 
 The work is from the start of `apply` (after `wait_frame`) to `frame_done`: all but the wait for the frame INT. The parts below come from the histogram, which counts every instruction: `apply` and the INTs too.
 
@@ -43,27 +43,27 @@ By part (A / B):
 
 | part | A | B |
 |---|---|---|
-| the display: objects' placement and collisions, the objects' sprites (`display`, `ds_*`, `dh_*`, `hit_*`, `obj_off`) | 15 900 | 31 700 |
-| new river lines (`river_gen`, `render_line`, `line_done`, `push_line`) | 4 300 | 10 100 |
+| the display: objects' placement and collisions, the objects' sprites (`display`, `ds_*`, `dh_*`, `hit_*`, `obj_off`) | 15 000 | 29 600 |
+| new river lines (`river_gen`, `render_line`, `line_done`, `push_line`) | 4 200 | 9 800 |
 | the other sprites (`build_sprites`, `pl_*`, `deco_*`, `sfile_put`) | 2 600 | 3 400 |
 | `apply`, the panel and the INTs (`apply`, `panel_frame`, `panel_draw`, `irq`, the panel's printing) | 5 100 | 5 200 |
 | sound (`sound_driver`, `snd_*`, `gs_*`, `ay_*`) | 4 900 | 5 200 |
-| the game logic and the rest (`move_objects`, `main_loop`, `random_step`, `vbi`, …) | 6 200 | 8 500 |
+| the game logic and the rest (`move_objects`, `main_loop`, `random_step`, `vbi`, …) | 5 600 | 7 200 |
 
 The most expensive routines (A / B):
 
 | routine | A | B | file |
 |---|---|---|---|
-| `display` (own code) | 4 700 | 9 200 | display_simple |
-| `ds_edge_test` | 2 100 | 6 600 | display_simple |
-| `ds_obj` | 2 600 | 6 200 | display_objs |
+| `display` (own code) | 4 400 | 8 600 | display_simple |
+| `ds_obj` | 2 400 | 5 700 | display_objs |
+| `ds_edge_test` | 1 700 | 5 600 | display_simple |
 | `dh_pf` | 2 100 | 4 500 | dh_pf |
 | `render_line` | 1 600 | 3 800 | render |
-| `move_objects` | 1 700 | 3 400 | game |
+| `move_objects` | 1 100 | 2 100 | game |
 | `gs_send` + `gs_wait_c` + `gs_wait_d` | 2 200 | 2 100 | sound_gs |
 | `panel_frame` | 1 600 | 1 600 | panel_ts |
 | `dh_lists` | 1 400 | 1 400 | display_hits |
-| `scroll_objects` | 600 | 1 400 | river_gen |
+| `scroll_objects` | 500 | 1 100 | river_gen |
 | `ay_out` | 1 300 | 1 300 | sound_ay |
 | `draw_line` | 500 | 1 200 | river_gen |
 | `build_sprites` | 900 | 1 000 | sprites |
@@ -80,9 +80,9 @@ The most expensive routines (A / B):
 | `panel_draw` | 200 | 200 | panel_ts |
 
 At 7 MHz (`TSSPEED=1`, ~143 400 ticks a frame) the work is the same instructions: `-stress`
-from bridge 80 ~50 100 on average, ~70 700 at most, none late; at 3.5 MHz (`TSSPEED=0`, ~71 700
-a frame) bot 1 ~29 500 / ~45 600 and `-stress` from the start ~28 600 / ~44 700, none of 3 000
-late; `-stress` from bridge 80 ~49 700 / ~70 600 over 6 000 frames, none late either.
+from bridge 80 ~47 600 on average, ~66 400 at most, none late; at 3.5 MHz (`TSSPEED=0`, ~71 700
+a frame) bot 1 ~28 000 / ~43 100 and `-stress` from the start ~27 200 / ~42 500, none of 3 000
+late; `-stress` from bridge 80 ~47 200 / ~65 800 over 6 000 frames, none late either.
 
 (`prof.py` takes a routine's name from the nearest global label below the address. Addresses
 below $4000 are the start's work in INIT_PAGE: leave them out.)
@@ -113,10 +113,11 @@ else may use $E000–$E3FF, and $E400–$E4FF are its registers (`palette_lo` is
 3. `wait_frame`: HALT until the frame INT has come (`frame_flag`), at `FRAME_LINE`, below the panel.
 4. `apply`: everything built goes live (the scroll, the sound, the colours, the SFILE and the
    INT's event for the frame to come).
-5. `snd_frame`: the sound of the frame now shown, as the Next's `pokey_frame` right after its `apply`: the AYs' tones out at once; on the Covox its samples too (`cvx_frame`); a card makes its own when `apply` sends it the registers.
-6. `panel_draw`: the panel's characters that changed and the scrolling line's new ones, into
-   tile layer 1's map (after `apply`: it may take a while, and the panel is shown only from row
-   184).
+5. `panel_draw`: the panel's characters that changed and the scrolling line's new ones, into
+   tile layer 1's map, right after `apply`: the map is the one shown and the frame INT comes just
+   above the panel, so they must be written before the beam gets there (at 3.5 MHz the Covox's
+   samples, made first, took it past).
+6. `snd_frame`: the sound of the frame now shown, as the Next's `pokey_frame` right after its `apply`: the AYs' tones out at once; on the Covox its samples too (`cvx_frame`); a card makes its own when `apply` sends it the registers.
 
 While the picture is drawn the INT comes twice, at the events of the list `apply` armed
 (`ev_panel`): EV_T1X at the scrolling line's row (tile layer 1's X, T1XOFFS), then the frame's
@@ -135,7 +136,7 @@ The game's code, one file for both machines; what differs is under `ifdef NEXTBU
 - `river_gen.asm`, `panel.asm`, `display.asm`, `display_simple.asm`, `display_hits.asm`, `dh_pf.asm`, `vars.inc`, `font.inc`, `random.inc`, `poly.inc`: the same for both.
 - `spans.asm`: `rl_next` (the Next's `render_line` helper) only on the Next.
 - `game.asm`: `tm_colour` writes BORDER here (a CRAM entry: `TM_*` are group 11's free entries from 2, their colours set by `tm_cram`), and `TM_COLOUR` calls it only while T is on; `push_line` moves `scroll` in a ring of 512 lines (9 bits) and draws into the picture's line `scroll + RIVER_TOP`.
-- `play.asm`: `clear_layer2_page` is each machine's own (here in river_raid.asm, the DMA); `read_input` here without CAPS + 1 (no 60 Hz), CAPS + 2 (sound off), the second Kempston and the Mega Drive pad; its CAPS + 3 goes round three speeds (14, 7, 3.5 MHz), and on the Covox none (`cv_on`).
+- `play.asm`: `clear_layer2_page` is each machine's own (here in river_raid.asm, the DMA); `read_input` here without CAPS + 1 (no 60 Hz), CAPS + 2 (sound off), the second Kempston and the Mega Drive pad; its CAPS + 3 goes round three speeds (14, 7, 3.5 MHz), on the Covox too (`cpu_spd`: at 3.5 `cvx_frame` makes no samples).
 - `sound.asm`: here only `sound_driver` and `sound_random`; the Next's `pokey_frame` and the DMA are `ifdef NEXTBUILD`.
 - `sound_pulses.asm`, `sound_handlers.asm`, `pokey_ring.asm`: POKEY's samples on another processor: the General Sound's program (`src/tsconf/gs/gs_pokey.asm`, `-DGSBUILD`) and the Covox's sound (`sound_covox.asm`) both include `pokey_ring.asm`; no `mul` (adds), and the 17-bit counter's pointer wraps at $C0 on the card (its 16K at $C000), at $0000 elsewhere.
 - `display_objs.asm`, `render.asm`, `sprites.asm`, `load_rom.asm`, `unpack.asm`, `river_raid.asm`: each machine has its own (here in `src/tsconf/`, below), with the Next's names where they do the same job; `ds_obj` writes its slot's one SFILE entry (`spr_obj`) from `obj_pic` (the Next's writes the slot's two sprites).
@@ -242,7 +243,7 @@ Z80 at 12 MHz; the main CPU sends POKEY's registers once a frame. The pure tones
 | routine | called | what and how | A / B |
 |---|---|---|---|
 | `sound_driver` | `vbi` | The original's driver (as the Next's). | 840 / 1 000 |
-| `snd_frame` | `main_frame`, right after `apply` | `ay_frame` (the AYs' tones; a card makes its samples itself); on the Covox (`cv_on`) `cvx_frame`. | |
+| `snd_frame` | `main_frame`, after `apply` and `panel_draw` | `ay_frame` (the AYs' tones; a card makes its samples itself); on the Covox (`cv_on`) `cvx_frame`. | |
 | `snd_out` | `apply` | With a card `gs_send`; else nothing. | |
 | `ay_frame` | `snd_frame`, `cvx_frame` | `src/ay_tones.asm` ([../CODE.md](../CODE.md)): POKEY's channel 1 the second chip's A, 2 its B, 3 the first's B, 4 its C; out at once (`ay_done`: `ay_out`). | 600 / 800 |
 | `ay_out` | `ay_frame` | `sound_ay.asm`: the 14 registers the four channels use, from `ay_regs`: the second chip's 0–3, 7–9, the first's 2–5, 7, 9, 10 (the first left selected). | 1 300 / 1 300 |
@@ -258,7 +259,7 @@ The card's program, `src/tsconf/gs/gs_pokey.asm` (built separately into `build/g
 | `gs_int` | The card's INT, 37 500 a second: a DDA (`DDA_STEP` 108 of 256) takes a sample from the ring 15 820 times a second, latches it into all four DACs (`ld a,(hl)` from $6000, $6100, $6200, $6300 + level): 1 and 2 left, 3 and 4 right, each side the sum of its two. As the Covox's `line_int`: the DDA's fraction (`.f`) and the ring's place (`.p`, `rp`) are its LDs' operands, only AF and HL; once in 256 samples (`.page`) the ring's next page and the lease (`LEASE_PAGES` past the last registers, then its `jr` turned off: silence). |
 | `poly_make` | POKEY's 17-bit counter's bits into $C000–$FFFF (16K), from the recurrence q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17) and its seeds; the Next makes them the same way (`poly_make`). |
 | `tables_make` | `snd_tables`, `snd_mod15/31`, `g4_tab` (as the Next's `sound_init7`). |
-| `pokey_frame`, `snd_fill`, `snd_sum` | The Next's, without the AY and the zxnDMA, at 4 a volume step, not 8 (up to 60 × 4 = 240: at 8 four channels wrapped past 255 when explosions met, a hiss), the two DACs a side making it as loud; the pure tones always left out (the ZX's AYs play them). Also: the samples ahead of the INT's place (`rp`) up to `SND_LEAD` (640, 2 frames), at most `SND_CAP`, the last level held past them (`SND_HOLD`). With `SND_SKIP` (the Covox: 480) a frame that wants more (a late one) makes `SND_FRAME` (320), the last level before them; with `SND_DMA` (the Covox) the fills are the includer's `snd_dma_fill` (`fill_ring`) and the samples an even number a frame; on the card both 0. |
+| `pokey_frame`, `snd_fill`, `snd_sum` | The Next's, without the AY and the zxnDMA, at 4 a volume step, not 8 (up to 60 × 4 = 240: at 8 four channels wrapped past 255 when explosions met, a hiss), the two DACs a side making it as loud; the pure tones always left out (the ZX's AYs play them). Also: the samples ahead of the INT's place (`rp`) up to `SND_LEAD` (640, 2 frames), at most `SND_CAP`. With `SND_SKIP` (the Covox: 480) a frame that wants more (a late one) makes `SND_FRAME` (320), the last level before them; with `SND_DMA` (the Covox) the fills are the includer's `snd_dma_fill` (`fill_ring`), not waited for: `SND_WHILE` (the AYs' tones) runs meanwhile, then `dma_wait`; the samples an even number a frame; on the card both 0. |
 | `src/sound_pulses.asm`, `src/sound_handlers.asm` | The Next's, through `pokey_ring.asm`: the 17-bit counter's pointer wraps to $C0 here (its 16K at $C000, `GSBUILD`), and no `mul`. |
 
 Its memory: $4000 the vectors, $4141 the handler, $4200 on the variables, `snd_tables` at
@@ -273,10 +274,11 @@ The General Sound's work done by the main CPU when the start finds no card: `pok
 |---|---|---|
 | `covox_init` | `start`, when `gs_load` found no card | Page 4 at $0000: `poly_make` (the 17-bit counter's 16K), `tables_make` (`snd_tables`, `snd_mod15/31`, `g4_tab` in page 5); the ring ($F800–$FBFF) and the channels quiet; `snd_w` and the INT's place at the ring's start; `cv_on` 1. |
 | `line_int` | the line INT (vector $FD), every line | The ring's sample to port $FB (`ld a,(nn)`: its operand `SND_RP`); a DDA (`DDA_STEP` 253 of 256) decides whether the place moves on: the operand's low byte, the high one a time in 256, wrapped round the 1K ring by `and $FB`. ~150 ticks, 320 a frame. |
-| `cvx_frame` | `snd_frame` (with `cv_on`) | `ay_frame` (the tones out at once), then page 4 at $0000, `pokey_frame` (the samples from `snd_w`, up to `SND_LEAD` (640) ahead of the INT; the tones left out), the Atari's page back. |
-| `snd_dma_fill` | `pokey_frame` (its `fill_ring`, `SND_DMA`) | DE bytes of A from HL (even) in the ring by the DMA's fill (mode $04, its word `cv_word`), up to the ring's end and on from its start, 256 words at most a time; waits for the DMA first and at the end. Each frame's stretch zeroed, a late frame's skipped samples, the held level: ~17 000 ticks a frame less than `snd_fill`'s loop (~49 a byte). |
+| `cvx_frame` | `snd_frame` (with `cv_on`) | At 3.5 MHz (`cpu_spd` 0) only `ay_frame`, the line INT off (INTMASK 1, `cv_live` 0) the first time; back from it `cvx_start` first. Else page 4 at $0000, `pokey_frame` (the samples from `snd_w`, up to `SND_LEAD` (640) ahead of the INT; the tones left out), the Atari's page back. |
+| `cvx_start` | `restart`, `cvx_frame` | Right after a frame's INT: the ring, `snd_w`, `SND_RP` and the DDA from their start, `cv_live` 1, INTMASK 3 (the line INT too): the samples stand to the frames the same way however long the start took. | |
+| `snd_dma_fill` | `pokey_frame` (its `fill_ring`, `SND_DMA`) | DE bytes of A from HL (even) in the ring by the DMA's fill (mode $04, its word `cv_word`): one burst, two over the ring's end (256 words at most: `SND_SKIP` keeps a frame under); waits for the DMA before, not after: `pokey_frame` makes the AYs' tones meanwhile (`SND_WHILE`) and then waits. Each frame's stretch zeroed: ~17 000 ticks a frame less than `snd_fill`'s loop (~49 a byte). |
 
-`restart` sets INTMASK 1 (the frame INT); with `cv_on`, after the next frame INT (`wait_frame`), the ring, `snd_w` and the DDA from their start and INTMASK 3 (the line INT too): the samples stand to the frames the same way however long the start took; the vector table has `line_int` at $FD always. `read_input`'s CAPS + 3 does nothing with `cv_on`: 14 MHz always. Memory: page 4 the 17-bit counter (at $0000 only during `pokey_frame`), page 5 the tables (`g4_tab` ending at $6200, `snd_tables`, `snd_mod15/31` after `rnd_tab`), page 6 the ring at $F800 with the stack above it (400 bytes at least, asserted). Checked by `make check`'s run without a card (`TSGS=0`).
+`restart` sets INTMASK 1 (the frame INT); with `cv_on`, after the next frame INT (`wait_frame`), `cvx_start`; the vector table has `line_int` at $FD always. `read_input`'s CAPS + 3 goes round 14, 7 and 3.5 MHz on the Covox too: at 3.5 the line INT alone would take ~60% of the frame, so `cvx_frame` turns it off there. Memory: page 4 the 17-bit counter (at $0000 only during `pokey_frame`), page 5 the tables (`g4_tab` ending at $6200, `snd_tables`, `snd_mod15/31` after `rnd_tab`), page 6 the ring at $F800 with the stack above it (400 bytes at least, asserted). Checked by `make check`'s run without a card (`TSGS=0`).
 
 ## load_rom.asm (INIT_PAGE, SPG builds): the cartridge from the SD card
 
@@ -312,7 +314,7 @@ sector buffer is SPANS (free after the start).
 - **The DMA** is shared by the picture's clearing (`clear_layer2_page`), the SFILE's copy
   (`sfile_put`, by the CPU while the DMA is busy) and a new line's fills (`render_line`, which
   waits for it).
-- **The checks**: `make check` (3 000 frames; `FRAMES=`), and with a bot, `-stress`, TSBRIDGE, TSSPEED=1 (7 MHz), TSGS=neo or 0, as in [README.md](README.md). After any change: the state, the bank colour by line, the General Sound's registers and the machine's picture of every frame pixel for pixel.
+- **The checks**: `make check` (3 000 frames; `FRAMES=`), and with a bot, `-stress`, TSBRIDGE, TSSPEED=1 (7 MHz) or 0 (3.5: `cpu_spd` too), TSGS=neo or 0, as in [README.md](README.md). After any change: the state, the bank colour by line, the General Sound's registers and the machine's picture of every frame pixel for pixel.
 - **Measuring**: `TSHISTALL=file` (every instruction's time over the run, the start, the INTs
   and the wait included), then `python3 src/next/tools/prof.py build/test.sym file 60`; the work's
   average and maximum are in tscheck's last lines. `TSMSHOT=k` writes each machine frame from
@@ -322,4 +324,4 @@ sector buffer is SPANS (free after the start).
   `TSVOL=1`: the frames' sums of POKEY's volumes and the card's highest level (it must stay at
   most 255). `TSHISTMIN=n` with `TSHISTALL`: only the frames with n ticks of work or more (the
   heavy ones; their number printed). `TSHISTN=file` (with `TSHISTALL`): how many times each
-  instruction ran. `TSPAGES=1`: the writes to PAGE0–3 a frame and where from.
+  instruction ran. `TSPAGES=1`: the writes to PAGE0–3 a frame and where from. `TSTRACE=n`: each instruction's tick and PC over frames n − 1 and n and the DMA's transfers then (`D start length ctrl src dst len num`), the frame's ends (`E`), to `TSTRACEOUT` (default /tmp/tstrace.txt): a frame's timeline, the DMA beside the CPU.

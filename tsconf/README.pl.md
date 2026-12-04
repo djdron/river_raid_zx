@@ -9,7 +9,7 @@ oba: [strona główna](../README.pl.md)), pokazany po TS-Confowemu. Tylko 50 Hz 
 
 Jeden program, `river_raid.spg`, dla Wild Commander (SPG 1.0). Czyste tony na AY TurboSound;
 szumy na General Sound (oryginalnej karcie albo NeoGS), jeśli start ją znajdzie: 14, 7 lub 3,5
-MHz (CAPS + 3). Bez niej szumy na Covox (port $FB), próbki robi główny procesor: zawsze 14 MHz.
+MHz (CAPS + 3). Bez niej szumy na Covox (port $FB), próbki robi główny procesor: 14 lub 7 MHz (przy 3,5 tylko tony).
 
 Jak to działa na obu maszynach, dla wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md).
 
@@ -38,7 +38,7 @@ Kod źródłowy procedura po procedurze, co zmieniono we wspólnym kodzie Next, 
   jego wierszu; warstwa kafelków 0 to szarość pod znakami (zakrywa tam sprite'y rzeki);
   wskazówka i logo to sprite'y nad nią.
 - Warstwa kafelków 0 jest też czarna nad rzeką.
-- Sterowanie: Q A O P, Spacja lub M ogień, Enter START, G SELECT, H pauza, T praca klatki na ramce (każda część w swoim kolorze, jak na Next), CAPS + 3 (z General Sound) taktowanie procesora: 14, 7, 3,5 MHz po kolei; Kempston.
+- Sterowanie: Q A O P, Spacja lub M ogień, Enter START, G SELECT, H pauza, T praca klatki na ramce (każda część w swoim kolorze, jak na Next), CAPS + 3 taktowanie procesora: 14, 7, 3,5 MHz po kolei (na Covox przy 3,5 tylko tony AY); Kempston.
 - Dźwięk: czyste tony na dwóch AY TurboSound, jak na Next (`sound_ay.asm`; kod AY wspólny z
   Next, `src/ay_tones.asm`); reszta (szum, wybuchy, rakieta) na General Sound (oryginalnej karcie
   albo NeoGS), jeśli jest: własny Z80 karty gra ją tak, jak DAC Next (`src/tsconf/gs/`,
@@ -51,20 +51,21 @@ Kod źródłowy procedura po procedurze, co zmieniono we wspólnym kodzie Next, 
   przestała odpowiadać: brak dźwięku. W Xpeccy: włączyć General Sound.
 - Bez General Sound (`covox_init` na starcie): główny procesor wykonuje kod karty
   (`src/pokey_ring.asm`, ten sam co w programie karty) zaraz po apply do pierścienia pod $F800, 2
-  klatki naprzód, tony na AY jak z kartą; liniowe INT płyty, w każdej linii (320 na klatkę),
-  wysyła następną próbkę do portu $FB: 15 812 na sekundę. INT zajmuje ~17% klatki przy 14 MHz,
-  więc wtedy nie ma CAPS + 3 (`sound_covox.asm`). Pierścień wypełnia DMA płyty; przy 7 MHz gra
-  bota się mieści, a na pełnej prędkości od mostu 80 spóźnia się ~0,1% klatek (dźwięk wtedy
-  trochę przeskakuje). W Xpeccy: włączyć Covox (Covox w Xpeccy+ był obok AY cztery razy cichszy,
-  niż powinien: jego issue 24, naprawione).
+  klatki naprzód, tony na AY jak z kartą; liniowe INT płyty, w każdej linii (320 na klatkę), wysyła
+  następną próbkę do portu $FB: 15 812 na sekundę. INT zajmuje ~16% klatki przy 14 MHz i ~31% przy
+  7: obie się mieszczą, bez spóźnień nawet na pełnej prędkości od mostu 80; przy 3,5 MHz zająłby
+  ~60%, więc tam próbki stają i grają tylko tony AY (`sound_covox.asm`). Pierścień wypełnia DMA
+  płyty. W Xpeccy: włączyć Covox (Covox w Xpeccy+ był obok AY cztery razy cichszy, niż powinien:
+  jego issue 24, naprawione).
 
 Przy 14 MHz praca klatki (od apply do zbudowania następnej, wszystko oprócz czekania) zajmuje
-średnio ~36 500 taktów w trybie pokazowym (~50 300 najwyżej), ~61 600 na pełnej prędkości z
-ciągłym ogniem od mostu 80 (-stress), ~85 300 najwyżej, z ~287 000; przy 7 MHz -stress od mostu
-80 ~50 100 / ~70 700 z ~143 400; przy 3,5 MHz (CAPS + 3) ~49 700 / ~70 600 z ~71 700. Przy
-żadnej prędkości żadna klatka się nie spóźnia, nawet na pełnej prędkości od mostu 80 ze
-wszystkimi miejscami zajętymi. Na Covox przy 14 MHz, z jego INT: ~55 900 / ~72 300 w trybie
-pokazowym, ~99 300 / ~138 800 na pełnej prędkości od mostu 80.
+średnio ~36 500 taktów w trybie pokazowym (~50 300 najwyżej), ~59 200 na pełnej prędkości z ciągłym
+ogniem od mostu 80 (-stress), ~81 200 najwyżej, z ~287 000; przy 7 MHz -stress od mostu 80 ~47 600 /
+~66 400 z ~143 400; przy 3,5 MHz (CAPS + 3) ~47 200 / ~65 800 z ~71 700. Przy żadnej prędkości żadna
+klatka się nie spóźnia, nawet na pełnej prędkości od mostu 80 ze wszystkimi miejscami zajętymi. Na
+Covox, z jego INT: przy 14 MHz ~53 500 / ~69 800 w trybie pokazowym, ~101 000 / ~131 500 na pełnej
+prędkości od mostu 80; przy 7 MHz ~101 700 / ~135 400 z ~143 400; przy 3,5 MHz (bez próbek) ~46 400
+/ ~60 200. Bez spóźnień.
 
 Pamięć (okna po 16K): $0000 RAM Atari (strona 1; praca startu, strona 3, póki trwa), $4000
 bufory, czcionka OS pod $7D00 (strona 5; `render_line` wstawia tam stronę obrazu, gdy rysuje),
@@ -84,7 +85,7 @@ Te polecenia wykonuje się w `src/tsconf/` (z katalogu głównego: `make -C src/
     make palette    zapisuje na nowo palette_ts.inc (kolory portu C++ w poziomach płyty)
 
 `build/tools/tscheck` umie też grać: `-bot N` (wymyślony gracz z nxcheck), `-stress`,
-`-start N`; TSBRIDGE, TSGHOST, NXGAME jak w nxcheck; TSSPEED=1 przy 7 MHz; TSBORDER=1 T włączone (TSFULL=1 z TSSHOT=k: klatki z ramką); TSGS=neo NeoGS,
+`-start N`; TSBRIDGE, TSGHOST, NXGAME jak w nxcheck; TSSPEED=1 przy 7 MHz, 0 przy 3,5; TSTRACE=n takt i PC każdego rozkazu w klatkach n − 1 i n oraz transfery DMA (oś czasu klatki, do TSTRACEOUT albo /tmp/tstrace.txt); TSBORDER=1 T włączone (TSFULL=1 z TSSHOT=k: klatki z ramką); TSGS=neo NeoGS,
 TSGS=0 bez karty (Covox: jego próbki); TSWAV=plik, TSWAVCPP=plik próbki karty i POKEY portu
 C++ z tą samą częstotliwością (pliki WAV do posłuchania).
 

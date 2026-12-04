@@ -29,8 +29,8 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 
 時間は TSConf コアの 14 MHz（CPU のクロック）でのティック数で、1 フレームは約 286 800。tscheck のヒストグラム（`TSHISTALL=ファイル`、次に `python3 src/next/tools/prof.py build/test.sym ファイル 60`、フレーム数で割る）から、チェック用ビルド（`-DTEST`：ゲームのコード。どちらにも画面メモリーはない）で。General Sound あり、なのでノイズはメイン CPU に何も負担をかけない。2 つの実行：
 
-- **A**：bot 1、開始から 3 000 フレーム：仕事は 1 フレーム平均約 37 500、最大約 57 000；
-- **B**：橋 80 から `-stress`、6 000 フレーム（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：全スロット使用、全速、撃ちっぱなし）：平均約 62 800、最大約 85 800。
+- **A**：bot 1、開始から 3 000 フレーム：仕事は 1 フレーム平均約 36 100、最大約 54 500；
+- **B**：橋 80 から `-stress`、6 000 フレーム（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：全スロット使用、全速、撃ちっぱなし）：平均約 59 200、最大約 81 200。
 
 処理は `apply` の始め（`wait_frame` の後）から `frame_done` まで：フレーム割り込みの待ち以外すべて。下の各部分はヒストグラムからで、すべての命令を数える：`apply` と割り込みも含む。
 
@@ -38,27 +38,27 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 
 | 部分 | A | B |
 |---|---|---|
-| 表示：物体の配置と衝突、物体のスプライト（`display`、`ds_*`、`dh_*`、`hit_*`、`obj_off`） | 15 900 | 31 700 |
-| 新しい川のライン（`river_gen`、`render_line`、`line_done`、`push_line`） | 4 300 | 10 100 |
+| 表示：物体の配置と衝突、物体のスプライト（`display`、`ds_*`、`dh_*`、`hit_*`、`obj_off`） | 15 000 | 29 600 |
+| 新しい川のライン（`river_gen`、`render_line`、`line_done`、`push_line`） | 4 200 | 9 800 |
 | ほかのスプライト（`build_sprites`、`pl_*`、`deco_*`、`sfile_put`） | 2 600 | 3 400 |
 | `apply`、パネル、割り込み（`apply`、`panel_frame`、`panel_draw`、`irq`、パネル表示） | 5 100 | 5 200 |
 | サウンド（`sound_driver`、`snd_*`、`gs_*`、`ay_*`） | 4 900 | 5 200 |
-| ゲームロジックとその他（`move_objects`、`main_loop`、`random_step`、`vbi`、…） | 6 200 | 8 500 |
+| ゲームロジックとその他（`move_objects`、`main_loop`、`random_step`、`vbi`、…） | 5 600 | 7 200 |
 
 最も重いルーチン（A / B）：
 
 | ルーチン | A | B | ファイル |
 |---|---|---|---|
-| `display`（自身のコード） | 4 700 | 9 200 | display_simple |
-| `ds_edge_test` | 2 100 | 6 600 | display_simple |
-| `ds_obj` | 2 600 | 6 200 | display_objs |
+| `display`（自身のコード） | 4 400 | 8 600 | display_simple |
+| `ds_obj` | 2 400 | 5 700 | display_objs |
+| `ds_edge_test` | 1 700 | 5 600 | display_simple |
 | `dh_pf` | 2 100 | 4 500 | dh_pf |
 | `render_line` | 1 600 | 3 800 | render |
-| `move_objects` | 1 700 | 3 400 | game |
+| `move_objects` | 1 100 | 2 100 | game |
 | `gs_send` + `gs_wait_c` + `gs_wait_d` | 2 200 | 2 100 | sound_gs |
 | `panel_frame` | 1 600 | 1 600 | panel_ts |
 | `dh_lists` | 1 400 | 1 400 | display_hits |
-| `scroll_objects` | 600 | 1 400 | river_gen |
+| `scroll_objects` | 500 | 1 100 | river_gen |
 | `ay_out` | 1 300 | 1 300 | sound_ay |
 | `draw_line` | 500 | 1 200 | river_gen |
 | `build_sprites` | 900 | 1 000 | sprites |
@@ -74,7 +74,7 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 | `sfile_put` | 300 | 300 | river_raid |
 | `panel_draw` | 200 | 200 | panel_ts |
 
-7 MHz（`TSSPEED=1`、1 フレーム約 143 400 ティック）では仕事は同じ命令：橋 80 から `-stress` で平均約 50 100、最大約 70 700、遅れなし。3.5 MHz（`TSSPEED=0`、1 フレーム約 71 700）では bot 1 が約 29 500 / 約 45 600、開始から `-stress` が約 28 600 / 約 44 700、3 000 フレーム中遅れなし。橋 80 から `-stress` は約 49 700 / 約 70 600（6 000 フレーム）、こちらも遅れなし。
+7 MHz（`TSSPEED=1`、1 フレーム約 143 400 ティック）では仕事は同じ命令：橋 80 から `-stress` で平均約 47 600、最大約 66 400、遅れなし。3.5 MHz（`TSSPEED=0`、1 フレーム約 71 700）では bot 1 が約 28 000 / 約 43 100、開始から `-stress` が約 27 200 / 約 42 500、3 000 フレーム中遅れなし。橋 80 から `-stress` は約 47 200 / 約 65 800（6 000 フレーム）、こちらも遅れなし。
 
 （`prof.py` はアドレスの下で最も近いグローバルラベルをルーチン名にします。$4000 未満のアドレスは INIT_PAGE での
 起動処理なので除外してください。）
@@ -100,8 +100,8 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 2. 通常：`prepare` → `display` → `build_sprites` → `main_loop` → `vbi`。リセット中（`busy`）：`display` → `build_sprites` → `clear_layer2_page` →（最後のフレームで `finish_reset`）→ `vbi`。
 3. `wait_frame`：フレーム割り込み（`frame_flag`）が来るまで HALT。パネルの下の `FRAME_LINE` で来る。
 4. `apply`：作ったものすべてが有効になる（スクロール、サウンド、色、SFILE、次のフレームの割り込みイベント）。
-5. `snd_frame`：いま表示しているフレームの音。Next の `pokey_frame` が `apply` の直後に動くのと同じ：AY の純音をすぐ出力；Covox ではそのサンプルも（`cvx_frame`）；カードは `apply` がレジスターを送ると自分で作る。
-6. `panel_draw`：変わったパネルの文字とスクロールテキストの新しい文字を、タイル層 1 のマップへ（`apply` の後：時間がかかることがあり、パネルは 184 行目からしか見えない）。
+5. `panel_draw`：変わったパネルの文字とスクロールテキストの新しい文字を、`apply` の直後にタイル層 1 のマップへ：マップは表示中のもので、フレーム INT はパネルのすぐ上で来るので、ビームが来る前に書く必要がある（3.5 MHz では先に作る Covox のサンプルのせいでビームが先に来た）。
+6. `snd_frame`：いま表示しているフレームの音。Next の `pokey_frame` が `apply` の直後に動くのと同じ：AY の純音をすぐ出力；Covox ではそのサンプルも（`cvx_frame`）；カードは `apply` がレジスターを送ると自分で作る。
 
 画像が描かれる間、割り込みは `apply` が設定したリスト（`ev_panel`）のイベントで 2 回来る：スクロールテキストの行で EV_T1X（タイル層 1 の X、T1XOFFS）、次にパネルの下でフレームの割り込み（EV_END）。それぞれ前の行の右ボーダーで来て（HSINT = 208）、T1XOFFS は次の次の行から使われるので、どの CPU 速度でも、仕事がどこにあっても、スクロールテキストは正しい位置にある。パネルにほかの割り込みはいらない：タイル層 1 の Y は変わらず、X はフレームの上からパネルのもの（`river_regs`）。岸の色もいらない：各ラインのドットは唯一のパレットのその色のエントリにある。
 
@@ -114,7 +114,7 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 - `river_gen.asm`、`panel.asm`、`display.asm`、`display_simple.asm`、`display_hits.asm`、`dh_pf.asm`、`vars.inc`、`font.inc`、`random.inc`、`poly.inc`：両方で同じ。
 - `spans.asm`：`rl_next`（Next の `render_line` の補助）は Next だけ。
 - `game.asm`：`tm_colour` はここでは BORDER に書く（CRAM のエントリ：`TM_*` はグループ 11 の 2 以降の空きエントリで、色は `tm_cram` が設定）、`TM_COLOUR` は T がオンの間だけそれを呼ぶ；`push_line` は `scroll` を 512 ライン（9 ビット）のリングで進め、画面の `scroll + RIVER_TOP` 行に描く。
-- `play.asm`：`clear_layer2_page` は機種ごとに独自（ここでは river_raid.asm、DMA）；ここの `read_input` には CAPS + 1（60 Hz なし）、CAPS + 2（サウンドオフ）、2 つ目の Kempston、メガドライブのパッドがない；その CAPS + 3 は 3 つの速さ（14、7、3.5 MHz）を順に切り替え、Covox のときはない（`cv_on`）。
+- `play.asm`：`clear_layer2_page` は機種ごとに独自（ここでは river_raid.asm、DMA）；ここの `read_input` には CAPS + 1（60 Hz なし）、CAPS + 2（サウンドオフ）、2 つ目の Kempston、メガドライブのパッドがない；その CAPS + 3 は 3 つの速さ（14、7、3.5 MHz）を順に切り替え、Covox のときも同じ（`cpu_spd`：3.5 では `cvx_frame` がサンプルを作らない）。
 - `sound.asm`：ここでは `sound_driver` と `sound_random` だけ；Next の `pokey_frame` と DMA は `ifdef NEXTBUILD` の下。
 - `sound_pulses.asm`、`sound_handlers.asm`、`pokey_ring.asm`：別のプロセッサでの POKEY のサンプル：General Sound のプログラム（`src/tsconf/gs/gs_pokey.asm`、`-DGSBUILD`）と Covox のサウンド（`sound_covox.asm`）がどちらも `pokey_ring.asm` を取り込む；`mul` なし（加算）、17 ビットカウンタのポインタはカード上では $C0 で（その 16K は $C000）、それ以外では $0000 で折り返す。
 - `display_objs.asm`、`render.asm`、`sprites.asm`、`load_rom.asm`、`unpack.asm`、`river_raid.asm`：機種ごとに独自（ここでは `src/tsconf/`、下記）、同じ仕事をするところは Next の名前；`ds_obj` はスロットの SFILE エントリ 1 つ（`spr_obj`）を `obj_pic` から書く（Next のものはスロットの 2 つのスプライト）。
@@ -203,7 +203,7 @@ Next の `pokey_frame`（サンプル、パルス、17 ビットカウンタ）�
 | ルーチン | 呼び出し | 何をどうする | A / B |
 |---|---|---|---|
 | `sound_driver` | `vbi` | 元のドライバ（Next と同じ）。 | 840 / 1 000 |
-| `snd_frame` | `main_frame`、`apply` の直後 | `ay_frame`（AY の純音；カードはサンプルを自分で作る）；Covox のとき（`cv_on`）は `cvx_frame`。 | |
+| `snd_frame` | `main_frame`、`apply` と `panel_draw` の後 | `ay_frame`（AY の純音；カードはサンプルを自分で作る）；Covox のとき（`cv_on`）は `cvx_frame`。 | |
 | `snd_out` | `apply` | カードがあれば `gs_send`；なければ何もしない。 | |
 | `ay_frame` | `snd_frame`、`cvx_frame` | `src/ay_tones.asm`（[../CODE.ja.md](../CODE.ja.md)）：POKEY のチャンネル 1 は 2 番目のチップの A、2 はその B、3 は 1 番目の B、4 はその C；すぐ出力（`ay_done`：`ay_out`）。 | 600 / 800 |
 | `ay_out` | `ay_frame` | `sound_ay.asm`：4 チャンネルが使う 14 個のレジスターを `ay_regs` から：2 番目のチップの 0–3、7–9、1 番目の 2–5、7、9、10（最後に 1 番目を選択）。 | 1 300 / 1 300 |
@@ -219,7 +219,7 @@ Next の `pokey_frame`（サンプル、パルス、17 ビットカウンタ）�
 | `gs_int` | カードの割り込み、毎秒 37 500 回：DDA（`DDA_STEP` 108/256）が毎秒 15 820 回リングからサンプルを取り、4 つの DAC すべてにラッチする（$6000、$6100、$6200、$6300 + レベルから `ld a,(hl)`）：1 と 2 は左、3 と 4 は右、片側はその 2 つの和。Covox の `line_int` と同じく：DDA の端数（`.f`）とリングの位置（`.p`、`rp`）は LD のオペランド、AF と HL だけ；256 サンプルに 1 回（`.page`）リングの次のページとリース（最後のレジスターから `LEASE_PAGES` ページ、その後 `jr` を止める：無音）。 |
 | `poly_make` | POKEY の 17 ビットカウンタのビットを $C000–$FFFF（16K）へ。漸化式 q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17) と初期値から作る。Next も同じように作る（`poly_make`）。 |
 | `tables_make` | `snd_tables`、`snd_mod15/31`、`g4_tab`（Next の `sound_init7` と同じ）。 |
-| `pokey_frame`、`snd_fill`、`snd_sum` | Next のものから AY と zxnDMA を除き、音量 1 段 4（8 ではない）（最大 60 × 4 = 240：8 では爆発が重なると 4 チャンネルが 255 を超えて折り返し、シューという音）、片側 2 つの DAC で同じ大きさ；純音は常に除く（ZX の AY が鳴らす）。また：サンプルは INT の位置（`rp`）より `SND_LEAD`（640、2 フレーム）先まで、最大 `SND_CAP`、その先は最後のレベルを保つ（`SND_HOLD`）。`SND_SKIP`（Covox：480）があると、それより多く欲しいフレーム（遅れたフレーム）は `SND_FRAME`（320）個作り、その前を最後のレベルで；`SND_DMA`（Covox）があると埋めはインクルードする側の `snd_dma_fill`（`fill_ring`）、サンプル数は 1 フレーム偶数；カードでは両方 0。 |
+| `pokey_frame`、`snd_fill`、`snd_sum` | Next のものから AY と zxnDMA を除き、音量 1 段 4（8 ではない）（最大 60 × 4 = 240：8 では爆発が重なると 4 チャンネルが 255 を超えて折り返し、シューという音）、片側 2 つの DAC で同じ大きさ；純音は常に除く（ZX の AY が鳴らす）。また：サンプルは INT の位置（`rp`）より `SND_LEAD`（640、2 フレーム）先まで、最大 `SND_CAP`。`SND_SKIP`（Covox：480）があると、それより多く欲しいフレーム（遅れたフレーム）は `SND_FRAME`（320）個作り、その前を最後のレベルで；`SND_DMA`（Covox）があると埋めはインクルードする側の `snd_dma_fill`（`fill_ring`）で、終わりを待たない：その間に `SND_WHILE`（AY の純音）、それから `dma_wait`；サンプル数は 1 フレーム偶数；カードでは両方 0。 |
 | `src/sound_pulses.asm`、`src/sound_handlers.asm` | Next のもの、`pokey_ring.asm` 経由：17 ビットカウンタのポインタはここでは $C0 で折り返し（その 16K は $C000、`GSBUILD`）、`mul` なし。 |
 
 そのメモリ：$4000 ベクタ、$4141 ハンドラ、$4200 から変数、$4300 に `snd_tables`、$4400/$4500 に
@@ -234,10 +234,11 @@ Next の `pokey_frame`（サンプル、パルス、17 ビットカウンタ）�
 |---|---|---|
 | `covox_init` | `start`、`gs_load` がカードを見つけなかったとき | ページ 4 を $0000 に：`poly_make`（17 ビットカウンタの 16K）、`tables_make`（`snd_tables`、`snd_mod15/31`、`g4_tab` はページ 5）；リング（$F800–$FBFF）とチャンネルを無音に；`snd_w` と割り込みの位置をリングの先頭に；`cv_on` を 1 に。 |
 | `line_int` | ライン INT（ベクタ $FD）、毎ライン | リングのサンプルをポート $FB へ（`ld a,(nn)`：そのオペランドが `SND_RP`）；DDA（`DDA_STEP` 256 回中 253 回）が位置を進めるか決める：オペランドの下位バイト、上位は 256 回に 1 回、`and $FB` で 1K のリングを回る。約 150 クロック、1 フレーム 320 回。 |
-| `cvx_frame` | `snd_frame`（`cv_on` のとき） | `ay_frame`（純音をすぐ出力）、次にページ 4 を $0000 に、`pokey_frame`（`snd_w` から、INT より `SND_LEAD`（640）先まで；純音は除く）、Atari のページを戻す。 |
-| `snd_dma_fill` | `pokey_frame`（その `fill_ring`、`SND_DMA`） | DMA のフィル（モード $04、そのワード `cv_word`）でリングの HL（偶数）から DE バイトを A で埋める。リングの終わりまで、続きはその先頭から、1 回に最大 256 ワード；前と最後に DMA を待つ。各フレームの区間を 0 に、遅れたフレームの飛ばしたサンプル、保持するレベル：`snd_fill` のループ（1 バイト約 49）より 1 フレーム約 17 000 クロック少ない。 |
+| `cvx_frame` | `snd_frame`（`cv_on` のとき） | 3.5 MHz（`cpu_spd` が 0）では `ay_frame` だけ、最初の 1 回でライン INT を止める（INTMASK 1、`cv_live` 0）；そこから戻るときはまず `cvx_start`。それ以外はページ 4 を $0000 に、`pokey_frame`（`snd_w` から、INT より `SND_LEAD`（640）先まで；純音は除く）、Atari のページを戻す。 |
+| `cvx_start` | `restart`、`cvx_frame` | フレーム INT の直後に：リング、`snd_w`、`SND_RP`、DDA を最初からにし、`cv_live` 1、INTMASK 3（ライン INT も）：起動の長さにかかわらずサンプルとフレームの位置関係は同じ。 | |
+| `snd_dma_fill` | `pokey_frame`（その `fill_ring`、`SND_DMA`） | DMA のフィル（モード $04、そのワード `cv_word`）でリングの HL（偶数）から DE バイトを A で埋める：1 回のバースト、リングの端をまたぐときは 2 回（最大 256 ワード：`SND_SKIP` で 1 フレームをその下に保つ）；DMA は前に待ち、後には待たない：その間に `pokey_frame` が AY の純音を作り（`SND_WHILE`）、それから待つ。各フレームの区間を 0 に：`snd_fill` のループ（1 バイト約 49）より 1 フレーム約 17 000 クロック少ない。 |
 
-`restart` は INTMASK 1（フレーム INT）を設定する；`cv_on` なら次のフレーム INT の後（`wait_frame`）にリング、`snd_w`、DDA を最初からにして INTMASK 3（ライン INT も）：起動の長さにかかわらずサンプルとフレームの位置関係は同じ；ベクタテーブルの $FD には常に `line_int`。`cv_on` のとき `read_input` の CAPS + 3 は何もしない：常に 14 MHz。メモリ：ページ 4 は 17 ビットカウンタ（`pokey_frame` の間だけ $0000）、ページ 5 はテーブル（`g4_tab` は $6200 で終わり、`snd_tables`、`snd_mod15/31` は `rnd_tab` の後）、ページ 6 は $F800 のリングとその上のスタック（最低 400 バイト、assert で確認）。`make check` のカードなしの実行（`TSGS=0`）で照合。
+`restart` は INTMASK 1（フレーム INT）を設定する；`cv_on` なら次のフレーム INT の後（`wait_frame`）に`cvx_start`；ベクタテーブルの $FD には常に `line_int`。`read_input` の CAPS + 3 は Covox でも 14、7、3.5 MHz を順に切り替える：3.5 ではライン INT だけでフレームの約 60% を取るので、そこでは `cvx_frame` がそれを止める。メモリ：ページ 4 は 17 ビットカウンタ（`pokey_frame` の間だけ $0000）、ページ 5 はテーブル（`g4_tab` は $6200 で終わり、`snd_tables`、`snd_mod15/31` は `rnd_tab` の後）、ページ 6 は $F800 のリングとその上のスタック（最低 400 バイト、assert で確認）。`make check` のカードなしの実行（`TSGS=0`）で照合。
 
 ## load_rom.asm（INIT_PAGE、SPG ビルド）：SD カードからカートリッジ
 
@@ -269,5 +270,5 @@ Wild Commander は .spg をフォルダも DOS もなしで起動するので、
 - **割り込みのリスト**は 1 つ（`ev_panel`）：`apply` がスクロール文字の X を書き込み、DI の下でセットする。その割り込みはその後、表示中のフレームで来る。
 - **行の終わりで取り込まれるレジスター**（GYOFFS、T1XOFFS）：前の行の割り込みで設定する。割り込みは HSINT 208（右ボーダー）で来るので、3.5–14 MHz で時間がある。
 - **DMA** は画像の消去（`clear_layer2_page`）、SFILE のコピー（`sfile_put`、DMA が使用中なら CPU で）、新しいラインの塗りつぶし（`render_line`、DMA を待つ）で共有する。
-- **検証**：`make check`（3 000 フレーム、`FRAMES=`）、さらに bot、`-stress`、TSBRIDGE、TSSPEED=1（7 MHz）、TSGS=neo または 0 で、[README.ja.md](README.ja.md) の通り。変更のたびに毎フレーム：状態、行ごとの岸の色、General Sound のレジスタ、マシンの画像をピクセル単位で。
-- **計測**：`TSHISTALL=ファイル`（実行全体での各命令の時間、起動・割り込み・待ちを含む）、次に `python3 src/next/tools/prof.py build/test.sym ファイル 60`；仕事の平均と最大は tscheck の最後の行にある。`TSMSHOT=k` はフレーム k からマシンの各フレームを書き出す（32 枚：遅れたフレームの 2 枚目も）；`TSBORDER=1` で T をオン；`TSSHOT=k` と `TSFULL=1` でフレーム k.. をボーダー付きで書き出す（実行の最後の画像はボーダーに 1 色しか出ない：`apply_done` で止まるため）。`TSTIME=N` はフレーム N−2..N+2 の仕事を表示。`TSVOL=1`：フレームごとの POKEY の音量の合計とカードの最高レベル（255 以下でなければならない）。`TSHISTMIN=n` と `TSHISTALL`：仕事が n ティック以上のフレームだけ（重いもの。その数を表示）。`TSHISTN=ファイル`（`TSHISTALL` と）：各命令の実行回数。`TSPAGES=1`：フレームごとの PAGE0–3 への書き込みとその出どころ。
+- **検証**：`make check`（3 000 フレーム、`FRAMES=`）、さらに bot、`-stress`、TSBRIDGE、TSSPEED=1（7 MHz）か 0（3.5：`cpu_spd` も）、TSGS=neo または 0 で、[README.ja.md](README.ja.md) の通り。変更のたびに毎フレーム：状態、行ごとの岸の色、General Sound のレジスタ、マシンの画像をピクセル単位で。
+- **計測**：`TSHISTALL=ファイル`（実行全体での各命令の時間、起動・割り込み・待ちを含む）、次に `python3 src/next/tools/prof.py build/test.sym ファイル 60`；仕事の平均と最大は tscheck の最後の行にある。`TSMSHOT=k` はフレーム k からマシンの各フレームを書き出す（32 枚：遅れたフレームの 2 枚目も）；`TSBORDER=1` で T をオン；`TSSHOT=k` と `TSFULL=1` でフレーム k.. をボーダー付きで書き出す（実行の最後の画像はボーダーに 1 色しか出ない：`apply_done` で止まるため）。`TSTIME=N` はフレーム N−2..N+2 の仕事を表示。`TSVOL=1`：フレームごとの POKEY の音量の合計とカードの最高レベル（255 以下でなければならない）。`TSHISTMIN=n` と `TSHISTALL`：仕事が n ティック以上のフレームだけ（重いもの。その数を表示）。`TSHISTN=ファイル`（`TSHISTALL` と）：各命令の実行回数。`TSPAGES=1`：フレームごとの PAGE0–3 への書き込みとその出どころ。`TSTRACE=n`：フレーム n − 1 と n の各命令のクロックと PC、その間の DMA の転送（`D 開始 長さ ctrl src dst len num`）、フレームの区切り（`E`）を `TSTRACEOUT`（既定は /tmp/tstrace.txt）へ：1 フレームのタイムライン、DMA と CPU を並べて。

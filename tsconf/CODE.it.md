@@ -33,10 +33,10 @@ Dall'istogramma di tscheck (`TSHISTALL=file`, poi `python3 src/next/tools/prof.p
 memoria dello schermo non c'è in nessuna delle due). Con un General Sound, così i rumori non
 costano nulla alla CPU principale. Due esecuzioni:
 
-- **A**: bot 1, 3 000 fotogrammi dall'inizio: il lavoro ~37 500 a fotogramma in media, ~57 000
+- **A**: bot 1, 3 000 fotogrammi dall'inizio: il lavoro ~36 100 a fotogramma in media, ~54 500
   al massimo;
 - **B**: `-stress` dal ponte 80, 6 000 fotogrammi (`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1
-  -stress`: tutti gli slot occupati, piena velocità, fuoco continuo): ~62 800 in media, ~85 800
+  -stress`: tutti gli slot occupati, piena velocità, fuoco continuo): ~59 200 in media, ~81 200
   al massimo.
 
 Il lavoro va dall'inizio di `apply` (dopo `wait_frame`) a `frame_done`: tutto tranne l'attesa dell'INT del fotogramma. Le parti sotto vengono dall'istogramma, che conta ogni istruzione: anche `apply` e gli INT.
@@ -45,27 +45,27 @@ Per parti (A / B):
 
 | parte | A | B |
 |---|---|---|
-| il display: posizionamento degli oggetti e collisioni, gli sprite degli oggetti (`display`, `ds_*`, `dh_*`, `hit_*`, `obj_off`) | 15 900 | 31 700 |
-| nuove righe del fiume (`river_gen`, `render_line`, `line_done`, `push_line`) | 4 300 | 10 100 |
+| il display: posizionamento degli oggetti e collisioni, gli sprite degli oggetti (`display`, `ds_*`, `dh_*`, `hit_*`, `obj_off`) | 15 000 | 29 600 |
+| nuove righe del fiume (`river_gen`, `render_line`, `line_done`, `push_line`) | 4 200 | 9 800 |
 | gli altri sprite (`build_sprites`, `pl_*`, `deco_*`, `sfile_put`) | 2 600 | 3 400 |
 | `apply`, il pannello e gli interrupt (`apply`, `panel_frame`, `panel_draw`, `irq`, la stampa del pannello) | 5 100 | 5 200 |
 | suono (`sound_driver`, `snd_*`, `gs_*`, `ay_*`) | 4 900 | 5 200 |
-| la logica del gioco e il resto (`move_objects`, `main_loop`, `random_step`, `vbi`, …) | 6 200 | 8 500 |
+| la logica del gioco e il resto (`move_objects`, `main_loop`, `random_step`, `vbi`, …) | 5 600 | 7 200 |
 
 Le routine più costose (A / B):
 
 | routine | A | B | file |
 |---|---|---|---|
-| `display` (codice proprio) | 4 700 | 9 200 | display_simple |
-| `ds_edge_test` | 2 100 | 6 600 | display_simple |
-| `ds_obj` | 2 600 | 6 200 | display_objs |
+| `display` (codice proprio) | 4 400 | 8 600 | display_simple |
+| `ds_obj` | 2 400 | 5 700 | display_objs |
+| `ds_edge_test` | 1 700 | 5 600 | display_simple |
 | `dh_pf` | 2 100 | 4 500 | dh_pf |
 | `render_line` | 1 600 | 3 800 | render |
-| `move_objects` | 1 700 | 3 400 | game |
+| `move_objects` | 1 100 | 2 100 | game |
 | `gs_send` + `gs_wait_c` + `gs_wait_d` | 2 200 | 2 100 | sound_gs |
 | `panel_frame` | 1 600 | 1 600 | panel_ts |
 | `dh_lists` | 1 400 | 1 400 | display_hits |
-| `scroll_objects` | 600 | 1 400 | river_gen |
+| `scroll_objects` | 500 | 1 100 | river_gen |
 | `ay_out` | 1 300 | 1 300 | sound_ay |
 | `draw_line` | 500 | 1 200 | river_gen |
 | `build_sprites` | 900 | 1 000 | sprites |
@@ -82,9 +82,9 @@ Le routine più costose (A / B):
 | `panel_draw` | 200 | 200 | panel_ts |
 
 A 7 MHz (`TSSPEED=1`, ~143 400 tick a fotogramma) il lavoro è le stesse istruzioni: `-stress`
-dal ponte 80 ~50 100 in media, ~70 700 al massimo, nessuno in ritardo; a 3,5 MHz (`TSSPEED=0`,
-~71 700 a fotogramma) bot 1 ~29 500 / ~45 600 e `-stress` dall'inizio ~28 600 / ~44 700,
-nessuno di 3 000 in ritardo; `-stress` dal ponte 80 ~49 700 / ~70 600 su 6 000 fotogrammi,
+dal ponte 80 ~47 600 in media, ~66 400 al massimo, nessuno in ritardo; a 3,5 MHz (`TSSPEED=0`,
+~71 700 a fotogramma) bot 1 ~28 000 / ~43 100 e `-stress` dall'inizio ~27 200 / ~42 500,
+nessuno di 3 000 in ritardo; `-stress` dal ponte 80 ~47 200 / ~65 800 su 6 000 fotogrammi,
 anche lì nessuno in ritardo.
 
 (`prof.py` prende il nome di una routine dall'etichetta globale più vicina sotto l'indirizzo. Gli
@@ -117,10 +117,11 @@ $E400–$E4FF sono i suoi registri (`palette_lo` è lì, solo letta).
 3. `wait_frame`: HALT finché non è arrivato l'interrupt del fotogramma (`frame_flag`), a `FRAME_LINE`, sotto il pannello.
 4. `apply`: tutto ciò che è stato costruito diventa attivo (lo scorrimento, il suono, i colori,
    lo SFILE e l'evento dell'interrupt per il fotogramma che viene).
-5. `snd_frame`: il suono del fotogramma ora mostrato, come il `pokey_frame` del Next subito dopo il suo `apply`: i toni degli AY mandati fuori subito; sul Covox anche i suoi campioni (`cvx_frame`); una scheda fa i suoi quando `apply` le manda i registri.
-6. `panel_draw`: i caratteri del pannello che sono cambiati e quelli nuovi della scritta
-   scorrevole, nella mappa del livello di tile 1 (dopo `apply`: può richiedere un po', e il
-   pannello si vede solo dalla riga 184).
+5. `panel_draw`: i caratteri del pannello che sono cambiati e quelli nuovi della scritta
+   scorrevole, nella mappa del livello di tile 1, subito dopo `apply`: la mappa è quella mostrata e
+   l'INT del fotogramma arriva proprio sopra il pannello, quindi vanno scritti prima che ci arrivi
+   il pennello elettronico (a 3,5 MHz i campioni del Covox, fatti prima, lo lasciavano passare).
+6. `snd_frame`: il suono del fotogramma ora mostrato, come il `pokey_frame` del Next subito dopo il suo `apply`: i toni degli AY mandati fuori subito; sul Covox anche i suoi campioni (`cvx_frame`); una scheda fa i suoi quando `apply` le manda i registri.
 
 Mentre l'immagine viene disegnata l'interrupt arriva due volte, agli eventi della lista che
 `apply` ha armato (`ev_panel`): EV_T1X alla riga della scritta (la X del livello di tile 1,
@@ -140,7 +141,7 @@ Il codice del gioco, un solo file per le due macchine; ciò che differisce è so
 - `river_gen.asm`, `panel.asm`, `display.asm`, `display_simple.asm`, `display_hits.asm`, `dh_pf.asm`, `vars.inc`, `font.inc`, `random.inc`, `poly.inc`: uguali per entrambe.
 - `spans.asm`: `rl_next` (l'aiuto di `render_line` del Next) solo sul Next.
 - `game.asm`: `tm_colour` qui scrive BORDER (una voce di CRAM: `TM_*` sono le voci libere del gruppo 11 da 2, i loro colori li imposta `tm_cram`), e `TM_COLOUR` lo chiama solo mentre T è acceso; `push_line` muove `scroll` in un anello di 512 righe (9 bit) e disegna nella riga dell'immagine `scroll + RIVER_TOP`.
-- `play.asm`: `clear_layer2_page` ogni macchina ha il suo (qui in river_raid.asm, il DMA); `read_input` qui senza CAPS + 1 (niente 60 Hz), CAPS + 2 (suono spento), il secondo Kempston e il pad Mega Drive; il suo CAPS + 3 passa a turno tre velocità (14, 7, 3,5 MHz), e sul Covox non c'è (`cv_on`).
+- `play.asm`: `clear_layer2_page` ogni macchina ha il suo (qui in river_raid.asm, il DMA); `read_input` qui senza CAPS + 1 (niente 60 Hz), CAPS + 2 (suono spento), il secondo Kempston e il pad Mega Drive; il suo CAPS + 3 passa a turno tre velocità (14, 7, 3,5 MHz), anche sul Covox (`cpu_spd`: a 3,5 `cvx_frame` non fa campioni).
 - `sound.asm`: qui solo `sound_driver` e `sound_random`; il `pokey_frame` del Next e il DMA sono sotto `ifdef NEXTBUILD`.
 - `sound_pulses.asm`, `sound_handlers.asm`, `pokey_ring.asm`: i campioni di POKEY su un altro processore: il programma della General Sound (`src/tsconf/gs/gs_pokey.asm`, `-DGSBUILD`) e il suono sul Covox (`sound_covox.asm`) includono entrambi `pokey_ring.asm`; niente `mul` (somme), e il puntatore del contatore a 17 bit ricomincia a $C0 sulla scheda (i suoi 16K a $C000), a $0000 altrove.
 - `display_objs.asm`, `render.asm`, `sprites.asm`, `load_rom.asm`, `unpack.asm`, `river_raid.asm`: ogni macchina ha i suoi (qui in `src/tsconf/`, sotto), con i nomi del Next dove fanno lo stesso lavoro; `ds_obj` scrive l'unica voce SFILE del suo slot (`spr_obj`) da `obj_pic` (quello del Next i due sprite dello slot).
@@ -251,7 +252,7 @@ fotogramma. I toni puri li suonano gli AY (`sound_ay.asm`), con la scheda o senz
 | routine | chiamata | cosa e come | A / B |
 |---|---|---|---|
 | `sound_driver` | `vbi` | Il driver dell'originale (come sul Next). | 840 / 1 000 |
-| `snd_frame` | `main_frame`, subito dopo `apply` | `ay_frame` (i toni degli AY; una scheda fa i suoi campioni da sé); sul Covox (`cv_on`) `cvx_frame`. | |
+| `snd_frame` | `main_frame`, dopo `apply` e `panel_draw` | `ay_frame` (i toni degli AY; una scheda fa i suoi campioni da sé); sul Covox (`cv_on`) `cvx_frame`. | |
 | `snd_out` | `apply` | Con la scheda `gs_send`; altrimenti niente. | |
 | `ay_frame` | `snd_frame`, `cvx_frame` | `src/ay_tones.asm` ([../CODE.it.md](../CODE.it.md)): il canale 1 di POKEY l'A del secondo chip, 2 il suo B, 3 il B del primo, 4 il suo C; mandati fuori subito (`ay_done`: `ay_out`). | 600 / 800 |
 | `ay_out` | `ay_frame` | `sound_ay.asm`: i 14 registri che usano i quattro canali, da `ay_regs`: del secondo chip 0–3, 7–9, del primo 2–5, 7, 9, 10 (il primo lasciato selezionato). | 1 300 / 1 300 |
@@ -267,7 +268,7 @@ Il programma della scheda, `src/tsconf/gs/gs_pokey.asm` (compilato a parte in `b
 | `gs_int` | L'INT della scheda, 37 500 al secondo: un DDA (`DDA_STEP` 108 su 256) prende un campione dall'anello 15 820 volte al secondo e lo mette in tutti e quattro i DAC (`ld a,(hl)` da $6000, $6100, $6200, $6300 + livello): 1 e 2 a sinistra, 3 e 4 a destra, ogni lato la somma dei suoi due. Come il `line_int` del Covox: la frazione del DDA (`.f`) e il posto nell'anello (`.p`, `rp`) sono gli operandi delle sue LD, solo AF e HL; una volta ogni 256 campioni (`.page`) la pagina dopo dell'anello e il permesso (`LEASE_PAGES` oltre gli ultimi registri, poi il suo `jr` spento: silenzio). |
 | `poly_make` | I bit del contatore a 17 bit di POKEY in $C000–$FFFF (16K), dalla ricorrenza q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17) e dai suoi valori iniziali; il Next li fa allo stesso modo (`poly_make`). |
 | `tables_make` | `snd_tables`, `snd_mod15/31`, `g4_tab` (come il `sound_init7` del Next). |
-| `pokey_frame`, `snd_fill`, `snd_sum` | Quelli del Next, senza l'AY e lo zxnDMA, a 4 per passo di volume invece di 8 (fino a 60 × 4 = 240: a 8 quattro canali superavano 255 quando le esplosioni si sommavano, un sibilo), i due DAC per lato lo rendono altrettanto forte; i toni puri sempre lasciati fuori (li suonano gli AY dello ZX). Inoltre: i campioni avanti al posto dell'INT (`rp`) fino a `SND_LEAD` (640, 2 fotogrammi), al massimo `SND_CAP`, l'ultimo livello tenuto dopo (`SND_HOLD`). Con `SND_SKIP` (il Covox: 480) un fotogramma che ne vuole di più (uno in ritardo) ne fa `SND_FRAME` (320), prima l'ultimo livello; con `SND_DMA` (il Covox) i riempimenti sono lo `snd_dma_fill` di chi include (`fill_ring`) e i campioni in numero pari a fotogramma; sulla scheda entrambi 0. |
+| `pokey_frame`, `snd_fill`, `snd_sum` | Quelli del Next, senza l'AY e lo zxnDMA, a 4 per passo di volume invece di 8 (fino a 60 × 4 = 240: a 8 quattro canali superavano 255 quando le esplosioni si sommavano, un sibilo), i due DAC per lato lo rendono altrettanto forte; i toni puri sempre lasciati fuori (li suonano gli AY dello ZX). Inoltre: i campioni avanti al posto dell'INT (`rp`) fino a `SND_LEAD` (640, 2 fotogrammi), al massimo `SND_CAP`. Con `SND_SKIP` (il Covox: 480) un fotogramma che ne vuole di più (uno in ritardo) ne fa `SND_FRAME` (320), prima l'ultimo livello; con `SND_DMA` (il Covox) i riempimenti sono lo `snd_dma_fill` di chi include (`fill_ring`), senza aspettarlo: intanto gira `SND_WHILE` (i toni degli AY), poi `dma_wait`; i campioni in numero pari a fotogramma; sulla scheda entrambi 0. |
 | `src/sound_pulses.asm`, `src/sound_handlers.asm` | Quelli del Next, tramite `pokey_ring.asm`: il puntatore del contatore a 17 bit qui ricomincia a $C0 (i suoi 16K a $C000, `GSBUILD`), e niente `mul`. |
 
 La sua memoria: $4000 i vettori, $4141 il gestore, da $4200 le variabili, `snd_tables` a $4300,
@@ -282,10 +283,11 @@ Il lavoro della General Sound fatto dalla CPU principale quando l'avvio non trov
 |---|---|---|
 | `covox_init` | `start`, se `gs_load` non ha trovato la scheda | Pagina 4 a $0000: `poly_make` (i 16K del contatore a 17 bit), `tables_make` (`snd_tables`, `snd_mod15/31`, `g4_tab` nella pagina 5); l'anello ($F800–$FBFF) e i canali muti; `snd_w` e il posto dell'INT all'inizio dell'anello; `cv_on` 1. |
 | `line_int` | l'INT di riga (vettore $FD), ogni riga | Il campione dell'anello alla porta $FB (`ld a,(nn)`: il suo operando è `SND_RP`); un DDA (`DDA_STEP` 253 su 256) decide se il posto avanza: il byte basso dell'operando, quello alto una volta su 256, nell'anello da 1K con `and $FB`. ~150 tick, 320 per fotogramma. |
-| `cvx_frame` | `snd_frame` (con `cv_on`) | `ay_frame` (i toni mandati fuori subito), poi la pagina 4 a $0000, `pokey_frame` (i campioni da `snd_w`, fino a `SND_LEAD` (640) avanti all'INT; i toni lasciati fuori), la pagina dell'Atari di nuovo. |
-| `snd_dma_fill` | `pokey_frame` (il suo `fill_ring`, `SND_DMA`) | DE byte di A da HL (pari) nell'anello col fill del DMA (modo $04, la sua parola `cv_word`), fino alla fine dell'anello e poi dal suo inizio, al massimo 256 parole alla volta; aspetta il DMA prima e alla fine. Il tratto di ogni fotogramma azzerato, i campioni saltati di un fotogramma in ritardo, il livello tenuto: ~17 000 tick per fotogramma in meno del ciclo di `snd_fill` (~49 per byte). |
+| `cvx_frame` | `snd_frame` (con `cv_on`) | A 3,5 MHz (`cpu_spd` 0) solo `ay_frame`, la prima volta l'INT di riga spento (INTMASK 1, `cv_live` 0); tornando da lì prima `cvx_start`. Altrimenti la pagina 4 a $0000, `pokey_frame` (i campioni da `snd_w`, fino a `SND_LEAD` (640) avanti all'INT; i toni lasciati fuori), la pagina dell'Atari di nuovo. |
+| `cvx_start` | `restart`, `cvx_frame` | Subito dopo un INT del fotogramma: l'anello, `snd_w`, `SND_RP` e il DDA dall'inizio, `cv_live` 1, INTMASK 3 (anche l'INT di riga): i campioni stanno rispetto ai fotogrammi allo stesso modo, quanto che duri l'avvio. | |
+| `snd_dma_fill` | `pokey_frame` (il suo `fill_ring`, `SND_DMA`) | DE byte di A da HL (pari) nell'anello col fill del DMA (modo $04, la sua parola `cv_word`): in un burst, due oltre la fine dell'anello (al massimo 256 parole: `SND_SKIP` tiene un fotogramma sotto); aspetta il DMA prima, non dopo: `pokey_frame` intanto fa i toni degli AY (`SND_WHILE`) e poi aspetta. Il tratto di ogni fotogramma azzerato: ~17 000 tick per fotogramma in meno del ciclo di `snd_fill` (~49 per byte). |
 
-`restart` imposta INTMASK 1 (l'INT del fotogramma); con `cv_on`, dopo l'INT del fotogramma seguente (`wait_frame`), l'anello, `snd_w` e il DDA dall'inizio e INTMASK 3 (anche l'INT di riga): i campioni stanno rispetto ai fotogrammi allo stesso modo, quanto che duri l'avvio; la tabella dei vettori ha sempre `line_int` a $FD. Il CAPS + 3 di `read_input` con `cv_on` non fa nulla: sempre 14 MHz. Memoria: pagina 4 il contatore a 17 bit (a $0000 solo durante `pokey_frame`), pagina 5 le tabelle (`g4_tab` che finisce a $6200, `snd_tables`, `snd_mod15/31` dopo `rnd_tab`), pagina 6 l'anello a $F800 con lo stack sopra (almeno 400 byte, verificati con un assert). Verificato dalla passata di `make check` senza scheda (`TSGS=0`).
+`restart` imposta INTMASK 1 (l'INT del fotogramma); con `cv_on`, dopo l'INT del fotogramma seguente (`wait_frame`), `cvx_start`; la tabella dei vettori ha sempre `line_int` a $FD. Il CAPS + 3 di `read_input` passa per 14, 7 e 3,5 MHz anche sul Covox: a 3,5 l'INT di riga da solo prenderebbe ~60% del fotogramma, quindi lì `cvx_frame` lo spegne. Memoria: pagina 4 il contatore a 17 bit (a $0000 solo durante `pokey_frame`), pagina 5 le tabelle (`g4_tab` che finisce a $6200, `snd_tables`, `snd_mod15/31` dopo `rnd_tab`), pagina 6 l'anello a $F800 con lo stack sopra (almeno 400 byte, verificati con un assert). Verificato dalla passata di `make check` senza scheda (`TSGS=0`).
 
 ## load_rom.asm (INIT_PAGE, build SPG): la cartuccia dalla scheda SD
 
@@ -321,7 +323,7 @@ buffer del settore è SPANS (libero dopo l'avvio).
 - **Il DMA** è condiviso dalla cancellazione dell'immagine (`clear_layer2_page`), dalla copia
   dello SFILE (`sfile_put`, con la CPU mentre il DMA è occupato) e dai riempimenti di una riga
   nuova (`render_line`, che lo aspetta).
-- **Le verifiche**: `make check` (3 000 fotogrammi; `FRAMES=`), e con un bot, `-stress`, TSBRIDGE, TSSPEED=1 (7 MHz), TSGS=neo o 0, come in [README.it.md](README.it.md). Dopo ogni modifica: lo stato, il colore della riva per riga, i registri della General Sound e l'immagine della macchina di ogni fotogramma, pixel per pixel.
+- **Le verifiche**: `make check` (3 000 fotogrammi; `FRAMES=`), e con un bot, `-stress`, TSBRIDGE, TSSPEED=1 (7 MHz) o 0 (3,5: anche `cpu_spd`), TSGS=neo o 0, come in [README.it.md](README.it.md). Dopo ogni modifica: lo stato, il colore della riva per riga, i registri della General Sound e l'immagine della macchina di ogni fotogramma, pixel per pixel.
 - **Misurare**: `TSHISTALL=file` (il tempo di ogni istruzione nell'esecuzione, avvio, interrupt
   e attesa inclusi), poi `python3 src/next/tools/prof.py build/test.sym file 60`; la media e il
   massimo del lavoro sono nelle ultime righe di tscheck. `TSMSHOT=k` scrive ogni fotogramma
@@ -332,4 +334,4 @@ buffer del settore è SPANS (libero dopo l'avvio).
   livello più alto della scheda (deve restare al massimo 255). `TSHISTMIN=n` con `TSHISTALL`:
   solo i fotogrammi con n tick di lavoro o più (i pesanti; il loro numero stampato).
   `TSHISTN=file` (con `TSHISTALL`): quante volte è stata eseguita ogni istruzione. `TSPAGES=1`:
-  le scritture su PAGE0–3 a fotogramma e da dove.
+  le scritture su PAGE0–3 a fotogramma e da dove. `TSTRACE=n`: il tick e il PC di ogni istruzione nei fotogrammi n − 1 e n e i trasferimenti del DMA intanto (`D inizio durata ctrl src dst len num`), le fini del fotogramma (`E`), in `TSTRACEOUT` (di default /tmp/tstrace.txt): la linea del tempo di un fotogramma, il DMA accanto alla CPU.

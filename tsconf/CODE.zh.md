@@ -29,8 +29,8 @@
 
 时间是 TSConf 内核在 14 MHz（CPU 的时钟）下的节拍数，一帧约 286 800。来自 tscheck 的直方图（`TSHISTALL=文件`，然后 `python3 src/next/tools/prof.py build/test.sym 文件 60`，除以帧数），在检查用的构建上（`-DTEST`：游戏的代码；两者都没有屏幕内存）。带 General Sound，所以噪声不花主 CPU 任何时间。两次运行：
 
-- **A**：bot 1，从开始起 3 000 帧：工作平均每帧约 37 500，最多约 57 000；
-- **B**：从第 80 座桥起 `-stress`，6 000 帧（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：所有槽位占满，全速，一直开火）：平均约 62 800，最多约 85 800。
+- **A**：bot 1，从开始起 3 000 帧：工作平均每帧约 36 100，最多约 54 500；
+- **B**：从第 80 座桥起 `-stress`，6 000 帧（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：所有槽位占满，全速，一直开火）：平均约 59 200，最多约 81 200。
 
 工作从 `apply` 开始（`wait_frame` 之后）到 `frame_done`：除了等待帧中断都算。下面的各部分来自直方图，它计算每条指令：`apply` 和中断也算在内。
 
@@ -38,27 +38,27 @@
 
 | 部分 | A | B |
 |---|---|---|
-| 显示：物体的放置和碰撞、物体的精灵（`display`、`ds_*`、`dh_*`、`hit_*`、`obj_off`） | 15 900 | 31 700 |
-| 新的河流行（`river_gen`、`render_line`、`line_done`、`push_line`） | 4 300 | 10 100 |
+| 显示：物体的放置和碰撞、物体的精灵（`display`、`ds_*`、`dh_*`、`hit_*`、`obj_off`） | 15 000 | 29 600 |
+| 新的河流行（`river_gen`、`render_line`、`line_done`、`push_line`） | 4 200 | 9 800 |
 | 其他精灵（`build_sprites`、`pl_*`、`deco_*`、`sfile_put`） | 2 600 | 3 400 |
 | `apply`、面板和中断（`apply`、`panel_frame`、`panel_draw`、`irq`、面板打印） | 5 100 | 5 200 |
 | 声音（`sound_driver`、`snd_*`、`gs_*`、`ay_*`） | 4 900 | 5 200 |
-| 游戏逻辑及其余（`move_objects`、`main_loop`、`random_step`、`vbi`、…） | 6 200 | 8 500 |
+| 游戏逻辑及其余（`move_objects`、`main_loop`、`random_step`、`vbi`、…） | 5 600 | 7 200 |
 
 最耗时的例程（A / B）：
 
 | 例程 | A | B | 文件 |
 |---|---|---|---|
-| `display`（自身代码） | 4 700 | 9 200 | display_simple |
-| `ds_edge_test` | 2 100 | 6 600 | display_simple |
-| `ds_obj` | 2 600 | 6 200 | display_objs |
+| `display`（自身代码） | 4 400 | 8 600 | display_simple |
+| `ds_obj` | 2 400 | 5 700 | display_objs |
+| `ds_edge_test` | 1 700 | 5 600 | display_simple |
 | `dh_pf` | 2 100 | 4 500 | dh_pf |
 | `render_line` | 1 600 | 3 800 | render |
-| `move_objects` | 1 700 | 3 400 | game |
+| `move_objects` | 1 100 | 2 100 | game |
 | `gs_send` + `gs_wait_c` + `gs_wait_d` | 2 200 | 2 100 | sound_gs |
 | `panel_frame` | 1 600 | 1 600 | panel_ts |
 | `dh_lists` | 1 400 | 1 400 | display_hits |
-| `scroll_objects` | 600 | 1 400 | river_gen |
+| `scroll_objects` | 500 | 1 100 | river_gen |
 | `ay_out` | 1 300 | 1 300 | sound_ay |
 | `draw_line` | 500 | 1 200 | river_gen |
 | `build_sprites` | 900 | 1 000 | sprites |
@@ -74,7 +74,7 @@
 | `sfile_put` | 300 | 300 | river_raid |
 | `panel_draw` | 200 | 200 | panel_ts |
 
-在 7 MHz（`TSSPEED=1`，每帧约 143 400 节拍）下工作是同样的指令：从第 80 座桥起 `-stress` 平均约 50 100，最多约 70 700，没有迟到；在 3.5 MHz（`TSSPEED=0`，每帧约 71 700）下 bot 1 约 29 500 / 约 45 600，从开始 `-stress` 约 28 600 / 约 44 700，3 000 帧中没有迟到；从第 80 座桥起 `-stress` 约 49 700 / 约 70 600（6 000 帧），同样没有迟到。
+在 7 MHz（`TSSPEED=1`，每帧约 143 400 节拍）下工作是同样的指令：从第 80 座桥起 `-stress` 平均约 47 600，最多约 66 400，没有迟到；在 3.5 MHz（`TSSPEED=0`，每帧约 71 700）下 bot 1 约 28 000 / 约 43 100，从开始 `-stress` 约 27 200 / 约 42 500，3 000 帧中没有迟到；从第 80 座桥起 `-stress` 约 47 200 / 约 65 800（6 000 帧），同样没有迟到。
 
 （`prof.py` 用地址下方最近的全局标号作为例程名。低于 $4000 的地址是 INIT_PAGE 中的启动工作：不计。）
 
@@ -99,8 +99,8 @@
 2. 平时：`prepare` → `display` → `build_sprites` → `main_loop` → `vbi`。重置期间（`busy`）：`display` → `build_sprites` → `clear_layer2_page` →（最后一帧 `finish_reset`）→ `vbi`。
 3. `wait_frame`：HALT 直到帧中断到来（`frame_flag`），在面板下方的 `FRAME_LINE`。
 4. `apply`：所有构建好的东西生效（滚动、声音、颜色、SFILE 以及下一帧的中断事件）。
-5. `snd_frame`：现在显示的这一帧的声音，与 Next 的 `pokey_frame` 紧接它的 `apply` 之后一样：AY 的纯音立即输出；用 Covox 时还有它的采样（`cvx_frame`）；有卡时卡在 `apply` 发来寄存器后自己生成采样。
-6. `panel_draw`：面板上变化的字符以及滚动字幕的新字符，写进图块层 1 的地图（在 `apply` 之后：可能要花些时间，而面板从第 184 行才显示）。
+5. `panel_draw`：面板上变化的字符以及滚动字幕的新字符，在 `apply` 之后立即写进图块层 1 的地图：地图就是正在显示的那张，而帧中断就在面板上方到来，所以必须在电子束到达之前写好（在 3.5 MHz 下先做的 Covox 采样让电子束先到了）。
+6. `snd_frame`：现在显示的这一帧的声音，与 Next 的 `pokey_frame` 紧接它的 `apply` 之后一样：AY 的纯音立即输出；用 Covox 时还有它的采样（`cvx_frame`）；有卡时卡在 `apply` 发来寄存器后自己生成采样。
 
 绘制画面时，中断来两次，在 `apply` 设好的列表（`ev_panel`）的事件处：EV_T1X 在滚动字幕那一行（图块层 1 的 X，T1XOFFS），然后是面板下方的帧中断（EV_END）。每次都在前一行的右边框处到来（HSINT = 208），而 T1XOFFS 从下下行起生效，所以在任何 CPU 速度下、无论工作做到哪里，字幕都在正确位置。面板不需要别的中断：图块层 1 的 Y 从不改变，其 X 从帧顶起就是面板的（`river_regs`）。河岸的颜色也不需要：每行的点都在唯一调色板中其颜色的那一项里。
 
@@ -113,7 +113,7 @@
 - `river_gen.asm`、`panel.asm`、`display.asm`、`display_simple.asm`、`display_hits.asm`、`dh_pf.asm`、`vars.inc`、`font.inc`、`random.inc`、`poly.inc`：两者相同。
 - `spans.asm`：`rl_next`（Next 的 `render_line` 的辅助）只在 Next 上。
 - `game.asm`：`tm_colour` 在这里写 BORDER（一个 CRAM 条目：`TM_*` 是第 11 组从 2 开始的空闲条目，颜色由 `tm_cram` 设置），`TM_COLOUR` 只在 T 打开时调用它；`push_line` 在 512 行（9 位）的环中移动 `scroll`，并画进画面的 `scroll + RIVER_TOP` 行。
-- `play.asm`：`clear_layer2_page` 每台机器各有自己的（这里在 river_raid.asm 中，用 DMA）；这里的 `read_input` 没有 CAPS + 1（没有 60 Hz）、CAPS + 2（关闭声音）、第二个 Kempston 和 Mega Drive 手柄；它的 CAPS + 3 轮流切换三种速度（14、7、3.5 MHz），用 Covox 时没有它（`cv_on`）。
+- `play.asm`：`clear_layer2_page` 每台机器各有自己的（这里在 river_raid.asm 中，用 DMA）；这里的 `read_input` 没有 CAPS + 1（没有 60 Hz）、CAPS + 2（关闭声音）、第二个 Kempston 和 Mega Drive 手柄；它的 CAPS + 3 轮流切换三种速度（14、7、3.5 MHz），用 Covox 时也一样（`cpu_spd`：在 3.5 时 `cvx_frame` 不生成采样）。
 - `sound.asm`：这里只有 `sound_driver` 和 `sound_random`；Next 的 `pokey_frame` 和 DMA 在 `ifdef NEXTBUILD` 下。
 - `sound_pulses.asm`、`sound_handlers.asm`、`pokey_ring.asm`：在另一个处理器上生成 POKEY 的采样：General Sound 的程序（`src/tsconf/gs/gs_pokey.asm`，`-DGSBUILD`）和 Covox 的声音（`sound_covox.asm`）都包含 `pokey_ring.asm`；没有 `mul`（用加法），17 位计数器的指针在声卡上于 $C0 回绕（它的 16K 在 $C000），其他情况下于 $0000 回绕。
 - `display_objs.asm`、`render.asm`、`sprites.asm`、`load_rom.asm`、`unpack.asm`、`river_raid.asm`：每台机器有自己的（这里在 `src/tsconf/` 中，见下文），做同样工作的地方沿用 Next 的名字；`ds_obj` 从 `obj_pic` 写它槽位的一个 SFILE 条目（`spr_obj`）（Next 的写槽位的两个精灵）。
@@ -201,7 +201,7 @@ POKEY 寄存器。纯音由 AY 播放（`sound_ay.asm`），有卡没卡都一�
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
 | `sound_driver` | `vbi` | 原版的驱动（与 Next 上一样）。 | 840 / 1 000 |
-| `snd_frame` | `main_frame`，紧接 `apply` 之后 | `ay_frame`（AY 的纯音；有卡时采样由卡自己生成）；用 Covox 时（`cv_on`）`cvx_frame`。 | |
+| `snd_frame` | `main_frame`，在 `apply` 和 `panel_draw` 之后 | `ay_frame`（AY 的纯音；有卡时采样由卡自己生成）；用 Covox 时（`cv_on`）`cvx_frame`。 | |
 | `snd_out` | `apply` | 有声卡时 `gs_send`；否则什么也不做。 | |
 | `ay_frame` | `snd_frame`、`cvx_frame` | `src/ay_tones.asm`（[../CODE.zh.md](../CODE.zh.md)）：POKEY 的通道 1 是第二个芯片的 A，2 是它的 B，3 是第一个的 B，4 是它的 C；立即输出（`ay_done`：`ay_out`）。 | 600 / 800 |
 | `ay_out` | `ay_frame` | `sound_ay.asm`：从 `ay_regs` 写四个通道用到的 14 个寄存器：第二个芯片的 0–3、7–9，第一个的 2–5、7、9、10（最后选中第一个）。 | 1 300 / 1 300 |
@@ -217,7 +217,7 @@ POKEY 寄存器。纯音由 AY 播放（`sound_ay.asm`），有卡没卡都一�
 | `gs_int` | 卡的中断，每秒 37 500 次：一个 DDA（`DDA_STEP` 108/256）每秒 15 820 次从环中取一个采样，锁存到全部四个 DAC（从 $6000、$6100、$6200、$6300 + 电平处 `ld a,(hl)`）：1 和 2 在左，3 和 4 在右，每边是它的两个之和。与 Covox 的 `line_int` 一样：DDA 的小数（`.f`）和环中的位置（`.p`，`rp`）是它的 LD 的操作数，只用 AF 和 HL；每 256 个采样一次（`.page`）换到环的下一页并计租期（最后的寄存器之后 `LEASE_PAGES` 页，然后关掉它的 `jr`：静音）。 |
 | `poly_make` | 由递推 q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17) 及其初值生成 POKEY 17 位计数器的位，放在 $C000–$FFFF（16K）；Next 也这样生成（`poly_make`）。 |
 | `tables_make` | `snd_tables`、`snd_mod15/31`、`g4_tab`（与 Next 的 `sound_init7` 一样）。 |
-| `pokey_frame`、`snd_fill`、`snd_sum` | Next 的那些，去掉 AY 和 zxnDMA，每级音量为 4 而不是 8（最多 60 × 4 = 240：按 8 算时爆炸相遇会让四个声道超过 255 而回绕，发出嘶嘶声），每边两个 DAC 使响度相同；纯音总是跳过（由 ZX 的 AY 播放）。另外：采样领先 INT 的位置（`rp`）到 `SND_LEAD`（640，2 帧），最多 `SND_CAP`，之后保持最后的电平（`SND_HOLD`）。有 `SND_SKIP`（Covox：480）时，想要更多采样的帧（迟到的帧）只做 `SND_FRAME`（320）个，前面填最后的电平；有 `SND_DMA`（Covox）时由包含它的文件的 `snd_dma_fill` 填充（`fill_ring`），每帧采样数为偶数；在卡上两者都是 0。 |
+| `pokey_frame`、`snd_fill`、`snd_sum` | Next 的那些，去掉 AY 和 zxnDMA，每级音量为 4 而不是 8（最多 60 × 4 = 240：按 8 算时爆炸相遇会让四个声道超过 255 而回绕，发出嘶嘶声），每边两个 DAC 使响度相同；纯音总是跳过（由 ZX 的 AY 播放）。另外：采样领先 INT 的位置（`rp`）到 `SND_LEAD`（640，2 帧），最多 `SND_CAP`。有 `SND_SKIP`（Covox：480）时，想要更多采样的帧（迟到的帧）只做 `SND_FRAME`（320）个，前面填最后的电平；有 `SND_DMA`（Covox）时由包含它的文件的 `snd_dma_fill` 填充（`fill_ring`），不等它完成：这期间运行 `SND_WHILE`（AY 的纯音），然后 `dma_wait`；每帧采样数为偶数；在卡上两者都是 0。 |
 | `src/sound_pulses.asm`、`src/sound_handlers.asm` | Next 的，通过 `pokey_ring.asm`：17 位计数器的指针在这里于 $C0 回绕（它的 16K 在 $C000，`GSBUILD`），没有 `mul`。 |
 
 它的内存：$4000 向量，$4141 处理程序，从 $4200 起变量，$4300 `snd_tables`，$4400/$4500
@@ -232,10 +232,11 @@ $8400 起；$C000 是 17 位计数器的位。
 |---|---|---|
 | `covox_init` | `start`，`gs_load` 没有找到声卡时 | 第 4 页映射到 $0000：`poly_make`（17 位计数器的 16K），`tables_make`（`snd_tables`、`snd_mod15/31`、`g4_tab` 在第 5 页）；环（$F800–$FBFF）和通道静音；`snd_w` 和中断的位置放到环的开头；`cv_on` 为 1。 |
 | `line_int` | 行 INT（向量 $FD），每一行 | 环中的采样送到端口 $FB（`ld a,(nn)`：它的操作数是 `SND_RP`）；DDA（`DDA_STEP`，256 次中 253 次）决定位置是否前进：操作数的低字节，高字节每 256 次一次，用 `and $FB` 在 1K 的环中回绕。约 150 个时钟，每帧 320 次。 |
-| `cvx_frame` | `snd_frame`（`cv_on` 时） | `ay_frame`（纯音立即输出），然后第 4 页映射到 $0000，`pokey_frame`（从 `snd_w` 起的采样，领先 INT 到 `SND_LEAD`（640）；跳过纯音），再换回 Atari 的页。 |
-| `snd_dma_fill` | `pokey_frame`（它的 `fill_ring`，`SND_DMA`） | 用 DMA 的填充（模式 $04，它的字 `cv_word`）把 A 写入环中从 HL（偶数）起的 DE 个字节，到环的末尾再从开头继续，每次最多 256 个字；之前和结束时都等待 DMA。每帧的那一段清零、迟到帧跳过的采样、保持的电平：每帧比 `snd_fill` 的循环（每字节约 49）少约 17 000 个时钟。 |
+| `cvx_frame` | `snd_frame`（`cv_on` 时） | 在 3.5 MHz 下（`cpu_spd` 为 0）只调用 `ay_frame`，第一次时关掉行中断（INTMASK 1，`cv_live` 为 0）；从那里回来时先调用 `cvx_start`。否则第 4 页映射到 $0000，`pokey_frame`（从 `snd_w` 起的采样，领先 INT 到 `SND_LEAD`（640）；跳过纯音），再换回 Atari 的页。 |
+| `cvx_start` | `restart`、`cvx_frame` | 紧接一次帧中断之后：环、`snd_w`、`SND_RP` 和 DDA 从头开始，`cv_live` 为 1，INTMASK 3（加上行中断）：无论启动用了多久，采样与帧的相对位置都一样。 | |
+| `snd_dma_fill` | `pokey_frame`（它的 `fill_ring`，`SND_DMA`） | 用 DMA 的填充（模式 $04，它的字 `cv_word`）把 A 写入环中从 HL（偶数）起的 DE 个字节：一次突发，跨过环尾时两次（最多 256 个字：`SND_SKIP` 让一帧不超过它）；之前等待 DMA，之后不等：`pokey_frame` 在这期间计算 AY 的纯音（`SND_WHILE`），然后再等。每帧的那一段清零：每帧比 `snd_fill` 的循环（每字节约 49）少约 17 000 个时钟。 |
 
-`restart` 设置 INTMASK 1（帧 INT）；`cv_on` 时在下一次帧 INT 之后（`wait_frame`）环、`snd_w` 和 DDA 从头开始，并设置 INTMASK 3（加上行 INT）：无论启动用了多久，采样与帧的相对位置都一样；向量表在 $FD 处始终放着 `line_int`。`cv_on` 时 `read_input` 的 CAPS + 3 什么也不做：始终 14 MHz。内存：第 4 页是 17 位计数器（只在 `pokey_frame` 期间映射到 $0000），第 5 页是表（`g4_tab` 结束于 $6200，`snd_tables`、`snd_mod15/31` 在 `rnd_tab` 之后），第 6 页是 $F800 处的环，栈在它上面（至少 400 字节，用 assert 检查）。由 `make check` 中没有声卡的那次运行（`TSGS=0`）核对。
+`restart` 设置 INTMASK 1（帧 INT）；`cv_on` 时在下一次帧 INT 之后（`wait_frame`）调用 `cvx_start`；向量表在 $FD 处始终放着 `line_int`。`read_input` 的 CAPS + 3 在用 Covox 时也轮流切换 14、7、3.5 MHz：在 3.5 下单是行中断就会占一帧的约 60%，所以那时 `cvx_frame` 把它关掉。内存：第 4 页是 17 位计数器（只在 `pokey_frame` 期间映射到 $0000），第 5 页是表（`g4_tab` 结束于 $6200，`snd_tables`、`snd_mod15/31` 在 `rnd_tab` 之后），第 6 页是 $F800 处的环，栈在它上面（至少 400 字节，用 assert 检查）。由 `make check` 中没有声卡的那次运行（`TSGS=0`）核对。
 
 ## load_rom.asm（INIT_PAGE，SPG 构建）：从 SD 卡读取卡带
 
@@ -267,5 +268,5 @@ Wild Commander 启动 .spg 时既不提供目录也不提供 DOS，所以程序�
 - **中断的列表**只有一个（`ev_panel`）：`apply` 把滚动字幕的 X 写进去，并在 DI 下设置它；其中断随后在显示的帧中到来。
 - **在行尾才生效的寄存器**（GYOFFS、T1XOFFS）：在前一行的中断里设置；中断在 HSINT 208（右边框）到来，所以在 3.5–14 MHz 下都有时间。
 - **DMA** 由画面的清除（`clear_layer2_page`）、SFILE 的复制（`sfile_put`，DMA 忙时由 CPU 做）和新行的填充（`render_line`，会等待它）共用。
-- **校验**：`make check`（3 000 帧；`FRAMES=`），以及带 bot、`-stress`、TSBRIDGE、TSSPEED=1（7 MHz）、TSGS=neo 或 0 的运行，见 [README.zh.md](README.zh.md)。每次修改后都逐帧比较：状态、逐行河岸颜色、General Sound 的寄存器以及机器每帧的图像（逐像素）。
-- **测量**：`TSHISTALL=文件`（整次运行中每条指令的时间，包括启动、中断和等待），然后 `python3 src/next/tools/prof.py build/test.sym 文件 60`；工作的平均值和最大值在 tscheck 的最后几行。`TSMSHOT=k` 从第 k 帧起写出机器的每一帧（32 帧：迟到帧的第二帧也写）；`TSBORDER=1` 打开 T；`TSSHOT=k` 加 `TSFULL=1` 写出第 k.. 帧并带边框（运行的最后一幅图边框上只有一种颜色：它停在 `apply_done`）。`TSTIME=N` 打印第 N−2..N+2 帧的工作。`TSVOL=1`：每帧 POKEY 音量之和以及卡的最高电平（必须保持在 255 以内）。`TSHISTMIN=n` 配合 `TSHISTALL`：只算工作达到 n 节拍或更多的帧（重的帧；打印其数量）。`TSHISTN=文件`（配合 `TSHISTALL`）：每条指令执行了多少次。`TSPAGES=1`：每帧对 PAGE0–3 的写入及其来源。
+- **校验**：`make check`（3 000 帧；`FRAMES=`），以及带 bot、`-stress`、TSBRIDGE、TSSPEED=1（7 MHz）或 0（3.5：`cpu_spd` 也设好）、TSGS=neo 或 0 的运行，见 [README.zh.md](README.zh.md)。每次修改后都逐帧比较：状态、逐行河岸颜色、General Sound 的寄存器以及机器每帧的图像（逐像素）。
+- **测量**：`TSHISTALL=文件`（整次运行中每条指令的时间，包括启动、中断和等待），然后 `python3 src/next/tools/prof.py build/test.sym 文件 60`；工作的平均值和最大值在 tscheck 的最后几行。`TSMSHOT=k` 从第 k 帧起写出机器的每一帧（32 帧：迟到帧的第二帧也写）；`TSBORDER=1` 打开 T；`TSSHOT=k` 加 `TSFULL=1` 写出第 k.. 帧并带边框（运行的最后一幅图边框上只有一种颜色：它停在 `apply_done`）。`TSTIME=N` 打印第 N−2..N+2 帧的工作。`TSVOL=1`：每帧 POKEY 音量之和以及卡的最高电平（必须保持在 255 以内）。`TSHISTMIN=n` 配合 `TSHISTALL`：只算工作达到 n 节拍或更多的帧（重的帧；打印其数量）。`TSHISTN=文件`（配合 `TSHISTALL`）：每条指令执行了多少次。`TSPAGES=1`：每帧对 PAGE0–3 的写入及其来源。`TSTRACE=n`：第 n − 1 和 n 帧里每条指令的时钟和 PC，以及这期间 DMA 的传输（`D 开始 时长 ctrl src dst len num`）、帧的边界（`E`），写到 `TSTRACEOUT`（默认 /tmp/tstrace.txt）：一帧的时间线，DMA 与 CPU 并排。

@@ -39,7 +39,7 @@ the original's RAM addresses.
 | `push_line` | `scroll_river`, `start_attract` | A new river line: `next_line` (river_gen) writes the line's numbers (`draw_line`), then at `line_done` the scroll moves a line and `render_line` draws it into Layer 2. | |
 | `prepare` | `main_frame` | AE99–AF38 at the frame's top: the tank and the shell gone below the screen, the shell's colour, the panel's lives, bridges and score. The original also puts the shapes into player-missile memory; here the sprites and the collisions take them from the ROM. | ~2 000 (3 000 with the copies) |
 | `drive_tank` | `main_loop` | A21B: the tank on the road drives, fires at the river's edge. | |
-| `move_objects` | `main_loop` | A26C–A2ED: the objects in the slots animate and move (ships and helicopters turn at the edge: the slot's edge flag from the display). | 2 000 / 3 700 |
+| `move_objects` | `main_loop` | A26C–A2ED: the objects in the slots animate and move (ships and helicopters turn at the edge: the slot's edge flag from the display). | 1 200 / 2 300 |
 | `move_missile`, `move_shell` | `main_loop_end` | The helicopter's missile, the tank's shell. | |
 | `vbi` | `main_frame` | B2A5–B43E: `sound_driver`, the frame counter, the colours of the next frame (`bank_colour`), `scroller_step`, `random_step`. On PAL at a game over it sees some values from before sub $B21A (`vbi_before`). | 420 / 430 |
 | `scroller_step` | `vbi`, `start_attract` | B44B: the scrolling line a colour clock a frame in the attract mode, still in play. | |
@@ -91,17 +91,17 @@ object stands at its slot's y, cut to the river, and its collisions are plain ge
 it leaves: each object's two sprites in its slot's place (`ds_obj`), the collision results in
 HIT and the slots' edge flags.
 
-`display` (~4 800 / 9 400 of its own):
+`display` (~4 500 / 8 700 of its own):
 
 1. `dh_lists` (the other sprites' descriptors), `dh_sprites` (HIT = $FF, then the other sprites with the bank and each other).
-2. `.slot`, per slot from FIRST_SLOT: IY at the slot's kind (page 5: type, X, size at IY + 11, + 22, + 33, read there, no copies), Y and the flags kept (C, D; `ds_flags`); the start = max(y, $5D); the first row = y + height[type] − start (≥ $80: gone above, the next); X = start + 3 (past 255: the end); rows = min(row + 1, 256 − X); `ds_rowp` the first row's byte; `ds_obj` (its sprites). The shape's and colours' first rows are worked out in place (DE, BC for `ds_obj`). The ROM's tables (height, shape, colours) are read by 8-bit sums (`ROM_SHAPES` and `ROM_COLOURS` start pages). An empty slot (kinds 0 and 1: the ROM's empty shape) is skipped whole: no sprites, no tests.
+2. `.slot`, per slot from FIRST_SLOT: IY at the slot's kind (page 5: type, X, size at IY + 11, + 22, + 33, read there, no copies), Y, the flags and the kind kept (C, D, E; `ds_flags`); the start = max(y, $5D); the first row = y + height[type] − start (≥ $80: gone above, the next); X = start + 3 (past 255: the end); rows = min(row + 1, 256 − X); `ds_rowp` the first row's byte; `ds_obj` (its sprites). The shape's first row is worked out in place (`ds_rowp`; the colours' row is not needed: the sprites' pictures carry them). The ROM's tables (height, shape) are read by 8-bit sums (`ROM_SHAPES` starts a page). An empty slot (kinds 0 and 1: the ROM's empty shape) is skipped whole: no sprites, no tests.
 3. The edge (P3PF) for kinds 8–$0D (IY + 0: helicopters, balloons, ships turn at it): `ds_edge_test`, then the slot's flags (bit 0).
 4. Against the bullet, the shell (not a bridge) and the plane: `dh_obj`; a touch stores the slot (HIT_BULLET_OBJECT, HIT_SHELL_OBJECT, HIT_PLANE_OBJECT), so the last one down the screen stays.
 5. `.end`: `test_ghost` (test builds).
 
 | routine | called | what and how | A / B |
 |---|---|---|---|
-| `ds_edge_test` | `display`, per object of kinds 8–$0D | A = $02 if a row's span (its first dot to its last) meets the edge on its line (the C++ port's `rowTouches`). The object's box (X to X + 8, 16 or 32 clocks; none past clock 255) per row against the line's water gaps (`eg_*`, the line's index stepping by one); inside one, the next row. Else the row's first and last dots (`edge_lo`/`edge_hi` scaled by the size, plus X) against the line's numbers (`ln_edge`), no dot by dot. | 2 400 / 7 800 |
+| `ds_edge_test` | `display`, per object of kinds 8–$0D | A = $02 if a row's span (its first dot to its last) meets the edge on its line (the C++ port's `rowTouches`). The object's box (X to X + 8, 16 or 32 clocks, kept in E and D; none past clock 255) per row against the line's water gaps (`eg_*`, the line's index stepping by one); inside one, the next row. Else the row's first and last dots (the row's byte: `ds_rowp` less the rows gone, worked out only here) (`edge_lo`/`edge_hi` scaled by the size, plus X) against the line's numbers (`ln_edge`), no dot by dot. | 2 000 / 6 600 |
 
 ## display_hits.asm: the collisions as geometry
 
@@ -190,7 +190,7 @@ Each port says which AY channel each POKEY channel is and where its registers ar
 
 ## Conventions worth knowing before changing code
 
-- **Self-modifying code** is common in hot loops: patched immediates and jump targets (`ds_edge_test`'s `.bx1/.be1/.bx2/.be2/.ex1/.ex2/.s1/.s2`; `dh_pf`'s `.q/.bx0/.bx1/.mask/.k/.tab/.xs/.xe/.test`; `snd_sum`'s `.jp`; `pk_*`'s `.pf/.pq`). A variant must be checked byte by byte (a leftover `add a,a` once doubled the sound).
+- **Self-modifying code** is common in hot loops: patched immediates and jump targets (`ds_edge_test`'s `.ex1/.ex2/.s1/.s2`; `dh_pf`'s `.q/.bx0/.bx1/.mask/.k/.tab/.xs/.xe/.test`; `snd_sum`'s `.jp`; `pk_*`'s `.pf/.pq`). A variant must be checked byte by byte (a leftover `add a,a` once doubled the sound).
 - **Unrolled entry points**: `snd_sum` jumps into the middle of a `rept` block for the remainder.
 - **Tables are page-aligned** so that `ld h,high table / ld l,index` is the lookup: `edge_lo/edge_hi`, `edge2_lo/edge2_hi`, `obj_head`, `ov_exp2`/`ov_exp4`, `eg_*`, `bg_*`, the palette.
 - **The checks**: after any change, `nxcheck` compares the state, each river line in Layer 2 with the C++ port's line's shores, the bank colour per line, the Copper's list and memory, and the whole picture of every frame, against the C++ port. The full set takes ~25 minutes on 2 cores (HANDOFF.md, *Method*). A failed assembly leaves the old pages: check the build output first.

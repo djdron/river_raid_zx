@@ -22,7 +22,7 @@ Spectrum: **ZX Spectrum Next** і **TS-Conf** (ZX Evolution / Pentevo). Обид
 | Вороги, літак, ракети | спрайти | спрайти |
 | Панель, рядок, що біжить | tilemap | шар тайлів 1 (як tilemap у Next), спрайти |
 | Звук | POKEY емулює програма в ЦАП (zxnDMA), чисті тони на AY | чисті тони на AY, решта (шум, вибухи, ракета) на General Sound, якщо вона є (POKEY емулює власний Z80 карти), інакше на Covox (основний процесор, як на карті); моно |
-| Процесор | 28 МГц (встигає і на 14) | 14 МГц (з General Sound встигає і на 3,5; на Covox завжди 14) |
+| Процесор | 28 МГц (встигає і на 14) | 14 МГц (на Covox встигає і на 7, з General Sound і на 3,5; на Covox на 3,5 лише тони AY) |
 | ТБ | PAL 50 Гц або NTSC 60 Гц (CAPS + 1) | PAL 50 Гц |
 | Докладно | [next/README.uk.md](next/README.uk.md) | [tsconf/README.uk.md](tsconf/README.uk.md) |
 
