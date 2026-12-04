@@ -294,8 +294,6 @@ main_frame:
 	call main_loop
 	TM_COLOUR TM_VBI
 	call vbi
-	TM_COLOUR TM_SOUND
-	call snd_frame			; the sound (sound_gs.asm or sound_covox.asm)
 	jr .done
 .busy	dec a				; sub $B0F1 is clearing memory: the main loop is stuck,
 	ld (busy),a			; only the interrupts run
@@ -314,15 +312,15 @@ main_frame:
 	call z,finish_reset
 	TM_COLOUR TM_VBI
 	call vbi
-	TM_COLOUR TM_SOUND
-	call snd_frame
 .done	TM_COLOUR TM_IDLE		; T: the work done (the border shows the parts in their
 frame_done:				; colours: TM_*)
 	call wait_frame
 	TM_COLOUR TM_APPLY
 	call apply
 apply_done:
-	TM_COLOUR TM_PANEL
+	TM_COLOUR TM_SOUND		; the sound of the frame now shown, as the General Sound
+	call snd_frame			; makes it when apply sends it the registers (sound_gs.asm,
+	TM_COLOUR TM_PANEL		; sound_covox.asm)
 	call panel_draw			; the panel's characters (after the INT's events are set:
 panel_done:				; it may take a while)
 	jp main_frame
@@ -460,7 +458,7 @@ apply:
 	ld hl,(show_scroll)		; the river's picture again from the top, the panel's (its
 	ld (ap_scroll),hl		; INT's) after it
 	call river_regs
-	call snd_out			; the frame's sound: the General Sound's registers, or the AYs'
+	call snd_out			; the frame's sound: the General Sound's registers
 	call panel_frame
 	ld hl,(pf_gx)			; the panel's event: the scrolling line's X (read by its
 	ld (ev_panel + 8),hl		; INT, after this frame's apply)

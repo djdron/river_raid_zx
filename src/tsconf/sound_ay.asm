@@ -2,8 +2,8 @@
 ; sound_covox.asm), as the Next plays them beside its DAC (ay_tones.asm, shared): POKEY's
 ; channel 1 the second chip's A, 2 its B, 3 the first chip's B, 4 its C. The balance between
 ; them and the Covox is the board's (or the emulator's: Xpeccy+'s Covox a quarter as loud as
-; it should be, its issue 24). ay_frame works the registers out (cvx_frame, after the VBI's
-; sound driver), apply puts them out (ay_out): at the frame's start, as the Next's AY. Only
+; it should be, its issue 24). ay_frame works the registers out and puts them out (ay_out):
+; cvx_frame, right after apply, as the frame now shown starts its samples on the Covox. Only
 ; the registers of the four channels (their periods and volumes, the mixers: 14 of the 22);
 ; the others stay as ay_off left them.
 
@@ -37,7 +37,7 @@ AY_B4		equ 2
 
 	include "ay_tones.asm"
 
-ay_done	equ ay_out.ret			; (apply puts them out)
+ay_done	equ ay_out			; (out at once: right after apply, as the Covox's samples start)
 
 ; ay_regs to the two chips (the first left selected)
 ay_out:	ld bc,$FFFD
@@ -60,5 +60,5 @@ ay_out:	ld bc,$FFFD
 	AY_OUT 7
 	AY_OUT 9
 	AY_OUT 10
-.ret	ret
+	ret
 

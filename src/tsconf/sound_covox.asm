@@ -14,7 +14,8 @@ SND_RING	equ $F800		; 1024 bytes (line_int wraps it with AND $FB)
 POLY_PAGE	equ 4			; POKEY's 17-bit counter (poly_make), at $0000 in
 POLY17		equ $0000		; pokey_frame (the unpacker's page before)
 SND_RP		equ line_int.p + 1	; where the INT is (its LD A's operand)
-SND_LEAD	equ 760			; samples ahead of the INT: 2.4 frames (as the Next)
+SND_LEAD	equ 640			; samples ahead of the INT: 2 frames (as the General Sound's:
+					; made at the same moment, apply's end)
 SND_CAP		equ 700			; samples a frame at most
 	assert 4 * SND_CAP < 4096	; (pk_channel's division: 12 bits)
 SND_SKIP	equ 480			; more than this a frame (a frame late): SND_FRAME made, the
@@ -63,7 +64,7 @@ line_int:
 
 ; the frame's samples (snd_frame, on the Covox)
 cvx_frame:
-	call ay_frame			; the AYs' tones (apply puts them out)
+	call ay_frame			; the AYs' tones (out at once)
 	ld bc,PAGE0
 	ld a,POLY_PAGE
 	out (c),a

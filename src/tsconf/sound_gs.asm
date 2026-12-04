@@ -19,16 +19,11 @@ snd_frame:
 	ret z
 	jp cvx_frame
 
-; and put out (apply): the registers to the card, when there is one, else the AYs' tones
-; (with the Covox)
+; and put out (apply): the registers to the card, when there is one
 snd_out:
 	ld a,(gs_on)
 	or a
-	jr nz,gs_send
-	ld a,(cv_on)
-	or a
 	ret z
-	jp ay_out
 gs_send:
 	ld a,GS_FRAME
 	out (GS_CMD),a
