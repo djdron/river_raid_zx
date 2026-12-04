@@ -21,6 +21,7 @@ SND_CAP		equ 700			; samples a frame at most
 SND_SKIP	equ 480			; more than this a frame (a frame late): SND_FRAME made, the
 SND_FRAME	equ 320			; last level before them (pokey_frame)
 SND_DMA		equ 1			; the ring filled by the DMA (snd_dma_fill)
+SND_WHILE	equ ay_frame		; meanwhile
 DDA_STEP	equ 253			; the ring's steps in 256 INTs
 CVX_PORT	equ $FB			; the Covox
 
@@ -61,8 +62,7 @@ line_int:
 
 ; the frame's samples (snd_frame, on the Covox)
 cvx_frame:
-	call ay_frame			; the AYs' tones (out at once)
-	ld bc,PAGE0
+	ld bc,PAGE0			; (the AYs' tones while the DMA clears the ring: SND_WHILE)
 	ld a,POLY_PAGE
 	out (c),a
 	call pokey_frame
@@ -99,7 +99,8 @@ covox_init:
 
 ; DE bytes of A from HL (even) on in the ring, by the DMA's fill (pokey_ring.asm's fill_ring):
 ; their words (DE odd: a byte more, ahead, made again before it is played; 256 words at most:
-; SND_SKIP), in one burst, or two over the ring's end; done when it returns, HL past them
+; SND_SKIP), in one burst, or two over the ring's end; still filling when it returns (the
+; second burst after the first), HL past them
 	assert SND_SKIP + 2 <= 512
 snd_dma_fill:
 	ld (cv_word),a
@@ -162,7 +163,7 @@ snd_dma_fill:
 	ld a,h
 	and $FB
 	ld h,a
-	jp dma_wait
+	ret				; (the DMA still filling: dma_wait before the ring is written)
 
 	align 2
 cv_word:	dw 0			; the fill's word (its value twice)

@@ -4,8 +4,8 @@
 ; at the start (poly_make), the tables (tables_make). The includer sets SND_RING
 ; (1K-aligned), POLY17 (16K: $0000 or $C000), SND_RP (the INT's next sample: 2 bytes),
 ; SND_LEAD, SND_CAP, SND_SKIP (0: none skipped), SND_FRAME, SND_DMA (1: the ring filled by
-; the includer's snd_dma_fill, the samples made an even number at a time), the CH_* fields
-; and the variables.
+; the includer's snd_dma_fill, not waited for: SND_WHILE meanwhile; the samples made an even
+; number at a time), the CH_* fields and the variables.
 
 ; POKEY's 17-bit counter at the ticks (the Next's poly_make, sound_ay.asm), at POLY17: bit k is bit k
 ; mod 8 of byte k / 8; its recurrence q(k) = q(k - 9) ^ q(k - 11) ^ q(k - 12) ^ q(k - 17)
@@ -149,12 +149,12 @@ pokey_frame:
 	ld hl,SND_LEAD			; the samples it wants
 	or a
 	sbc hl,de
-	ret z
+	jp z,.none
 	if SND_DMA			; an even number: snd_w even, for the DMA's words
 	res 0,l
 	ld a,h
 	or l
-	ret z
+	jp z,.none
 	endif
 	if SND_SKIP			; far more than a frame's (a frame late): a frame's at the
 	ld de,SND_SKIP + 1		; end, the last level up to them (making them all would
@@ -194,6 +194,10 @@ pokey_frame:
 	ld de,(snd_n)
 	inc de
 	call fill_ring
+	if SND_DMA			; the DMA clearing them: the includer's SND_WHILE meanwhile,
+	call SND_WHILE			; then the channels into the ring once it is done
+	call dma_wait
+	endif
 	ld ix,snd_ch			; the channels
 	ld iy,pokey_audf
 	ld b,4
@@ -244,6 +248,11 @@ pokey_frame:
 	ld h,a
 	ld (snd_w),hl
 	ret
+	if SND_DMA			; no samples this frame: SND_WHILE all the same
+.none	jp SND_WHILE
+	else
+.none	ret
+	endif
 
 ; DE bytes (1-1023) of A from HL on in the ring (HL past them); fill_ring: this, or the
 ; includer's by the DMA (SND_DMA: snd_dma_fill, the same with DE even or one byte more)
