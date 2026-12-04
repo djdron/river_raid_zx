@@ -326,8 +326,9 @@ sound_init:
 	nextreg $52,SOUND_PAGE		; the sound's page)
 	call sound_init7
 	nextreg $53,12
-	ld a,$87			; the DMA going, now that it reads the ring
-	out ($6B),a
+	call wait_frame			; the DMA going, now that it reads the ring: at the frame's
+	ld a,$87			; line, so its samples stand to the frames the same way however
+	out ($6B),a			; long the start took
 	ld hl,SND_RING + SND_LEAD
 	ld (snd_w),hl
 	ret

@@ -259,12 +259,23 @@ restart:
 	call deco_clear			; no decoration
 	ld hl,FRAME_LINE
 	call vsint_set
-	ld a,(cv_on)			; the frame INT, and on the Covox the samples' line INT
-	add a,a
-	inc a
+	ld a,1				; the frame INT
 	ld bc,INTMASK
 	out (c),a
 	ei
+	ld a,(cv_on)			; on the Covox the samples' line INT, from a frame's INT on: its
+	or a				; samples stand to the frames the same way however long the
+	jr z,.cv			; start took (the ring and the DDA from their start too)
+	call wait_frame
+	ld hl,SND_RING
+	ld (snd_w),hl
+	ld (SND_RP),hl
+	xor a
+	ld (line_int.f + 1),a
+	ld a,3
+	ld bc,INTMASK
+	out (c),a
+.cv
 	call start_attract		; frame 0: the attract mode starts, its first line
 	call panel_frame		; its panel, all of it drawn before the first frame
 	call panel_draw
