@@ -330,12 +330,12 @@ frame_done:				; colours: TM_*)
 	TM_COLOUR TM_APPLY
 	call apply
 apply_done:
+	TM_COLOUR TM_PANEL		; the panel's characters (after the INT's events are set),
+	call panel_draw			; before the beam is there (its map is the one shown: at
+panel_done:				; 3.5 MHz the Covox's sound would take it past)
 	TM_COLOUR TM_SOUND		; the sound of the frame now shown, as the General Sound
 	call snd_frame			; makes it when apply sends it the registers (sound_gs.asm,
-	TM_COLOUR TM_PANEL		; sound_covox.asm)
-	call panel_draw			; the panel's characters (after the INT's events are set:
-panel_done:				; it may take a while)
-	jp main_frame
+	jp main_frame			; sound_covox.asm)
 
 ; The next frame INT below the river (frame_flag, irq): one that came during the work (a late
 ; frame) is too late for apply (the picture's top already shown), so the one after it, as the
