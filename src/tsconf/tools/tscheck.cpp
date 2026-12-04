@@ -721,9 +721,10 @@ int main(int argc, char **argv) {
 				}
 			lastW = w;
 			if (wavCppPath) {
-				for (int c = 0; c < 4; c++) {
+				for (int c = 0; c < 4; c++) {   // (its pure tones left out: the AYs play them)
+					const bool tone = ((prevAudc[c] & 0xF0) == 0xA0 || (prevAudc[c] & 0xF0) == 0xE0);
 					cppPokey.write(2 * c, prevAudf[c]);
-					cppPokey.write(2 * c + 1, prevAudc[c]);
+					cppPokey.write(2 * c + 1, tone ? uint8_t(prevAudc[c] & 0xF0) : prevAudc[c]);
 				}
 				cppPokey.run(312L * 114, wavCpp);
 			}
@@ -734,7 +735,7 @@ int main(int argc, char **argv) {
 				prevAudf[c] = p.audf[c];
 				prevAudc[c] = p.audc[c];
 			}
-			{   // the volumes' sum the card's levels get (all four channels on its DAC)
+			{   // the volumes' sum the card's levels would get with all four channels on its DAC
 				int sum = 0;
 				int dac = 0;   // (and those the Next's DAC gets: not the pure tones its AYs play)
 				for (int c = 0; c < 4; c++) {
@@ -747,7 +748,7 @@ int main(int argc, char **argv) {
 			}
 			havePrev = true;
 		}
-		if (covox) {   // the pure tones on the AYs (sound_ay.asm): the registers the apply before this
+		if (covox || gsOn) {   // the pure tones on the AYs (sound_ay.asm): the registers the apply before this
 			// frame put out, against the C++ port's POKEY of the frame before
 			static uint8_t prevAudf[4], prevAudc[4];
 			static bool havePrev = false;

@@ -1,5 +1,6 @@
-; The sound on the General Sound, when there is one: all of POKEY's channels played by the
-; card (gs/gs_pokey.asm, its program: the Next's DAC sound, in mono). gs_load (the start's,
+; The sound on the General Sound, when there is one: POKEY's noises, explosions and missile
+; played by the card (gs/gs_pokey.asm, its program: the Next's DAC sound, in mono), its pure
+; tones on the AYs (sound_ay.asm), as with the Covox. gs_load (the start's,
 ; gs_load.asm) puts the program in; then apply sends POKEY's registers once a frame
 ; (gs_send): a command, then AUDF1-4 and AUDC1-4 as data, each once the card has read the one
 ; before. With no card the Covox plays it (sound_covox.asm); with one that stops answering,
@@ -12,8 +13,12 @@ GS_STATE	equ $F0			; the firmware's state (the program: GS_READY)
 GS_READY	equ $5A			; the program says it runs
 GS_ORG		equ $8400		; where it goes in the card (page 2 at $8000)
 
-; the frame's sound: on the Covox the samples (the card makes its own)
+; the frame's sound (right after apply): the AYs' tones, and on the Covox the samples (the card
+; makes its own)
 snd_frame:
+	ld a,(gs_on)
+	or a
+	jp nz,ay_frame
 	ld a,(cv_on)
 	or a
 	ret z
@@ -38,9 +43,9 @@ gs_send:
 	inc hl
 	djnz .d
 	ret
-.off	xor a				; the card no longer answers: no sound from now on
-	ld (gs_on),a
-	ret
+.off	xor a				; the card no longer answers: no sound from now on (the AYs
+	ld (gs_on),a			; quiet too)
+	jp ay_off
 
 ; Waits until the card has taken the command (bit 0 clear) or read the data (bit 7 clear):
 ; carry if it has not after about 0.2 s (14 MHz; DE spent)

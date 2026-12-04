@@ -1,6 +1,6 @@
-; The sound on the General Sound: POKEY played by the card's own Z80 (12 MHz), all four
-; channels as the Next's DAC plays its noises (src/sound.asm, sound_pulses.asm,
-; sound_handlers.asm: pokey_frame, here without the AY, the zxnDMA or the time limit). The
+; The sound on the General Sound: POKEY played by the card's own Z80 (12 MHz), its noises,
+; explosions and the helicopter's missile, as the Next's DAC plays them (src/pokey_ring.asm:
+; pokey_frame, here without the zxnDMA; the pure tones are the ZX's AYs', sound_ay.asm). The
 ; TS-Conf side (sound_gs.asm) puts this program into the card through its firmware (at
 ; GS_ORG, started there) and sends POKEY's registers once a frame: a command (any but
 ; GS_RESET), then AUDF1-4 and AUDC1-4 as data. The program makes that frame's samples into
@@ -37,7 +37,6 @@ LEASE_PAGES	equ (SND_LEAD + 2 * 316 + 255) / 256	; 256 samples the INT plays pas
 SND_SKIP	equ 0			; (none skipped: the card has the time to make them all)
 SND_FRAME	equ 0
 SND_DMA		equ 0			; (no DMA: snd_fill zeroes the ring)
-SND_NOTONE	equ 0			; (all of POKEY here)
 SND_HOLD	equ 400			; past them, the last level held, when they are less than
 SND_HOLD_PAST	equ 600			; this far ahead
 DDA_STEP	equ 108

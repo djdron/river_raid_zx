@@ -207,6 +207,7 @@ start:
 	ld a,(gs_on)
 	or a
 	call z,covox_init		; else the Covox's samples: the 17-bit counter, the tables
+	call ay_tables			; the AYs' tones (either way)
 	ld bc,PAGE0
 	ld a,ATARI_PAGE
 	out (c),a

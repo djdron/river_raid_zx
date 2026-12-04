@@ -21,7 +21,6 @@ SND_CAP		equ 700			; samples a frame at most
 SND_SKIP	equ 480			; more than this a frame (a frame late): SND_FRAME made, the
 SND_FRAME	equ 320			; last level before them (pokey_frame)
 SND_DMA		equ 1			; the ring filled by the DMA (snd_dma_fill)
-SND_NOTONE	equ 1			; the pure tones left out (the AYs')
 SND_HOLD	equ 400			; past them, the last level held, when they are less than
 SND_HOLD_PAST	equ 600			; this far ahead
 DDA_STEP	equ 253			; the ring's steps in 256 INTs
@@ -83,7 +82,6 @@ covox_init:
 	out (c),a
 	call poly_make
 	call tables_make
-	call ay_tables			; (the AYs' tones)
 	ld hl,SND_RING
 	ld de,SND_RING + 1
 	ld bc,1023
