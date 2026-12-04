@@ -587,6 +587,8 @@ int main(int argc, char **argv) {
 			ram[kHighPage * 0x4000 + (symbol(dir, "tm_show") - 0xC000)] = 1;
 		if (!runTo(frameHook)) { std::printf("frame %d: the program never got to frame_done (PC %04X)\n", f, comp->cpu->regPC); return 1; }
 		if (f == 1) swapsFirst = bufSwaps;
+		if (f == 1 && std::getenv("TSSPEED"))   // (the start's SYSCONFIG patched: cpu_spd as CAPS + 3 would leave it)
+			ram[kHighPage * 0x4000 + (symbol(dir, "cpu_spd") - 0xC000)] = uint8_t(std::atoi(std::getenv("TSSPEED")) & 3);
 		if (traceF > 0 && f == traceF && traceOut) {
 			for (unsigned i : traceDmaIdx) {
 				if (comp->tsconf.dmalog.count - i > TS_DMALOG) continue;

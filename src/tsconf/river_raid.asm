@@ -263,19 +263,12 @@ restart:
 	ld bc,INTMASK
 	out (c),a
 	ei
-	ld a,(cv_on)			; on the Covox the samples' line INT, from a frame's INT on: its
-	or a				; samples stand to the frames the same way however long the
-	jr z,.cv			; start took (the ring and the DDA from their start too)
-	call wait_frame
-	ld hl,SND_RING
-	ld (snd_w),hl
-	ld (SND_RP),hl
-	xor a
-	ld (line_int.f + 1),a
-	ld a,3
-	ld bc,INTMASK
-	out (c),a
-.cv
+	ld a,(cv_on)			; on the Covox the samples' line INT, from a frame's INT on
+	or a				; however long the start took
+	call nz,wait_frame
+	ld a,(cv_on)
+	or a
+	call nz,cvx_start
 	call start_attract		; frame 0: the attract mode starts, its first line
 	call panel_frame		; its panel, all of it drawn before the first frame
 	call panel_draw
@@ -1133,6 +1126,7 @@ pokey_audf:	ds 4			; what the sound driver wrote: AUDF1-4,
 pokey_audc:	ds 4			; AUDC1-4
 gs_on:		ds 1			; the General Sound plays it all (gs_load)
 cv_on:		ds 1			; else the Covox does (covox_init)
+cv_live:	ds 1			; the Covox's line INT on (cvx_start; off at 3.5 MHz)
 ay_regs:	ds AYR			; ay_frame: the AYs' tones for apply (ay_out's order)
 ay_ftab:	ds 2			; (ay_tones.asm: PAL's or NTSC's)
 ay_mask:	ds 1			; (its tones: bit n - 1, channel n)
