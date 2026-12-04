@@ -485,6 +485,13 @@ int main(int argc, char **argv) {
 	static int mshotFrom = std::getenv("TSMSHOT") ? std::atoi(std::getenv("TSMSHOT")) : -1, mshotN = 0, curFrame = 0;
 	// TSPAGES=1: each write to PAGE0-3 ($10AF-$13AF, OUT (C),r): how many a frame, and where
 	static const bool pagesOn = std::getenv("TSPAGES") != nullptr;
+	// TSTRACE=f: each instruction's tick and PC over frames f - 1 and f, and the DMA's transfers
+	// then (start, duration), to TSTRACEOUT (default /tmp/tstrace.txt)
+	static const int traceF = std::getenv("TSTRACE") ? std::atoi(std::getenv("TSTRACE")) : 0;
+	static FILE *traceOut = nullptr;
+	static bool traceDone = false;
+	static unsigned traceDma = 0;
+	static std::vector<unsigned> traceDmaIdx;
 	static long pageOuts[0x10000], pageFrame = 0, pageFrameMax = 0, pageTotal = 0;
 	auto runTo = [&](uint16_t hook) {
 		for (long n = 0; n < 50000000L; n++) {
@@ -514,6 +521,14 @@ int main(int argc, char **argv) {
 					if (!histFrame[pc]) histTouched.push_back(pc);
 					histFrame[pc] += comp->tickTotal - t;
 					histFrameN[pc]++;
+				}
+			}
+			if (traceF > 0 && !traceDone && (curFrame == traceF || curFrame == traceF - 1)) {   // TSTRACE
+				if (!traceOut) traceOut = std::fopen(std::getenv("TSTRACEOUT") ? std::getenv("TSTRACEOUT") : "/tmp/tstrace.txt", "w");
+				std::fprintf(traceOut, "I %lld %04X\n", t, pc);
+				if (comp->tsconf.dmalog.count != traceDma) {
+					traceDma = comp->tsconf.dmalog.count;
+					traceDmaIdx.push_back(traceDma - 1);
 				}
 			}
 			if (comp->cpu->regPC == hook) return true;
@@ -572,6 +587,17 @@ int main(int argc, char **argv) {
 			ram[kHighPage * 0x4000 + (symbol(dir, "tm_show") - 0xC000)] = 1;
 		if (!runTo(frameHook)) { std::printf("frame %d: the program never got to frame_done (PC %04X)\n", f, comp->cpu->regPC); return 1; }
 		if (f == 1) swapsFirst = bufSwaps;
+		if (traceF > 0 && f == traceF && traceOut) {
+			for (unsigned i : traceDmaIdx) {
+				if (comp->tsconf.dmalog.count - i > TS_DMALOG) continue;
+				const tsDmaRec &r = comp->tsconf.dmalog.rec[i % TS_DMALOG];
+				std::fprintf(traceOut, "D %lld %d %02X %06X %06X %d %d\n", r.start, r.dur, r.ctrl, r.src, r.dst, r.len, r.num);
+			}
+			std::fprintf(traceOut, "E %lld %lld\n", applyTick, comp->tickTotal);
+			std::fclose(traceOut);
+			traceOut = nullptr;
+			traceDone = true;
+		}
 		if (pagesOn) { pageTotal += pageFrame; pageFrameMax = std::max(pageFrameMax, pageFrame); pageFrame = 0; }   // (the start's frames before it: not counted)
 		if (applyTick >= 0) {   // the frame's work, from the start of the apply before it (all of a
 			// machine's frame but the wait)
