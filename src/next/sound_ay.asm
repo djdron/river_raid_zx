@@ -1,7 +1,6 @@
 ; The sound's pure tones on the AYs: the setting up here (page 7, after panel_init); what runs
 ; every frame in sound_ay_run.asm (page 13) and ay_tones.asm (shared with TS-Conf), which say
-; how. The AYs play what the registers were 2 frames ago: the DAC's samples are about that
-; far ahead.
+; how.
 
 ; the AY's ports: TurboSound on (NR $08 bit 1), the chips mono (NR $09 bits 7-5); the tones'
 ; table, all quiet
@@ -22,7 +21,6 @@ ay_init:
 	out (c),a
 	xor a
 	ld (ay_mask),a
-	ld (ay_qi),a
 	ld (snd_idle),a
 	call ay_tables
 	jp ay_quiet

@@ -3,10 +3,10 @@
 ; map page 7 at $6000-$7FFF, where the DAC's ring is (page 12), and the DMA, which reads
 ; through the same mapping, would send page 7's bytes meanwhile: a sample or two a frame at
 ; 0, heard as crackle.
-; POKEY's channel 1 the second AY's A, 2 the third's A, 3 the first's B, 4 the first's C. The
-; AYs play what the registers were 2 frames ago (ay_q): the DAC's samples are about that far
-; ahead. Only the registers of the four channels (their periods and volumes, the mixers: 15 of
-; the 33); the others stay as ay_off left them.
+; POKEY's channel 1 the second AY's A, 2 the third's A, 3 the first's B, 4 the first's C: out
+; at once, right after apply (pokey_frame), the registers of the frame now shown. Only the
+; registers of the four channels (their periods and volumes, the mixers: 15 of the 33); the
+; others stay as ay_off left them.
 
 AY_LAST		equ $FD			; the chips: $FF, $FE, $FD
 
@@ -39,33 +39,11 @@ AY_B4		equ 2
 
 	include "ay_tones.asm"
 
-; this frame's into ay_q, then out those of 2 frames ago
-ay_done:
-	ld a,(ay_qi)
-	call ay_rec
-	ex de,hl
-	ld hl,ay_regs
-	ld bc,AYR
-	ldir
-	ld a,(ay_qi)			; out: 2 frames ago, written over next frame
-	inc a
-	cp 3
-	jr c,.qi
-	xor a
-.qi	ld (ay_qi),a
-	call ay_rec
-	jp ay_out
+ay_done	equ ay_out			; (out at once)
 
-; HL = ay_q's frame A
-ay_rec:	ld e,a
-	ld d,AYR
-	mul d,e
-	ld hl,ay_q
-	add hl,de
-	ret
-
-; the AYs' registers from HL (the first left selected)
+; ay_regs to the AYs (the first left selected)
 ay_out:	ld bc,$FFFD
+	ld hl,ay_regs
 	ld a,$FF			; the first chip
 	out (c),a
 	AY_OUT 2
@@ -91,7 +69,7 @@ ay_out:	ld bc,$FFFD
 	out (c),a
 	ret
 
-; quiet now (the sound off), and the 2 frames to come
+; quiet now (the sound off)
 ay_quiet:
 	ld hl,ay_regs
 	ld de,ay_regs + 1
@@ -99,14 +77,6 @@ ay_quiet:
 	ld (hl),0
 	ldir
 	AY_MIXERS
-	ld hl,ay_regs
-	ld de,ay_q
-	ld bc,AYR
-	ldir
-	ld hl,ay_q
-	ld de,ay_q + AYR
-	ld bc,2 * AYR
-	ldir
 	jp ay_off
 
 ay_fpal:	ds 256			; N's fraction by AUDF (ay_tables)

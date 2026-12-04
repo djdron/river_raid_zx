@@ -220,7 +220,7 @@ main_frame:
 	call main_loop
 	TM_COLOUR TM_VBI
 	call vbi
-	jr .sound
+	jr .done
 .busy	dec a				; sub $B0F1 is clearing memory: the main loop is stuck,
 	ld (busy),a			; only the interrupts run
 	cp 1
@@ -238,15 +238,16 @@ main_frame:
 	call z,finish_reset
 	TM_COLOUR TM_VBI
 	call vbi
-.sound	TM_COLOUR TM_SOUND
-	nextreg $52,SOUND_PAGE		; (the sound's code at $4000 meanwhile: sound_frame.asm)
-	call pokey_frame
-	TM_COLOUR TM_IDLE		; T: the work done (the border, from apply on, shows its
+.done	TM_COLOUR TM_IDLE		; T: the work done (the border, from apply on, shows its
 frame_done:				; parts in their colours: TM_*)
 	call wait_frame
 	TM_COLOUR TM_APPLY
 	call apply
 apply_done:
+	TM_COLOUR TM_SOUND		; the sound of the frame now shown (as TS-Conf's): its
+	nextreg $52,SOUND_PAGE		; samples and AY tones (the sound's code at $4000
+	call pokey_frame		; meanwhile: sound_frame.asm)
+sound_done:
 	jp main_frame
 
 ; wait for raster line WAIT_LINE, below the river
@@ -658,8 +659,6 @@ cpu_14:		ds 1			; CAPS + 3: 14 MHz (else 28),
 spd_keys:	ds 1			; the keys last frame
 tm_show:	ds 1			; T: the frame's work shown on the border (red, then green)
 tm_keys:	ds 1			; T last frame
-pk_left:	ds 1
-pk_must:	ds 2
 pokey_audf:	ds 4			; what the sound driver wrote: AUDF1-4,
 pokey_audc:	ds 4			; AUDC1-4
 snd_ch:		ds 4 * CH_SIZE		; the channels' state (pokey_frame)
@@ -672,8 +671,6 @@ snd_level:	ds 1			; the level at its start
 snd_gain:	ds 1			; a volume step's level this frame (8; less when loud)
 pk_d:		ds 1
 pk_k:		ds 1
-ay_q:		ds 3 * AYR		; 3 frames' (round: ay_qi now, the next one 2 frames ago)
-ay_qi:		ds 1
 ay_regs:	ds AYR			; ay_frame: this frame's (sound_ay_run.asm's order)
 ay_ftab:	ds 2			; (ay_tones.asm: PAL's or NTSC's)
 snd_idle:	ds 1			; the ring quiet while all is on the AY

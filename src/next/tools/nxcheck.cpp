@@ -591,7 +591,7 @@ int main(int argc, char **argv) {
 	long long sndSum = 0, sndMax = 0;
 	int sndMaxFrame = 0;
 	long long lastSnd = 0;
-	const uint16_t pokeyFrame = symbol(argv[2], "pokey_frame");
+	const uint16_t pokeyFrame = symbol(argv[2], "pokey_frame"), soundDone = symbol(argv[2], "sound_done");
 	int errors = 0;
 	long long lastApply = -1, longestFrame = 0, applyTick = -1, workMax = 0, workSum = 0;
 	long long applyStart = -1, workFrom = -1;   // where the last apply started: a frame's work from it
@@ -634,10 +634,11 @@ int main(int argc, char **argv) {
 			random.nextFrame();
 		}
 		if (getenv("NXBORDER")) writeZ80(comp, symbol(argv[2], "tm_show"), 1);   // T's border on (the picture)
-		if (!getenv("NXHISTALL")) {   // pokey_frame's time: the samples made
-			runTo(pokeyFrame);
+		if (!getenv("NXHISTALL") && applyTick >= 0) {   // pokey_frame's time: the samples made (after the
+			// apply before: none before the first)
+			runTo(pokeyFrame);   // (right after apply)
 			const long long t0 = comp->tickTotal;
-			runTo(frameHook);
+			runTo(soundDone);
 			const long long t = comp->tickTotal - t0;
 			lastSnd = t;
 			if (getenv("NXSNDT") && f >= atoi(getenv("NXSNDT")) && f < atoi(getenv("NXSNDT")) + 15)
@@ -647,14 +648,14 @@ int main(int argc, char **argv) {
 				sndSum += t;
 				if (t > sndMax) { sndMax = t; sndMaxFrame = f; }
 			}
-		} else
-			runTo(frameHook);
+		}
+		runTo(frameHook);
 		if (workFrom >= 0) {   // the frame's work, from the start of the apply before it (all of a
 			// Next frame but the wait)
 			const long long w = comp->tickTotal - workFrom;
 			if (getenv("NXSLOW") && w > std::atol(getenv("NXSLOW"))) {
-				std::printf("frame %d: work %lld, pokey_frame %lld (lines left %d, %d samples); regs", f, w, lastSnd,
-					readZ80(comp, symbol(argv[2], "pk_left")), readZ80(comp, symbol(argv[2], "snd_n")) | (readZ80(comp, uint16_t(symbol(argv[2], "snd_n") + 1)) << 8));
+				std::printf("frame %d: work %lld, pokey_frame %lld (%d samples); regs", f, w, lastSnd,
+					readZ80(comp, symbol(argv[2], "snd_n")) | (readZ80(comp, uint16_t(symbol(argv[2], "snd_n") + 1)) << 8));
 				for (int c = 0; c < 4; c++) std::printf(" %02X/%02X", readZ80(comp, uint16_t(pokeyAudf + c)), readZ80(comp, uint16_t(pokeyAudc + c)));
 				std::printf("\n");
 			}
@@ -783,12 +784,12 @@ int main(int argc, char **argv) {
 					diffs.push_back(b);
 				}
 			}
-			{   // the pure tones on the first AY: the registers as they were 2 frames ago
+			{   // the pure tones on the AYs: the registers of the frame before (out right after its apply)
 				static uint8_t hist[3][8];   // [frames ago][audf 0-3, audc 0-3]
 				std::memmove(hist[1], hist[0], 2 * 8);
 				for (int c = 0; c < 4; c++) { hist[0][c] = p.audf[c]; hist[0][4 + c] = p.audc[c]; }
 				static const int vol[16] = {0, 8, 10, 12, 13, 13, 14, 14, 15, 15, 15, 15, 15, 15, 15, 15};
-				const uint8_t *h = hist[2];
+				const uint8_t *h = hist[1];
 				// each POKEY channel's AY channel: 1 the second chip's A, 3 the first's B, 4 its C
 				aymChip *chips[4] = {comp->ts->chipB, comp->ts->chipC, comp->ts->chipA, comp->ts->chipA};
 				const int slot[4] = {0, 0, 1, 2};
@@ -797,7 +798,7 @@ int main(int argc, char **argv) {
 					const int k = slot[c];
 					int n = 0, v = 0;
 					const bool tone = ((h[4 + c] & 0xF0) == 0xA0 || (h[4 + c] & 0xF0) == 0xE0) && (h[4 + c] & 15);
-					if (f > 2 && tone) {
+					if (f > 1 && tone) {
 						const int a = h[c] + 1;
 						n = a == 256 ? (pal ? 884 : 876) : 3 * a + ((a * (pal ? 116 : 108) + 128) >> 8);
 						v = vol[h[4 + c] & 15];

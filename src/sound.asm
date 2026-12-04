@@ -22,8 +22,8 @@
 
 SND_RING	equ $7C00		; page 12, 1024 bytes (1K-aligned)
 SND_PRESCALER	equ 55
-SND_LEAD	equ 760			; samples ahead of the DMA: 2.4 frames (48 ms), as many
-SND_MIN_LEAD	equ 200			; as the time left allows, but 0.6 frames at least
+SND_LEAD	equ 640			; samples ahead of the DMA: 2 frames (as TS-Conf's: made right
+					; after apply)
 SND_CAP		equ 700			; samples a frame at most
 	assert 4 * SND_CAP < 4096	; (pk_channel's division: 12 bits)
 SND_HOLD	equ 400			; past them, the last level held, when they are less than

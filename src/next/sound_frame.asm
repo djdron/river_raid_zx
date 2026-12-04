@@ -3,9 +3,8 @@
 ; game's logic) and sound_init.
 
 ; ------------------------------------------------------------------------------------------
-; This frame's samples: from snd_w up to SND_LEAD past where the DMA is, SND_CAP at most (a
-; frame that came late does not make the next one longer: the samples skipped keep the last
-; level).
+; The samples of the frame now shown (right after apply, as TS-Conf's): from snd_w up to
+; SND_LEAD past where the DMA is, SND_CAP at most.
 ; The ring gets each channel's changes first (+ or - its volume at the sample where its
 ; output turns on or off), then a running sum from the frame's first level makes them the
 ; levels.
@@ -42,30 +41,6 @@ pokey_frame:
 	ret
 .dac	xor a
 	ld (snd_idle),a
-	ld bc,$243B			; the lines left before wait_line (past it: the work, which
-					; starts at wait_line, has ended before the frame's last
-					; line: the rest of the frame and the next one's lines up
-					; to wait_line, as many as allowed; it is never a frame long)
-	ld a,$1E
-	out (c),a
-	inc b
-	in a,(c)
-	and 1
-	ld h,a
-	dec b
-	ld a,$1F
-	out (c),a
-	inc b
-	in l,(c)
-	ld a,(wait_line)
-	sub l
-	ld c,a
-	ld a,0
-	sbc a,h
-	jr z,.left
-	ld c,255
-.left	ld a,c
-	ld (pk_left),a
 	ld bc,$6B
 	ld a,$A7			; A's address: the next byte the DMA sends
 	out (c),a
@@ -93,50 +68,13 @@ pokey_frame:
 	ld (snd_passed),hl
 	pop hl
 	endif
-	ld (snd_w),de			; from where the DMA is, as many as the time left allows
-	ld hl,0				; (too much work: the sound gives way)
-	ld (pk_must),hl
-	ld d,h
-	ld e,l
+	ld (snd_w),de			; from where the DMA is
+	ld de,0
 	jr .want
 .ahead	ex de,hl			; DE: ahead
-	ld hl,SND_MIN_LEAD		; the samples it must have (or the DMA passes them before
-	or a				; the next frame's)
-	sbc hl,de
-	jr nc,.must
-	ld hl,0
-.must	ld (pk_must),hl
-.want
-	ld hl,SND_LEAD			; the samples it wants
+.want	ld hl,SND_LEAD			; the samples it wants
 	or a
 	sbc hl,de
-	ret z
-	push hl
-	ld a,(pk_left)			; and what the time left allows: 8 a line, past 16 lines
-	sub 16
-	jr nc,.b
-	xor a
-.b	ld l,a
-	ld h,0
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	pop de				; the fewer of these two,
-	push hl
-	or a
-	sbc hl,de
-	pop hl
-	jr c,.f
-	ex de,hl
-.f	ld de,(pk_must)			; but what it must
-	push hl
-	or a
-	sbc hl,de
-	pop hl
-	jr nc,.g
-	ex de,hl
-.g	ld a,h
-	or l
 	ret z
 	ld de,SND_CAP + 1
 	push hl
