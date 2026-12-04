@@ -49,6 +49,7 @@ display:
 	ld a,(iy + 0)			; an empty slot (kinds 0, 1: the empty shape): none of it
 	cp 2
 	jp c,.next
+	ld e,a				; E: the kind
 	ld a,(hl)
 	ld (ds_flags),a
 	ld d,a				; D: the flags
@@ -57,10 +58,9 @@ display:
 	jr nc,1F
 	ld a,$5D
 1:	ld b,a				; B: the start
-	ld e,(iy + 11)			; E: the type
 	assert high ROM_OBJECT_HEIGHT == high ROM_SHAPE_OFFSET
 	ld h,high ROM_OBJECT_HEIGHT	; (the ROM's tables by type and kind: one page, no carry)
-	ld a,e				; the first row (by its type)
+	ld a,(iy + 11)			; the first row (by its type)
 	add a,low ROM_OBJECT_HEIGHT
 	ld l,a
 	ld a,c
@@ -84,7 +84,7 @@ display:
 	ld a,d				; DE: the first row's byte (the shape: mirrored frames + 16)
 	and $08
 	add a,a
-	add a,(iy + 0)			; (the kind)
+	add a,e				; (the kind)
 	add a,low ROM_SHAPE_OFFSET	; (the ROM's table by 8-bit sums: ROM_SHAPES starts a
 	ld l,a				; page)
 	ld a,c
@@ -113,13 +113,11 @@ display:
 	or b
 	ld (hl),a
 	ld a,(ds_counter)		; the object's lines, for the three (dh_obj): its first,
-	sub $44				; past its last (255: past the end)
+	sub $44				; past its last
 	ld e,a
-	ld a,(ds_rows)
-	add a,e
-	jr nc,1F
-	ld a,255
-1:	ld d,a
+	ld a,(ds_rows)			; (X >= $60 and the rows before it wraps: never past
+	add a,e				; 256 - $44)
+	ld d,a
 	ld (ds_l1),de
 	assert ds_l2 == ds_l1 + 1
 	TS_MEET DH_BULLET, 1F		; the bullet, the shell (not a bridge) and the plane against
