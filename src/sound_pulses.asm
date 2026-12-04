@@ -54,6 +54,7 @@ pk_channel:
 	ld (pk_noise.pf + 1),a
 	ld (pk_other.pf + 1),a
 	ld (pk_g4.pf + 1),a
+	ld (pk_g4.pf2 + 1),a
 	srl h
 	rr l
 	srl l
@@ -62,6 +63,7 @@ pk_channel:
 	ld (pk_noise.pq + 1),a
 	ld (pk_other.pq + 1),a
 	ld (pk_g4.pq + 1),a
+	ld (pk_g4.pq2 + 1),a
 	ld a,(ix+CH_OUT)		; what it adds at the frame's start
 	or a
 	jr z,.l0
@@ -483,53 +485,82 @@ pk_g4:
 	pop hl
 	ld bc,465
 	exx
-.loop	exx
+; off (A) and on (B): a loop each, a 1 or a 0 a turn
+	ld a,d
+	or a
+	jr nz,.loopb
+.loopa	exx
 	add hl,de
 	ld a,h
 	cp high (g4_tab + 465)
-	jr c,.m
-	sbc hl,bc
-.m	ld a,(hl)
+	jr nc,.wa
+.ma	ld a,(hl)
 	exx
-	inc a
-	jr z,.pos			; not let through
-	dec a
-	jr z,.zero
-	ld a,d				; (turns at the sample's start, as a noise's)
-	or a
-	jr nz,.pos
-	ld d,c
-	ld a,(hl)
+	dec a				; (1: a 1)
+	jr nz,.posa
+	ld a,(hl)			; (turns at the sample's start, as a noise's)
 	add a,c
 	ld (hl),a
-	jr .pos
-.zero	ld a,d
-	or a
-	jr z,.pos
-	ld d,0
-	ld a,(hl)
-	sub c
-	ld (hl),a
-.pos	ld a,e				; the next pulse's sample
+	jr .posb
+.wa	sbc hl,bc
+	jr .ma
+.posa	ld a,e				; the next pulse's sample
 .pf	add a,0
 	ld e,a
 	ld a,l
 .pq	adc a,0
 	ld l,a
-	jr c,.page
-.cont	djnz .loop
+	jr c,.pagea
+.conta	djnz .loopa
 	ld a,(pk_kh)			; another round of 256, or the end
 	or a
+	ld d,0
 	jr z,.end
 	dec a
 	ld (pk_kh),a
-	jp .loop
-.page	inc h
+	jp .loopa
+.pagea	inc h
 	ld a,h
 	and 3
 	or high SND_RING
 	ld h,a
-	jr .cont
+	jr .conta
+.loopb	exx
+	add hl,de
+	ld a,h
+	cp high (g4_tab + 465)
+	jr nc,.wb
+.mb	ld a,(hl)
+	exx
+	or a				; (0: a 0; $FF: not let through)
+	jr nz,.posb
+	ld a,(hl)
+	sub c
+	ld (hl),a
+	jr .posa
+.wb	sbc hl,bc
+	jr .mb
+.posb	ld a,e
+.pf2	add a,0
+	ld e,a
+	ld a,l
+.pq2	adc a,0
+	ld l,a
+	jr c,.pageb
+.contb	djnz .loopb
+	ld a,(pk_kh)
+	or a
+	ld d,c
+	jr z,.end
+	dec a
+	ld (pk_kh),a
+	jp .loopb
+.pageb	inc h
+	ld a,h
+	and 3
+	or high SND_RING
+	ld h,a
+	jr .contb
 .end	exx				; the counters from m: B m mod 31, E m mod 15
 	ld bc,-g4_tab
 	add hl,bc
