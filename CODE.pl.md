@@ -149,7 +149,7 @@ końca gry w miejscu żyć.
 |---|---|---|---|
 | `sound_driver` | `vbi` | B2A5–B3D8: sterownik oryginału: kanał 1 pisk startu, dźwięki zdarzeń, pisk niskiego paliwa albo silnik; 2 wybuch albo rakieta; 3 strzał albo dodatkowe życie; 4 pocisk czołgu. Zapisuje AUDF/AUDC POKEY (`pokey_audf`, `pokey_audc`). | 770 / 930 |
 | `sound_init` | `restart` | DAC włączone (NR $08), pierścień i kanały wyciszone, `sound_init7` (strona 7: AY, tablice POKEY, DMA zaprogramowany), potem DMA włączony ($87), gdy strona 12 jest z powrotem zmapowana. | |
-| `pokey_frame` | `main_frame` | `ay_frame` (czyste tony na AY; jeśli wszystkie cztery tam są — pierścień raz wyciszony, `snd_idle`, i koniec), potem ile próbek: linie do `wait_line` (NR $1E/$1F), gdzie jest DMA (jego adres odczytany), do `SND_LEAD` (760) do przodu, co najmniej `SND_MIN_LEAD` (200), najwyżej `SND_CAP` (700). Potem: `snd_fill` (odcinek na 0), każdy kanał nie na AY: głośność × wzmocnienie klatki (`snd_gain_set`: 8 albo 7–4, gdy głośności dają razem ponad 31, `mul d,e`) jako stały poziom (tylko głośność albo AUDF ≤ 4: połowa) albo `pk_channel` (jego przełączenia jako + i − do pierścienia), potem `snd_sum` (suma bieżąca robi poziomy). Strony 14–15 pod $0000 na ten czas (17-bitowy licznik). | 2 400 / 2 500 |
+| `pokey_frame` | `main_frame`, zaraz po `apply` | Próbki klatki teraz pokazanej (jak na TS-Conf). `ay_frame` (czyste tony na AY, wysyłane od razu; wszystkie cztery tam: pierścień raz wyciszony, `snd_idle`, koniec), potem ile próbek: gdzie jest DMA (jego adres odczytany z powrotem), do `SND_LEAD` (640, 2 klatki) naprzód, najwyżej `SND_CAP` (700); jeśli DMA je wyprzedził, od miejsca, gdzie jest. Potem: `snd_fill` (kawałek na 0), każdy kanał nie na AY: głośność × wzmocnienie klatki (`snd_gain_set`: 8, albo 7–4, gdy głośności w sumie przekraczają 31, `mul d,e`) jako stały poziom (sama głośność albo AUDF ≤ 4: połowa) albo `pk_channel` (jego przełączenia jako + i − do pierścienia), potem `snd_sum` (suma bieżąca daje poziomy). Strony 14–15 na ten czas pod $0000 (17-bitowy licznik). | 1 400 / 1 500 |
 | `snd_gain_set` | `pokey_frame` | `snd_gain`: 8 na stopień głośności albo najwięcej, przy czym poziomy nie przekraczają 255, gdy głośności kanałów na DAC dają razem ponad 31 (7 do 36, 6 do 42, 5 do 51, inaczej 4). | ~150 |
 | `snd_fill` | `pokey_frame` | DE bajtów A od HL w pierścieniu (dwa odcinki na zawinięciu), każdy przez PUSH od swojego końca w dół (SP zachowany). | 2 800 / 2 400 |
 | `snd_sum` | `pokey_frame` | Suma bieżąca po DE próbkach: `add a,(hl) / ld (hl),a / inc l`, rozwinięta 8 razy, wejście we właściwym miejscu dla reszty (samomodyfikujący się `jp`), strona po stronie w pierścieniu. ~8 400 taktów na ~270 próbek: ok. 31 na próbkę. | 8 600 / 7 300 |
@@ -169,6 +169,17 @@ zxnDMA w trybie burst z dzielnikiem 55 (15 909 Hz), restartowane na końcu. Pozi
 | `pk_other` + `pk_handlers` (`adv31`, `adv15`) | `pk_channel` | Pozostałe rodzaje przez procedury obsługi. | |
 | `pk_on`, `pk_off`, `pk_part*` | pętle | Przełączenie tonu lub reszty przy impulsie: próbka dostaje zmianę pomniejszoną o część przed przełączeniem, następna próbka tę część (bez buczenia od całych próbek; szum i rakieta przełączają się zamiast tego na początku próbki). | |
 | `pk_done` | pętle | Reszta tyknięć klatki do `CH_D`, `CH_F`, wyjście zachowane. | |
+
+## ay_tones.asm: czyste tony na AY (oba porty)
+
+| procedura | wywołanie | co i jak | A / B |
+|---|---|---|---|
+| `ay_tables` | start | Ułamek N według AUDF do `ay_fpal`, `ay_fntsc` portu (po 256 bajtów): round((AUDF + 1) × f / 256), f 116 PAL, 108 NTSC; N = 3 (AUDF + 1) + on (= (AUDF + 1) × 3,454 / 3,422). | raz |
+| `ay_frame` | `pokey_frame` (Next), `snd_frame` (TS-Conf) | Każdy kanał POKEY z czystym tonem (bity 7-4 AUDC 1010 lub 1110), rozwinięte (`ay_c1`–`ay_c4`, makro `AY_CH`): okres jego kanału AY z tablicy, głośność przez `ay_vol`, bit tonu miksera, jego bit w `ay_mask` (DAC albo karta go pomija); inaczej głośność 0. Potem `ay_done`: `ay_out` portu, tylko rejestry, których używają cztery kanały (15 na Next, 14 na TS-Conf). | 600 / 600 |
+| `ay_off` | dźwięk wyłączony, start | Wszystkie układy (od $FF w dół do `AY_LAST`) cicho: miksery $3F, głośności 0. | |
+| `ay_vol` | `ay_frame` | Liniowa głośność POKEY na najbliższą AY (tablica YM Next; od 8, zwykłej w grze, maksimum). | |
+
+Każdy port mówi, który kanał AY ma każdy kanał POKEY i gdzie są jego rejestry w `ay_regs` (`AY_Pn`, `AY_Vn`, `AY_Xn`, `AY_Bn`, `AY_MIXERS`): `src/next/sound_ay_run.asm`, `src/tsconf/sound_ay.asm`.
 
 ## Pliki dołączane
 

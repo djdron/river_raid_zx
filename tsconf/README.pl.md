@@ -7,9 +7,9 @@ Port na TS-Conf (ZX Evolution / Pentevo): własne pliki, Makefile i budowanie w
 dźwięku) to kod wspólny z portem na ZX Spectrum Next, w `src/` ([next/README.pl.md](../next/README.pl.md);
 oba: [strona główna](../README.pl.md)), pokazany po TS-Confowemu. Tylko 50 Hz (PAL): klatka płyty.
 
-Jeden program, `river_raid.spg`, dla Wild Commandera (SPG 1.0). Dźwięk na General Sound
-(oryginalnej karcie lub NeoGS), jeśli start ją znajdzie: 14, 7 lub 3,5 MHz (CAPS + 3). Bez niej
-cały dźwięk na Covox (port $FB), próbki robi główny procesor: zawsze 14 MHz.
+Jeden program, `river_raid.spg`, dla Wild Commander (SPG 1.0). Czyste tony na AY TurboSound;
+szumy na General Sound (oryginalnej karcie albo NeoGS), jeśli start ją znajdzie: 14, 7 lub 3,5
+MHz (CAPS + 3). Bez niej szumy na Covox (port $FB), próbki robi główny procesor: zawsze 14 MHz.
 
 Jak to działa na obu maszynach, dla wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md).
 
@@ -39,22 +39,32 @@ Kod źródłowy procedura po procedurze, co zmieniono we wspólnym kodzie Next, 
   wskazówka i logo to sprite'y nad nią.
 - Warstwa kafelków 0 jest też czarna nad rzeką.
 - Sterowanie: Q A O P, Spacja lub M ogień, Enter START, G SELECT, H pauza, T praca klatki na ramce (każda część w swoim kolorze, jak na Next), CAPS + 3 (z General Sound) taktowanie procesora: 14, 7, 3,5 MHz po kolei; Kempston.
-- Dźwięk: cały na General Sound (oryginalnej karcie lub NeoGS), jeśli jest: własny Z80 karty
-  gra POKEY tak jak DAC na Next (`src/tsconf/gs/`: `pokey_frame` z Next i jego impulsy, bity 17-bitowego
-  licznika karta tworzy sama z ich rekurencji), mono (te same próbki do wszystkich czterech kanałów: 1 i 2 lewy, 3 i 4 prawy), 15 820 próbek na sekundę (jej przerwanie, 37 500 na sekundę, bierze 108 z 256).
-  Start wgrywa program do karty przez jej firmware (`gs_load.asm`; uruchomiony ponownie, znajduje
-  program już tam); potem apply raz na klatkę wysyła rejestry POKEY (`sound_gs.asm`). Bez karty: Covox (niżej); gdy karta przestaje odpowiadać: nie ma dźwięku. W Xpeccy: włącz General Sound.
-- Bez General Sound (`covox_init` na starcie): główny procesor raz na klatkę uruchamia kod karty (`src/pokey_ring.asm`, ten sam
-  co w programie karty) do pierścienia pod $F800, wszystkie cztery kanały, a przerwanie liniowe
-  płyty, w każdej linii (320 na klatkę), wysyła następną próbkę do portu $FB: 15 812 na sekundę.
-  AY milczą, więc szumy i tony zachowują proporcje oryginału. Przerwanie zajmuje ~17% klatki przy
-  14 MHz, dlatego wtedy nie ma CAPS + 3 (`sound_covox.asm`). Pierścień wypełnia DMA płyty; przy 7 MHz gra bota się mieści, a przy pełnej prędkości od mostu 80 spóźnia się ~2% klatek (dźwięk wtedy trochę przeskakuje). W Xpeccy: włącz Covox.
+- Dźwięk: czyste tony na dwóch AY TurboSound, jak na Next (`sound_ay.asm`; kod AY wspólny z
+  Next, `src/ay_tones.asm`); reszta (szum, wybuchy, rakieta) na General Sound (oryginalnej karcie
+  albo NeoGS), jeśli jest: własny Z80 karty gra ją tak, jak DAC Next (`src/tsconf/gs/`,
+  `pokey_frame` Next i jego impulsy, bity 17-bitowego licznika karta robi z ich rekurencji), w
+  mono (te same próbki do wszystkich czterech kanałów: 1 i 2 z lewej, 3 i 4 z prawej), 15 820
+  próbek na sekundę (jej INT, 37 500 na sekundę, bierze 108 z 256). Start wkłada program do karty
+  przez jej firmware (`gs_load.asm`; uruchomiony znowu, zastaje program na miejscu); potem apply
+  raz na klatkę wysyła rejestry POKEY (`sound_gs.asm`), a karta robi próbki tej klatki, 2 klatki
+  przed swoim INT; zaraz po apply AY dostają tony klatki. Bez karty: Covox (niżej); karta, która
+  przestała odpowiadać: brak dźwięku. W Xpeccy: włączyć General Sound.
+- Bez General Sound (`covox_init` na starcie): główny procesor wykonuje kod karty
+  (`src/pokey_ring.asm`, ten sam co w programie karty) zaraz po apply do pierścienia pod $F800, 2
+  klatki naprzód, tony na AY jak z kartą; liniowe INT płyty, w każdej linii (320 na klatkę),
+  wysyła następną próbkę do portu $FB: 15 812 na sekundę. INT zajmuje ~17% klatki przy 14 MHz,
+  więc wtedy nie ma CAPS + 3 (`sound_covox.asm`). Pierścień wypełnia DMA płyty; przy 7 MHz gra
+  bota się mieści, a na pełnej prędkości od mostu 80 spóźnia się ~0,6% klatek (dźwięk wtedy
+  trochę przeskakuje). W Xpeccy: włączyć Covox (Covox w Xpeccy+ był obok AY cztery razy cichszy,
+  niż powinien: jego issue 24, naprawione).
 
-Przy 14 MHz praca klatki zajmuje ~30 000 taktów średnio w trybie pokazowym (~43 000 najwyżej),
-~56 000 przy pełnej prędkości i ciągłym ogniu od mostu 80 (-stress), ~78 000 najwyżej, z ~287
-000; przy 7 MHz -stress od mostu 80 ~46 000 / ~61 000 z ~143 400; przy 3,5 MHz (CAPS + 3) ~46
-000 / ~66 000 z ~71 700. Przy żadnej prędkości żadna klatka się nie spóźnia, nawet przy pełnej
-prędkości od mostu 80 ze wszystkimi slotami zajętymi. Na Covox przy 14 MHz, z przerwaniami: ~49 000 / ~66 000 w demie, ~100 000 / ~166 000 przy pełnej prędkości od mostu 80.
+Przy 14 MHz praca klatki (od apply do zbudowania następnej, wszystko oprócz czekania) zajmuje
+średnio ~36 500 taktów w trybie pokazowym (~50 300 najwyżej), ~61 600 na pełnej prędkości z
+ciągłym ogniem od mostu 80 (-stress), ~85 300 najwyżej, z ~287 000; przy 7 MHz -stress od mostu
+80 ~50 100 / ~70 700 z ~143 400; przy 3,5 MHz (CAPS + 3) ~49 700 / ~70 600 z ~71 700. Przy
+żadnej prędkości żadna klatka się nie spóźnia, nawet na pełnej prędkości od mostu 80 ze
+wszystkimi miejscami zajętymi. Na Covox przy 14 MHz, z jego INT: ~55 900 / ~72 300 w trybie
+pokazowym, ~101 400 / ~143 300 na pełnej prędkości od mostu 80.
 
 Pamięć (okna po 16K): $0000 RAM Atari (strona 1; praca startu, strona 3, póki trwa), $4000
 bufory, czcionka OS pod $7D00 (strona 5; `render_line` wstawia tam stronę obrazu, gdy rysuje),

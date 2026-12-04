@@ -21,7 +21,7 @@ Gry w nim nie ma: program w czasie działania czyta twój własny obraz kartrid�
 | Rzeka | Layer 2, punkty brzegu każdej linii rysowane wpisem jej koloru (jedna paleta) | tryb 16 kolorów przewijany sprzętowo, punkty brzegu każdej linii rysowane wpisem jej koloru (jedna paleta) |
 | Wrogowie, samolot, pociski | sprite'y | sprite'y |
 | Panel, przewijany napis | tilemap | warstwa kafelków 1 (jak tilemap Nexta), sprite'y |
-| Dźwięk | POKEY emulowany przez program do DAC (zxnDMA), czyste tony na AY | na General Sound, jeśli jest (POKEY emuluje własny Z80 karty, mono); inaczej na Covox (POKEY emuluje główny procesor, jak na karcie, mono) |
+| Dźwięk | POKEY emulowany przez program do DAC (zxnDMA), czyste tony na AY | czyste tony na AY, reszta (szum, wybuchy, rakieta) na General Sound, jeśli jest (POKEY emuluje własny Z80 karty), inaczej na Covox (główny procesor, jak na karcie); mono |
 | Procesor | 28 MHz (mieści się i w 14) | 14 MHz (z General Sound mieści się i w 3,5; na Covox zawsze 14) |
 | TV | PAL 50 Hz lub NTSC 60 Hz (CAPS + 1) | PAL 50 Hz |
 | Szczegóły | [next/README.pl.md](next/README.pl.md) | [tsconf/README.pl.md](tsconf/README.pl.md) |

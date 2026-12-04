@@ -8,10 +8,10 @@ der Soundtreiber) der Code, den es mit dem Port für den ZX Spectrum Next in `sr
 ([next/README.de.md](../next/README.de.md); beide: [die Hauptseite](../README.de.md)), auf die Art des TS-Conf gezeigt.
 Nur 50 Hz (PAL): das Bild der Platine.
 
-Ein Programm, `river_raid.spg`, für den Wild Commander (SPG 1.0). Der Ton auf einer General
-Sound (der originalen Karte oder einer NeoGS), wenn der Start eine findet: 14, 7 oder 3,5 MHz
-(CAPS + 3). Ohne sie alles auf dem Covox (Port $FB), die Samples macht die Haupt-CPU: immer
-14 MHz.
+Ein Programm, `river_raid.spg`, für Wild Commander (SPG 1.0). Die reinen Töne auf den AYs des
+TurboSound; die Geräusche auf einer General Sound (der Originalkarte oder einer NeoGS), wenn der
+Start eine findet: 14, 7 oder 3,5 MHz (CAPS + 3). Ohne sie die Geräusche auf dem Covox (Port
+$FB), die Samples macht die Haupt-CPU: immer 14 MHz.
 
 Wie es auf beiden Maschinen funktioniert, für alle: [docs/HOW_IT_WORKS.de.md](../docs/HOW_IT_WORKS.de.md).
 
@@ -41,26 +41,36 @@ Der Quelltext Routine für Routine, was am gemeinsamen Code des Next geändert i
   dort die Sprites des Flusses); Nadel und Logo als Sprites darüber.
 - Tile-Ebene 0 auch schwarz über dem Fluss.
 - Steuerung: Q A O P, Leertaste oder M feuern, Enter START, G SELECT, H Pause, T die Arbeit des Frames am Rand (eine Farbe je Teil, wie auf dem Next), CAPS + 3 (mit General Sound) der Takt der CPU: 14, 7, 3,5 MHz im Wechsel; Kempston.
-- Der Ton: alles auf einer General Sound (der ursprünglichen Karte oder einer NeoGS), wenn eine
-  da ist: Der eigene Z80 der Karte spielt POKEY wie der DAC des Next (`src/tsconf/gs/`, `pokey_frame` des
-  Next und seine Impulse, die Bits des 17-Bit-Zählers macht die Karte selbst aus ihrer
-  Rekursion), in Mono (dieselben Samples in alle vier Kanäle: 1 und 2 links, 3 und 4 rechts), mit 15 820
+- Der Ton: die reinen Töne auf den zwei AYs des TurboSound, wie auf dem Next (`sound_ay.asm`;
+  der mit dem Next geteilte AY-Code, `src/ay_tones.asm`); der Rest (Rauschen, Explosionen, die
+  Rakete) auf einer General Sound (der Originalkarte oder einer NeoGS), wenn eine da ist: Der
+  eigene Z80 der Karte spielt ihn, wie der DAC des Next es tut (`src/tsconf/gs/`, `pokey_frame`
+  des Next und seine Impulse, die Bits des 17-Bit-Zählers macht die Karte aus ihrer Rekursion),
+  in Mono (dieselben Samples in alle vier Kanäle: 1 und 2 links, 3 und 4 rechts), mit 15 820
   Samples pro Sekunde (ihr INT, 37 500 pro Sekunde, nimmt 108 von 256). Der Start legt das
-  Programm über die Firmware der Karte hinein (`gs_load.asm`; erneut gestartet, findet er es
-  noch dort); danach schickt das Apply einmal pro Bild die Register des POKEY (`sound_gs.asm`).
-  Ohne Karte: der Covox (unten); eine Karte, die nicht mehr antwortet: kein Ton. In Xpeccy: General Sound einschalten.
-- Ohne General Sound (`covox_init` beim Start): die Haupt-CPU lässt den Code der Karte (`src/pokey_ring.asm`, derselbe wie im
-  Programm der Karte) einmal pro Bild in einen Ring an $F800 laufen, alle vier Kanäle, und der
-  Zeilen-INT der Platine gibt an jeder Zeile (320 pro Bild) das nächste Sample an Port $FB aus:
-  15 812 pro Sekunde. Die AYs bleiben still, so behalten Geräusche und Töne das Verhältnis des
-  Originals. Der INT braucht ~17% eines Bildes bei 14 MHz, deshalb gibt es dann kein
-  CAPS + 3 (`sound_covox.asm`). Den Ring füllt der DMA der Platine; bei 7 MHz reicht das Spiel des Bots, bei voller Geschwindigkeit ab Brücke 80 kommen ~2% der Bilder zu spät (der Ton setzt dann kurz aus). In Xpeccy: den Covox einschalten.
+  Programm über ihre Firmware in die Karte (`gs_load.asm`; ein zweiter Lauf findet das Programm
+  noch dort); dann schickt das apply einmal pro Bild die Register des POKEY (`sound_gs.asm`),
+  und die Karte macht die Samples dieses Bildes, 2 Bilder vor ihrem INT; gleich nach dem apply
+  bekommen die AYs die Töne des Bildes. Ohne Karte: der Covox (unten); eine Karte, die nicht
+  mehr antwortet: kein Ton. In Xpeccy: die General Sound einschalten.
+- Ohne General Sound (`covox_init` beim Start): Die Haupt-CPU führt den Code der Karte aus
+  (`src/pokey_ring.asm`, derselbe wie im Programm der Karte), gleich nach dem apply in einen Ring
+  bei $F800, 2 Bilder voraus, die Töne auf den AYs wie mit der Karte; der Zeilen-INT der Platine
+  gibt an jeder Zeile (320 pro Bild) das nächste Sample auf Port $FB aus: 15 812 pro Sekunde. Der
+  INT braucht ~17% eines 14-MHz-Bildes, also gibt es dann kein CAPS + 3 (`sound_covox.asm`). Den
+  Ring füllt der DMA der Platine; bei 7 MHz passt das Spiel des Bots, und mit voller
+  Geschwindigkeit ab Brücke 80 kommen ~0,6% der Bilder zu spät (der Ton springt dann ein wenig).
+  In Xpeccy: den Covox einschalten (der Covox von Xpeccy+ war neben den AYs ein Viertel so laut,
+  wie er sein sollte: sein Issue 24, behoben).
 
-Bei 14 MHz braucht die Arbeit eines Bildes im Attract-Modus ~30 000 Takte im Schnitt (~43 000
-höchstens), ~56 000 bei voller Geschwindigkeit und Dauerfeuer ab Brücke 80 (-stress), ~78 000
-höchstens, von ~287 000; bei 7 MHz -stress ab Brücke 80 ~46 000 / ~61 000 von ~143 400; bei 3,5
-MHz (CAPS + 3) ~46 000 / ~66 000 von ~71 700. Bei keiner Geschwindigkeit kommt ein Bild zu
-spät, nicht einmal bei voller Geschwindigkeit ab Brücke 80 mit allen Slots belegt. Auf dem Covox bei 14 MHz, mit den INTs: ~49 000 / ~66 000 im Attract-Modus, ~100 000 / ~166 000 bei voller Geschwindigkeit ab Brücke 80.
+Bei 14 MHz braucht die Arbeit eines Bildes (vom apply bis das nächste gebaut ist, alles außer
+dem Warten) im Attract-Modus im Schnitt ~36 500 Takte (~50 300 höchstens), ~61 600 mit voller
+Geschwindigkeit und Dauerfeuer ab Brücke 80 (-stress), ~85 300 höchstens, von ~287 000; bei 7
+MHz -stress ab Brücke 80 ~50 100 / ~70 700 von ~143 400; bei 3,5 MHz (CAPS + 3) ~49 700 /
+~70 600 von ~71 700. Bei keiner Geschwindigkeit kommt ein Bild zu spät, nicht einmal mit voller
+Geschwindigkeit ab Brücke 80 mit allen Plätzen belegt. Auf dem Covox bei 14 MHz, seine INTs
+mitgezählt: ~55 900 / ~72 300 im Attract-Modus, ~101 400 / ~143 300 mit voller Geschwindigkeit
+ab Brücke 80.
 
 Speicher (16K-Fenster): $0000 das RAM des Atari (Seite 1; die Arbeit des Starts, Seite 3,
 während er läuft), $4000 Puffer, der OS-Zeichensatz bei $7D00 (Seite 5; `render_line` legt beim

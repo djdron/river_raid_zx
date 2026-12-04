@@ -19,7 +19,7 @@ Dasselbe Spiel, zwei Arten, es zu zeigen. Was sich unterscheidet und wo es sich 
 | Sprites | 128 Muster zu 16×16, 4 oder 8 Bit, Skalierung ×2 ×4; ein Objekt ist ein Sprite pro 16 Zeilen, eine Dekoration 6 Sprites; die Plätze der Liste fest | ein Bildspeicher von 512×512 zu 4 Bit (SGPAGE), jede Größe bis 64×64, keine Skalierung: jedes Bild 16, 32 und 64 Punkte breit gehalten; ein Objekt ist ein Sprite, eine Dekoration zwei; die Einträge des SFILE fest |
 | Farben | NR $41 usw., 9 Bit | CRAM über das FM-Fenster bei $E000 (`CRAM_SHADOW`): die Farben und die Liste der Sprites (SFILE) bei $E200 sind einfache Speicherzugriffe |
 | Das Panel und die Laufschrift | die Tilemap über allem, ihr Y- und X-Scroll per Copper; die Laufschrift ein Ring aus Kacheln + ein Sprite an der Nahtstelle | Tile-Ebene 1: die Zeichen als einmal gezeichnete Tiles (ein Zeichen zwei Tiles), das Spiel schreibt nur die Map; ihr Y ändert sich nie (T1YOFFS 6), ihr X das des Panels, ab der Zeile der Laufschrift deren (T1XOFFS durch den Frame-Interrupt); die Laufschrift ein Ring aus 32 Zeichen über die 512 Punkte der Map; Tile-Ebene 0 das Grau unter den Zeichen und das Schwarz über und unter dem Fluss |
-| Ton | die Geräusche, die POKEY macht, in einen Ring, der zxnDMA zum DAC (`pokey_frame` auf dem Hauptprozessor, ~26 000–39 000 seiner 28-MHz-Takte pro Frame); reine Töne auf 3 AYs | der eigene Z80 einer General Sound spielt den ganzen POKEY (`src/tsconf/gs/`); der Hauptprozessor sendet 8 Byte pro Frame (~3 400 mit dem Treiber). Ohne Karte, auf dem Covox: die Haupt-CPU lässt `pokey_frame` in einen Ring laufen, der Zeilen-INT gibt ihn an Port $FB aus (~48 000 Takte pro Bild der INT, ~23 000 im Schnitt die Samples; die Füllungen des Rings macht der DMA). |
+| Ton | die Geräusche des POKEY in einen Ring, der zxnDMA in den DAC (`pokey_frame` auf der Haupt-CPU gleich nach `apply`, ~22 000–34 000 ihrer 28-MHz-Takte pro Bild); reine Töne auf 3 AYs | reine Töne auf 2 AYs (derselbe Code, `src/ay_tones.asm`); der Rest auf dem eigenen Z80 einer General Sound (`src/tsconf/gs/`): Die Haupt-CPU schickt 8 Bytes pro Bild (~5 000 mit dem Treiber und den AYs). Ohne Karte, auf dem Covox: Die Haupt-CPU führt `pokey_frame` in einen Ring aus, der Zeilen-INT gibt ihn auf Port $FB aus (~48 000 Takte pro Bild der INT; den Ring füllt der DMA). |
 | Die Cartridge | esxDOS: River_Raid.rom aus dem Ordner des Programms | eigener Code für SD und FAT16/FAT32: die Karte wird durchsucht (Wild Commander gibt keinen Ordner) |
 | TV | 50 oder 60 Hz (CAPS + 1) | nur 50 Hz: das Frame der Platine |
 | Das Bild löschen | PUSH, zwei Seiten von Layer 2 pro Frame | die Füllung des DMA, ein halbes Bild pro Frame |
@@ -33,14 +33,13 @@ Datei 60`, geteilt durch die Frames), auf dem Build der Prüfung (`-DTEST`: der 
 einen Bildschirmspeicher gibt es in keinem von beiden). Mit einem General Sound, die Geräusche
 kosten die Haupt-CPU also nichts. Zwei Läufe:
 
-- **A**: Bot 1, 3 000 Frames vom Start: die Arbeit ~30 500 pro Frame im Mittel, ~50 000
+- **A**: Bot 1, 3 000 Frames vom Start: die Arbeit ~37 500 pro Frame im Mittel, ~57 000
   höchstens;
 - **B**: `-stress` ab Brücke 80, 6 000 Frames (`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1
-  -stress`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~55 600 im Mittel, ~78 400
+  -stress`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~62 800 im Mittel, ~86 000
   höchstens.
 
-Die Arbeit reicht von `apply_done` bis `frame_done` (das Warten auf den Frame-Interrupt nicht
-gezählt); die Teile unten zählen auch `apply` und die Interrupts (~6 000).
+Die Arbeit reicht vom Beginn von `apply` (nach `wait_frame`) bis `frame_done`: alles außer dem Warten auf den Bild-INT. Die Teile unten stammen aus dem Histogramm, das jeden Befehl zählt: auch `apply` und die INTs.
 
 Nach Teilen (A / B):
 
@@ -50,7 +49,7 @@ Nach Teilen (A / B):
 | neue Flusszeilen (`river_gen`, `render_line`, `line_done`, `push_line`) | 4 300 | 10 100 |
 | die übrigen Sprites (`build_sprites`, `pl_*`, `deco_*`, `sfile_put`) | 2 600 | 3 400 |
 | `apply`, das Panel und die Interrupts (`apply`, `panel_frame`, `panel_draw`, `irq`, die Ausgabe des Panels) | 5 100 | 5 200 |
-| Ton (`sound_driver`, `snd_*`, `gs_*`) | 3 200 | 3 300 |
+| Ton (`sound_driver`, `snd_*`, `gs_*`, `ay_*`) | 4 900 | 5 200 |
 | die Spiellogik und der Rest (`move_objects`, `main_loop`, `random_step`, `vbi`, …) | 6 200 | 8 500 |
 
 Die teuersten Routinen (A / B):
@@ -67,6 +66,7 @@ Die teuersten Routinen (A / B):
 | `panel_frame` | 1 600 | 1 600 | panel_ts |
 | `dh_lists` | 1 400 | 1 400 | display_hits |
 | `scroll_objects` | 600 | 1 400 | river_gen |
+| `ay_out` | 1 300 | 1 300 | sound_ay |
 | `draw_line` | 500 | 1 200 | river_gen |
 | `build_sprites` | 900 | 1 000 | sprites |
 | `apply` (eigener Code) | 1 000 | 1 000 | river_raid |
@@ -75,15 +75,16 @@ Die teuersten Routinen (A / B):
 | `dh_obj` | 300 | 800 | display_hits |
 | `irq` | 800 | 800 | river_raid |
 | `deco_frame` | 600 | 800 | sprites |
+| `ay_frame` + `ay_c1`–`ay_c4` | 600 | 800 | ay_tones |
 | `obj_off` | 400 | 400 | sprites |
 | `hit_setup` | 100 | 300 | display_hits |
 | `sfile_put` | 300 | 300 | river_raid |
 | `panel_draw` | 200 | 200 | panel_ts |
 
 Bei 7 MHz (`TSSPEED=1`, ~143 400 Takte pro Frame) ist die Arbeit dieselben Befehle: `-stress`
-ab Brücke 80 ~46 000 im Mittel, ~60 500 höchstens, keiner zu spät; bei 3,5 MHz (`TSSPEED=0`,
-~71 700 pro Frame) Bot 1 ~24 800 / ~41 000 und `-stress` vom Start ~23 800 / ~39 800, von 3 000
-keiner zu spät; `-stress` ab Brücke 80 ~45 800 / ~65 700 über 6 000 Frames, auch keiner zu
+ab Brücke 80 ~50 100 im Mittel, ~70 700 höchstens, keiner zu spät; bei 3,5 MHz (`TSSPEED=0`,
+~71 700 pro Frame) Bot 1 ~29 500 / ~45 600 und `-stress` vom Start ~28 600 / ~44 700, von 3 000
+keiner zu spät; `-stress` ab Brücke 80 ~49 700 / ~70 600 über 6 000 Frames, auch keiner zu
 spät.
 
 (`prof.py` nimmt den Namen einer Routine vom nächsten globalen Label unterhalb der Adresse.
@@ -112,11 +113,12 @@ seine Register (`palette_lo` liegt dort, nur gelesen).
 `main_frame` (river_raid.asm), jedes Frame:
 
 1. Hält fest, was das Bild dieses Frames zeigt (`scroll`, die Farben von Kante und Wasser, den Spieler), `read_input`.
-2. Normalerweise: `prepare` → `display` → `build_sprites` → `main_loop` → `vbi` → `snd_frame`. Während eines Resets (`busy`): `display` → `build_sprites` → `clear_layer2_page` → (`finish_reset` im letzten) → `vbi` → `snd_frame`.
+2. Normalerweise: `prepare` → `display` → `build_sprites` → `main_loop` → `vbi`. Während eines Resets (`busy`): `display` → `build_sprites` → `clear_layer2_page` → (`finish_reset` im letzten) → `vbi`.
 3. `wait_frame`: HALT, bis der Frame-Interrupt gekommen ist (`frame_flag`), bei `FRAME_LINE`, unter dem Panel.
 4. `apply`: alles Gebaute wird wirksam (der Scroll, der Ton, die Farben, das SFILE und das
    Ereignis des Interrupts für das kommende Frame).
-5. `panel_draw`: die geänderten Zeichen des Panels und die neuen der Laufschrift in die Map der
+5. `snd_frame`: der Ton des jetzt gezeigten Bildes, wie `pokey_frame` des Next gleich nach seinem `apply`: die Töne der AYs sofort ausgegeben; auf dem Covox auch seine Samples (`cvx_frame`); eine Karte macht ihre eigenen, wenn `apply` ihr die Register schickt.
+6. `panel_draw`: die geänderten Zeichen des Panels und die neuen der Laufschrift in die Map der
    Tile-Ebene 1 (nach `apply`: es kann dauern, und das Panel ist erst ab Zeile 184 zu sehen).
 
 Während das Bild gezeichnet wird, kommt der Interrupt zweimal, bei den Ereignissen der Liste,
@@ -151,7 +153,7 @@ Interrupt, `apply`, die Paletten des Flusses, Variablen und Puffer.
 
 | Routine | aufgerufen | was und wie | A / B |
 |---|---|---|---|
-| `start` | beim Laden | 14 MHz und der Cache (SYSCONFIG $06), Fenster 0 RAM (MEMCONFIG $0E), die Seiten, `screen_black`, `load_rom` (SPG-Builds), `init_tables`, `init_video`, die Bilder der Sprites (`obj_pics`, `pl_pics`, `panel_pics`, `deco_pics`), `gs_load`, dann das RAM des Atari in Fenster 0, `panel_init`, `ay_off`, der Startwert von RANDOM, IM 2 (Vektoren bei $FE00), `restart`. | einmal |
+| `start` | beim Laden | 14 MHz und der Cache (SYSCONFIG $06), Fenster 0 RAM (MEMCONFIG $0E), die Seiten, `screen_black`, `load_rom` (SPG-Builds), `init_tables`, `init_video`, die Bilder der Sprites (`obj_pics`, `pl_pics`, `panel_pics`, `deco_pics`), `gs_load`, dann das RAM des Atari in Fenster 0, `panel_init`, `ay_off`, `ay_tables`, der Startwert von RANDOM, IM 2 (Vektoren bei $FE00), `restart`. | einmal |
 | `restart` | `start` | `tv_setup`, das Bild gelöscht (beide Hälften per DMA, abgewartet), der Frame-Interrupt bei `FRAME_LINE`, `deco_clear`, `start_attract`, das Panel ganz gezeichnet, fällt in `main_frame`. | einmal |
 | `main_frame` | jedes Frame | Siehe *Das Frame*. | 630 / 630 |
 | `wait_frame` | `main_frame` | HALT bis zum nächsten Frame-INT (`frame_flag` zuerst gelöscht: einer während der Arbeit kommt für `apply` zu spät; einer kurz vor dem HALT schickt es zum Test zurück, `irq.frame`): Leerlauf, keine Arbeit. | — |
@@ -240,13 +242,15 @@ Sprites darüber (S1). Die Laufschrift ist ein Ring aus 32 Zeichen über die 512
 ## sound.asm, sound_gs.asm, gs_load.asm und src/tsconf/gs/: der Ton auf einer General Sound
 
 `pokey_frame` des Next (seine Samples, die Impulse, der 17-Bit-Zähler) läuft auf dem eigenen Z80
-der Karte mit 12 MHz; der Hauptprozessor sendet einmal pro Frame POKEYs Register.
+der Karte mit 12 MHz; der Hauptprozessor sendet einmal pro Frame POKEYs Register. Die reinen Töne spielen die AYs (`sound_ay.asm`), mit Karte oder ohne.
 
 | Routine | aufgerufen | was und wie | A / B |
 |---|---|---|---|
 | `sound_driver` | `vbi` | Der Treiber des Originals (wie beim Next). | 840 / 1 000 |
-| `snd_frame` | `main_frame` | Auf dem Covox (`cv_on`) `cvx_frame`; mit Karte nichts (die Karte macht ihn). | |
+| `snd_frame` | `main_frame`, gleich nach `apply` | `ay_frame` (die Töne der AYs; eine Karte macht ihre Samples selbst); auf dem Covox (`cv_on`) `cvx_frame`. | |
 | `snd_out` | `apply` | Mit Karte `gs_send`; sonst nichts. | |
+| `ay_frame` | `snd_frame`, `cvx_frame` | `src/ay_tones.asm` ([../CODE.de.md](../CODE.de.md)): POKEYs Kanal 1 das A des zweiten Chips, 2 sein B, 3 das B des ersten, 4 sein C; sofort ausgegeben (`ay_done`: `ay_out`). | 600 / 800 |
+| `ay_out` | `ay_frame` | `sound_ay.asm`: die 14 Register, die die vier Kanäle benutzen, aus `ay_regs`: des zweiten Chips 0–3, 7–9, des ersten 2–5, 7, 9, 10 (der erste bleibt ausgewählt). | 1 300 / 1 300 |
 | `gs_send` | `snd_out` | Kommando `GS_FRAME` ($A5) an Port $BB, dann AUDF1–4 und AUDC1–4 an $B3, jedes, sobald die Karte das vorige gelesen hat (`gs_wait_c`: Bit 0 von $BB gelöscht; `gs_wait_d`: Bit 7). Eine Zeitüberschreitung (~0,2 s): Die Karte wird fallen gelassen (`gs_on` 0), ab dann kein Ton. Die meiste Zeit ist Warten auf die Karte. | 2 400 / 2 400 |
 | `gs_load` | `start` (INIT_PAGE) | Kommando $F0 (der Status der Firmware): keine Antwort, keine Karte; `GS_READY` ($5A) das Programm ist von einem früheren Lauf da, damit weiter. Sonst über die Firmware: #12 Seite 2 bei $8000, #18 die Adresse, #19/#1B die Bytes des Programms (`gs_prog`: `build/gs_pokey.bin` per incbin), #13 ein Sprung nach `GS_ORG` ($8400), dann auf `GS_READY` warten (das Programm macht zuerst seine Tabellen). `gs_on` = 1. | einmal |
 
@@ -256,10 +260,10 @@ Das Programm der Karte, `src/tsconf/gs/gs_pokey.asm` (getrennt nach `build/gs_po
 |---|---|
 | `gs_start` | IM 2 (alle Vektoren auf `INT_AT` $4141, der Handler dorthin kopiert), die Variablen gelöscht, $6000–$63FF jedes Byte sein eigener Wert (ein Lesezugriff bei $6000 + 256 (n − 1) + v übernimmt v in DAC n), alle vier Lautstärken auf 63; `poly_make`, `tables_make`, der Ring still, `GS_READY` hinaus. |
 | `main` | Wartet auf ein Kommando: $F4 (`GS_RESET`) DI, IM 1, JP 0 (wieder die Firmware); $F0 (`GS_STATE`) `GS_READY` zurück; jedes andere die 8 Datenbytes in `pokey_audf`/`pokey_audc`, dann `pokey_frame`. |
-| `gs_int` | Der Interrupt der Karte, 37 500 pro Sekunde: ein DDA (`DDA_STEP` 108 von 256) nimmt 15 820-mal pro Sekunde ein Sample aus dem Ring und übernimmt es in alle vier DACs (`ld a,(hl)` ab $6000, $6100, $6200, $6300 + Pegel): 1 und 2 links, 3 und 4 rechts, jede Seite die Summe ihrer zwei. |
+| `gs_int` | Der INT der Karte, 37 500 pro Sekunde: Ein DDA (`DDA_STEP` 108 von 256) nimmt 15 820 Mal pro Sekunde ein Sample aus dem Ring und latcht es in alle vier DACs (`ld a,(hl)` aus $6000, $6100, $6200, $6300 + Pegel): 1 und 2 links, 3 und 4 rechts, jede Seite die Summe ihrer zwei. Wie `line_int` des Covox: der Bruchteil des DDA (`.f`) und die Stelle im Ring (`.p`, `rp`) sind die Operanden seiner LDs, nur AF und HL; einmal in 256 Samples (`.page`) die nächste Seite des Rings und die Frist (`LEASE_PAGES` über die letzten Register hinaus, dann sein `jr` abgeschaltet: Stille). |
 | `poly_make` | Die Bits des 17-Bit-Zählers von POKEY in $C000–$FFFF (16K), aus der Rekursion q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17) und ihren Startwerten; der Next macht sie genauso (`poly_make`). |
 | `tables_make` | `snd_tables`, `snd_mod15/31`, `g4_tab` (wie `sound_init7` des Next). |
-| `pokey_frame`, `snd_fill`, `snd_sum` | Die des Next, ohne den AY, den zxnDMA und die Zeitgrenze, und mit 4 pro Lautstärkestufe, nicht 8: Alle vier Kanäle sind hier (beim Next nehmen die AYs die Töne), bis 60 × 4 = 240; bei 8 liefen sie über 255, wenn Explosionen zusammenkamen (ein Zischen), und die zwei DACs pro Seite machen es ebenso laut. Außerdem: die Samples vor der Stelle des Interrupts (`rp`) bis `SND_LEAD`, höchstens `SND_CAP`, danach der letzte Pegel gehalten (`SND_HOLD`). Mit `SND_SKIP` (beim Covox 480) macht ein Bild, das mehr will (ein verspätetes), `SND_FRAME` (320), davor den letzten Pegel; mit `SND_DMA` (beim Covox) füllt das `snd_dma_fill` der einbindenden Datei (`fill_ring`), und die Samples sind eine gerade Zahl pro Bild; auf der Karte beide 0. |
+| `pokey_frame`, `snd_fill`, `snd_sum` | Die des Next, ohne den AY und den zxnDMA, mit 4 je Lautstärkestufe statt 8 (bis 60 × 4 = 240: bei 8 liefen vier Kanäle über 255, wenn Explosionen zusammenkamen, ein Zischen), die zwei DACs je Seite machen es gleich laut; die reinen Töne immer ausgelassen (die AYs des ZX spielen sie). Außerdem: die Samples vor der Stelle des INT (`rp`) bis `SND_LEAD` (640, 2 Bilder), höchstens `SND_CAP`, dahinter der letzte Pegel gehalten (`SND_HOLD`). Mit `SND_SKIP` (der Covox: 480) macht ein Bild, das mehr will (ein verspätetes), `SND_FRAME` (320), davor den letzten Pegel; mit `SND_DMA` (der Covox) sind die Füllungen `snd_dma_fill` des Einbindenden (`fill_ring`) und die Samples pro Bild eine gerade Zahl; auf der Karte beide 0. |
 | `src/sound_pulses.asm`, `src/sound_handlers.asm` | Die des Next, über `pokey_ring.asm`: der Zeiger des 17-Bit-Zählers läuft hier bei $C0 um (seine 16K an $C000, `GSBUILD`), und kein `mul`. |
 
 Ihr Speicher: $4000 die Vektoren, $4141 der Handler, ab $4200 die Variablen, `snd_tables` bei
@@ -274,7 +278,7 @@ Die Arbeit der General Sound, von der Haupt-CPU getan, wenn der Start keine Kart
 |---|---|---|
 | `covox_init` | `start`, wenn `gs_load` keine Karte fand | Seite 4 an $0000: `poly_make` (die 16K des 17-Bit-Zählers), `tables_make` (`snd_tables`, `snd_mod15/31`, `g4_tab` in Seite 5); der Ring ($F800–$FBFF) und die Kanäle still; `snd_w` und die Stelle des INT an den Anfang des Rings; `cv_on` 1. |
 | `line_int` | der Zeilen-INT (Vektor $FD), jede Zeile | Das Sample des Rings an Port $FB (`ld a,(nn)`: sein Operand `SND_RP`); ein DDA (`DDA_STEP` 253 von 256) entscheidet, ob die Stelle weiterrückt: das Low-Byte des Operanden, das High-Byte einmal in 256, im Ring von 1K mit `and $FB`. ~150 Takte, 320 pro Bild. |
-| `cvx_frame` | `snd_frame` (mit `cv_on`) | Seite 4 an $0000, `pokey_frame` (die Samples ab `snd_w`, bis `SND_LEAD` vor dem INT; alle vier Kanäle), die Seite des Atari zurück. |
+| `cvx_frame` | `snd_frame` (mit `cv_on`) | `ay_frame` (die Töne sofort ausgegeben), dann Seite 4 bei $0000, `pokey_frame` (die Samples ab `snd_w`, bis `SND_LEAD` (640) vor dem INT; die Töne ausgelassen), die Seite des Atari zurück. |
 | `snd_dma_fill` | `pokey_frame` (sein `fill_ring`, `SND_DMA`) | DE Bytes mit A ab HL (gerade) im Ring per Fill des DMA (Modus $04, sein Wort `cv_word`), bis zum Ende des Rings und weiter ab seinem Anfang, höchstens 256 Wörter auf einmal; wartet vorher und am Ende auf den DMA. Der Abschnitt jedes Bildes genullt, die übersprungenen Samples eines verspäteten Bildes, der gehaltene Pegel: ~17 000 Takte pro Bild weniger als die Schleife von `snd_fill` (~49 pro Byte). |
 
 `restart` setzt INTMASK 3 (der Bild-INT und der Zeilen-INT) mit `cv_on`, sonst 1; die Vektortabelle hat `line_int` immer an $FD. CAPS + 3 in `read_input` tut mit `cv_on` nichts: immer 14 MHz. Speicher: Seite 4 der 17-Bit-Zähler (an $0000 nur während `pokey_frame`), Seite 5 die Tabellen (`g4_tab` endet an $6200, `snd_tables`, `snd_mod15/31` nach `rnd_tab`), Seite 6 der Ring an $F800 mit dem Stack darüber (mindestens 400 Bytes, per assert geprüft). Geprüft vom Lauf von `make check` ohne Karte (`TSGS=0`).

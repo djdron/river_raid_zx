@@ -4,7 +4,7 @@
 ; addresses of its AY channel's period (AY_Pn, 2 bytes), volume (AY_Vn) and mixer (AY_Xn,
 ; its tone bit AY_Bn) among its ay_regs (AYR bytes: only the registers the four channels
 ; use, in ay_out's order), the mixers set to $3F (macro AY_MIXERS), and what follows
-; (ay_done: the Next keeps them 2 frames, TS-Conf's apply puts them out); ay_mask (bit
+; (ay_done: both put them out at once, right after apply); ay_mask (bit
 ; n - 1: channel n is the AY's, the DAC leaves it out) and ay_ftab are its variables.
 ;
 ; The same square wave: a tone of AUDF + 1 ticks a half period (POKEY's 64 kHz clock: the

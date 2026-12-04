@@ -11,21 +11,17 @@ nxcheck (`NXHISTALL=Datei`, dann `python3 src/next/tools/prof.py build/test.sym 
 die Bilder), auf dem Build der Prüfung (der Code des Spiels: Bildschirmspeicher gibt es in
 keinem). Zwei Läufe:
 
-- **A**: PAL, Bot 1, 3 000 Bilder vom Start (das übliche frühe Spiel): ~69 900 pro Bild im Schnitt, ~144 400 höchstens;
-- **B**: `-stress` ab Brücke 80, PAL, 6 000 Bilder (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~122 700 im Schnitt, ~161 900 höchstens (NTSC ~118 900 / ~153 700; bei 14 MHz PAL ~100 700 / ~134 300 von ~283 500, NTSC ~97 600 / ~129 300 von ~240 000, keines zu spät).
+- **A**: PAL, Bot 1, 3 000 Bilder vom Start (das übliche frühe Spiel): ~79 300 pro Bild im Schnitt, ~159 700 höchstens;
+- **B**: `-stress` ab Brücke 80, PAL, 6 000 Bilder (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~131 600 im Schnitt, ~168 700 höchstens (NTSC ~127 800 / ~162 700; bei 14 MHz PAL ~108 300 / ~141 800 von ~283 500, NTSC ~105 200 / ~140 700 von ~240 000, keines zu spät).
 
-Ein Bild hat ~567 000 Takte bei PAL und ~481 000 bei NTSC (halb so viel bei 14 MHz). `apply`
-(und damit `panel_frame`) läuft nach der gemessenen Arbeit (unter der Laufschrift) und ist
-nicht in diesen Zahlen: ~13 900 pro Bild (`NXHISTAPPLY`), die Hälfte davon die Liste der
-Sprites (315 Bytes). Die Zeit einer Routine sind nur ihre eigenen Befehle: die aufgerufenen
-Routinen werden unter ihren eigenen Namen gezählt.
+Ein Bild hat ~567 000 Takte bei PAL und ~481 000 bei NTSC (halb so viel bei 14 MHz). Die Arbeit eines Bildes reicht vom Beginn von `apply` (nach `wait_frame`) bis `frame_done`: alles außer dem Warten. `apply` (und damit `panel_frame`) ist ~13 900 davon (`NXHISTAPPLY`), die Hälfte davon die Liste der Sprites (315 Bytes); das Histogramm unten beginnt danach. Die Zeit einer Routine sind nur ihre eigenen Befehle: Die Routinen, die sie aufruft, zählen unter ihren eigenen Namen.
 
 Nach Teilen (A / B):
 
 | Teil | A | B |
 |---|---|---|
 | die Anzeige: Platzieren der Objekte und Kollisionen (`display_simple`, `display_objs`, `display_hits`) | 16 900 | 34 700 |
-| Ton (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 25 500 | 37 900 |
+| Ton (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 700 | 33 600 |
 | neue Flusszeilen (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 300 | 35 300 |
 | Sprites und die Liste des Copper (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
 | die Spiellogik und der Rest (`prepare`, `main_loop`, `move_objects`, `random_step`, das Drucken der Anzeige, …) | 11 000 | 12 300 |
@@ -42,23 +38,23 @@ Die teuersten Routinen (A / B):
 | `ds_obj` | 3 400 | 7 700 | display_objs |
 | `dh_pf` | 2 300 | 5 000 | dh_pf |
 | `move_objects` | 2 000 | 3 900 | game |
-| `ay_out` | 3 400 | 3 400 | sound_ay_run |
 | `snd_fill` | 2 800 | 2 800 | sound |
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
-| `ay_frame` | 2 200 | 2 800 | sound_ay_run |
 | `rl_next` | 1 000 | 2 300 | spans |
 | `scroll_objects` | 600 | 1 400 | river_gen |
 | `pk_g4` | 0 | 1 400 (~9 000 in einem Bild, wenn die Rakete klingt) | sound_pulses |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
 | `draw_line` | 500 | 1 200 | river_gen |
+| `ay_out` | 1 200 | 1 200 | sound_ay_run |
 | `render_line` (eigener Code) | 500 | 1 100 | render |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
 | `build_sprites` | 900 | 1 000 | sprites |
 | `obj_off` | 900 | 900 | sprites |
 | `dh_obj` | 300 | 800 | display_hits |
+| `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-Das schwerste Bild von B (~161 900): der Ton ~49 000 (das Rauschen und die Rakete auf dem DAC: `pk_noise` ~13 800, `pk_g4` ~8 100), die neuen Flusszeilen ~35 000 (`rl_cols` ~25 600), das Platzieren und die Kantentests (`display`, `ds_obj`, `ds_edge_test`) ~36 000, die Kollisionen (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~16 000. `rl_cols` ist die teuerste Routine: sie füllt die ganze Zeile mit der Farbe des Ufers und dann das Wasser darüber.
+Das schwerste Bild von B (~168 700): der Ton ~46 000 (das Rauschen und die Rakete auf dem DAC: `pk_noise` ~12 500, `pk_g4` ~13 600), die neuen Flusszeilen ~35 000 (`rl_cols` ~25 600), das Platzieren und die Kantentests (`display`, `ds_obj`, `ds_edge_test`) ~36 000, die Kollisionen (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` ist die teuerste Routine: sie füllt die ganze Zeile mit der Farbe des Ufers und dann das Wasser darüber.
 
 (`prof.py` nimmt den Namen einer Routine vom nächsten globalen Label unterhalb der Adresse,
 also kann ein Daten-Label direkt vor Code dessen Zeit bekommen; die Symbole von Seite 12 bei
@@ -95,9 +91,9 @@ durch den Copper.
 
 1. Hält fest, was das Bild dieses Frames zeigt (`scroll`, die Farben von Kante und Wasser, den Spieler), `read_input`, CAPS + 1 (`restart` in der anderen Norm).
 2. Normalerweise: `prepare` → `display` → `build_sprites` → `main_loop` → `vbi`. Während eines Resets (`busy`, die Frames, in denen das Original den Speicher löscht: 13 NTSC, 8 PAL): `display` → `build_sprites` → `clear_layer2_page` → (`finish_reset` im letzten) → `vbi`.
-3. `pokey_frame`: die Samples des Frames in den Ring des DAC und die Töne des AY.
-4. `wait_frame`: fragt die aktive Videozeile ab (NR $1E/$1F) bis `wait_line` (208 NTSC, 220 PAL), unter der Laufschrift, wo sich auf dem Bildschirm nichts ändert.
-5. `apply`: Alles Gebaute wird auf einmal wirksam (Scroll und Farben von Layer 2, die Attribute der Sprites, die Kacheln des Panels, die Liste des Coppers).
+3. `wait_frame`: fragt die aktive Videozeile ab (NR $1E/$1F) bis `wait_line` (208 NTSC, 220 PAL), unter der Laufschrift, wo sich auf dem Bildschirm nichts ändert.
+4. `apply`: Alles Gebaute wird auf einmal wirksam (Scroll und Farben von Layer 2, die Attribute der Sprites, die Kacheln des Panels, die Liste des Coppers).
+5. `pokey_frame` (Seite 13 bei $4000), gleich nach `apply` (wie bei TS-Conf): die Samples des jetzt gezeigten Frames in den Ring des DAC und seine Töne zum AY.
 
 Mit eingeschaltetem T (`tm_show`) setzt jeder dieser Teile zuerst die Farbe des Rands (`TM_COLOUR`: es ruft `tm_colour` nur bei eingeschaltetem T; aus kostet es ~30 Takte pro Teil): orange `apply`, grau `prepare` (und `clear_layer2_page` während eines Resets), rot `display`, gelb `build_sprites`, blau `main_loop`, magenta `push_line` (eine neue Flusszeile, innerhalb von `main_loop`), weiß `vbi`, cyan `pokey_frame`, schwarz die übrige Zeit. `push_line` setzt magenta und zurück auf blau.
 
@@ -164,12 +160,12 @@ Daten: `copper_start` (Index 1 der Palette von Layer 2, ein NOP, wo NR $4A war (
 
 | Routine | aufgerufen | was und wie | A / B |
 |---|---|---|---|
-| `ay_init` | `sound_init7` | TurboSound an, der erste AY mono, nur Töne, still. | |
+| `ay_init` | `sound_init7` | TurboSound an, die AYs mono, `ay_tables` (die für PAL und NTSC, in Seite 13), `ay_quiet`. | |
 | `sound_init7` | `sound_init` | `ay_init`, POKEYs Tabellen in Seite 1, `snd_mod15/31`, der DMA programmiert (nicht eingeschaltet). | |
 | `poly_make` | `start` | Der 17-Bit-Zähler des POKEY an den Ticks in die Seiten 14–15 (16K, bei $0000): aus seiner Rekursion q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17), 8 Bits auf einmal aus den 3 Bytes davor, Startwerte $CF, $37, $33 (wie die General Sound des TS-Conf); nicht in der .nex gespeichert. | |
-| `ay_frame` | `pokey_frame` | Für jeden POKEY-Kanal mit reinem Ton (AUDC 101x oder 111x, nicht nur Lautstärke, Lautstärke ≠ 0): sein eigener AY-Kanal (`ay_slot`: 1 A des zweiten AY, 2 A des dritten, 3 B des ersten, 4 C des ersten), die Periode N = (AUDF + 1) × 3,454 (PAL) / 3,422 (NTSC) über `mul d,e`, die Lautstärke über `ay_vol`, das Tonbit des Mixers; `ay_mask` sagt `pokey_frame`, sie zu überspringen. Die Register dieses Frames in `ay_q` (3 Frames × 33: die 0–10 der drei Chips, der Reihe nach über `ay_qi`), hinaus die von vor 2 Frames. | 2 200 / 2 800 |
-| `ay_out` | `ay_frame`, `ay_init`, `ay_quiet` | Die Register 0–10 der drei AYs ab HL (der erste bleibt ausgewählt, B = $FF). | 3 400 / 3 400 |
-| `ay_quiet` | `pokey_frame` (Ton aus), `ay_init` | Alles still (Lautstärken 0, Mixer $3F). | |
+| `ay_frame` | `pokey_frame` | `src/ay_tones.asm` ([../CODE.de.md](../CODE.de.md)): POKEYs Kanal 1 das A des zweiten AY, 2 das A des dritten, 3 das B des ersten, 4 das C des ersten; `ay_mask` sagt `pokey_frame`, sie auszulassen; sofort ausgegeben (`ay_done`: `ay_out`). | 600 / 600 |
+| `ay_out` | `ay_frame` | Die 15 Register, die die vier Kanäle benutzen, aus `ay_regs`: des ersten AY 2–5, 7, 9, 10, des zweiten und dritten 0, 1, 7, 8 (der erste bleibt ausgewählt). | 1 200 / 1 200 |
+| `ay_quiet` | `pokey_frame` (Ton aus), `ay_init` | `ay_regs` genullt, die Mixer $3F, `ay_off` (alle drei Chips still). | |
 
 `sound_ay_run.asm` liegt in Seite 13 ($4000), nicht 7, damit `pokey_frame` nie Seite 7 über den Ring
 mappt (siehe NOTES: das Knistern).

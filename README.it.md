@@ -22,7 +22,7 @@ della cartuccia.
 | Il fiume | Layer 2, i punti della riva di ogni riga disegnati con la voce del loro colore (una palette) | la modalità a 16 colori con scorrimento hardware, i punti della riva di ogni riga disegnati con la voce del loro colore (una palette) |
 | Nemici, aereo, missili | sprite | sprite |
 | Pannello, scritta scorrevole | la tilemap | il livello di tile 1 (come la tilemap del Next), sprite |
-| Il suono | POKEY emulato dal programma nel DAC (zxnDMA), i toni puri sull'AY | su una General Sound, se c'è (POKEY emulato dallo Z80 della scheda, mono); altrimenti sul Covox (POKEY emulato dalla CPU principale, come sulla scheda, mono) |
+| Il suono | POKEY emulato dal programma nel DAC (zxnDMA), i toni puri sull'AY | i toni puri sugli AY, il resto (rumore, esplosioni, il missile) su una General Sound, se c'è (POKEY emulato dallo Z80 della scheda), altrimenti sul Covox (dalla CPU principale, come sulla scheda); mono |
 | CPU | 28 MHz (basta anche 14) | 14 MHz (con la General Sound basta anche 3,5; sul Covox sempre 14) |
 | TV | PAL 50 Hz o NTSC 60 Hz (CAPS + 1) | PAL 50 Hz |
 | Dettagli | [next/README.it.md](next/README.it.md) | [tsconf/README.it.md](tsconf/README.it.md) |

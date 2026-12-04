@@ -11,20 +11,17 @@ Czasy to takty rdzenia Nexta przy 28 MHz na klatkę, uśrednione, z histogramu n
 liczbę klatek), na wersji do sprawdzania (kod gry: pamięci ekranu nie ma w żadnej). Dwa
 przebiegi:
 
-- **A**: PAL, bot 1, 3 000 klatek od startu (zwykła wczesna gra): ~69 900 na klatkę średnio, ~144 400 najwyżej;
-- **B**: `-stress` od mostu 80, PAL, 6 000 klatek (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: wszystkie sloty zajęte, pełna prędkość, ciągły ogień): ~122 700 średnio, ~161 900 najwyżej (NTSC ~118 900 / ~153 700; przy 14 MHz PAL ~100 700 / ~134 300 z ~283 500, NTSC ~97 600 / ~129 300 z ~240 000, żadna spóźniona).
+- **A**: PAL, bot 1, 3 000 klatek od startu (zwykła wczesna gra): ~79 300 na klatkę średnio, ~159 700 najwyżej;
+- **B**: `-stress` od mostu 80, PAL, 6 000 klatek (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: wszystkie sloty zajęte, pełna prędkość, ciągły ogień): ~131 600 średnio, ~168 700 najwyżej (NTSC ~127 800 / ~162 700; przy 14 MHz PAL ~108 300 / ~141 800 z ~283 500, NTSC ~105 200 / ~140 700 z ~240 000, żadna spóźniona).
 
-Klatka ma ~567 000 taktów w PAL i ~481 000 w NTSC (połowę przy 14 MHz). `apply` (a z nim
-`panel_frame`) idzie po mierzonej pracy (pod przewijanym napisem) i nie ma go w tych liczbach:
-~13 900 na klatkę (`NXHISTAPPLY`), połowa to lista sprite'ów (315 bajtów). Czas procedury to
-tylko jej własne rozkazy: wywoływane procedury liczą się pod własnymi nazwami.
+Klatka ma ~567 000 taktów w PAL i ~481 000 w NTSC (połowę przy 14 MHz). Praca klatki to czas od początku `apply` (po `wait_frame`) do `frame_done`: wszystko oprócz czekania. `apply` (a z nim `panel_frame`) to ~13 900 z niej (`NXHISTAPPLY`), połowa to lista sprite'ów (315 bajtów); histogram niżej zaczyna się po nim. Czas procedury to tylko jej własne instrukcje: procedury, które wywołuje, liczą się pod własnymi nazwami.
 
 Według części (A / B):
 
 | część | A | B |
 |---|---|---|
 | wyświetlanie: rozmieszczanie obiektów i kolizje (`display_simple`, `display_objs`, `display_hits`) | 16 900 | 34 700 |
-| dźwięk (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 25 500 | 37 900 |
+| dźwięk (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 700 | 33 600 |
 | nowe wiersze rzeki (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 300 | 35 300 |
 | sprite'y i lista Coppera (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
 | logika gry i reszta (`prepare`, `main_loop`, `move_objects`, `random_step`, drukowanie panelu, …) | 11 000 | 12 300 |
@@ -41,23 +38,23 @@ Najdroższe procedury (A / B):
 | `ds_obj` | 3 400 | 7 700 | display_objs |
 | `dh_pf` | 2 300 | 5 000 | dh_pf |
 | `move_objects` | 2 000 | 3 900 | game |
-| `ay_out` | 3 400 | 3 400 | sound_ay_run |
 | `snd_fill` | 2 800 | 2 800 | sound |
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
-| `ay_frame` | 2 200 | 2 800 | sound_ay_run |
 | `rl_next` | 1 000 | 2 300 | spans |
 | `scroll_objects` | 600 | 1 400 | river_gen |
 | `pk_g4` | 0 | 1 400 (~9 000 w klatce, gdy brzmi rakieta) | sound_pulses |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
 | `draw_line` | 500 | 1 200 | river_gen |
+| `ay_out` | 1 200 | 1 200 | sound_ay_run |
 | `render_line` (własny kod) | 500 | 1 100 | render |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
 | `build_sprites` | 900 | 1 000 | sprites |
 | `obj_off` | 900 | 900 | sprites |
 | `dh_obj` | 300 | 800 | display_hits |
+| `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-Najcięższa klatka B (~161 900): dźwięk ~49 000 (szum i rakieta na DAC: `pk_noise` ~13 800, `pk_g4` ~8 100), nowe linie rzeki ~35 000 (`rl_cols` ~25 600), rozmieszczanie i testy krawędzi (`display`, `ds_obj`, `ds_edge_test`) ~36 000, kolizje (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~16 000. `rl_cols` to najdroższa procedura: wypełnia cały wiersz kolorem brzegu, a potem wodę na nim.
+Najcięższa klatka B (~168 700): dźwięk ~46 000 (szum i rakieta na DAC: `pk_noise` ~12 500, `pk_g4` ~13 600), nowe linie rzeki ~35 000 (`rl_cols` ~25 600), rozmieszczanie i testy krawędzi (`display`, `ds_obj`, `ds_edge_test`) ~36 000, kolizje (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` to najdroższa procedura: wypełnia cały wiersz kolorem brzegu, a potem wodę na nim.
 
 (`prof.py` bierze nazwę procedury z najbliższej globalnej etykiety poniżej adresu, więc etykieta
 danych tuż przed kodem może zabrać jego czas; symbole strony 12 pod $6000-$7FFF oznaczają
@@ -92,9 +89,9 @@ Przerwania są cały czas wyłączone (`di` przy starcie): klatkę odmierza odpy
 
 1. Utrwala to, co pokazuje obraz tej klatki (`scroll`, kolory krawędzi i wody, gracz), `read_input`, CAPS + 1 (`restart` w drugim standardzie).
 2. Zwykle: `prepare` → `display` → `build_sprites` → `main_loop` → `vbi`. Podczas resetu (`busy`, klatki, w których oryginał czyści pamięć: 13 NTSC, 8 PAL): `display` → `build_sprites` → `clear_layer2_page` → (`finish_reset` w ostatniej) → `vbi`.
-3. `pokey_frame`: próbki klatki do pierścienia DAC i tony AY.
-4. `wait_frame`: odpytuje aktywną linię obrazu (NR $1E/$1F) do `wait_line` (208 NTSC, 220 PAL), pod przewijanym napisem, gdzie na ekranie nic się nie zmienia.
-5. `apply`: wszystko zbudowane zaczyna działać naraz (przewijanie i kolory Layer 2, atrybuty sprite'ów, kafelki panelu, lista Coppera).
+3. `wait_frame`: odpytuje aktywną linię obrazu (NR $1E/$1F) do `wait_line` (208 NTSC, 220 PAL), pod przewijanym napisem, gdzie na ekranie nic się nie zmienia.
+4. `apply`: wszystko zbudowane zaczyna działać naraz (przewijanie i kolory Layer 2, atrybuty sprite'ów, kafelki panelu, lista Coppera).
+5. `pokey_frame` (strona 13 pod $4000) zaraz po `apply` (jak na TS-Conf): próbki klatki teraz pokazanej do pierścienia DAC i jej tony na AY.
 
 Z włączonym T (`tm_show`) każda z tych części najpierw ustawia kolor ramki (`TM_COLOUR`: wywołuje `tm_colour` tylko przy włączonym T; wyłączone kosztuje ~30 taktów na część): pomarańczowy `apply`, szary `prepare` (i `clear_layer2_page` podczas resetu), czerwony `display`, żółty `build_sprites`, niebieski `main_loop`, purpurowy `push_line` (nowa linia rzeki, wewnątrz `main_loop`), biały `vbi`, błękitny `pokey_frame`, czarny pozostały czas. `push_line` ustawia purpurowy i z powrotem niebieski.
 
@@ -161,12 +158,12 @@ Dane: `copper_start` (indeks 1 palety Layer 2, NOP tam, gdzie był NR $4A (kolor
 
 | procedura | wywołanie | co i jak | A / B |
 |---|---|---|---|
-| `ay_init` | `sound_init7` | TurboSound włączony, pierwszy AY mono, tylko tony, cisza. | |
+| `ay_init` | `sound_init7` | TurboSound włączony, AY mono, `ay_tables` (dla PAL i NTSC, w stronie 13), `ay_quiet`. | |
 | `sound_init7` | `sound_init` | `ay_init`, tablice POKEY do strony 1, `snd_mod15/31`, DMA zaprogramowany (niewłączony). | |
 | `poly_make` | `start` | 17-bitowy licznik POKEY w tikach do stron 14–15 (16K, pod $0000): z jego rekurencji q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17), po 8 bitów z 3 bajtów przed nimi, wartości startowe $CF, $37, $33 (jak General Sound w TS-Conf); nie trzymany w .nex. | |
-| `ay_frame` | `pokey_frame` | Dla każdego kanału POKEY z czystym tonem (AUDC 101x lub 111x, nie tylko głośność, głośność ≠ 0): własny kanał AY (`ay_slot`: 1 A drugiego AY, 2 A trzeciego, 3 B pierwszego, 4 C pierwszego), okres N = (AUDF + 1) × 3,454 (PAL) / 3,422 (NTSC) przez `mul d,e`, głośność przez `ay_vol`, bit tonu miksera; `ay_mask` mówi `pokey_frame`, by je pominął. Rejestry tej klatki do `ay_q` (3 klatki × 33: 0–10 trzech układów, po kolei według `ay_qi`), na zewnątrz te sprzed 2 klatek. | 2 200 / 2 800 |
-| `ay_out` | `ay_frame`, `ay_init`, `ay_quiet` | Rejestry 0–10 trzech AY z HL (pierwszy zostaje wybrany, B = $FF). | 3 400 / 3 400 |
-| `ay_quiet` | `pokey_frame` (dźwięk wyłączony), `ay_init` | Wszystko wyciszone (głośności 0, miksery $3F). | |
+| `ay_frame` | `pokey_frame` | `src/ay_tones.asm` ([../CODE.pl.md](../CODE.pl.md)): kanał POKEY 1 to A drugiego AY, 2 A trzeciego, 3 B pierwszego, 4 C pierwszego; `ay_mask` mówi `pokey_frame`, by je pominął; wysyłane od razu (`ay_done`: `ay_out`). | 600 / 600 |
+| `ay_out` | `ay_frame` | 15 rejestrów, których używają cztery kanały, z `ay_regs`: pierwszego AY 2–5, 7, 9, 10, drugiego i trzeciego 0, 1, 7, 8 (na końcu wybrany pierwszy). | 1 200 / 1 200 |
+| `ay_quiet` | `pokey_frame` (dźwięk wyłączony), `ay_init` | `ay_regs` wyzerowane, miksery $3F, `ay_off` (wszystkie trzy układy cicho). | |
 
 `sound_ay_run.asm` jest w stronie 13 ($4000), nie 7, żeby `pokey_frame` nigdy nie mapował strony 7 na
 pierścień (zob. NOTES: trzaski).

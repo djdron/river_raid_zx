@@ -153,7 +153,7 @@ el texto de fin de partida en el lugar de las vidas.
 |---|---|---|---|
 | `sound_driver` | `vbi` | B2A5–B3D8: el controlador del original: canal 1 el pitido de salida, sonidos de evento, el pitido de combustible bajo o el motor; 2 una explosión o el misil; 3 el disparo o una vida extra; 4 el proyectil del tanque. Escribe AUDF/AUDC de POKEY (`pokey_audf`, `pokey_audc`). | 770 / 930 |
 | `sound_init` | `restart` | Los DAC encendidos (NR $08), el anillo y los canales en silencio, `sound_init7` (página 7: el AY, las tablas de POKEY, el DMA programado), luego el DMA habilitado ($87) una vez remapeada la página 12. | |
-| `pokey_frame` | `main_frame` | `ay_frame` (los tonos puros al AY; los cuatro allí: el anillo silenciado una vez, `snd_idle`, y listo), luego cuántas muestras: las líneas que quedan antes de `wait_line` (NR $1E/$1F), dónde está el DMA (su dirección releída), hasta `SND_LEAD` (760) por delante, al menos `SND_MIN_LEAD` (200), como máximo `SND_CAP` (700). Luego: `snd_fill` (el tramo a 0), cada canal que no está en el AY: volumen × la ganancia del fotograma (`snd_gain_set`: 8, o 7–4 cuando los volúmenes suman más de 31, `mul d,e`) como nivel constante (solo volumen, o AUDF ≤ 4: la mitad) o `pk_channel` (sus conmutaciones como + y − en el anillo), luego `snd_sum` (la suma acumulada da los niveles). Páginas 14–15 en $0000 mientras tanto (el contador de 17 bits). | 2 400 / 2 500 |
+| `pokey_frame` | `main_frame`, justo después de `apply` | Las muestras del fotograma ahora mostrado (como en TS-Conf). `ay_frame` (los tonos puros al AY, enviados enseguida; los cuatro allí: el anillo silenciado una vez, `snd_idle`, y listo), luego cuántas: dónde está el DMA (su dirección releída), hasta `SND_LEAD` (640, 2 fotogramas) por delante, como mucho `SND_CAP` (700); si el DMA las ha adelantado, desde donde está. Después: `snd_fill` (el tramo a 0), cada canal que no está en el AY: volumen × la ganancia del fotograma (`snd_gain_set`: 8, o 7–4 cuando los volúmenes suman más de 31, `mul d,e`) como nivel constante (solo volumen, o AUDF ≤ 4: la mitad) o `pk_channel` (sus conmutaciones como + y − en el anillo), luego `snd_sum` (la suma acumulada da los niveles). Páginas 14–15 en $0000 mientras tanto (el contador de 17 bits). | 1 400 / 1 500 |
 | `snd_gain_set` | `pokey_frame` | `snd_gain`: 8 por paso de volumen, o el mayor que mantiene los niveles en 255 o menos cuando los volúmenes de los canales en el DAC suman más de 31 (7 hasta 36, 6 hasta 42, 5 hasta 51, si no 4). | ~150 |
 | `snd_fill` | `pokey_frame` | DE bytes de A desde HL en el anillo (dos tramos al dar la vuelta), cada uno con PUSH desde su final hacia abajo (SP guardado). | 2 800 / 2 400 |
 | `snd_sum` | `pokey_frame` | La suma acumulada sobre DE muestras: `add a,(hl) / ld (hl),a / inc l`, desenrollada 8 veces, con entrada en el punto adecuado para el resto (`jp` automodificado), página a página en el anillo. ~8 400 ciclos para ~270 muestras: unos 31 por muestra. | 8 600 / 7 300 |
@@ -173,6 +173,17 @@ en modo ráfaga con preescalador 55 (15 909 Hz), reiniciado al final. Niveles 0�
 | `pk_other` + `pk_handlers` (`adv31`, `adv15`) | `pk_channel` | Los demás tipos mediante manejadores. | |
 | `pk_on`, `pk_off`, `pk_part*` | los bucles | La conmutación de un tono o del resto en un pulso: la muestra recibe el cambio menos la parte anterior a la conmutación, la muestra siguiente esa parte (sin zumbido de muestras enteras; el ruido y el misil conmutan en cambio al inicio de la muestra). | |
 | `pk_done` | los bucles | El resto de los ticks del fotograma en `CH_D`, `CH_F`, la salida guardada. | |
+
+## ay_tones.asm: los tonos puros en los AY (los dos ports)
+
+| rutina | llamada | qué y cómo | A / B |
+|---|---|---|---|
+| `ay_tables` | el arranque | La fracción de N por AUDF en `ay_fpal`, `ay_fntsc` del port (256 bytes cada una): round((AUDF + 1) × f / 256), f 116 PAL, 108 NTSC; N = 3 (AUDF + 1) + ella (= (AUDF + 1) × 3,454 / 3,422). | una vez |
+| `ay_frame` | `pokey_frame` (Next), `snd_frame` (TS-Conf) | Cada canal de POKEY con un tono puro (bits 7-4 de AUDC 1010 o 1110), desenrollado (`ay_c1`–`ay_c4`, macro `AY_CH`): el periodo de su canal del AY de la tabla, el volumen con `ay_vol`, el bit de tono del mezclador, su bit en `ay_mask` (el DAC o la tarjeta lo dejan fuera); si no, volumen 0. Luego `ay_done`: el `ay_out` del port, solo los registros que usan los cuatro canales (15 en el Next, 14 en TS-Conf). | 600 / 600 |
+| `ay_off` | sonido apagado, el arranque | Todos los chips (de $FF hacia abajo hasta `AY_LAST`) en silencio: mezcladores $3F, volúmenes 0. | |
+| `ay_vol` | `ay_frame` | El volumen lineal de POKEY al más cercano del AY (la tabla YM del Next; desde 8, el habitual del juego, el máximo). | |
+
+Cada port dice qué canal del AY es cada canal de POKEY y dónde están sus registros en `ay_regs` (`AY_Pn`, `AY_Vn`, `AY_Xn`, `AY_Bn`, `AY_MIXERS`): `src/next/sound_ay_run.asm`, `src/tsconf/sound_ay.asm`.
 
 ## Includes
 

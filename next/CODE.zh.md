@@ -8,17 +8,17 @@
 
 时间是 Next 核心在 28 MHz 下每帧的时钟数，取平均，来自 nxcheck 的直方图（`NXHISTALL=文件`，然后 `python3 src/next/tools/prof.py build/test.sym 文件 60`，再除以帧数），在校验用的构建上测得（游戏的代码：两者都没有屏幕内存）。两次运行：
 
-- **A**：PAL，机器人 1，从开始起 3 000 帧（通常的前期游戏）：平均每帧约 69 900，最多约 144 400；
-- **B**：从第 80 座桥开始的 `-stress`，PAL，6 000 帧（`NXBRIDGE=80 NXGHOST=1 NXGAME=1`：所有槽位占满、全速、一直开火）：平均约 122 700，最多约 161 900（NTSC 约 118 900 / 约 153 700；14 MHz 下 PAL 约 100 700 / 约 134 300（共约 283 500），NTSC 约 97 600 / 约 129 300（共约 240 000），没有迟到）。
+- **A**：PAL，机器人 1，从开始起 3 000 帧（通常的前期游戏）：平均每帧约 79 300，最多约 159 700；
+- **B**：从第 80 座桥开始的 `-stress`，PAL，6 000 帧（`NXBRIDGE=80 NXGHOST=1 NXGAME=1`：所有槽位占满、全速、一直开火）：平均约 131 600，最多约 168 700（NTSC 约 127 800 / 约 162 700；14 MHz 下 PAL 约 108 300 / 约 141 800（共约 283 500），NTSC 约 105 200 / 约 140 700（共约 240 000），没有迟到）。
 
-一帧在 PAL 下约 567 000 个时钟，NTSC 下约 481 000（14 MHz 下减半）。`apply`（以及其中的 `panel_frame`）在被测量的工作之后（滚动字幕下方）运行，不在这些数字中：每帧约 13 900（`NXHISTAPPLY`），其中一半是精灵列表（315 字节）。一个例程的时间只算它自己的指令：它调用的例程记在各自名下。
+一帧在 PAL 下约 567 000 个时钟，NTSC 下约 481 000（14 MHz 下减半）。一帧的工作从 `apply` 开始（`wait_frame` 之后）到 `frame_done`：除了等待都算。其中 `apply`（以及其中的 `panel_frame`）约 13 900（`NXHISTAPPLY`），一半是精灵列表（315 字节）；下面的直方图从它之后开始。一个例程的时间只算它自己的指令：它调用的例程记在各自名下。
 
 按部分（A / B）：
 
 | 部分 | A | B |
 |---|---|---|
 | 显示：物体的放置和碰撞（`display_simple`、`display_objs`、`display_hits`） | 16 900 | 34 700 |
-| 声音（`pokey_frame`、`snd_*`、`pk_*`、`ay_*`、`sound_driver`） | 25 500 | 37 900 |
+| 声音（`pokey_frame`、`snd_*`、`pk_*`、`ay_*`、`sound_driver`） | 21 700 | 33 600 |
 | 新的河流行（`river_gen`、`render_line`、`rl_cols`、`rl_next`） | 15 300 | 35 300 |
 | 精灵和 Copper 的列表（`build_sprites`、`deco_frame`、`pl_*`、`build_copper`） | 2 900 | 3 300 |
 | 游戏逻辑和其余（`prepare`、`main_loop`、`move_objects`、`random_step`、面板的打印……） | 11 000 | 12 300 |
@@ -35,23 +35,23 @@
 | `ds_obj` | 3 400 | 7 700 | display_objs |
 | `dh_pf` | 2 300 | 5 000 | dh_pf |
 | `move_objects` | 2 000 | 3 900 | game |
-| `ay_out` | 3 400 | 3 400 | sound_ay_run |
 | `snd_fill` | 2 800 | 2 800 | sound |
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
-| `ay_frame` | 2 200 | 2 800 | sound_ay_run |
 | `rl_next` | 1 000 | 2 300 | spans |
 | `scroll_objects` | 600 | 1 400 | river_gen |
 | `pk_g4` | 0 | 1 400 （导弹发声的帧中约 9 000） | sound_pulses |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
 | `draw_line` | 500 | 1 200 | river_gen |
+| `ay_out` | 1 200 | 1 200 | sound_ay_run |
 | `render_line`（自身代码） | 500 | 1 100 | render |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
 | `build_sprites` | 900 | 1 000 | sprites |
 | `obj_off` | 900 | 900 | sprites |
 | `dh_obj` | 300 | 800 | display_hits |
+| `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-B 中最重的一帧（约 161 900）：声音约 49 000（DAC 上的噪声和导弹：`pk_noise` 约 13 800，`pk_g4` 约 8 100），河流的新行约 35 000（`rl_cols` 约 25 600），放置和边缘检测（`display`、`ds_obj`、`ds_edge_test`）约 36 000，碰撞（`dh_pf`、`dh_pair`、`dh_bits`、`dh_obj`）约 16 000。`rl_cols` 是最贵的例程：它先用河岸的颜色填满整行，再在上面画水。
+B 中最重的一帧（约 168 700）：声音约 46 000（DAC 上的噪声和导弹：`pk_noise` 约 12 500，`pk_g4` 约 13 600），河流的新行约 35 000（`rl_cols` 约 25 600），放置和边缘检测（`display`、`ds_obj`、`ds_edge_test`）约 36 000，碰撞（`dh_pf`、`dh_pair`、`dh_bits`、`dh_obj`）约 14 000。`rl_cols` 是最贵的例程：它先用河岸的颜色填满整行，再在上面画水。
 
 （`prof.py` 用地址下方最近的全局标号作为例程名，所以紧挨在代码前的数据标号可能会把时间算到自己头上；
 第 12 页 $6000-$7FFF 的符号对应的是第 7 页同地址的 `panel_init`，它只在启动时运行一次。）
@@ -80,9 +80,9 @@ B 中最重的一帧（约 161 900）：声音约 49 000（DAC 上的噪声和�
 
 1. 记下本帧画面要显示的内容（`scroll`、河岸边缘和水的颜色、当前玩家），`read_input`，CAPS + 1（切换到另一种制式时 `restart`）。
 2. 平时：`prepare` → `display` → `build_sprites` → `main_loop` → `vbi`。重置期间（`busy`，原版清内存的那些帧：NTSC 13 帧，PAL 8 帧）：`display` → `build_sprites` → `clear_layer2_page` →（最后一帧 `finish_reset`）→ `vbi`。
-3. `pokey_frame`：本帧的采样写入 DAC 环形缓冲，以及 AY 的音调。
-4. `wait_frame`：轮询当前视频行（NR $1E/$1F）直到 `wait_line`（NTSC 208，PAL 220），在滚动字幕下方，那里屏幕上不会有变化。
-5. `apply`：构建好的所有东西一起生效（Layer 2 的滚动和颜色、精灵属性、面板的 tile、Copper 列表）。
+3. `wait_frame`：轮询当前视频行（NR $1E/$1F）直到 `wait_line`（NTSC 208，PAL 220），在滚动字幕下方，那里屏幕上不会有变化。
+4. `apply`：构建好的所有东西一起生效（Layer 2 的滚动和颜色、精灵属性、面板的 tile、Copper 列表）。
+5. `pokey_frame`（第 13 页在 $4000），紧接 `apply` 之后（与 TS-Conf 相同）：现在显示的这一帧的采样写入 DAC 的环，它的音调交给 AY。
 
 打开 T（`tm_show`）时，每一部分会先设置边框颜色（`TM_COLOUR`：只有 T 打开时才调用 `tm_colour`；关闭时每部分约 30 个周期）：橙色 `apply`，灰色 `prepare`（重置期间还有 `clear_layer2_page`），红色 `display`，黄色 `build_sprites`，蓝色 `main_loop`，品红 `push_line`（河流的一行新行，在 `main_loop` 之内），白色 `vbi`，青色 `pokey_frame`，黑色为剩余时间。`push_line` 先设品红，再改回蓝色。
 
@@ -146,12 +146,12 @@ B 中最重的一帧（约 161 900）：声音约 49 000（DAC 上的噪声和�
 
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
-| `ay_init` | `sound_init7` | 打开 TurboSound，第一片 AY 单声道，只用音调，静音。 | |
+| `ay_init` | `sound_init7` | 打开 TurboSound，AY 单声道，`ay_tables`（PAL 和 NTSC 的，在第 13 页），`ay_quiet`。 | |
 | `sound_init7` | `sound_init` | `ay_init`，第 1 页的 POKEY 表，`snd_mod15/31`，编程 DMA（不启用）。 | |
 | `poly_make` | `start` | POKEY 的 17 位计数器在各个 tick 上的位写入第 14–15 页（16K，映射在 $0000）：按递推 q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17)，每次由前 3 个字节得出 8 位，初值 $CF、$37、$33（与 TS-Conf 的 General Sound 相同）；不存放在 .nex 中。 | |
-| `ay_frame` | `pokey_frame` | 对每个发纯音的 POKEY 通道（AUDC 101x 或 111x，不是仅音量，音量 ≠ 0）：分配其专属的 AY 通道（`ay_slot`：1 第二片 AY 的 A，2 第三片的 A，3 第一片的 B，4 第一片的 C），周期 N = (AUDF + 1) × 3.454（PAL）/ 3.422（NTSC）用 `mul d,e` 计算，音量经 `ay_vol`，混音器的音调位；`ay_mask` 告诉 `pokey_frame` 跳过它们。本帧寄存器写入 `ay_q`（3 帧 × 33：三片芯片的 0–10，经 `ay_qi` 轮换），输出的是 2 帧之前的那组。 | 2 200 / 2 800 |
-| `ay_out` | `ay_frame`、`ay_init`、`ay_quiet` | 从 HL 写三片 AY 的寄存器 0–10（最后选中第一片，B = $FF）。 | 3 400 / 3 400 |
-| `ay_quiet` | `pokey_frame`（声音关闭）、`ay_init` | 全部静音（音量 0，混音器 $3F）。 | |
+| `ay_frame` | `pokey_frame` | `src/ay_tones.asm`（[../CODE.zh.md](../CODE.zh.md)）：POKEY 的通道 1 是第二片 AY 的 A，2 是第三片的 A，3 是第一片的 B，4 是第一片的 C；`ay_mask` 告诉 `pokey_frame` 跳过它们；立即输出（`ay_done`：`ay_out`）。 | 600 / 600 |
+| `ay_out` | `ay_frame` | 从 `ay_regs` 写四个通道用到的 15 个寄存器：第一片 AY 的 2–5、7、9、10，第二片和第三片的 0、1、7、8（最后选中第一片）。 | 1 200 / 1 200 |
+| `ay_quiet` | `pokey_frame`（声音关闭）、`ay_init` | `ay_regs` 清零，混音器 $3F，`ay_off`（三片芯片全部静音）。 | |
 
 `sound_ay_run.asm` 在第 13 页（$4000）而不是第 7 页，这样 `pokey_frame` 就永远不会把第 7 页映射到环形缓冲上（见
 NOTES：咔嗒声）。

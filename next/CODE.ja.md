@@ -8,17 +8,17 @@ Z80 プログラマ向け：ZX Spectrum Next 独自のコード、`src/next/`（
 
 時間は Next のコアの 28 MHz でのクロック数で、1 フレームあたりの平均です。nxcheck のヒストグラムから（`NXHISTALL=ファイル`、次に `python3 src/next/tools/prof.py build/test.sym ファイル 60`、それをフレーム数で割る）、照合用ビルドで測りました（ゲームのコード：どちらにも画面メモリはありません）。2 つの実行：
 
-- **A**：PAL、ボット 1、開始から 3 000 フレーム（いつもの序盤）：1 フレーム平均約 69 900、最大約 144 400。
-- **B**：橋 80 からの `-stress`、PAL、6 000 フレーム（`NXBRIDGE=80 NXGHOST=1 NXGAME=1`：全スロット使用、全速、常に射撃）：平均約 122 700、最大約 161 900（NTSC 約 118 900 / 約 153 700。14 MHz の PAL で約 283 500 中 約 100 700 / 約 134 300、NTSC で約 240 000 中 約 97 600 / 約 129 300、遅れなし）。
+- **A**：PAL、ボット 1、開始から 3 000 フレーム（いつもの序盤）：1 フレーム平均約 79 300、最大約 159 700。
+- **B**：橋 80 からの `-stress`、PAL、6 000 フレーム（`NXBRIDGE=80 NXGHOST=1 NXGAME=1`：全スロット使用、全速、常に射撃）：平均約 131 600、最大約 168 700（NTSC 約 127 800 / 約 162 700。14 MHz の PAL で約 283 500 中 約 108 300 / 約 141 800、NTSC で約 240 000 中 約 105 200 / 約 140 700、遅れなし）。
 
-1 フレームは PAL で約 567 000 クロック、NTSC で約 481 000（14 MHz ではその半分）。`apply`（とその中の `panel_frame`）は測った処理の後（スクロールする文字列の下）で動くので、この数には入っていません：1 フレーム約 13 900（`NXHISTAPPLY`）で、半分はスプライトのリスト（315 バイト）です。ルーチンの時間は自分の命令だけで、呼ぶルーチンはそれぞれの名前で数えます。
+1 フレームは PAL で約 567 000 クロック、NTSC で約 481 000（14 MHz ではその半分）。フレームの処理は `apply` の始め（`wait_frame` の後）から `frame_done` まで：待ち以外のすべて。そのうち `apply`（とその中の `panel_frame`）は約 13 900（`NXHISTAPPLY`）、半分はスプライトのリスト（315 バイト）；下のヒストグラムはその後から数えます。ルーチンの時間は自分の命令だけで、呼ぶルーチンはそれぞれの名前で数えます。
 
 部分ごと（A / B）：
 
 | 部分 | A | B |
 |---|---|---|
 | 表示：物体の配置と衝突（`display_simple`、`display_objs`、`display_hits`） | 16 900 | 34 700 |
-| 音（`pokey_frame`、`snd_*`、`pk_*`、`ay_*`、`sound_driver`） | 25 500 | 37 900 |
+| 音（`pokey_frame`、`snd_*`、`pk_*`、`ay_*`、`sound_driver`） | 21 700 | 33 600 |
 | 川の新しい行（`river_gen`、`render_line`、`rl_cols`、`rl_next`） | 15 300 | 35 300 |
 | スプライトと Copper のリスト（`build_sprites`、`deco_frame`、`pl_*`、`build_copper`） | 2 900 | 3 300 |
 | ゲームロジックとその他（`prepare`、`main_loop`、`move_objects`、`random_step`、パネルの表示…） | 11 000 | 12 300 |
@@ -35,23 +35,23 @@ Z80 プログラマ向け：ZX Spectrum Next 独自のコード、`src/next/`（
 | `ds_obj` | 3 400 | 7 700 | display_objs |
 | `dh_pf` | 2 300 | 5 000 | dh_pf |
 | `move_objects` | 2 000 | 3 900 | game |
-| `ay_out` | 3 400 | 3 400 | sound_ay_run |
 | `snd_fill` | 2 800 | 2 800 | sound |
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
-| `ay_frame` | 2 200 | 2 800 | sound_ay_run |
 | `rl_next` | 1 000 | 2 300 | spans |
 | `scroll_objects` | 600 | 1 400 | river_gen |
 | `pk_g4` | 0 | 1 400 （ミサイルが鳴るフレームでは約 9 000） | sound_pulses |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
 | `draw_line` | 500 | 1 200 | river_gen |
+| `ay_out` | 1 200 | 1 200 | sound_ay_run |
 | `render_line`（自身のコード） | 500 | 1 100 | render |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
 | `build_sprites` | 900 | 1 000 | sprites |
 | `obj_off` | 900 | 900 | sprites |
 | `dh_obj` | 300 | 800 | display_hits |
+| `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-B で最も重いフレーム（約 161 900）：音 約 49 000（DAC のノイズとミサイル：`pk_noise` 約 13 800、`pk_g4` 約 8 100）、川の新しいライン 約 35 000（`rl_cols` 約 25 600）、配置と縁の判定（`display`、`ds_obj`、`ds_edge_test`）約 36 000、衝突（`dh_pf`、`dh_pair`、`dh_bits`、`dh_obj`）約 16 000。`rl_cols` が最も高いルーチン：行全体を岸の色で塗り、その上に水を塗る。
+B で最も重いフレーム（約 168 700）：音 約 46 000（DAC のノイズとミサイル：`pk_noise` 約 12 500、`pk_g4` 約 13 600）、川の新しいライン 約 35 000（`rl_cols` 約 25 600）、配置と縁の判定（`display`、`ds_obj`、`ds_edge_test`）約 36 000、衝突（`dh_pf`、`dh_pair`、`dh_bits`、`dh_obj`）約 14 000。`rl_cols` が最も高いルーチン：行全体を岸の色で塗り、その上に水を塗る。
 
 （`prof.py` はアドレスの下で最も近いグローバルラベルをルーチン名にするので、コード直前のデータラベルがその時間を
 取ってしまうことがあります。ページ 12 の $6000-$7FFF のシンボルは、同じアドレスにあるページ 7 の `panel_init`
@@ -81,9 +81,9 @@ B で最も重いフレーム（約 161 900）：音 約 49 000（DAC のノイ�
 
 1. このフレームの画面に映るもの（`scroll`、岸の縁と水の色、プレイヤー）を記録、`read_input`、CAPS + 1（もう一方の方式で `restart`）。
 2. 通常：`prepare` → `display` → `build_sprites` → `main_loop` → `vbi`。リセット中（`busy`、元のゲームがメモリを消すフレーム：NTSC 13、PAL 8）：`display` → `build_sprites` → `clear_layer2_page` →（最後のフレームで `finish_reset`）→ `vbi`。
-3. `pokey_frame`：フレーム分のサンプルを DAC リングへ、AY の音程も。
-4. `wait_frame`：現在のビデオ行（NR $1E/$1F）を `wait_line`（NTSC 208、PAL 220）になるまでポーリング。スクロールテキストの下で、画面上は何も変わらない場所です。
-5. `apply`：作ったものをまとめて有効にする（Layer 2 のスクロールと色、スプライト属性、パネルのタイル、Copper リスト）。
+3. `wait_frame`：現在のビデオ行（NR $1E/$1F）を `wait_line`（NTSC 208、PAL 220）になるまでポーリング。スクロールテキストの下で、画面上は何も変わらない場所です。
+4. `apply`：作ったものをまとめて有効にする（Layer 2 のスクロールと色、スプライト属性、パネルのタイル、Copper リスト）。
+5. `pokey_frame`（ページ 13 を $4000 に）、`apply` の直後（TS-Conf と同じ）：いま表示しているフレームのサンプルを DAC のリングへ、その音を AY へ。
 
 T をオン（`tm_show`）にすると、各部分はまずボーダーの色を設定します（`TM_COLOUR`：T がオンのときだけ `tm_colour` を呼ぶ。オフならパートごとに約 30 クロック）：オレンジ `apply`、灰 `prepare`（リセット中は `clear_layer2_page` も）、赤 `display`、黄 `build_sprites`、青 `main_loop`、マゼンタ `push_line`（川の新しい 1 行、`main_loop` の中）、白 `vbi`、シアン `pokey_frame`、黒が残り時間。`push_line` はマゼンタにしてから青に戻します。
 
@@ -148,12 +148,12 @@ T をオン（`tm_show`）にすると、各部分はまずボーダーの色を
 
 | ルーチン | 呼び出し | 何をどうする | A / B |
 |---|---|---|---|
-| `ay_init` | `sound_init7` | TurboSound をオン、1 つ目の AY をモノラル、音程のみ、無音。 | |
+| `ay_init` | `sound_init7` | TurboSound をオン、AY はモノラル、`ay_tables`（PAL 用と NTSC 用、ページ 13 に）、`ay_quiet`。 | |
 | `sound_init7` | `sound_init` | `ay_init`、ページ 1 の POKEY テーブル、`snd_mod15/31`、DMA の設定（有効化はしない）。 | |
 | `poly_make` | `start` | POKEY の 17 ビットカウンタのティックごとのビットをページ 14–15 へ（16K、$0000 に置く）：漸化式 q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17) で、前の 3 バイトから 8 ビットずつ、初期値 $CF、$37、$33（TS-Conf の General Sound と同じ）。.nex には入れない。 | |
-| `ay_frame` | `pokey_frame` | 純音を鳴らす POKEY の各チャンネル（AUDC 101x か 111x、音量のみではない、音量 ≠ 0）について：専用の AY チャンネル（`ay_slot`：1 は 2 つ目の AY の A、2 は 3 つ目の A、3 は 1 つ目の B、4 は 1 つ目の C）、周期 N = (AUDF + 1) × 3.454（PAL）/ 3.422（NTSC）を `mul d,e` で、音量は `ay_vol` で、ミキサーの音程ビット。`ay_mask` で `pokey_frame` にそれらを飛ばさせる。このフレームのレジスタを `ay_q`（3 フレーム × 33：3 チップの 0–10、`ay_qi` で順番に）へ入れ、出力するのは 2 フレーム前のもの。 | 2 200 / 2 800 |
-| `ay_out` | `ay_frame`、`ay_init`、`ay_quiet` | HL から 3 つの AY のレジスタ 0–10（最後に 1 つ目を選択、B = $FF）。 | 3 400 / 3 400 |
-| `ay_quiet` | `pokey_frame`（音オフ）、`ay_init` | すべて無音（音量 0、ミキサー $3F）。 | |
+| `ay_frame` | `pokey_frame` | `src/ay_tones.asm`（[../CODE.ja.md](../CODE.ja.md)）：POKEY のチャンネル 1 は 2 番目の AY の A、2 は 3 番目の A、3 は 1 番目の B、4 は 1 番目の C；`ay_mask` で `pokey_frame` にそれらを飛ばさせる；すぐ出力（`ay_done`：`ay_out`）。 | 600 / 600 |
+| `ay_out` | `ay_frame` | 4 チャンネルが使う 15 個のレジスターを `ay_regs` から：1 番目の AY の 2–5、7、9、10、2 番目と 3 番目の 0、1、7、8（最後に 1 番目を選択）。 | 1 200 / 1 200 |
+| `ay_quiet` | `pokey_frame`（サウンドオフ）、`ay_init` | `ay_regs` をゼロに、ミキサー $3F、`ay_off`（3 つのチップをすべて無音に）。 | |
 
 `sound_ay_run.asm` がページ 7 ではなく 13（$4000）にあるのは、`pokey_frame` がページ 7 をリングの上にマップしないためです
 （NOTES のクリック音を参照）。

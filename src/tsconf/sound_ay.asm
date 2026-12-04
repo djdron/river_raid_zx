@@ -1,8 +1,8 @@
 ; The pure tones on the AYs (TurboSound: two chips), the rest on the General Sound or the
 ; Covox, as the Next plays them beside its DAC (ay_tones.asm, shared): POKEY's channel 1 the
 ; second chip's A, 2 its B, 3 the first chip's B, 4 its C. The balance between them and the
-; card or the Covox is the board's (or the emulator's: Xpeccy+'s Covox a quarter as loud as
-; it should be, its issue 24). ay_frame works the registers out and puts them out (ay_out):
+; card or the Covox is the board's (or the emulator's: Xpeccy+'s Covox was a quarter as
+; loud as it should be, its issue 24, fixed). ay_frame works the registers out and puts them out (ay_out):
 ; snd_frame, right after apply, as the frame now shown starts its samples. Only
 ; the registers of the four channels (their periods and volumes, the mixers: 14 of the 22);
 ; the others stay as ay_off left them.

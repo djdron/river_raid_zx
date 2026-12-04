@@ -153,7 +153,7 @@ anderen Spielers, der Text des Spielendes an der Stelle der Leben.
 |---|---|---|---|
 | `sound_driver` | `vbi` | B2A5–B3D8: der Treiber des Originals: Kanal 1 der Startpiep, Ereignisgeräusche, der Piep bei wenig Treibstoff oder der Motor; 2 eine Explosion oder die Rakete; 3 Schießen oder ein Bonusleben; 4 die Granate. Schreibt AUDF/AUDC von POKEY (`pokey_audf`, `pokey_audc`). | 770 / 930 |
 | `sound_init` | `restart` | Die DACs an (NR $08), Ring und Kanäle still, `sound_init7` (Seite 7: der AY, POKEYs Tabellen, der DMA programmiert), dann der DMA eingeschaltet ($87), sobald Seite 12 wieder gemappt ist. | |
-| `pokey_frame` | `main_frame` | `ay_frame` (die reinen Töne zum AY; alle vier dort: der Ring einmal still gemacht, `snd_idle`, und fertig), dann wie viele Samples: die Zeilen bis `wait_line` (NR $1E/$1F), wo der DMA ist (seine Adresse zurückgelesen), bis `SND_LEAD` (760) voraus, mindestens `SND_MIN_LEAD` (200), höchstens `SND_CAP` (700). Dann: `snd_fill` (der Abschnitt auf 0), jeder Kanal, der nicht auf dem AY ist: Lautstärke × die Verstärkung des Frames (`snd_gain_set`: 8, oder 7–4, wenn die Lautstärken zusammen über 31 liegen, `mul d,e`) als konstanter Pegel (nur Lautstärke, oder AUDF ≤ 4: die Hälfte) oder `pk_channel` (seine Wechsel als + und − in den Ring), dann `snd_sum` (die laufende Summe macht die Pegel). Seiten 14–15 währenddessen bei $0000 (der 17-Bit-Zähler). | 2 400 / 2 500 |
+| `pokey_frame` | `main_frame`, gleich nach `apply` | Die Samples des jetzt gezeigten Frames (wie bei TS-Conf). `ay_frame` (die reinen Töne zum AY, sofort ausgegeben; alle vier dort: der Ring einmal stumm gemacht, `snd_idle`, fertig), dann wie viele: wo der DMA steht (seine Adresse zurückgelesen), bis `SND_LEAD` (640, 2 Frames) voraus, höchstens `SND_CAP` (700); hat der DMA sie überholt, ab seiner Stelle. Dann: `snd_fill` (das Stück auf 0), jeder Kanal, der nicht auf dem AY ist: Lautstärke × Verstärkung des Frames (`snd_gain_set`: 8, oder 7–4, wenn die Lautstärken zusammen über 31 liegen, `mul d,e`) als konstanter Pegel (nur Lautstärke, oder AUDF ≤ 4: die Hälfte) oder `pk_channel` (seine Wechsel als + und − in den Ring), dann `snd_sum` (die laufende Summe ergibt die Pegel). Seiten 14–15 solange bei $0000 (der 17-Bit-Zähler). | 1 400 / 1 500 |
 | `snd_gain_set` | `pokey_frame` | `snd_gain`: 8 pro Lautstärkestufe, oder das Höchste, das die Pegel bei 255 oder darunter hält, wenn die Lautstärken der Kanäle am DAC zusammen über 31 liegen (7 bis 36, 6 bis 42, 5 bis 51, sonst 4). | ~150 |
 | `snd_fill` | `pokey_frame` | DE Bytes von A ab HL im Ring (zwei Abschnitte am Umlauf), jeder per PUSH von seinem Ende abwärts (SP gesichert). | 2 800 / 2 400 |
 | `snd_sum` | `pokey_frame` | Die laufende Summe über DE Samples: `add a,(hl) / ld (hl),a / inc l`, 8-fach abgerollt, für den Rest an der richtigen Stelle betreten (selbstmodifizierter `jp`), Seite für Seite im Ring. ~8 400 Takte für ~270 Samples: etwa 31 pro Sample. | 8 600 / 7 300 |
@@ -173,6 +173,17 @@ Vorteiler 55 (15 909 Hz) an Port $DF gesendet, an seinem Ende neu startend. Pege
 | `pk_other` + `pk_handlers` (`adv31`, `adv15`) | `pk_channel` | Die anderen Arten über Handler. | |
 | `pk_on`, `pk_off`, `pk_part*` | die Schleifen | Der Wechsel eines Tons oder des Rests bei einem Impuls: Das Sample bekommt den Wechsel abzüglich des Teils vor dem Wechsel, das nächste Sample diesen Teil (kein Brummen durch ganze Samples; Rauschen und Rakete wechseln stattdessen am Anfang des Samples). | |
 | `pk_done` | die Schleifen | Der Rest der Ticks des Frames in `CH_D`, `CH_F`, der Ausgang behalten. | |
+
+## ay_tones.asm: die reinen Töne auf den AYs (beide Ports)
+
+| Routine | aufgerufen | was und wie | A / B |
+|---|---|---|---|
+| `ay_tables` | der Start | Der Bruchteil von N nach AUDF in `ay_fpal`, `ay_fntsc` des Ports (je 256 Bytes): round((AUDF + 1) × f / 256), f 116 PAL, 108 NTSC; N = 3 (AUDF + 1) + er (= (AUDF + 1) × 3,454 / 3,422). | einmal |
+| `ay_frame` | `pokey_frame` (Next), `snd_frame` (TS-Conf) | Jeder POKEY-Kanal mit reinem Ton (AUDC-Bits 7-4 1010 oder 1110), ausgerollt (`ay_c1`–`ay_c4`, Makro `AY_CH`): die Periode seines AY-Kanals aus der Tabelle, die Lautstärke über `ay_vol`, das Tonbit des Mixers, sein Bit in `ay_mask` (der DAC oder die Karte lässt ihn aus); sonst Lautstärke 0. Dann `ay_done`: `ay_out` des Ports, nur die Register, die die vier Kanäle benutzen (15 auf dem Next, 14 auf TS-Conf). | 600 / 600 |
+| `ay_off` | Ton aus, der Start | Alle Chips ($FF abwärts bis `AY_LAST`) still: Mixer $3F, Lautstärken 0. | |
+| `ay_vol` | `ay_frame` | POKEYs lineare Lautstärke auf die nächste des AY (die YM-Tabelle des Next; ab 8, der üblichen im Spiel, das Maximum). | |
+
+Jeder Port sagt, welcher AY-Kanal jeder POKEY-Kanal ist und wo seine Register in `ay_regs` liegen (`AY_Pn`, `AY_Vn`, `AY_Xn`, `AY_Bn`, `AY_MIXERS`): `src/next/sound_ay_run.asm`, `src/tsconf/sound_ay.asm`.
 
 ## Includes
 

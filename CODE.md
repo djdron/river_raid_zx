@@ -148,7 +148,7 @@ game-over text in the lives' place.
 |---|---|---|---|
 | `sound_driver` | `vbi` | B2A5–B3D8: the original's driver: channel 1 the start beep, event sounds, the low-fuel beep or the engine; 2 an explosion or the missile; 3 firing or a bonus life; 4 the shell. Writes POKEY's AUDF/AUDC (`pokey_audf`, `pokey_audc`). | 770 / 930 |
 | `sound_init` | `restart` | The DACs on (NR $08), the ring and channels quiet, `sound_init7` (page 7: the AY, POKEY's tables, the DMA programmed), then the DMA enabled ($87) once page 12 is mapped back. | |
-| `pokey_frame` | `main_frame` | `ay_frame` (the pure tones to the AY; all four there: the ring made quiet once, `snd_idle`, and done), then how many samples: the lines left before `wait_line` (NR $1E/$1F), where the DMA is (its address read back), up to `SND_LEAD` (760) ahead, at least `SND_MIN_LEAD` (200), at most `SND_CAP` (700). Then: `snd_fill` (the stretch to 0), each channel not on the AY: volume × the frame's gain (`snd_gain_set`: 8, or 7–4 when the volumes add up past 31, `mul d,e`) as a constant level (volume only, or AUDF ≤ 4: half) or `pk_channel` (its turns as + and − into the ring), then `snd_sum` (the running sum makes the levels). Pages 14–15 at $0000 meanwhile (the 17-bit counter). | 2 400 / 2 500 |
+| `pokey_frame` | `main_frame`, right after `apply` | The samples of the frame now shown (as TS-Conf's). `ay_frame` (the pure tones to the AY, out at once; all four there: the ring made quiet once, `snd_idle`, and done), then how many: where the DMA is (its address read back), up to `SND_LEAD` (640, 2 frames) ahead, at most `SND_CAP` (700); if the DMA has passed them, from where it is. Then: `snd_fill` (the stretch to 0), each channel not on the AY: volume × the frame's gain (`snd_gain_set`: 8, or 7–4 when the volumes add up past 31, `mul d,e`) as a constant level (volume only, or AUDF ≤ 4: half) or `pk_channel` (its turns as + and − into the ring), then `snd_sum` (the running sum makes the levels). Pages 14–15 at $0000 meanwhile (the 17-bit counter). | 1 400 / 1 500 |
 | `snd_fill` | `pokey_frame` | DE bytes of A from HL in the ring (two stretches at the wrap), each by PUSH from its end down (SP saved). | 2 800 / 2 400 |
 | `snd_sum` | `pokey_frame` | The running sum over DE samples: `add a,(hl) / ld (hl),a / inc l`, 8 unrolled, entered at the right point for the remainder (self-modified `jp`), page by page in the ring. ~8 400 ticks for ~270 samples: about 31 a sample. | 8 600 / 7 300 |
 | `snd_gain_set` | `pokey_frame` | `snd_gain`: 8 a volume step, or the most that keeps the levels at 255 or below when the DAC's channels' volumes add up past 31 (7 to 36, 6 to 42, 5 to 51, else 4). | ~150 |
@@ -168,6 +168,17 @@ burst mode with prescaler 55 (15 909 Hz), restarting at its end. Levels 0–240.
 | `pk_other` + `pk_handlers` (`adv31`, `adv15`) | `pk_channel` | The other kinds through handlers. | |
 | `pk_on`, `pk_off`, `pk_part*` | the loops | A tone's or the rest's turn at a pulse: the sample gets the change less the part before the turn, the next sample that part (no buzz from whole samples; the noise and the missile turn at the sample's start instead). | |
 | `pk_done` | the loops | The rest of the frame's ticks into `CH_D`, `CH_F`, the output kept. | |
+
+## ay_tones.asm: the pure tones on the AYs (both ports)
+
+| routine | called | what and how | A / B |
+|---|---|---|---|
+| `ay_tables` | the start | N's fraction by AUDF into the port's `ay_fpal`, `ay_fntsc` (256 bytes each): round((AUDF + 1) × f / 256), f 116 PAL, 108 NTSC; N = 3 (AUDF + 1) + it (= (AUDF + 1) × 3.454 / 3.422). | once |
+| `ay_frame` | `pokey_frame` (Next), `snd_frame` (TS-Conf) | Each POKEY channel playing a pure tone (AUDC bits 7-4 1010 or 1110), unrolled (`ay_c1`–`ay_c4`, macro `AY_CH`): its AY channel's period from the table, the volume by `ay_vol`, the mixer's tone bit, its bit in `ay_mask` (the DAC or the card leaves it out); else volume 0. Then `ay_done`: the port's `ay_out`, only the registers the four channels use (15 on the Next, 14 on TS-Conf). | 600 / 600 |
+| `ay_off` | sound off, the start | All the chips ($FF down to `AY_LAST`) quiet: mixers $3F, volumes 0. | |
+| `ay_vol` | `ay_frame` | POKEY's linear volume to the AY's nearest (the Next's YM table; from 8, the game's usual, the top). | |
+
+Each port says which AY channel each POKEY channel is and where its registers are in `ay_regs` (`AY_Pn`, `AY_Vn`, `AY_Xn`, `AY_Bn`, `AY_MIXERS`): `src/next/sound_ay_run.asm`, `src/tsconf/sound_ay.asm`.
 
 ## Includes
 

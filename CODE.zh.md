@@ -132,7 +132,7 @@
 |---|---|---|---|
 | `sound_driver` | `vbi` | B2A5–B3D8：原版的驱动：通道 1 起飞提示音、事件音效、低燃油提示音或引擎；2 爆炸或导弹；3 射击或奖命；4 坦克炮弹。写 POKEY 的 AUDF/AUDC（`pokey_audf`、`pokey_audc`）。 | 770 / 930 |
 | `sound_init` | `restart` | 打开 DAC（NR $08），环形缓冲和通道静音，`sound_init7`（第 7 页：AY、POKEY 表、编程 DMA），然后在第 12 页换回后启用 DMA（$87）。 | |
-| `pokey_frame` | `main_frame` | `ay_frame`（纯音交给 AY；四个都在那里时：环形缓冲静音一次，`snd_idle`，结束），然后决定多少采样：`wait_line` 前剩余的行（NR $1E/$1F），DMA 当前位置（重读其地址），领先最多 `SND_LEAD`（760），至少 `SND_MIN_LEAD`（200），最多 `SND_CAP`（700）。然后：`snd_fill`（把这一段清为 0），每个不在 AY 上的通道：音量 × 本帧增益（`snd_gain_set`：8，音量和超过 31 时为 7–4，`mul d,e`）作为恒定电平（仅音量，或 AUDF ≤ 4：一半）或 `pk_channel`（其翻转作为 + 和 − 写入环形缓冲），然后 `snd_sum`（累加和得到电平）。期间第 14–15 页映射在 $0000（17 位计数器）。 | 2 400 / 2 500 |
+| `pokey_frame` | `main_frame`，紧接 `apply` 之后 | 现在显示的这一帧的采样（与 TS-Conf 相同）。`ay_frame`（纯音交给 AY，立即输出；四个声道都在 AY 上时：环静音一次，`snd_idle`，结束），然后决定采样数：DMA 在哪里（读回它的地址），领先到 `SND_LEAD`（640，2 帧），最多 `SND_CAP`（700）；DMA 已经越过它们时，从它所在处开始。接着：`snd_fill`（这一段清 0），每个不在 AY 上的声道：音量 × 这一帧的增益（`snd_gain_set`：8，音量之和超过 31 时 7–4，`mul d,e`），作为恒定电平（仅音量，或 AUDF ≤ 4：一半）或 `pk_channel`（它的翻转以 + 和 − 写入环），然后 `snd_sum`（累加和得到电平）。这期间第 14–15 页在 $0000（17 位计数器）。 | 1 400 / 1 500 |
 | `snd_gain_set` | `pokey_frame` | `snd_gain`：每级音量 8，或当 DAC 上各通道音量和超过 31 时取能让电平保持在 255 以内的最大值（到 36 为 7，到 42 为 6，到 51 为 5，否则为 4）。 | 约 150 |
 | `snd_fill` | `pokey_frame` | 把 DE 个值为 A 的字节从 HL 写入环形缓冲（回绕时分两段），每段用 PUSH 从末尾向下写（保存 SP）。 | 2 800 / 2 400 |
 | `snd_sum` | `pokey_frame` | 对 DE 个采样求累加和：`add a,(hl) / ld (hl),a / inc l`，展开 8 次，余数从合适位置进入（自修改的 `jp`），在环形缓冲中逐页进行。约 270 个采样约 8 400 周期：每个采样约 31。 | 8 600 / 7 300 |
@@ -152,6 +152,17 @@
 | `pk_other` + `pk_handlers`（`adv31`、`adv15`） | `pk_channel` | 其他类型通过处理器完成。 | |
 | `pk_on`、`pk_off`、`pk_part*` | 各循环 | 音调或其余类型在脉冲处的翻转：本采样得到变化量减去翻转前的部分，下一个采样得到那一部分（避免整采样带来的嗡声；噪声和导弹则在采样开始处翻转）。 | |
 | `pk_done` | 各循环 | 本帧剩余 tick 存入 `CH_D`、`CH_F`，保存输出状态。 | |
+
+## ay_tones.asm：AY 上的纯音（两个移植）
+
+| 例程 | 调用 | 做什么、怎么做 | A / B |
+|---|---|---|---|
+| `ay_tables` | 启动时 | 按 AUDF 把 N 的小数部分写入移植的 `ay_fpal`、`ay_fntsc`（各 256 字节）：round((AUDF + 1) × f / 256)，PAL 的 f 为 116，NTSC 为 108；N = 3 (AUDF + 1) + 它（= (AUDF + 1) × 3.454 / 3.422）。 | 一次 |
+| `ay_frame` | `pokey_frame`（Next）、`snd_frame`（TS-Conf） | 每个播放纯音的 POKEY 声道（AUDC 第 7-4 位 1010 或 1110），展开写（`ay_c1`–`ay_c4`，宏 `AY_CH`）：从表得到它的 AY 声道的周期，音量经 `ay_vol`，混音器的音调位，它在 `ay_mask` 中的位（DAC 或卡跳过它）；否则音量 0。然后 `ay_done`：移植的 `ay_out`，只写四个声道用到的寄存器（Next 上 15 个，TS-Conf 上 14 个）。 | 600 / 600 |
+| `ay_off` | 关闭声音、启动时 | 所有芯片（从 $FF 往下到 `AY_LAST`）静音：混音器 $3F，音量 0。 | |
+| `ay_vol` | `ay_frame` | 把 POKEY 的线性音量换成 AY 最接近的音量（Next 的 YM 表；从游戏常用的 8 起就是最大）。 | |
+
+每个移植说明每个 POKEY 声道对应哪个 AY 声道，以及它的寄存器在 `ay_regs` 中的位置（`AY_Pn`、`AY_Vn`、`AY_Xn`、`AY_Bn`、`AY_MIXERS`）：`src/next/sound_ay_run.asm`、`src/tsconf/sound_ay.asm`。
 
 ## 包含文件
 

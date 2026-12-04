@@ -11,20 +11,17 @@ Times are the Next core's ticks at 28 MHz, per frame, averaged, from nxcheck's h
 frames), on the check's build (the game's code: there is no screen memory in either). Two
 runs:
 
-- **A**: PAL, bot 1, 3 000 frames from the start (the usual early game): ~69 900 a frame on average, ~144 400 at most;
-- **B**: `-stress` from bridge 80, PAL, 6 000 frames (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: all slots taken, full speed, always firing): ~122 700 on average, ~161 900 at most (NTSC ~118 900 / ~153 700; at 14 MHz PAL ~100 700 / ~134 300 of ~283 500, NTSC ~97 600 / ~129 300 of ~240 000, none late).
+- **A**: PAL, bot 1, 3 000 frames from the start (the usual early game): ~79 300 a frame on average, ~159 700 at most;
+- **B**: `-stress` from bridge 80, PAL, 6 000 frames (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: all slots taken, full speed, always firing): ~131 600 on average, ~168 700 at most (NTSC ~127 800 / ~162 700; at 14 MHz PAL ~108 300 / ~141 800 of ~283 500, NTSC ~105 200 / ~140 700 of ~240 000, none late).
 
-A frame has ~567 000 ticks on PAL and ~481 000 on NTSC (half that at 14 MHz). `apply` (and
-so `panel_frame`) runs after the measured work (below the scrolling line) and is not in these
-numbers: ~13 900 a frame (`NXHISTAPPLY`), half of it the sprites' list (315 bytes). A routine's time is its own instructions only: the routines it calls
-are counted under their own names.
+A frame has ~567 000 ticks on PAL and ~481 000 on NTSC (half that at 14 MHz). A frame's work is from the start of `apply` (after `wait_frame`) to `frame_done`: all but the wait. `apply` (and so `panel_frame`) is ~13 900 of it (`NXHISTAPPLY`), half of it the sprites' list (315 bytes); the histogram below starts after it. A routine's time is its own instructions only: the routines it calls are counted under their own names.
 
 By part (A / B):
 
 | part | A | B |
 |---|---|---|
 | the display: objects' placement and collisions (`display_simple`, `display_objs`, `display_hits`) | 16 900 | 34 700 |
-| sound (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 25 500 | 37 900 |
+| sound (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 700 | 33 600 |
 | new river lines (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 300 | 35 300 |
 | sprites and the Copper's list (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
 | the game logic and the rest (`prepare`, `main_loop`, `move_objects`, `random_step`, the panel's printing, …) | 11 000 | 12 300 |
@@ -41,23 +38,23 @@ The most expensive routines (A / B):
 | `ds_obj` | 3 400 | 7 700 | display_objs |
 | `dh_pf` | 2 300 | 5 000 | dh_pf |
 | `move_objects` | 2 000 | 3 900 | game |
-| `ay_out` | 3 400 | 3 400 | sound_ay_run |
 | `snd_fill` | 2 800 | 2 800 | sound |
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
-| `ay_frame` | 2 200 | 2 800 | sound_ay_run |
 | `rl_next` | 1 000 | 2 300 | spans |
 | `scroll_objects` | 600 | 1 400 | river_gen |
 | `pk_g4` | 0 | 1 400 (~9 000 in a frame when the missile sounds) | sound_pulses |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
 | `draw_line` | 500 | 1 200 | river_gen |
+| `ay_out` | 1 200 | 1 200 | sound_ay_run |
 | `render_line` (own code) | 500 | 1 100 | render |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
 | `build_sprites` | 900 | 1 000 | sprites |
 | `obj_off` | 900 | 900 | sprites |
 | `dh_obj` | 300 | 800 | display_hits |
+| `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-The heaviest frame of B (~161 900): the sound ~49 000 (the noise and the missile on the DAC: `pk_noise` ~13 800, `pk_g4` ~8 100), the river's new lines ~35 000 (`rl_cols` ~25 600), the placement and edge tests (`display`, `ds_obj`, `ds_edge_test`) ~36 000, the collisions (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~16 000. `rl_cols` is the dearest routine: it fills the whole row with the bank's colour and then the water over it.
+The heaviest frame of B (~168 700): the sound ~46 000 (the noise and the missile on the DAC: `pk_noise` ~12 500, `pk_g4` ~13 600), the river's new lines ~35 000 (`rl_cols` ~25 600), the placement and edge tests (`display`, `ds_obj`, `ds_edge_test`) ~36 000, the collisions (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` is the dearest routine: it fills the whole row with the bank's colour and then the water over it.
 
 (`prof.py` takes a routine's name from the nearest global label below the address, so a
 data label right in front of code can take its time; the symbols of page 12 at $6000-$7FFF
@@ -90,9 +87,9 @@ line (`wait_frame`), the sound by the DMA, the panel's colours and rows by the C
 
 1. Snapshots what this frame's picture shows (`scroll`, the edge and water colours, the player), `read_input`, CAPS + 1 (`restart` in the other standard).
 2. Normally: `prepare` → `display` → `build_sprites` → `main_loop` → `vbi`. During a reset (`busy`, the frames in which the original clears memory: 13 NTSC, 8 PAL): `display` → `build_sprites` → `clear_layer2_page` → (`finish_reset` in the last) → `vbi`.
-3. `pokey_frame`: the frame's samples into the DAC's ring and the AY's tones.
-4. `wait_frame`: polls the active video line (NR $1E/$1F) until `wait_line` (208 NTSC, 220 PAL), below the scrolling line, where nothing on screen changes.
-5. `apply`: everything built goes live at once (Layer 2's scroll and colours, the sprites' attributes, the panel's tiles, the Copper's list).
+3. `wait_frame`: polls the active video line (NR $1E/$1F) until `wait_line` (208 NTSC, 220 PAL), below the scrolling line, where nothing on screen changes.
+4. `apply`: everything built goes live at once (Layer 2's scroll and colours, the sprites' attributes, the panel's tiles, the Copper's list).
+5. `pokey_frame` (page 13 at $4000), right after `apply` (as TS-Conf's): the samples of the frame now shown into the DAC's ring and its tones to the AY.
 
 With T on (`tm_show`), each of these parts sets the border's colour first (`TM_COLOUR`: it calls `tm_colour` only while T is on; off, ~30 ticks a part): orange `apply`, grey `prepare` (and `clear_layer2_page` during a reset), red `display`, yellow `build_sprites`, blue `main_loop`, magenta `push_line` (a new river line, inside `main_loop`), white `vbi`, cyan `pokey_frame`, black the time left. `push_line` sets magenta and back to blue.
 
@@ -158,12 +155,12 @@ Data: `copper_start` (Layer 2's palette index 1, a NOP where NR $4A was (T's col
 
 | routine | called | what and how | A / B |
 |---|---|---|---|
-| `ay_init` | `sound_init7` | TurboSound on, the first AY mono, tones only, quiet. | |
+| `ay_init` | `sound_init7` | TurboSound on, the AYs mono, `ay_tables` (PAL's and NTSC's, in page 13), `ay_quiet`. | |
 | `sound_init7` | `sound_init` | `ay_init`, POKEY's tables into page 1, `snd_mod15/31`, the DMA programmed (not enabled). | |
 | `poly_make` | `start` | POKEY's 17-bit counter at the ticks into pages 14–15 (16K, mapped at $0000): from its recurrence q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17), 8 bits at a time from the 3 bytes before, seeds $CF, $37, $33 (as TS-Conf's General Sound); not kept in the .nex. | |
-| `ay_frame` | `pokey_frame` | For each POKEY channel with a pure tone (AUDC 101x or 111x, not volume only, volume ≠ 0): its own AY channel (`ay_slot`: 1 the second AY's A, 2 the third's A, 3 the first's B, 4 the first's C), the period N = (AUDF + 1) × 3.454 (PAL) / 3.422 (NTSC) via `mul d,e`, the volume via `ay_vol`, the mixer's tone bit; `ay_mask` tells `pokey_frame` to skip them. This frame's registers into `ay_q` (3 frames × 33: the three chips' 0–10, in turn by `ay_qi`), out those of 2 frames ago. | 2 200 / 2 800 |
-| `ay_out` | `ay_frame`, `ay_init`, `ay_quiet` | The three AYs' registers 0–10 from HL (the first left selected, B = $FF). | 3 400 / 3 400 |
-| `ay_quiet` | `pokey_frame` (sound off), `ay_init` | All quiet (volumes 0, mixers $3F). | |
+| `ay_frame` | `pokey_frame` | `src/ay_tones.asm` ([../CODE.md](../CODE.md)): POKEY's channel 1 the second AY's A, 2 the third's A, 3 the first's B, 4 the first's C; `ay_mask` tells `pokey_frame` to skip them; out at once (`ay_done`: `ay_out`). | 600 / 600 |
+| `ay_out` | `ay_frame` | The 15 registers the four channels use, from `ay_regs`: the first AY's 2–5, 7, 9, 10, the second's and the third's 0, 1, 7, 8 (the first left selected). | 1 200 / 1 200 |
+| `ay_quiet` | `pokey_frame` (sound off), `ay_init` | `ay_regs` zeroed, the mixers $3F, `ay_off` (all three chips quiet). | |
 
 `sound_ay_run.asm` is in page 13 ($4000), not 7, so that `pokey_frame` never maps page 7 over the
 ring (see NOTES: the crackle).

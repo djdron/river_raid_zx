@@ -42,14 +42,7 @@ panel y el texto desplazable están más arriba, el borrado de memoria tras un c
 fotogramas en vez de 8, en PAL a partir del nivel $2F los depósitos son algo más escasos,
 etc. (las variantes PAL y NTSC del port a C++).
 
-Velocidad: a 28 MHz el trabajo de un fotograma ocupa de media un 12% de un fotograma de 50 Hz
-al principio de una partida, como mucho un 29% en las escenas más pesadas (todos los huecos de
-enemigos ocupados, velocidad máxima, disparando sin parar, desde el puente 80); ningún
-fotograma llega tarde ni en PAL ni en NTSC. Así que también funciona a 14 MHz: incluso los
-fotogramas más pesados ocupan un 47% de un fotograma de 50 Hz y un 54% de uno de 60 Hz. El
-sonido es unos 25 000 ciclos de eso (un 4% de un fotograma), hasta ~40 000 con explosiones y
-el misil del helicóptero; en un fotograma cargado hace menos muestras y deja el resto a los
-siguientes.
+Velocidad: a 28 MHz el trabajo de un fotograma (desde que la imagen sale en pantalla hasta que la siguiente está hecha, todo menos la espera) ocupa de media cerca del 14% de un fotograma de 50 Hz al empezar una partida, como mucho cerca del 30% en las escenas más pesadas (todos los huecos de enemigos ocupados, velocidad máxima, disparando todo el rato, desde el puente 80); ningún fotograma llega tarde ni en PAL ni en NTSC. Así que funciona también a 14 MHz: hasta los fotogramas más pesados ocupan cerca del 50% de un fotograma de 50 Hz y el 58% de uno de 60 Hz. El sonido es unos 22 000 ciclos de eso (el 4% de un fotograma), hasta ~55 000 con explosiones y el misil del helicóptero; se hace en cuanto la imagen sale en pantalla, para esa imagen.
 
 ## Ejecutarlo
 
@@ -177,14 +170,13 @@ Cada fotograma (`river_raid.asm`):
    a dos páginas por fotograma, desde el segundo fotograma del reinicio, y oculto mientras
    tanto (su ventana de recorte deja solo las filas del panel): el río se pone negro al
    instante, como en el port a C++, sin una franja que barra la pantalla.
-5. `src/game.asm`, `vbi`: el controlador de sonido (`src/sound.asm`: los registros del POKEY),
-   el contador de fotogramas, los colores del fotograma siguiente (el agua parpadea en rojo
-   cuando se alcanza un puente), el contador del POKEY un fotograma adelante (una matriz,
-   `src/random.inc`). Después `pokey_frame` (`sound_frame.asm`) genera las muestras de la salida
-   del POKEY para el DMA.
-6. Bajo el texto desplazable (línea de raster 208) la nueva imagen se activa: el
-   desplazamiento y los colores del Layer 2, los atributos de los sprites, el panel y el texto
-   desplazable, la lista del Copper.
+5. `src/game.asm`, `vbi`: el controlador de sonido (`src/sound.asm`: los registros del POKEY), el contador de
+   fotogramas, los colores del fotograma siguiente (el agua destella en rojo cuando se alcanza un puente),
+   el contador del POKEY un fotograma más (una matriz, `src/random.inc`).
+6. Bajo la línea que se desplaza (línea de barrido 208) la imagen nueva entra en vigor: el
+   desplazamiento y los colores de Layer 2, los atributos de los sprites, el panel y la línea que se
+   desplaza, la lista del Copper. Justo después `pokey_frame` (`sound_frame.asm`) hace las muestras
+   de la salida del POKEY de ese fotograma para el DMA y sus tonos para el AY.
 
 El panel y el texto desplazable son el tilemap (40 x 32, tiles de 8x8 a 4 bits por píxel):
 cada carácter del Atari (8x8, un ciclo de color por píxel) son dos tiles, hechos al arrancar a

@@ -43,14 +43,7 @@ scritta scorrevole sono più in alto, la pulizia della memoria dopo uno schianto
 fotogrammi invece di 8, sul PAL dal livello $2F i depositi sono un po' più rari e così via (le
 varianti PAL e NTSC del port in C++).
 
-Velocità: a 28 MHz il lavoro di un fotogramma occupa in media circa il 12% di un fotogramma a
-50 Hz all'inizio di una partita, al massimo circa il 29% nelle scene più pesanti (tutti gli
-slot dei nemici occupati, velocità massima, fuoco continuo, dal ponte 80); nessun fotogramma è
-in ritardo né in PAL né in NTSC. Quindi gira anche a 14 MHz: anche i fotogrammi più pesanti
-occupano circa l'47% di un fotogramma a 50 Hz e il 54% di uno a 60 Hz. Il suono ne è circa
-25 000 cicli (il 4% di un fotogramma), fino a ~40 000 con esplosioni e il missile
-dell'elicottero; in un fotogramma pieno fa meno campioni e lascia il resto ai fotogrammi
-successivi.
+Velocità: a 28 MHz il lavoro di un fotogramma (da quando l'immagine va sullo schermo a quando la successiva è pronta, tutto tranne l'attesa) prende in media circa il 14% di un fotogramma a 50 Hz all'inizio di una partita, al massimo circa il 30% nelle scene più pesanti (tutti i posti dei nemici occupati, velocità massima, sparando sempre, dal ponte 80); nessun fotogramma è in ritardo né in PAL né in NTSC. Quindi gira anche a 14 MHz: anche i fotogrammi più pesanti prendono circa il 50% di un fotogramma a 50 Hz e il 58% di uno a 60 Hz. Il suono ne è circa 22 000 cicli (il 4% di un fotogramma), fino a ~55 000 con esplosioni e il missile dell'elicottero; si fa appena l'immagine va sullo schermo, per quell'immagine.
 
 ## Avvio
 
@@ -179,14 +172,13 @@ Ogni fotogramma (`river_raid.asm`):
    fotogramma del reset, e nascosto finché dura (la sua finestra di clip tiene solo le righe
    del pannello): il fiume diventa nero subito, come nel port in C++, senza una striscia che
    attraversa lo schermo.
-5. `src/game.asm`, `vbi`: il driver audio (`src/sound.asm`: i registri del POKEY), il contatore
-   dei fotogrammi, i colori del fotogramma successivo (l'acqua lampeggia di rosso quando un
-   ponte è colpito), il contatore del POKEY avanti di un fotogramma (una matrice,
-   `src/random.inc`). Poi `pokey_frame` (`sound_frame.asm`) produce i campioni dell'uscita del
-   POKEY per il DMA.
-6. Sotto la scritta scorrevole (riga raster 208) la nuova immagine diventa attiva: lo
-   scorrimento e i colori del Layer 2, gli attributi degli sprite, il pannello e la scritta
-   scorrevole, la lista del Copper.
+5. `src/game.asm`, `vbi`: il driver audio (`src/sound.asm`: i registri del POKEY), il contatore dei
+   fotogrammi, i colori del fotogramma dopo (l'acqua lampeggia di rosso quando un ponte è colpito),
+   il contatore del POKEY avanti di un fotogramma (una matrice, `src/random.inc`).
+6. Sotto la riga che scorre (riga raster 208) la nuova immagine diventa attiva: lo scorrimento e i
+   colori di Layer 2, gli attributi degli sprite, il pannello e la riga che scorre, la lista del
+   Copper. Subito dopo `pokey_frame` (`sound_frame.asm`) fa i campioni dell'uscita del POKEY di
+   quel fotogramma per il DMA e i suoi toni per l'AY.
 
 Il pannello e la scritta scorrevole sono la tilemap (40 x 32, tile 8x8 a 4 bit per pixel):
 ogni carattere dell'Atari (8x8, un ciclo di colore per pixel) sono due tile, creati all'avvio

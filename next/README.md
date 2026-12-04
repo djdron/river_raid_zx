@@ -42,12 +42,7 @@ the scrolling line are higher, the memory clearing after a crash takes 13 frames
 8, fuel depots are a little rarer on PAL from level $2F on, and so on (the C++ port's PAL
 and NTSC variants).
 
-Speed: at 28 MHz a frame's work takes about 12% of a 50 Hz frame on average at the start of
-a game, about 29% at most in the heaviest scenes (all enemy slots taken, full speed, firing
-all the time, from bridge 80); no frame is late on PAL or NTSC. So it runs at 14 MHz too:
-even the heaviest frames take about 47% of a 50 Hz frame and 54% of a 60 Hz one. The sound is
-about 25 000 ticks of it (4% of a frame), up to ~40 000 with explosions and the helicopter's
-missile; in a busy frame it makes fewer samples and leaves the rest to the next frames.
+Speed: at 28 MHz a frame's work (from the picture going live to the next one built, all but the wait) takes about 14% of a 50 Hz frame on average at the start of a game, about 30% at most in the heaviest scenes (all enemy slots taken, full speed, firing all the time, from bridge 80); no frame is late on PAL or NTSC. So it runs at 14 MHz too: even the heaviest frames take about 50% of a 50 Hz frame and 58% of a 60 Hz one. The sound is about 22 000 ticks of it (4% of a frame), up to ~55 000 with explosions and the helicopter's missile; it is made right after the picture goes live, for that picture.
 
 ## Running it
 
@@ -174,11 +169,11 @@ Each frame (`river_raid.asm`):
    black at once, as in the C++ port, with no wipe across it.
 5. `src/game.asm`, `vbi`: the sound driver (`src/sound.asm`: POKEY's registers), the frame counter, the colours
    of the next frame (the water flashes red when a bridge is hit), POKEY's counter one frame
-   on (a matrix, `src/random.inc`). Then `pokey_frame` (`sound_frame.asm`) makes the frame's
-   samples of POKEY's output for the DMA.
+   on (a matrix, `src/random.inc`).
 6. Below the scrolling line (raster line 208) the new picture goes live: Layer 2's scroll and
-   colours, the sprites' attributes,
-   the panel and the scrolling line, the Copper's list.
+   colours, the sprites' attributes, the panel and the scrolling line, the Copper's list. Right
+   after it `pokey_frame` (`sound_frame.asm`) makes that frame's samples of POKEY's output for
+   the DMA and its tones for the AY.
 
 The panel and the scrolling line are the tilemap (40 x 32, 8x8 tiles at 4 bits per pixel):
 each Atari character (8x8, a colour clock a pixel) is two tiles, made at the start from the

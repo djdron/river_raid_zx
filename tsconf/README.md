@@ -8,9 +8,10 @@ the sound driver) the code it shares with the ZX Spectrum Next's port in `src/`
 ([next/README.md](../next/README.md); both: [the main page](../README.md)), shown the TS-Conf's way. 50 Hz
 (PAL) only: the board's frame.
 
-One program, `river_raid.spg`, for Wild Commander (SPG 1.0). Its sound on a General Sound (the
-original card or a NeoGS), when the start finds one: 14, 7 or 3.5 MHz (CAPS + 3). Without one,
-all of it on the Covox (port $FB), the main CPU making the samples: 14 MHz always.
+One program, `river_raid.spg`, for Wild Commander (SPG 1.0). The pure tones on TurboSound's AYs;
+the noises on a General Sound (the original card or a NeoGS), when the start finds one: 14, 7 or
+3.5 MHz (CAPS + 3). Without one, the noises on the Covox (port $FB), the main CPU making the
+samples: 14 MHz always.
 
 How it works on both machines, for everyone: [docs/HOW_IT_WORKS.md](../docs/HOW_IT_WORKS.md).
 
@@ -40,24 +41,33 @@ The source routine by routine, what changed in the Next's shared code, and a tab
   sprites there); the needle and the logo sprites over it.
 - Tile layer 0 also black above the river.
 - The controls: Q A O P, Space or M to fire, Enter START, G SELECT, H pause, T the frame's work on the border (a colour per part, as on the Next), CAPS + 3 (with a General Sound) the CPU's speed: 14, 7, 3.5 MHz in turn; Kempston.
-- The sound: all of it on a General Sound (the original card or a NeoGS), when there is one:
-  the card's own Z80 plays POKEY as the Next's DAC does (`src/tsconf/gs/`, the Next's `pokey_frame` and
-  its pulses, the 17-bit counter's bits made by the card from their recurrence), in mono (the same samples to all four channels: 1 and 2 left, 3 and 4 right), at 15 820 samples a second (its INT, 37 500
-  a second, takes 108 of 256). The start puts the program into the card through its firmware
+- The sound: the pure tones on TurboSound's two AYs, as on the Next (`sound_ay.asm`; the AY code
+  shared with the Next, `src/ay_tones.asm`); the rest (noise, explosions, the missile) on a General
+  Sound (the original card or a NeoGS), when there is one: the card's own Z80 plays it as the
+  Next's DAC does (`src/tsconf/gs/`, the Next's `pokey_frame` and its pulses, the 17-bit
+  counter's bits made by the card from their recurrence), in mono (the same samples to all four
+  channels: 1 and 2 left, 3 and 4 right), at 15 820 samples a second (its INT, 37 500 a second,
+  takes 108 of 256). The start puts the program into the card through its firmware
   (`gs_load.asm`; run again, it finds the program still there); then the apply sends POKEY's
-  registers once a frame (`sound_gs.asm`). Without a card: the Covox (below); a card that stops answering: no sound. On Xpeccy: turn the General Sound on.
-- Without a General Sound (`covox_init` at the start): the main CPU runs the card's code (`src/pokey_ring.asm`, the same as the
-  card's program) once a frame into a ring at $F800, all four channels, and the board's line
-  INT, at every line (320 a frame), puts the next sample out to port $FB: 15 812 a second. The
-  AYs stay quiet, so the noises and the tones keep the original's balance. The INT takes ~17%
-  of a 14 MHz frame, so then there is no CAPS + 3 (`sound_covox.asm`). Its ring is filled by the board's DMA; at 7 MHz the bot's game fits, and at full speed from bridge 80 ~2% of frames come late (the sound then skips a little). On Xpeccy: turn the
-  Covox on.
+  registers once a frame (`sound_gs.asm`) and the card makes that frame's samples, 2 frames
+  ahead of its INT; right after the apply the AYs get the frame's tones. Without a card: the
+  Covox (below); a card that stops answering: no sound. On Xpeccy: turn the General Sound on.
+- Without a General Sound (`covox_init` at the start): the main CPU runs the card's code
+  (`src/pokey_ring.asm`, the same as the card's program) right after the apply into a ring at
+  $F800, 2 frames ahead, the tones on the AYs as with the card; the board's line INT, at every
+  line (320 a frame), puts the next sample out to port $FB: 15 812 a second. The INT takes ~17%
+  of a 14 MHz frame, so then there is no CAPS + 3 (`sound_covox.asm`). Its ring is filled by the
+  board's DMA; at 7 MHz the bot's game fits, and at full speed from bridge 80 ~0.6% of frames come
+  late (the sound then skips a little). On Xpeccy: turn the Covox on (Xpeccy+'s Covox was a
+  quarter as loud as it should be next to the AYs: its issue 24, fixed).
 
-At 14 MHz a frame's work takes ~30 000 ticks on average in the attract mode (~43 000 at most),
-~56 000 at full speed always firing from bridge 80 (-stress), ~78 000 at most, of ~287 000; at
-7 MHz -stress from bridge 80 ~46 000 / ~61 000 of ~143 400; at 3.5 MHz (CAPS + 3) ~46 000 / ~66
-000 of ~71 700. No frame comes late at any speed, not even at full speed from bridge 80 with
-all slots taken. On the Covox at 14 MHz, its INTs included: ~49 000 / ~66 000 in the attract mode, ~100 000 / ~166 000 at full speed from bridge 80.
+At 14 MHz a frame's work (from the apply to the next frame built, all but the wait) takes ~36 500
+ticks on average in the attract mode (~50 300 at most), ~61 600 at full speed always firing from
+bridge 80 (-stress), ~85 300 at most, of ~287 000; at 7 MHz -stress from bridge 80 ~50 100 /
+~70 700 of ~143 400; at 3.5 MHz (CAPS + 3) ~49 700 / ~70 600 of ~71 700. No frame comes late at
+any speed, not even at full speed from bridge 80 with all slots taken. On the Covox at 14 MHz,
+its INTs included: ~55 900 / ~72 300 in the attract mode, ~101 400 / ~143 300 at full speed from
+bridge 80.
 
 Memory (16K windows): $0000 the Atari's RAM (page 1; the start's work, page 3, while it runs),
 $4000 buffers, the OS font at $7D00 (page 5; `render_line` puts a page of the picture there

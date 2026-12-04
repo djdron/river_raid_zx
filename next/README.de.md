@@ -42,13 +42,7 @@ Sekunde statt 50), Anzeige und Laufschrift liegen höher, das Löschen des Speic
 Absturz dauert 13 Bilder statt 8, Depots sind auf PAL ab Level $2F etwas seltener und so
 weiter (die PAL- und NTSC-Varianten des C++-Ports).
 
-Geschwindigkeit: Bei 28 MHz braucht die Arbeit eines Bildes am Anfang eines Spiels im Schnitt
-etwa 12% eines 50-Hz-Bildes, in den schwersten Szenen (alle Gegnerplätze belegt, volle
-Geschwindigkeit, Dauerfeuer, ab Brücke 80) höchstens etwa 29%; kein Bild kommt zu spät, weder
-auf PAL noch auf NTSC. Also läuft es auch mit 14 MHz: Selbst die schwersten Bilder brauchen
-etwa 47% eines 50-Hz-Bildes und 54% eines 60-Hz-Bildes. Der Ton macht davon etwa 25 000 Takte
-aus (4% eines Bildes), bis ~40 000 mit Explosionen und der Rakete des Hubschraubers; in einem
-vollen Bild macht er weniger Samples und überlässt den Rest den nächsten Bildern.
+Geschwindigkeit: Bei 28 MHz braucht die Arbeit eines Bildes (vom Sichtbarwerden des Bildes bis das nächste gebaut ist, alles außer dem Warten) am Anfang eines Spiels im Schnitt etwa 14% eines 50-Hz-Bildes, höchstens etwa 30% in den schwersten Szenen (alle Plätze der Gegner belegt, volle Geschwindigkeit, Dauerfeuer, ab Brücke 80); kein Bild kommt zu spät, weder bei PAL noch bei NTSC. Also läuft es auch mit 14 MHz: Selbst die schwersten Bilder brauchen etwa 50% eines 50-Hz-Bildes und 58% eines 60-Hz-Bildes. Der Ton macht davon etwa 22 000 Takte aus (4% eines Bildes), bis ~55 000 mit Explosionen und der Rakete des Hubschraubers; er entsteht gleich, wenn das Bild sichtbar wird, für dieses Bild.
 
 ## Starten
 
@@ -177,11 +171,12 @@ Jedes Bild (`river_raid.asm`):
    Clip-Fenster enthält nur die Reihen der Anzeige): Der Fluss wird sofort schwarz, wie im
    C++-Port, ohne einen Wisch über den Bildschirm.
 5. `src/game.asm`, `vbi`: der Soundtreiber (`src/sound.asm`: die Register des POKEY), der
-   Bildzähler, die Farben des nächsten Bildes (das Wasser blinkt rot, wenn eine Brücke
-   getroffen wird), der POKEY-Zähler ein Bild weiter (eine Matrix, `src/random.inc`). Dann
-   macht `pokey_frame` (`sound_frame.asm`) die Samples der POKEY-Ausgabe für den DMA.
+   Bildzähler, die Farben des nächsten Bildes (das Wasser blitzt rot, wenn eine Brücke getroffen
+   ist), der Zähler des POKEY ein Bild weiter (eine Matrix, `src/random.inc`).
 6. Unter der Laufschrift (Rasterzeile 208) wird das neue Bild aktiv: Scroll und Farben von
-   Layer 2, die Attribute der Sprites, die Anzeige und die Laufschrift, die Liste des Coppers.
+   Layer 2, die Attribute der Sprites, das Panel und die Laufschrift, die Liste des Copper. Gleich
+   danach macht `pokey_frame` (`sound_frame.asm`) die Samples der Ausgabe des POKEY dieses Bildes
+   für den DMA und seine Töne für den AY.
 
 Die Anzeige und die Laufschrift sind die Tilemap (40 x 32, 8x8-Tiles mit 4 Bit pro Pixel):
 Jedes Atari-Zeichen (8x8, ein Farbtakt pro Pixel) sind zwei Tiles, beim Start aus den

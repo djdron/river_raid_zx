@@ -8,9 +8,10 @@ caratteri del pannello, il driver audio) il codice che condivide con il port per
 Next in `src/` ([next/README.it.md](../next/README.it.md); entrambi: [la pagina principale](../README.it.md)), mostrato
 alla maniera di TS-Conf. Solo 50 Hz (PAL): il fotogramma della scheda.
 
-Un solo programma, `river_raid.spg`, per Wild Commander (SPG 1.0). Il suono su una General Sound
-(la scheda originale o una NeoGS), se l'avvio ne trova una: 14, 7 o 3,5 MHz (CAPS + 3). Senza,
-tutto sul Covox (porta $FB), i campioni li fa la CPU principale: sempre 14 MHz.
+Un solo programma, `river_raid.spg`, per Wild Commander (SPG 1.0). I toni puri sugli AY del
+TurboSound; i rumori su una General Sound (la scheda originale o una NeoGS), se l'avvio ne trova
+una: 14, 7 o 3,5 MHz (CAPS + 3). Senza, i rumori sul Covox (porta $FB), i campioni li fa la CPU
+principale: sempre 14 MHz.
 
 Come funziona su entrambe le macchine, per tutti: [docs/HOW_IT_WORKS.it.md](../docs/HOW_IT_WORKS.it.md).
 
@@ -41,23 +42,35 @@ Il sorgente routine per routine, cosa è cambiato nel codice in comune con il Ne
   esso.
 - Il livello di tile 0 è anche il nero sopra il fiume.
 - I comandi: Q A O P, Spazio o M per sparare, Invio START, G SELECT, H pausa, T il lavoro del fotogramma sul bordo (un colore per parte, come sul Next), CAPS + 3 (con la General Sound) la velocità della CPU: 14, 7, 3,5 MHz a turno; Kempston.
-- Il suono: tutto su una General Sound (la scheda originale o una NeoGS), se c'è: lo Z80 della
-  scheda suona il POKEY come il DAC del Next (`src/tsconf/gs/`, `pokey_frame` del Next e i suoi impulsi, i
-  bit del contatore a 17 bit li crea la scheda stessa dalla loro ricorrenza), in mono (gli stessi campioni a tutti e quattro i canali: 1 e 2 sinistro, 3 e 4 destro), a 15 820 campioni al secondo (il suo INT,
-  37 500 al secondo, ne prende 108 su 256). L'avvio carica il programma nella scheda tramite il
-  suo firmware (`gs_load.asm`; avviato di nuovo, trova il programma ancora lì); poi l'apply
-  invia i registri del POKEY una volta per fotogramma (`sound_gs.asm`). Senza scheda: il Covox (sotto); una scheda che smette di rispondere: niente suono. In Xpeccy: attiva la General Sound.
-- Senza General Sound (`covox_init` all'avvio): la CPU principale esegue una volta per fotogramma il codice della scheda
-  (`src/pokey_ring.asm`, lo stesso del programma della scheda) in un anello a $F800, tutti e
-  quattro i canali, e l'INT di riga della scheda madre, a ogni riga (320 per fotogramma), manda
-  il campione successivo alla porta $FB: 15 812 al secondo. Gli AY restano muti, così rumori e
-  toni mantengono le proporzioni dell'originale. L'INT prende ~17% di un fotogramma a 14 MHz, per questo allora non c'è CAPS + 3 (`sound_covox.asm`). L'anello lo riempie il DMA della scheda madre; a 7 MHz la partita del bot ci sta, a velocità piena dal ponte 80 ~2% dei fotogrammi arriva in ritardo (il suono allora salta un attimo). Su Xpeccy: accendere il Covox.
+- Il suono: i toni puri sui due AY del TurboSound, come sul Next (`sound_ay.asm`; il codice AY
+  condiviso con il Next, `src/ay_tones.asm`); il resto (rumore, esplosioni, il missile) su una
+  General Sound (la scheda originale o una NeoGS), se c'è: lo Z80 della scheda lo suona come fa il
+  DAC del Next (`src/tsconf/gs/`, il `pokey_frame` del Next e i suoi impulsi, i bit del contatore a
+  17 bit fatti dalla scheda dalla loro ricorrenza), in mono (gli stessi campioni a tutti e quattro
+  i canali: 1 e 2 a sinistra, 3 e 4 a destra), a 15 820 campioni al secondo (il suo INT, 37 500 al
+  secondo, ne prende 108 su 256). L'avvio mette il programma nella scheda tramite il suo firmware
+  (`gs_load.asm`; rieseguito, trova il programma ancora lì); poi l'apply manda i registri del
+  POKEY una volta a fotogramma (`sound_gs.asm`) e la scheda fa i campioni di quel fotogramma, 2
+  fotogrammi avanti al suo INT; subito dopo l'apply gli AY ricevono i toni del fotogramma. Senza
+  scheda: il Covox (sotto); una scheda che smette di rispondere: niente suono. In Xpeccy: accendere
+  la General Sound.
+- Senza General Sound (`covox_init` all'avvio): la CPU principale esegue il codice della scheda
+  (`src/pokey_ring.asm`, lo stesso del programma della scheda) subito dopo l'apply in un anello a
+  $F800, 2 fotogrammi avanti, i toni sugli AY come con la scheda; l'INT di riga della scheda
+  madre, a ogni riga (320 a fotogramma), manda il campione successivo alla porta $FB: 15 812 al
+  secondo. L'INT prende ~17% di un fotogramma a 14 MHz, quindi allora non c'è CAPS + 3
+  (`sound_covox.asm`). L'anello lo riempie il DMA della scheda madre; a 7 MHz la partita del bot ci
+  sta, e a piena velocità dal ponte 80 arriva in ritardo ~0,6% dei fotogrammi (il suono allora
+  salta un po'). In Xpeccy: accendere il Covox (il Covox di Xpeccy+ era un quarto di quanto
+  dovrebbe accanto agli AY: la sua issue 24, corretta).
 
-A 14 MHz il lavoro di un fotogramma prende in media ~30 000 tick nella modalità attract (~43
-000 al massimo), ~56 000 a velocità piena sparando sempre dal ponte 80 (-stress), ~78 000 al
-massimo, su ~287 000; a 7 MHz -stress dal ponte 80 ~46 000 / ~61 000 su ~143 400; a 3,5 MHz
-(CAPS + 3) ~46 000 / ~66 000 su ~71 700. A nessuna velocità un fotogramma arriva in ritardo,
-nemmeno a velocità piena dal ponte 80 con tutti gli slot occupati. Sul Covox a 14 MHz, INT inclusi: ~49 000 / ~66 000 nell'attract mode, ~100 000 / ~166 000 a piena velocità dal ponte 80.
+A 14 MHz il lavoro di un fotogramma (dall'apply a quando il successivo è pronto, tutto tranne
+l'attesa) prende in media ~36 500 cicli in modalità attract (~50 300 al massimo), ~61 600 a piena
+velocità sparando sempre dal ponte 80 (-stress), ~85 300 al massimo, su ~287 000; a 7 MHz
+-stress dal ponte 80 ~50 100 / ~70 700 su ~143 400; a 3,5 MHz (CAPS + 3) ~49 700 / ~70 600 su
+~71 700. A nessuna velocità un fotogramma arriva in ritardo, nemmeno a piena velocità dal ponte
+80 con tutti i posti occupati. Sul Covox a 14 MHz, i suoi INT compresi: ~55 900 / ~72 300 in
+modalità attract, ~101 400 / ~143 300 a piena velocità dal ponte 80.
 
 Memoria (finestre da 16K): $0000 la RAM dell'Atari (pagina 1; il lavoro dell'avvio, pagina 3,
 mentre gira), $4000 buffer, il font del SO a $7D00 (pagina 5; `render_line` ci mette una pagina

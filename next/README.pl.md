@@ -38,12 +38,7 @@ NTSC idzie o 17% szybciej (60 klatek na sekundę zamiast 50), panel i przewijany
 wyżej, czyszczenie pamięci po katastrofie trwa 13 klatek zamiast 8, na PAL od poziomu $2F
 składy paliwa są trochę rzadsze itd. (warianty PAL i NTSC portu C++).
 
-Szybkość: przy 28 MHz praca klatki na początku gry zajmuje średnio około 12% klatki 50 Hz, w
-najcięższych scenach (wszystkie miejsca wrogów zajęte, pełna prędkość, ciągły ogień, od mostu
-80) najwyżej około 29%; żadna klatka się nie spóźnia ani na PAL, ani na NTSC. Działa więc też
-przy 14 MHz: nawet najcięższe klatki zajmują około 47% klatki 50 Hz i 54% klatki 60 Hz.
-Dźwięk to z tego około 25 000 taktów (4% klatki), do ~40 000 z wybuchami i pociskiem
-helikoptera; w zajętej klatce robi mniej próbek i resztę zostawia następnym klatkom.
+Szybkość: przy 28 MHz praca klatki (od pojawienia się obrazu na ekranie do zbudowania następnego, wszystko oprócz czekania) zajmuje średnio około 14% klatki 50 Hz na początku gry, najwyżej około 30% w najcięższych scenach (wszystkie miejsca wrogów zajęte, pełna prędkość, ciągły ogień, od mostu 80); żadna klatka się nie spóźnia, ani w PAL, ani w NTSC. Więc działa też przy 14 MHz: nawet najcięższe klatki zajmują około 50% klatki 50 Hz i 58% klatki 60 Hz. Dźwięk to z tego około 22 000 taktów (4% klatki), do ~55 000 z wybuchami i rakietą helikoptera; powstaje zaraz, gdy obraz pojawia się na ekranie, dla tego obrazu.
 
 ## Uruchamianie
 
@@ -163,12 +158,12 @@ Każda klatka (`river_raid.asm`):
    display i VBI, a Layer 2 jest czyszczony po dwie strony na klatkę, od drugiej klatki resetu,
    i przez ten czas ukryty (jego okno przycinania obejmuje tylko wiersze panelu): rzeka gaśnie
    od razu, jak w porcie C++, bez pasa przesuwającego się po ekranie.
-5. `src/game.asm`, `vbi`: sterownik dźwięku (`src/sound.asm`: rejestry POKEY), licznik
-   klatek, kolory następnej klatki (woda miga na czerwono, gdy trafiono most), licznik POKEY o
-   klatkę dalej (macierz, `src/random.inc`). Potem `pokey_frame` (`sound_frame.asm`) robi
-   próbki wyjścia POKEY z tej klatki dla DMA.
-6. Pod przewijanym napisem (linia rastra 208) włącza się nowy obraz: przewijanie i kolory
-   Layer 2, atrybuty sprite'ów, panel i przewijany napis, lista Coppera.
+5. `src/game.asm`, `vbi`: sterownik dźwięku (`src/sound.asm`: rejestry POKEY), licznik klatek, kolory
+   następnej klatki (woda błyska na czerwono, gdy trafiono most), licznik POKEY o klatkę dalej
+   (macierz, `src/random.inc`).
+6. Pod paskiem przewijanego tekstu (linia rastra 208) nowy obraz wchodzi w życie: przewijanie i
+   kolory Layer 2, atrybuty sprite'ów, panel i przewijany tekst, lista Coppera. Zaraz potem
+   `pokey_frame` (`sound_frame.asm`) robi próbki wyjścia POKEY tej klatki dla DMA i jej tony dla AY.
 
 Panel i przewijany napis to tilemap (40 x 32, kafelki 8x8 po 4 bity na piksel): każdy znak
 Atari (8x8, takt koloru na piksel) to dwa kafelki, zrobione przy starcie z zestawów znaków,

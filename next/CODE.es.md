@@ -11,21 +11,17 @@ nxcheck (`NXHISTALL=archivo`, luego `python3 src/next/tools/prof.py build/test.s
 por los fotogramas), en la compilación de la comprobación (el código del juego: no hay memoria
 de pantalla en ninguna). Dos partidas:
 
-- **A**: PAL, bot 1, 3 000 fotogramas desde el principio (la partida temprana de siempre): ~69 900 por fotograma de media, ~144 400 como máximo;
-- **B**: `-stress` desde el puente 80, PAL, 6 000 fotogramas (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: todos los slots ocupados, velocidad máxima, disparando siempre): ~122 700 de media, ~161 900 como máximo (NTSC ~118 900 / ~153 700; a 14 MHz PAL ~100 700 / ~134 300 de ~283 500, NTSC ~97 600 / ~129 300 de ~240 000, ninguno tarde).
+- **A**: PAL, bot 1, 3 000 fotogramas desde el principio (la partida temprana de siempre): ~79 300 por fotograma de media, ~159 700 como máximo;
+- **B**: `-stress` desde el puente 80, PAL, 6 000 fotogramas (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: todos los slots ocupados, velocidad máxima, disparando siempre): ~131 600 de media, ~168 700 como máximo (NTSC ~127 800 / ~162 700; a 14 MHz PAL ~108 300 / ~141 800 de ~283 500, NTSC ~105 200 / ~140 700 de ~240 000, ninguno tarde).
 
-Un fotograma tiene ~567 000 ticks en PAL y ~481 000 en NTSC (la mitad a 14 MHz). `apply` (y con
-él `panel_frame`) corre después del trabajo medido (debajo de la línea que se desplaza) y no
-está en estos números: ~13 900 por fotograma (`NXHISTAPPLY`), la mitad la lista de sprites (315
-bytes). El tiempo de una rutina son solo sus propias instrucciones: las rutinas que llama se
-cuentan con sus nombres.
+Un fotograma tiene ~567 000 ticks en PAL y ~481 000 en NTSC (la mitad a 14 MHz). El trabajo de un fotograma va desde el inicio de `apply` (tras `wait_frame`) hasta `frame_done`: todo menos la espera. `apply` (y con él `panel_frame`) es ~13 900 de él (`NXHISTAPPLY`), la mitad la lista de sprites (315 bytes); el histograma de abajo empieza después. El tiempo de una rutina son solo sus propias instrucciones: las rutinas que llama se cuentan con sus propios nombres.
 
 Por partes (A / B):
 
 | parte | A | B |
 |---|---|---|
 | la visualización: colocación de los objetos y colisiones (`display_simple`, `display_objs`, `display_hits`) | 16 900 | 34 700 |
-| sonido (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 25 500 | 37 900 |
+| sonido (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 700 | 33 600 |
 | líneas nuevas del río (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 300 | 35 300 |
 | sprites y la lista del Copper (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
 | la lógica del juego y el resto (`prepare`, `main_loop`, `move_objects`, `random_step`, la impresión del panel, …) | 11 000 | 12 300 |
@@ -42,23 +38,23 @@ Las rutinas más costosas (A / B):
 | `ds_obj` | 3 400 | 7 700 | display_objs |
 | `dh_pf` | 2 300 | 5 000 | dh_pf |
 | `move_objects` | 2 000 | 3 900 | game |
-| `ay_out` | 3 400 | 3 400 | sound_ay_run |
 | `snd_fill` | 2 800 | 2 800 | sound |
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
-| `ay_frame` | 2 200 | 2 800 | sound_ay_run |
 | `rl_next` | 1 000 | 2 300 | spans |
 | `scroll_objects` | 600 | 1 400 | river_gen |
 | `pk_g4` | 0 | 1 400 (~9 000 en un fotograma cuando suena el misil) | sound_pulses |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
 | `draw_line` | 500 | 1 200 | river_gen |
+| `ay_out` | 1 200 | 1 200 | sound_ay_run |
 | `render_line` (código propio) | 500 | 1 100 | render |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
 | `build_sprites` | 900 | 1 000 | sprites |
 | `obj_off` | 900 | 900 | sprites |
 | `dh_obj` | 300 | 800 | display_hits |
+| `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-El fotograma más pesado de B (~161 900): el sonido ~49 000 (el ruido y el misil en el DAC: `pk_noise` ~13 800, `pk_g4` ~8 100), las líneas nuevas del río ~35 000 (`rl_cols` ~25 600), la colocación y las pruebas del borde (`display`, `ds_obj`, `ds_edge_test`) ~36 000, las colisiones (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~16 000. `rl_cols` es la rutina más cara: llena toda la fila con el color de la orilla y luego el agua encima.
+El fotograma más pesado de B (~168 700): el sonido ~46 000 (el ruido y el misil en el DAC: `pk_noise` ~12 500, `pk_g4` ~13 600), las líneas nuevas del río ~35 000 (`rl_cols` ~25 600), la colocación y las pruebas del borde (`display`, `ds_obj`, `ds_edge_test`) ~36 000, las colisiones (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` es la rutina más cara: llena toda la fila con el color de la orilla y luego el agua encima.
 
 (`prof.py` toma el nombre de una rutina de la etiqueta global más cercana por debajo de la
 dirección, así que una etiqueta de datos justo antes del código puede quedarse con su tiempo;
@@ -95,9 +91,9 @@ del panel con el Copper.
 
 1. Una instantánea de lo que muestra la imagen de este fotograma (`scroll`, los colores del borde y del agua, el jugador), `read_input`, CAPS + 1 (`restart` en el otro estándar).
 2. Normalmente: `prepare` → `display` → `build_sprites` → `main_loop` → `vbi`. Durante un reinicio (`busy`, los fotogramas en que el original limpia la memoria: 13 NTSC, 8 PAL): `display` → `build_sprites` → `clear_layer2_page` → (`finish_reset` en el último) → `vbi`.
-3. `pokey_frame`: las muestras del fotograma en el anillo del DAC y los tonos del AY.
-4. `wait_frame`: consulta la línea de vídeo activa (NR $1E/$1F) hasta `wait_line` (208 NTSC, 220 PAL), debajo del rótulo desplazable, donde en pantalla no cambia nada.
-5. `apply`: todo lo construido se activa a la vez (desplazamiento y colores del Layer 2, los atributos de los sprites, los tiles del panel, la lista del Copper).
+3. `wait_frame`: consulta la línea de vídeo activa (NR $1E/$1F) hasta `wait_line` (208 NTSC, 220 PAL), debajo del rótulo desplazable, donde en pantalla no cambia nada.
+4. `apply`: todo lo construido se activa a la vez (desplazamiento y colores del Layer 2, los atributos de los sprites, los tiles del panel, la lista del Copper).
+5. `pokey_frame` (página 13 en $4000), justo después de `apply` (como en TS-Conf): las muestras del fotograma ahora mostrado en el anillo del DAC y sus tonos al AY.
 
 Con T activado (`tm_show`), cada una de estas partes pone primero el color del borde (`TM_COLOUR`: llama a `tm_colour` solo con T activado; apagado cuesta ~30 ciclos por parte): naranja `apply`, gris `prepare` (y `clear_layer2_page` durante un reinicio), rojo `display`, amarillo `build_sprites`, azul `main_loop`, magenta `push_line` (una línea nueva del río, dentro de `main_loop`), blanco `vbi`, cian `pokey_frame`, negro el tiempo que sobra. `push_line` pone magenta y luego de nuevo azul.
 
@@ -165,12 +161,12 @@ Datos: `copper_start` (índice 1 de la paleta del Layer 2, un NOP donde estaba N
 
 | rutina | llamada | qué y cómo | A / B |
 |---|---|---|---|
-| `ay_init` | `sound_init7` | TurboSound encendido, el primer AY en mono, solo tonos, en silencio. | |
+| `ay_init` | `sound_init7` | TurboSound encendido, los AY mono, `ay_tables` (las de PAL y NTSC, en la página 13), `ay_quiet`. | |
 | `sound_init7` | `sound_init` | `ay_init`, las tablas de POKEY en la página 1, `snd_mod15/31`, el DMA programado (no habilitado). | |
 | `poly_make` | `start` | El contador de 17 bits de POKEY en los ticks a las páginas 14–15 (16K, en $0000): por su recurrencia q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17), 8 bits a la vez de los 3 bytes anteriores, valores iniciales $CF, $37, $33 (como la General Sound del TS-Conf); no se guarda en el .nex. | |
-| `ay_frame` | `pokey_frame` | Para cada canal de POKEY con un tono puro (AUDC 101x o 111x, no solo volumen, volumen ≠ 0): su propio canal AY (`ay_slot`: 1 la A del segundo AY, 2 la A del tercero, 3 la B del primero, 4 la C del primero), el periodo N = (AUDF + 1) × 3,454 (PAL) / 3,422 (NTSC) mediante `mul d,e`, el volumen mediante `ay_vol`, el bit de tono del mezclador; `ay_mask` le dice a `pokey_frame` que los salte. Los registros de este fotograma en `ay_q` (3 fotogramas × 33: los 0–10 de los tres chips, por turno vía `ay_qi`), y salen los de 2 fotogramas antes. | 2 200 / 2 800 |
-| `ay_out` | `ay_frame`, `ay_init`, `ay_quiet` | Los registros 0–10 de los tres AY desde HL (el primero queda seleccionado, B = $FF). | 3 400 / 3 400 |
-| `ay_quiet` | `pokey_frame` (sonido apagado), `ay_init` | Todo en silencio (volúmenes 0, mezclador $3F). | |
+| `ay_frame` | `pokey_frame` | `src/ay_tones.asm` ([../CODE.es.md](../CODE.es.md)): el canal 1 de POKEY el A del segundo AY, 2 el A del tercero, 3 el B del primero, 4 el C del primero; `ay_mask` le dice a `pokey_frame` que los salte; enviados enseguida (`ay_done`: `ay_out`). | 600 / 600 |
+| `ay_out` | `ay_frame` | Los 15 registros que usan los cuatro canales, desde `ay_regs`: del primer AY 2–5, 7, 9, 10, del segundo y del tercero 0, 1, 7, 8 (el primero queda seleccionado). | 1 200 / 1 200 |
+| `ay_quiet` | `pokey_frame` (sonido apagado), `ay_init` | `ay_regs` a cero, los mezcladores $3F, `ay_off` (los tres chips en silencio). | |
 
 `sound_ay_run.asm` está en la página 13 ($4000), no en la 7, para que `pokey_frame` nunca mapee la página
 7 sobre el anillo (ver NOTES: el chasquido).
