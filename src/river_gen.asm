@@ -773,17 +773,18 @@ scroll_objects:
 	cp (hl)
 	jr nc,.road
 	ld (hl),$7E
-.road	ld hl,TANK_Y
+.road	ld hl,TANK_Y			; (all in page 0)
 	inc (hl)
-	ld hl,SHELL_Y
+	ld l,low SHELL_Y
 	inc (hl)
-	ld hl,MISSILE_Y
+	ld l,low MISSILE_Y
 	inc (hl)
-	ld hl,SLOT_Y
-	ld b,SLOTS
-.y	inc (hl)
-	inc hl
-	djnz .y
+	ld l,low SLOT_Y
+	rept SLOTS
+	inc (hl)
+	inc l
+	endr
+	assert high TANK_Y == 0 && high SHELL_Y == 0 && high MISSILE_Y == 0 && SLOT_Y + SLOTS <= $100
 	ld a,(SLOT_Y + SLOTS - 1)
 	or a
 	ret nz
