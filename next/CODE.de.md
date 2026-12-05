@@ -11,8 +11,8 @@ nxcheck (`NXHISTALL=Datei`, dann `python3 src/next/tools/prof.py build/test.sym 
 die Bilder), auf dem Build der Prüfung (der Code des Spiels: Bildschirmspeicher gibt es in
 keinem). Zwei Läufe:
 
-- **A**: PAL, Bot 1, 3 000 Bilder vom Start (das übliche frühe Spiel): ~76 800 pro Bild im Schnitt, ~159 900 höchstens;
-- **B**: `-stress` ab Brücke 80, PAL, 6 000 Bilder (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~125 200 im Schnitt, ~159 500 höchstens (NTSC ~122 000 / ~157 600; bei 14 MHz PAL ~103 300 / ~142 100 von ~283 500, NTSC ~100 400 / ~140 500 von ~240 000, keines zu spät).
+- **A**: PAL, Bot 1, 3 000 Bilder vom Start (das übliche frühe Spiel): ~76 600 pro Bild im Schnitt, ~159 900 höchstens;
+- **B**: `-stress` ab Brücke 80, PAL, 6 000 Bilder (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~124 500 im Schnitt, ~159 500 höchstens (NTSC ~122 000 / ~157 600; bei 14 MHz PAL ~103 300 / ~142 100 von ~283 500, NTSC ~100 400 / ~140 500 von ~240 000, keines zu spät).
 
 Ein Bild hat ~567 000 Takte bei PAL und ~481 000 bei NTSC (halb so viel bei 14 MHz). Die Arbeit eines Bildes reicht vom Beginn von `apply` (nach `wait_frame`) bis `frame_done`: alles außer dem Warten. `apply` (und damit `panel_frame`) ist ~13 900 davon (`NXHISTAPPLY`), die Hälfte davon die Liste der Sprites (315 Bytes); das Histogramm unten beginnt danach. Die Zeit einer Routine sind nur ihre eigenen Befehle: Die Routinen, die sie aufruft, zählen unter ihren eigenen Namen.
 
@@ -21,7 +21,7 @@ Nach Teilen (A / B):
 | Teil | A | B |
 |---|---|---|
 | die Anzeige: Platzieren der Objekte und Kollisionen (`display_simple`, `display_objs`, `display_hits`) | 16 000 | 32 000 |
-| Ton (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 300 | 32 200 |
+| Ton (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 000 | 31 500 |
 | neue Flusszeilen (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 100 | 34 900 |
 | Sprites und die Liste des Copper (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
 | die Spiellogik und der Rest (`prepare`, `main_loop`, `move_objects`, `random_step`, das Drucken der Anzeige, …) | 10 200 | 10 700 |
@@ -31,7 +31,7 @@ Die teuersten Routinen (A / B):
 | Routine | A | B | Datei |
 |---|---|---|---|
 | `rl_cols` | 11 300 | 26 000 | render |
-| `pk_noise` | 4 200 | 11 500 | sound_pulses |
+| `pk_noise` | 3 900 | 10 800 | sound_pulses |
 | `display` (eigener Code) | 4 500 | 8 700 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
 | `ds_obj` | 3 200 | 7 300 | display_objs |

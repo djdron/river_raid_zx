@@ -55,7 +55,7 @@ Cicli a 14 MHz, ~286 800 a fotogramma. tscheck: il lavoro dall'inizio di `apply`
 | Covox a 3,5 MHz (senza campioni): bot 1, 6 000 | ~27 200 | ~42 300 | 0 |
 | Covox a 3,5 MHz (senza campioni): `-stress` dal ponte 80, 3 000 | ~46 400 | ~60 200 | 0 |
 | 3,5 MHz, `-stress` dal ponte 80 al 169, 60 000 | ~47 800 | ~65 100 | 0 |
-| Covox a 7 MHz: `-stress` dal ponte 80 al 169, 60 000 | ~103 400 | ~142 200 | 0 |
+| Covox a 7 MHz: `-stress` dal ponte 80 al 169, 60 000 | ~101 400 | ~139 900 | 0 |
 | Covox a 3,5 MHz (senza campioni): `-stress` dal ponte 80 al 169, 60 000 | ~46 900 | ~64 400 | 0 |
 
 A 3,5 MHz (CAPS + 3) ora nessun fotogramma arriva in ritardo, nemmeno a velocità piena dal ponte 80 con tutti gli slot occupati (`-stress`: al massimo ~65 800 su ~71 700). Se ne arrivasse uno: un fotogramma in ritardo mostra di nuovo l'ultimo (l'INT del fotogramma rimette i registri di apply, e `wait_frame` aspetta l'INT successivo, come il Next la sua riga); nemmeno l'evento della riga scorrevole va perso (l'INT mette prima il VSINT del successivo e abilita gli INT prima della sua fine), così il pannello non sfarfalla.

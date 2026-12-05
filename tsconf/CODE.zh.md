@@ -231,7 +231,7 @@ $8400 起；$C000 是 17 位计数器的位。
 | 例程 | 调用者 | 做什么、怎么做 |
 |---|---|---|
 | `covox_init` | `start`，`gs_load` 没有找到声卡时 | 第 4 页映射到 $0000：`poly_make`（17 位计数器的 16K），`tables_make`（`snd_tables`、`snd_mod15/31`、`g4_tab` 在第 5 页）；环（$F800–$FBFF）和通道静音；`snd_w` 和中断的位置放到环的开头；`cv_on` 为 1。 |
-| `line_int` | 行 INT（向量 $FD），每一行 | 环中的采样送到端口 $FB（`ld a,(nn)`：它的操作数是 `SND_RP`）；DDA（`DDA_STEP`，256 次中 253 次）决定位置是否前进：操作数的低字节，高字节每 256 次一次，用 `and $FB` 在 1K 的环中回绕。约 150 个时钟，每帧 320 次。 |
+| `line_int` | 行 INT（向量 $FD），每一行 | 环中的采样送到端口 $FB（`ld a,(nn)`：它的操作数是 `SND_RP`）；DDA（`DDA_STEP`，256 次中 253 次）用它的进位推进位置（`adc a,0`，不跳转）：操作数的低字节，高字节每 256 次一次，用 `and $FB` 在 1K 的环中回绕。约 145 个时钟，每帧 320 次。 |
 | `cvx_frame` | `snd_frame`（`cv_on` 时） | 在 3.5 MHz 下（`cpu_spd` 为 0）只调用 `ay_frame`，第一次时关掉行中断（INTMASK 1，`cv_live` 为 0）；从那里回来时先调用 `cvx_start`。否则第 4 页映射到 $0000，`pokey_frame`（从 `snd_w` 起的采样，领先 INT 到 `SND_LEAD`（640）；跳过纯音），再换回 Atari 的页。 |
 | `cvx_start` | `restart`、`cvx_frame` | 紧接一次帧中断之后：环、`snd_w`、`SND_RP` 和 DDA 从头开始，`cv_live` 为 1，INTMASK 3（加上行中断）：无论启动用了多久，采样与帧的相对位置都一样。 | |
 | `snd_dma_fill` | `pokey_frame`（它的 `fill_ring`，`SND_DMA`） | 用 DMA 的填充（模式 $04，它的字 `cv_word`）把 A 写入环中从 HL（偶数）起的 DE 个字节：一次突发，跨过环尾时两次（最多 256 个字：`SND_SKIP` 让一帧不超过它）；之前等待 DMA，之后不等：`pokey_frame` 在这期间计算 AY 的纯音（`SND_WHILE`），然后再等。每帧的那一段清零：每帧比 `snd_fill` 的循环（每字节约 49）少约 17 000 个时钟。 |

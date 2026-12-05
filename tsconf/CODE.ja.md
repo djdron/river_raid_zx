@@ -233,7 +233,7 @@ Next の `pokey_frame`（サンプル、パルス、17 ビットカウンタ）�
 | ルーチン | 呼び出し元 | 内容と方法 |
 |---|---|---|
 | `covox_init` | `start`、`gs_load` がカードを見つけなかったとき | ページ 4 を $0000 に：`poly_make`（17 ビットカウンタの 16K）、`tables_make`（`snd_tables`、`snd_mod15/31`、`g4_tab` はページ 5）；リング（$F800–$FBFF）とチャンネルを無音に；`snd_w` と割り込みの位置をリングの先頭に；`cv_on` を 1 に。 |
-| `line_int` | ライン INT（ベクタ $FD）、毎ライン | リングのサンプルをポート $FB へ（`ld a,(nn)`：そのオペランドが `SND_RP`）；DDA（`DDA_STEP` 256 回中 253 回）が位置を進めるか決める：オペランドの下位バイト、上位は 256 回に 1 回、`and $FB` で 1K のリングを回る。約 150 クロック、1 フレーム 320 回。 |
+| `line_int` | ライン INT（ベクタ $FD）、毎ライン | リングのサンプルをポート $FB へ（`ld a,(nn)`：そのオペランドが `SND_RP`）；DDA（`DDA_STEP` 256 回中 253 回）のキャリーで位置を進める（`adc a,0`、ジャンプなし）：オペランドの下位バイト、上位は 256 回に 1 回、`and $FB` で 1K のリングを回る。約 145 クロック、1 フレーム 320 回。 |
 | `cvx_frame` | `snd_frame`（`cv_on` のとき） | 3.5 MHz（`cpu_spd` が 0）では `ay_frame` だけ、最初の 1 回でライン INT を止める（INTMASK 1、`cv_live` 0）；そこから戻るときはまず `cvx_start`。それ以外はページ 4 を $0000 に、`pokey_frame`（`snd_w` から、INT より `SND_LEAD`（640）先まで；純音は除く）、Atari のページを戻す。 |
 | `cvx_start` | `restart`、`cvx_frame` | フレーム INT の直後に：リング、`snd_w`、`SND_RP`、DDA を最初からにし、`cv_live` 1、INTMASK 3（ライン INT も）：起動の長さにかかわらずサンプルとフレームの位置関係は同じ。 | |
 | `snd_dma_fill` | `pokey_frame`（その `fill_ring`、`SND_DMA`） | DMA のフィル（モード $04、そのワード `cv_word`）でリングの HL（偶数）から DE バイトを A で埋める：1 回のバースト、リングの端をまたぐときは 2 回（最大 256 ワード：`SND_SKIP` で 1 フレームをその下に保つ）；DMA は前に待ち、後には待たない：その間に `pokey_frame` が AY の純音を作り（`SND_WHILE`）、それから待つ。各フレームの区間を 0 に：`snd_fill` のループ（1 バイト約 49）より 1 フレーム約 17 000 クロック少ない。 |

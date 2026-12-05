@@ -11,8 +11,8 @@ nxcheck (`NXHISTALL=archivo`, luego `python3 src/next/tools/prof.py build/test.s
 por los fotogramas), en la compilación de la comprobación (el código del juego: no hay memoria
 de pantalla en ninguna). Dos partidas:
 
-- **A**: PAL, bot 1, 3 000 fotogramas desde el principio (la partida temprana de siempre): ~76 800 por fotograma de media, ~159 900 como máximo;
-- **B**: `-stress` desde el puente 80, PAL, 6 000 fotogramas (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: todos los slots ocupados, velocidad máxima, disparando siempre): ~125 200 de media, ~159 500 como máximo (NTSC ~122 000 / ~157 600; a 14 MHz PAL ~103 300 / ~142 100 de ~283 500, NTSC ~100 400 / ~140 500 de ~240 000, ninguno tarde).
+- **A**: PAL, bot 1, 3 000 fotogramas desde el principio (la partida temprana de siempre): ~76 600 por fotograma de media, ~159 900 como máximo;
+- **B**: `-stress` desde el puente 80, PAL, 6 000 fotogramas (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: todos los slots ocupados, velocidad máxima, disparando siempre): ~124 500 de media, ~159 500 como máximo (NTSC ~122 000 / ~157 600; a 14 MHz PAL ~103 300 / ~142 100 de ~283 500, NTSC ~100 400 / ~140 500 de ~240 000, ninguno tarde).
 
 Un fotograma tiene ~567 000 ticks en PAL y ~481 000 en NTSC (la mitad a 14 MHz). El trabajo de un fotograma va desde el inicio de `apply` (tras `wait_frame`) hasta `frame_done`: todo menos la espera. `apply` (y con él `panel_frame`) es ~13 900 de él (`NXHISTAPPLY`), la mitad la lista de sprites (315 bytes); el histograma de abajo empieza después. El tiempo de una rutina son solo sus propias instrucciones: las rutinas que llama se cuentan con sus propios nombres.
 
@@ -21,7 +21,7 @@ Por partes (A / B):
 | parte | A | B |
 |---|---|---|
 | la visualización: colocación de los objetos y colisiones (`display_simple`, `display_objs`, `display_hits`) | 16 000 | 32 000 |
-| sonido (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 300 | 32 200 |
+| sonido (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 000 | 31 500 |
 | líneas nuevas del río (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 100 | 34 900 |
 | sprites y la lista del Copper (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
 | la lógica del juego y el resto (`prepare`, `main_loop`, `move_objects`, `random_step`, la impresión del panel, …) | 10 200 | 10 700 |
@@ -31,7 +31,7 @@ Las rutinas más costosas (A / B):
 | rutina | A | B | archivo |
 |---|---|---|---|
 | `rl_cols` | 11 300 | 26 000 | render |
-| `pk_noise` | 4 200 | 11 500 | sound_pulses |
+| `pk_noise` | 3 900 | 10 800 | sound_pulses |
 | `display` (código propio) | 4 500 | 8 700 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
 | `ds_obj` | 3 200 | 7 300 | display_objs |

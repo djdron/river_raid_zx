@@ -11,8 +11,8 @@ Times are the Next core's ticks at 28 MHz, per frame, averaged, from nxcheck's h
 frames), on the check's build (the game's code: there is no screen memory in either). Two
 runs:
 
-- **A**: PAL, bot 1, 3 000 frames from the start (the usual early game): ~76 800 a frame on average, ~159 900 at most;
-- **B**: `-stress` from bridge 80, PAL, 6 000 frames (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: all slots taken, full speed, always firing): ~125 200 on average, ~159 500 at most (NTSC ~122 000 / ~157 600; at 14 MHz PAL ~103 300 / ~142 100 of ~283 500, NTSC ~100 400 / ~140 500 of ~240 000, none late).
+- **A**: PAL, bot 1, 3 000 frames from the start (the usual early game): ~76 600 a frame on average, ~159 900 at most;
+- **B**: `-stress` from bridge 80, PAL, 6 000 frames (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: all slots taken, full speed, always firing): ~124 500 on average, ~159 500 at most (NTSC ~122 000 / ~157 600; at 14 MHz PAL ~103 300 / ~142 100 of ~283 500, NTSC ~100 400 / ~140 500 of ~240 000, none late).
 
 A frame has ~567 000 ticks on PAL and ~481 000 on NTSC (half that at 14 MHz). A frame's work is from the start of `apply` (after `wait_frame`) to `frame_done`: all but the wait. `apply` (and so `panel_frame`) is ~13 900 of it (`NXHISTAPPLY`), half of it the sprites' list (315 bytes); the histogram below starts after it. A routine's time is its own instructions only: the routines it calls are counted under their own names.
 
@@ -21,7 +21,7 @@ By part (A / B):
 | part | A | B |
 |---|---|---|
 | the display: objects' placement and collisions (`display_simple`, `display_objs`, `display_hits`) | 16 000 | 32 000 |
-| sound (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 300 | 32 200 |
+| sound (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 000 | 31 500 |
 | new river lines (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 100 | 34 900 |
 | sprites and the Copper's list (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
 | the game logic and the rest (`prepare`, `main_loop`, `move_objects`, `random_step`, the panel's printing, …) | 10 200 | 10 700 |
@@ -31,7 +31,7 @@ The most expensive routines (A / B):
 | routine | A | B | file |
 |---|---|---|---|
 | `rl_cols` | 11 300 | 26 000 | render |
-| `pk_noise` | 4 200 | 11 500 | sound_pulses |
+| `pk_noise` | 3 900 | 10 800 | sound_pulses |
 | `display` (own code) | 4 500 | 8 700 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
 | `ds_obj` | 3 200 | 7 300 | display_objs |

@@ -8,8 +8,8 @@
 
 时间是 Next 核心在 28 MHz 下每帧的时钟数，取平均，来自 nxcheck 的直方图（`NXHISTALL=文件`，然后 `python3 src/next/tools/prof.py build/test.sym 文件 60`，再除以帧数），在校验用的构建上测得（游戏的代码：两者都没有屏幕内存）。两次运行：
 
-- **A**：PAL，机器人 1，从开始起 3 000 帧（通常的前期游戏）：平均每帧约 76 800，最多约 159 900；
-- **B**：从第 80 座桥开始的 `-stress`，PAL，6 000 帧（`NXBRIDGE=80 NXGHOST=1 NXGAME=1`：所有槽位占满、全速、一直开火）：平均约 125 200，最多约 159 500（NTSC 约 122 000 / 约 157 600；14 MHz 下 PAL 约 103 300 / 约 142 100（共约 283 500），NTSC 约 100 400 / 约 140 500（共约 240 000），没有迟到）。
+- **A**：PAL，机器人 1，从开始起 3 000 帧（通常的前期游戏）：平均每帧约 76 600，最多约 159 900；
+- **B**：从第 80 座桥开始的 `-stress`，PAL，6 000 帧（`NXBRIDGE=80 NXGHOST=1 NXGAME=1`：所有槽位占满、全速、一直开火）：平均约 124 500，最多约 159 500（NTSC 约 122 000 / 约 157 600；14 MHz 下 PAL 约 103 300 / 约 142 100（共约 283 500），NTSC 约 100 400 / 约 140 500（共约 240 000），没有迟到）。
 
 一帧在 PAL 下约 567 000 个时钟，NTSC 下约 481 000（14 MHz 下减半）。一帧的工作从 `apply` 开始（`wait_frame` 之后）到 `frame_done`：除了等待都算。其中 `apply`（以及其中的 `panel_frame`）约 13 900（`NXHISTAPPLY`），一半是精灵列表（315 字节）；下面的直方图从它之后开始。一个例程的时间只算它自己的指令：它调用的例程记在各自名下。
 
@@ -18,7 +18,7 @@
 | 部分 | A | B |
 |---|---|---|
 | 显示：物体的放置和碰撞（`display_simple`、`display_objs`、`display_hits`） | 16 000 | 32 000 |
-| 声音（`pokey_frame`、`snd_*`、`pk_*`、`ay_*`、`sound_driver`） | 21 300 | 32 200 |
+| 声音（`pokey_frame`、`snd_*`、`pk_*`、`ay_*`、`sound_driver`） | 21 000 | 31 500 |
 | 新的河流行（`river_gen`、`render_line`、`rl_cols`、`rl_next`） | 15 100 | 34 900 |
 | 精灵和 Copper 的列表（`build_sprites`、`deco_frame`、`pl_*`、`build_copper`） | 2 900 | 3 300 |
 | 游戏逻辑和其余（`prepare`、`main_loop`、`move_objects`、`random_step`、面板的打印……） | 10 200 | 10 700 |
@@ -28,7 +28,7 @@
 | 例程 | A | B | 文件 |
 |---|---|---|---|
 | `rl_cols` | 11 300 | 26 000 | render |
-| `pk_noise` | 4 200 | 11 500 | sound_pulses |
+| `pk_noise` | 3 900 | 10 800 | sound_pulses |
 | `display`（自身代码） | 4 500 | 8 700 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
 | `ds_obj` | 3 200 | 7 300 | display_objs |
