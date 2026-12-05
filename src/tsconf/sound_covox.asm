@@ -41,15 +41,14 @@ line_int:
 	push af
 .p	ld a,(SND_RING)
 	out (CVX_PORT),a
-.f	ld a,0				; the DDA's fraction
-	add a,DDA_STEP
+.f	ld a,0				; the DDA's fraction: its carry steps the address (none: this
+	add a,DDA_STEP			; sample again; no jump, the carry almost always comes)
 	ld (.f + 1),a
-	jr nc,.k			; (no carry: this sample again)
 	ld a,(.p + 1)
-	inc a
+	adc a,0
 	ld (.p + 1),a
-	jr z,.hi
-.k	pop af
+	jr c,.hi			; (past $FF: the next page)
+	pop af
 	ei
 	ret
 .hi	ld a,(.p + 2)			; the next page: $F8-$FB
