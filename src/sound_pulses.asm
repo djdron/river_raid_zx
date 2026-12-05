@@ -103,46 +103,36 @@ pk_channel:
 	jp .k
 .div	push bc
 	ifdef DIV_TABLE
-	ld c,a				; the quotient from DIV_PAGE's table if the dividend is there
-	ld de,-DIV_D0			; (the period 6 or more: AUDF 5 or more), else worked out
-	add hl,de
-	jr nc,.dv0
-	ld a,h
-	or a
-	jr z,.dv1
-	dec a
-	jr nz,.dv0
-	ld a,l
-	cp DIV_DN - 256
-	jr nc,.dv0
-.dv1	ld a,l				; DE: its byte, row (D - DIV_D0) & 63
-	and 63
+	ld c,a				; the quotient from DIV_PAGE's table (every dividend, every
+	ld a,h				; period 6 or more: AUDF 5 or more): its bit 8 the dividend's
+	cp c				; high byte not below the period (E)
+	ccf
+	ld a,0
+	rla
+	ld e,a
+	ld a,c				; HL: its low byte, $4000 + (P & 7) x $800 + D
+	and 7
+	add a,a
+	add a,a
+	add a,a
+	add a,h
 	add a,$40
-	ld d,a
-	ld e,c
-	ld a,h				; the page: DIV_PAGE + (D - DIV_D0) / 64
-	add a,a
-	add a,a
-	ld b,a
-	ld a,l
-	rlca
-	rlca
-	and 3
-	or b
+	ld h,a
+	ld a,c				; the page: DIV_PAGE + P / 8
+	rrca
+	rrca
+	rrca
+	and 31
 	add a,DIV_PAGE
 	ld bc,PAGE1
 	out (c),a
-	ld a,(de)
-	ld l,a
+	ld l,(hl)
 	ld a,WORK_PAGE
 	out (c),a
-	ld h,0
+	ld h,e
 	pop bc
 	jp .k
-.dv0	ld de,DIV_D0			; (back)
-	add hl,de
-	ld a,c
-	endif
+	else
 	ld c,a				; (HL below 4096: 4 x SND_CAP ticks at most, so 12 bits:
 					; 12 rounds, unrolled)
 	add hl,hl
@@ -161,6 +151,7 @@ pk_channel:
 2:
 	endr
 	pop bc
+	endif
 .k	inc hl
 	ld b,l				; B, and rounds of 256 after it
 	ld a,l

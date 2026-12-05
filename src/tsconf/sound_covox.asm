@@ -12,9 +12,11 @@
 
 SND_RING	equ $F800		; 1024 bytes (line_int wraps it with AND $FB)
 	define DIV_TABLE		; (pk_channel: its quotients from a table)
-DIV_PAGE	equ 48			; pk_channel's quotients (div_make): pages 48-52, by window 1
-DIV_D0		equ 1008		; (the dividends DIV_D0 to DIV_D0 + 319: page (D - DIV_D0) / 64,
-DIV_DN		equ 320			; row (D - DIV_D0) & 63, the period's byte; periods 6-255)
+DIV_PAGE	equ 48			; pk_channel's quotients (div_make): pages 48-79 by window 1,
+DIV_DN		equ 1920		; page DIV_PAGE + P / 8, $4000 + (P & 7) x $800 + D: D / P's
+					; low byte (its bit 8: D's high byte not below P) for the
+					; periods 6-255 and the dividends 0-1919 (4 x the frame's
+					; samples, SND_SKIP at most, less the first pulse's tick)
 POLY_PAGE	equ 4			; POKEY's 17-bit counter (poly_make), at $0000 in
 POLY17		equ $0000		; pokey_frame (the unpacker's page before)
 SND_RP		equ line_int.p + 1	; where the INT is (its LD A's operand)
@@ -106,52 +108,93 @@ cvx_start:
 	out (c),a
 	ret
 
-; pk_channel's quotients D / P for the dividends DIV_D0 to DIV_D0 + 319 and the periods 6-255
-; (DIV_PAGE: those a frame's channels divide by; 7 to 256 x 4 ticks to the frame's end), into
-; window 1 page by page (WORK_PAGE back after): for each period its first quotient and rest
-; by subtraction, then down the rows, the quotient one more every period's rows (B: the rows
-; to it), a page's end by H's sign
+; pk_channel's quotients D / P for every dividend 0-1919 and period 6-255 (DIV_PAGE), into
+; window 1 a period at a time (WORK_PAGE back after), by PUSH from the top down (the INTs off
+; meanwhile): each quotient's run of P bytes (the top one the rest), two bytes a push (a run's
+; odd byte with the next one's first)
 div_make:
+	ld a,i				; (the INTs as they were after)
+	push af
+	di
+	ld (.sp + 1),sp
 	ld e,6				; E: the period
-.p	ld hl,DIV_D0			; C: DIV_D0 / P, B: P less the rest
-	ld d,0
-	ld c,d
-.q	or a
-	sbc hl,de
-	jr c,.r
-	inc c
-	jr .q
-.r	add hl,de
-	ld a,e
-	sub l
-	ld b,a
-	ld l,e				; HL: the period's byte in the first row
-	ld d,DIV_PAGE			; D: the page
-	call .pg
-.row	ld (hl),c
-	inc h
-	jp m,.next
-.nx	djnz .row
-	ld b,e
-	inc c
-	jp .row
-.next	inc d				; the page's end: the next, or the period done
-	ld a,d
-	cp DIV_PAGE + DIV_DN / 64
-	jr nc,.pend
-	call .pg
-	jp .nx
-.pend	inc e
-	jr nz,.p
-	ld a,WORK_PAGE
-	ld d,a
-.pg	push bc				; page D at window 1, H its first row
+.p	ld a,e				; its page
+	rrca
+	rrca
+	rrca
+	and 31
+	add a,DIV_PAGE
 	ld bc,PAGE1
-	out (c),d
-	pop bc
-	ld h,$40
+	out (c),a
+	ld hl,DIV_DN - 1		; C: the top quotient (its low byte), IX: the runs, A: the
+	ld d,0				; top run's bytes
+	ld ix,1
+.q	sbc hl,de			; (no carry the first time: LD)
+	jr c,1F
+	inc ix
+	jr .q
+1:	add hl,de
+	ld a,ixl
+	dec a
+	ld c,a
+	ld a,l
+	inc a
+	ex af,af'
+	ld a,e				; SP: the period's end, $4000 + (P & 7) x $800 + DIV_DN
+	and 7
+	add a,a
+	add a,a
+	add a,a
+	add a,$40 + high DIV_DN
+	ld h,a
+	ld l,low DIV_DN
+	ld sp,hl
+	ex af,af'			; (D 0: none pending)
+.run	ld b,a				; a run: B bytes of C
+	ld a,d
+	or a
+	jr z,1F
+	ld l,c				; the run above's odd byte (H) and this one's first
+	push hl
+	dec b
+	ld d,0
+1:	ld h,c
+	ld l,c
+	srl b
+	jr nc,2F
+	inc d				; (odd: its last byte pending, H)
+2:	srl b				; (B: the pairs; four a loop)
+	jr nc,5F
+	push hl
+5:	srl b
+	jr nc,6F
+	push hl
+	push hl
+6:	ld a,b
+	or a
+	jr z,3F
+4:	push hl
+	push hl
+	push hl
+	push hl
+	djnz 4B
+3:	dec c				; the run below
+	dec ix
+	ld a,ixh
+	or ixl
+	ld a,e
+	jr nz,.run
+	inc e
+	jr nz,.p
+.sp	ld sp,0
+	ld bc,PAGE1
+	ld a,WORK_PAGE
+	out (c),a
+	pop af
+	ret po
+	ei
 	ret
-	assert DIV_DN % 64 == 0
+	assert 4 * SND_SKIP <= DIV_DN && DIV_DN <= $800 && DIV_DN % 2 == 0
 
 ; At the start: the 17-bit counter (page 4 at $0000 meanwhile), the tables, the ring and the
 ; channels quiet
