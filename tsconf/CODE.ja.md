@@ -105,6 +105,27 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 
 画像が描かれる間、割り込みは `apply` が設定したリスト（`ev_panel`）のイベントで 2 回来る：スクロールテキストの行で EV_T1X（タイル層 1 の X、T1XOFFS）、次にパネルの下でフレームの割り込み（EV_END）。それぞれ前の行の右ボーダーで来て（HSINT = 208）、T1XOFFS は次の次の行から使われるので、どの CPU 速度でも、仕事がどこにあっても、スクロールテキストは正しい位置にある。パネルにほかの割り込みはいらない：タイル層 1 の Y は変わらず、X はフレームの上からパネルのもの（`river_regs`）。岸の色もいらない：各ラインのドットは唯一のパレットのその色のエントリにある。
 
+### 1 フレームの中の順序
+
+上の手順を実行順に詳しく、Covox の場合で。General Sound で違うのは音だけ：`apply` がカードにレジスタを送り（`snd_out`）、`snd_frame` は AY のトーンだけを出す。
+
+フレームのコードの上で常に動くもの：
+
+- `line_int`：1 フレームに約 320 回、リングから次のサンプルを出す（3.5 MHz では停止）；
+- イベントの INT：スクロール文字の行（EV_T1X）、次にパネルの下でフレームの INT（EV_END）。
+
+1. `apply`（`wait_frame` の直後）：`river_regs`（フレームのスクロールと色）、`panel_frame`（パネルの数字、スクロール文字）、`sfile_put`（DMA でスプライトを SFILE へ）。
+2. `panel_draw`：変わった文字を表示中のマップへ、ビームが来る前に。
+3. `snd_frame` → `cvx_frame` → `pokey_frame`：POKEY の各チャンネル（`pk_channel`、次に `pk_noise` か `pk_g4`）が変化点をリングへ；AY のトーンを計算する（`ay_frame`）間に DMA がリングの一部をクリア；`snd_sum` が変化点をレベルに変える。
+4. `main_frame` の始め：画像のためのスナップショット、`read_input`、`prepare`（画面下の戦車と砲弾、残機、橋、得点）。
+5. `display`：`dh_lists`、`obj_off`、`dh_sprites`（`dh_pf`：飛行機・弾・ミサイル・戦車と岸；`dh_pair`：スプライト同士）。次にオブジェクトのスロットごとに：`ds_obj`（そのスプライト）、`ds_edge_test`（岸に触れたか、方向転換用）、`dh_obj`（弾・砲弾・飛行機との衝突）。
+6. `build_sprites`：飛行機、弾、ミサイル、岸の飾り。
+7. `main_loop`：`random_read`、`drive_tank`、`move_objects`（5 の接触フラグで移動・アニメ・方向転換）、次に `fly_plane`（5 の衝突で `crash` か `explode`、`steer`、`change_speed`、発射）または爆発と新しい残機。続いて `main_loop_end`：`move_missile`、`move_shell`、`scroll_river`。川の新しい行ごとに `push_line`：`next_line`（`count_lines`、`change_island`、`move_bank`、`start_decoration`、`place_object` 付きの `draw_line`、`scroll_objects`）、そして `render_line` がその行を画像に描く。
+8. `vbi`：`sound_driver`（次のフレームの POKEY レジスタ）、`bank_colour`、`scroller_step`、`random_step`、フレームカウンタ。
+9. `frame_done` → `wait_frame`、そして 1 へ戻る。
+
+5 の衝突はすでに表示された画像で計算され、7 が同じフレームでそれを読む。Atari でも同じだった：ハードウェアがフレームを描きながら衝突を捉え、ゲームは後でそれを読んだ。
+
 ---
 
 ## 共有ファイル（`src/`）

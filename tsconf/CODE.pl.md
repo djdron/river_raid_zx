@@ -127,6 +127,27 @@ każdym zegarze CPU i gdziekolwiek jest praca. Panel nie potrzebuje innego przer
 kafelków 1 się nie zmienia, a jej X od góry klatki jest panelu (`river_regs`). Kolory brzegu
 też nie: punkty każdej linii są w pozycji jej koloru jedynej palety.
 
+### Co po czym w klatce
+
+Te same kroki dokładniej, w kolejności wykonania, na Covoksie. Na General Sound różni się tylko dźwięk: `apply` wysyła karcie rejestry (`snd_out`), a `snd_frame` gra tylko tony AY.
+
+Cały czas, ponad kodem klatki:
+
+- `line_int` ~320 razy na klatkę podaje kolejną próbkę z pierścienia (przy 3,5 MHz wyłączony);
+- INT na zdarzeniach: przewijany napis (EV_T1X), potem klatkowy (EV_END) pod panelem.
+
+1. `apply`, zaraz po `wait_frame`: `river_regs` (przewijanie i kolory klatki), `panel_frame` (liczby panelu, przewijany napis), `sfile_put` (sprite'y do SFILE przez DMA).
+2. `panel_draw`: zmienione znaki do pokazywanej mapy, zanim dotrze tam promień.
+3. `snd_frame` → `cvx_frame` → `pokey_frame`: kanały POKEY (`pk_channel`, potem `pk_noise` lub `pk_g4`) kładą skoki do pierścienia; DMA zeruje kawałek pierścienia, gdy liczą się tony AY (`ay_frame`); `snd_sum` zamienia skoki na poziomy.
+4. Początek `main_frame`: migawka dla obrazu, `read_input`, `prepare` (czołg i pocisk pod ekranem, życia, mosty, punkty).
+5. `display`: `dh_lists`, `obj_off`, `dh_sprites` (`dh_pf`: samolot, kule, rakieta i czołg przeciw brzegowi; `dh_pair`: sprite'y między sobą). Potem dla każdego slotu obiektu: `ds_obj` (jego sprite), `ds_edge_test` (dotknięcie brzegu, do zawracania), `dh_obj` (trafienia kulą, pociskiem i samolotem).
+6. `build_sprites`: samolot, kule, rakieta, dekoracje brzegu.
+7. `main_loop`: `random_read`, `drive_tank`, `move_objects` (krok, animacja i zawracanie wg flagi dotknięcia z p.5), potem `fly_plane` (`crash` lub `explode` wg kolizji z p.5, `steer`, `change_speed`, strzał) albo wybuch i nowe życie. Potem `main_loop_end`: `move_missile`, `move_shell`, `scroll_river`. Na każdą nową linię rzeki `push_line`: `next_line` (`count_lines`, `change_island`, `move_bank`, `start_decoration`, `draw_line` z `place_object`, `scroll_objects`), potem `render_line` rysuje linię w obrazie.
+8. `vbi`: `sound_driver` (rejestry POKEY na następną klatkę), `bank_colour`, `scroller_step`, `random_step`, licznik klatek.
+9. `frame_done` → `wait_frame` i znów p.1.
+
+Kolizje z p.5 liczone są na obrazie już pokazanym, a p.7 czyta je w tej samej klatce. Tak było i na Atari: sprzęt łapał kolizje, rysując klatkę, a gra czytała je potem.
+
 ---
 
 ## Pliki wspólne (`src/`)

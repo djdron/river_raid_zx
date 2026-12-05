@@ -127,6 +127,27 @@ wherever the work is. The panel needs no other INT: tile layer 1's Y never chang
 the panel's from the frame's top (`river_regs`). The bank's colours need none either: each
 line's dots are in its colour's entry of the one palette.
 
+### What runs when in a frame
+
+The same steps in more detail, in the order they run, on the Covox. On the General Sound only the sound differs: `apply` sends the card its registers (`snd_out`), and `snd_frame` plays only the AY tones.
+
+All the time, on top of the frame's code:
+
+- `line_int`, ~320 times a frame, plays the next sample from the ring (off at 3.5 MHz);
+- the INT at the events: the scrolling line (EV_T1X), then the frame's (EV_END) below the panel.
+
+1. `apply`, right after `wait_frame`: `river_regs` (the frame's scroll and colours), `panel_frame` (the panel's numbers, the scrolling line), `sfile_put` (the sprites into the SFILE by DMA).
+2. `panel_draw`: the changed characters into the map shown, before the beam gets there.
+3. `snd_frame` → `cvx_frame` → `pokey_frame`: the POKEY channels (`pk_channel`, then `pk_noise` or `pk_g4`) put their steps into the ring; DMA clears a piece of the ring while the AY tones are worked out (`ay_frame`); `snd_sum` turns the steps into levels.
+4. The start of `main_frame`: the snapshot for the picture, `read_input`, `prepare` (the tank and shell below the screen, lives, bridges, score).
+5. `display`: `dh_lists`, `obj_off`, `dh_sprites` (`dh_pf`: the plane, bullets, missile and tank against the bank; `dh_pair`: the sprites against each other). Then for each object slot: `ds_obj` (its sprite), `ds_edge_test` (touching the bank, for turning), `dh_obj` (hits with the bullet, shell and plane).
+6. `build_sprites`: the plane, bullets, missile, the bank's decorations.
+7. `main_loop`: `random_read`, `drive_tank`, `move_objects` (step, animation and turning by the touch flag from 5), then `fly_plane` (`crash` or `explode` by the collisions from 5, `steer`, `change_speed`, firing) or the explosion and a new life. Then `main_loop_end`: `move_missile`, `move_shell`, `scroll_river`. For each new river line `push_line`: `next_line` (`count_lines`, `change_island`, `move_bank`, `start_decoration`, `draw_line` with `place_object`, `scroll_objects`), then `render_line` draws the line into the picture.
+8. `vbi`: `sound_driver` (the POKEY registers for the next frame), `bank_colour`, `scroller_step`, `random_step`, the frame counter.
+9. `frame_done` → `wait_frame`, and back to 1.
+
+The collisions of 5 are worked out on the picture already shown, and 7 reads them in the same frame. So it was on the Atari too: the hardware caught collisions while it drew the frame, and the game read them after.
+
 ---
 
 ## The shared files (`src/`)
