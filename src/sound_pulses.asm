@@ -302,7 +302,7 @@ pk_tone:
 
 ; Noise: the 17-bit counter's bit at every pulse (its bits in turn: the bit 28 x the
 ; period on is as random as the next one); the output turns where the bit differs from the
-; one before. A byte's turns at once (its bits xor the bits before them), shifted out of B'
+; one before. A byte's turns at once (its bits xor the bits before them), shifted out of C
 ; a pulse; a set bit above them (it comes out last: Z) takes the next byte. D what the next
 ; turn adds (C off, -C on), so a turn is D into the ring and D negated; at a sample's start
 ; (no part over two samples, which a noise does not need).
@@ -313,7 +313,7 @@ pk_noise:
 	jr z,.d
 	neg
 .d	ld d,a
-	exx				; B': the turns of the bits after the last one taken (C', a
+	exx				; C: the turns of the bits after the last one taken (C', a
 	ld a,c				; mask), the first one against the output, a set bit above
 	cpl
 	and (hl)
@@ -331,14 +331,11 @@ pk_noise:
 	jr c,.k
 	srl a
 	jr .sh
-.k	ld b,a
-	ld c,d				; C': the byte as the output has it (its bit 7 against the
-					; next byte's bit 0: the output when the byte is all taken)
-	exx
-.loop	exx
-	srl b
+.k	ld c,d				; C': the byte as the output has it (its bit 7 against the
+	exx				; next byte's bit 0: the output when the byte is all taken)
+	ld c,a
+.loop	srl c
 	jr z,.byte
-	exx
 	jr nc,.pos
 .turn	ld a,(hl)
 	add a,d
@@ -366,7 +363,8 @@ pk_noise:
 	or high SND_RING
 	ld h,a
 	jr .cont
-.byte	inc hl				; the next byte: its turns
+.byte	exx
+	inc hl				; the next byte: its turns
 	ifndef GSBUILD
 	bit 6,h
 	jr z,.b
@@ -383,26 +381,26 @@ pk_noise:
 	ld c,a
 	rla
 	xor c
-	scf				; bit 0 this pulse's, the rest and the set bit above in B'
+	scf				; bit 0 this pulse's, the rest and the set bit above in C
 	rra
-	ld b,a
 	exx
+	ld c,a
 	jr c,.turn
 	jr .pos
-.end	exx				; back as pk_done keeps them: C' the last bit's mask, D 0 or C
-	ld a,$80
-.m	srl b
+.end	ld a,$80			; back as pk_done keeps them: C' the last bit's mask, D 0 or
+.m	srl c				; the level (D +C: off, the next turn adds it)
 	jr z,.mk
 	rrca
 	jr .m
-.mk	ld c,a
+.mk	exx
+	ld c,a
 	ld b,(ix+CH_P31)
 	exx
 	ld a,d
-	cp c
+	neg
 	ld d,0
-	jp z,pk_done
-	ld d,c
+	jp m,pk_done
+	ld d,a
 	jp pk_done
 
 ; The rest (the 5-bit counter letting a pulse through, the 4-bit counter): what a pulse does
