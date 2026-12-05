@@ -64,8 +64,8 @@ Der Quelltext Routine für Routine, was am gemeinsamen Code des Next geändert i
   laut, wie er sein sollte: sein Issue 24, behoben).
 
 Bei 14 MHz braucht die Arbeit eines Bildes (vom apply bis das nächste gebaut ist, alles außer dem
-Warten) im Attract-Modus im Schnitt ~36 500 Takte (~50 300 höchstens), ~59 200 mit voller
-Geschwindigkeit und Dauerfeuer ab Brücke 80 (-stress), ~81 200 höchstens, von ~287 000; bei 7 MHz
+Warten) im Attract-Modus im Schnitt ~36 500 Takte (~50 300 höchstens), ~58 800 mit voller
+Geschwindigkeit und Dauerfeuer ab Brücke 80 (-stress), ~77 900 höchstens, von ~287 000; bei 7 MHz
 -stress ab Brücke 80 ~47 600 / ~66 400 von ~143 400; bei 3,5 MHz (CAPS + 3) ~47 200 / ~65 800 von
 ~71 700. Bei keiner Geschwindigkeit kommt ein Bild zu spät, nicht einmal mit voller Geschwindigkeit
 ab Brücke 80 mit allen Plätzen belegt. Auf dem Covox, seine INTs mitgezählt: bei 14 MHz ~53 500 /

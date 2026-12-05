@@ -62,8 +62,8 @@ The source routine by routine, what changed in the Next's shared code, and a tab
   quarter as loud as it should be next to the AYs: its issue 24, fixed).
 
 At 14 MHz a frame's work (from the apply to the next frame built, all but the wait) takes ~36 500
-ticks on average in the attract mode (~50 300 at most), ~59 200 at full speed always firing from
-bridge 80 (-stress), ~81 200 at most, of ~287 000; at 7 MHz -stress from bridge 80 ~47 600 /
+ticks on average in the attract mode (~50 300 at most), ~58 800 at full speed always firing from
+bridge 80 (-stress), ~77 900 at most, of ~287 000; at 7 MHz -stress from bridge 80 ~47 600 /
 ~66 400 of ~143 400; at 3.5 MHz (CAPS + 3) ~47 200 / ~65 800 of ~71 700. No frame comes late at
 any speed, not even at full speed from bridge 80 with all slots taken. On the Covox, its INTs
 included: at 14 MHz ~53 500 / ~69 800 in the attract mode, ~101 000 / ~131 500 at full speed

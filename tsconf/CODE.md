@@ -32,10 +32,10 @@ tscheck's histogram (`TSHISTALL=file`, then `python3 src/next/tools/prof.py buil
 divided by the frames), on the check's build (`-DTEST`: the game's code; there is no screen
 memory in either). With a General Sound, so the noises cost the main CPU nothing. Two runs:
 
-- **A**: bot 1, 3 000 frames from the start: the work ~36 100 a frame on average, ~54 500 at
+- **A**: bot 1, 3 000 frames from the start: the work ~35 900 a frame on average, ~54 500 at
   most;
 - **B**: `-stress` from bridge 80, 6 000 frames (`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1
-  -stress`: all slots taken, full speed, always firing): ~59 200 on average, ~81 200 at most.
+  -stress`: all slots taken, full speed, always firing): ~58 800 on average, ~77 900 at most.
 
 The work is from the start of `apply` (after `wait_frame`) to `frame_done`: all but the wait for the frame INT. The parts below come from the histogram, which counts every instruction: `apply` and the INTs too.
 
@@ -43,7 +43,7 @@ By part (A / B):
 
 | part | A | B |
 |---|---|---|
-| the display: objects' placement and collisions, the objects' sprites (`display`, `ds_*`, `dh_*`, `hit_*`, `obj_off`) | 15 000 | 29 600 |
+| the display: objects' placement and collisions, the objects' sprites (`display`, `ds_*`, `dh_*`, `hit_*`, `obj_off`) | 15 000 | 29 400 |
 | new river lines (`river_gen`, `render_line`, `line_done`, `push_line`) | 4 200 | 9 800 |
 | the other sprites (`build_sprites`, `pl_*`, `deco_*`, `sfile_put`) | 2 600 | 3 400 |
 | `apply`, the panel and the INTs (`apply`, `panel_frame`, `panel_draw`, `irq`, the panel's printing) | 5 100 | 5 200 |
@@ -56,7 +56,7 @@ The most expensive routines (A / B):
 |---|---|---|---|
 | `display` (own code) | 4 400 | 8 600 | display_simple |
 | `ds_obj` | 2 400 | 5 700 | display_objs |
-| `ds_edge_test` | 1 700 | 5 600 | display_simple |
+| `ds_edge_test` | 1 700 | 5 400 | display_simple |
 | `dh_pf` | 2 100 | 4 500 | dh_pf |
 | `render_line` | 1 600 | 3 800 | render |
 | `move_objects` | 1 100 | 2 100 | game |

@@ -29,8 +29,8 @@
 
 时间是 TSConf 内核在 14 MHz（CPU 的时钟）下的节拍数，一帧约 286 800。来自 tscheck 的直方图（`TSHISTALL=文件`，然后 `python3 src/next/tools/prof.py build/test.sym 文件 60`，除以帧数），在检查用的构建上（`-DTEST`：游戏的代码；两者都没有屏幕内存）。带 General Sound，所以噪声不花主 CPU 任何时间。两次运行：
 
-- **A**：bot 1，从开始起 3 000 帧：工作平均每帧约 36 100，最多约 54 500；
-- **B**：从第 80 座桥起 `-stress`，6 000 帧（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：所有槽位占满，全速，一直开火）：平均约 59 200，最多约 81 200。
+- **A**：bot 1，从开始起 3 000 帧：工作平均每帧约 35 900，最多约 54 500；
+- **B**：从第 80 座桥起 `-stress`，6 000 帧（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：所有槽位占满，全速，一直开火）：平均约 58 800，最多约 77 900。
 
 工作从 `apply` 开始（`wait_frame` 之后）到 `frame_done`：除了等待帧中断都算。下面的各部分来自直方图，它计算每条指令：`apply` 和中断也算在内。
 
@@ -38,7 +38,7 @@
 
 | 部分 | A | B |
 |---|---|---|
-| 显示：物体的放置和碰撞、物体的精灵（`display`、`ds_*`、`dh_*`、`hit_*`、`obj_off`） | 15 000 | 29 600 |
+| 显示：物体的放置和碰撞、物体的精灵（`display`、`ds_*`、`dh_*`、`hit_*`、`obj_off`） | 15 000 | 29 400 |
 | 新的河流行（`river_gen`、`render_line`、`line_done`、`push_line`） | 4 200 | 9 800 |
 | 其他精灵（`build_sprites`、`pl_*`、`deco_*`、`sfile_put`） | 2 600 | 3 400 |
 | `apply`、面板和中断（`apply`、`panel_frame`、`panel_draw`、`irq`、面板打印） | 5 100 | 5 200 |
@@ -51,7 +51,7 @@
 |---|---|---|---|
 | `display`（自身代码） | 4 400 | 8 600 | display_simple |
 | `ds_obj` | 2 400 | 5 700 | display_objs |
-| `ds_edge_test` | 1 700 | 5 600 | display_simple |
+| `ds_edge_test` | 1 700 | 5 400 | display_simple |
 | `dh_pf` | 2 100 | 4 500 | dh_pf |
 | `render_line` | 1 600 | 3 800 | render |
 | `move_objects` | 1 100 | 2 100 | game |

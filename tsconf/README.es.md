@@ -65,8 +65,8 @@ El código fuente rutina a rutina, qué cambió en el código compartido con el 
   los AY: su issue 24, corregida).
 
 A 14 MHz el trabajo de un fotograma (desde el apply hasta que el siguiente está hecho, todo menos la
-espera) ocupa de media ~36 500 ciclos en el modo de demostración (~50 300 como mucho), ~59 200 a
-toda velocidad disparando siempre desde el puente 80 (-stress), ~81 200 como mucho, de ~287 000; a 7
+espera) ocupa de media ~36 500 ciclos en el modo de demostración (~50 300 como mucho), ~58 800 a
+toda velocidad disparando siempre desde el puente 80 (-stress), ~77 900 como mucho, de ~287 000; a 7
 MHz -stress desde el puente 80 ~47 600 / ~66 400 de ~143 400; a 3,5 MHz (CAPS + 3) ~47 200 / ~65 800
 de ~71 700. A ninguna velocidad llega tarde un fotograma, ni siquiera a toda velocidad desde el
 puente 80 con todos los huecos ocupados. En el Covox, sus INT incluidas: a 14 MHz ~53 500 / ~69 800

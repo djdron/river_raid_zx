@@ -33,10 +33,10 @@ Dall'istogramma di tscheck (`TSHISTALL=file`, poi `python3 src/next/tools/prof.p
 memoria dello schermo non c'è in nessuna delle due). Con un General Sound, così i rumori non
 costano nulla alla CPU principale. Due esecuzioni:
 
-- **A**: bot 1, 3 000 fotogrammi dall'inizio: il lavoro ~36 100 a fotogramma in media, ~54 500
+- **A**: bot 1, 3 000 fotogrammi dall'inizio: il lavoro ~35 900 a fotogramma in media, ~54 500
   al massimo;
 - **B**: `-stress` dal ponte 80, 6 000 fotogrammi (`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1
-  -stress`: tutti gli slot occupati, piena velocità, fuoco continuo): ~59 200 in media, ~81 200
+  -stress`: tutti gli slot occupati, piena velocità, fuoco continuo): ~58 800 in media, ~77 900
   al massimo.
 
 Il lavoro va dall'inizio di `apply` (dopo `wait_frame`) a `frame_done`: tutto tranne l'attesa dell'INT del fotogramma. Le parti sotto vengono dall'istogramma, che conta ogni istruzione: anche `apply` e gli INT.
@@ -45,7 +45,7 @@ Per parti (A / B):
 
 | parte | A | B |
 |---|---|---|
-| il display: posizionamento degli oggetti e collisioni, gli sprite degli oggetti (`display`, `ds_*`, `dh_*`, `hit_*`, `obj_off`) | 15 000 | 29 600 |
+| il display: posizionamento degli oggetti e collisioni, gli sprite degli oggetti (`display`, `ds_*`, `dh_*`, `hit_*`, `obj_off`) | 15 000 | 29 400 |
 | nuove righe del fiume (`river_gen`, `render_line`, `line_done`, `push_line`) | 4 200 | 9 800 |
 | gli altri sprite (`build_sprites`, `pl_*`, `deco_*`, `sfile_put`) | 2 600 | 3 400 |
 | `apply`, il pannello e gli interrupt (`apply`, `panel_frame`, `panel_draw`, `irq`, la stampa del pannello) | 5 100 | 5 200 |
@@ -58,7 +58,7 @@ Le routine più costose (A / B):
 |---|---|---|---|
 | `display` (codice proprio) | 4 400 | 8 600 | display_simple |
 | `ds_obj` | 2 400 | 5 700 | display_objs |
-| `ds_edge_test` | 1 700 | 5 600 | display_simple |
+| `ds_edge_test` | 1 700 | 5 400 | display_simple |
 | `dh_pf` | 2 100 | 4 500 | dh_pf |
 | `render_line` | 1 600 | 3 800 | render |
 | `move_objects` | 1 100 | 2 100 | game |

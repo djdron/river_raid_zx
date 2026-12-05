@@ -32,10 +32,10 @@ Czasy to takty rdzenia TSConf przy 14 MHz (zegar CPU), klatka ma ~286 800. Z his
 liczbę klatek), na kompilacji do sprawdzania (`-DTEST`: kod gry; pamięci ekranu nie ma w
 żadnej). Z General Sound, więc szumy nic nie kosztują głównego CPU. Dwa przebiegi:
 
-- **A**: bot 1, 3 000 klatek od startu: praca ~36 100 na klatkę średnio, ~54 500 najwyżej;
+- **A**: bot 1, 3 000 klatek od startu: praca ~35 900 na klatkę średnio, ~54 500 najwyżej;
 - **B**: `-stress` od mostu 80, 6 000 klatek (`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1
-  -stress`: wszystkie sloty zajęte, pełna prędkość, ogień bez przerwy): ~62 800 średnio,
-  ~85 800 najwyżej.
+  -stress`: wszystkie sloty zajęte, pełna prędkość, ogień bez przerwy): ~58 800 średnio,
+  ~77 900 najwyżej.
 
 Praca to czas od początku `apply` (po `wait_frame`) do `frame_done`: wszystko oprócz czekania na INT klatki. Części niżej pochodzą z histogramu, który liczy każdą instrukcję: także `apply` i INT.
 
@@ -43,7 +43,7 @@ Według części (A / B):
 
 | część | A | B |
 |---|---|---|
-| wyświetlanie: rozmieszczenie obiektów i kolizje, sprite'y obiektów (`display`, `ds_*`, `dh_*`, `hit_*`, `obj_off`) | 15 000 | 29 600 |
+| wyświetlanie: rozmieszczenie obiektów i kolizje, sprite'y obiektów (`display`, `ds_*`, `dh_*`, `hit_*`, `obj_off`) | 15 000 | 29 400 |
 | nowe linie rzeki (`river_gen`, `render_line`, `line_done`, `push_line`) | 4 200 | 9 800 |
 | pozostałe sprite'y (`build_sprites`, `pl_*`, `deco_*`, `sfile_put`) | 2 600 | 3 400 |
 | `apply`, panel i przerwania (`apply`, `panel_frame`, `panel_draw`, `irq`, drukowanie panelu) | 5 100 | 5 200 |
@@ -56,7 +56,7 @@ Najdroższe procedury (A / B):
 |---|---|---|---|
 | `display` (własny kod) | 4 400 | 8 600 | display_simple |
 | `ds_obj` | 2 400 | 5 700 | display_objs |
-| `ds_edge_test` | 1 700 | 5 600 | display_simple |
+| `ds_edge_test` | 1 700 | 5 400 | display_simple |
 | `dh_pf` | 2 100 | 4 500 | dh_pf |
 | `render_line` | 1 600 | 3 800 | render |
 | `move_objects` | 1 100 | 2 100 | game |

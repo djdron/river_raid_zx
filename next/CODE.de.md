@@ -12,7 +12,7 @@ die Bilder), auf dem Build der Prüfung (der Code des Spiels: Bildschirmspeicher
 keinem). Zwei Läufe:
 
 - **A**: PAL, Bot 1, 3 000 Bilder vom Start (das übliche frühe Spiel): ~76 800 pro Bild im Schnitt, ~159 900 höchstens;
-- **B**: `-stress` ab Brücke 80, PAL, 6 000 Bilder (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~125 400 im Schnitt, ~159 500 höchstens (NTSC ~122 000 / ~157 600; bei 14 MHz PAL ~103 300 / ~142 100 von ~283 500, NTSC ~100 400 / ~140 500 von ~240 000, keines zu spät).
+- **B**: `-stress` ab Brücke 80, PAL, 6 000 Bilder (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~125 200 im Schnitt, ~159 500 höchstens (NTSC ~122 000 / ~157 600; bei 14 MHz PAL ~103 300 / ~142 100 von ~283 500, NTSC ~100 400 / ~140 500 von ~240 000, keines zu spät).
 
 Ein Bild hat ~567 000 Takte bei PAL und ~481 000 bei NTSC (halb so viel bei 14 MHz). Die Arbeit eines Bildes reicht vom Beginn von `apply` (nach `wait_frame`) bis `frame_done`: alles außer dem Warten. `apply` (und damit `panel_frame`) ist ~13 900 davon (`NXHISTAPPLY`), die Hälfte davon die Liste der Sprites (315 Bytes); das Histogramm unten beginnt danach. Die Zeit einer Routine sind nur ihre eigenen Befehle: Die Routinen, die sie aufruft, zählen unter ihren eigenen Namen.
 
@@ -20,7 +20,7 @@ Nach Teilen (A / B):
 
 | Teil | A | B |
 |---|---|---|
-| die Anzeige: Platzieren der Objekte und Kollisionen (`display_simple`, `display_objs`, `display_hits`) | 16 000 | 32 400 |
+| die Anzeige: Platzieren der Objekte und Kollisionen (`display_simple`, `display_objs`, `display_hits`) | 16 000 | 32 000 |
 | Ton (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 300 | 32 200 |
 | neue Flusszeilen (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 100 | 34 900 |
 | Sprites und die Liste des Copper (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
@@ -35,8 +35,8 @@ Die teuersten Routinen (A / B):
 | `display` (eigener Code) | 4 500 | 8 700 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
 | `ds_obj` | 3 200 | 7 300 | display_objs |
-| `ds_edge_test` | 2 000 | 6 600 | display_simple |
-| `dh_pf` | 2 300 | 5 000 | dh_pf |
+| `ds_edge_test` | 2 000 | 6 300 | display_simple |
+| `dh_pf` | 2 300 | 4 900 | dh_pf |
 | `move_objects` | 1 200 | 2 300 | game |
 | `snd_fill` | 2 800 | 2 800 | sound |
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |

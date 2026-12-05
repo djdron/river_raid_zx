@@ -59,8 +59,8 @@ Kod źródłowy procedura po procedurze, co zmieniono we wspólnym kodzie Next, 
   jego issue 24, naprawione).
 
 Przy 14 MHz praca klatki (od apply do zbudowania następnej, wszystko oprócz czekania) zajmuje
-średnio ~36 500 taktów w trybie pokazowym (~50 300 najwyżej), ~59 200 na pełnej prędkości z ciągłym
-ogniem od mostu 80 (-stress), ~81 200 najwyżej, z ~287 000; przy 7 MHz -stress od mostu 80 ~47 600 /
+średnio ~36 500 taktów w trybie pokazowym (~50 300 najwyżej), ~58 800 na pełnej prędkości z ciągłym
+ogniem od mostu 80 (-stress), ~77 900 najwyżej, z ~287 000; przy 7 MHz -stress od mostu 80 ~47 600 /
 ~66 400 z ~143 400; przy 3,5 MHz (CAPS + 3) ~47 200 / ~65 800 z ~71 700. Przy żadnej prędkości żadna
 klatka się nie spóźnia, nawet na pełnej prędkości od mostu 80 ze wszystkimi miejscami zajętymi. Na
 Covox, z jego INT: przy 14 MHz ~53 500 / ~69 800 w trybie pokazowym, ~101 000 / ~131 500 na pełnej

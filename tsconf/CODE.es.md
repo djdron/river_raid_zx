@@ -34,11 +34,11 @@ verificación (`-DTEST`: el código del juego; la memoria de pantalla no existe 
 dos). Con un General Sound, así que los ruidos no le cuestan nada a la CPU principal. Dos
 pasadas:
 
-- **A**: bot 1, 3 000 fotogramas desde el inicio: el trabajo ~37 500 por fotograma de media,
-  ~57 000 como máximo;
+- **A**: bot 1, 3 000 fotogramas desde el inicio: el trabajo ~35 900 por fotograma de media,
+  ~54 500 como máximo;
 - **B**: `-stress` desde el puente 80, 6 000 fotogramas (`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot
-  1 -stress`: todos los slots ocupados, velocidad máxima, disparando siempre): ~62 800 de
-  media, ~85 800 como máximo.
+  1 -stress`: todos los slots ocupados, velocidad máxima, disparando siempre): ~58 800 de
+  media, ~77 900 como máximo.
 
 El trabajo va desde el inicio de `apply` (tras `wait_frame`) hasta `frame_done`: todo menos la espera de la INT del fotograma. Las partes de abajo salen del histograma, que cuenta cada instrucción: también `apply` y las INT.
 
@@ -46,7 +46,7 @@ Por partes (A / B):
 
 | parte | A | B |
 |---|---|---|
-| la visualización: colocación de objetos y colisiones, los sprites de los objetos (`display`, `ds_*`, `dh_*`, `hit_*`, `obj_off`) | 15 000 | 29 600 |
+| la visualización: colocación de objetos y colisiones, los sprites de los objetos (`display`, `ds_*`, `dh_*`, `hit_*`, `obj_off`) | 15 000 | 29 400 |
 | líneas nuevas del río (`river_gen`, `render_line`, `line_done`, `push_line`) | 4 200 | 9 800 |
 | los demás sprites (`build_sprites`, `pl_*`, `deco_*`, `sfile_put`) | 2 600 | 3 400 |
 | `apply`, el panel y las interrupciones (`apply`, `panel_frame`, `panel_draw`, `irq`, la impresión del panel) | 5 100 | 5 200 |
@@ -59,7 +59,7 @@ Las rutinas más costosas (A / B):
 |---|---|---|---|
 | `display` (código propio) | 4 400 | 8 600 | display_simple |
 | `ds_obj` | 2 400 | 5 700 | display_objs |
-| `ds_edge_test` | 1 700 | 5 600 | display_simple |
+| `ds_edge_test` | 1 700 | 5 400 | display_simple |
 | `dh_pf` | 2 100 | 4 500 | dh_pf |
 | `render_line` | 1 600 | 3 800 | render |
 | `move_objects` | 1 100 | 2 100 | game |

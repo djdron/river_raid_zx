@@ -41,8 +41,8 @@ Ticks at 14 MHz, ~286 800 a frame. tscheck: the work from the start of `apply` (
 
 | run | average | heaviest | late |
 |---|---|---|---|
-| bot 1, 3 000 frames from the start | ~36 100 | ~54 500 | 0 |
-| `-stress` from bridge 80 (all slots taken, full speed, always firing), 6 000 | ~59 200 | ~81 200 | 0 |
+| bot 1, 3 000 frames from the start | ~35 900 | ~54 500 | 0 |
+| `-stress` from bridge 80 (all slots taken, full speed, always firing), 6 000 | ~58 800 | ~77 900 | 0 |
 | the same at 7 MHz (~143 400 a frame) | ~47 600 | ~66 400 | 0 |
 | 3.5 MHz, bot 1, 3 000 (~71 700 a frame) | ~28 000 | ~43 100 | 0 |
 | 3.5 MHz, `-stress` from the start, 3 000 | ~27 200 | ~42 500 | 0 |
@@ -54,6 +54,9 @@ Ticks at 14 MHz, ~286 800 a frame. tscheck: the work from the start of `apply` (
 | Covox at 7 MHz: `-stress` from bridge 80, 3 000 | ~101 700 | ~135 400 | 0 |
 | Covox at 3.5 MHz (no samples): bot 1, 6 000 | ~27 200 | ~42 300 | 0 |
 | Covox at 3.5 MHz (no samples): `-stress` from bridge 80, 3 000 | ~46 400 | ~60 200 | 0 |
+| 3.5 MHz, `-stress` from bridge 80 to 169, 60 000 | ~47 800 | ~65 100 | 0 |
+| Covox at 7 MHz: `-stress` from bridge 80 to 169, 60 000 | ~103 400 | ~142 200 | 0 |
+| Covox at 3.5 MHz (no samples): `-stress` from bridge 80 to 169, 60 000 | ~46 900 | ~64 400 | 0 |
 
 At 3.5 MHz (CAPS + 3) no frame comes late now, not even at full speed from bridge 80 with all slots taken (`-stress`: ~65 800 at most of ~71 700). If one did: a late frame shows the last one again (the frame's INT puts apply's registers back, and `wait_frame` waits for the next INT, as the Next's for its line); the scrolling line's event is not lost either (the INT puts the next one's VSINT out first and enables INTs before its end), so the panel does not flicker.
 

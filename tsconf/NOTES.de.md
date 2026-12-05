@@ -41,8 +41,8 @@ Takte bei 14 MHz, ~286 800 pro Bild. tscheck: die Arbeit vom Beginn von `apply` 
 
 | Lauf | Mittel | schwerstes | verspätet |
 |---|---|---|---|
-| Bot 1, 3 000 Bilder vom Start | ~36 100 | ~54 500 | 0 |
-| `-stress` ab Brücke 80 (alle Slots belegt, volle Geschwindigkeit, Dauerfeuer), 6 000 | ~59 200 | ~81 200 | 0 |
+| Bot 1, 3 000 Bilder vom Start | ~35 900 | ~54 500 | 0 |
+| `-stress` ab Brücke 80 (alle Slots belegt, volle Geschwindigkeit, Dauerfeuer), 6 000 | ~58 800 | ~77 900 | 0 |
 | dasselbe bei 7 MHz (~143 400 pro Bild) | ~47 600 | ~66 400 | 0 |
 | 3,5 MHz, Bot 1, 3 000 (~71 700 pro Bild) | ~28 000 | ~43 100 | 0 |
 | 3,5 MHz, `-stress` vom Start, 3 000 | ~27 200 | ~42 500 | 0 |
@@ -54,6 +54,9 @@ Takte bei 14 MHz, ~286 800 pro Bild. tscheck: die Arbeit vom Beginn von `apply` 
 | Covox bei 7 MHz: `-stress` ab Brücke 80, 3 000 | ~101 700 | ~135 400 | 0 |
 | Covox bei 3,5 MHz (ohne Samples): Bot 1, 6 000 | ~27 200 | ~42 300 | 0 |
 | Covox bei 3,5 MHz (ohne Samples): `-stress` ab Brücke 80, 3 000 | ~46 400 | ~60 200 | 0 |
+| 3,5 MHz, `-stress` ab Brücke 80 bis 169, 60 000 | ~47 800 | ~65 100 | 0 |
+| Covox bei 7 MHz: `-stress` ab Brücke 80 bis 169, 60 000 | ~103 400 | ~142 200 | 0 |
+| Covox bei 3,5 MHz (ohne Samples): `-stress` ab Brücke 80 bis 169, 60 000 | ~46 900 | ~64 400 | 0 |
 
 Bei 3,5 MHz (CAPS + 3) kommt jetzt kein Bild zu spät, nicht einmal bei voller Geschwindigkeit ab Brücke 80 mit allen Slots belegt (`-stress`: höchstens ~65 800 von ~71 700). Käme eins zu spät: ein verspätetes Bild zeigt das letzte noch einmal (der Bild-INT setzt die Register von apply zurück, und `wait_frame` wartet auf den nächsten INT, wie der Next auf seine Zeile); das Ereignis der Laufschrift geht auch nicht verloren (der INT setzt zuerst das VSINT des nächsten und gibt INTs vor seinem Ende frei), also flackert das Panel nicht.
 

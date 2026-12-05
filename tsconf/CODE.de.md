@@ -33,10 +33,10 @@ Datei 60`, geteilt durch die Frames), auf dem Build der Prüfung (`-DTEST`: der 
 einen Bildschirmspeicher gibt es in keinem von beiden). Mit einem General Sound, die Geräusche
 kosten die Haupt-CPU also nichts. Zwei Läufe:
 
-- **A**: Bot 1, 3 000 Frames vom Start: die Arbeit ~36 100 pro Frame im Mittel, ~54 500
+- **A**: Bot 1, 3 000 Frames vom Start: die Arbeit ~35 900 pro Frame im Mittel, ~54 500
   höchstens;
 - **B**: `-stress` ab Brücke 80, 6 000 Frames (`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1
-  -stress`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~59 200 im Mittel, ~81 200
+  -stress`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~58 800 im Mittel, ~77 900
   höchstens.
 
 Die Arbeit reicht vom Beginn von `apply` (nach `wait_frame`) bis `frame_done`: alles außer dem Warten auf den Bild-INT. Die Teile unten stammen aus dem Histogramm, das jeden Befehl zählt: auch `apply` und die INTs.
@@ -45,7 +45,7 @@ Nach Teilen (A / B):
 
 | Teil | A | B |
 |---|---|---|
-| das Display: Platzierung der Objekte und Kollisionen, die Sprites der Objekte (`display`, `ds_*`, `dh_*`, `hit_*`, `obj_off`) | 15 000 | 29 600 |
+| das Display: Platzierung der Objekte und Kollisionen, die Sprites der Objekte (`display`, `ds_*`, `dh_*`, `hit_*`, `obj_off`) | 15 000 | 29 400 |
 | neue Flusszeilen (`river_gen`, `render_line`, `line_done`, `push_line`) | 4 200 | 9 800 |
 | die übrigen Sprites (`build_sprites`, `pl_*`, `deco_*`, `sfile_put`) | 2 600 | 3 400 |
 | `apply`, das Panel und die Interrupts (`apply`, `panel_frame`, `panel_draw`, `irq`, die Ausgabe des Panels) | 5 100 | 5 200 |
@@ -58,7 +58,7 @@ Die teuersten Routinen (A / B):
 |---|---|---|---|
 | `display` (eigener Code) | 4 400 | 8 600 | display_simple |
 | `ds_obj` | 2 400 | 5 700 | display_objs |
-| `ds_edge_test` | 1 700 | 5 600 | display_simple |
+| `ds_edge_test` | 1 700 | 5 400 | display_simple |
 | `dh_pf` | 2 100 | 4 500 | dh_pf |
 | `render_line` | 1 600 | 3 800 | render |
 | `move_objects` | 1 100 | 2 100 | game |

@@ -9,7 +9,7 @@ Z80 プログラマ向け：ZX Spectrum Next 独自のコード、`src/next/`（
 時間は Next のコアの 28 MHz でのクロック数で、1 フレームあたりの平均です。nxcheck のヒストグラムから（`NXHISTALL=ファイル`、次に `python3 src/next/tools/prof.py build/test.sym ファイル 60`、それをフレーム数で割る）、照合用ビルドで測りました（ゲームのコード：どちらにも画面メモリはありません）。2 つの実行：
 
 - **A**：PAL、ボット 1、開始から 3 000 フレーム（いつもの序盤）：1 フレーム平均約 76 800、最大約 159 900。
-- **B**：橋 80 からの `-stress`、PAL、6 000 フレーム（`NXBRIDGE=80 NXGHOST=1 NXGAME=1`：全スロット使用、全速、常に射撃）：平均約 125 400、最大約 159 500（NTSC 約 122 000 / 約 157 600。14 MHz の PAL で約 283 500 中 約 103 300 / 約 142 100、NTSC で約 240 000 中 約 100 400 / 約 140 500、遅れなし）。
+- **B**：橋 80 からの `-stress`、PAL、6 000 フレーム（`NXBRIDGE=80 NXGHOST=1 NXGAME=1`：全スロット使用、全速、常に射撃）：平均約 125 200、最大約 159 500（NTSC 約 122 000 / 約 157 600。14 MHz の PAL で約 283 500 中 約 103 300 / 約 142 100、NTSC で約 240 000 中 約 100 400 / 約 140 500、遅れなし）。
 
 1 フレームは PAL で約 567 000 クロック、NTSC で約 481 000（14 MHz ではその半分）。フレームの処理は `apply` の始め（`wait_frame` の後）から `frame_done` まで：待ち以外のすべて。そのうち `apply`（とその中の `panel_frame`）は約 13 900（`NXHISTAPPLY`）、半分はスプライトのリスト（315 バイト）；下のヒストグラムはその後から数えます。ルーチンの時間は自分の命令だけで、呼ぶルーチンはそれぞれの名前で数えます。
 
@@ -17,7 +17,7 @@ Z80 プログラマ向け：ZX Spectrum Next 独自のコード、`src/next/`（
 
 | 部分 | A | B |
 |---|---|---|
-| 表示：物体の配置と衝突（`display_simple`、`display_objs`、`display_hits`） | 16 000 | 32 400 |
+| 表示：物体の配置と衝突（`display_simple`、`display_objs`、`display_hits`） | 16 000 | 32 000 |
 | 音（`pokey_frame`、`snd_*`、`pk_*`、`ay_*`、`sound_driver`） | 21 300 | 32 200 |
 | 川の新しい行（`river_gen`、`render_line`、`rl_cols`、`rl_next`） | 15 100 | 34 900 |
 | スプライトと Copper のリスト（`build_sprites`、`deco_frame`、`pl_*`、`build_copper`） | 2 900 | 3 300 |
@@ -32,8 +32,8 @@ Z80 プログラマ向け：ZX Spectrum Next 独自のコード、`src/next/`（
 | `display`（自身のコード） | 4 500 | 8 700 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
 | `ds_obj` | 3 200 | 7 300 | display_objs |
-| `ds_edge_test` | 2 000 | 6 600 | display_simple |
-| `dh_pf` | 2 300 | 5 000 | dh_pf |
+| `ds_edge_test` | 2 000 | 6 300 | display_simple |
+| `dh_pf` | 2 300 | 4 900 | dh_pf |
 | `move_objects` | 1 200 | 2 300 | game |
 | `snd_fill` | 2 800 | 2 800 | sound |
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |

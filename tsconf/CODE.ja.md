@@ -29,8 +29,8 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 
 時間は TSConf コアの 14 MHz（CPU のクロック）でのティック数で、1 フレームは約 286 800。tscheck のヒストグラム（`TSHISTALL=ファイル`、次に `python3 src/next/tools/prof.py build/test.sym ファイル 60`、フレーム数で割る）から、チェック用ビルド（`-DTEST`：ゲームのコード。どちらにも画面メモリーはない）で。General Sound あり、なのでノイズはメイン CPU に何も負担をかけない。2 つの実行：
 
-- **A**：bot 1、開始から 3 000 フレーム：仕事は 1 フレーム平均約 36 100、最大約 54 500；
-- **B**：橋 80 から `-stress`、6 000 フレーム（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：全スロット使用、全速、撃ちっぱなし）：平均約 59 200、最大約 81 200。
+- **A**：bot 1、開始から 3 000 フレーム：仕事は 1 フレーム平均約 35 900、最大約 54 500；
+- **B**：橋 80 から `-stress`、6 000 フレーム（`TSBRIDGE=80 TSGHOST=1 NXGAME=1 … -bot 1 -stress`：全スロット使用、全速、撃ちっぱなし）：平均約 58 800、最大約 77 900。
 
 処理は `apply` の始め（`wait_frame` の後）から `frame_done` まで：フレーム割り込みの待ち以外すべて。下の各部分はヒストグラムからで、すべての命令を数える：`apply` と割り込みも含む。
 
@@ -38,7 +38,7 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 
 | 部分 | A | B |
 |---|---|---|
-| 表示：物体の配置と衝突、物体のスプライト（`display`、`ds_*`、`dh_*`、`hit_*`、`obj_off`） | 15 000 | 29 600 |
+| 表示：物体の配置と衝突、物体のスプライト（`display`、`ds_*`、`dh_*`、`hit_*`、`obj_off`） | 15 000 | 29 400 |
 | 新しい川のライン（`river_gen`、`render_line`、`line_done`、`push_line`） | 4 200 | 9 800 |
 | ほかのスプライト（`build_sprites`、`pl_*`、`deco_*`、`sfile_put`） | 2 600 | 3 400 |
 | `apply`、パネル、割り込み（`apply`、`panel_frame`、`panel_draw`、`irq`、パネル表示） | 5 100 | 5 200 |
@@ -51,7 +51,7 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 |---|---|---|---|
 | `display`（自身のコード） | 4 400 | 8 600 | display_simple |
 | `ds_obj` | 2 400 | 5 700 | display_objs |
-| `ds_edge_test` | 1 700 | 5 600 | display_simple |
+| `ds_edge_test` | 1 700 | 5 400 | display_simple |
 | `dh_pf` | 2 100 | 4 500 | dh_pf |
 | `render_line` | 1 600 | 3 800 | render |
 | `move_objects` | 1 100 | 2 100 | game |

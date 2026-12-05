@@ -12,7 +12,7 @@ liczbę klatek), na wersji do sprawdzania (kod gry: pamięci ekranu nie ma w ża
 przebiegi:
 
 - **A**: PAL, bot 1, 3 000 klatek od startu (zwykła wczesna gra): ~76 800 na klatkę średnio, ~159 900 najwyżej;
-- **B**: `-stress` od mostu 80, PAL, 6 000 klatek (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: wszystkie sloty zajęte, pełna prędkość, ciągły ogień): ~125 400 średnio, ~159 500 najwyżej (NTSC ~122 000 / ~157 600; przy 14 MHz PAL ~103 300 / ~142 100 z ~283 500, NTSC ~100 400 / ~140 500 z ~240 000, żadna spóźniona).
+- **B**: `-stress` od mostu 80, PAL, 6 000 klatek (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: wszystkie sloty zajęte, pełna prędkość, ciągły ogień): ~125 200 średnio, ~159 500 najwyżej (NTSC ~122 000 / ~157 600; przy 14 MHz PAL ~103 300 / ~142 100 z ~283 500, NTSC ~100 400 / ~140 500 z ~240 000, żadna spóźniona).
 
 Klatka ma ~567 000 taktów w PAL i ~481 000 w NTSC (połowę przy 14 MHz). Praca klatki to czas od początku `apply` (po `wait_frame`) do `frame_done`: wszystko oprócz czekania. `apply` (a z nim `panel_frame`) to ~13 900 z niej (`NXHISTAPPLY`), połowa to lista sprite'ów (315 bajtów); histogram niżej zaczyna się po nim. Czas procedury to tylko jej własne instrukcje: procedury, które wywołuje, liczą się pod własnymi nazwami.
 
@@ -20,7 +20,7 @@ Według części (A / B):
 
 | część | A | B |
 |---|---|---|
-| wyświetlanie: rozmieszczanie obiektów i kolizje (`display_simple`, `display_objs`, `display_hits`) | 16 000 | 32 400 |
+| wyświetlanie: rozmieszczanie obiektów i kolizje (`display_simple`, `display_objs`, `display_hits`) | 16 000 | 32 000 |
 | dźwięk (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 300 | 32 200 |
 | nowe wiersze rzeki (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 100 | 34 900 |
 | sprite'y i lista Coppera (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
@@ -35,8 +35,8 @@ Najdroższe procedury (A / B):
 | `display` (własny kod) | 4 500 | 8 700 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
 | `ds_obj` | 3 200 | 7 300 | display_objs |
-| `ds_edge_test` | 2 000 | 6 600 | display_simple |
-| `dh_pf` | 2 300 | 5 000 | dh_pf |
+| `ds_edge_test` | 2 000 | 6 300 | display_simple |
+| `dh_pf` | 2 300 | 4 900 | dh_pf |
 | `move_objects` | 1 200 | 2 300 | game |
 | `snd_fill` | 2 800 | 2 800 | sound |
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
