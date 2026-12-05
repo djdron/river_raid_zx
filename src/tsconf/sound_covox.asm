@@ -109,10 +109,11 @@ cvx_start:
 ; pk_channel's quotients D / P for the dividends DIV_D0 to DIV_D0 + 319 and the periods 6-255
 ; (DIV_PAGE: those a frame's channels divide by; 7 to 256 x 4 ticks to the frame's end), into
 ; window 1 page by page (WORK_PAGE back after): for each period its first quotient and rest
-; by subtraction, then a step at a time
+; by subtraction, then down the rows, the quotient one more every period's rows (B: the rows
+; to it), a page's end by H's sign
 div_make:
 	ld e,6				; E: the period
-.p	ld hl,DIV_D0			; C: DIV_D0 / P, D: the rest
+.p	ld hl,DIV_D0			; C: DIV_D0 / P, B: P less the rest
 	ld d,0
 	ld c,d
 .q	or a
@@ -121,34 +122,34 @@ div_make:
 	inc c
 	jr .q
 .r	add hl,de
-	ld d,l
-	ld l,e				; HL: the period's byte in the row
-	ld a,DIV_PAGE
-.pg	push bc
+	ld a,e
+	sub l
+	ld b,a
+	ld l,e				; HL: the period's byte in the first row
+	ld d,DIV_PAGE			; D: the page
+	call .pg
+.row	ld (hl),c
+	inc h
+	jp m,.next
+.nx	djnz .row
+	ld b,e
+	inc c
+	jp .row
+.next	inc d				; the page's end: the next, or the period done
+	ld a,d
+	cp DIV_PAGE + DIV_DN / 64
+	jr nc,.pend
+	call .pg
+	jp .nx
+.pend	inc e
+	jr nz,.p
+	ld a,WORK_PAGE
+	ld d,a
+.pg	push bc				; page D at window 1, H its first row
 	ld bc,PAGE1
-	out (c),a
+	out (c),d
 	pop bc
 	ld h,$40
-.row	ld (hl),c
-	inc d
-	ld b,a
-	ld a,d
-	cp e
-	ld a,b
-	jr c,1F
-	ld d,0
-	inc c
-1:	inc h
-	bit 7,h
-	jr z,.row
-	inc a
-	cp DIV_PAGE + DIV_DN / 64
-	jr c,.pg
-	inc e
-	jr nz,.p
-	ld bc,PAGE1
-	ld a,WORK_PAGE
-	out (c),a
 	ret
 	assert DIV_DN % 64 == 0
 
