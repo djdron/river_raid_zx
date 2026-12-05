@@ -178,21 +178,21 @@ ds_edge_test:
 	ld b,a
 	ld c,a
 .row	ld h,high eg_e1			; first the object's box (X to X + its width) against the
-	ld a,e				; line's water gaps (eg_*): inside one, no edge pixel near
-	cp (hl)
-	jr c,.g2
+	ld a,e				; line's water gaps (eg_*): inside one, no edge pixel near;
+	cp (hl)				; gap 1 first (.row2: gap 2 first)
+	jr c,.a2
 	inc h
 	ld a,(hl)
 	cp d
 	jr nc,.row_on
-.g2	ld h,high eg_e3
+.a2	ld h,high eg_e3
 	ld a,e
 	cp (hl)
 	jr c,.look
 	inc h
 	ld a,(hl)
 	cp d
-	jr nc,.row_on
+	jr nc,.on2			; inside gap 2: the next rows try it first (below)
 .look	push de				; else the row's first and last dots against the line's
 	push hl				; numbers (ln_edge); DE: the row, ds_rowp less the rows gone
 	ld a,c				; (C >= B: no carry)
@@ -247,6 +247,27 @@ ds_edge_test:
 .row_on	inc l
 	djnz .row
 .none	xor a
+	ret
+.row2	ld h,high eg_e3			; gap 2 first (an object stays in its channel: by an island,
+	ld a,e				; gap 1 is the other one)
+	cp (hl)
+	jr c,.b1
+	inc h
+	ld a,(hl)
+	cp d
+	jr nc,.on2
+.b1	ld h,high eg_e1
+	ld a,e
+	cp (hl)
+	jr c,.look
+	inc h
+	ld a,(hl)
+	cp d
+	jr nc,.row_on
+	jr .look
+.on2	inc l
+	djnz .row2
+	xor a
 	ret
 ds_clocks:	db 8, 16, 8, 32		; (a size's clocks, by its bits 1-0)
 	assert low ds_clocks <= $FC
