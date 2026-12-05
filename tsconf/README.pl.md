@@ -56,7 +56,7 @@ Kod źródłowy procedura po procedurze, co zmieniono we wspólnym kodzie Next, 
   7: obie się mieszczą, bez spóźnień nawet na pełnej prędkości od mostu 80; przy 3,5 MHz zająłby
   ~60%, więc tam próbki stają i grają tylko tony AY (`sound_covox.asm`). Pierścień wypełnia DMA
   płyty. W Xpeccy: włączyć Covox (Covox w Xpeccy+ był obok AY cztery razy cichszy, niż powinien:
-  jego issue 24, naprawione).
+  jego issue 24, naprawione). Liczba impulsów kanału na klatkę pochodzi z tablicy ilorazów (strony 48-79, budowanej przy starcie: ~0,3 s), bez dzielenia.
 
 Przy 14 MHz praca klatki (od apply do zbudowania następnej, wszystko oprócz czekania) zajmuje
 średnio ~36 500 taktów w trybie pokazowym (~50 300 najwyżej), ~58 800 na pełnej prędkości z ciągłym

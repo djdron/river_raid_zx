@@ -61,7 +61,7 @@ Der Quelltext Routine für Routine, was am gemeinsamen Code des Next geändert i
   auch nicht mit voller Geschwindigkeit ab Brücke 80; bei 3,5 MHz bräuchte er ~60%, also hören dort
   die Samples auf und nur die Töne der AYs spielen (`sound_covox.asm`). Den Ring füllt der DMA der
   Platine. In Xpeccy: den Covox einschalten (der Covox von Xpeccy+ war neben den AYs ein Viertel so
-  laut, wie er sein sollte: sein Issue 24, behoben).
+  laut, wie er sein sollte: sein Issue 24, behoben). Die Pulse eines Kanals pro Bild kommen aus einer Tabelle von Quotienten (Seiten 48-79, beim Start erstellt: ~0,3 s), ohne Division.
 
 Bei 14 MHz braucht die Arbeit eines Bildes (vom apply bis das nächste gebaut ist, alles außer dem
 Warten) im Attract-Modus im Schnitt ~36 500 Takte (~50 300 höchstens), ~58 800 mit voller

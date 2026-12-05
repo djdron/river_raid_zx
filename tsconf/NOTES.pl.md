@@ -55,7 +55,7 @@ Takty przy 14 MHz, ~286 800 na klatkę. tscheck: praca od początku `apply` (po 
 | Covox przy 3,5 MHz (bez próbek): bot 1, 6 000 | ~27 200 | ~42 300 | 0 |
 | Covox przy 3,5 MHz (bez próbek): `-stress` od mostu 80, 3 000 | ~46 400 | ~60 200 | 0 |
 | 3,5 MHz, `-stress` od mostu 80 do 169, 60 000 | ~47 800 | ~65 100 | 0 |
-| Covox przy 7 MHz: `-stress` od mostu 80 do 169, 60 000 | ~101 400 | ~139 900 | 0 |
+| Covox przy 7 MHz: `-stress` od mostu 80 do 169, 60 000 | ~100 600 | ~138 400 | 0 |
 | Covox przy 3,5 MHz (bez próbek): `-stress` od mostu 80 do 169, 60 000 | ~46 900 | ~64 400 | 0 |
 
 Przy 3,5 MHz (CAPS + 3) teraz nie spóźnia się żadna klatka, nawet przy pełnej prędkości od mostu 80 ze wszystkimi slotami zajętymi (`-stress`: najwyżej ~65 800 z ~71 700). Gdyby się spóźniła: spóźniona klatka pokazuje poprzednią jeszcze raz (INT klatki przywraca rejestry apply, a `wait_frame` czeka na następny INT, jak Next na swój wiersz); zdarzenie przewijanego napisu też nie ginie (INT najpierw wystawia VSINT następnego i zezwala na INT przed swoim końcem), więc panel nie miga.

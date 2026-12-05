@@ -62,7 +62,7 @@ Il sorgente routine per routine, cosa è cambiato nel codice in comune con il Ne
   nemmeno a piena velocità dal ponte 80; a 3,5 MHz prenderebbe ~60%, quindi lì i campioni si fermano
   e suonano solo i toni degli AY (`sound_covox.asm`). L'anello lo riempie il DMA della scheda madre.
   In Xpeccy: accendere il Covox (il Covox di Xpeccy+ era un quarto di quanto dovrebbe accanto agli
-  AY: la sua issue 24, corretta).
+  AY: la sua issue 24, corretta). Gli impulsi di un canale a fotogramma vengono da una tabella di quozienti (pagine 48-79, fatta all'avvio: ~0,3 s), senza divisione.
 
 A 14 MHz il lavoro di un fotogramma (dall'apply a quando il successivo è pronto, tutto tranne
 l'attesa) prende in media ~36 500 cicli in modalità attract (~50 300 al massimo), ~58 800 a piena

@@ -59,7 +59,7 @@ The source routine by routine, what changed in the Next's shared code, and a tab
   of a 14 MHz frame and ~31% of a 7 MHz one: both fit, none late even at full speed from bridge
   80; at 3.5 MHz it would take ~60%, so there the samples stop and only the AYs' tones play
   (`sound_covox.asm`). Its ring is filled by the board's DMA. On Xpeccy: turn the Covox on (Xpeccy+'s Covox was a
-  quarter as loud as it should be next to the AYs: its issue 24, fixed).
+  quarter as loud as it should be next to the AYs: its issue 24, fixed). A channel's pulses a frame come from a table of quotients (pages 48-79, made at the start: ~0.3 s), not a division.
 
 At 14 MHz a frame's work (from the apply to the next frame built, all but the wait) takes ~36 500
 ticks on average in the attract mode (~50 300 at most), ~58 800 at full speed always firing from

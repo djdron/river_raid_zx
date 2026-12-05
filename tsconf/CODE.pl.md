@@ -100,7 +100,7 @@ Okna 16K i strony w nich (strony 16K płyty):
 
 Obrazy: rzeka od strony 32 (`VID_PAGE`, 16 stron: 512 linii po 512 bajtów, z każdej widać 320
 punktów), mapa kafelków (obu warstw) w stronie 7, punkty kafelków (warstwy 0 i znaków panelu)
-od strony 8, 512×512 punktów sprite'ów w stronach 24–31 (`SGPAGE`). Kod INIT_PAGE kończy się na
+od strony 8, 512×512 punktów sprite'ów w stronach 24–31 (`SGPAGE`), ilorazy `pk_channel` na Covox w stronach 48–79 (`DIV_PAGE`). Kod INIT_PAGE kończy się na
 ~$0D68, bufory strony roboczej na $7600. Okno FM jest włączone na stałe: nic innego nie może
 używać $E000–$E3FF, a $E400–$E4FF to jego rejestry (jest tam `palette_lo`, tylko do odczytu).
 
@@ -272,6 +272,7 @@ Praca General Sound wykonywana przez główny procesor, gdy start nie znajdzie k
 | procedura | wywoływana | co i jak |
 |---|---|---|
 | `covox_init` | `start`, gdy `gs_load` nie znalazł karty | Strona 4 pod $0000: `poly_make` (16K licznika 17-bitowego), `tables_make` (`snd_tables`, `snd_mod15/31`, `g4_tab` w stronie 5); pierścień ($F800–$FBFF) i kanały wyciszone; `snd_w` i miejsce przerwania na początek pierścienia; `cv_on` 1. |
+| `div_make` | `covox_init` | Ilorazy D / P `pk_channel` dla każdej dzielnej 0–1919 (najwyżej 4 × `SND_SKIP` próbek minus takt pierwszego impulsu, 0–255) i okresu 6–255 (AUDF 5–254): strona 48 + P / 8 (`DIV_PAGE`) przez okno 1, $4000 + (P & 7) × $800 + D — młodszy bajt ilorazu (jego bit 8: starszy bajt D nie mniejszy niż P, liczony przy odczycie). Zapisywane przez PUSH z góry w dół przy wyłączonych INT: seria P bajtów każdego ilorazu, po dwa na PUSH (~0,34 s przy 14 MHz). | |
 | `line_int` | przerwanie liniowe (wektor $FD), każda linia | Próbka z pierścienia do portu $FB (`ld a,(nn)`: jego argument to `SND_RP`); DDA (`DDA_STEP` 253 z 256) przesuwa miejsce swoim przeniesieniem (`adc a,0`, bez skoku): młodszy bajt argumentu, starszy raz na 256, w pierścieniu 1K przez `and $FB`. ~145 taktów, 320 na klatkę. |
 | `cvx_frame` | `snd_frame` (przy `cv_on`) | Przy 3,5 MHz (`cpu_spd` 0) tylko `ay_frame`, za pierwszym razem INT linii wyłączone (INTMASK 1, `cv_live` 0); po powrocie najpierw `cvx_start`. Inaczej strona 4 pod $0000, `pokey_frame` (próbki od `snd_w`, do `SND_LEAD` (640) przed INT; tony pominięte), strona Atari z powrotem. |
 | `cvx_start` | `restart`, `cvx_frame` | Zaraz po INT klatki: pierścień, `snd_w`, `SND_RP` i DDA od początku, `cv_live` 1, INTMASK 3 (także INT linii): próbki stoją względem klatek tak samo, jakkolwiek długo trwał start. | |

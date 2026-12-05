@@ -100,7 +100,7 @@ below $4000 are the start's work in INIT_PAGE: leave them out.)
 
 The pictures: the river from page 32 (`VID_PAGE`, 16 pages: 512 lines of 512 bytes, 320 dots of
 each shown), the tile map (both layers) in page 7, the tiles' dots (layer 0's and the panel's
-characters) from page 8, the sprites' 512×512 dots in pages 24–31 (`SGPAGE`). The INIT_PAGE's
+characters) from page 8, the sprites' 512×512 dots in pages 24–31 (`SGPAGE`), `pk_channel`'s quotients on the Covox in pages 48–79 (`DIV_PAGE`). The INIT_PAGE's
 code ends at ~$0D68, the work page's buffers at $7600. The FM window is on for good: nothing
 else may use $E000–$E3FF, and $E400–$E4FF are its registers (`palette_lo` is there, read only).
 
@@ -273,6 +273,7 @@ The General Sound's work done by the main CPU when the start finds no card: `pok
 | routine | called | what and how |
 |---|---|---|
 | `covox_init` | `start`, when `gs_load` found no card | Page 4 at $0000: `poly_make` (the 17-bit counter's 16K), `tables_make` (`snd_tables`, `snd_mod15/31`, `g4_tab` in page 5); the ring ($F800–$FBFF) and the channels quiet; `snd_w` and the INT's place at the ring's start; `cv_on` 1. |
+| `div_make` | `covox_init` | `pk_channel`'s quotients D / P for every dividend 0–1919 (4 × `SND_SKIP` samples at most, less the first pulse's tick, 0–255) and period 6–255 (AUDF 5–254): page 48 + P / 8 (`DIV_PAGE`) through window 1, $4000 + (P & 7) × $800 + D the quotient's low byte (its bit 8: D's high byte not below P, worked out when read). Written by PUSH from the top down, the INTs off: each quotient's run of P bytes, two a push (~0.34 s at 14 MHz). | |
 | `line_int` | the line INT (vector $FD), every line | The ring's sample to port $FB (`ld a,(nn)`: its operand `SND_RP`); a DDA (`DDA_STEP` 253 of 256) steps the place by its carry (`adc a,0`, no jump): the operand's low byte, the high one a time in 256, wrapped round the 1K ring by `and $FB`. ~145 ticks, 320 a frame. |
 | `cvx_frame` | `snd_frame` (with `cv_on`) | At 3.5 MHz (`cpu_spd` 0) only `ay_frame`, the line INT off (INTMASK 1, `cv_live` 0) the first time; back from it `cvx_start` first. Else page 4 at $0000, `pokey_frame` (the samples from `snd_w`, up to `SND_LEAD` (640) ahead of the INT; the tones left out), the Atari's page back. |
 | `cvx_start` | `restart`, `cvx_frame` | Right after a frame's INT: the ring, `snd_w`, `SND_RP` and the DDA from their start, `cv_live` 1, INTMASK 3 (the line INT too): the samples stand to the frames the same way however long the start took. | |

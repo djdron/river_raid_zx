@@ -106,7 +106,7 @@ Ventanas de 16K y las páginas que contienen (las páginas de 16K de la placa):
 Las imágenes: el río desde la página 32 (`VID_PAGE`, 16 páginas: 512 líneas de 512 bytes, de
 cada una se ven 320 puntos), el mapa de tiles (las dos capas) en la página 7, los puntos de los
 tiles (los de la capa 0 y los caracteres del panel) desde la página 8, los 512×512 puntos de
-los sprites en las páginas 24–31 (`SGPAGE`). El código de INIT_PAGE acaba en ~$0D68, los
+los sprites en las páginas 24–31 (`SGPAGE`), los cocientes de `pk_channel` en el Covox en las páginas 48–79 (`DIV_PAGE`). El código de INIT_PAGE acaba en ~$0D68, los
 búferes de la página de trabajo en $7600. La ventana FM está encendida para siempre: nada más
 puede usar $E000–$E3FF, y $E400–$E4FF son sus registros (`palette_lo` está allí, solo leída).
 
@@ -283,6 +283,7 @@ El trabajo de la General Sound hecho por la CPU principal cuando el arranque no 
 | rutina | llamada | qué y cómo |
 |---|---|---|
 | `covox_init` | `start`, si `gs_load` no encontró tarjeta | Página 4 en $0000: `poly_make` (los 16K del contador de 17 bits), `tables_make` (`snd_tables`, `snd_mod15/31`, `g4_tab` en la página 5); el anillo ($F800–$FBFF) y los canales en silencio; `snd_w` y el sitio de la INT al principio del anillo; `cv_on` 1. |
+| `div_make` | `covox_init` | Los cocientes D / P de `pk_channel` para cada dividendo 0–1919 (como mucho 4 × `SND_SKIP` muestras, menos el tick del primer impulso, 0–255) y periodo 6–255 (AUDF 5–254): página 48 + P / 8 (`DIV_PAGE`) por la ventana 1, $4000 + (P & 7) × $800 + D el byte bajo del cociente (su bit 8: el byte alto de D no por debajo de P, calculado al leer). Escritos con PUSH de arriba abajo, las INT apagadas: la serie de P bytes de cada cociente, dos por PUSH (~0,34 s a 14 MHz). | |
 | `line_int` | la INT de línea (vector $FD), cada línea | La muestra del anillo al puerto $FB (`ld a,(nn)`: su operando es `SND_RP`); un DDA (`DDA_STEP` 253 de 256) avanza el sitio con su acarreo (`adc a,0`, sin salto): el byte bajo del operando, el alto una vez de cada 256, por el anillo de 1K con `and $FB`. ~145 ticks, 320 por fotograma. |
 | `cvx_frame` | `snd_frame` (con `cv_on`) | A 3,5 MHz (`cpu_spd` 0) solo `ay_frame`, la primera vez la INT de línea apagada (INTMASK 1, `cv_live` 0); al volver de ahí primero `cvx_start`. Si no, la página 4 en $0000, `pokey_frame` (las muestras desde `snd_w`, hasta `SND_LEAD` (640) por delante de la INT; los tonos fuera), la página del Atari de vuelta. |
 | `cvx_start` | `restart`, `cvx_frame` | Justo después de una INT del fotograma: el anillo, `snd_w`, `SND_RP` y el DDA desde el principio, `cv_live` 1, INTMASK 3 (también la INT de línea): las muestras quedan respecto a los fotogramas igual, dure lo que dure el arranque. | |

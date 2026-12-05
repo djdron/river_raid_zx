@@ -62,7 +62,7 @@ El código fuente rutina a rutina, qué cambió en el código compartido con el 
   ni siquiera a toda velocidad desde el puente 80; a 3,5 MHz ocuparía ~60%, así que ahí las muestras
   se detienen y solo suenan los tonos de los AY (`sound_covox.asm`). El anillo lo llena el DMA de la
   placa. En Xpeccy: encender el Covox (el Covox de Xpeccy+ sonaba a un cuarto de lo debido junto a
-  los AY: su issue 24, corregida).
+  los AY: su issue 24, corregida). Los impulsos de un canal por fotograma salen de una tabla de cocientes (páginas 48-79, hecha al arrancar: ~0,3 s), sin división.
 
 A 14 MHz el trabajo de un fotograma (desde el apply hasta que el siguiente está hecho, todo menos la
 espera) ocupa de media ~36 500 ciclos en el modo de demostración (~50 300 como mucho), ~58 800 a

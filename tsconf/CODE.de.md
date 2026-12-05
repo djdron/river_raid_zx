@@ -104,7 +104,7 @@ Adressen unter $4000 sind die Arbeit des Starts in INIT_PAGE: weglassen.)
 Die Bilder: der Fluss ab Seite 32 (`VID_PAGE`, 16 Seiten: 512 Zeilen zu 512 Byte, von jeder 320
 Punkte sichtbar), die Tilemap (beide Ebenen) in Seite 7, die Punkte der Tiles (die der Ebene 0
 und die Zeichen des Panels) ab Seite 8, die 512×512 Punkte der Sprites in den Seiten 24–31
-(`SGPAGE`). Der Code der INIT_PAGE endet bei ~$0D68, die Puffer der Arbeitsseite bei $7600. Das
+(`SGPAGE`), die Quotienten von `pk_channel` auf dem Covox in den Seiten 48–79 (`DIV_PAGE`). Der Code der INIT_PAGE endet bei ~$0D68, die Puffer der Arbeitsseite bei $7600. Das
 FM-Fenster ist dauerhaft an: nichts anderes darf $E000–$E3FF benutzen, und $E400–$E4FF sind
 seine Register (`palette_lo` liegt dort, nur gelesen).
 
@@ -279,6 +279,7 @@ Die Arbeit der General Sound, von der Haupt-CPU getan, wenn der Start keine Kart
 | Routine | aufgerufen | was und wie |
 |---|---|---|
 | `covox_init` | `start`, wenn `gs_load` keine Karte fand | Seite 4 an $0000: `poly_make` (die 16K des 17-Bit-Zählers), `tables_make` (`snd_tables`, `snd_mod15/31`, `g4_tab` in Seite 5); der Ring ($F800–$FBFF) und die Kanäle still; `snd_w` und die Stelle des INT an den Anfang des Rings; `cv_on` 1. |
+| `div_make` | `covox_init` | Die Quotienten D / P von `pk_channel` für jeden Dividenden 0–1919 (höchstens 4 × `SND_SKIP` Samples, weniger dem Takt des ersten Pulses, 0–255) und jede Periode 6–255 (AUDF 5–254): Seite 48 + P / 8 (`DIV_PAGE`) über Fenster 1, $4000 + (P & 7) × $800 + D das niedrige Byte des Quotienten (sein Bit 8: das hohe Byte von D nicht unter P, beim Lesen ermittelt). Mit PUSH von oben nach unten geschrieben, die INTs aus: jedes Quotienten Lauf von P Bytes, zwei pro PUSH (~0,34 s bei 14 MHz). | |
 | `line_int` | der Zeilen-INT (Vektor $FD), jede Zeile | Das Sample des Rings an Port $FB (`ld a,(nn)`: sein Operand `SND_RP`); ein DDA (`DDA_STEP` 253 von 256) rückt die Stelle mit seinem Übertrag weiter (`adc a,0`, ohne Sprung): das Low-Byte des Operanden, das High-Byte einmal in 256, im Ring von 1K mit `and $FB`. ~145 Takte, 320 pro Bild. |
 | `cvx_frame` | `snd_frame` (mit `cv_on`) | Bei 3,5 MHz (`cpu_spd` 0) nur `ay_frame`, beim ersten Mal der Zeilen-INT aus (INTMASK 1, `cv_live` 0); zurück davon zuerst `cvx_start`. Sonst Seite 4 bei $0000, `pokey_frame` (die Samples ab `snd_w`, bis `SND_LEAD` (640) vor dem INT; die Töne ausgelassen), die Seite des Atari zurück. |
 | `cvx_start` | `restart`, `cvx_frame` | Gleich nach einem Bild-INT: Ring, `snd_w`, `SND_RP` und DDA von vorn, `cv_live` 1, INTMASK 3 (auch der Zeilen-INT): Die Samples stehen zu den Bildern gleich, wie lange der Start auch dauerte. | |
