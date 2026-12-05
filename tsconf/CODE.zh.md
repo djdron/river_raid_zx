@@ -104,26 +104,14 @@
 
 绘制画面时，中断来两次，在 `apply` 设好的列表（`ev_panel`）的事件处：EV_T1X 在滚动字幕那一行（图块层 1 的 X，T1XOFFS），然后是面板下方的帧中断（EV_END）。每次都在前一行的右边框处到来（HSINT = 208），而 T1XOFFS 从下下行起生效，所以在任何 CPU 速度下、无论工作做到哪里，字幕都在正确位置。面板不需要别的中断：图块层 1 的 Y 从不改变，其 X 从帧顶起就是面板的（`river_regs`）。河岸的颜色也不需要：每行的点都在唯一调色板中其颜色的那一项里。
 
-### 一帧里各部分的先后
+### 一帧中的声音和 INT
 
-上面的步骤按执行顺序展开，以 Covox 为例。General Sound 只有声音不同：`apply` 把寄存器发给声卡（`snd_out`），`snd_frame` 只输出 AY 的音调。
+一帧的共同顺序见 [../CODE.zh.md](../CODE.zh.md) 的“一帧中的顺序”。TS-Conf 自己的部分：
 
-始终在帧代码之上运行：
-
-- `line_int` 每帧约 320 次，从环形缓冲区输出下一个采样（3.5 MHz 时关闭）；
-- 事件 INT：滚动字幕行（EV_T1X），然后是面板下方的帧 INT（EV_END）。
-
-1. `apply`，紧接 `wait_frame`：`river_regs`（本帧的滚动和颜色）、`panel_frame`（面板数字、滚动字幕）、`sfile_put`（用 DMA 把精灵写入 SFILE）。
-2. `panel_draw`：变化的字符写入正在显示的地图，赶在电子束到达之前。
-3. `snd_frame` → `cvx_frame` → `pokey_frame`：POKEY 各通道（`pk_channel`，然后 `pk_noise` 或 `pk_g4`）把跳变写入环形缓冲区；计算 AY 音调（`ay_frame`）的同时 DMA 清零一段缓冲区；`snd_sum` 把跳变变成电平。
-4. `main_frame` 开头：为画面拍快照，`read_input`，`prepare`（屏幕下方的坦克和炮弹、生命、桥、分数）。
-5. `display`：`dh_lists`、`obj_off`、`dh_sprites`（`dh_pf`：飞机、子弹、导弹和坦克对河岸；`dh_pair`：精灵之间）。然后对每个物体槽：`ds_obj`（它的精灵）、`ds_edge_test`（碰到河岸，用于掉头）、`dh_obj`（与子弹、炮弹和飞机的碰撞）。
-6. `build_sprites`：飞机、子弹、导弹、河岸装饰。
-7. `main_loop`：`random_read`、`drive_tank`、`move_objects`（按第 5 步的碰岸标志移动、动画和掉头），然后 `fly_plane`（按第 5 步的碰撞 `crash` 或 `explode`，`steer`、`change_speed`、射击），或爆炸和新的一条命。接着 `main_loop_end`：`move_missile`、`move_shell`、`scroll_river`。每出现一行新的河流就 `push_line`：`next_line`（`count_lines`、`change_island`、`move_bank`、`start_decoration`、带 `place_object` 的 `draw_line`、`scroll_objects`），然后 `render_line` 把这一行画进画面。
-8. `vbi`：`sound_driver`（下一帧的 POKEY 寄存器）、`bank_colour`、`scroller_step`、`random_step`、帧计数。
-9. `frame_done` → `wait_frame`，回到第 1 步。
-
-第 5 步的碰撞是按已经显示的画面算的，第 7 步在同一帧里读取它们。Atari 上也是这样：硬件在画帧时捕捉碰撞，游戏之后再读。
+- 始终在帧代码之上，按事件来 INT：滚动字幕行（EV_T1X），然后是面板下方的帧 INT（EV_END）。Covox 上还有 `line_int`：每帧约 320 次从环形缓冲区输出下一个采样（3.5 MHz 时关闭）。
+- `apply`，紧接 `wait_frame`：`river_regs`（本帧的滚动和颜色）、`panel_frame`（面板数字、滚动字幕）、`sfile_put`（用 DMA 把精灵写入 SFILE）；使用 General Sound 时还有 `snd_out`（声卡的寄存器）。
+- `panel_draw`：变化的字符写入正在显示的地图，赶在电子束到达之前。
+- `snd_frame`。General Sound 上只有 AY 音调。Covox 上 `cvx_frame` → `pokey_frame`：POKEY 各通道（`pk_channel`，然后 `pk_noise` 或 `pk_g4`）把跳变写入环形缓冲区；计算 AY 音调（`ay_frame`）的同时 DMA 清零一段缓冲区；`snd_sum` 把跳变变成电平。
 
 ---
 

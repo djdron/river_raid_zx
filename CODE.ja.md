@@ -4,6 +4,24 @@
 
 コードを読みたい、あるいは速くしたい Z80 プログラマ向け：両移植が `src/` で共有するコード（ゲームロジック、川の生成器、オブジェクトの配置と衝突、パネルの文字、サウンドドライバと POKEY のサンプル）。ファイルごとに：中身、各ルーチンの仕事、誰がいつ呼ぶか、どう動くか、コスト（Next のクロック、A / B は [next/CODE.ja.md](next/CODE.ja.md) と同じ）。機種ごとの違いは `ifdef NEXTBUILD` / `TSBUILD` の下；各機種独自のファイルは [next/CODE.ja.md](next/CODE.ja.md) と [tsconf/CODE.ja.md](tsconf/CODE.ja.md)。設計の理由は [next/NOTES.ja.md](next/NOTES.ja.md) と [HANDOFF.ja.md](HANDOFF.ja.md)；平易な説明は [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md)。
 
+## 1 フレームの中の順序
+
+1 フレームの中で何がどの順に計算されるか。この部分はすべての移植で同じ（各移植の river_raid.asm の `main_frame`；リセットには専用の短い経路があり、そちらで説明）：
+
+1. 画像のためのスナップショット、`read_input`、`prepare`（画面下の戦車と砲弾、残機、橋、得点）。
+2. `display`：`dh_lists`、`obj_off`、`dh_sprites`（`dh_pf`：飛行機・弾・ミサイル・戦車と岸；`dh_pair`：スプライト同士）。次にオブジェクトのスロットごとに：`ds_obj`（そのスプライト、移植ごとに独自）、`ds_edge_test`（岸に触れたか、方向転換用）、`dh_obj`（弾・砲弾・飛行機との衝突）。
+3. `build_sprites`：飛行機、弾、ミサイル、岸の飾り。
+4. `main_loop`：`random_read`、`drive_tank`、`move_objects`（2 の接触フラグで移動・アニメ・方向転換）、次に `fly_plane`（2 の衝突で `crash` か `explode`、`steer`、`change_speed`、発射）または爆発と新しい残機。続いて `main_loop_end`：`move_missile`、`move_shell`、`scroll_river`。川の新しい行ごとに `push_line`：`next_line`（`count_lines`、`change_island`、`move_bank`、`start_decoration`、`place_object` 付きの `draw_line`、`scroll_objects`）、そして `render_line` がその行を画像に描く。
+5. `vbi`：`sound_driver`（次のフレームの POKEY レジスタ）、`bank_colour`、`scroller_step`、`random_step`、フレームカウンタ。
+6. `wait_frame`、次に移植ごとの部分（下記）、そして 1 へ戻る。
+
+2 の衝突はすでに表示された画像で計算され、4 が同じフレームでそれを読む。Atari でも同じだった：ハードウェアがフレームを描きながら衝突を捉え、ゲームは後でそれを読んだ。
+
+移植ごとの部分：
+
+- **Next**（[next/CODE.ja.md](next/CODE.ja.md) の「1 フレーム」）：`wait_frame` がビームの行をポーリング（NTSC 208、PAL 220）；`apply` がすべてを一度に有効にする（Layer 2 のスクロールと色、スプライトの属性、パネルのタイル、Copper のリスト）；`pokey_frame` がフレームのサンプルを DAC のリングへ、トーンを AY へ。
+- **TS-Conf**（[tsconf/CODE.ja.md](tsconf/CODE.ja.md) の「1 フレーム」）：`wait_frame` が HALT でパネル下のフレーム INT を待つ；次に `apply`、`panel_draw`、`snd_frame`。General Sound では `apply` がカードにレジスタを送り、`snd_frame` は AY のトーンだけを出す。Covox ではサンプルを `snd_frame` 自身が作り、ライン INT が 1 フレームに約 320 回それを出す。
+
 ## play.asm：メインループ（A197–A6EA）
 
 元のゲームがメインループで実行するゲームロジック。C++ 版と同じです。状態は元の RAM のアドレスに置きます。

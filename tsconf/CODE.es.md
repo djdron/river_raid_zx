@@ -134,26 +134,14 @@ no necesita otra interrupción: la Y de la capa de tiles 1 no cambia nunca y su 
 del fotograma es la del panel (`river_regs`). Los colores de la orilla tampoco: los puntos de
 cada línea están en la entrada de su color de la única paleta.
 
-### Qué se ejecuta cuándo en el fotograma
+### Sonido e INT en el fotograma
 
-Los mismos pasos con más detalle, en el orden en que se ejecutan, con el Covox. Con el General Sound solo cambia el sonido: `apply` envía a la tarjeta los registros (`snd_out`), y `snd_frame` solo suena los tonos AY.
+El orden común del fotograma está en «El orden en el fotograma» en [../CODE.es.md](../CODE.es.md). Lo propio de TS-Conf:
 
-Todo el tiempo, por encima del código del fotograma:
-
-- `line_int` ~320 veces por fotograma saca la siguiente muestra del anillo (apagado a 3,5 MHz);
-- la INT en los eventos: el texto que se desplaza (EV_T1X), luego la del fotograma (EV_END) bajo el panel.
-
-1. `apply`, justo después de `wait_frame`: `river_regs` (desplazamiento y colores del fotograma), `panel_frame` (números del panel, texto que se desplaza), `sfile_put` (los sprites al SFILE por DMA).
-2. `panel_draw`: los caracteres cambiados al mapa que se muestra, antes de que llegue el haz.
-3. `snd_frame` → `cvx_frame` → `pokey_frame`: los canales POKEY (`pk_channel`, luego `pk_noise` o `pk_g4`) ponen sus saltos en el anillo; el DMA borra un trozo del anillo mientras se calculan los tonos AY (`ay_frame`); `snd_sum` convierte los saltos en niveles.
-4. Inicio de `main_frame`: la instantánea para la imagen, `read_input`, `prepare` (tanque y proyectil bajo la pantalla, vidas, puentes, puntos).
-5. `display`: `dh_lists`, `obj_off`, `dh_sprites` (`dh_pf`: avión, balas, misil y tanque contra la orilla; `dh_pair`: los sprites entre sí). Luego para cada ranura de objeto: `ds_obj` (su sprite), `ds_edge_test` (toque de la orilla, para girar), `dh_obj` (impactos con bala, proyectil y avión).
-6. `build_sprites`: avión, balas, misil, decoraciones de la orilla.
-7. `main_loop`: `random_read`, `drive_tank`, `move_objects` (paso, animación y giro según la bandera de toque del punto 5), luego `fly_plane` (`crash` o `explode` según las colisiones del punto 5, `steer`, `change_speed`, disparo) o la explosión y una vida nueva. Luego `main_loop_end`: `move_missile`, `move_shell`, `scroll_river`. Por cada línea nueva del río `push_line`: `next_line` (`count_lines`, `change_island`, `move_bank`, `start_decoration`, `draw_line` con `place_object`, `scroll_objects`), luego `render_line` dibuja la línea en la imagen.
-8. `vbi`: `sound_driver` (los registros POKEY del fotograma siguiente), `bank_colour`, `scroller_step`, `random_step`, el contador de fotogramas.
-9. `frame_done` → `wait_frame`, y de nuevo el punto 1.
-
-Las colisiones del punto 5 se calculan sobre la imagen ya mostrada, y el punto 7 las lee en el mismo fotograma. Así era también en el Atari: el hardware detectaba las colisiones mientras dibujaba el fotograma, y el juego las leía después.
+- Todo el tiempo, por encima del código del fotograma, llega la INT en los eventos: el texto que se desplaza (EV_T1X), luego la del fotograma (EV_END) bajo el panel. Con el Covox además `line_int`: ~320 veces por fotograma saca la siguiente muestra del anillo (apagado a 3,5 MHz).
+- `apply`, justo después de `wait_frame`: `river_regs` (desplazamiento y colores del fotograma), `panel_frame` (números del panel, texto que se desplaza), `sfile_put` (los sprites al SFILE por DMA); con el General Sound además `snd_out` (los registros de la tarjeta).
+- `panel_draw`: los caracteres cambiados al mapa que se muestra, antes de que llegue el haz.
+- `snd_frame`. Con el General Sound solo los tonos AY. Con el Covox `cvx_frame` → `pokey_frame`: los canales POKEY (`pk_channel`, luego `pk_noise` o `pk_g4`) ponen sus saltos en el anillo; el DMA borra un trozo del anillo mientras se calculan los tonos AY (`ay_frame`); `snd_sum` convierte los saltos en niveles.
 
 ---
 

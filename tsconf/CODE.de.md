@@ -132,26 +132,14 @@ Panel braucht keinen weiteren Interrupt: das Y der Tile-Ebene 1 ändert sich nie
 ab dem oberen Rand des Frames das des Panels (`river_regs`). Die Uferfarben brauchen auch
 keinen: die Punkte jeder Zeile stehen im Eintrag ihrer Farbe der einen Palette.
 
-### Was im Frame wann läuft
+### Ton und INTs im Frame
 
-Dieselben Schritte genauer, in der Reihenfolge der Ausführung, beim Covox. Beim General Sound unterscheidet sich nur der Ton: `apply` schickt der Karte die Register (`snd_out`), und `snd_frame` gibt nur die AY-Töne aus.
+Die gemeinsame Reihenfolge des Frames steht in „Die Reihenfolge im Frame“ in [../CODE.de.md](../CODE.de.md). Das Eigene von TS-Conf:
 
-Die ganze Zeit, über dem Code des Frames:
-
-- `line_int` gibt ~320-mal pro Frame das nächste Sample aus dem Ring aus (bei 3,5 MHz aus);
-- der INT an den Ereignissen: die Laufschrift (EV_T1X), dann der des Frames (EV_END) unter dem Panel.
-
-1. `apply`, gleich nach `wait_frame`: `river_regs` (Scroll und Farben des Frames), `panel_frame` (Zahlen des Panels, Laufschrift), `sfile_put` (die Sprites per DMA ins SFILE).
-2. `panel_draw`: die geänderten Zeichen in die gezeigte Map, bevor der Strahl dort ist.
-3. `snd_frame` → `cvx_frame` → `pokey_frame`: die POKEY-Kanäle (`pk_channel`, dann `pk_noise` oder `pk_g4`) legen ihre Sprünge in den Ring; DMA löscht ein Stück des Rings, während die AY-Töne berechnet werden (`ay_frame`); `snd_sum` macht aus den Sprüngen Pegel.
-4. Anfang von `main_frame`: der Schnappschuss für das Bild, `read_input`, `prepare` (Panzer und Granate unter dem Bildschirm, Leben, Brücken, Punkte).
-5. `display`: `dh_lists`, `obj_off`, `dh_sprites` (`dh_pf`: Flugzeug, Kugeln, Rakete und Panzer gegen das Ufer; `dh_pair`: die Sprites gegeneinander). Dann für jeden Objektslot: `ds_obj` (sein Sprite), `ds_edge_test` (Berührung des Ufers, zum Wenden), `dh_obj` (Treffer mit Kugel, Granate und Flugzeug).
-6. `build_sprites`: Flugzeug, Kugeln, Rakete, die Dekorationen des Ufers.
-7. `main_loop`: `random_read`, `drive_tank`, `move_objects` (Schritt, Animation und Wenden nach dem Berührungsflag aus 5), dann `fly_plane` (`crash` oder `explode` nach den Kollisionen aus 5, `steer`, `change_speed`, Schuss) oder die Explosion und ein neues Leben. Dann `main_loop_end`: `move_missile`, `move_shell`, `scroll_river`. Für jede neue Flusszeile `push_line`: `next_line` (`count_lines`, `change_island`, `move_bank`, `start_decoration`, `draw_line` mit `place_object`, `scroll_objects`), dann zeichnet `render_line` die Zeile ins Bild.
-8. `vbi`: `sound_driver` (die POKEY-Register für den nächsten Frame), `bank_colour`, `scroller_step`, `random_step`, der Framezähler.
-9. `frame_done` → `wait_frame`, und wieder 1.
-
-Die Kollisionen aus 5 werden am schon gezeigten Bild berechnet, und 7 liest sie im selben Frame. So war es auch auf dem Atari: Die Hardware fing Kollisionen, während sie den Frame zeichnete, und das Spiel las sie danach.
+- Die ganze Zeit, über dem Code des Frames, kommt der INT an den Ereignissen: die Laufschrift (EV_T1X), dann der des Frames (EV_END) unter dem Panel. Beim Covox noch `line_int`: ~320-mal pro Frame gibt er das nächste Sample aus dem Ring aus (bei 3,5 MHz aus).
+- `apply`, gleich nach `wait_frame`: `river_regs` (Scroll und Farben des Frames), `panel_frame` (Zahlen des Panels, Laufschrift), `sfile_put` (die Sprites per DMA ins SFILE); mit dem General Sound noch `snd_out` (die Register der Karte).
+- `panel_draw`: die geänderten Zeichen in die gezeigte Map, bevor der Strahl dort ist.
+- `snd_frame`. Beim General Sound nur die AY-Töne. Beim Covox `cvx_frame` → `pokey_frame`: die POKEY-Kanäle (`pk_channel`, dann `pk_noise` oder `pk_g4`) legen ihre Sprünge in den Ring; DMA löscht ein Stück des Rings, während die AY-Töne berechnet werden (`ay_frame`); `snd_sum` macht aus den Sprüngen Pegel.
 
 ---
 

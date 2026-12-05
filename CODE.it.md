@@ -4,6 +4,24 @@
 
 Per programmatori Z80 che vogliono leggere il codice o renderlo più veloce: il codice che i due port condividono in `src/` (la logica del gioco, il generatore del fiume, il posizionamento degli oggetti e le collisioni, i caratteri del pannello, il driver audio e i campioni di POKEY). Per ogni file: cosa contiene, il compito di ogni routine, chi la chiama e quando, come funziona e quanto costa (i tick del Next, A / B come in [next/CODE.it.md](next/CODE.it.md)). Ciò che differisce tra le macchine è sotto `ifdef NEXTBUILD` / `TSBUILD`; i file propri di ogni macchina sono in [next/CODE.it.md](next/CODE.it.md) e [tsconf/CODE.it.md](tsconf/CODE.it.md). Il perché del progetto è in [next/NOTES.it.md](next/NOTES.it.md) e [HANDOFF.it.md](HANDOFF.it.md); il quadro a parole semplici in [docs/HOW_IT_WORKS.it.md](docs/HOW_IT_WORKS.it.md).
 
+## L'ordine nel fotogramma
+
+Cosa si calcola quando nel fotogramma. Questa parte è uguale in tutti i port (`main_frame` nel river_raid.asm di ogni port; il reset ha un suo percorso breve, descritto lì):
+
+1. L'istantanea per l'immagine, `read_input`, `prepare` (carro e proiettile sotto lo schermo, vite, ponti, punti).
+2. `display`: `dh_lists`, `obj_off`, `dh_sprites` (`dh_pf`: aereo, colpi, missile e carro contro la riva; `dh_pair`: gli sprite tra loro). Poi per ogni slot oggetto: `ds_obj` (il suo sprite, proprio di ogni port), `ds_edge_test` (tocco della riva, per girarsi), `dh_obj` (colpi con proiettile, granata e aereo).
+3. `build_sprites`: aereo, colpi, missile, decorazioni della riva.
+4. `main_loop`: `random_read`, `drive_tank`, `move_objects` (passo, animazione e svolta secondo il flag di tocco del punto 2), poi `fly_plane` (`crash` o `explode` secondo le collisioni del punto 2, `steer`, `change_speed`, sparo) oppure l'esplosione e una nuova vita. Poi `main_loop_end`: `move_missile`, `move_shell`, `scroll_river`. Per ogni nuova riga del fiume `push_line`: `next_line` (`count_lines`, `change_island`, `move_bank`, `start_decoration`, `draw_line` con `place_object`, `scroll_objects`), poi `render_line` disegna la riga nell'immagine.
+5. `vbi`: `sound_driver` (i registri POKEY per il fotogramma dopo), `bank_colour`, `scroller_step`, `random_step`, il contatore dei fotogrammi.
+6. `wait_frame`, poi la parte propria del port (sotto), e di nuovo il punto 1.
+
+Le collisioni del punto 2 si calcolano sull'immagine già mostrata, e il punto 4 le legge nello stesso fotogramma. Così era anche sull'Atari: l'hardware coglieva le collisioni mentre disegnava il fotogramma, e il gioco le leggeva dopo.
+
+Il proprio di ogni port:
+
+- **Next** («Il fotogramma» in [next/CODE.it.md](next/CODE.it.md)): `wait_frame` interroga la riga del raggio (208 NTSC, 220 PAL); `apply` rende tutto attivo insieme (scorrimento e colori di Layer 2, attributi degli sprite, tile del pannello, lista del Copper); `pokey_frame` mette i campioni del fotogramma nell'anello del DAC e i toni sull'AY.
+- **TS-Conf** («Il fotogramma» in [tsconf/CODE.it.md](tsconf/CODE.it.md)): `wait_frame` attende con HALT l'INT del fotogramma sotto il pannello; poi `apply`, `panel_draw`, `snd_frame`. Con il General Sound `apply` manda alla scheda i registri, e `snd_frame` suona solo i toni AY. Con il Covox i campioni li fa `snd_frame` stesso, e l'INT di riga li suona ~320 volte a fotogramma.
+
 ## play.asm: il ciclo principale (A197–A6EA)
 
 La logica del gioco che l'originale esegue nel suo ciclo principale, come la ha il port in C++.

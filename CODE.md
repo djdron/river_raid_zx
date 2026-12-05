@@ -4,6 +4,24 @@ English | [Русский](CODE.ru.md) | [Українська](CODE.uk.md) | [D
 
 For Z80 programmers who want to read the code or make it faster: the code both ports share, in `src/` (the game's logic, the river's generator, the objects' placement and collisions, the panel's characters, the sound driver and POKEY's samples). For each file: what is in it, each routine's job, who calls it and when, how it works, and what it costs (the Next's ticks, A / B as in [next/CODE.md](next/CODE.md)). What differs between the machines is under `ifdef NEXTBUILD` / `TSBUILD`; each machine's own files are in [next/CODE.md](next/CODE.md) and [tsconf/CODE.md](tsconf/CODE.md). The why behind the design is in [next/NOTES.md](next/NOTES.md) and [HANDOFF.md](HANDOFF.md); the plain-words picture in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
+## The order in a frame
+
+What is worked out when in a frame. This part is the same in all ports (`main_frame` in each port's river_raid.asm; a reset has its own short path, described there):
+
+1. The snapshot for the picture, `read_input`, `prepare` (the tank and shell below the screen, lives, bridges, score).
+2. `display`: `dh_lists`, `obj_off`, `dh_sprites` (`dh_pf`: the plane, bullets, missile and tank against the bank; `dh_pair`: the sprites against each other). Then for each object slot: `ds_obj` (its sprite, each port's own), `ds_edge_test` (touching the bank, for turning), `dh_obj` (hits with the bullet, shell and plane).
+3. `build_sprites`: the plane, bullets, missile, the bank's decorations.
+4. `main_loop`: `random_read`, `drive_tank`, `move_objects` (step, animation and turning by the touch flag from 2), then `fly_plane` (`crash` or `explode` by the collisions from 2, `steer`, `change_speed`, firing) or the explosion and a new life. Then `main_loop_end`: `move_missile`, `move_shell`, `scroll_river`. For each new river line `push_line`: `next_line` (`count_lines`, `change_island`, `move_bank`, `start_decoration`, `draw_line` with `place_object`, `scroll_objects`), then `render_line` draws the line into the picture.
+5. `vbi`: `sound_driver` (the POKEY registers for the next frame), `bank_colour`, `scroller_step`, `random_step`, the frame counter.
+6. `wait_frame`, then each port's own part (below), and back to 1.
+
+The collisions of 2 are worked out on the picture already shown, and 4 reads them in the same frame. So it was on the Atari too: the hardware caught collisions while it drew the frame, and the game read them after.
+
+Each port's own:
+
+- **Next** ("The frame" in [next/CODE.md](next/CODE.md)): `wait_frame` polls the beam's line (208 NTSC, 220 PAL); `apply` makes it all live at once (Layer 2's scroll and colours, the sprites' attributes, the panel's tiles, the Copper's list); `pokey_frame` puts the frame's samples into the DAC's ring and its tones to the AY.
+- **TS-Conf** ("The frame" in [tsconf/CODE.md](tsconf/CODE.md)): `wait_frame` HALTs until the frame INT below the panel; then `apply`, `panel_draw`, `snd_frame`. With the General Sound `apply` sends the card its registers, and `snd_frame` plays only the AY tones. With the Covox `snd_frame` makes the samples itself, and the line INT plays them ~320 times a frame.
+
 ## play.asm: the main loop (A197–A6EA)
 
 The game logic the original runs in its main loop, as the C++ port has it. State lives at

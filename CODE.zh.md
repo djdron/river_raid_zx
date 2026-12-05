@@ -4,6 +4,24 @@
 
 写给想阅读代码或让它更快的 Z80 程序员：两个移植在 `src/` 中共用的代码（游戏逻辑、河流生成器、物体的摆放和碰撞、面板的字符、声音驱动和 POKEY 的采样）。每个文件：里面有什么、每个例程的工作、谁在何时调用它、它怎样工作、开销多少（Next 的时钟，A / B 与 [next/CODE.zh.md](next/CODE.zh.md) 中相同）。机器之间的差别放在 `ifdef NEXTBUILD` / `TSBUILD` 下；各台机器自己的文件见 [next/CODE.zh.md](next/CODE.zh.md) 和 [tsconf/CODE.zh.md](tsconf/CODE.zh.md)。设计背后的原因见 [next/NOTES.zh.md](next/NOTES.zh.md) 和 [HANDOFF.zh.md](HANDOFF.zh.md)；通俗的介绍见 [docs/HOW_IT_WORKS.zh.md](docs/HOW_IT_WORKS.zh.md)。
 
+## 一帧中的顺序
+
+一帧里各部分按什么顺序计算。这部分所有移植都一样（各移植 river_raid.asm 中的 `main_frame`；重置有自己的短路径，见那里）：
+
+1. 为画面拍快照，`read_input`，`prepare`（屏幕下方的坦克和炮弹、生命、桥、分数）。
+2. `display`：`dh_lists`、`obj_off`、`dh_sprites`（`dh_pf`：飞机、子弹、导弹和坦克对河岸；`dh_pair`：精灵之间）。然后对每个物体槽：`ds_obj`（它的精灵，各移植各自实现）、`ds_edge_test`（碰到河岸，用于掉头）、`dh_obj`（与子弹、炮弹和飞机的碰撞）。
+3. `build_sprites`：飞机、子弹、导弹、河岸装饰。
+4. `main_loop`：`random_read`、`drive_tank`、`move_objects`（按第 2 步的碰岸标志移动、动画和掉头），然后 `fly_plane`（按第 2 步的碰撞 `crash` 或 `explode`，`steer`、`change_speed`、射击），或爆炸和新的一条命。接着 `main_loop_end`：`move_missile`、`move_shell`、`scroll_river`。每出现一行新的河流就 `push_line`：`next_line`（`count_lines`、`change_island`、`move_bank`、`start_decoration`、带 `place_object` 的 `draw_line`、`scroll_objects`），然后 `render_line` 把这一行画进画面。
+5. `vbi`：`sound_driver`（下一帧的 POKEY 寄存器）、`bank_colour`、`scroller_step`、`random_step`、帧计数。
+6. `wait_frame`，然后是各移植自己的部分（见下），回到第 1 步。
+
+第 2 步的碰撞是按已经显示的画面算的，第 4 步在同一帧里读取它们。Atari 上也是这样：硬件在画帧时捕捉碰撞，游戏之后再读。
+
+各移植自己的部分：
+
+- **Next**（[next/CODE.zh.md](next/CODE.zh.md) 的“一帧”）：`wait_frame` 轮询电子束所在行（NTSC 208，PAL 220）；`apply` 一次性生效（Layer 2 的滚动和颜色、精灵属性、面板图块、Copper 列表）；`pokey_frame` 把本帧采样放进 DAC 的环形缓冲区，音调送到 AY。
+- **TS-Conf**（[tsconf/CODE.zh.md](tsconf/CODE.zh.md) 的“一帧”）：`wait_frame` 用 HALT 等待面板下方的帧 INT；然后 `apply`、`panel_draw`、`snd_frame`。使用 General Sound 时 `apply` 把寄存器发给声卡，`snd_frame` 只输出 AY 音调。使用 Covox 时采样由 `snd_frame` 自己生成，行 INT 每帧约 320 次输出它们。
+
 ## play.asm：主循环（A197–A6EA）
 
 原版在主循环中运行的游戏逻辑，与 C++ 移植版一致。状态保存在原版内存的地址上。

@@ -4,6 +4,24 @@
 
 Dla programistów Z80, którzy chcą czytać kod albo go przyspieszać: wspólny kod obu portów w `src/` (logika gry, generator rzeki, rozmieszczanie obiektów i kolizje, znaki panelu, sterownik dźwięku i próbki POKEY). Dla każdego pliku: co w nim jest, zadanie każdej procedury, kto i kiedy ją wywołuje, jak działa i ile kosztuje (takty Next, A / B jak w [next/CODE.pl.md](next/CODE.pl.md)). To, czym maszyny się różnią, jest pod `ifdef NEXTBUILD` / `TSBUILD`; własne pliki każdej maszyny są opisane w [next/CODE.pl.md](next/CODE.pl.md) i [tsconf/CODE.pl.md](tsconf/CODE.pl.md). Dlaczego wszystko jest tak zrobione — w [next/NOTES.pl.md](next/NOTES.pl.md) i [HANDOFF.pl.md](HANDOFF.pl.md); obraz prostymi słowami — w [docs/HOW_IT_WORKS.pl.md](docs/HOW_IT_WORKS.pl.md).
 
+## Kolejność w klatce
+
+Co po czym liczy się w klatce. Ta część jest wspólna dla wszystkich portów (`main_frame` w river_raid.asm każdego portu; reset ma własną krótką ścieżkę, opisaną tam):
+
+1. Migawka dla obrazu, `read_input`, `prepare` (czołg i pocisk pod ekranem, życia, mosty, punkty).
+2. `display`: `dh_lists`, `obj_off`, `dh_sprites` (`dh_pf`: samolot, kule, rakieta i czołg przeciw brzegowi; `dh_pair`: sprite'y między sobą). Potem dla każdego slotu obiektu: `ds_obj` (jego sprite, w każdym porcie własny), `ds_edge_test` (dotknięcie brzegu, do zawracania), `dh_obj` (trafienia kulą, pociskiem i samolotem).
+3. `build_sprites`: samolot, kule, rakieta, dekoracje brzegu.
+4. `main_loop`: `random_read`, `drive_tank`, `move_objects` (krok, animacja i zawracanie wg flagi dotknięcia z p.2), potem `fly_plane` (`crash` lub `explode` wg kolizji z p.2, `steer`, `change_speed`, strzał) albo wybuch i nowe życie. Potem `main_loop_end`: `move_missile`, `move_shell`, `scroll_river`. Na każdą nową linię rzeki `push_line`: `next_line` (`count_lines`, `change_island`, `move_bank`, `start_decoration`, `draw_line` z `place_object`, `scroll_objects`), potem `render_line` rysuje linię w obrazie.
+5. `vbi`: `sound_driver` (rejestry POKEY na następną klatkę), `bank_colour`, `scroller_step`, `random_step`, licznik klatek.
+6. `wait_frame`, potem część własna portu (niżej) i znów p.1.
+
+Kolizje z p.2 liczone są na obrazie już pokazanym, a p.4 czyta je w tej samej klatce. Tak było i na Atari: sprzęt łapał kolizje, rysując klatkę, a gra czytała je potem.
+
+Własne w portach:
+
+- **Next** („Klatka” w [next/CODE.pl.md](next/CODE.pl.md)): `wait_frame` odpytuje linię promienia (208 NTSC, 220 PAL); `apply` włącza wszystko naraz (przewijanie i kolory Layer 2, atrybuty sprite'ów, kafelki panelu, listę Coppera); `pokey_frame` kładzie próbki klatki do pierścienia DAC, a tony na AY.
+- **TS-Conf** („Klatka” w [tsconf/CODE.pl.md](tsconf/CODE.pl.md)): `wait_frame` czeka przez HALT na klatkowy INT pod panelem; potem `apply`, `panel_draw`, `snd_frame`. Z General Sound `apply` wysyła karcie rejestry, a `snd_frame` gra tylko tony AY. Z Covoksem próbki robi sam `snd_frame`, a INT linii podaje je ~320 razy na klatkę.
+
 ## play.asm: pętla główna (A197–A6EA)
 
 Logika gry, którą oryginał wykonuje w pętli głównej, tak jak ma ją port C++. Stan żyje pod
