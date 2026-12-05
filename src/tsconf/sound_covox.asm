@@ -11,6 +11,10 @@
 ; INT's code here: neither is ever mapped out.
 
 SND_RING	equ $F800		; 1024 bytes (line_int wraps it with AND $FB)
+	define DIV_TABLE		; (pk_channel: its quotients from a table)
+DIV_PAGE	equ 48			; pk_channel's quotients (div_make): pages 48-52, by window 1
+DIV_D0		equ 1008		; (the dividends DIV_D0 to DIV_D0 + 319: page (D - DIV_D0) / 64,
+DIV_DN		equ 320			; row (D - DIV_D0) & 63, the period's byte; periods 6-255)
 POLY_PAGE	equ 4			; POKEY's 17-bit counter (poly_make), at $0000 in
 POLY17		equ $0000		; pokey_frame (the unpacker's page before)
 SND_RP		equ line_int.p + 1	; where the INT is (its LD A's operand)
@@ -102,6 +106,52 @@ cvx_start:
 	out (c),a
 	ret
 
+; pk_channel's quotients D / P for the dividends DIV_D0 to DIV_D0 + 319 and the periods 6-255
+; (DIV_PAGE: those a frame's channels divide by; 7 to 256 x 4 ticks to the frame's end), into
+; window 1 page by page (WORK_PAGE back after): for each period its first quotient and rest
+; by subtraction, then a step at a time
+div_make:
+	ld e,6				; E: the period
+.p	ld hl,DIV_D0			; C: DIV_D0 / P, D: the rest
+	ld d,0
+	ld c,d
+.q	or a
+	sbc hl,de
+	jr c,.r
+	inc c
+	jr .q
+.r	add hl,de
+	ld d,l
+	ld l,e				; HL: the period's byte in the row
+	ld a,DIV_PAGE
+.pg	push bc
+	ld bc,PAGE1
+	out (c),a
+	pop bc
+	ld h,$40
+.row	ld (hl),c
+	inc d
+	ld b,a
+	ld a,d
+	cp e
+	ld a,b
+	jr c,1F
+	ld d,0
+	inc c
+1:	inc h
+	bit 7,h
+	jr z,.row
+	inc a
+	cp DIV_PAGE + DIV_DN / 64
+	jr c,.pg
+	inc e
+	jr nz,.p
+	ld bc,PAGE1
+	ld a,WORK_PAGE
+	out (c),a
+	ret
+	assert DIV_DN % 64 == 0
+
 ; At the start: the 17-bit counter (page 4 at $0000 meanwhile), the tables, the ring and the
 ; channels quiet
 covox_init:
@@ -110,6 +160,7 @@ covox_init:
 	out (c),a
 	call poly_make
 	call tables_make
+	call div_make
 	ld hl,SND_RING
 	ld de,SND_RING + 1
 	ld bc,1023

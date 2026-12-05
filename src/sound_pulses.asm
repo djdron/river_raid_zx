@@ -100,9 +100,51 @@ pk_channel:
 	jr nz,.div
 	ld l,h				; (256)
 	ld h,0
-	jr .k
-.div	push bc				; (HL below 4096: 4 x SND_CAP ticks at most, so 12 bits:
-	ld c,a				; 12 rounds, unrolled)
+	jp .k
+.div	push bc
+	ifdef DIV_TABLE
+	ld c,a				; the quotient from DIV_PAGE's table if the dividend is there
+	ld de,-DIV_D0			; (the period 6 or more: AUDF 5 or more), else worked out
+	add hl,de
+	jr nc,.dv0
+	ld a,h
+	or a
+	jr z,.dv1
+	dec a
+	jr nz,.dv0
+	ld a,l
+	cp DIV_DN - 256
+	jr nc,.dv0
+.dv1	ld a,l				; DE: its byte, row (D - DIV_D0) & 63
+	and 63
+	add a,$40
+	ld d,a
+	ld e,c
+	ld a,h				; the page: DIV_PAGE + (D - DIV_D0) / 64
+	add a,a
+	add a,a
+	ld b,a
+	ld a,l
+	rlca
+	rlca
+	and 3
+	or b
+	add a,DIV_PAGE
+	ld bc,PAGE1
+	out (c),a
+	ld a,(de)
+	ld l,a
+	ld a,WORK_PAGE
+	out (c),a
+	ld h,0
+	pop bc
+	jp .k
+.dv0	ld de,DIV_D0			; (back)
+	add hl,de
+	ld a,c
+	endif
+	ld c,a				; (HL below 4096: 4 x SND_CAP ticks at most, so 12 bits:
+					; 12 rounds, unrolled)
 	add hl,hl
 	add hl,hl
 	add hl,hl
