@@ -116,8 +116,22 @@ dh_pf:
 	pop bc
 	xor a
 	ret
-.qf	pop de
-	pop bc
+.qf	ld a,b				; the box not inside on this line: the lines before it are
+	pop de				; (their dots too), so line by line from this one: B the
+	pop bc				; lines left with it
+	ld h,a
+	ld a,c
+	sub h
+	ld l,a				; L: the lines passed
+	ld c,h
+	ld a,b
+	add a,l
+	ld b,a
+	ld a,e
+	add a,l
+	ld e,a
+	jr nc,.lines
+	inc d
 .lines
 	ld a,b				; K: the line's span record (its gaps' index) less its row's
 	sub RIVER_FIRST			; low byte (both one on a line)
