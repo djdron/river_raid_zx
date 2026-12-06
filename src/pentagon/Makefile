@@ -4,7 +4,7 @@
 #
 # make            build/river_raid.trd: the game on a TR-DOS disk (boot); it finds the
 #                 cartridge on the disk itself (a file "river..." of 8192 bytes)
-# make trd-rom    build/river_raid_rom.trd: the same with your ROM on it (riverrai.C): yours
+# make trd-rom    build/river_raid_rom.trd: the same with your ROM on it (RIVERRAI.D): yours
 #                 only, keep it to yourself
 # make check      runs it on Xpeccy+'s Pentagon and compares it with the C++ port, then boots
 #                 the disk with your ROM on it (Xpeccy+'s Pentagon ROMs and TR-DOS 5.04T): needs

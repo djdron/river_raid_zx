@@ -18,7 +18,8 @@
 //   playing one; the rest left out), 16-bit WAVs at 44 100 a second to listen to
 //        pncheck -trd <disk.trd> <build dir> <frames> <picture.ppm>: the disk booted on a Pentagon
 //                with its ROMs (Xpeccy+'s: 128p-0, 128p-1, gluk661, trdos504t), reset into
-//                TR-DOS: so many of the machine's frames, then where the program is
+//                TR-DOS: so many of the machine's frames, then where the program is (PNTRDB=disk:
+//                drive B's; PNTRDKEY=n: Space pressed at frame n)
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -263,6 +264,8 @@ int runDisk(int argc, char **argv) {
 	kbd_set_type(comp->keyb, KBD_SPECTRUM);
 	for (int i = 0; i < 8; i++) comp->keyb->map[i] = -1;   // (no key down)
 	if (loadTRD(comp, argv[2], 0) != ERR_OK) { std::fprintf(stderr, "cannot read %s\n", argv[2]); return 2; }
+	if (const char *b = std::getenv("PNTRDB"))   // drive B's disk
+		if (loadTRD(comp, b, 1) != ERR_OK) { std::fprintf(stderr, "cannot read %s\n", b); return 2; }
 	compReset(comp, RES_DOS);
 	const uint16_t shownAt = symbol(dir, "shown"), loadAt = symbol(dir, "load_rom"), startAt = symbol(dir, "start");
 	const uint16_t shownScrAt = symbol(dir, "shown_scr");
@@ -280,6 +283,8 @@ int runDisk(int argc, char **argv) {
 			const long fr = long(comp->tickTotal / kFrameTicks);
 			comp->keyb->map[5] = (fr >= 400 && fr < 420) ? ~0x08 : -1;
 			comp->keyb->map[1] = (fr >= 460 && fr < 480) ? ~0x01 : -1;
+			static const long keyAt = std::getenv("PNTRDKEY") ? std::atol(std::getenv("PNTRDKEY")) : -100;   // then Space
+			comp->keyb->map[0] = (fr >= keyAt && fr < keyAt + 20) ? ~0x01 : -1;
 		}
 		compExec(comp);
 		const uint16_t pc = comp->cpu->regPC;
@@ -291,7 +296,7 @@ int runDisk(int argc, char **argv) {
 	std::printf("the disk: the program started %ld times, load_rom %ld; %ld pictures shown", starts, loads, shows);
 	if (firstShown >= 0) std::printf(", the first after %lld of the machine's frames", firstShown / kFrameTicks);
 	std::printf("; PC %04X\n", comp->cpu->regPC);
-	writeScreen(comp->mem->ramData, starts && readZ80(comp, shownScrAt) ? 7 : 5, argv[5]);
+	writeScreen(comp->mem->ramData, shows && readZ80(comp, shownScrAt) ? 7 : 5, argv[5]);
 	return shows ? 0 : 1;
 }
 

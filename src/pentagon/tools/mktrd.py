@@ -5,7 +5,7 @@ usage: mktrd.py <build dir> <out.trd> [River_Raid.rom]
 
 Its files: boot (BASIC: loads the two below and starts the program at 32768), rr8 (the
 program at $8000, build/pn_code.bin), rrc (the game at $C000, bank 0, build/pn_game.bin);
-with a ROM also riverrai.C (8192 bytes at $A000), which the program looks for (load_rom.asm).
+with a ROM also RIVERRAI.D (8192 bytes), which the program looks for (load_rom.asm).
 A disk with the ROM is yours only: keep it to yourself.
 """
 import struct
@@ -50,7 +50,7 @@ def main():
     files.append((b"rrc     ", b"C", 0xC000, len(game), game))
     if len(sys.argv) > 3:
         rom = open(sys.argv[3], "rb").read()[:0x2000]
-        files.append((b"riverrai", b"C", 0xA000, len(rom), rom))
+        files.append((b"RIVERRAI", b"D", 0xA000, len(rom), rom))
 
     disk = bytearray(TRACKS * 16 * SECTOR)
     pos = 16  # the first free sector (logical): track 1, sector 0
