@@ -1,21 +1,22 @@
 ; River Raid for the Pentagon 128. The attract mode, then the game with START, as the Next's
 ; and TS-Conf's games run them (game.asm, play.asm, display.asm, river_gen.asm: the same
-; code), shown the Spectrum's way at 25 pictures a second: two of the game's frames (the
-; Atari's 50 a second), then the picture of the second drawn into the screen not shown, which
-; is shown from the next frame INT after the second's (two screens: banks 5 and 7, port $7FFD
-; bit 3). Black and white for now: the water white, the bank black, its edge every other dot;
-; 160 dots wide (an Atari colour clock a dot), in the middle of the screen; 160 rows of river,
-; the panel's 32 under it. No contention on the Pentagon: any bank as fast as any other.
+; code): a game's frame for each frame INT (the Atari's 50 a second); between them the picture
+; of the frame that took it, a piece at a time, into the screen not shown, which is shown from
+; the INT after it is drawn (two screens: banks 5 and 7, port $7FFD bit 3; about 17 pictures
+; a second). Black and white, dithered; 240 dots wide (the Atari's 160 colour clocks 1.5 times
+; as wide), in the middle of the screen; 160 rows of river, the panel's 32 under it. No
+; contention on the Pentagon: any bank as fast as any other.
 ;
 ; Memory:
 ;   $0000-$3FFF  the Spectrum's ROM (unused once the program runs)
 ;   $4000-$5AFF  screen A (bank 5)
 ;   $5B00-$5C00  the IM 2 table (257 bytes of $5C), the INT at $5C5C; then variables and the stack
 ;   $6000-$7FFF  the Atari's RAM ($0000-$1FFF of it: ATARI_BASE), our tables in its holes
-;   $8000-$9FFF  the program: the frame, the picture (bank 2)
-;   $A000-$BFFF  the cartridge (bank 2)
+;   $8000-$968C  the program: the frame, the picture (bank 2)
+;   $968D-$B48C  the river lines' pictures (render.asm's ring, over the cartridge's unused part)
+;   $A000-$BFFF  the cartridge (bank 2; its data the game reads from $B48D)
 ;   $C000-$FFFF  the game (bank 0); while the picture is drawn, bank 7: screen B at $C000, the
-;                river lines' pictures from $DB00 (render.asm)
+;                sprites' dots made wide from $DC00 (render.asm)
 ;
 ; Build: make (src/pentagon/Makefile): build/river_raid.trd, a TR-DOS disk: its boot loads the
 ; program's two files ($8000 and bank 0 at $C000) and starts it; the program finds the
