@@ -303,11 +303,9 @@ ay_fntsc:	ds 256
 	include "load_rom.asm"
 	endif
 
+code_end:				; (unpack.asm: RIVERRAI.C from there)
 	display "page $8000 end: ",$
 	assert $ <= ring		; (render.asm: the lines' pictures from there)
-	ifndef TEST
-	assert $ <= UNPACK_AT		; (unpack.asm: RIVERRAI.C there)
-	endif
 
 ; ------------------------------------------------------------------------------------------
 ; The game (bank 0 at $C000)

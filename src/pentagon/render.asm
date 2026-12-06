@@ -569,19 +569,95 @@ pic_piece:
 	ld de,ROW_BYTES
 1:	add hl,de
 	djnz 1B
-	ld b,h
-	ld c,l
+	ld (pc_n),hl
+	ld a,(pc_dst + 1)		; IX: the code for the row's place in its character
+	and 7
+	add a,a
+	add a,low .rows
+	ld l,a
+	adc a,high .rows
+	sub l
+	ld h,a
+	ld a,(hl)
+	inc hl
+	ld h,(hl)
+	ld l,a
+	push hl
+	pop ix
+	ld bc,(pc_n)
 	ld hl,(pc_src)
 	ld de,(pc_dst)
 	ld a,(pc_black)
 	or a
-	jr nz,.black
-.row	rept ROW_BYTES
+	jp nz,.black
+	jp (ix)
+.rows	dw .r0, .r1, .r2, .r3, .r4, .r5, .r6, .r7
+; a row a character's line, the next its next (INC D: the bytes' first in A); past the
+; character's last: the next character's first
+.r0	ld a,e				; (A: the row's first byte)
+	rept ROW_BYTES
 	ldi
 	endr
 	jp po,.end
-	PC_DOWN
-	jp .row
+	ld e,a
+	inc d
+.r1	ld a,e
+	rept ROW_BYTES
+	ldi
+	endr
+	jp po,.end
+	ld e,a
+	inc d
+.r2	ld a,e
+	rept ROW_BYTES
+	ldi
+	endr
+	jp po,.end
+	ld e,a
+	inc d
+.r3	ld a,e
+	rept ROW_BYTES
+	ldi
+	endr
+	jp po,.end
+	ld e,a
+	inc d
+.r4	ld a,e
+	rept ROW_BYTES
+	ldi
+	endr
+	jp po,.end
+	ld e,a
+	inc d
+.r5	ld a,e
+	rept ROW_BYTES
+	ldi
+	endr
+	jp po,.end
+	ld e,a
+	inc d
+.r6	ld a,e
+	rept ROW_BYTES
+	ldi
+	endr
+	jp po,.end
+	ld e,a
+	inc d
+.r7	ld a,e
+	rept ROW_BYTES
+	ldi
+	endr
+	jp po,.end
+	ld e,a
+	inc d
+	ld a,e				; past a character's last row: the next character's
+	add a,32
+	ld e,a
+	jp c,.r0
+	ld a,d
+	sub 8
+	ld d,a
+	jp .r0
 .black	push hl				; every row from black_line
 	ld hl,black_line
 	rept ROW_BYTES
@@ -1151,6 +1227,7 @@ pc_src:		ds 2			; its picture,
 pc_dst:		ds 2			; its row on the screen,
 pc_hi:		ds 1			; the screen's high bytes' addition ($80: B),
 pc_black:	ds 1			; all black
+pc_n:		ds 2			; the piece's bytes
 st_w:		ds 2			; shapes_make: the widths,
 st_left:	ds 1			; stretch: the dots still to go,
 st_dot:		ds 1			; the dot

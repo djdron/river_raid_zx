@@ -3,24 +3,27 @@
 ; the program ($8000 to UNPACK_AT, its end; the rest of the page unused until the ring and the
 ; cartridge's place) and bank 0 ($C000-$FFFF, at $C000 from BASIC), each into its place,
 ; neither reaching this file; then the program's start. The format: lz_pack.lua; a stream ends
-; when the output reaches its end's page.
+; when the output reaches its end.
 
 	includelua "lz_pack.lua"
 
-UNPACK_AT	equ $9200
+UNPACK_AT	equ code_end		; (river_raid.asm: the program's end)
 
 	org UNPACK_AT
 unpack:
 	ld hl,packed
 	ld de,$8000
-	ld a,high UNPACK_AT
+	ld bc,UNPACK_AT
 	call .stream
 	ld de,$C000
-	xor a
+	ld bc,0
 	call .stream
 	jp start
-; one stream from HL into DE, up to page A
-.stream	ld (.end + 1),a
+; one stream from HL into DE, up to BC
+.stream	ld a,c
+	ld (.endl + 1),a
+	ld a,b
+	ld (.end + 1),a
 	ld b,$80			; B: the flag bits (a set bit past them)
 .token	call .bit
 	jr c,.match
@@ -72,7 +75,7 @@ unpack:
 	pop bc
 	pop hl
 .next	ld a,e
-	or a
+.endl	cp 0
 	jr nz,.token
 	ld a,d
 .end	cp 0
