@@ -160,7 +160,11 @@ restart:
 ; shown, the picture drawn after the frames before them shown, and theirs drawn into the other
 ; screen (right after the INT: render.asm's copy is under DI, over before the next INT)
 main_frame:
+	xor a				; (the sprites: the second frame's, sprites.asm)
+	ld (spr_on),a
 	call game_frame
+	ld a,1
+	ld (spr_on),a
 	call game_frame
 	TM_COLOUR TM_IDLE
 picture_done:
@@ -352,11 +356,6 @@ deco_add:
 deco_clear:
 	ret
 
-; The objects: nothing of theirs is drawn yet (display_simple.asm's calls)
-obj_off:
-	ret
-ds_obj:
-	ret
 
 	include "render.asm"
 	ifndef TEST
@@ -379,6 +378,7 @@ random_columns:
 	include "display.asm"
 	include "spans.asm"
 	include "display_hits.asm"
+	include "sprites.asm"
 
 	display "bank 0 code end: ",$
 
@@ -455,6 +455,11 @@ ds_rowp:	ds 2
 hit_size:	ds 1			; hit_setup (display_hits.asm): A's size; the window
 pm_empty:	ds 1			; a reset cleared player-missile memory, no prepare since
 dh_desc:	ds 5 * DH_SIZE		; the sprites
+spr_on:		ds 1			; the sprites' list made (the picture's frame: sprites.asm)
+spr_ptr:	ds 2			; its end
+sp_dir:		ds 1			; sp_add: the rows going down in memory,
+sp_mask:	ds 1			; their dots,
+sp_w:		ds 1			; the width (bytes)
 pokey_audf:	ds 4			; what the sound driver wrote: AUDF1-4,
 pokey_audc:	ds 4			; AUDC1-4
 	display "bank 0 end: ",$

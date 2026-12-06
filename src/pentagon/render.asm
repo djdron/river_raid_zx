@@ -47,7 +47,7 @@ bank_game:
 display_done:
 	ld a,(span_top)
 	ld (rd_top),a
-	ret
+	jp spr_players			; (sprites.asm)
 
 ; Both screens: the bitmap clear; the river's rows white with black ink, the rest black. The
 ; copy's code
@@ -448,6 +448,12 @@ render:
 copy_done:
 	ld sp,(rd_ssp)
 	ei
+	ld a,(shown_scr)		; the sprites over it
+	or a
+	ld a,$80
+	jr z,1F
+	xor a
+1:	call spr_draw
 	ld hl,(rd_wrap)			; the row past the ring's end as it was
 	ld a,h
 	or a
@@ -487,6 +493,141 @@ render_black:
 	jr nz,.br
 	jp bank_game
 
+; ------------------------------------------------------------------------------------------
+; The sprites' list (sprites.asm) into the screen not shown (bank 7 in for B)
+
+; (spr_draw's) the row's first byte (BC) moved right: its left part into the screen (HL), the
+; rest kept (IYH)
+	macro SD_BYTE
+	ld a,(bc)
+	inc bc
+	ld e,a
+	ld d,ixl
+	ld a,(de)
+	xor (hl)
+	ld (hl),a
+	inc l
+	ld d,ixh
+	ld a,(de)
+	ld iyh,a
+	endm
+; the next byte: its left part with the last one's rest
+	macro SD_MORE
+	ld a,(bc)
+	inc bc
+	ld e,a
+	ld d,ixl
+	ld a,(de)
+	or iyh
+	xor (hl)
+	ld (hl),a
+	inc l
+	ld d,ixh
+	ld a,(de)
+	ld iyh,a
+	endm
+; the last one's rest
+	macro SD_LAST
+	ld a,iyh
+	xor (hl)
+	ld (hl),a
+	endm
+; HL a line down on the screen
+	macro SD_DOWN
+	inc h
+	ld a,h
+	and 7
+	jr nz,9F
+	ld a,l
+	add a,32
+	ld l,a
+	jr c,9F
+	ld a,h
+	sub 8
+	ld h,a
+9:
+	endm
+
+
+; The list's sprites by XOR, the screen's addresses' high bytes + A ($80: B)
+spr_draw:
+	ld (sd_hi),a
+	ld bc,spr_buf
+.sprite	ld a,(bc)			; its first row ($FF: the end)
+	cp $FF
+	ret z
+	push bc
+	ld b,a
+	call row_addr
+	pop bc
+	inc bc
+	ld a,(bc)			; the rows
+	inc bc
+	ld iyl,a
+	ld a,e				; HL: its first byte on the screen
+	sub SCREEN_COL
+	ld l,a
+	ld a,(bc)
+	inc bc
+	add a,l
+	ld l,a
+	ld a,(sd_hi)
+	or d
+	ld h,a
+	ld a,(bc)			; the shift's pages
+	inc bc
+	ld ixl,a
+	ld a,(bc)
+	inc bc
+	ld ixh,a
+	ld a,(bc)			; the width
+	inc bc
+	dec a
+	jp z,.r1
+	dec a
+	jp z,.r2
+.r4	SD_BYTE				; 4 bytes a row
+	SD_MORE
+	SD_MORE
+	SD_MORE
+	SD_LAST
+	ld a,l
+	sub 4
+	ld l,a
+	SD_DOWN
+	dec iyl
+	jp nz,.r4
+	jp .sprite
+.r2	SD_BYTE				; 2 bytes a row
+	SD_MORE
+	SD_LAST
+	dec l
+	dec l
+	SD_DOWN
+	dec iyl
+	jp nz,.r2
+	jp .sprite
+.r1	ld a,(bc)			; a byte a row (none: the next row)
+	inc bc
+	or a
+	jr z,.z1
+	ld e,a
+	ld d,ixl
+	ld a,(de)
+	xor (hl)
+	ld (hl),a
+	inc l
+	ld d,ixh
+	ld a,(de)
+	xor (hl)
+	ld (hl),a
+	dec l
+.z1	SD_DOWN
+	dec iyl
+	jp nz,.r1
+	jp .sprite
+
+
 ; Masks: the first byte's from dot 0-7 of it on, the last's to dot 0-7 of it
 	align 16
 fill_l:	db $FF, $7F, $3F, $1F, $0F, $07, $03, $01
@@ -498,6 +639,7 @@ rl_buf:		ds 20			; the line being made
 rl_n:		ds 8			; its numbers (eg_*, bg_*)
 	assert high rl_buf == high (rl_n + 7)
 rd_top:		ds 1			; the display's span_top
+sd_hi:		ds 1			; spr_draw: the screen's high bytes' addition
 ic_sp:		ds 2			; img_clear's stack
 rd_sp:		ds 2			; the copy: the ring's place for the next row,
 rd_ssp:		ds 2			; the stack,
