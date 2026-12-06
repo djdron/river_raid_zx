@@ -19,10 +19,10 @@
 //        pncheck -trd <disk.trd | disk.scl> <build dir> <frames> <picture.ppm>: the disk booted on a Pentagon
 //                with its ROMs (Xpeccy+'s: 128p-0, 128p-1, gluk661, trdos504t), reset into
 //                as Xpeccy+'s F3 opens it: its boot.$B added, reset into 48 BASIC, RANDOMIZE USR
-//                15619: REM: RUN typed (its autostart): so many of the machine's frames, then where
+//                15619: REM: RUN typed (its autostart), its fast disk access on: so many of the
+//                machine's frames, then where
 //                the program is (PNTRDB=disk: drive B's, blank: one not formatted; PNTRDKEY=n: Space pressed at frame n;
-//                PNTRDLOG=1: where it is every 25 frames; PNTRDFAST=1: Xpeccy+'s "Fast disk
-//                access", no seeks' and turns' delays)
+//                PNTRDLOG=1: where it is every 25 frames)
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -281,7 +281,7 @@ int runDisk(int argc, char **argv) {
 		if (!std::strcmp(b, "blank")) flp_insert(comp->dif->flp[1], nullptr);
 		else if (!loadDisk(b, 1)) return 2;
 	}
-	if (std::getenv("PNTRDFAST")) fdcFlag |= FDC_FAST;   // Xpeccy+'s "Fast disk access"
+	fdcFlag |= FDC_FAST;   // Xpeccy+'s "Fast disk access": no seeks' and turns' delays
 	compReset(comp, RES_48);
 	comp->keyb->scanmask = 0;
 	// the keys typed (map row: 0 Space-B (A15) ... 7 Caps-V (A8); the key's bit)

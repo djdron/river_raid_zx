@@ -39,7 +39,7 @@ build/tools/pncheck: tools/*.cpp tools/CMakeLists.txt ../tsconf/tools/*.h
 
 check: build/pn_page2.bin build/tools/pncheck trd-rom
 	build/tools/pncheck $(ROM) build $(FRAMES) build/check.ppm
-	build/tools/pncheck -trd build/river_raid_rom.trd build 1600 build/check_trd.ppm
+	build/tools/pncheck -trd build/river_raid_rom.trd build 1000 build/check_trd.ppm
 
 clean:
 	rm -rf build
