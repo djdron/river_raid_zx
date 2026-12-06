@@ -18,9 +18,9 @@
 ;   $C000-$FFFF  the game (bank 0); while the picture is drawn, bank 7: screen B at $C000, the
 ;                sprites' dots made wide from $DC00 (render.asm)
 ;
-; Build: make (src/pentagon/Makefile): build/river_raid.trd, a TR-DOS disk: RIVERRAI.B (RUN
-; "RIVERRAI") loads RIVERRAI.C ($8000-$FFFF, bank 0 at $C000) and starts it; the program finds
-; the cartridge, RIVERRAI.D, on drive A or B (load_rom.asm). With -DTEST the banks for pncheck, which puts the
+; Build: make (src/pentagon/Makefile): build/river_raid.scl, a TR-DOS disk image: RIVERRAI.B
+; (RUN "RIVERRAI") loads RIVERRAI.C (unpack.asm: the program and bank 0 packed) and starts it;
+; the program finds the cartridge, RIVERRAI.D, on drive A or B (load_rom.asm). With -DTEST the banks for pncheck, which puts the
 ; cartridge at $A000 and starts the program at $8000.
 
 	device zxspectrum128
@@ -305,6 +305,9 @@ ay_fntsc:	ds 256
 
 	display "page $8000 end: ",$
 	assert $ <= ring		; (render.asm: the lines' pictures from there)
+	ifndef TEST
+	assert $ <= UNPACK_AT		; (unpack.asm: RIVERRAI.C there)
+	endif
 
 ; ------------------------------------------------------------------------------------------
 ; The game (bank 0 at $C000)
@@ -516,6 +519,5 @@ pic_phase:	ds 1			; the picture: PIC_NEED, PIC_DRAW, PIC_READY
 	savebin "build/pn_page2.bin",$8000,$2000
 	savebin "build/pn_page0.bin",$C000,$4000
 	else
-	savebin "build/pn_code.bin",$8000,$2000	; (tools/mktrd.py: the disk's files)
-	savebin "build/pn_game.bin",$C000,$4000
+	include "unpack.asm"		; (build/pn_packed.bin, tools/mktrd.py's RIVERRAI.C)
 	endif

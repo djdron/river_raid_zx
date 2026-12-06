@@ -6,10 +6,9 @@ of all the bytes before, 4 bytes).
 
 usage: mktrd.py <build dir> <out.trd | out.scl> [River_Raid.rom]
 
-Its files: RIVERRAI.B (BASIC: loads the one below and starts the program at 32768: RUN
-"RIVERRAI" in TR-DOS; no boot: an emulator puts its own there, Xpeccy+'s a menu), RIVERRAI.C
-(the program at $8000 and the game at $C000, bank 0: build/pn_code.bin, pn_game.bin; 32K
-with the cartridge's 8K between them, zeros);
+Its files: RIVERRAI.B (BASIC: loads the one below and starts it: RUN "RIVERRAI" in TR-DOS;
+no boot: an emulator puts its own there, Xpeccy+'s a menu), RIVERRAI.C (build/pn_packed.bin
+at build/game.sym's unpack: the program and the game packed, unpack.asm);
 with a ROM also RIVERRAI.D (8192 bytes), which the program looks for (load_rom.asm). A disk
 with the ROM is yours only: keep it to yourself.
 """
@@ -30,13 +29,20 @@ def basic_line(num, body):
     return struct.pack(">H", num) + struct.pack("<H", len(body)) + body
 
 
-def boot_program():
+def boot_program(start):
     CLEAR, RANDOMIZE, USR, REM, LOAD, CODE = 0xFD, 0xF9, 0xC0, 0xEA, 0xEF, 0xAF
     prog = basic_line(10, bytes([CLEAR]) + b"24575" + basic_number(24575))
     prog += basic_line(20, bytes([RANDOMIZE, USR]) + b"15619" + basic_number(15619) + b":" + bytes([REM])
                        + b":" + bytes([LOAD]) + b'"RIVERRAI"' + bytes([CODE]))
-    prog += basic_line(30, bytes([RANDOMIZE, USR]) + b"32768" + basic_number(32768))
+    prog += basic_line(30, bytes([RANDOMIZE, USR]) + str(start).encode() + basic_number(start))
     return prog
+
+
+def symbol(build, name):
+    for line in open(f"{build}/game.sym"):
+        if line.startswith(name + ":"):
+            return int(line.split("0x")[1], 16)
+    sys.exit(f"no {name} in {build}/game.sym")
 
 
 def main():
@@ -44,13 +50,11 @@ def main():
         sys.exit(__doc__)
     build, out = sys.argv[1], sys.argv[2]
     files = []
-    prog = boot_program()
+    unpack = symbol(build, "unpack")
+    prog = boot_program(unpack)
     files.append((b"RIVERRAI", b"B", len(prog), len(prog), prog + b"\x80\xaa" + struct.pack("<H", 10)))
-    code = open(f"{build}/pn_code.bin", "rb").read()
-    game = open(f"{build}/pn_game.bin", "rb").read()
-    assert len(code) == 0x2000 and len(game) == 0x4000
-    whole = code + bytes(0x2000) + game  # ($A000-$BFFF: the cartridge's, load_rom's)
-    files.append((b"RIVERRAI", b"C", 0x8000, len(whole), whole))
+    packed = open(f"{build}/pn_packed.bin", "rb").read()
+    files.append((b"RIVERRAI", b"C", unpack, len(packed), packed))
     if len(sys.argv) > 3:
         rom = open(sys.argv[3], "rb").read()[:0x2000]
         files.append((b"RIVERRAI", b"D", 0xA000, len(rom), rom))

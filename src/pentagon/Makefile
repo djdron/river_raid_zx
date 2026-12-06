@@ -14,18 +14,18 @@
 SJASMPLUS ?= ../../deps/sjasmplus/sjasmplus
 ROM ?= ../../rom/River_Raid.rom
 FRAMES ?= 3000
-SOURCES := $(wildcard ../*.asm ../*.inc *.asm *.inc)
+SOURCES := $(wildcard ../*.asm ../*.inc ../*.lua *.asm *.inc)
 
 all: build/river_raid.scl
 
-build/pn_code.bin: $(SOURCES)
+build/pn_packed.bin: $(SOURCES)
 	@mkdir -p build
 	$(SJASMPLUS) --nologo --msg=war -i. -i.. --sym=build/game.sym river_raid.asm
 
-build/river_raid.scl: build/pn_code.bin tools/mktrd.py
+build/river_raid.scl: build/pn_packed.bin tools/mktrd.py
 	python3 tools/mktrd.py build $@
 
-trd-rom: build/pn_code.bin tools/mktrd.py $(ROM)
+trd-rom: build/pn_packed.bin tools/mktrd.py $(ROM)
 	python3 tools/mktrd.py build build/river_raid_rom.trd $(ROM)
 
 # the check's build: the program's banks (the check puts the cartridge in and starts it)
