@@ -7,7 +7,8 @@
 ; next; D = 0: HT_IDENT, HT_ZERO), its size (1 single, 2 double, 4 quadruple), its first
 ; row's byte (the cartridge's shapes; a wide one's made wide: render.asm's shapes2, shapes4),
 ; the rows' way in memory, its dots (a mask), a single one's dots' page (S1_EVEN, S1_ODD). As
-; the river, 1.5 times as wide: clock X at the screen's dot 8 + k + (k + 1) / 2, k = X - 52.
+; the river, 1.5 times as wide: clock X at the screen's dot 8 + k + (k + 1) / 2, k = X -
+; RL_CLOCK0.
 ; The picture (pic_piece) puts them into the screen by OR after the river (which the next
 ; picture's river covers): black.
 
@@ -170,10 +171,10 @@ sp_set:
 	call nz,sp_wide			; missile's)
 	ld (ix + SE_PTR),l
 	ld (ix + SE_PTR + 1),h
-	ld a,e				; the screen's dot: k = X - 52, 8 + k + (k + 1) / 2 (off
-	cp 52 - 5			; the screen's left, right: off)
+	ld a,e				; the screen's dot: k = X - RL_CLOCK0, 8 + k + (k + 1) / 2
+	cp RL_CLOCK0 - 5		; (off the screen's left, right: off)
 	jr c,.off
-	sub 52
+	sub RL_CLOCK0
 	ld c,a
 	jr c,.left
 	inc a
