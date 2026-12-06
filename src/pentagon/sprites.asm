@@ -8,8 +8,8 @@
 ; row's byte (the cartridge's shapes; a wide one's made wide: render.asm's shapes2, shapes4),
 ; the rows' way in memory, its dots (a mask), a single one's dots' page (S1_EVEN, S1_ODD). As
 ; the river, 1.5 times as wide: clock X at the screen's dot 8 + k + (k + 1) / 2, k = X - 52.
-; The picture (pic_piece) puts them into the screen by XOR after the river (which the next
-; picture's river covers): black on the water, white on the bank.
+; The picture (pic_piece) puts them into the screen by OR after the river (which the next
+; picture's river covers): black.
 
 SE_ROW		equ 0
 SE_ROWS		equ 1

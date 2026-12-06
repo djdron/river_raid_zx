@@ -804,7 +804,7 @@ needle_put:
 	ld e,a
 	ld d,ixl
 	ld a,(de)
-	xor (hl)
+	or (hl)
 	ld (hl),a
 	inc l
 	ld d,ixh
@@ -817,7 +817,7 @@ needle_put:
 	ld d,ixl
 	ld a,(de)
 	or iyh
-	xor (hl)
+	or (hl)
 	ld (hl),a
 	inc l
 	ld d,ixh
@@ -827,7 +827,7 @@ needle_put:
 ; the last one's rest
 	macro SD_LAST
 	ld a,iyh
-	xor (hl)
+	or (hl)
 	ld (hl),a
 	endm
 ; HL a line down on the screen
@@ -845,7 +845,7 @@ needle_put:
 	ld h,a
 9:
 	endm
-; Each entry that is on into the screen by XOR, the screen's addresses' high bytes + A ($80:
+; Each entry that is on into the screen by OR, the screen's addresses' high bytes + A ($80:
 ; B; bank 7 in). IX, IY, AF' spent
 spr_draw:
 	ld (sd_hi),a
