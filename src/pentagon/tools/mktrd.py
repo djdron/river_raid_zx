@@ -85,7 +85,7 @@ def main():
     struct.pack_into("<H", disk, info + 0xE5, TRACKS * 16 - pos)
     disk[info + 0xE7] = 0x10  # TR-DOS
     disk[info + 0xEA:info + 0xF3] = b" " * 9
-    disk[info + 0xF5:info + 0xFD] = b"RIVRAID "
+    disk[info + 0xF5:info + 0xFD] = b"RIVERRAI"
     open(out, "wb").write(disk)
 
 
