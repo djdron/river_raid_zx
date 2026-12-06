@@ -375,7 +375,7 @@ rl_draw:
 	ld a,255
 ; DE's dots from dot C to clock A's (RL_CLOCK0 the line's clock 0, 160 of them; clock k
 ; dot k + (k + 1) / 2; none if not past C) the pattern H; B the byte's dots so far (C not on
-; a byte's start), DE that byte
+; a byte's start), DE that byte. L spent
 rl_run:	sub RL_CLOCK0			; A: the line's clock (0-160), its dot (0-240)
 	jr nc,1F
 	xor a
@@ -389,79 +389,81 @@ rl_run:	sub RL_CLOCK0			; A: the line's clock (0-160), its dot (0-240)
 	cp c				; (not past C: none)
 	ret c
 	ret z
-	ld l,a
+	ld l,a				; L: the dot it ends at
 	xor c
 	and $F8
 	jr nz,.cross
-	push hl				; in C's byte: B + the pattern's dots C to A
-	ld h,high fill_l
+	push de				; in C's byte: B + the pattern's dots C to L (fill_l's
+	ld d,high fill_l		; from C on, less those from L on)
 	ld a,c
 	and 7
-	add a,low fill_l
-	ld l,a
-	ld a,(hl)			; (from C on)
-	pop hl
-	push hl
-	push af
+	or low fill_l
+	ld e,a
+	ld a,(de)
+	ld c,a
 	ld a,l
 	and 7
-	add a,low fill_l
-	ld l,a
-	ld h,high fill_l
-	ld a,(hl)			; (before A)
-	cpl
-	pop hl				; (H: from C on)
-	and h
-	pop hl
+	or low fill_l
+	ld e,a
+	ld a,(de)
+	xor c
+	pop de
 	and h
 	or b
 	ld b,a
 	ld c,l
 	ret
-.cross	push hl				; C's byte: B + the pattern's dots from C, out
+.cross	push de				; C's byte: B + the pattern's dots from C, out
+	ld d,high fill_l
 	ld a,c
 	and 7
-	add a,low fill_l
-	ld l,a
-	ld h,high fill_l
-	ld a,(hl)
-	pop hl
+	or low fill_l
+	ld e,a
+	ld a,(de)
+	pop de
 	and h
 	or b
 	ld (de),a
 	inc de
-	ld a,l				; the bytes between: the pattern's
+	ld a,c				; the bytes between: the pattern (into .fill: 2 bytes of
+	and $F8				; code each)
+	ld c,a
+	ld a,l
+	and $F8
+	sub c
 	rrca
 	rrca
-	rrca
-	and 31
-	ld b,a
-	ld a,c
-	rrca
-	rrca
-	rrca
-	and 31
-	cpl
-	add a,b				; (A's byte - C's byte - 1)
-	jr z,2F
-	ld b,a
-	ld a,h
-1:	ld (de),a
+	sub 2
+	ld b,h
+	push hl
+	ld c,a
+	ld hl,.end
+	ld a,l
+	sub c
+	ld l,a
+	jr nc,1F
+	dec h
+1:	ld a,b
+	jp (hl)
+.fill	rept ROW_BYTES - 1
+	ld (de),a
 	inc de
-	djnz 1B
-2:	ld c,l				; A's byte: the pattern's dots before A
+	endr
+.end	pop hl				; L's byte: the pattern's dots before L
+	push de
+	ld d,high fill_l
 	ld a,l
 	and 7
-	add a,low fill_l
-	push hl
-	ld l,a
-	ld h,high fill_l
-	ld a,(hl)
+	or low fill_l
+	ld e,a
+	ld a,(de)
+	pop de
 	cpl
-	pop hl
 	and h
 	ld b,a
+	ld c,l
 	ret
+	assert (low fill_l & 7) == 0
 
 ; DE: river row B's first byte in screen A (A spent)
 row_addr:
