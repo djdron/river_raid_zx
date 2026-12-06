@@ -75,14 +75,20 @@ screens_init:
 	inc hl
 	ld b,24				; HL: the attributes
 .ar	ld c,32
-.ac	ld a,b
+.ac	ld a,b				; (B: 24 - the row; C: 32 - the column)
 	cp 24 - RIVER_LINES / 8 + 1
-	jr c,2F
 	ld a,32
-	sub c
+	jr c,1F
+	sub c				; the river's rows: columns 6-25
 	sub SCREEN_COL
 	cp 20
 	jr nc,2F
+	jr 4F
+1:	sub c				; the panel's: 5-25
+	sub PN_DOT0 / 8
+	cp 21
+	jr nc,2F
+4:
 	ld a,$38			; white paper, black ink
 	jr 3F
 2:	xor a
@@ -131,7 +137,66 @@ render_line:
 	ld a,l				; DE: the line's place in the ring
 	call ring_at
 	ex de,hl
-	jp rl_draw
+	push de
+	call rl_draw
+	pop hl
+	ld a,(pd_on)			; a decoration's row on it (panel_pn.asm: pn_deco)
+	or a
+	ret z
+	xor a
+	ld (pd_on),a
+; The decoration's row into the line's picture at HL: its byte j's 4 dots at dot 4 (byte +
+; j) - 20 (clock 32 + 4 (byte + j)), a byte's half; those off the river left out
+	ld a,(pd_byte)			; C: the dots' place in half bytes: byte - 5
+	sub 5
+	ld c,a
+	ld de,(pd_bitmap)
+	ld a,(pd_width)
+	ld b,a
+.deco	ld a,c
+	cp 40				; (off the river; below 0 too)
+	jr nc,.dn
+	push hl
+	push de
+	srl a				; HL: its byte
+	add a,l
+	ld l,a
+	jr nc,1F
+	inc h
+1:	ld a,(de)			; DE: its mask, dots
+	ld e,a
+	ld d,high pd_mask
+	ld a,(de)
+	inc d
+	bit 0,c				; (an odd half: the byte's right one)
+	jr z,1F
+	rrca
+	rrca
+	rrca
+	rrca
+	push af
+	ld a,(de)
+	rrca
+	rrca
+	rrca
+	rrca
+	jr 2F
+1:	push af
+	ld a,(de)
+2:	ld e,a				; (the line's dots: its dots where its mask's are)
+	pop af
+	ld d,a
+	ld a,(hl)
+	xor e
+	and d
+	xor (hl)
+	ld (hl),a
+	pop de
+	pop hl
+.dn	inc de
+	inc c
+	djnz .deco
+	ret
 
 ; HL: line A's picture in the ring (ring + 20 A)
 ring_at:
@@ -552,6 +617,117 @@ shapes_make:
 	ret
 
 ; ------------------------------------------------------------------------------------------
+; The panel (panel_pn.asm): a character, the needle into both screens (bank 7 in for B)
+
+; Panel position A's character (its glyph: pn_glyph)
+char_put:
+	ld c,PN_ROW0			; C: its first row, A: its byte (from the row's river byte)
+	cp 20
+	jr c,1F
+	sub 20
+	ld c,PN_ROW1
+	cp 20
+	jr c,1F
+	sub 20
+	ld c,PN_ROW2
+1:	add a,PN_DOT0 / 8 - SCREEN_COL
+	ld (cp_col),a
+	ld a,c
+	ld (cp_row),a
+	xor a
+	call .screen
+	call bank_pic
+	ld a,$80
+	call .screen
+	jp bank_game
+.screen	ld (cp_hi),a			; the glyph's 8 rows: its left 4 dots the byte's right
+	ld hl,pn_glyph			; half, the others the next's left
+	ld a,(cp_row)
+	ld b,a
+.row	push bc
+	call row_addr
+	ld a,(cp_col)
+	add a,e
+	ld e,a
+	ld a,(cp_hi)
+	or d
+	ld d,a
+	ld a,(hl)
+	inc hl
+	rrca
+	rrca
+	rrca
+	rrca
+	ld c,a
+	ld a,(de)
+	xor c
+	and $F0
+	xor c
+	ld (de),a
+	inc e
+	ld a,(de)
+	xor c
+	and $0F
+	xor c
+	ld (de),a
+	pop bc
+	inc b
+	ld a,l
+	cp low (pn_glyph + 8)
+	jr nz,.row
+	ret
+
+; The needle (2 dots, 10 rows) at clock A over the panel, both screens
+needle_put:
+	sub 4				; its dot: the byte (from the river's) and the dots
+	ld c,a
+	rrca
+	rrca
+	rrca
+	and 31
+	sub SCREEN_COL
+	ld (cp_col),a
+	ld a,c
+	and 7
+	ld b,a
+	ld hl,$C000
+	jr z,2F
+1:	srl h
+	rr l
+	djnz 1B
+2:	ld (cp_mask),hl
+	xor a
+	call .screen
+	call bank_pic
+	ld a,$80
+	call .screen
+	jp bank_game
+.screen	ld (cp_hi),a
+	ld b,PN_NEEDLE
+.row	push bc
+	call row_addr
+	ld a,(cp_col)
+	add a,e
+	ld l,a
+	ld a,(cp_hi)
+	or d
+	ld h,a
+	ld de,(cp_mask)
+	ld a,(hl)
+	or d
+	ld (hl),a
+	inc l
+	ld a,(hl)
+	or e
+	ld (hl),a
+	pop bc
+	inc b
+	ld a,b
+	cp PN_NEEDLE + 10
+	jr nz,.row
+	ret
+
+; ------------------------------------------------------------------------------------------
 ; The sprites' entries (sprites.asm) into the screen not shown (bank 7 in for B)
 
 ; (spr_draw's) byte A moved right: its left part into the screen (HL), the rest kept (IYH)
@@ -761,6 +937,15 @@ rl_n:		ds 8			; the line being made: its numbers (eg_*, bg_*)
 		ds 1			; (rl_bank - 1: LD HL,(rl_bank - 1) takes rl_bank into H)
 rl_bank:	ds 1			; its bank's pattern
 rd_top:		ds 1			; the display's span_top
+pn_glyph:	ds 8			; the panel's character being drawn (panel_pn.asm)
+cp_row:		ds 1			; char_put, needle_put: the first row,
+cp_col:		ds 1			; the byte (from the river's),
+cp_hi:		ds 1			; the screen's high bytes' addition,
+cp_mask:	ds 2			; the needle's dots (big-endian: the first byte's high)
+pd_on:		ds 1			; a decoration's row on the line being made (pn_deco),
+pd_byte:	ds 1			; its byte,
+pd_width:	ds 1			; its width,
+pd_bitmap:	ds 2			; its bytes
 sd_hi:		ds 1			; spr_draw: the screen's high bytes' addition,
 sd_w:		ds 1			; the entry's width,
 sd_next:	ds 2			; the next entry

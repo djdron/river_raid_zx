@@ -30,6 +30,7 @@
 #include "game.h"
 #include "pokey_counter.h"
 #include "pokey_random.h"
+#include "palette.h"
 
 namespace {
 
@@ -466,6 +467,35 @@ int main(int argc, char **argv) {
 		FILE *pf = std::fopen(profPath, "w");
 		for (int a = 0; a < 0x10000; a++) if (prof[a]) std::fprintf(pf, "%04X %lld\n", a, prof[a]);
 		std::fclose(pf);
+	}
+	if (std::getenv("PNDUMP")) {   // the river's lines: the program's numbers (at the display's top) and C++ shores
+		const uint16_t eg = symbol(dir, "eg_e1"), topAt = symbol(dir, "span_top"), rdTop = symbol(dir, "rd_top");
+		const int top = readZ80(comp, topAt), rtop = readZ80(comp, rdTop);
+		std::printf("span_top %d rd_top %d\n", top, rtop);
+		for (int k = 0; k < 160; k += 16) {
+			std::printf("row %3d z80:", k);
+			for (int j = 0; j < 8; j++) std::printf(" %3d", readZ80(comp, uint16_t(eg + j * 256 + uint8_t(top + k))));
+			std::printf("  c++:");
+			const rr::Shores *sh = game.river().shoresAt(k);
+			if (sh) { for (int i = 0; i < sh->waters; i++) std::printf(" w%d-%d", sh->water[i].a, sh->water[i].b); for (int i = 0; i < sh->banks; i++) std::printf(" b%d-%d", sh->bank[i].a, sh->bank[i].b); }
+			std::printf("\n   ring:");
+			const uint16_t ringAt = symbol(dir, "ring");
+			for (int j = 0; j < 20; j++) std::printf(" %02X", readZ80(comp, uint16_t(ringAt + 20 * uint8_t(top + k) + j)));
+			std::printf("\n");
+		}
+	}
+	if (const char *refPath = std::getenv("PNREF")) {   // the C++ port's picture of the last frame
+		static uint8_t pic[240][rr::kRowWidth];
+		game.drawRiver(pic);
+		FILE *o = std::fopen(refPath, "wb");
+		std::fprintf(o, "P6\n%d 240\n255\n", int(rr::kRowWidth));
+		for (int y = 0; y < 240; y++)
+			for (int x = 0; x < int(rr::kRowWidth); x++) {
+				uint8_t rgb[3];
+				rr::atariRgb(pic[y][x], rgb);
+				std::fwrite(rgb, 1, 3, o);
+			}
+		std::fclose(o);
 	}
 	if (ppm) writeScreen(ram, readZ80(comp, shownScrAt) ? 7 : 5, ppm);
 	return errors ? 1 : 0;

@@ -738,6 +738,9 @@ dl_deco:
 	ld a,(DECO_WIDTH)
 	or a
 	ret z
+	ifdef PNBUILD
+	call pn_deco			; (the Pentagon: the row into the line's picture)
+	endif
 	ld a,(deco_new)
 	or a
 	call nz,deco_add

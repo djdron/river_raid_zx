@@ -130,6 +130,8 @@ start:
 	call init_tables
 	call screens_init		; both screens: the river's rows white, the rest black
 	call shapes_make		; the cartridge's shapes made wide (render.asm)
+	call pn_init			; the panel's characters (panel_pn.asm)
+	call pd_init
 	ld hl,(rnd_init)
 	ld (rnd_state),hl
 	ld a,(rnd_init + 2)
@@ -235,6 +237,8 @@ game_frame:
 	call z,finish_reset
 	TM_COLOUR TM_VBI
 	call vbi
+.panel	TM_COLOUR TM_PANEL
+	call pn_frame			; (panel_pn.asm)
 step_done:				; (the checks compare the game here)
 	ret
 
@@ -262,6 +266,37 @@ clear_layer2_page:
 	dec a
 	ld (l2_clear),a
 	ret
+
+; No decorations (yet): nothing to keep
+deco_add:
+deco_clear:
+	ret
+
+
+	include "render.asm"
+	ifndef TEST
+	include "load_rom.asm"
+	endif
+
+	display "page $8000 end: ",$
+	assert $ <= $A000		; the cartridge from there
+
+; ------------------------------------------------------------------------------------------
+; The game (bank 0 at $C000)
+	org $C000
+	include "river_gen.asm"
+	include "play.asm"
+	include "sound.asm"
+	include "panel.asm"
+random_columns:
+	include "random.inc"
+	include "game.asm"
+	include "display.asm"
+	include "spans.asm"
+	include "display_hits.asm"
+	include "sprites.asm"
+	include "panel_pn.asm"
+	include "font.inc"
 
 ; The standard's settings: PAL only
 tv_setup:
@@ -354,34 +389,6 @@ init_tables:
 .t16	db $00,$03,$0C,$0F,$30,$33,$3C,$3F,$C0,$C3,$CC,$CF,$F0,$F3,$FC,$FF
 .f4	db $00,$0F,$F0,$FF
 
-; No decorations (yet): nothing to keep
-deco_add:
-deco_clear:
-	ret
-
-
-	include "render.asm"
-	ifndef TEST
-	include "load_rom.asm"
-	endif
-
-	display "page $8000 end: ",$
-	assert $ <= $A000		; the cartridge from there
-
-; ------------------------------------------------------------------------------------------
-; The game (bank 0 at $C000)
-	org $C000
-	include "river_gen.asm"
-	include "play.asm"
-	include "sound.asm"
-	include "panel.asm"
-random_columns:
-	include "random.inc"
-	include "game.asm"
-	include "display.asm"
-	include "spans.asm"
-	include "display_hits.asm"
-	include "sprites.asm"
 
 	display "bank 0 code end: ",$
 
@@ -456,6 +463,12 @@ ds_rowp:	ds 2
 hit_size:	ds 1			; hit_setup (display_hits.asm): A's size; the window
 pm_empty:	ds 1			; a reset cleared player-missile memory, no prepare since
 dh_desc:	ds 5 * DH_SIZE		; the sprites
+pn_needle:	ds 1			; the needle's clock drawn ($FF: none)
+pn_rest:	ds 1			; all the panel's characters to draw: the next (60: none)
+	align 256
+pd_mask:	ds 256			; a decoration's byte: the dots it sets, their black
+pd_val:		ds 256			; (panel_pn.asm)
+pn_font:	ds 512			; the panel's characters (64 x 8)
 spr_on:		ds 1			; the sprites' entries set (the picture's frame: sprites.asm)
 pokey_audf:	ds 4			; what the sound driver wrote: AUDF1-4,
 pokey_audc:	ds 4			; AUDC1-4
