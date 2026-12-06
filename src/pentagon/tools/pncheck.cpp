@@ -484,6 +484,17 @@ int main(int argc, char **argv) {
 			std::printf("\n");
 		}
 	}
+	if (std::getenv("PNSPR")) {   // the sprites' entries (sprites.asm: SE_*), and the slots' kinds
+		const uint16_t tab = symbol(dir, "spr_tab");
+		for (int e = 0; e < 16; e++) {
+			const uint16_t a = uint16_t(tab + 10 * e);
+			if (readZ80(comp, a) == 0xFF) continue;
+			std::printf("entry %2d: row %3d rows %2d col %2d w %d down %d mask %02X", e, readZ80(comp, a), readZ80(comp, a + 1),
+				readZ80(comp, a + 2), readZ80(comp, a + 5), readZ80(comp, a + 8), readZ80(comp, a + 9));
+			if (e < 11) std::printf("  slot kind %02X", readZ80(comp, uint16_t(atari + 0x0500 + e)));
+			std::printf("\n");
+		}
+	}
 	if (const char *refPath = std::getenv("PNREF")) {   // the C++ port's picture of the last frame
 		static uint8_t pic[240][rr::kRowWidth];
 		game.drawRiver(pic);
