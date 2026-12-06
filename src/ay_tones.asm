@@ -1,6 +1,7 @@
 ; POKEY's pure tones on the AYs, shared by the ports: a channel playing one (AUDC bits 7-4
-; 1010 or 1110: a square wave, not volume only) goes to an AY channel of its own. The port
-; says which (next/sound_ay_run.asm, tsconf/sound_ay.asm): for POKEY channel n (1-4) the
+; 1010 or 1110: a square wave, not volume only) goes to an AY channel of its own (the
+; Pentagon's one chip: 2 and 4 share one, AY_KEEP). The port says which
+; (next/sound_ay_run.asm, tsconf/sound_ay.asm, pentagon/sound_ay.asm): for POKEY channel n (1-4) the
 ; addresses of its AY channel's period (AY_Pn, 2 bytes), volume (AY_Vn) and mixer (AY_Xn,
 ; its tone bit AY_Bn) among its ay_regs (AYR bytes: only the registers the four channels
 ; use, in ay_out's order), the mixers set to $3F (macro AY_MIXERS), and what follows
@@ -39,8 +40,9 @@ ay_tables:
 	ret
 
 ; One POKEY channel (p_ch: 0-3) to its AY channel: a pure tone with a volume its period at
-; p_reg, its volume at p_vol, the mixer's tone bit p_bit at p_mix cleared; else volume 0
-	macro AY_CH p_ch, p_reg, p_vol, p_mix, p_bit
+; p_reg, its volume at p_vol, the mixer's tone bit p_bit at p_mix cleared; else volume 0 (p_keep
+; 1: else as it was, another channel's)
+	macro AY_CH p_ch, p_reg, p_vol, p_mix, p_bit, p_keep
 	ld a,(pokey_audc + p_ch)
 	ld c,a
 	and $B0				; (1010 or 1110)
@@ -78,8 +80,11 @@ ay_tables:
 	ld hl,p_mix
 	res p_bit,(hl)
 	jr .n
-.q	xor a
+.q
+	if p_keep == 0
+	xor a
 	ld (p_vol),a
+	endif
 .n
 	endm
 
@@ -95,13 +100,22 @@ ay_frame:
 	ld (ay_mask),a
 	AY_MIXERS			; (no tone, no noise: bits cleared below)
 ay_c1:
-	AY_CH 0, AY_P1, AY_V1, AY_X1, AY_B1
-ay_c2:
-	AY_CH 1, AY_P2, AY_V2, AY_X2, AY_B2
-ay_c3:
-	AY_CH 2, AY_P3, AY_V3, AY_X3, AY_B3
+	AY_CH 0, AY_P1, AY_V1, AY_X1, AY_B1, 0
+	ifdef AY_KEEP			; (one chip: POKEY's 2 and 4 on one AY channel, 2 first)
 ay_c4:
-	AY_CH 3, AY_P4, AY_V4, AY_X4, AY_B4
+	AY_CH 3, AY_P4, AY_V4, AY_X4, AY_B4, 0
+ay_c3:
+	AY_CH 2, AY_P3, AY_V3, AY_X3, AY_B3, 0
+ay_c2:
+	AY_CH 1, AY_P2, AY_V2, AY_X2, AY_B2, 1
+	else
+ay_c2:
+	AY_CH 1, AY_P2, AY_V2, AY_X2, AY_B2, 0
+ay_c3:
+	AY_CH 2, AY_P3, AY_V3, AY_X3, AY_B3, 0
+ay_c4:
+	AY_CH 3, AY_P4, AY_V4, AY_X4, AY_B4, 0
+	endif
 	jp ay_done
 
 ; ay_out's register r from (HL) to the chip selected (BC $FFFD on entry and after)

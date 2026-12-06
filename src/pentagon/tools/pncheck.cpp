@@ -13,11 +13,14 @@
 //   PNBRIDGE=n: every game starts at bridge n; PNGHOST=1: the plane cannot crash, the fuel
 //   stays full; NXGAME=n (the made-up player's): game n, started at once; PNPROF=file: the
 //   ticks spent at each address (bank 0's and bank 7's $C000- together); PNALL=1: all of a
-//   frame's differences
+//   frame's differences; PNWAV=file: the AY's tones (its registers after each of the game's
+//   frames, as square waves), PNWAVCPP=file: the C++ port's pure tones (POKEY's channels
+//   playing one; the rest left out), 16-bit WAVs at 44 100 a second to listen to
 //        pncheck -trd <disk.trd> <build dir> <frames> <picture.ppm>: the disk booted on a Pentagon
 //                with its ROMs (Xpeccy+'s: 128p-0, 128p-1, gluk661, trdos504t), reset into
 //                TR-DOS: so many of the machine's frames, then where the program is
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -26,9 +29,11 @@
 
 #include "spectrum.h"
 #include "cpu/Z80/z80.h"
+#include "sound/ayym.h"
 #include "filetypes/filetypes.h"
 
 #include "game.h"
+#include "pokey_sound.h"
 #include "pokey_counter.h"
 #include "pokey_random.h"
 #include "palette.h"
@@ -397,6 +402,13 @@ int main(int argc, char **argv) {
 	static uint8_t ref[0x4000], mine[0x4000];
 	int errors = 0;
 	Bot bot(botSeed);
+	const char *wavPath = std::getenv("PNWAV"), *wavCppPath = std::getenv("PNWAVCPP");
+	constexpr int kWavRate = 44100;
+	std::vector<int16_t> wavAy, wavCpp;
+	rr::PokeySound cppPokey(kWavRate, rr::kPal.clock);
+	double ayPhase[3] = {}, wavPos = 0;
+	// the AY's volumes (a logarithmic step of 3 dB; 15 the top)
+	auto ayLevel = [](int v) { return v ? 3000.0 * std::pow(10.0, (v - 15) * 3.0 / 20.0) : 0.0; };
 	bot.stress = stressBot;
 	long games = 0, crashes = 0, gameOvers = 0, maxBridge = 0;
 	uint8_t lastState = 0xFF;
@@ -423,6 +435,30 @@ int main(int argc, char **argv) {
 			}
 		}
 		random.nextFrame();
+		if (wavPath) {   // this frame's time (the Pentagon's: 71 680 ticks at 3.5 MHz) of the AY's
+			const uint8_t *r = comp->ts->chipA->reg;   // registers as the program left them
+			wavPos += kWavRate * double(kFrameTicks) / 3500000.0;
+			for (; wavPos >= 1; wavPos--) {
+				double v = 0;
+				for (int c = 0; c < 3; c++) {
+					const int tp = (r[2 * c] | (r[2 * c + 1] & 15) << 8);
+					if ((r[7] >> c & 1) || !tp) continue;
+					ayPhase[c] += 1750000.0 / 16 / tp / kWavRate;
+					ayPhase[c] -= int(ayPhase[c]);
+					v += (ayPhase[c] < 0.5 ? 1 : -1) * ayLevel(r[8 + c] & 15);
+				}
+				wavAy.push_back(int16_t(v));
+			}
+		}
+		if (wavCppPath) {   // the C++ port's pure tones: POKEY's channels playing one, the rest quiet
+			const rr::PokeyRegs &pk = game.pokey();
+			for (int c = 0; c < 4; c++) {
+				const bool tone = (pk.audc[c] & 0xB0) == 0xA0;
+				cppPokey.write(2 * c, pk.audf[c]);
+				cppPokey.write(2 * c + 1, tone ? pk.audc[c] : uint8_t(pk.audc[c] & 0xF0));
+			}
+			cppPokey.run(312L * 114, wavCpp);
+		}
 		std::memset(mine, 0, sizeof mine);
 		for (int a = 0; a < 0x2000; a++) mine[a] = readZ80(comp, uint16_t(atari + a));
 		mine[0x3FB3] = readZ80(comp, textLoAt);
@@ -503,6 +539,19 @@ int main(int argc, char **argv) {
 			}
 		std::fclose(o);
 	}
+	auto writeWav = [&](const char *path, const std::vector<int16_t> &v) {
+		FILE *wf = std::fopen(path, "wb");
+		if (!wf) return;
+		auto u32 = [&](uint32_t x) { std::fwrite(&x, 4, 1, wf); };
+		auto u16 = [&](uint16_t x) { std::fwrite(&x, 2, 1, wf); };
+		std::fwrite("RIFF", 1, 4, wf); u32(uint32_t(36 + 2 * v.size())); std::fwrite("WAVEfmt ", 1, 8, wf);
+		u32(16); u16(1); u16(1); u32(kWavRate); u32(kWavRate * 2); u16(2); u16(16);
+		std::fwrite("data", 1, 4, wf); u32(uint32_t(2 * v.size()));
+		std::fwrite(v.data(), 2, v.size(), wf);
+		std::fclose(wf);
+	};
+	if (wavPath) writeWav(wavPath, wavAy);
+	if (wavCppPath) writeWav(wavCppPath, wavCpp);
 	if (ppm) writeScreen(ram, readZ80(comp, shownScrAt) ? 7 : 5, ppm);
 	return errors ? 1 : 0;
 }

@@ -133,6 +133,8 @@ start:
 	call shapes_make		; the cartridge's shapes made wide (render.asm)
 	call pn_init			; the panel's characters (panel_pn.asm)
 	call pd_init
+	call ay_tables			; the AY's tones (sound_ay.asm), quiet
+	call ay_off
 	ld hl,(rnd_init)
 	ld (rnd_state),hl
 	ld a,(rnd_init + 2)
@@ -236,7 +238,7 @@ game_frame:
 	call main_loop
 	TM_COLOUR TM_VBI
 	call vbi
-	jr step_done
+	jr .panel
 .busy	dec a				; sub $B0F1 is clearing memory: the main loop is stuck,
 	ld (busy),a			; only the interrupts run
 	cp 1
@@ -255,6 +257,8 @@ game_frame:
 	call vbi
 .panel	TM_COLOUR TM_PANEL
 	call pn_frame			; (panel_pn.asm)
+	TM_COLOUR TM_SOUND
+	call ay_frame			; the pure tones (sound_ay.asm)
 step_done:				; (the checks compare the game here)
 	ret
 
@@ -290,12 +294,17 @@ deco_clear:
 
 
 	include "render.asm"
+ay_regs:	ds AYR			; ay_frame: the AY's tones (ay_out's order; sound_ay.asm)
+ay_mask:	ds 1			; (ay_tones.asm's: the channels on the AY)
+ay_ftab:	ds 2			; (ay_tones.asm: PAL's or NTSC's)
+ay_fpal:	ds 256			; the AY's tones: N's fraction by AUDF (ay_tables)
+ay_fntsc:	ds 256
 	ifndef TEST
 	include "load_rom.asm"
 	endif
 
 	display "page $8000 end: ",$
-	assert $ <= $A000		; the cartridge from there
+	assert $ <= ring		; (render.asm: the lines' pictures from there)
 
 ; ------------------------------------------------------------------------------------------
 ; The game (bank 0 at $C000)
@@ -312,6 +321,7 @@ random_columns:
 	include "display_hits.asm"
 	include "sprites.asm"
 	include "panel_pn.asm"
+	include "sound_ay.asm"
 	include "font.inc"
 
 ; The standard's settings: PAL only
