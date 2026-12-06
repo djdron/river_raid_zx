@@ -39,10 +39,10 @@ display:
 .slot	ld a,(ds_current)
 	cp SLOTS
 	jp nc,.end
-	assert SLOT_Y + SLOTS <= $100 && SLOT_FLAGS + SLOTS <= $100
-	add a,SLOT_Y			; Y and the flags (page 0)
+	assert low SLOT_Y + SLOTS <= $100 && low SLOT_FLAGS + SLOTS <= $100 && high SLOT_Y == high SLOT_FLAGS
+	add a,low SLOT_Y		; Y and the flags (page 0 of the Atari's RAM)
 	ld l,a
-	ld h,0
+	ld h,high SLOT_Y
 	ld c,(hl)			; C: Y
 	add a,SLOT_FLAGS - SLOT_Y
 	ld l,a
@@ -105,9 +105,9 @@ display:
 	rrca				; into the slot's flags (bit 0: $02 or 0)
 	ld b,a
 	ld a,(ds_current)
-	add a,SLOT_FLAGS
+	add a,low SLOT_FLAGS
 	ld l,a
-	ld h,0
+	ld h,high SLOT_FLAGS
 	ld a,(hl)
 	and $FE
 	or b

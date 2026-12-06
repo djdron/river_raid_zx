@@ -535,6 +535,9 @@ int main(int argc, char **argv) {
 		}
 		return false;
 	};
+	// The Atari's RAM in the program: from ATARI ($0000 unless the build moved it), TEXT_LO
+	// where the build put it (moved down with it)
+	const uint16_t atari = symbol(dir, "ATARI"), textLoAt = symbol(dir, "TEXT_LO");
 	const uint16_t scrollAt = symbol(dir, "scroll"), bankColsAt = symbol(dir, "bank_cols"), bankNAt = symbol(dir, "bank_n");
 	// the General Sound: the program's state (build/gs.sym), the samples (TSWAV, TSWAVCPP)
 	const uint16_t gsOnAt = symbol(dir, "gs_on"), gsAudf = symbol(dir, "pokey_audf", "gs.sym"),
@@ -682,7 +685,8 @@ int main(int argc, char **argv) {
 		takePicture();
 		history.push_back(rows);   // (by frame, from frame 1)
 		if (history.size() > 6) history[history.size() - 7].clear();
-		for (int a = 0; a < 0x4000; a++) mine[a] = readZ80(comp, uint16_t(a));
+		for (int a = 0; a < 0x4000; a++) mine[a] = readZ80(comp, uint16_t(atari + a));
+		mine[0x3FB3] = readZ80(comp, textLoAt);
 		std::memset(ref, 0, sizeof ref);
 		game.saveToRam(ref);
 		std::vector<std::string> diffs = game.world().diffWithRam(mine, true);

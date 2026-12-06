@@ -384,10 +384,10 @@ dh_obj:
 ; into the next byte (HT_HI + D); A's bytes K and K + 1 (a single's: the byte itself, HT_IDENT,
 ; else ov_exp2's, ov_exp4's pages; past its bytes HT_ZERO). Anywhere, not cut to the playfield
 ; (the C++ port's spritesTouch).
-HT_ZERO		equ $0A			; a page of zeros
-HT_LO		equ $10			; + D (1-7): a byte shifted right D
-HT_IDENT	equ $18			; a byte as it is (D = 0)
-HT_HI		equ $18			; + D (1-7): what a byte shifted right D leaves for the next
+HT_ZERO		equ high ATARI + $0A	; a page of zeros
+HT_LO		equ high ATARI + $10	; + D (1-7): a byte shifted right D
+HT_IDENT	equ high ATARI + $18	; a byte as it is (D = 0)
+HT_HI		equ high ATARI + $18	; + D (1-7): what a byte shifted right D leaves for the next
 
 ; At the start (the Atari's RAM in; start_attract leaves these pages)
 hit_init:

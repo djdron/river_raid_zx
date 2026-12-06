@@ -210,21 +210,23 @@ bank_colour:
 ; The state of the attract mode at the frame its river starts (Game::startAttract): game 1,
 ; no plane, the first river line.
 start_attract:
-	ld hl,0				; the Atari's RAM cleared (but the character sets at
-	ld de,1				; $0600-$09FF)
+	ld hl,ATARI			; the Atari's RAM cleared (but $0600-$09FF)
+	ld de,ATARI + 1
 	ld bc,$05FF
 	ld (hl),l
 	ldir
-	ld hl,$0A00			; (but $1100-$1FFF: the collisions' tables, hit_init)
-	ld de,$0A01
+	ld hl,ATARI + $0A00		; (but $1100-$1FFF: the collisions' tables, hit_init)
+	ld de,ATARI + $0A01
 	ld bc,$06FF
 	ld (hl),l
 	ldir
+	if ATARI == 0			; (with ATARI only $0000-$1FFF: TEXT_LO moved down)
 	ld hl,$2000
 	ld de,$2001
 	ld bc,$1FFF
 	ld (hl),l
 	ldir
+	endif
 	call spans_clear
 	call start_game			; the river: game 1 reset
 	ld a,$0F			; GameState()
@@ -516,10 +518,10 @@ move_objects:
 .cs	ld h,high SLOT_KIND		; HL: the slot's kind (L the slot), DE: its flags
 	ld l,e
 	ld a,e
-	add a,SLOT_FLAGS
+	add a,low SLOT_FLAGS
 	ld e,a
-	ld d,0
-	assert low SLOT_KIND == 0 && SLOT_FLAGS + SLOTS <= $100 && high SLOT_X == high SLOT_KIND
+	ld d,high SLOT_FLAGS
+	assert low SLOT_KIND == 0 && low SLOT_FLAGS + SLOTS <= $100 && high SLOT_X == high SLOT_KIND
 .slot	ld a,(hl)
 	cp $0E				; bridges and depots stay put
 	jr nc,.next

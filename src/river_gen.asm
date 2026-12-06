@@ -784,7 +784,7 @@ scroll_objects:
 	inc (hl)
 	inc l
 	endr
-	assert high TANK_Y == 0 && high SHELL_Y == 0 && high MISSILE_Y == 0 && SLOT_Y + SLOTS <= $100
+	assert high TANK_Y == high ATARI && high SHELL_Y == high ATARI && high MISSILE_Y == high ATARI && low SLOT_Y + SLOTS <= $100
 	ld a,(SLOT_Y + SLOTS - 1)
 	or a
 	ret nz
@@ -1481,8 +1481,8 @@ restore_checkpoint:
 
 ; Game 1 as after START: the cartridge's first starting point (bridge 1).
 start_game:
-	ld hl,0				; RiverState{}: everything 0 ...
-	ld de,1
+	ld hl,ATARI			; RiverState{}: everything 0 ...
+	ld de,ATARI + 1
 	ld bc,$05FF
 	ld (hl),l
 	ldir

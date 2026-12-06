@@ -95,9 +95,9 @@ show_high_score:
 	ld a,(GAME_NUMBER)
 	and $0E
 	add a,a
-	add a,HIGH_SCORE
+	add a,low HIGH_SCORE
 	ld l,a
-	ld h,0
+	ld h,high HIGH_SCORE
 	ld b,3
 	ld de,PANEL + PANEL_HIGH_SCORE
 	ld c,DIGITS_HIGH_SCORE

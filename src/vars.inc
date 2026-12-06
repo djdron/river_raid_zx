@@ -1,65 +1,72 @@
 ; The river generator's state, at the addresses the original keeps it in the Atari's RAM.
-; The Atari's RAM ($0000-$3FFF) is paged in at $0000 of the Z80, so a memory dump compares
-; byte for byte with the original and with the C++ port (RiverGen::saveToRam).
-; Names and meanings as in river_raid/port/src/river_gen.h.
+; The Atari's RAM ($0000-$3FFF) is at ATARI of the Z80 ($0000 on the Next and TS-Conf: a port
+; with ROM there defines ATARI_BASE, a multiple of 256, before this), so a memory dump from
+; ATARI compares byte for byte with the original and with the C++ port (RiverGen::saveToRam;
+; the checks take ATARI from the build's symbols). Names and meanings as in
+; river_raid/port/src/river_gen.h.
+	ifndef ATARI_BASE
+	define ATARI_BASE 0
+	endif
+ATARI			equ ATARI_BASE
+	assert ATARI % 256 == 0
 
-SECTION_BANK_COLOUR	equ $0B		; bank colour of the section ($D2/$D6)
-SLOT_Y			equ $0C		; 11 slots: vertical position, +1 per generated line
-BLOCK_FLAGS		equ $23		; $80 run-up to a bridge, $10 new block, $04 bank shade
-PREV_SECTION_WIDTH	equ $2C
-ISLAND_FLAGS		equ $2D		; $80 island, $40 opening
-BRIDGE_HIT		equ $2E
-LINE_IN_BLOCK		equ $2F		; 0..31
-ENTERING_LINES		equ $32		; lines until the newest object is fully drawn in
-SLOT_PARITY		equ $33
-ISLAND_TARGET		equ $34
-ISLAND_STEP		equ $35
-DECO_FLAGS		equ $36		; 0 none; bit 7: on the left bank
-ISLAND_OBJ_SIDE		equ $37
-TANK_KIND		equ $38
-TANK_X			equ $39
-TANK_Y			equ $3A
-SHELL_SPEED		equ $3E
-SHELL_SPEED_FRAC	equ $3F
-SHELL_Y			equ $40
-TANK_FIRES		equ $41
-SLOT_FLAGS		equ $42		; 11 slots: $80 bridge, $40 awake, $08 facing left
-FIRST_SLOT		equ $4D		; slots fill from 10 down
-ENTERING_SLOT		equ $4E		; 11 = none
-FLASH_LINES		equ $4F
-SHELL_TIMER		equ $50
-SHOOTER_SLOT		equ $51
-BANK			equ $52		; left bank: where the water starts
-WATER_WIDTH		equ $53
-ISLAND_WIDTH		equ $54
-BLOCKS_LEFT		equ $5A
-SECTIONS_LEFT		equ $5D
-SECTION_WIDTH		equ $5F
-LEVEL			equ $60
-CHECKPOINT		equ $66		; 4: LFSR A, B, C and bank at the last bridge
-RND_A			equ $AA		; 24-bit LFSR
-RND_B			equ $AB
-RND_C			equ $AC
-PREV_CHECKPOINT		equ $AD		; 4
-PLACE_WIDTH		equ $B3
-DRAW_POS		equ $B4		; bytes of the line drawn so far
-BANK_MARGIN		equ $B5
-WIDE_OBJECT		equ $B8
-DECO_BITMAP		equ $BA		; 2: ROM address of the next bitmap row
-DECO_WIDTH		equ $BC
-DECO_OFFSET		equ $BD
-DECO_ROWS		equ $BE
-MISSILE_X		equ $C1
-MISSILE_Y		equ $C2
-BANK_DIR		equ $C3		; +1, $FF or 0
-BANK_MIN		equ $C4
-BANK_MAX		equ $C5
-DEPOT_LEVEL_LIMIT	equ $CB		; $2E NTSC, $2F PAL
-SLOT_KIND		equ $0500	; 11 slots: current kind
-SLOT_TYPE		equ $050B	; 11 slots: type as placed
-SLOT_X			equ $0516	; 11 slots: horizontal position
-SLOT_SIZE		equ $0521	; 11 slots: sprite width (SIZEP3)
-CORRIDOR		equ $052D
+SECTION_BANK_COLOUR	equ ATARI + $0B		; bank colour of the section ($D2/$D6)
+SLOT_Y			equ ATARI + $0C		; 11 slots: vertical position, +1 per generated line
+BLOCK_FLAGS		equ ATARI + $23		; $80 run-up to a bridge, $10 new block, $04 bank shade
+PREV_SECTION_WIDTH	equ ATARI + $2C
+ISLAND_FLAGS		equ ATARI + $2D		; $80 island, $40 opening
+BRIDGE_HIT		equ ATARI + $2E
+LINE_IN_BLOCK		equ ATARI + $2F		; 0..31
+ENTERING_LINES		equ ATARI + $32		; lines until the newest object is fully drawn in
+SLOT_PARITY		equ ATARI + $33
+ISLAND_TARGET		equ ATARI + $34
+ISLAND_STEP		equ ATARI + $35
+DECO_FLAGS		equ ATARI + $36		; 0 none; bit 7: on the left bank
+ISLAND_OBJ_SIDE		equ ATARI + $37
+TANK_KIND		equ ATARI + $38
+TANK_X			equ ATARI + $39
+TANK_Y			equ ATARI + $3A
+SHELL_SPEED		equ ATARI + $3E
+SHELL_SPEED_FRAC	equ ATARI + $3F
+SHELL_Y			equ ATARI + $40
+TANK_FIRES		equ ATARI + $41
+SLOT_FLAGS		equ ATARI + $42		; 11 slots: $80 bridge, $40 awake, $08 facing left
+FIRST_SLOT		equ ATARI + $4D		; slots fill from 10 down
+ENTERING_SLOT		equ ATARI + $4E		; 11 = none
+FLASH_LINES		equ ATARI + $4F
+SHELL_TIMER		equ ATARI + $50
+SHOOTER_SLOT		equ ATARI + $51
+BANK			equ ATARI + $52		; left bank: where the water starts
+WATER_WIDTH		equ ATARI + $53
+ISLAND_WIDTH		equ ATARI + $54
+BLOCKS_LEFT		equ ATARI + $5A
+SECTIONS_LEFT		equ ATARI + $5D
+SECTION_WIDTH		equ ATARI + $5F
+LEVEL			equ ATARI + $60
+CHECKPOINT		equ ATARI + $66		; 4: LFSR A, B, C and bank at the last bridge
+RND_A			equ ATARI + $AA		; 24-bit LFSR
+RND_B			equ ATARI + $AB
+RND_C			equ ATARI + $AC
+PREV_CHECKPOINT		equ ATARI + $AD		; 4
+PLACE_WIDTH		equ ATARI + $B3
+DRAW_POS		equ ATARI + $B4		; bytes of the line drawn so far
+BANK_MARGIN		equ ATARI + $B5
+WIDE_OBJECT		equ ATARI + $B8
+DECO_BITMAP		equ ATARI + $BA		; 2: ROM address of the next bitmap row
+DECO_WIDTH		equ ATARI + $BC
+DECO_OFFSET		equ ATARI + $BD
+DECO_ROWS		equ ATARI + $BE
+MISSILE_X		equ ATARI + $C1
+MISSILE_Y		equ ATARI + $C2
+BANK_DIR		equ ATARI + $C3		; +1, $FF or 0
+BANK_MIN		equ ATARI + $C4
+BANK_MAX		equ ATARI + $C5
+DEPOT_LEVEL_LIMIT	equ ATARI + $CB		; $2E NTSC, $2F PAL
+SLOT_KIND		equ ATARI + $0500	; 11 slots: current kind
+SLOT_TYPE		equ ATARI + $050B	; 11 slots: type as placed
+SLOT_X			equ ATARI + $0516	; 11 slots: horizontal position
+SLOT_SIZE		equ ATARI + $0521	; 11 slots: sprite width (SIZEP3)
+CORRIDOR		equ ATARI + $052D
 
 NO_SLOT			equ 11
 SLOTS			equ 11
@@ -90,48 +97,48 @@ ROM_SCORE_PITCH		equ $B4E1	; a bonus life
 ROM_TANK_START_X	equ $BFE4
 
 ; The game's state (river_raid/port/src/game.h, GameState), at the original's addresses
-FRAME_COUNT		equ $18		; +1 per frame (VBI)
-JOYSTICK		equ $19
-HIT			equ $1A		; 9 collision results ($1A-$22), $FF = none
-HIT_BULLET_BANK		equ $1A
-HIT_PLANE_BANK		equ $1B
-HIT_BULLET_OBJECT	equ $1C
-HIT_PLANE_OBJECT	equ $1D
-HIT_PLANE_SHELL		equ $1E
-HIT_SHELL_OBJECT	equ $1F
-HIT_TANK_AT_EDGE	equ $20
-HIT_MISSILE_PLANE	equ $21
-HIT_MISSILE_BANK	equ $22
-PAUSE_STATE		equ $24
-SELECT_DELAY		equ $25
-POWER_ON_DONE		equ $28
-ATTRACT_FLAGS		equ $29		; bit 7: attract mode
-ATTRACT_TIMER		equ $2A
-PLANE_ACCEL		equ $2B
-SCROLL_FRAC		equ $30
-BRIDGE_FLASH		equ $31
-SHELL_FRAME		equ $3B
-SHELL_X			equ $3C
-SHELL_X_FRAC		equ $3D
-BULLET_Y		equ $56
-PLANE_X			equ $57
-SPEED			equ $59
-FUEL			equ $5B
-FUEL_FRAC		equ $5C
-PLANE_FRAME		equ $5E
-LIVES			equ $6A
-OTHER_LIVES		equ $75
-PLANE_STATE		equ $76		; $FF: no plane
-PLAYER			equ $77
-IDLE_TIME		equ $78
-RESPAWNED		equ $79
-SOUND_EXPLOSION		equ $7C
-SOUND_MISSILE		equ $7F
-JOYSTICK_PREV		equ $B9
-MISSILE_STEP		equ $C0
-SCREEN_ON		equ $C7
-CRASH_PITCH		equ $052C
-GAME_NUMBER		equ $09
+FRAME_COUNT		equ ATARI + $18		; +1 per frame (VBI)
+JOYSTICK		equ ATARI + $19
+HIT			equ ATARI + $1A		; 9 collision results ($1A-$22), $FF = none
+HIT_BULLET_BANK		equ ATARI + $1A
+HIT_PLANE_BANK		equ ATARI + $1B
+HIT_BULLET_OBJECT	equ ATARI + $1C
+HIT_PLANE_OBJECT	equ ATARI + $1D
+HIT_PLANE_SHELL		equ ATARI + $1E
+HIT_SHELL_OBJECT	equ ATARI + $1F
+HIT_TANK_AT_EDGE	equ ATARI + $20
+HIT_MISSILE_PLANE	equ ATARI + $21
+HIT_MISSILE_BANK	equ ATARI + $22
+PAUSE_STATE		equ ATARI + $24
+SELECT_DELAY		equ ATARI + $25
+POWER_ON_DONE		equ ATARI + $28
+ATTRACT_FLAGS		equ ATARI + $29		; bit 7: attract mode
+ATTRACT_TIMER		equ ATARI + $2A
+PLANE_ACCEL		equ ATARI + $2B
+SCROLL_FRAC		equ ATARI + $30
+BRIDGE_FLASH		equ ATARI + $31
+SHELL_FRAME		equ ATARI + $3B
+SHELL_X			equ ATARI + $3C
+SHELL_X_FRAC		equ ATARI + $3D
+BULLET_Y		equ ATARI + $56
+PLANE_X			equ ATARI + $57
+SPEED			equ ATARI + $59
+FUEL			equ ATARI + $5B
+FUEL_FRAC		equ ATARI + $5C
+PLANE_FRAME		equ ATARI + $5E
+LIVES			equ ATARI + $6A
+OTHER_LIVES		equ ATARI + $75
+PLANE_STATE		equ ATARI + $76		; $FF: no plane
+PLAYER			equ ATARI + $77
+IDLE_TIME		equ ATARI + $78
+RESPAWNED		equ ATARI + $79
+SOUND_EXPLOSION		equ ATARI + $7C
+SOUND_MISSILE		equ ATARI + $7F
+JOYSTICK_PREV		equ ATARI + $B9
+MISSILE_STEP		equ ATARI + $C0
+SCREEN_ON		equ ATARI + $C7
+CRASH_PITCH		equ ATARI + $052C
+GAME_NUMBER		equ ATARI + $09
 
 
 ; Screen memory: a ring of two 80-line blocks, the address of the top line at $3F04
@@ -145,20 +152,20 @@ ROM_SHELL_SHAPE		equ $BAB7
 ROM_PLANE_SHAPE		equ $BACD
 
 ; More of the game's state (the game proper)
-PLANE_X_FRAC		equ $58
-BRIDGES			equ $61		; 2, BCD
-SCORE			equ $63		; 3, BCD, high byte first
-OTHER			equ $6B		; the other player's $60-$6A
-OTHER_BRIDGES		equ $6C
-OTHER_SCORE		equ $6E
-EVENT_SOUND		equ $7A
-EVENT_SOUND_TIME	equ $7B
-SOUND_FIRE		equ $7D
-SOUND_BONUS		equ $7E
-HIGH_SCORE		equ $80		; 16
-HIGH_SCORE_CHECK	equ $90		; 16
-START_BEEP		equ $C6
-PANEL			equ $1000	; 60 characters
+PLANE_X_FRAC		equ ATARI + $58
+BRIDGES			equ ATARI + $61		; 2, BCD
+SCORE			equ ATARI + $63		; 3, BCD, high byte first
+OTHER			equ ATARI + $6B		; the other player's $60-$6A
+OTHER_BRIDGES		equ ATARI + $6C
+OTHER_SCORE		equ ATARI + $6E
+EVENT_SOUND		equ ATARI + $7A
+EVENT_SOUND_TIME	equ ATARI + $7B
+SOUND_FIRE		equ ATARI + $7D
+SOUND_BONUS		equ ATARI + $7E
+HIGH_SCORE		equ ATARI + $80		; 16
+HIGH_SCORE_CHECK	equ ATARI + $90		; 16
+START_BEEP		equ ATARI + $C6
+PANEL			equ ATARI + $1000	; 60 characters
 
 ; PLANE_STATE
 FLYING			equ 0
@@ -200,9 +207,15 @@ ROM_PANEL_TEXT		equ $BB70
 ROM_PLAYER_TWO_TEXT	equ $BB8F
 
 ; The scrolling line (VBI B44B-B47F)
+	if ATARI == 0
 TEXT_LO			equ $3FB3	; its text: $B800 + this (the display list's LMS)
-FINE_SCROLL		equ $26		; HSCROL, 7-0
-LOGO_X			equ $27		; the rainbow logo's position, 0: none
+	else
+TEXT_LO			equ ATARI + $0B00	; (moved down, where start_attract clears and start_game
+	endif				; does not: the rest of $2000-$3FFF is not used, so
+					; a port with ATARI keeps only $0000-$1FFF; the checks take
+					; it from the build's symbols)
+FINE_SCROLL		equ ATARI + $26		; HSCROL, 7-0
+LOGO_X			equ ATARI + $27		; the rainbow logo's position, 0: none
 
 ROM_SCROLL_TEXT		equ $B800
 ROM_LOGO_COLOURS	equ $B48D	; 7 rows, the bottom one first

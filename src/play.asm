@@ -863,9 +863,9 @@ update_high_score:
 	ld a,(GAME_NUMBER)
 	and $0E
 	add a,a
-	add a,HIGH_SCORE
+	add a,low HIGH_SCORE
 	ld e,a
-	ld d,0
+	ld d,high HIGH_SCORE
 	push hl
 	push de
 	ld b,3
