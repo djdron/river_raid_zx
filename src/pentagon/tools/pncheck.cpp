@@ -21,7 +21,8 @@
 //                as Xpeccy+'s F3 opens it: its boot.$B added, reset into 48 BASIC, RANDOMIZE USR
 //                15619: REM: RUN typed (its autostart): so many of the machine's frames, then where
 //                the program is (PNTRDB=disk: drive B's, blank: one not formatted; PNTRDKEY=n: Space pressed at frame n;
-//                PNTRDLOG=1: where it is every 25 frames)
+//                PNTRDLOG=1: where it is every 25 frames; PNTRDFAST=1: Xpeccy+'s "Fast disk
+//                access", no seeks' and turns' delays)
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -280,6 +281,7 @@ int runDisk(int argc, char **argv) {
 		if (!std::strcmp(b, "blank")) flp_insert(comp->dif->flp[1], nullptr);
 		else if (!loadDisk(b, 1)) return 2;
 	}
+	if (std::getenv("PNTRDFAST")) fdcFlag |= FDC_FAST;   // Xpeccy+'s "Fast disk access"
 	compReset(comp, RES_48);
 	comp->keyb->scanmask = 0;
 	// the keys typed (map row: 0 Space-B (A15) ... 7 Caps-V (A8); the key's bit)
