@@ -40,8 +40,8 @@ obj_off:
 
 ; The object of slot ds_current (display_simple's: ds_rowp its first row, going down in
 ; memory, ds_rows of them from the line of ds_counter, X and size at IY + 22, + 33): its
-; picture's row (the shape's byte at $B900 + i: shapes1 + 2 (511 - i), shapes2 + 3 (511 - i),
-; shapes4 + 6 (511 - i)). IY kept
+; picture's row (the shape's byte at $B900 + i: shapes1 + 2 (255 - i), shapes2 + 3 (255 - i),
+; shapes4 + 6 (255 - i)). IY kept
 ds_obj:
 	ld a,(spr_on)
 	or a
@@ -57,15 +57,10 @@ ds_obj:
 	ld a,(ds_rows)
 	or a
 	ret z
-	ld hl,(ds_rowp)			; HL: 511 - (its row - $B900)
-	ld a,l
+	ld a,(ds_rowp)			; HL: 255 - (its row - $B900)
 	cpl
 	ld l,a
-	ld a,h
-	cpl
-	add a,high SHAPES_FROM
-	and 1
-	ld h,a
+	ld h,0
 	ld a,(iy + 33)			; its size: 1 double, 3 quadruple, else single
 	and 3
 	cp 1

@@ -683,11 +683,11 @@ pic_piece:
 ; The sprites' pictures made 1.5 times as wide once, at the start (bank 7, at $C000 while the
 ; picture is drawn), as the Next's and TS-Conf's are made at theirs: a clock's dots 2 or 1 by
 ; its parity (the line's), so a single-size sprite's 8 by its first clock's parity (its row 2
-; bytes: 12 dots from bit 7 of the first; the odd clock's picture 4 pages on: SP_ODD), a
-; double-size's always 3 a clock (3 bytes), a quadruple's 6 (6 bytes). The cartridge's shapes
-; ($B900-$BAFF; the objects', their rows going down in the cartridge) the other way round:
-; the byte at $B900 + i at shapes1 + 2 (511 - i), shapes2 + 3 (511 - i), shapes4 + 6
-; (511 - i), so that an object's rows follow one another; the players' (TS-Conf's pl_pics):
+; bytes: 12 dots from bit 7 of the first; the odd clock's picture SP_ODD on), a double-size's
+; always 3 a clock (3 bytes), a quadruple's 6 (6 bytes). The objects' shapes ($B900-$B9FF: the
+; cartridge's shape table at $BB40 a byte, their rows going down in the cartridge) the other
+; way round: the byte at $B900 + i at shapes1 + 2 (255 - i), shapes2 + 3 (255 - i), shapes4 +
+; 6 (255 - i), so that an object's rows follow one another; the players' (TS-Conf's pl_pics):
 ; the plane's, the tank's and the shell's frames (their shape pointers' tables, as prepare
 ; copies them into player-missile memory), the bullet (8 rows of a dot), the helicopter's
 ; missile (a row of 2 dots, double). The tables they are made by (S1_EVEN, S1_ODD: a byte's 12
@@ -695,19 +695,19 @@ pic_piece:
 ; others where the ring will be.
 SHAPES_FROM	equ $B900
 S1_EVEN		equ $DC00
-shapes2		equ $DE00
-shapes4		equ shapes2 + 3 * 512
-shapes1		equ $F000		; (+ SP_ODD)
-pl_plane	equ $F800		; (+ SP_ODD) 10 frames of 14 rows,
+shapes1		equ $DE00		; (+ SP_ODD)
+pl_plane	equ shapes1 + 2 * 256	; (+ SP_ODD) 10 frames of 14 rows,
 pl_tank		equ pl_plane + 10 * 14 * 2	; 8 of 11,
 pl_shell	equ pl_tank + 8 * 11 * 2	; 7 of 16,
 pl_bullet	equ pl_shell + 7 * 16 * 2	; 8 rows,
 pl_missile	equ pl_bullet + 8 * 2		; (3 bytes; double: no odd one)
-SP_ODD		equ $0400
+SP_ODD		equ $0800
+shapes2		equ shapes1 + SP_ODD + SP_ODD
+shapes4		equ shapes2 + 3 * 256
 S1_ODD		equ $9700		; (the start's only: in the ring)
 D3		equ $9900
-	assert shapes2 == S1_EVEN + 512 && shapes4 + 6 * 512 <= shapes1 && shapes1 + 1024 <= pl_plane
-	assert pl_missile + 3 <= pl_plane + SP_ODD && D3 + 3 * 256 <= ring_end && S1_ODD >= ring
+	assert shapes1 == S1_EVEN + 512 && pl_missile + 3 <= shapes1 + SP_ODD && shapes4 + 6 * 256 <= $10000
+	assert D3 + 3 * 256 <= ring_end && S1_ODD >= ring
 shapes_make:
 	call bank_pic
 	ld hl,S1_EVEN			; the tables: a byte's dots by the widths' list
@@ -730,7 +730,7 @@ shapes_make:
 	ld (hl),e
 	inc l
 	jr nz,1B
-	ld hl,SHAPES_FROM + 511		; the objects': HL the shape's byte, into DE shapes1, IX
+	ld hl,SHAPES_FROM + 255		; the objects': HL the shape's byte, into DE shapes1, IX
 	ld de,shapes1			; shapes2, IY shapes4
 	ld ix,shapes2
 	ld iy,shapes4
