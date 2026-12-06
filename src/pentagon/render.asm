@@ -1,31 +1,37 @@
 ; The picture, black and white: each river line's picture (20 bytes, 160 dots) made once, when
 ; the line is made (render_line, from push_line: its numbers, spans.asm, as TS-Conf's
 ; render.asm draws them: the bank, the water's gaps over it, the edge's 4 dots either side of
-; each), into a ring of 256 in bank 7 (with the second screen) at the line's place in the ring
-; of the lines' numbers. Each picture (render) the screen not shown gets the 160 lines from
-; the display's span_top on, one after another from the ring (past its end: from its start).
+; each), into a ring of 256 (bank 2) at the line's place in the ring of the lines' numbers.
+; Each picture (render) the screen not shown gets the 160 lines from the display's span_top
+; on, one after another from the ring (past its end: from its start).
 ; Dots set are black (ink), clear white (paper): the bank $FF, the edge $AA, the water 0.
 
 RL_CLOCK0	equ 32 + 20		; the clock of the line's dot 0 (TS-Conf's window)
 EDGE_PAT	equ $AA
-; In bank 7 (at $C000 while the picture is drawn), after screen B:
-ring		equ $DB00		; 256 lines' pictures, 20 bytes each
-ring_end	equ ring + 256 * 20
-	assert low ring_end == 0 && high ring_end > high (ring_end - 20)
-; The copy (render): a run of code per river row, made at the start (copy_make), the first
-; COPY_ROWS1 in bank 7 after the ring, the others in bank 2 (copy_low): its line's 20 bytes
-; taken by POP from the ring, put by PUSH into its row (the screen's address in the code:
-; A's or B's, render changes it), the ring's place for the next row kept (rd_sp)
+; The copy (render): a run of code per river row, made at the start (copy_make), for each
+; screen its own: A's in bank 1 at $C000, B's in bank 7 after the screen (bank 7 at $C000
+; while the picture is drawn); its line's 20 bytes taken by POP from the ring, put by PUSH into
+; its row, the ring's place for the next row kept (rd_sp)
+CODE_A_BANK	equ 1
+copy_a		equ $C000
+copy_b		equ $DB00		; (after screen B)
 COPY_ROW	equ 39			; a row's code: 12 POPs, LD (rd_sp),SP, LD SP,row end, 12
-CR_DEST		equ 19			; PUSHes, LD SP,(rd_sp); its row's address at +19 (+20 high),
-CR_NEXT		equ 35			; the next row's LD SP at +35
-copy_high	equ ring_end
-COPY_ROWS1	equ ($10000 - copy_high - 3) / COPY_ROW
+CR_NEXT		equ 35			; PUSHes, LD SP,(rd_sp): the next row's at +35
+	assert copy_b + RIVER_LINES * COPY_ROW + 3 <= $10000
+
 ; Bank 7 at $C000 (bank_7ffd's screen kept; A and BC spent)
 bank_pic:
+	ld a,SCREEN_B
+	jr bank_sel
+; Bank 1 (screen A's copy) at $C000
+bank_code_a:
+	ld a,CODE_A_BANK
+; Bank A at $C000
+bank_sel:
+	ld c,a
 	ld a,(bank_7ffd)
 	and $F8
-	or SCREEN_B
+	or c
 	jr 1F
 ; The game's bank at $C000 again
 bank_game:
@@ -51,6 +57,12 @@ screens_init:
 	call bank_pic
 	ld hl,$C000
 	call .screen
+	ld hl,copy_b			; the copies: B's (bank 7 in), A's
+	ld c,$80
+	call copy_make
+	call bank_code_a
+	ld hl,copy_a
+	ld c,0
 	call copy_make
 	jp bank_game
 ; the screen at HL: bitmap 0, attributes
@@ -88,7 +100,6 @@ img_clear:
 	push hl
 	push de
 	push bc
-	call bank_pic
 	ld (ic_sp),sp
 	ld sp,ring_end
 	ld hl,$FFFF
@@ -98,7 +109,6 @@ img_clear:
 	endr
 	djnz 1B
 	ld sp,(ic_sp)
-	call bank_game
 	pop bc
 	pop de
 	pop hl
@@ -124,11 +134,10 @@ render_line:
 	pop af
 	call ring_at
 	ex de,hl
-	call bank_pic
 	ld hl,rl_buf
 	ld bc,20
 	ldir
-	jp bank_game
+	ret
 
 ; HL: line A's picture in the ring (ring + 20 A)
 ring_at:
@@ -299,20 +308,10 @@ row_addr:
 	ld d,a
 	ret
 
-; The copy's code for each row (bank 7 in; screen A's addresses in it)
+; The copy's code for each row from HL, the rows' addresses' high bytes + C ($80: screen B)
 copy_make:
-	ld hl,copy_high
 	ld b,0				; B: the row
-.row	ld a,b
-	cp COPY_ROWS1
-	jr nz,1F
-	ld (hl),$C3			; (JP copy_low)
-	inc hl
-	ld (hl),low copy_low
-	inc hl
-	ld (hl),high copy_low
-	ld hl,copy_low
-1:	push bc
+.row	push bc
 	ex de,hl
 	ld hl,.pops
 	ld bc,14
@@ -330,7 +329,9 @@ copy_make:
 	inc hl
 	ld (hl),a
 	inc hl
-	ld (hl),d
+	ld a,d
+	or c
+	ld (hl),a
 	inc hl
 	ex de,hl
 	ld hl,.pushes
@@ -374,17 +375,11 @@ copy_make:
 	push bc
 	push af
 	ld sp,(rd_sp)
-	assert .pushes - .pops == 18 && $ - .pushes == 18 && CR_DEST == 18 + 1 && CR_NEXT == 18 + 3 + 14
+	assert .pushes - .pops == 18 && $ - .pushes == 18 && CR_NEXT == 18 + 3 + 14
 
-; HL: row A's code (A spent)
+; HL: row A's code in the copy from DE (A spent)
 copy_row:
-	ld hl,copy_high
-	cp COPY_ROWS1
-	jr c,1F
-	sub COPY_ROWS1
-	ld hl,copy_low
-1:	push de
-	push hl
+	push de
 	ld l,a				; 39 A
 	ld h,0
 	add hl,hl
@@ -401,7 +396,6 @@ copy_row:
 	sbc hl,de
 	pop de
 	add hl,de
-	pop de
 	ret
 
 ; The 160 lines the display saw into the screen not shown, from the ring (right after the INT
@@ -409,7 +403,6 @@ copy_row:
 ; over before the next); all black while the reset's picture is cleared and while the colours
 ; are off
 render:
-	call bank_pic
 	ld a,(l2_wait)			; (TS-Conf's apply: black)
 	or a
 	jr nz,1F
@@ -419,14 +412,15 @@ render:
 1:	ld a,(show_bank)
 	or a
 	jp z,render_black
-	ld a,(shown_scr)		; the rows' addresses in the code: the screen not shown's
+	ld a,(shown_scr)		; the copy for the screen not shown: B's (bank 7), A's
 	or a
-	ld a,$80			; (B: $C000)
+	ld de,copy_b
 	jr z,1F
-	xor a
-1:	ld hl,rd_scr
-	cp (hl)
-	call nz,render_flip
+	ld de,copy_a
+	call bank_code_a
+	jr 2F
+1:	call bank_pic
+2:	ld (rd_copy),de
 	ld a,(rd_top)			; past the ring's end: the row there goes on from its start
 	neg
 	jr z,1F				; (none: 256 lines on)
@@ -449,7 +443,8 @@ render:
 	di
 	ld (rd_ssp),sp
 	ld sp,hl
-	jp copy_high
+	ld hl,(rd_copy)
+	jp (hl)
 copy_done:
 	ld sp,(rd_ssp)
 	ei
@@ -467,23 +462,9 @@ copy_done:
 	ld hl,0
 	ld (rd_wrap),hl
 1:	jp bank_game
-; the rows' addresses' high bytes in the code + A ($80 or 0: B or A): from the other's
-render_flip:
-	ld (hl),a
-	ld hl,copy_high + CR_DEST + 1
-	ld de,COPY_ROW
-	ld b,COPY_ROWS1
-	call 1F
-	ld hl,copy_low + CR_DEST + 1
-	ld b,RIVER_LINES - COPY_ROWS1
-1:	ld a,(hl)
-	xor $80
-	ld (hl),a
-	add hl,de
-	djnz 1B
-	ret
 ; every row black
 render_black:
+	call bank_pic
 	ld a,(shown_scr)
 	or a
 	ld c,$80
@@ -520,6 +501,7 @@ rd_top:		ds 1			; the display's span_top
 ic_sp:		ds 2			; img_clear's stack
 rd_sp:		ds 2			; the copy: the ring's place for the next row,
 rd_ssp:		ds 2			; the stack,
-rd_scr:		ds 1			; the rows' addresses in its code: 0 A's, $80 B's,
+rd_copy:	ds 2			; the copy's code
 rd_wrap:	ds 2			; the row patched past the ring's end (0: none)
-copy_low:	ds (RIVER_LINES - COPY_ROWS1) * COPY_ROW + 3	; the copy's rows past those in bank 7
+ring:		ds 256 * 20		; the lines' pictures, 20 bytes each
+ring_end:
