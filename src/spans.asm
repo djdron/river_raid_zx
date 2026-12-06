@@ -12,6 +12,9 @@
 ; The river cleared (a reset): nothing on any line: all its clocks the first gap of both kinds
 ; (the second never looked at then)
 spans_clear:
+	ifdef PNBUILD
+	call img_clear			; (the Pentagon: no line's picture made)
+	endif
 	ld h,high eg_e1
 	xor a
 	call .fill

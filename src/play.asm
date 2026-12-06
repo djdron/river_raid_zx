@@ -1141,7 +1141,8 @@ read_input:
 	ld a,3
 	sub b
 	nextreg $07,a
-	else
+	endif
+	ifdef TSBUILD
 	ld a,(cpu_spd)
 	dec a
 	jp p,$+5

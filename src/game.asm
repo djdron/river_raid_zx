@@ -293,7 +293,7 @@ tm_colour:
 	endif
 	ret
 
-	ifndef NEXTBUILD
+	ifdef TSBUILD
 ; T's colours into CRAM (the FM window): TM_APPLY.. (the Next's RRRGGGBB as 5 bits each)
 tm_cram:
 	ld hl,.c

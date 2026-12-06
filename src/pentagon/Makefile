@@ -1,0 +1,47 @@
+# River Raid for the Pentagon 128, its own build. The code shared with the Next and TS-Conf in
+# ../, the Pentagon's here. Uses the repository's deps/ (make deps at the top: sjasmplus, the
+# C++ port, Xpeccy+).
+#
+# make            build/river_raid.trd: the game on a TR-DOS disk (boot); it finds the
+#                 cartridge on the disk itself (a file "river..." of 8192 bytes)
+# make trd-rom    build/river_raid_rom.trd: the same with your ROM on it (riverrai.C): yours
+#                 only, keep it to yourself
+# make check      runs it on Xpeccy+'s Pentagon and compares it with the C++ port, then boots
+#                 the disk with your ROM on it (Xpeccy+'s Pentagon ROMs and TR-DOS 5.04T): needs
+#                 your ROM at ../../rom/River_Raid.rom; FRAMES=... how many (the game's), 3000
+#                 by default
+
+SJASMPLUS ?= ../../deps/sjasmplus/sjasmplus
+ROM ?= ../../rom/River_Raid.rom
+FRAMES ?= 3000
+SOURCES := $(wildcard ../*.asm ../*.inc *.asm *.inc)
+
+all: build/river_raid.trd
+
+build/pn_code.bin: $(SOURCES)
+	@mkdir -p build
+	$(SJASMPLUS) --nologo --msg=war -i. -i.. --sym=build/game.sym river_raid.asm
+
+build/river_raid.trd: build/pn_code.bin tools/mktrd.py
+	python3 tools/mktrd.py build $@
+
+trd-rom: build/pn_code.bin tools/mktrd.py $(ROM)
+	python3 tools/mktrd.py build build/river_raid_rom.trd $(ROM)
+
+# the check's build: the program's banks (the check puts the cartridge in and starts it)
+build/pn_page2.bin: $(SOURCES)
+	@mkdir -p build
+	$(SJASMPLUS) --nologo --msg=war -i. -i.. -DTEST --sym=build/test.sym river_raid.asm
+
+build/tools/pncheck: tools/*.cpp tools/CMakeLists.txt ../tsconf/tools/*.h
+	cmake -S tools -B build/tools -DCMAKE_BUILD_TYPE=Release
+	cmake --build build/tools -j8
+
+check: build/pn_page2.bin build/tools/pncheck trd-rom
+	build/tools/pncheck $(ROM) build $(FRAMES) build/check.ppm
+	build/tools/pncheck -trd build/river_raid_rom.trd build 900 build/check_trd.ppm
+
+clean:
+	rm -rf build
+
+.PHONY: all trd-rom check clean
