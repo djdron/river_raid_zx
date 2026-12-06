@@ -437,10 +437,11 @@ int main(int argc, char **argv) {
 	const uint16_t clDoneAt = symbol(dir, "cl_done"), imgClearAt = symbol(dir, "img_clear"), ppEndAt = symbol(dir, "pp_end");
 	const uint16_t clIdxAt = symbol(dir, "cl_idx"), rlBufAt = symbol(dir, "rl_buf"), spanTopAt = symbol(dir, "span_top");
 	const uint16_t rdTopAt = symbol(dir, "rd_top"), pcRowsAt = symbol(dir, "pc_rows"), pcHiAt = symbol(dir, "pc_hi");
-	const uint16_t picPhaseAt = symbol(dir, "pic_phase"), ppAdvAt = symbol(dir, "pp_adv"), blackCodeAt = symbol(dir, "black_code");
+	const uint16_t picPhaseAt = symbol(dir, "pic_phase"), pcBlackAt = symbol(dir, "pc_black"), blackCodeAt = symbol(dir, "black_code");
 	const uint16_t irqCopyAt = symbol(dir, "irq_copy");
-	const int lnSlots = 172;
-	const uint16_t slotRuns[4][2] = {{0x9700, 116}, {uint16_t(atari + 0x0100), 16}, {0xDB00, 4}, {0xF700, 36}};
+	const int lnSlots = symbol(dir, "LN_SLOTS"), lnSize = symbol(dir, "LN_SIZE");
+	const uint16_t slotRuns[4][2] = {{symbol(dir, "SL_A"), symbol(dir, "SL_NA")}, {symbol(dir, "SL_B"), symbol(dir, "SL_NB")},
+		{symbol(dir, "SL_C"), symbol(dir, "SL_NC")}, {symbol(dir, "SL_D"), symbol(dir, "SL_ND")}};
 	auto memIn = [&](uint16_t a, int bankC) -> uint8_t {   // bank 5, 2 at $4000, $8000; bankC at $C000
 		const int bank = a < 0x8000 ? 5 : a < 0xC000 ? kCodeBank : bankC;
 		return ram[bank * 0x4000 + (a & 0x3FFF)];
@@ -448,14 +449,17 @@ int main(int argc, char **argv) {
 	auto memAt = [&](uint16_t a) { return memIn(a, kGameBank); };   // the variables
 	auto codeAt = [&](uint16_t a) { return memIn(a, 7); };   // the slots
 	auto slotAt = [&](int idx) -> uint16_t {
-		for (auto &r : slotRuns) { if (idx < r[1]) return uint16_t(r[0] + 64 * idx); idx -= r[1]; }
+		for (auto &r : slotRuns) { if (idx < r[1]) return uint16_t(r[0] + lnSize * idx); idx -= r[1]; }
 		return 0;
 	};
 	static uint8_t lineBytes[256][30];
 	std::memset(lineBytes, 0xFF, sizeof lineBytes);
 	int slotErrors = 0, oldestDrawn = 0, codeMax = 0;
-	auto decodeSlot = [&](uint16_t a, uint8_t *out) -> int {   // its 30 bytes; its length (-1: not as cl_line makes it)
-		if (codeAt(a) == 0xC3 && (codeAt(uint16_t(a + 1)) | codeAt(uint16_t(a + 2)) << 8) == blackCodeAt) { std::memset(out, 0xFF, 30); return 3; }
+	// slot idx's: its 30 bytes; its length (-1: not as cl_line, img_clear make it: its end LD HL with the slot before's place)
+	auto decodeSlot = [&](int idx, uint8_t *out) -> int {
+		const uint16_t a = slotAt(idx), before = slotAt((idx + lnSlots - 1) % lnSlots);
+		auto ldHl = [&](uint16_t p) { return codeAt(p) == 0x21 && (codeAt(uint16_t(p + 1)) | codeAt(uint16_t(p + 2)) << 8) == before; };
+		if (ldHl(a) && codeAt(uint16_t(a + 3)) == 0xC3 && (codeAt(uint16_t(a + 4)) | codeAt(uint16_t(a + 5)) << 8) == blackCodeAt) { std::memset(out, 0xFF, 30); return 6; }
 		uint16_t p = a;
 		int d = -1, e = -1;
 		for (int w = 0; w < 15; w++) {
@@ -465,8 +469,8 @@ int main(int argc, char **argv) {
 			out[29 - 2 * w] = uint8_t(d);
 			out[28 - 2 * w] = uint8_t(e);
 		}
-		if (codeAt(p) != 0xFD || codeAt(uint16_t(p + 1)) != 0xE9) return -1;
-		return p + 2 - a;
+		if (!ldHl(p) || codeAt(uint16_t(p + 3)) != 0xFD || codeAt(uint16_t(p + 4)) != 0xE9) return -1;
+		return p + 5 - a;
 	};
 	auto slotError = [&](const char *what) {
 		if (slotErrors++ < 10) std::printf("frame %d: the lines' code: %s\n", curFrame, what);
@@ -476,7 +480,7 @@ int main(int argc, char **argv) {
 		else if (pc == clDoneAt) {
 			const int top = memAt(spanTopAt);
 			uint8_t got[30];
-			const int n = decodeSlot(slotAt(memAt(clIdxAt)), got);
+			const int n = decodeSlot(memAt(clIdxAt), got);
 			codeMax = std::max(codeMax, n);
 			bool same = n > 0;
 			for (int i = 0; i < 30 && same; i++) same = got[i] == memAt(uint16_t(rlBufAt + i));
@@ -490,7 +494,7 @@ int main(int argc, char **argv) {
 		}
 		else if (pc == ppEndAt) {   // a piece drawn: its rows
 			const int rdTop = memAt(rdTopAt), hi = memAt(pcHiAt), end = 160 - memAt(pcRowsAt);
-			const bool black = memAt(uint16_t(ppAdvAt + 1)) == 0;
+			const bool black = memAt(pcBlackAt) != 0;
 			for (int r = end - 16; r < end; r++) {
 				const uint16_t row = uint16_t((0x4000 | (r & 0xC0) << 5 | (r & 7) << 8 | (r & 0x38) << 2) + 1);
 				for (int i = 0; i < 30; i++) {

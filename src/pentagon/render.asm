@@ -3,9 +3,10 @@
 ; then 1) made once, when the line is made (render_line, from push_line: its numbers, spans.asm,
 ; as TS-Conf's render.asm draws them: the bank, the water's gaps over it, the edge's 4 clocks
 ; either side of each), and made code that pushes it (cl_line): its 15 words from the right,
-; LD DE,nn and PUSH DE (a word as the one before it: PUSH DE alone), then JP (IY); in a slot of
-; LN_SIZE, the next of LN_SLOTS one after another (a line's slot: the newest's, cl_idx, as many
-; back as the line is older). The colours dithered by the line's place in the ring of the
+; LD DE,nn and PUSH DE (a word as the one before it: PUSH DE alone), then LD HL with the
+; slot before's place (the line before it, the next row's) and JP (IY); in a slot of LN_SIZE,
+; the next of LN_SLOTS one after another (a line's slot: the newest's, cl_idx, as many back as
+; the line is older). The colours dithered by the line's place in the ring of the
 ; lines' numbers (drot: the water mostly white, the edge every other dot, the bank mostly black).
 ; Each picture (pic_start, pic_piece) the screen not shown gets the 160 lines from the
 ; display's span_top on, each by its code with the stack at the row's end.
@@ -14,23 +15,23 @@
 RL_CLOCK0	equ 48			; the line's clock 0 (the Atari's 160 in the middle: clock 128 the
 					; screen's dot 128)
 ROW_BYTES	equ 30			; a river row's bytes
-LN_SIZE	equ 64			; a line's code (15 x 4 + 2 at most)
-; The slots, page-aligned runs: idx 0- in bank 2 (where the cartridge's unused part is), then
-; the Atari's RAM's free $0100-$04FF, then bank 7's free pages (at $C000 while the picture's
-; drawn, and while a line's made)
-SL_A		equ $9700		; 116 slots
-SL_A_END	equ $B400
-SL_B		equ ATARI + $0100	; 16
+LN_SIZE		equ 66			; a line's code (15 x 4 + 3 + 2 at most)
+; The slots, runs of them: idx 0- in bank 2 after the program (where the cartridge's unused part
+; is), then the Atari's RAM's free $0100-$04FF, then bank 7's free pages (at $C000 while the
+; picture's drawn, and while a line's made)
+SL_A		equ $9140		; (river_raid.asm: code_end at most)
+SL_A_END	equ $B48D		; (the cartridge's data from there)
+SL_B		equ ATARI + $0100
 SL_B_END	equ ATARI + $0500
-SL_C		equ $DB00		; 4
+SL_C		equ $DB00
 SL_C_END	equ $DC00
-SL_D		equ $F700		; 36 (to $FFFF)
+SL_D		equ $F700		; (to $FFFF)
 SL_NA		equ (SL_A_END - SL_A) / LN_SIZE
 SL_NB		equ (SL_B_END - SL_B) / LN_SIZE
 SL_NC		equ (SL_C_END - SL_C) / LN_SIZE
 SL_ND		equ ($10000 - SL_D) / LN_SIZE
-LN_SLOTS		equ SL_NA + SL_NB + SL_NC + SL_ND
-	assert LN_SLOTS == 172
+LN_SLOTS	equ SL_NA + SL_NB + SL_NC + SL_ND
+	assert LN_SLOTS >= 180 && LN_SLOTS < 256
 PIECE_ROWS	equ 16			; pic_piece's rows
 PIC_NEED	equ 0			; pic_phase: the next frame to take the picture,
 PIC_DRAW	equ 1			; being drawn,
@@ -102,8 +103,8 @@ screen_attrs:
 	djnz .ar
 	ret
 
-; Every line black (none made yet): the start, the river cleared (spans_clear): each slot a
-; jump to black_code
+; Every line black (none made yet): the start, the river cleared (spans_clear): each slot
+; LD HL with the slot before's place, JP black_code
 img_clear:
 	push hl
 	push de
@@ -111,13 +112,25 @@ img_clear:
 	call bank_pic
 	xor a
 	ld (cl_idx),a
+	ld a,LN_SLOTS - 1		; DE: the slot before's
+	call slot_at
+	ex de,hl
+	xor a
 1:	push af
 	call slot_at
+	push hl
+	ld (hl),$21			; LD HL,nn
+	inc hl
+	ld (hl),e
+	inc hl
+	ld (hl),d
+	inc hl
 	ld (hl),$C3			; JP black_code
 	inc hl
 	ld (hl),low black_code
 	inc hl
 	ld (hl),high black_code
+	pop de
 	pop af
 	inc a
 	cp LN_SLOTS
@@ -128,7 +141,7 @@ img_clear:
 	pop hl
 	ret
 
-; HL: slot A's place (A spent)
+; HL: slot A's place (A, BC spent)
 slot_at:
 	ld hl,SL_A
 	cp SL_NA
@@ -143,17 +156,23 @@ slot_at:
 	jr c,.at
 	sub SL_NC
 	ld hl,SL_D
-.at	push de				; + 64 A
-	ld e,0
-	rrca
-	rr e
-	rrca
-	rr e
-	and $3F
-	ld d,a
+.at	push de				; + LN_SIZE A
+	ld e,a
+	ld d,0
+	ex de,hl
+	add hl,hl
+	push hl
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	pop bc
+	add hl,bc
 	add hl,de
 	pop de
 	ret
+	assert LN_SIZE == 66
 
 ; The newest line's picture (push_line's; HL spent): drawn from its numbers (span_top) into
 ; rl_buf, dithered by its place (its last 2 bits), then made its code in the next slot
@@ -327,10 +346,14 @@ drot:	db $FF, $FF, $FF, $FF, $AA, $AA, $AA, $AA, $00, $00, $00, $00
 	db $77, $DD, $77, $DD, $55, $55, $55, $55, $88, $22, $88, $22
 
 ; The newest line's code (cl_idx's next slot): rl_buf's 15 words from the right, LD DE,nn
-; (a word unlike the one before it) and PUSH DE each, then JP (IY) (bank 7 in meanwhile; IX
-; spent)
+; (a word unlike the one before it) and PUSH DE each, then LD HL with the slot before's place,
+; JP (IY) (bank 7 in meanwhile; IX spent)
 cl_line:
 	ld a,(cl_idx)
+	push af
+	call slot_at			; (the slot before's)
+	ld (cl_prev),hl
+	pop af
 	inc a
 	cp LN_SLOTS
 	jr c,1F
@@ -369,6 +392,16 @@ cl_line:
 	inc de
 	dec hl
 	djnz .w
+	ld a,$21			; LD HL,nn
+	ld (de),a
+	inc de
+	ld hl,(cl_prev)
+	ex de,hl
+	ld (hl),e
+	inc hl
+	ld (hl),d
+	inc hl
+	ex de,hl
 	ld a,$FD			; JP (IY)
 	ld (de),a
 	inc de
@@ -571,7 +604,7 @@ row_addr:
 
 ; The picture of the frame that took it (pic_start, right after it: the display's top line
 ; rd_top, the sprites' entries) into the screen not shown, a piece at a time between the game's
-; frames (pic_piece: PIECE_ROWS rows of river, from the bottom up), then the sprites over it;
+; frames (pic_piece: PIECE_ROWS rows of river, from the top down), then the sprites over it;
 ; all black while the reset's picture is cleared and while the colours are off
 pic_start:
 	ld a,PIC_DRAW
@@ -585,17 +618,18 @@ pic_start:
 1:	ld a,(show_bank)
 	or a
 	jr z,2F
-	ld a,LN_SIZE			; (pic_piece's: the next row's slot LN_SIZE on)
+	xor a
 	jr 3F
-2:	xor a				; (all from black_code)
-3:	ld (pp_adv + 1),a
+2:	ld a,1				; (all from black_code)
+3:	ld (pc_black),a
 	ld a,RIVER_LINES
 	ld (pc_rows),a
 	xor a
 	ld (pic_ahead),a
-	ld a,(span_top)			; the top line's slot: as many back from the newest's
-	ld b,a				; (cl_idx) as the line is older
+	ld a,(span_top)			; the second line's slot (the top row black): as many
+	ld b,a				; back from the newest's (cl_idx) as the line is older
 	ld a,(rd_top)
+	inc a
 	sub b
 	ld b,a
 	ld a,(cl_idx)
@@ -607,9 +641,9 @@ pic_start:
 	sub LN_SLOTS
 	jr 1B
 1:	call slot_at
-	ld a,(pp_adv + 1)
+	ld a,(pc_black)
 	or a
-	jr nz,1F
+	jr z,1F
 	ld hl,black_code
 1:	ld (pc_slot),hl
 	ld a,(shown_scr)		; the screen not shown
@@ -621,8 +655,8 @@ pic_start:
 	ret
 
 ; The picture's next piece: PIECE_ROWS rows (2 characters' rows), from the top down: per row
-; the stack at its end (IX), its line's code (HL: the slots one after another, back to the
-; older), back at pp_next (IY). Meanwhile the INT's irq_copy (river_raid.asm), which only
+; the stack at its end (IX), its line's code (HL: each line's code puts the next's there),
+; back at pp_next (IY). Meanwhile the INT's irq_copy (river_raid.asm), which only
 ; pushes its return under the stack: into what is still to be pushed, or the byte before the
 ; row (column 0, or the row 8 above's column 31: black on black). The last piece: the sprites
 pic_piece:
@@ -657,30 +691,7 @@ pic_piece:
 	djnz 1B
 	ld ixl,SCREEN_COL + ROW_BYTES	; (pp_next: the row below)
 	ld b,8
-	jr pp_next
-pp_page	dec h				; before a page: the one before, or the run before's last
-	ld a,h
-	cp high SL_A - 1
-	jr z,1F
-	cp high SL_B - 1
-	jr z,2F
-	cp high SL_C - 1
-	jr z,3F
-	cp high SL_D - 1
-	jr nz,pp_more
-	ld h,high SL_C_END - 1
-	jr pp_more
-1:	ld h,$FF			; (SL_D's last)
-	jr pp_more
-2:	ld h,high SL_A_END - 1
-	jr pp_more
-3:	ld h,high SL_B_END - 1
-	jr pp_more
-pp_next	ld a,l				; the next row's slot (the line before's)
-pp_adv	sub LN_SIZE
-	ld l,a
-	jr c,pp_page
-pp_more	dec b
+pp_next	dec b
 	jr z,pp_down
 	inc ixh				; the row below in the character
 	ld sp,ix
@@ -1379,10 +1390,12 @@ ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:
 pc_rows:	ds 1			; pic_piece: the rows still to draw (from the top),
 pc_slot:	ds 2			; the next one's code,
 pc_hi:		ds 1			; the screen's high bytes' addition ($80: B),
+pc_black:	ds 1			; all black,
 pc_chars:	ds 1			; the piece's characters' rows still to draw,
 pc_sp:		ds 2			; the stack
 pic_ahead:	ds 1			; the game's frames since the picture was taken (to PIC_AHEAD)
 cl_idx:		ds 1			; the newest line's slot
+cl_prev:	ds 2			; cl_line: the slot before's place
 rl_buf:		ds ROW_BYTES + 1	; the line being made (its decoration may go a byte past)
 st_w:		ds 2			; shapes_make: the widths,
 st_left:	ds 1			; stretch: the dots still to go,
