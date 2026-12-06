@@ -18,8 +18,8 @@
 //   playing one; the rest left out), 16-bit WAVs at 44 100 a second to listen to
 //        pncheck -trd <disk.trd | disk.scl> <build dir> <frames> <picture.ppm>: the disk booted on a Pentagon
 //                with its ROMs (Xpeccy+'s: 128p-0, 128p-1, gluk661, trdos504t), reset into
-//                48 BASIC and RANDOMIZE USR 15619: REM: RUN "RIVERRAI" typed (as Xpeccy+'s
-//                autostart does with its boot): so many of the machine's frames, then where
+//                as Xpeccy+'s F3 opens it: its boot.$B added, reset into 48 BASIC, RANDOMIZE USR
+//                15619: REM: RUN typed (its autostart): so many of the machine's frames, then where
 //                the program is (PNTRDB=disk: drive B's, blank: one not formatted; PNTRDKEY=n: Space pressed at frame n;
 //                PNTRDLOG=1: where it is every 25 frames)
 #include <algorithm>
@@ -273,11 +273,15 @@ int runDisk(int argc, char **argv) {
 		return false;
 	};
 	if (!loadDisk(argv[2], 0)) return 2;
+	// as Xpeccy+'s F3 (filer.cpp's disk_boot, its option addboot on by default): a TR-DOS disk
+	// with no boot gets its config/boot.$B
+	loadBoot(comp, "../../deps/xpeccy-plus/config/boot.$B", 0);
 	if (const char *b = std::getenv("PNTRDB")) {   // drive B's disk ("blank": one not formatted)
 		if (!std::strcmp(b, "blank")) flp_insert(comp->dif->flp[1], nullptr);
 		else if (!loadDisk(b, 1)) return 2;
 	}
 	compReset(comp, RES_48);
+	comp->keyb->scanmask = 0;
 	// the keys typed (map row: 0 Space-B (A15) ... 7 Caps-V (A8); the key's bit)
 	auto key = [](char c) -> std::pair<int, int> {
 		static const char *rows[8] = {" $mnb", "\nlkjh", "poiuy", "09876", "12345", "qwert", "asdfg", "^zxcv"};
@@ -295,10 +299,7 @@ int runDisk(int argc, char **argv) {
 	typed.push_back({sym, key('z')});   // :
 	typed.push_back({key('e')});   // REM
 	typed.push_back({sym, key('z')});
-	typed.push_back({key('r')});   // RUN
-	typed.push_back({sym, key('p')});   // "
-	for (const char *s = "riverrai"; *s; s++) typed.push_back({caps, key(*s)});
-	typed.push_back({sym, key('p')});
+	typed.push_back({key('r')});   // RUN (boot)
 	typed.push_back({key('\n')});   // Enter
 	const uint16_t shownAt = symbol(dir, "shown"), loadAt = symbol(dir, "load_rom"), startAt = symbol(dir, "start");
 	const uint16_t errAt = symbol(dir, "lr_derr");
@@ -314,12 +315,15 @@ int runDisk(int argc, char **argv) {
 			std::printf("t %lld: PC %04X rom page %d dos %d 7ffd %02X\n", comp->tickTotal / kFrameTicks, comp->cpu->regPC, comp->mem->map[0].num >> 6, comp->flgDOS, comp->p7FFD);
 			nextLog += 25 * kFrameTicks;
 		}
-		{   // 48 BASIC: RANDOMIZE USR 15619: REM: RUN "RIVERRAI", Enter (as Xpeccy+'s autostart: a key
-			// held 4 frames, 8 between them, from frame 150); later Space at PNTRDKEY's frame
+		{   // 48 BASIC: RANDOMIZE USR 15619: REM: RUN, Enter (Xpeccy+'s autostart, autostart.cpp's
+			// as_trdos_basic: from 150 frames after the ROM first scans the whole keyboard, a key
+			// held 4 frames, 8 between them); later Space at PNTRDKEY's frame
 			const long fr = long(comp->tickTotal / kFrameTicks);
+			static long typeFrom = -1;
+			if (typeFrom < 0 && comp->keyb->scanmask == 0xFF) typeFrom = fr + 150;
 			for (int i = 0; i < 8; i++) comp->keyb->map[i] = -1;
-			const long k = (fr - 150) / 12;
-			if (fr >= 150 && k < long(typed.size()) && (fr - 150) % 12 < 4)
+			const long k = typeFrom < 0 ? -1 : (fr - typeFrom) / 12;
+			if (typeFrom >= 0 && fr >= typeFrom && k < long(typed.size()) && (fr - typeFrom) % 12 < 4)
 				for (const auto &key : typed[size_t(k)]) comp->keyb->map[key.first] &= ~key.second;
 			static const long keyAt = std::getenv("PNTRDKEY") ? std::atol(std::getenv("PNTRDKEY")) : -100;
 			if (fr >= keyAt && fr < keyAt + 20) comp->keyb->map[0] &= ~0x01;
