@@ -686,20 +686,34 @@ pic_piece:
 	jp bank_game
 
 ; ------------------------------------------------------------------------------------------
-; The sprites' dots made 1.5 times as wide (bank 7, at $C000 while the picture is drawn): a
-; clock's dots 2 or 1 by its parity (the line's), so a single-size sprite's 8 by its first
-; clock's parity (sp_set: S1_EVEN, S1_ODD: 2 pages each, a byte's 12 dots from bit 7 of the
-; first), a double-size's always 3 a clock (D3: 3 pages), a quadruple's 6. The cartridge's
-; shapes ($B900-$BAFF) so made double (shapes2: 3 bytes) and quadruple (shapes4: 6 bytes),
-; their rows the other way round: the byte at $B900 + i at shapes2 + 3 (511 - i), shapes4 +
-; 6 (511 - i), so that an object's rows (going down in the cartridge) follow one another
+; The sprites' pictures made 1.5 times as wide once, at the start (bank 7, at $C000 while the
+; picture is drawn), as the Next's and TS-Conf's are made at theirs: a clock's dots 2 or 1 by
+; its parity (the line's), so a single-size sprite's 8 by its first clock's parity (its row 2
+; bytes: 12 dots from bit 7 of the first; the odd clock's picture 4 pages on: SP_ODD), a
+; double-size's always 3 a clock (3 bytes), a quadruple's 6 (6 bytes). The cartridge's shapes
+; ($B900-$BAFF; the objects', their rows going down in the cartridge) the other way round:
+; the byte at $B900 + i at shapes1 + 2 (511 - i), shapes2 + 3 (511 - i), shapes4 + 6
+; (511 - i), so that an object's rows follow one another; the players' (TS-Conf's pl_pics):
+; the plane's, the tank's and the shell's frames (their shape pointers' tables, as prepare
+; copies them into player-missile memory), the bullet (8 rows of a dot), the helicopter's
+; missile (a row of 2 dots, double). The tables they are made by (S1_EVEN, S1_ODD: a byte's 12
+; dots, 2 pages each; D3: 3 a dot, 3 pages) at the start; S1_EVEN's kept (char_put's), the
+; others where the ring will be.
 SHAPES_FROM	equ $B900
 S1_EVEN		equ $DC00
-S1_ODD		equ $DE00
-shapes2		equ $E000
+shapes2		equ $DE00
 shapes4		equ shapes2 + 3 * 512
-D3		equ $F200
-	assert S1_EVEN >= $C000 + 6912 && shapes4 + 6 * 512 <= D3 && D3 + 3 * 256 <= $10000
+shapes1		equ $F000		; (+ SP_ODD)
+pl_plane	equ $F800		; (+ SP_ODD) 10 frames of 14 rows,
+pl_tank		equ pl_plane + 10 * 14 * 2	; 8 of 11,
+pl_shell	equ pl_tank + 8 * 11 * 2	; 7 of 16,
+pl_bullet	equ pl_shell + 7 * 16 * 2	; 8 rows,
+pl_missile	equ pl_bullet + 8 * 2		; (3 bytes; double: no odd one)
+SP_ODD		equ $0400
+S1_ODD		equ $9700		; (the start's only: in the ring)
+D3		equ $9900
+	assert shapes2 == S1_EVEN + 512 && shapes4 + 6 * 512 <= shapes1 && shapes1 + 1024 <= pl_plane
+	assert pl_missile + 3 <= pl_plane + SP_ODD && D3 + 3 * 256 <= ring_end && S1_ODD >= ring
 shapes_make:
 	call bank_pic
 	ld hl,S1_EVEN			; the tables: a byte's dots by the widths' list
@@ -722,23 +736,25 @@ shapes_make:
 	ld (hl),e
 	inc l
 	jr nz,1B
-	ld hl,SHAPES_FROM + 511		; HL: the shape's byte, DE: shapes2, IX: shapes4
-	ld de,shapes2
-	ld ix,shapes4
+	ld hl,SHAPES_FROM + 511		; the objects': HL the shape's byte, into DE shapes1, IX
+	ld de,shapes1			; shapes2, IY shapes4
+	ld ix,shapes2
+	ld iy,shapes4
 1:	push hl
 	ld c,(hl)
+	call .one
 	ld b,high D3			; double: D3's
 	ld a,(bc)
-	ld (de),a
-	inc de
+	ld (ix + 0),a
 	inc b
 	ld a,(bc)
-	ld (de),a
-	inc de
+	ld (ix + 1),a
 	inc b
 	ld a,(bc)
-	ld (de),a
-	inc de
+	ld (ix + 2),a
+	inc ix
+	inc ix
+	inc ix
 	ld l,c				; quadruple: ov_exp2's two bytes, D3's of each
 	ld h,high ov_exp2
 	ld c,(hl)
@@ -751,19 +767,89 @@ shapes_make:
 	ld a,h
 	cp high SHAPES_FROM - 1
 	jr nz,1B
+	ld hl,ROM_PLANE_SHAPE		; the players': their frames
+	ld de,pl_plane
+	ld bc,10 << 8 | 14
+	call .frames
+	ld hl,ROM_TANK_SHAPE
+	ld bc,8 << 8 | 11
+	call .frames
+	ld hl,ROM_SHELL_SHAPE
+	ld bc,7 << 8 | 16
+	call .frames
+	ld b,8				; the bullet: 8 rows of a dot (missile 2's bit 5)
+1:	ld c,$80
+	call .one
+	djnz 1B
+	ld bc,$C0 | high D3 << 8	; the missile: missile 0's 2 bits, double
+	ld a,(bc)
+	ld (de),a
+	inc de
+	inc b
+	ld a,(bc)
+	ld (de),a
+	inc de
+	inc b
+	ld a,(bc)
+	ld (de),a
 	jp bank_game
+; byte C's 12 dots to DE, the odd clock's to DE + SP_ODD (DE on; BC kept)
+.one	push bc
+	push hl
+	ld l,c
+	ld h,high S1_EVEN
+	ld a,(hl)
+	ld (de),a
+	inc h
+	ld a,(hl)
+	inc de
+	ld (de),a
+	dec de
+	ld h,high S1_ODD
+	ld b,(hl)
+	inc h
+	ld c,(hl)
+	ld hl,SP_ODD
+	add hl,de
+	ld (hl),b
+	inc hl
+	ld (hl),c
+	inc de
+	inc de
+	pop hl
+	pop bc
+	ret
+; B frames, their shapes' pointers at HL, C rows each, made into DE on
+.frames	push bc
+	push hl
+	ld a,(hl)
+	inc hl
+	ld h,(hl)
+	ld l,a
+	ld b,c
+1:	ld c,(hl)
+	call .one
+	inc hl
+	djnz 1B
+	pop hl
+	inc hl
+	inc hl
+	pop bc
+	djnz .frames
+	ret
+; byte C's D3 dots to IY (on)
 .three	ld b,high D3
 	ld a,(bc)
-	ld (ix + 0),a
+	ld (iy + 0),a
 	inc b
 	ld a,(bc)
-	ld (ix + 1),a
+	ld (iy + 1),a
 	inc b
 	ld a,(bc)
-	ld (ix + 2),a
-	inc ix
-	inc ix
-	inc ix
+	ld (iy + 2),a
+	inc iy
+	inc iy
+	inc iy
 	ret
 ; the 2 pages from HL: each byte's dots by the widths from DE
 .table2	ld (st_w),de
@@ -1033,7 +1119,7 @@ needle_put:
 9:
 	endm
 ; Each entry that is on into the screen by OR, the screen's addresses' high bytes + A ($80:
-; B; bank 7 in). IX, IY, AF' spent
+; B; bank 7 in): its rows' bytes one after another (2, 3, 6 a row). IX, IY spent
 spr_draw:
 	ld (sd_hi),a
 	ld hl,spr_tab
@@ -1068,31 +1154,17 @@ spr_draw:
 	inc hl
 	ld b,(hl)
 	inc hl
-	ld a,(hl)			; SE_DOWN: DEC BC, else INC BC
-	or a
-	ld a,$03
-	jr z,1F
-	ld a,$0B
-1:	ld (.dir1),a
-	inc hl
-	ld a,(hl)			; SE_MASK
-	ld (.mask1 + 1),a
-	inc hl
-	ld a,(hl)			; SE_S1
-	ld (.s1 + 1),a
-	inc hl
 	ld (sd_next),hl
 	ld a,(sd_hi)			; HL: its first byte on the screen
 	or d
 	ld h,a
 	ld l,e
 	ld a,(sd_w)
-	dec a
-	jp z,.r1
-	dec a
+	cp 3
 	jp z,.r3
-.r6	ld a,(bc)			; quadrupled: 6 bytes a row (the shapes made wide: their
-	inc bc				; rows one after another)
+	jp c,.r2
+.r6	ld a,(bc)			; quadrupled: 6 bytes a row
+	inc bc
 	SD_FIRST
 	rept 5
 	ld a,(bc)
@@ -1146,38 +1218,38 @@ spr_draw:
 	sub 8
 	ld h,a
 	jr .n3
-.r1	ld a,(bc)
-.dir1	inc bc				; (INC BC or DEC BC, AND the mask, the page: patched)
-.mask1	and $FF
-	jp z,.z1			; single: a byte a row, its 12 dots (S1_EVEN, S1_ODD)
+.r2	ld a,(bc)			; single: 2 bytes a row (none: skipped)
+	inc bc
+	ld d,a
+	ld a,(bc)
+	inc bc
 	ld e,a
-.s1	ld d,0
-	ld a,(de)
-	inc d
+	or d
+	jr z,.z2
+	ld a,e
 	ex af,af'
-	ld a,(de)
-	ex af,af'
+	ld a,d
 	SD_FIRST
 	ex af,af'
 	SD_MORE
 	SD_LAST
 	dec l
 	dec l
-.z1	inc h				; a line down (past a character's last: SD_DOWN's rest)
+.z2	inc h				; a line down (past a character's last: SD_DOWN's rest)
 	ld a,h
 	and 7
-	jr z,.c1
-.n1	dec iyl
-	jp nz,.r1
+	jr z,.c2
+.n2	dec iyl
+	jp nz,.r2
 	jp .done
-.c1	ld a,l
+.c2	ld a,l
 	add a,32
 	ld l,a
-	jr c,.n1
+	jr c,.n2
 	ld a,h
 	sub 8
 	ld h,a
-	jr .n1
+	jr .n2
 .done	ld hl,(sd_next)
 	jr 1F
 .next	ld de,SE_SIZE
@@ -1217,8 +1289,6 @@ sd_hi:		ds 1			; spr_draw: the screen's high bytes' addition,
 sd_w:		ds 1			; the entry's width,
 sd_next:	ds 2			; the next entry
 spr_tab:	ds SPR_N * SE_SIZE	; the sprites' entries (sprites.asm)
-pl_ones:	ds 8, $FF		; the missiles' rows (dh_ones' copy)
-pl_wide:	ds 6			; a wide player's row (the helicopter's missile: its dots doubled)
 	align 256
 ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:
 					; pages; ov_exp4: quadrupled, in the Atari's RAM's $0600-)

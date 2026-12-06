@@ -15,7 +15,7 @@
 ;   $8000-$968C  the program: the frame, the picture (bank 2)
 ;   $968D-$B48C  the river lines' pictures (render.asm's ring, over the cartridge's unused part)
 ;   $A000-$BFFF  the cartridge (bank 2; its data the game reads from $B48D)
-;   $C000-$FFFF  the game (bank 0); while the picture is drawn, bank 7: screen B at $C000, the
+;   $C000-$FFFF  the game (bank 0, load_rom too); while the picture is drawn, bank 7: screen B at $C000, the
 ;                sprites' dots made wide from $DC00 (render.asm)
 ;
 ; Build: make (src/pentagon/Makefile): build/river_raid.scl, a TR-DOS disk image: RIVERRAI.B
@@ -299,10 +299,6 @@ ay_mask:	ds 1			; (ay_tones.asm's: the channels on the AY)
 ay_ftab:	ds 2			; (ay_tones.asm: PAL's or NTSC's)
 ay_fpal:	ds 256			; the AY's tones: N's fraction by AUDF (ay_tables)
 ay_fntsc:	ds 256
-	ifndef TEST
-	include "load_rom.asm"
-	endif
-
 code_end:				; (unpack.asm: RIVERRAI.C from there)
 	display "page $8000 end: ",$
 	assert $ <= ring		; (render.asm: the lines' pictures from there)
@@ -323,6 +319,9 @@ random_columns:
 	include "sprites.asm"
 	include "panel_pn.asm"
 	include "sound_ay.asm"
+	ifndef TEST
+	include "load_rom.asm"		; (from BASIC: bank 0 at $C000 already)
+	endif
 	include "font.inc"
 
 ; The standard's settings: PAL only
@@ -434,6 +433,9 @@ edge_hi:	ds 256			; its last dot + 1
 edge2_lo:	ds 256			; the same doubled (a size 1 sprite's: dh_pf)
 edge2_hi:	ds 256
 rnd_tab:	ds 256			; random_step: the columns' XORs, 4 bits at a time
+pd_black:	ds 256			; a decoration's byte: its black dots, the bank's, the
+pd_bank:	ds 256			; edge's (panel_pn.asm)
+pd_edge:	ds 256
 rnd_col16:	ds 3			; random_step's bit 16's column
 bh_obj_x:	ds 1			; (river_gen's)
 bh_obj_size:	ds 1
@@ -492,10 +494,6 @@ pm_empty:	ds 1			; a reset cleared player-missile memory, no prepare since
 dh_desc:	ds 5 * DH_SIZE		; the sprites
 pn_needle:	ds 1			; the needle's clock drawn ($FF: none)
 pn_rest:	ds 1			; all the panel's characters to draw: the next (60: none)
-	align 256
-pd_black:	ds 256			; a decoration's byte: its black dots, the bank's, the
-pd_bank:	ds 256			; edge's (panel_pn.asm)
-pd_edge:	ds 256
 pn_font:	ds 512			; the panel's characters (64 x 8)
 spr_on:		ds 1			; the sprites' entries set (the picture's frame: sprites.asm)
 pokey_audf:	ds 4			; what the sound driver wrote: AUDF1-4,
