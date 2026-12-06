@@ -61,6 +61,8 @@ SCREEN_COL	equ 6			; the river's first byte in a row (160 dots: 20 bytes)
 INT_TABLE	equ $5B00
 INT_AT		equ $5C5C
 STACK_TOP	equ $6000
+ov_exp4		equ ATARI + $0600	; dh_obj's and spr_draw's: a byte's dots quadrupled (4 pages;
+					; start_game, start_attract leave them; ov_exp2: render.asm)
 
 	org $8000
 entry:	jp start
@@ -282,7 +284,7 @@ init_tables:
 	ld a,l
 	call .g16
 	ld (hl),a			; (bits 3-0)
-	inc h
+	ld h,high ov_exp4
 	ld b,4				; 4 times: a pair of bits a byte, from bits 7-6
 	ld c,l
 .ov4	ld a,c
@@ -384,8 +386,6 @@ random_columns:
 
 ; Tables (page-aligned) and variables
 	align 256
-ov_exp2:	ds 2 * 256		; dh_obj: a byte's dots doubled (2 bytes: pages), and
-ov_exp4:	ds 4 * 256		; quadrupled (4)
 eg_e1:		ds 256			; per span record (line), the water's gaps between its
 eg_s2:		ds 256			; runs of edge pixels
 eg_e3:		ds 256
@@ -455,11 +455,7 @@ ds_rowp:	ds 2
 hit_size:	ds 1			; hit_setup (display_hits.asm): A's size; the window
 pm_empty:	ds 1			; a reset cleared player-missile memory, no prepare since
 dh_desc:	ds 5 * DH_SIZE		; the sprites
-spr_on:		ds 1			; the sprites' list made (the picture's frame: sprites.asm)
-spr_ptr:	ds 2			; its end
-sp_dir:		ds 1			; sp_add: the rows going down in memory,
-sp_mask:	ds 1			; their dots,
-sp_w:		ds 1			; the width (bytes)
+spr_on:		ds 1			; the sprites' entries set (the picture's frame: sprites.asm)
 pokey_audf:	ds 4			; what the sound driver wrote: AUDF1-4,
 pokey_audc:	ds 4			; AUDC1-4
 	display "bank 0 end: ",$

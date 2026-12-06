@@ -494,13 +494,10 @@ render_black:
 	jp bank_game
 
 ; ------------------------------------------------------------------------------------------
-; The sprites' list (sprites.asm) into the screen not shown (bank 7 in for B)
+; The sprites' entries (sprites.asm) into the screen not shown (bank 7 in for B)
 
-; (spr_draw's) the row's first byte (BC) moved right: its left part into the screen (HL), the
-; rest kept (IYH)
-	macro SD_BYTE
-	ld a,(bc)
-	inc bc
+; (spr_draw's) byte A moved right: its left part into the screen (HL), the rest kept (IYH)
+	macro SD_FIRST
 	ld e,a
 	ld d,ixl
 	ld a,(de)
@@ -511,10 +508,8 @@ render_black:
 	ld a,(de)
 	ld iyh,a
 	endm
-; the next byte: its left part with the last one's rest
+; the next byte A: its left part with the last one's rest
 	macro SD_MORE
-	ld a,(bc)
-	inc bc
 	ld e,a
 	ld d,ixl
 	ld a,(de)
@@ -547,70 +542,121 @@ render_black:
 	ld h,a
 9:
 	endm
-
-
-; The list's sprites by XOR, the screen's addresses' high bytes + A ($80: B)
+; Each entry that is on into the screen by XOR, the screen's addresses' high bytes + A ($80:
+; B). IX, IY spent
 spr_draw:
 	ld (sd_hi),a
-	ld bc,spr_buf
-.sprite	ld a,(bc)			; its first row ($FF: the end)
+	ld hl,spr_tab
+	ld b,SPR_N
+.entry	push bc
+	ld a,(hl)			; SE_ROW ($FF: off)
 	cp $FF
-	ret z
-	push bc
+	jp z,.next
+	push hl
 	ld b,a
-	call row_addr
-	pop bc
-	inc bc
-	ld a,(bc)			; the rows
-	inc bc
+	call row_addr			; (A, DE)
+	pop hl
+	inc hl
+	ld a,(hl)			; SE_ROWS
 	ld iyl,a
-	ld a,e				; HL: its first byte on the screen
+	inc hl
+	ld a,e				; the screen's byte: + SE_COL - the river's
 	sub SCREEN_COL
-	ld l,a
-	ld a,(bc)
-	inc bc
-	add a,l
-	ld l,a
-	ld a,(sd_hi)
+	add a,(hl)
+	ld e,a
+	inc hl
+	ld a,(hl)			; SE_LO, SE_HI
+	ld ixl,a
+	inc hl
+	ld a,(hl)
+	ld ixh,a
+	inc hl
+	ld a,(hl)			; SE_W
+	ld (sd_w),a
+	inc hl
+	ld c,(hl)			; SE_PTR
+	inc hl
+	ld b,(hl)
+	inc hl
+	ld a,(hl)			; SE_DOWN: DEC BC, else INC BC
+	or a
+	ld a,$03
+	jr z,1F
+	ld a,$0B
+1:	ld (.dir1),a
+	ld (.dir2),a
+	ld (.dir4),a
+	inc hl
+	ld a,(hl)			; SE_MASK
+	ld (.mask1 + 1),a
+	ld (.mask2 + 1),a
+	ld (.mask4 + 1),a
+	inc hl
+	ld (sd_next),hl
+	ld a,(sd_hi)			; HL: its first byte on the screen
 	or d
 	ld h,a
-	ld a,(bc)			; the shift's pages
-	inc bc
-	ld ixl,a
-	ld a,(bc)
-	inc bc
-	ld ixh,a
-	ld a,(bc)			; the width
-	inc bc
+	ld l,e
+	ld a,(sd_w)
 	dec a
 	jp z,.r1
 	dec a
 	jp z,.r2
-.r4	SD_BYTE				; 4 bytes a row
+.r4	ld a,(bc)			; quadrupled: 4 bytes a row (ov_exp4)
+.dir4	inc bc				; (INC BC or DEC BC, AND the mask: patched)
+.mask4	and $FF
+	jp z,.z4			; quadrupled: 4 bytes a row (ov_exp4)
+	ld e,a
+	ld d,high ov_exp4 + 3
+	ld a,(de)
+	push af
+	dec d
+	ld a,(de)
+	push af
+	dec d
+	ld a,(de)
+	push af
+	dec d
+	ld a,(de)
+	SD_FIRST
+	pop af
 	SD_MORE
+	pop af
 	SD_MORE
+	pop af
 	SD_MORE
 	SD_LAST
 	ld a,l
 	sub 4
 	ld l,a
-	SD_DOWN
+.z4	SD_DOWN
 	dec iyl
 	jp nz,.r4
-	jp .sprite
-.r2	SD_BYTE				; 2 bytes a row
+	jp .done
+.r2	ld a,(bc)
+.dir2	inc bc				; (INC BC or DEC BC, AND the mask: patched)
+.mask2	and $FF
+	jp z,.z2			; doubled: 2 bytes a row (ov_exp2)
+	ld e,a
+	ld d,high ov_exp2 + 1
+	ld a,(de)
+	push af
+	dec d
+	ld a,(de)
+	SD_FIRST
+	pop af
 	SD_MORE
 	SD_LAST
 	dec l
 	dec l
-	SD_DOWN
+.z2	SD_DOWN
 	dec iyl
 	jp nz,.r2
-	jp .sprite
-.r1	ld a,(bc)			; a byte a row (none: the next row)
-	inc bc
-	or a
-	jr z,.z1
+	jp .done
+.r1	ld a,(bc)
+.dir1	inc bc				; (INC BC or DEC BC, AND the mask: patched)
+.mask1	and $FF
+	jp z,.z1			; single: a byte a row
 	ld e,a
 	ld d,ixl
 	ld a,(de)
@@ -625,8 +671,14 @@ spr_draw:
 .z1	SD_DOWN
 	dec iyl
 	jp nz,.r1
-	jp .sprite
-
+.done	ld hl,(sd_next)
+	jr 1F
+.next	ld de,SE_SIZE
+	add hl,de
+1:	pop bc
+	dec b
+	jp nz,.entry
+	ret
 
 ; Masks: the first byte's from dot 0-7 of it on, the last's to dot 0-7 of it
 	align 16
@@ -639,7 +691,14 @@ rl_buf:		ds 20			; the line being made
 rl_n:		ds 8			; its numbers (eg_*, bg_*)
 	assert high rl_buf == high (rl_n + 7)
 rd_top:		ds 1			; the display's span_top
-sd_hi:		ds 1			; spr_draw: the screen's high bytes' addition
+sd_hi:		ds 1			; spr_draw: the screen's high bytes' addition,
+sd_w:		ds 1			; the entry's width,
+sd_next:	ds 2			; the next entry
+spr_tab:	ds SPR_N * SE_SIZE	; the sprites' entries (sprites.asm)
+pl_ones:	ds 8, $FF		; the missiles' rows (dh_ones' copy)
+	align 256
+ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:
+					; pages; ov_exp4: quadrupled, in the Atari's RAM's $0600-)
 ic_sp:		ds 2			; img_clear's stack
 rd_sp:		ds 2			; the copy: the ring's place for the next row,
 rd_ssp:		ds 2			; the stack,
