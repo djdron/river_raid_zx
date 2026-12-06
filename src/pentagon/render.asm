@@ -128,16 +128,10 @@ render_line:
 	inc e
 	endr
 	assert bg_e1 == eg_s4 + 256 && bg_s4 == eg_e1 + 7 * 256 && high rl_n == high (rl_n + 7)
-	ld a,l				; (the line)
-	push af
-	call rl_draw			; rl_buf
-	pop af
+	ld a,l				; DE: the line's place in the ring
 	call ring_at
 	ex de,hl
-	ld hl,rl_buf
-	ld bc,20
-	ldir
-	ret
+	jp rl_draw
 
 ; HL: line A's picture in the ring (ring + 20 A)
 ring_at:
@@ -154,137 +148,151 @@ ring_at:
 	add hl,de
 	ret
 
-; The line rl_n into rl_buf: the bank (the edge's on a flashing line: its bank gap to the
-; end), the water's gaps over it, the edges 4 dots either side of each, a small island's
-; inside (two water gaps, one bank gap) the edge's
+; The line rl_n into DE (20 bytes) in one pass from the left: its runs of bank, edge, water
+; in order, each to its end: the bank (the edge's on a flashing line: its bank gap to the
+; end), the 4 dots of edge either side of each water's gap, a small island's inside (two water
+; gaps, one bank gap) the edge's; where they meet the later from the earlier's end, the water
+; up to the next gap's edge (TS-Conf's render.asm: the water's gaps over the bank, the edges
+; over them)
 rl_draw:
-	ld a,(rl_n + 5)			; the bank: the edge's on a flashing line
+	ld a,(rl_n + 5)			; the bank's pattern: the edge's on a flashing line
 	cp 224
 	ld a,EDGE_PAT
 	jr z,1F
 	ld a,$FF
-1:	ld hl,rl_buf
-	ld b,20
-2:	ld (hl),a
-	inc l
-	djnz 2B
-	ld e,0				; the water's gaps
-	ld bc,(rl_n)			; (C its start, B its end)
-	call fill
-	ld a,(rl_n + 2)
-	cp $FF
-	jr z,1F
-	ld bc,(rl_n + 2)
-	call fill
-1:	ld e,EDGE_PAT			; the edges
-	ld de,(rl_n)
-	call .edges
-	ld a,(rl_n + 2)
-	cp $FF
-	ret z
-	ld de,(rl_n + 2)
-	call .edges
-	ld a,(rl_n + 6)			; a small island: its inside the edge's
-	cp $FF
-	ret nz
-	ld a,(rl_n + 1)
-	ld c,a
-	ld a,(rl_n + 2)
-	ld b,a
-	ld e,EDGE_PAT
-	jp fill
-; the edges of the gap E (start) to D (end)
-.edges	push de
-	ld a,e
-	ld b,a
+1:	ld (rl_bank),a
+	ld bc,0				; C: the dot reached, B: its byte's dots so far
+	ld a,(rl_n)			; the first gap: its left edge, water, right edge
 	sub 4
-	ld c,a
-	ld e,EDGE_PAT
-	call fill
-	pop de
-	ld a,d
-	ld c,a
+	ld hl,(rl_bank - 1)		; (H: the bank's pattern)
+	call rl_run
+	ld a,(rl_n)
+	ld h,EDGE_PAT
+	call rl_run
+	ld a,(rl_n + 2)			; (the water up to the second gap's edge)
+	cp $FF
+	ld a,(rl_n + 1)
+	jr z,1F
+	ld a,(rl_n + 2)
+	sub 4
+	ld hl,rl_n + 1
+	cp (hl)
+	jr c,1F
+	ld a,(hl)
+1:	ld h,0
+	call rl_run
+	ld a,(rl_n + 1)
 	add a,4
-	ld b,a
-	ld e,EDGE_PAT
-	jp fill
-
-; rl_buf's dots from clock C to clock B (not B) the pattern E (clocks to dots: RL_CLOCK0 dot 0,
-; 160 dots)
-fill:	ld a,c
-	sub RL_CLOCK0
+	ld h,EDGE_PAT
+	call rl_run
+	ld a,(rl_n + 2)			; the second gap
+	cp $FF
+	jr z,.end
+	ld a,(rl_n + 6)			; between them: the bank, a small island's inside the edge
+	cp $FF
+	ld a,EDGE_PAT
+	jr z,1F
+	ld a,(rl_bank)
+1:	ld h,a
+	ld a,(rl_n + 2)
+	sub 4
+	call rl_run
+	ld a,(rl_n + 2)
+	ld h,EDGE_PAT
+	call rl_run
+	ld a,(rl_n + 3)
+	ld h,0
+	call rl_run
+	ld a,(rl_n + 3)
+	add a,4
+	ld h,EDGE_PAT
+	call rl_run
+.end	ld a,(rl_bank)			; the bank to the end
+	ld h,a
+	ld a,255
+; DE's dots from dot C to clock A's (RL_CLOCK0 dot 0, 160 dots; none if not past C) the
+; pattern H; B the byte's dots so far (C not on a byte's start), DE that byte
+rl_run:	sub RL_CLOCK0			; A: the clock's dot (0-160)
 	jr nc,1F
 	xor a
 1:	cp 161
 	jr c,1F
 	ld a,160
-1:	ld c,a
-	ld a,b
-	sub RL_CLOCK0
-	jr nc,1F
-	xor a
-1:	cp 161
-	jr c,1F
-	ld a,160
-1:	ld b,a				; C: the first dot, B: past the last
-	sub c
+1:	cp c				; (not past C: none)
 	ret c
 	ret z
-	ld a,c				; HL: the first byte
-	rrca
-	rrca
-	rrca
-	and 31
-	ld d,a
-	add a,low rl_buf
 	ld l,a
-	ld h,high rl_buf
-	dec b				; D: the bytes after the first to the last
-	ld a,b
-	rrca
-	rrca
-	rrca
-	and 31
-	sub d
-	ld d,a
-	push hl
-	ld h,high fill_l		; C: the first byte's mask, B: the last's
+	xor c
+	and $F8
+	jr nz,.cross
+	push hl				; in C's byte: B + the pattern's dots C to A
+	ld h,high fill_l
 	ld a,c
 	and 7
 	add a,low fill_l
 	ld l,a
-	ld c,(hl)
-	ld a,b
-	and 7
-	add a,low fill_r
-	ld l,a
-	ld b,(hl)
+	ld a,(hl)			; (from C on)
 	pop hl
-	ld a,d
-	or a
-	jr nz,.more
-	ld a,c				; one byte: both masks
-	and b
-	ld c,a
-	jr .last
-.more	ld a,(hl)			; the first byte: its dots under the mask E's
-	xor e
-	and c
-	xor (hl)
-	ld (hl),a
-	inc l
-	dec d
-	jr z,.lastb
-1:	ld (hl),e
-	inc l
-	dec d
-	jr nz,1B
-.lastb	ld c,b
-.last	ld a,(hl)
-	xor e
-	and c
-	xor (hl)
-	ld (hl),a
+	push hl
+	push af
+	ld a,l
+	and 7
+	add a,low fill_l
+	ld l,a
+	ld h,high fill_l
+	ld a,(hl)			; (before A)
+	cpl
+	pop hl				; (H: from C on)
+	and h
+	pop hl
+	and h
+	or b
+	ld b,a
+	ld c,l
+	ret
+.cross	push hl				; C's byte: B + the pattern's dots from C, out
+	ld a,c
+	and 7
+	add a,low fill_l
+	ld l,a
+	ld h,high fill_l
+	ld a,(hl)
+	pop hl
+	and h
+	or b
+	ld (de),a
+	inc de
+	ld a,l				; the bytes between: the pattern's
+	rrca
+	rrca
+	rrca
+	and 31
+	ld b,a
+	ld a,c
+	rrca
+	rrca
+	rrca
+	and 31
+	cpl
+	add a,b				; (A's byte - C's byte - 1)
+	jr z,2F
+	ld b,a
+	ld a,h
+1:	ld (de),a
+	inc de
+	djnz 1B
+2:	ld c,l				; A's byte: the pattern's dots before A
+	ld a,l
+	and 7
+	add a,low fill_l
+	push hl
+	ld l,a
+	ld h,high fill_l
+	ld a,(hl)
+	cpl
+	pop hl
+	and h
+	ld b,a
 	ret
 
 ; DE: river row B's first byte in screen A (A spent)
@@ -749,9 +757,9 @@ fill_r:	db $80, $C0, $E0, $F0, $F8, $FC, $FE, $FF
 	assert high fill_l == high (fill_r + 7)
 
 	align 32
-rl_buf:		ds 20			; the line being made
-rl_n:		ds 8			; its numbers (eg_*, bg_*)
-	assert high rl_buf == high (rl_n + 7)
+rl_n:		ds 8			; the line being made: its numbers (eg_*, bg_*)
+		ds 1			; (rl_bank - 1: LD HL,(rl_bank - 1) takes rl_bank into H)
+rl_bank:	ds 1			; its bank's pattern
 rd_top:		ds 1			; the display's span_top
 sd_hi:		ds 1			; spr_draw: the screen's high bytes' addition,
 sd_w:		ds 1			; the entry's width,
