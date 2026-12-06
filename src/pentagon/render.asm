@@ -494,6 +494,56 @@ render_black:
 	jp bank_game
 
 ; ------------------------------------------------------------------------------------------
+; The cartridge's shapes ($B900-$BAFF) doubled and quadrupled (ov_exp2, ov_exp4), the same in
+; bank 1 and bank 7 (at $C000 while either screen's picture is drawn), their rows the other way
+; round: the byte at $B900 + i at shapes2 + 2 (511 - i), shapes4 + 4 (511 - i), so that an
+; object's rows (going down in the cartridge) follow one another
+SHAPES_FROM	equ $B900
+shapes2		equ $F400
+shapes4		equ $F800
+	assert shapes2 >= copy_b + RIVER_LINES * COPY_ROW + 3 && shapes4 + 512 * 4 == $10000
+	assert copy_a + RIVER_LINES * COPY_ROW + 3 <= shapes2
+shapes_make:
+	call bank_pic
+	call .make
+	call bank_code_a
+	call .make
+	jp bank_game
+.make	ld hl,SHAPES_FROM + 511		; HL: the shape's byte, DE: shapes2, IX: shapes4
+	ld de,shapes2
+	ld ix,shapes4
+1:	push hl
+	ld l,(hl)
+	ld h,high ov_exp2
+	ld a,(hl)
+	ld (de),a
+	inc de
+	inc h
+	ld a,(hl)
+	ld (de),a
+	inc de
+	ld h,high ov_exp4
+	ld a,(hl)
+	ld (ix + 0),a
+	inc h
+	ld a,(hl)
+	ld (ix + 1),a
+	inc h
+	ld a,(hl)
+	ld (ix + 2),a
+	inc h
+	ld a,(hl)
+	ld (ix + 3),a
+	ld bc,4
+	add ix,bc
+	pop hl
+	dec hl
+	ld a,h
+	cp high SHAPES_FROM - 1
+	jr nz,1B
+	ret
+
+; ------------------------------------------------------------------------------------------
 ; The sprites' entries (sprites.asm) into the screen not shown (bank 7 in for B)
 
 ; (spr_draw's) byte A moved right: its left part into the screen (HL), the rest kept (IYH)
@@ -584,13 +634,9 @@ spr_draw:
 	jr z,1F
 	ld a,$0B
 1:	ld (.dir1),a
-	ld (.dir2),a
-	ld (.dir4),a
 	inc hl
 	ld a,(hl)			; SE_MASK
 	ld (.mask1 + 1),a
-	ld (.mask2 + 1),a
-	ld (.mask4 + 1),a
 	inc hl
 	ld (sd_next),hl
 	ld a,(sd_hi)			; HL: its first byte on the screen
@@ -602,54 +648,36 @@ spr_draw:
 	jp z,.r1
 	dec a
 	jp z,.r2
-.r4	ld a,(bc)			; quadrupled: 4 bytes a row (ov_exp4)
-.dir4	inc bc				; (INC BC or DEC BC, AND the mask: patched)
-.mask4	and $FF
-	jp z,.z4			; quadrupled: 4 bytes a row (ov_exp4)
-	ld e,a
-	ld d,high ov_exp4 + 3
-	ld a,(de)
-	push af
-	dec d
-	ld a,(de)
-	push af
-	dec d
-	ld a,(de)
-	push af
-	dec d
-	ld a,(de)
+.r4	ld a,(bc)			; quadrupled: 4 bytes a row (the shapes made wide: their
+	inc bc				; rows one after another)
 	SD_FIRST
-	pop af
+	ld a,(bc)
+	inc bc
 	SD_MORE
-	pop af
+	ld a,(bc)
+	inc bc
 	SD_MORE
-	pop af
+	ld a,(bc)
+	inc bc
 	SD_MORE
 	SD_LAST
 	ld a,l
 	sub 4
 	ld l,a
-.z4	SD_DOWN
+	SD_DOWN
 	dec iyl
 	jp nz,.r4
 	jp .done
-.r2	ld a,(bc)
-.dir2	inc bc				; (INC BC or DEC BC, AND the mask: patched)
-.mask2	and $FF
-	jp z,.z2			; doubled: 2 bytes a row (ov_exp2)
-	ld e,a
-	ld d,high ov_exp2 + 1
-	ld a,(de)
-	push af
-	dec d
-	ld a,(de)
+.r2	ld a,(bc)			; doubled: 2 bytes a row
+	inc bc
 	SD_FIRST
-	pop af
+	ld a,(bc)
+	inc bc
 	SD_MORE
 	SD_LAST
 	dec l
 	dec l
-.z2	SD_DOWN
+	SD_DOWN
 	dec iyl
 	jp nz,.r2
 	jp .done
@@ -696,6 +724,7 @@ sd_w:		ds 1			; the entry's width,
 sd_next:	ds 2			; the next entry
 spr_tab:	ds SPR_N * SE_SIZE	; the sprites' entries (sprites.asm)
 pl_ones:	ds 8, $FF		; the missiles' rows (dh_ones' copy)
+pl_wide:	ds 4			; a wide player's row (the helicopter's missile: its dots doubled)
 	align 256
 ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:
 					; pages; ov_exp4: quadrupled, in the Atari's RAM's $0600-)

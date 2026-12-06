@@ -162,6 +162,9 @@ sp_set:
 	sub c
 	ld b,a
 1:	ld (ix + SE_ROWS),b
+	ld a,(ix + SE_W)		; a wide one: its rows from the shapes made wide (an object),
+	dec a				; its row's dots doubled or quadrupled (a player: the
+	call nz,sp_wide			; missile's)
 	ld (ix + SE_PTR),l
 	ld (ix + SE_PTR + 1),h
 	ld a,e				; the screen's byte (the dot: clock - 4), the shift's pages
@@ -184,4 +187,60 @@ sp_set:
 	ld (ix + SE_HI),HT_ZERO
 	ret
 .off	ld (ix + SE_ROW),$FF
+	ret
+
+; HL for wide entry IX (A: its width - 1): an object's first row in the shapes made wide
+; (render.asm: shapes2, shapes4), a player's row (its dots, the mask's: the missile's rows are
+; all set) made wide in pl_wide. DE kept
+sp_wide:
+	push de
+	ld e,a
+	ld a,(ix + SE_DOWN)
+	or a
+	jr z,.player
+	ld a,l				; 511 - (HL - $B900): the row's place
+	cpl
+	ld l,a
+	ld a,h
+	cpl
+	add a,high SHAPES_FROM
+	and 1
+	ld h,a
+	add hl,hl			; x 2, x 4
+	ld a,e
+	ld de,shapes2
+	dec a
+	jr z,1F
+	add hl,hl
+	ld de,shapes4
+1:	add hl,de
+	pop de
+	ret
+.player	ld a,(hl)			; the row's dots
+	and (ix + SE_MASK)
+	ld l,a
+	ld h,high ov_exp2
+	ld a,e
+	dec a
+	jr nz,1F
+	ld a,(hl)
+	ld (pl_wide),a
+	inc h
+	ld a,(hl)
+	ld (pl_wide + 1),a
+	jr 2F
+1:	ld h,high ov_exp4
+	ld a,(hl)
+	ld (pl_wide),a
+	inc h
+	ld a,(hl)
+	ld (pl_wide + 1),a
+	inc h
+	ld a,(hl)
+	ld (pl_wide + 2),a
+	inc h
+	ld a,(hl)
+	ld (pl_wide + 3),a
+2:	ld hl,pl_wide
+	pop de
 	ret

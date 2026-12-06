@@ -129,6 +129,7 @@ start:
 	im 2
 	call init_tables
 	call screens_init		; both screens: the river's rows white, the rest black
+	call shapes_make		; the cartridge's shapes made wide (render.asm)
 	ld hl,(rnd_init)
 	ld (rnd_state),hl
 	ld a,(rnd_init + 2)
