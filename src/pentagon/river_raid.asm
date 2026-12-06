@@ -57,7 +57,7 @@ ROM_48		equ $10			; $7FFD: the 48K ROM (TR-DOS's way in)
 RIVER_LINES	equ 160
 RIVER_TOP	equ 0			; the screen's row of the river's top line
 L2_PAGES	equ 2			; the picture "cleared" in two frames, as TS-Conf's (black)
-SCREEN_COL	equ 6			; the river's first byte in a row (160 dots: 20 bytes)
+SCREEN_COL	equ 1			; the river's first byte in a row (240 dots: 30 bytes)
 INT_TABLE	equ $5B00
 INT_AT		equ $5C5C
 STACK_TOP	equ $6000
@@ -481,8 +481,9 @@ dh_desc:	ds 5 * DH_SIZE		; the sprites
 pn_needle:	ds 1			; the needle's clock drawn ($FF: none)
 pn_rest:	ds 1			; all the panel's characters to draw: the next (60: none)
 	align 256
-pd_mask:	ds 256			; a decoration's byte: the dots it sets, their black
-pd_val:		ds 256			; (panel_pn.asm)
+pd_mask:	ds 256			; a decoration's byte: the dots it sets, their black, the
+pd_val:		ds 256			; edge's (panel_pn.asm)
+pd_edge:	ds 256
 pn_font:	ds 512			; the panel's characters (64 x 8)
 spr_on:		ds 1			; the sprites' entries set (the picture's frame: sprites.asm)
 pokey_audf:	ds 4			; what the sound driver wrote: AUDF1-4,

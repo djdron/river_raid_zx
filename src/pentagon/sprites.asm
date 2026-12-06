@@ -4,11 +4,12 @@
 ; frame (the second of its two) setting them; one not shown is off. An entry (SE_*): its first
 ; row on the river ($FF: off), its rows, its byte on the screen, the shift's pages (display_hits'
 ; collision tables: HT_LO + D the byte moved right D dots, HT_HI + D what it leaves for the
-; next; D = 0: HT_IDENT, HT_ZERO), its width (1, 2, 4 bytes), its first row's byte (the
-; cartridge's shapes), the rows' way in memory, its dots (a mask). The picture (render) puts
-; them into the screen by XOR after the river (which the next picture's river covers): black on
-; the water, white on the bank; the doubled and quadrupled widths by ov_exp2, ov_exp4 as it
-; draws them.
+; next; D = 0: HT_IDENT, HT_ZERO), its size (1 single, 2 double, 4 quadruple), its first
+; row's byte (the cartridge's shapes; a wide one's made wide: render.asm's shapes2, shapes4),
+; the rows' way in memory, its dots (a mask), a single one's dots' page (S1_EVEN, S1_ODD). As
+; the river, 1.5 times as wide: clock X at the screen's dot 8 + k + (k + 1) / 2, k = X - 52.
+; The picture (pic_piece) puts them into the screen by XOR after the river (which the next
+; picture's river covers): black on the water, white on the bank.
 
 SE_ROW		equ 0
 SE_ROWS		equ 1
@@ -19,7 +20,8 @@ SE_W		equ 5
 SE_PTR		equ 6			; (2)
 SE_DOWN		equ 8			; 1: the next row at the byte before
 SE_MASK		equ 9
-SE_SIZE		equ 10
+SE_S1		equ 10
+SE_SIZE		equ 11
 SPR_N		equ SLOTS + 5
 
 ; ------------------------------------------------------------------------------------------
@@ -44,12 +46,13 @@ ds_obj:
 	ld a,(spr_on)
 	or a
 	ret z
-	ld a,(ds_current)		; IX: its entry
+	ld a,(ds_current)		; IX: its entry (11 bytes)
 	ld l,a
 	add a,a
 	add a,a
 	add a,l
 	add a,a
+	add a,l
 	ld e,a
 	ld d,0
 	ld ix,spr_tab
@@ -135,7 +138,7 @@ sp_set:
 .above	neg
 	add a,RIVER_FIRST
 .skip	cp b
-	jr nc,.off
+	jp nc,.off
 	ld c,a
 	ld a,b
 	sub c
@@ -167,9 +170,33 @@ sp_set:
 	call nz,sp_wide			; missile's)
 	ld (ix + SE_PTR),l
 	ld (ix + SE_PTR + 1),h
-	ld a,e				; the screen's byte (the dot: clock - 4), the shift's pages
-	sub 4
-	ld e,a
+	ld a,e				; the screen's dot: k = X - 52, 8 + k + (k + 1) / 2 (off
+	cp 52 - 5			; the screen's left, right: off)
+	jr c,.off
+	sub 52
+	ld c,a
+	jr c,.left
+	inc a
+	srl a
+	add a,c
+	jr c,.off
+	add a,8
+	jr c,.off
+	cp 248
+	jr nc,.off
+	jr .dot
+.left	inc a				; (-5 to -1)
+	sra a
+	add a,c
+	add a,8
+.dot	ld e,a
+	ld a,c				; a single one's dots by the parity
+	and 1
+	ld a,high S1_EVEN
+	jr z,1F
+	ld a,high S1_ODD
+1:	ld (ix + SE_S1),a
+	ld a,e				; its byte, the shift's pages
 	rrca
 	rrca
 	rrca
@@ -190,8 +217,8 @@ sp_set:
 	ret
 
 ; HL for wide entry IX (A: its width - 1): an object's first row in the shapes made wide
-; (render.asm: shapes2, shapes4), a player's row (its dots, the mask's: the missile's rows are
-; all set) made wide in pl_wide. DE kept
+; (render.asm: shapes2, shapes4), a player's row (its dots, the mask's: the missile's one row)
+; made wide in pl_wide. DE, B kept
 sp_wide:
 	push de
 	ld e,a
@@ -206,7 +233,14 @@ sp_wide:
 	add a,high SHAPES_FROM
 	and 1
 	ld h,a
-	add hl,hl			; x 2, x 4
+	ld d,h				; x 3, x 6
+	ld a,l
+	add hl,hl
+	add a,l
+	ld l,a
+	ld a,d
+	adc a,h
+	ld h,a
 	ld a,e
 	ld de,shapes2
 	dec a
@@ -216,31 +250,46 @@ sp_wide:
 1:	add hl,de
 	pop de
 	ret
-.player	ld a,(hl)			; the row's dots
+.player	push bc				; the row's dots, 3 a clock (stretch: by st_three)
+	ld a,(hl)
 	and (ix + SE_MASK)
-	ld l,a
-	ld h,high ov_exp2
+	ld c,a
 	ld a,e
 	dec a
 	jr nz,1F
-	ld a,(hl)
+	ld hl,st_three
+	call stretch
+	ld a,b
 	ld (pl_wide),a
-	inc h
-	ld a,(hl)
+	ld a,d
 	ld (pl_wide + 1),a
-	jr 2F
-1:	ld h,high ov_exp4
-	ld a,(hl)
-	ld (pl_wide),a
-	inc h
-	ld a,(hl)
-	ld (pl_wide + 1),a
-	inc h
-	ld a,(hl)
+	ld a,e
 	ld (pl_wide + 2),a
+	jr 2F
+1:	ld l,c				; quadruple: ov_exp2's two bytes so
+	ld h,high ov_exp2
+	push hl
+	ld c,(hl)
+	ld hl,st_three
+	call stretch
+	ld a,b
+	ld (pl_wide),a
+	ld a,d
+	ld (pl_wide + 1),a
+	ld a,e
+	ld (pl_wide + 2),a
+	pop hl
 	inc h
-	ld a,(hl)
+	ld c,(hl)
+	ld hl,st_three
+	call stretch
+	ld a,b
 	ld (pl_wide + 3),a
+	ld a,d
+	ld (pl_wide + 4),a
+	ld a,e
+	ld (pl_wide + 5),a
 2:	ld hl,pl_wide
+	pop bc
 	pop de
 	ret

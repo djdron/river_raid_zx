@@ -1,27 +1,27 @@
-; The picture, black and white: each river line's picture (20 bytes, 160 dots) made once, when
-; the line is made (render_line, from push_line: its numbers, spans.asm, as TS-Conf's
-; render.asm draws them: the bank, the water's gaps over it, the edge's 4 dots either side of
-; each), into a ring of 256 (bank 2) at the line's place in the ring of the lines' numbers.
-; Each picture (render) the screen not shown gets the 160 lines from the display's span_top
-; on, one after another from the ring (past its end: from its start).
-; Dots set are black (ink), clear white (paper): the bank $FF, the edge $AA, the water 0.
+; The picture, black and white, 1.5 times as wide as the Atari's: each river line's picture
+; (30 bytes, 240 dots: the line's 160 colour clocks, clock k from dot k + (k + 1) / 2: 2 dots,
+; then 1) made once, when the line is made (render_line, from push_line: its numbers, spans.asm,
+; as TS-Conf's render.asm draws them: the bank, the water's gaps over it, the edge's 4 clocks
+; either side of each), into a ring of 256 (bank 2: ring, under the cartridge's data) at the
+; line's place in the ring of the lines' numbers. The colours dithered by the line's place
+; (dither: the water mostly white, the edge every other dot, the bank mostly black).
+; Each picture (pic_start, pic_piece) the screen not shown gets the 160 lines from the
+; display's span_top on, one after another from the ring (past its end: from its start).
+; Dots set are black (ink), clear white (paper).
 
 RL_CLOCK0	equ 32 + 20		; the clock of the line's dot 0 (TS-Conf's window)
-EDGE_PAT	equ $AA
-ROW_BYTES	equ 20			; a river row's bytes
+ring		equ $B48D - 256 * ROW_BYTES	; (the cartridge's data from $B48D: render_line's
+ring_end	equ $B48D		; deco may read and write back its first byte)
+ROW_BYTES	equ 30			; a river row's bytes
 PIECE_ROWS	equ 16			; pic_piece's rows
 PIC_NEED	equ 0			; pic_phase: the next frame to take the picture,
 PIC_DRAW	equ 1			; being drawn,
 PIC_READY	equ 2			; drawn: shown at the next INT
-CODE_A_BANK	equ 1			; (shapes_make's other copy)
 
 ; Bank 7 at $C000 (bank_7ffd's screen kept; A and BC spent)
 bank_pic:
 	ld a,SCREEN_B
 	jr bank_sel
-; Bank 1 (screen A's copy) at $C000
-bank_code_a:
-	ld a,CODE_A_BANK
 ; Bank A at $C000
 bank_sel:
 	ld c,a
@@ -70,14 +70,14 @@ screens_init:
 	cp 24 - RIVER_LINES / 8 + 1
 	ld a,32
 	jr c,1F
-	sub c				; the river's rows: columns 6-25
+	sub c				; the river's rows: columns 1-30
 	sub SCREEN_COL
-	cp 20
+	cp ROW_BYTES
 	jr nc,2F
 	jr 4F
-1:	sub c				; the panel's: 5-25
+1:	sub c				; the panel's: 6-25
 	sub PN_DOT0 / 8
-	cp 21
+	cp 20
 	jr nc,2F
 4:
 	ld a,$38			; white paper, black ink
@@ -100,8 +100,8 @@ img_clear:
 	ld (ic_sp),sp
 	ld sp,ring_end
 	ld hl,$FFFF
-	ld b,0				; (256 x 20 bytes)
-1:	rept 10
+	ld b,0				; (256 x 30 bytes)
+1:	rept ROW_BYTES / 2
 	push hl
 	endr
 	djnz 1B
@@ -112,7 +112,7 @@ img_clear:
 	ret
 
 ; The newest line's picture (push_line's; HL spent): drawn from its numbers (span_top) into
-; its place in the ring
+; its place in the ring, dithered by its place (its last 2 bits)
 render_line:
 	ld a,(span_top)
 	ld l,a
@@ -125,7 +125,23 @@ render_line:
 	inc e
 	endr
 	assert bg_e1 == eg_s4 + 256 && bg_s4 == eg_e1 + 7 * 256 && high rl_n == high (rl_n + 7)
-	ld a,l				; DE: the line's place in the ring
+	ld a,l
+	push af
+	and 3				; its patterns: water, edge, bank
+	ld e,a
+	ld d,0
+	ld hl,dither
+	add hl,de
+	ld a,(hl)
+	ld (rl_water),a
+	ld e,4
+	add hl,de
+	ld a,(hl)
+	ld (rl_edge),a
+	add hl,de
+	ld a,(hl)
+	ld (rl_bank),a
+	pop af				; DE: the line's place in the ring
 	call ring_at
 	ex de,hl
 	push de
@@ -136,9 +152,10 @@ render_line:
 	ret z
 	xor a
 	ld (pd_on),a
-; The decoration's row into the line's picture at HL: its byte j's 4 dots at dot 4 (byte +
-; j) - 20 (clock 32 + 4 (byte + j)), a byte's half; those off the river left out
-	ld a,(pd_byte)			; C: the dots' place in half bytes: byte - 5
+; The decoration's row into the line's picture at HL: its byte j's 4 clocks (byte + j) - 5
+; of the line's 40 (each 6 dots: dot 6 (byte + j - 5) on, pd_init's), those off the river
+; left out
+	ld a,(pd_byte)			; C: the 4 clocks' place: byte - 5
 	sub 5
 	ld c,a
 	ld de,(pd_bitmap)
@@ -147,64 +164,92 @@ render_line:
 .deco	ld a,c
 	cp 40				; (off the river; below 0 too)
 	jr nc,.dn
-	push hl
+	push bc
 	push de
-	srl a				; HL: its byte
+	push hl
+	ld a,(de)			; H: its dots' mask, B: their black (the edge's pattern's
+	ld l,a				; where the edge)
+	ld h,high pd_edge
+	ld a,(rl_edge)
+	and (hl)
+	dec h
+	or (hl)
+	ld b,a
+	dec h
+	ld h,(hl)
+	ld l,0
+	ld a,c				; E: its first dot (6 c); the dots moved to it in the byte
+	add a,a				; (HL, BC: the byte's, the next's)
+	add a,c
+	add a,a
+	ld e,a
+	ld c,0
+	and 7
+	jr z,2F
+1:	srl h
+	rr l
+	srl b
+	rr c
+	dec a
+	jr nz,1B
+2:	ld (pd_m),hl
+	ld (pd_v),bc
+	ld a,e				; HL: its byte in the line
+	rrca
+	rrca
+	rrca
+	and 31
+	pop hl
+	push hl
 	add a,l
 	ld l,a
 	jr nc,1F
 	inc h
-1:	ld a,(de)			; DE: its mask, dots
-	ld e,a
-	ld d,high pd_mask
-	ld a,(de)
-	inc d
-	bit 0,c				; (an odd half: the byte's right one)
-	jr z,1F
-	rrca
-	rrca
-	rrca
-	rrca
-	push af
-	ld a,(de)
-	rrca
-	rrca
-	rrca
-	rrca
-	jr 2F
-1:	push af
-	ld a,(de)
-2:	ld e,a				; (the line's dots: its dots where its mask's are)
-	pop af
-	ld d,a
+1:	ld de,(pd_m)			; (the line's dots: its where its mask's are)
+	ld bc,(pd_v)
 	ld a,(hl)
-	xor e
+	xor b
 	and d
 	xor (hl)
 	ld (hl),a
-	pop de
+	inc hl
+	ld a,(hl)
+	xor c
+	and e
+	xor (hl)
+	ld (hl),a
 	pop hl
+	pop de
+	pop bc
 .dn	inc de
 	inc c
 	djnz .deco
 	ret
 
-; HL: line A's picture in the ring (ring + 20 A)
+; The patterns by a line's place (its last 2 bits): the water, the edge, the bank
+dither:	db $00, $22, $00, $88
+	db $AA, $55, $AA, $55
+	db $FF, $DD, $FF, $77
+
+; HL: line A's picture in the ring (ring + 30 A)
 ring_at:
 	ld l,a
 	ld h,0
-	add hl,hl
 	add hl,hl
 	ld d,h
 	ld e,l
 	add hl,hl
 	add hl,hl
-	add hl,de
+	add hl,hl
+	add hl,hl
+	or a
+	sbc hl,de
 	ld de,ring
 	add hl,de
 	ret
+	assert ROW_BYTES == 30
 
-; The line rl_n into DE (20 bytes) in one pass from the left: its runs of bank, edge, water
+; The line rl_n into DE (30 bytes) in one pass from the left: its runs of bank, edge, water
 ; in order, each to its end: the bank (the edge's on a flashing line: its bank gap to the
 ; end), the 4 dots of edge either side of each water's gap, a small island's inside (two water
 ; gaps, one bank gap) the edge's; where they meet the later from the earlier's end, the water
@@ -213,7 +258,7 @@ ring_at:
 rl_draw:
 	ld a,(rl_n + 5)			; the bank's pattern: the edge's on a flashing line
 	cp 224
-	ld a,EDGE_PAT
+	ld a,(rl_edge)
 	jr z,1F
 	ld a,(road_row)			; the bridge's road: white on its first and last rows and
 	cp 20				; its stripe's (10, 11: ROM_ROAD_COLOURS' yellow), else black
@@ -226,7 +271,7 @@ rl_draw:
 	jr z,3F
 	cp 11
 	jr z,3F
-2:	ld a,$FF
+2:	ld a,(rl_bank)
 	jr 1F
 3:	xor a
 1:	ld (rl_bank),a
@@ -235,8 +280,9 @@ rl_draw:
 	sub 4
 	ld hl,(rl_bank - 1)		; (H: the bank's pattern)
 	call rl_run
+	ld a,(rl_edge)
+	ld h,a
 	ld a,(rl_n)
-	ld h,EDGE_PAT
 	call rl_run
 	ld a,(rl_n + 2)			; (the water up to the second gap's edge)
 	cp $FF
@@ -248,46 +294,54 @@ rl_draw:
 	cp (hl)
 	jr c,1F
 	ld a,(hl)
-1:	ld h,0
+1:	ld hl,(rl_water - 1)
 	call rl_run
+	ld a,(rl_edge)
+	ld h,a
 	ld a,(rl_n + 1)
 	add a,4
-	ld h,EDGE_PAT
 	call rl_run
 	ld a,(rl_n + 2)			; the second gap
 	cp $FF
 	jr z,.end
 	ld a,(rl_n + 6)			; between them: the bank, a small island's inside the edge
 	cp $FF
-	ld a,EDGE_PAT
+	ld a,(rl_edge)
 	jr z,1F
 	ld a,(rl_bank)
 1:	ld h,a
 	ld a,(rl_n + 2)
 	sub 4
 	call rl_run
+	ld a,(rl_edge)
+	ld h,a
 	ld a,(rl_n + 2)
-	ld h,EDGE_PAT
 	call rl_run
+	ld hl,(rl_water - 1)
 	ld a,(rl_n + 3)
-	ld h,0
 	call rl_run
+	ld a,(rl_edge)
+	ld h,a
 	ld a,(rl_n + 3)
 	add a,4
-	ld h,EDGE_PAT
 	call rl_run
 .end	ld a,(rl_bank)			; the bank to the end
 	ld h,a
 	ld a,255
-; DE's dots from dot C to clock A's (RL_CLOCK0 dot 0, 160 dots; none if not past C) the
-; pattern H; B the byte's dots so far (C not on a byte's start), DE that byte
-rl_run:	sub RL_CLOCK0			; A: the clock's dot (0-160)
+; DE's dots from dot C to clock A's (RL_CLOCK0 the line's clock 0, 160 of them; clock k
+; dot k + (k + 1) / 2; none if not past C) the pattern H; B the byte's dots so far (C not on
+; a byte's start), DE that byte
+rl_run:	sub RL_CLOCK0			; A: the line's clock (0-160), its dot (0-240)
 	jr nc,1F
 	xor a
 1:	cp 161
 	jr c,1F
 	ld a,160
-1:	cp c				; (not past C: none)
+1:	ld l,a
+	inc a
+	srl a
+	add a,l
+	cp c				; (not past C: none)
 	ret c
 	ret z
 	ld l,a
@@ -509,53 +563,142 @@ pic_piece:
 	jp bank_game
 
 ; ------------------------------------------------------------------------------------------
-; The cartridge's shapes ($B900-$BAFF) doubled and quadrupled (ov_exp2, ov_exp4), the same in
-; bank 1 and bank 7 (at $C000 while either screen's picture is drawn), their rows the other way
-; round: the byte at $B900 + i at shapes2 + 2 (511 - i), shapes4 + 4 (511 - i), so that an
-; object's rows (going down in the cartridge) follow one another
+; The sprites' dots made 1.5 times as wide (bank 7, at $C000 while the picture is drawn): a
+; clock's dots 2 or 1 by its parity (the line's), so a single-size sprite's 8 by its first
+; clock's parity (sp_set: S1_EVEN, S1_ODD: 2 pages each, a byte's 12 dots from bit 7 of the
+; first), a double-size's always 3 a clock (D3: 3 pages), a quadruple's 6. The cartridge's
+; shapes ($B900-$BAFF) so made double (shapes2: 3 bytes) and quadruple (shapes4: 6 bytes),
+; their rows the other way round: the byte at $B900 + i at shapes2 + 3 (511 - i), shapes4 +
+; 6 (511 - i), so that an object's rows (going down in the cartridge) follow one another
 SHAPES_FROM	equ $B900
-shapes2		equ $F400
-shapes4		equ $F800
-	assert shapes2 >= $DB00 && shapes4 + 512 * 4 == $10000
+S1_EVEN		equ $DC00
+S1_ODD		equ $DE00
+shapes2		equ $E000
+shapes4		equ shapes2 + 3 * 512
+D3		equ $F200
+	assert S1_EVEN >= $C000 + 6912 && shapes4 + 6 * 512 <= D3 && D3 + 3 * 256 <= $10000
 shapes_make:
 	call bank_pic
-	call .make
-	call bank_code_a
-	call .make
-	jp bank_game
-.make	ld hl,SHAPES_FROM + 511		; HL: the shape's byte, DE: shapes2, IX: shapes4
+	ld hl,S1_EVEN			; the tables: a byte's dots by the widths' list
+	ld de,st_even
+	call .table2
+	ld hl,S1_ODD
+	ld de,st_odd
+	call .table2
+	ld l,0
+1:	ld h,high D3
+	push hl
+	ld c,l
+	ld hl,st_three
+	call stretch
+	pop hl
+	ld (hl),b
+	inc h
+	ld (hl),d
+	inc h
+	ld (hl),e
+	inc l
+	jr nz,1B
+	ld hl,SHAPES_FROM + 511		; HL: the shape's byte, DE: shapes2, IX: shapes4
 	ld de,shapes2
 	ld ix,shapes4
 1:	push hl
-	ld l,(hl)
+	ld c,(hl)
+	ld b,high D3			; double: D3's
+	ld a,(bc)
+	ld (de),a
+	inc de
+	inc b
+	ld a,(bc)
+	ld (de),a
+	inc de
+	inc b
+	ld a,(bc)
+	ld (de),a
+	inc de
+	ld l,c				; quadruple: ov_exp2's two bytes, D3's of each
 	ld h,high ov_exp2
-	ld a,(hl)
-	ld (de),a
-	inc de
+	ld c,(hl)
+	call .three
 	inc h
-	ld a,(hl)
-	ld (de),a
-	inc de
-	ld h,high ov_exp4
-	ld a,(hl)
-	ld (ix + 0),a
-	inc h
-	ld a,(hl)
-	ld (ix + 1),a
-	inc h
-	ld a,(hl)
-	ld (ix + 2),a
-	inc h
-	ld a,(hl)
-	ld (ix + 3),a
-	ld bc,4
-	add ix,bc
+	ld c,(hl)
+	call .three
 	pop hl
 	dec hl
 	ld a,h
 	cp high SHAPES_FROM - 1
 	jr nz,1B
+	jp bank_game
+.three	ld b,high D3
+	ld a,(bc)
+	ld (ix + 0),a
+	inc b
+	ld a,(bc)
+	ld (ix + 1),a
+	inc b
+	ld a,(bc)
+	ld (ix + 2),a
+	inc ix
+	inc ix
+	inc ix
 	ret
+; the 2 pages from HL: each byte's dots by the widths from DE
+.table2	ld (st_w),de
+1:	push hl
+	ld c,l
+	ld hl,(st_w)
+	call stretch
+	pop hl
+	ld (hl),b
+	inc h
+	ld (hl),d
+	dec h
+	inc l
+	jr nz,1B
+	ret
+
+; C's 8 dots (bit 7 first), dot i as wide as byte i from HL says (24 in all at most), into B,
+; D, E (bit 7 of B the first; the rest clear). A, C, HL spent
+stretch:
+	xor a
+	ld b,a
+	ld d,a
+	ld e,a
+	ld a,24
+	ld (st_left),a
+	scf				; (C's bit 0: past the last dot, C 0)
+	rl c
+.dot	sbc a,a				; (the dot in the carry)
+	ld (st_dot),a
+	ld a,(st_left)
+	sub (hl)
+	ld (st_left),a
+	ld a,(hl)
+	inc hl
+.px	push af
+	ld a,(st_dot)
+	rla
+	rl e
+	rl d
+	rl b
+	pop af
+	dec a
+	jr nz,.px
+	sla c
+	jr nz,.dot
+	ld a,(st_left)			; to the first's bit 7
+	or a
+	ret z
+1:	sla e
+	rl d
+	rl b
+	dec a
+	jr nz,1B
+	ret
+; the widths: a single-size's by its first clock's parity, a double-size's
+st_even:	db 2, 1, 2, 1, 2, 1, 2, 1
+st_odd:		db 1, 2, 1, 2, 1, 2, 1, 2
+st_three:	db 3, 3, 3, 3, 3, 3, 3, 3
 
 ; ------------------------------------------------------------------------------------------
 ; The panel (panel_pn.asm): a character, the needle into both screens (bank 7 in for B)
@@ -571,7 +714,7 @@ char_put:
 	jr c,1F
 	sub 20
 	ld c,PN_ROW2
-1:	add a,PN_DOT0 / 8 - SCREEN_COL
+1:	add a,PN_DOT0 / 8 - SCREEN_COL	; (the characters on the screen's bytes)
 	ld (cp_col),a
 	ld a,c
 	ld (cp_row),a
@@ -581,8 +724,8 @@ char_put:
 	ld a,$80
 	call .screen
 	jp bank_game
-.screen	ld (cp_hi),a			; the glyph's 8 rows: its left 4 dots the byte's right
-	ld hl,pn_glyph			; half, the others the next's left
+.screen	ld (cp_hi),a			; the glyph's 8 rows
+	ld hl,pn_glyph
 	ld a,(cp_row)
 	ld b,a
 .row	push bc
@@ -595,21 +738,6 @@ char_put:
 	ld d,a
 	ld a,(hl)
 	inc hl
-	rrca
-	rrca
-	rrca
-	rrca
-	ld c,a
-	ld a,(de)
-	xor c
-	and $F0
-	xor c
-	ld (de),a
-	inc e
-	ld a,(de)
-	xor c
-	and $0F
-	xor c
 	ld (de),a
 	pop bc
 	inc b
@@ -618,10 +746,10 @@ char_put:
 	jr nz,.row
 	ret
 
-; The needle (2 dots, 10 rows) at clock A over the panel, both screens
+; The needle (2 dots, 10 rows) at clock A over the panel (the panel's dot: its clock), both
+; screens
 needle_put:
-	sub 4				; its dot: the byte (from the river's) and the dots
-	ld c,a
+	ld c,a				; its byte (from the river's) and the dots
 	rrca
 	rrca
 	rrca
@@ -718,7 +846,7 @@ needle_put:
 9:
 	endm
 ; Each entry that is on into the screen by XOR, the screen's addresses' high bytes + A ($80:
-; B). IX, IY spent
+; B; bank 7 in). IX, IY, AF' spent
 spr_draw:
 	ld (sd_hi),a
 	ld hl,spr_tab
@@ -763,6 +891,9 @@ spr_draw:
 	ld a,(hl)			; SE_MASK
 	ld (.mask1 + 1),a
 	inc hl
+	ld a,(hl)			; SE_S1
+	ld (.s1 + 1),a
+	inc hl
 	ld (sd_next),hl
 	ld a,(sd_hi)			; HL: its first byte on the screen
 	or d
@@ -772,13 +903,37 @@ spr_draw:
 	dec a
 	jp z,.r1
 	dec a
-	jp z,.r2
-.r4	ld a,(bc)			; quadrupled: 4 bytes a row (the shapes made wide: their
+	jp z,.r3
+.r6	ld a,(bc)			; quadrupled: 6 bytes a row (the shapes made wide: their
 	inc bc				; rows one after another)
 	SD_FIRST
+	rept 5
 	ld a,(bc)
 	inc bc
 	SD_MORE
+	endr
+	SD_LAST
+	ld a,l
+	sub 6
+	ld l,a
+	inc h				; a line down (past a character's last: SD_DOWN's rest)
+	ld a,h
+	and 7
+	jr z,.c6
+.n6	dec iyl
+	jp nz,.r6
+	jp .done
+.c6	ld a,l
+	add a,32
+	ld l,a
+	jr c,.n6
+	ld a,h
+	sub 8
+	ld h,a
+	jr .n6
+.r3	ld a,(bc)			; doubled: 3 bytes a row
+	inc bc
+	SD_FIRST
 	ld a,(bc)
 	inc bc
 	SD_MORE
@@ -787,61 +942,39 @@ spr_draw:
 	SD_MORE
 	SD_LAST
 	ld a,l
-	sub 4
+	sub 3
 	ld l,a
 	inc h				; a line down (past a character's last: SD_DOWN's rest)
 	ld a,h
 	and 7
-	jr z,.c4
-.n4	dec iyl
-	jp nz,.r4
+	jr z,.c3
+.n3	dec iyl
+	jp nz,.r3
 	jp .done
-.c4	ld a,l
+.c3	ld a,l
 	add a,32
 	ld l,a
-	jr c,.n4
+	jr c,.n3
 	ld a,h
 	sub 8
 	ld h,a
-	jr .n4
-.r2	ld a,(bc)			; doubled: 2 bytes a row
-	inc bc
+	jr .n3
+.r1	ld a,(bc)
+.dir1	inc bc				; (INC BC or DEC BC, AND the mask, the page: patched)
+.mask1	and $FF
+	jp z,.z1			; single: a byte a row, its 12 dots (S1_EVEN, S1_ODD)
+	ld e,a
+.s1	ld d,0
+	ld a,(de)
+	inc d
+	ex af,af'
+	ld a,(de)
+	ex af,af'
 	SD_FIRST
-	ld a,(bc)
-	inc bc
+	ex af,af'
 	SD_MORE
 	SD_LAST
 	dec l
-	dec l
-	inc h				; a line down (past a character's last: SD_DOWN's rest)
-	ld a,h
-	and 7
-	jr z,.c2
-.n2	dec iyl
-	jp nz,.r2
-	jp .done
-.c2	ld a,l
-	add a,32
-	ld l,a
-	jr c,.n2
-	ld a,h
-	sub 8
-	ld h,a
-	jr .n2
-.r1	ld a,(bc)
-.dir1	inc bc				; (INC BC or DEC BC, AND the mask: patched)
-.mask1	and $FF
-	jp z,.z1			; single: a byte a row
-	ld e,a
-	ld d,ixl
-	ld a,(de)
-	xor (hl)
-	ld (hl),a
-	inc l
-	ld d,ixh
-	ld a,(de)
-	xor (hl)
-	ld (hl),a
 	dec l
 .z1	inc h				; a line down (past a character's last: SD_DOWN's rest)
 	ld a,h
@@ -876,7 +1009,11 @@ fill_r:	db $80, $C0, $E0, $F0, $F8, $FC, $FE, $FF
 	align 32
 rl_n:		ds 8			; the line being made: its numbers (eg_*, bg_*)
 		ds 1			; (rl_bank - 1: LD HL,(rl_bank - 1) takes rl_bank into H)
-rl_bank:	ds 1			; its bank's pattern
+rl_bank:	ds 1			; its patterns: the bank's,
+rl_water:	ds 1			; the water's (LD HL,(rl_water - 1) the same),
+rl_edge:	ds 1			; the edge's
+pd_m:		ds 2			; render_line's decoration: a byte's dots' masks,
+pd_v:		ds 2			; their values
 rd_top:		ds 1			; the display's span_top
 pn_glyph:	ds 8			; the panel's character being drawn (panel_pn.asm)
 cp_row:		ds 1			; char_put, needle_put: the first row,
@@ -892,7 +1029,7 @@ sd_w:		ds 1			; the entry's width,
 sd_next:	ds 2			; the next entry
 spr_tab:	ds SPR_N * SE_SIZE	; the sprites' entries (sprites.asm)
 pl_ones:	ds 8, $FF		; the missiles' rows (dh_ones' copy)
-pl_wide:	ds 4			; a wide player's row (the helicopter's missile: its dots doubled)
+pl_wide:	ds 6			; a wide player's row (the helicopter's missile: its dots doubled)
 	align 256
 ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:
 					; pages; ov_exp4: quadrupled, in the Atari's RAM's $0600-)
@@ -903,6 +1040,9 @@ pc_src:		ds 2			; its picture,
 pc_dst:		ds 2			; its row on the screen,
 pc_hi:		ds 1			; the screen's high bytes' addition ($80: B),
 pc_black:	ds 1			; all black
+st_w:		ds 2			; shapes_make: the widths,
+st_left:	ds 1			; stretch: the dots still to go,
+st_dot:		ds 1			; the dot
 black_line:	ds ROW_BYTES, $FF
-ring:		ds 256 * 20		; the lines' pictures, 20 bytes each
-ring_end:
+	display "page $8000 data end: ",$
+	assert $ <= ring

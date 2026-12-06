@@ -1,18 +1,17 @@
 ; The panel under the river: river_raid/port/src/status_bar.cpp (drawStatusBar, PAL's layout)
 ; in black and white, its 3 rows of 20 characters (PANEL: the score, the fuel gauge, the lives,
 ; the bridge) and the fuel's needle, in rows 160-191 of both screens (the C++ port's rows less
-; 22: the scrolling line and the logo, below, left out). A character's 8 dots each an Atari
-; colour clock, a dot of the screen each, as the river's (the dot: clock - 4): character c at
-; dot 44 + 8 c, its glyph's 4 left dots the right half of a byte, the others the left half of
-; the next. Drawn when the game changes them (panel_put's list, pf_dirty): into both screens at
-; once (the game's frame, bank 0 in: the glyph from pn_font, panel_put_pn in bank 2 pages bank
-; 7 in for screen B).
+; 22: the scrolling line and the logo, below, left out). Not stretched as the river: a dot a
+; colour clock, the screen's dot the clock (character c at dot 48 + 8 c: the screen's byte
+; 6 + c). Drawn when the game changes them (panel_put's list, pf_dirty): into both screens at
+; once (the game's frame, bank 0 in: the glyph from pn_font, char_put in bank 2 pages bank 7
+; in for screen B).
 
 PN_ROW0		equ 164			; the panel's rows' first screen rows (C++ 186, 198, 206)
 PN_ROW1		equ 176
 PN_ROW2		equ 184
 PN_NEEDLE	equ 181			; the needle's first of 10 (C++ 203)
-PN_DOT0		equ 44			; the first character's dot (clock 48)
+PN_DOT0		equ 48			; the first character's dot (its clock: the panel's dot a clock)
 PN_STEP		equ 10			; all of them changed: so many a frame
 
 ; ------------------------------------------------------------------------------------------
@@ -111,7 +110,7 @@ pn_frame:
 	ld a,(pn_needle)
 	jp needle_put			; (bank 2)
 ; the characters of rows 1 and 2 under the needle at clock A (its 2 dots)
-.under	sub 4 + PN_DOT0
+.under	sub PN_DOT0
 	push af
 	call .two
 	pop af
@@ -167,35 +166,60 @@ pn_deco:
 	ld (pd_on),a
 	ret
 
-; At the start: per byte of a decoration's 4 dots (2 bits each), the dots it sets (pd_mask)
-; and their black (pd_val), as a byte's left half: 1 black, 2 the edge's (every other dot:
-; EDGE_PAT's), 3 white
+; At the start: per byte of a decoration's 4 clocks (2 bits each, the first bits 7-6), their
+; 6 dots (2, 1, 2, 1: the line's clocks from an even one) from bit 7: the dots it sets
+; (pd_mask), their black (pd_val), the edge's (pd_edge: render_line puts its pattern there):
+; 1 black, 2 the edge, 3 white
 pd_init:
 	ld hl,pd_mask
 .byte	ld c,l
-	ld de,0				; D: the mask, E: the dots
+	ld de,0				; D: the mask, E: the black, IXL: the edge
+	ld ixl,e
 	ld b,4
-.dot	sla d
-	sla e
-	ld a,c
+.dot	ld a,c
 	rlca
 	rlca
 	ld c,a
 	and 3
-	jr z,.next
-	set 4,d
-	cp 1
-	jr z,.black
-	cp 2
-	jr nz,.next
-	ld a,b				; the edge: the dots 0 and 2 of the 4 (b 4, 2)
+	push bc
+	ld c,a				; C: its value, B: its dots (2, 1, 2, 1)
+	ld a,b
 	and 1
-	jr nz,.next
-.black	set 4,e
-.next	djnz .dot
+	xor 1
+	inc a
+	ld b,a
+.px	sla d
+	sla e
+	ld a,ixl
+	add a,a
+	ld ixl,a
+	ld a,c
+	or a
+	jr z,.n
+	set 0,d
+	dec a
+	jr nz,1F
+	set 0,e
+	jr .n
+1:	dec a
+	jr nz,.n
+	inc ixl
+.n	djnz .px
+	pop bc
+	djnz .dot
+	ld a,ixl			; (6 dots: to bits 7-2)
+	add a,a
+	add a,a
+	sla d
+	sla d
+	sla e
+	sla e
 	ld (hl),d
 	inc h
 	ld (hl),e
+	inc h
+	ld (hl),a
+	dec h
 	dec h
 	inc l
 	jr nz,.byte

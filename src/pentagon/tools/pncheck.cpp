@@ -475,14 +475,14 @@ int main(int argc, char **argv) {
 			if (sh) { for (int i = 0; i < sh->waters; i++) std::printf(" w%d-%d", sh->water[i].a, sh->water[i].b); for (int i = 0; i < sh->banks; i++) std::printf(" b%d-%d", sh->bank[i].a, sh->bank[i].b); }
 			std::printf("\n   ring:");
 			const uint16_t ringAt = symbol(dir, "ring");
-			for (int j = 0; j < 20; j++) std::printf(" %02X", readZ80(comp, uint16_t(ringAt + 20 * uint8_t(top + k) + j)));
+			for (int j = 0; j < 30; j++) std::printf(" %02X", readZ80(comp, uint16_t(ringAt + 30 * uint8_t(top + k) + j)));
 			std::printf("\n");
 		}
 	}
 	if (std::getenv("PNSPR")) {   // the sprites' entries (sprites.asm: SE_*), and the slots' kinds
 		const uint16_t tab = symbol(dir, "spr_tab");
 		for (int e = 0; e < 16; e++) {
-			const uint16_t a = uint16_t(tab + 10 * e);
+			const uint16_t a = uint16_t(tab + 11 * e);
 			if (readZ80(comp, a) == 0xFF) continue;
 			std::printf("entry %2d: row %3d rows %2d col %2d w %d down %d mask %02X", e, readZ80(comp, a), readZ80(comp, a + 1),
 				readZ80(comp, a + 2), readZ80(comp, a + 5), readZ80(comp, a + 8), readZ80(comp, a + 9));
