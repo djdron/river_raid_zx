@@ -5,10 +5,12 @@
 ; first row on the river ($FF: off), its rows, its byte on the screen, the shift's pages
 ; (display_hits' collision tables: HT_LO + D the byte moved right D dots, HT_HI + D what it
 ; leaves for the next; D = 0: HT_IDENT, HT_ZERO), its row's bytes (2 single, 3 double, 6
-; quadruple), its first row's (the pictures made wide at the start, render.asm's shapes_make:
-; the rows one after another). As the river, 1.5 times as wide: clock X at the screen's dot
+; quadruple; 1: single by XOR, the jets and the tank: seen on the bank, the bridge), its first
+; row's (the pictures made wide at the start, render.asm's shapes_make: the rows one after
+; another). As the river, 1.5 times as wide: clock X at the screen's dot
 ; 8 + k + (k + 1) / 2, k = X - RL_CLOCK0. The picture (pic_piece) puts them into the screen by
-; OR after the river (which the next picture's river covers): black.
+; OR after the river (which the next picture's river covers): black; the jets and the tank by
+; XOR.
 
 SE_ROW		equ 0
 SE_ROWS		equ 1
@@ -95,7 +97,20 @@ ds_obj:
 	sub $44
 	ld d,a
 	ld e,(iy + 22)
-	jp sp_set
+	call sp_set
+	ld a,(ds_current)		; a jet's by XOR (seen on the bank)
+	add a,low SLOT_KIND
+	ld l,a
+	ld h,high SLOT_KIND
+	ld a,(hl)
+	cp 7				; (kJet)
+	ret nz
+; Entry IX a single one by XOR (SE_W 1), if it is single
+sp_xor:	ld a,(ix + SE_W)
+	cp 2
+	ret nz
+	dec (ix + SE_W)
+	ret
 
 ; After the display: the players' entries (TS-Conf's build_sprites: as the game's state has
 ; them; kept while sub $B0F1 runs)
@@ -149,6 +164,7 @@ spr_players:
 	ld a,(TANK_X)
 	ld e,a
 	call sp_set
+	call sp_xor			; (by XOR: seen on the bridge)
 1:	ld ix,spr_tab + (SLOTS + 3) * SE_SIZE
 	ld a,(MISSILE_Y)		; the helicopter's missile: its row (from $1C), while it has
 	cp $1C				; a position

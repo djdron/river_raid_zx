@@ -1072,12 +1072,13 @@ needle_put:
 ; ------------------------------------------------------------------------------------------
 ; The sprites' entries (sprites.asm) into the screen not shown (bank 7 in for B)
 
-; (spr_draw's) byte A moved right: its left part into the screen (HL), the rest kept (IYH)
-	macro SD_FIRST
+; (spr_draw's) byte A moved right: its left part into the screen (HL) by op (OR, XOR), the
+; rest kept (IYH)
+	macro SD_FIRST op
 	ld e,a
 	ld d,ixl
 	ld a,(de)
-	or (hl)
+	op (hl)
 	ld (hl),a
 	inc l
 	ld d,ixh
@@ -1085,12 +1086,12 @@ needle_put:
 	ld iyh,a
 	endm
 ; the next byte A: its left part with the last one's rest
-	macro SD_MORE
+	macro SD_MORE op
 	ld e,a
 	ld d,ixl
 	ld a,(de)
 	or iyh
-	or (hl)
+	op (hl)
 	ld (hl),a
 	inc l
 	ld d,ixh
@@ -1098,9 +1099,9 @@ needle_put:
 	ld iyh,a
 	endm
 ; the last one's rest
-	macro SD_LAST
+	macro SD_LAST op
 	ld a,iyh
-	or (hl)
+	op (hl)
 	ld (hl),a
 	endm
 ; HL a line down on the screen
@@ -1118,8 +1119,9 @@ needle_put:
 	ld h,a
 9:
 	endm
-; Each entry that is on into the screen by OR, the screen's addresses' high bytes + A ($80:
-; B; bank 7 in): its rows' bytes one after another (2, 3, 6 a row). IX, IY spent
+; Each entry that is on into the screen by OR (SE_W 1: a single one by XOR: white on black),
+; the screen's addresses' high bytes + A ($80: B; bank 7 in): its rows' bytes one after
+; another (2, 3, 6 a row). IX, IY spent
 spr_draw:
 	ld (sd_hi),a
 	ld hl,spr_tab
@@ -1160,18 +1162,20 @@ spr_draw:
 	ld h,a
 	ld l,e
 	ld a,(sd_w)
+	cp 2
+	jp z,.r2
+	jp c,.x2
 	cp 3
 	jp z,.r3
-	jp c,.r2
 .r6	ld a,(bc)			; quadrupled: 6 bytes a row
 	inc bc
-	SD_FIRST
+	SD_FIRST or
 	rept 5
 	ld a,(bc)
 	inc bc
-	SD_MORE
+	SD_MORE or
 	endr
-	SD_LAST
+	SD_LAST or
 	ld a,l
 	sub 6
 	ld l,a
@@ -1192,14 +1196,14 @@ spr_draw:
 	jr .n6
 .r3	ld a,(bc)			; doubled: 3 bytes a row
 	inc bc
-	SD_FIRST
+	SD_FIRST or
 	ld a,(bc)
 	inc bc
-	SD_MORE
+	SD_MORE or
 	ld a,(bc)
 	inc bc
-	SD_MORE
-	SD_LAST
+	SD_MORE or
+	SD_LAST or
 	ld a,l
 	sub 3
 	ld l,a
@@ -1229,10 +1233,10 @@ spr_draw:
 	ld a,e
 	ex af,af'
 	ld a,d
-	SD_FIRST
+	SD_FIRST or
 	ex af,af'
-	SD_MORE
-	SD_LAST
+	SD_MORE or
+	SD_LAST or
 	dec l
 	dec l
 .z2	inc h				; a line down (past a character's last: SD_DOWN's rest)
@@ -1250,6 +1254,38 @@ spr_draw:
 	sub 8
 	ld h,a
 	jr .n2
+.x2	ld a,(bc)			; single by XOR (SE_W 1): 2 bytes a row (none: skipped)
+	inc bc
+	ld d,a
+	ld a,(bc)
+	inc bc
+	ld e,a
+	or d
+	jr z,.zx
+	ld a,e
+	ex af,af'
+	ld a,d
+	SD_FIRST xor
+	ex af,af'
+	SD_MORE xor
+	SD_LAST xor
+	dec l
+	dec l
+.zx	inc h				; a line down (past a character's last: SD_DOWN's rest)
+	ld a,h
+	and 7
+	jr z,.cx
+.nx	dec iyl
+	jp nz,.x2
+	jp .done
+.cx	ld a,l
+	add a,32
+	ld l,a
+	jr c,.nx
+	ld a,h
+	sub 8
+	ld h,a
+	jr .nx
 .done	ld hl,(sd_next)
 	jr 1F
 .next	ld de,SE_SIZE
