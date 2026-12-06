@@ -319,6 +319,8 @@ int runDisk(int argc, char **argv) {
 		const uint16_t pc = comp->cpu->regPC;
 		const bool ram8 = comp->mem->map[0x80].type == MEM_RAM;
 		if (ram8 && pc == loadAt) loads++;
+		if (std::getenv("PNTRDLOG") && pc == 0x3D13 && starts)
+			std::printf("frame %lld: #3D13 C=%02X A=%02X\n", comp->tickTotal / kFrameTicks, comp->cpu->regC, comp->cpu->regA);
 		if (ram8 && pc == errAt && !diskErrors++ && std::getenv("PNTRDLOG"))
 			std::printf("frame %lld: a disk error (ERR_NR %02X)\n", comp->tickTotal / kFrameTicks, readZ80(comp, 0x5C3A));
 		if (ram8 && pc == startAt && !starts++ && std::getenv("PNTRDLOG")) std::printf("frame %lld: the program starts\n", comp->tickTotal / kFrameTicks);
