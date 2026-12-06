@@ -224,7 +224,20 @@ rl_draw:
 	cp 224
 	ld a,EDGE_PAT
 	jr z,1F
-	ld a,$FF
+	ld a,(road_row)			; the bridge's road: white on its first and last rows and
+	cp 20				; its stripe's (10, 11: ROM_ROAD_COLOURS' yellow), else black
+	jr nc,2F
+	or a
+	jr z,3F
+	cp 19
+	jr z,3F
+	cp 10
+	jr z,3F
+	cp 11
+	jr z,3F
+2:	ld a,$FF
+	jr 1F
+3:	xor a
 1:	ld (rl_bank),a
 	ld bc,0				; C: the dot reached, B: its byte's dots so far
 	ld a,(rl_n)			; the first gap: its left edge, water, right edge

@@ -158,6 +158,8 @@ restart:
 	ld (l2_clear),a
 	ld (l2_wait),a
 	ld (ints),a
+	ld a,$7E			; (no bridge yet: road_row past one)
+	ld (road_row),a
 	call start_attract		; frame 0: the attract mode starts, its first line
 	ei
 
