@@ -206,15 +206,25 @@ bank_colour:
 	pop hl
 	ret
 
+; The Atari's RAM's variables cleared: $0000-$00FF and $0500-$05FF (the rest of $0000-$05FF
+; unused; render.asm's line code there on the Pentagon). A 0, HL ATARI + $0600
+clear_atari_vars:
+	ld hl,ATARI
+	call 1F
+	ld hl,ATARI + $0500
+1:	xor a
+2:	ld (hl),a
+	inc l
+	jr nz,2B
+	inc h
+	ret
+
 ; ------------------------------------------------------------------------------------------
 ; The state of the attract mode at the frame its river starts (Game::startAttract): game 1,
 ; no plane, the first river line.
 start_attract:
-	ld hl,ATARI			; the Atari's RAM cleared (but $0600-$09FF)
-	ld de,ATARI + 1
-	ld bc,$05FF
-	ld (hl),l
-	ldir
+	call clear_atari_vars		; the Atari's RAM cleared (but $0100-$04FF: unused here,
+					; and $0600-$09FF)
 	ld hl,ATARI + $0A00		; (but $1100-$1FFF: the collisions' tables, hit_init)
 	ld de,ATARI + $0A01
 	ld bc,$06FF

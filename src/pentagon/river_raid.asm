@@ -13,7 +13,8 @@
 ;   $5B00-$5C00  the IM 2 table (257 bytes of $5C), the INT at $5C5C; then variables and the stack
 ;   $6000-$7FFF  the Atari's RAM ($0000-$1FFF of it: ATARI_BASE), our tables in its holes
 ;   $8000-$968C  the program: the frame, the picture (bank 2)
-;   $968D-$B48C  the river lines' pictures (render.asm's ring, over the cartridge's unused part)
+;   $9700-$B3FF  the river lines' code (render.asm's slots, over the cartridge's unused part;
+;                more in the Atari's RAM's $0100-$04FF and bank 7's $DB00-$DBFF, $F700-$FFFF)
 ;   $A000-$BFFF  the cartridge (bank 2; its data the game reads from $B48D)
 ;   $C000-$FFFF  the game (bank 0, load_rom too); while the picture is drawn, bank 7: screen B at $C000, the
 ;                sprites' dots made wide from $DC00 (render.asm)
@@ -60,6 +61,7 @@ RIVER_TOP	equ 0			; the screen's row of the river's top line
 L2_PAGES	equ 2			; the picture "cleared" in two frames, as TS-Conf's (black)
 SCREEN_COL	equ 1			; the river's first byte in a row (240 dots: 30 bytes)
 PIC_FRAMES	equ 3			; a picture shown for 3 frames at least (16.7 a second)
+PIC_AHEAD	equ 3			; the game's frames while a picture is drawn, at most
 INT_TABLE	equ $5B00
 INT_AT		equ $5C5C
 STACK_TOP	equ $6000
@@ -194,7 +196,15 @@ main_frame:
 	ld a,(ints)
 	or a
 	jr z,.idle
-	ld hl,ints			; (DEC (HL): the INT can't come in between)
+	ld a,(pic_phase)		; the game PIC_AHEAD frames past the picture being drawn:
+	cp PIC_DRAW			; it waits for it (render.asm: the lines' slots)
+	jr nz,1F
+	ld a,(pic_ahead)
+	cp PIC_AHEAD
+	jp nc,.draw
+	inc a
+	ld (pic_ahead),a
+1:	ld hl,ints			; (DEC (HL): the INT can't come in between)
 	dec (hl)
 	ld a,(pic_phase)		; the picture taken: its frame (none other waiting)
 	cp PIC_NEED
@@ -214,7 +224,7 @@ main_frame:
 .idle	ld a,(pic_phase)
 	cp PIC_DRAW
 	jr nz,1F
-	call pic_piece			; (PIC_READY once drawn)
+.draw	call pic_piece			; (PIC_READY once drawn)
 	jr main_frame
 1:	cp PIC_READY
 	halt				; (PIC_NEED: the next frame takes it)
@@ -248,7 +258,7 @@ main_frame:
 	ld hl,$D800
 	call screen_attrs
 	call bank_game
-shown:	jr main_frame			; (the checks: a picture shown)
+shown:	jp main_frame			; (the checks: a picture shown)
 
 ; One of the game's frames (the Next's and TS-Conf's main_frame but their pictures)
 game_frame:
@@ -304,6 +314,19 @@ irq:	push af
 	pop af
 	ei
 	ret
+; The INT while pic_piece pushes a row (the stack in the screen): the same, nothing but its
+; return pushed (AF' the only register: no one else's meanwhile)
+irq_copy:
+	ex af,af'
+	ld a,(ints)
+	inc a
+	ld (ints),a
+	ld a,(swap_ints)
+	inc a
+	ld (swap_ints),a
+	ex af,af'
+	ei
+	ret
 
 ; The reset's black picture: the TS-Conf's two frames of clearing, counted down (none in the
 ; reset's first frame: its picture is still being shown)
@@ -335,7 +358,7 @@ ay_fpal:	ds 256			; the AY's tones: N's fraction by AUDF (ay_tables)
 ay_fntsc:	ds 256
 code_end:				; (unpack.asm: RIVERRAI.C from there)
 	display "page $8000 end: ",$
-	assert $ <= ring		; (render.asm: the lines' pictures from there)
+	assert $ <= SL_A		; (render.asm: the lines' code from there)
 
 ; ------------------------------------------------------------------------------------------
 ; The game (bank 0 at $C000)

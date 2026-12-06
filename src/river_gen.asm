@@ -1484,11 +1484,7 @@ restore_checkpoint:
 
 ; Game 1 as after START: the cartridge's first starting point (bridge 1).
 start_game:
-	ld hl,ATARI			; RiverState{}: everything 0 ...
-	ld de,ATARI + 1
-	ld bc,$05FF
-	ld (hl),l
-	ldir
+	call clear_atari_vars		; RiverState{}: everything 0 ...
 	ld a,(tv_pal)			; ... but the depot limit ($2E NTSC, $2F PAL)
 	add a,$2E
 	ld (DEPOT_LEVEL_LIMIT),a

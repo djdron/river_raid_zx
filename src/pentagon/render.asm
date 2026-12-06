@@ -2,18 +2,35 @@
 ; (30 bytes, 240 dots: the line's 160 colour clocks, clock k from dot k + (k + 1) / 2: 2 dots,
 ; then 1) made once, when the line is made (render_line, from push_line: its numbers, spans.asm,
 ; as TS-Conf's render.asm draws them: the bank, the water's gaps over it, the edge's 4 clocks
-; either side of each), into a ring of 256 (bank 2: ring, under the cartridge's data) at the
-; line's place in the ring of the lines' numbers. The colours dithered by the line's place
-; (drot: the water mostly white, the edge every other dot, the bank mostly black).
+; either side of each), and made code that pushes it (cl_line): its 15 words from the right,
+; LD DE,nn and PUSH DE (a word as the one before it: PUSH DE alone), then JP (IY); in a slot of
+; LN_SIZE, the next of LN_SLOTS one after another (a line's slot: the newest's, cl_idx, as many
+; back as the line is older). The colours dithered by the line's place in the ring of the
+; lines' numbers (drot: the water mostly white, the edge every other dot, the bank mostly black).
 ; Each picture (pic_start, pic_piece) the screen not shown gets the 160 lines from the
-; display's span_top on, one after another from the ring (past its end: from its start).
+; display's span_top on, each by its code with the stack at the row's end.
 ; Dots set are black (ink), clear white (paper).
 
 RL_CLOCK0	equ 48			; the line's clock 0 (the Atari's 160 in the middle: clock 128 the
 					; screen's dot 128)
-ring		equ $B48D - 256 * ROW_BYTES	; (the cartridge's data from $B48D: render_line's
-ring_end	equ $B48D		; deco may read and write back its first byte)
 ROW_BYTES	equ 30			; a river row's bytes
+LN_SIZE	equ 64			; a line's code (15 x 4 + 2 at most)
+; The slots, page-aligned runs: idx 0- in bank 2 (where the cartridge's unused part is), then
+; the Atari's RAM's free $0100-$04FF, then bank 7's free pages (at $C000 while the picture's
+; drawn, and while a line's made)
+SL_A		equ $9700		; 116 slots
+SL_A_END	equ $B400
+SL_B		equ ATARI + $0100	; 16
+SL_B_END	equ ATARI + $0500
+SL_C		equ $DB00		; 4
+SL_C_END	equ $DC00
+SL_D		equ $F700		; 36 (to $FFFF)
+SL_NA		equ (SL_A_END - SL_A) / LN_SIZE
+SL_NB		equ (SL_B_END - SL_B) / LN_SIZE
+SL_NC		equ (SL_C_END - SL_C) / LN_SIZE
+SL_ND		equ ($10000 - SL_D) / LN_SIZE
+LN_SLOTS		equ SL_NA + SL_NB + SL_NC + SL_ND
+	assert LN_SLOTS == 172
 PIECE_ROWS	equ 16			; pic_piece's rows
 PIC_NEED	equ 0			; pic_phase: the next frame to take the picture,
 PIC_DRAW	equ 1			; being drawn,
@@ -85,30 +102,70 @@ screen_attrs:
 	djnz .ar
 	ret
 
-; Every line black (none made yet): the start, the river cleared (spans_clear). The ring
-; filled by the stack from its end down (an INT meanwhile pushes below the stack: what is
-; still to be filled)
+; Every line black (none made yet): the start, the river cleared (spans_clear): each slot a
+; jump to black_code
 img_clear:
 	push hl
 	push de
 	push bc
-	ld (ic_sp),sp
-	ld sp,ring_end
-	ld hl,$FFFF
-	ld b,0				; (256 x 30 bytes)
-1:	rept ROW_BYTES / 2
-	push hl
-	endr
-	djnz 1B
-	ld sp,(ic_sp)
+	call bank_pic
+	xor a
+	ld (cl_idx),a
+1:	push af
+	call slot_at
+	ld (hl),$C3			; JP black_code
+	inc hl
+	ld (hl),low black_code
+	inc hl
+	ld (hl),high black_code
+	pop af
+	inc a
+	cp LN_SLOTS
+	jr c,1B
+	call bank_game
 	pop bc
 	pop de
 	pop hl
 	ret
 
+; HL: slot A's place (A spent)
+slot_at:
+	ld hl,SL_A
+	cp SL_NA
+	jr c,.at
+	sub SL_NA
+	ld hl,SL_B
+	cp SL_NB
+	jr c,.at
+	sub SL_NB
+	ld hl,SL_C
+	cp SL_NC
+	jr c,.at
+	sub SL_NC
+	ld hl,SL_D
+.at	push de				; + 64 A
+	ld e,0
+	rrca
+	rr e
+	rrca
+	rr e
+	and $3F
+	ld d,a
+	add hl,de
+	pop de
+	ret
+
 ; The newest line's picture (push_line's; HL spent): drawn from its numbers (span_top) into
-; its place in the ring, dithered by its place (its last 2 bits)
+; rl_buf, dithered by its place (its last 2 bits), then made its code in the next slot
 render_line:
+	push ix
+	call rl_make
+	call cl_line
+	pop ix
+cl_done:				; (the checks: a line's code made)
+	ret
+
+rl_make:
 	ld a,(span_top)
 	ld l,a
 	ld h,high eg_e1
@@ -141,9 +198,8 @@ render_line:
 	add hl,de
 	ld a,(hl)
 	ld (rl_water),a
-	pop af				; DE: the line's place in the ring
-	call ring_at
-	ex de,hl
+	pop af
+	ld de,rl_buf
 	push de
 	call rl_draw
 	pop hl
@@ -270,22 +326,55 @@ drot:	db $FF, $FF, $FF, $FF, $AA, $AA, $AA, $AA, $00, $00, $00, $00
 	db $FF, $FF, $FF, $FF, $AA, $AA, $AA, $AA, $00, $00, $00, $00
 	db $77, $DD, $77, $DD, $55, $55, $55, $55, $88, $22, $88, $22
 
-; HL: line A's picture in the ring (ring + 30 A)
-ring_at:
-	ld l,a
-	ld h,0
-	add hl,hl
-	ld d,h
-	ld e,l
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	or a
-	sbc hl,de
-	ld de,ring
-	add hl,de
-	ret
+; The newest line's code (cl_idx's next slot): rl_buf's 15 words from the right, LD DE,nn
+; (a word unlike the one before it) and PUSH DE each, then JP (IY) (bank 7 in meanwhile; IX
+; spent)
+cl_line:
+	ld a,(cl_idx)
+	inc a
+	cp LN_SLOTS
+	jr c,1F
+	xor a
+1:	ld (cl_idx),a
+	call slot_at
+	call bank_pic
+	ex de,hl
+	ld hl,rl_buf + ROW_BYTES - 1
+	ld b,ROW_BYTES / 2
+	ld a,(hl)			; (the first unlike any before it)
+	cpl
+	ld ixh,a
+.w	ld a,(hl)			; D
+	dec hl
+	cp ixh
+	jr nz,.new
+	ld a,(hl)			; E
+	cp ixl
+	jr z,.push
+.new	ld a,$11			; LD DE,nn
+	ld (de),a
+	inc de
+	ld a,(hl)
+	ld (de),a
+	ld ixl,a
+	inc de
+	inc hl
+	ld a,(hl)
+	ld (de),a
+	ld ixh,a
+	inc de
+	dec hl
+.push	ld a,$D5			; PUSH DE
+	ld (de),a
+	inc de
+	dec hl
+	djnz .w
+	ld a,$FD			; JP (IY)
+	ld (de),a
+	inc de
+	ld a,$E9
+	ld (de),a
+	jp bank_game
 	assert ROW_BYTES == 30
 
 ; The line rl_n into DE (30 bytes) in one pass from the left: its runs of bank, edge, water
@@ -482,7 +571,7 @@ row_addr:
 
 ; The picture of the frame that took it (pic_start, right after it: the display's top line
 ; rd_top, the sprites' entries) into the screen not shown, a piece at a time between the game's
-; frames (pic_piece: PIECE_ROWS rows of river, by LDI: the INTs on), then the sprites over it;
+; frames (pic_piece: PIECE_ROWS rows of river, from the bottom up), then the sprites over it;
 ; all black while the reset's picture is cleared and while the colours are off
 pic_start:
 	ld a,PIC_DRAW
@@ -496,180 +585,136 @@ pic_start:
 1:	ld a,(show_bank)
 	or a
 	jr z,2F
-	xor a
+	ld a,LN_SIZE			; (pic_piece's: the next row's slot LN_SIZE on)
 	jr 3F
-2:	ld a,1
-3:	ld (pc_black),a
+2:	xor a				; (all from black_code)
+3:	ld (pp_adv + 1),a
 	ld a,RIVER_LINES
 	ld (pc_rows),a
-	ld a,(rd_top)			; the top line's picture
-	ld (pc_line),a
-	call ring_at
-	ld (pc_src),hl
-	ld a,(shown_scr)		; the screen not shown: its first row
+	xor a
+	ld (pic_ahead),a
+	ld a,(span_top)			; the top line's slot: as many back from the newest's
+	ld b,a				; (cl_idx) as the line is older
+	ld a,(rd_top)
+	sub b
+	ld b,a
+	ld a,(cl_idx)
+	sub b
+	jr nc,1F
+	add a,LN_SLOTS
+1:	cp LN_SLOTS			; (older than the slots: never)
+	jr c,1F
+	sub LN_SLOTS
+	jr 1B
+1:	call slot_at
+	ld a,(pp_adv + 1)
+	or a
+	jr nz,1F
+	ld hl,black_code
+1:	ld (pc_slot),hl
+	ld a,(shown_scr)		; the screen not shown
 	or a
 	ld a,$80
 	jr z,1F
 	xor a
 1:	ld (pc_hi),a
-	ld b,0
-	call row_addr
-	ld a,(pc_hi)
-	or d
-	ld d,a
-	ld (pc_dst),de
 	ret
 
-; DE a row down on the screen, from its byte ROW_BYTES (A spent)
-	macro PC_DOWN
-	ld a,e
-	sub ROW_BYTES
-	ld e,a
-	inc d
-	ld a,d
-	and 7
-	jr nz,9F
-	ld a,e
-	add a,32
-	ld e,a
-	jr c,9F
-	ld a,d
-	sub 8
-	ld d,a
-9:
-	endm
-
-; The picture's next piece: PIECE_ROWS rows (fewer: to the ring's end, the river's); the last
-; one's sprites
+; The picture's next piece: PIECE_ROWS rows (2 characters' rows), from the top down: per row
+; the stack at its end (IX), its line's code (HL: the slots one after another, back to the
+; older), back at pp_next (IY). Meanwhile the INT's irq_copy (river_raid.asm), which only
+; pushes its return under the stack: into what is still to be pushed, or the byte before the
+; row (column 0, or the row 8 above's column 31: black on black). The last piece: the sprites
 pic_piece:
 	TM_COLOUR TM_APPLY
 	call bank_pic
-	ld a,(pc_line)			; B: the rows (up to the ring's end)
+	ld a,(pc_rows)			; C: the top row of the character's rows
 	neg
-	jr z,1F
-	cp PIECE_ROWS
-	jr c,2F
-1:	ld a,PIECE_ROWS
-2:	ld hl,pc_rows
-	cp (hl)
-	jr c,1F
-	ld a,(hl)
-1:	ld b,a
-	ld a,(hl)
-	sub b
-	ld (hl),a
-	ld a,(pc_line)
-	add a,b
-	ld (pc_line),a
-	ld hl,0				; BC: their bytes
-	ld de,ROW_BYTES
-1:	add hl,de
-	djnz 1B
-	ld (pc_n),hl
-	ld a,(pc_dst + 1)		; IX: the code for the row's place in its character
-	and 7
-	add a,a
-	add a,low .rows
-	ld l,a
-	adc a,high .rows
-	sub l
-	ld h,a
-	ld a,(hl)
-	inc hl
-	ld h,(hl)
-	ld l,a
-	push hl
-	pop ix
-	ld bc,(pc_n)
-	ld hl,(pc_src)
-	ld de,(pc_dst)
-	ld a,(pc_black)
+	add a,RIVER_LINES
+	ld c,a
+	ld a,(pc_rows)
+	sub PIECE_ROWS
+	ld (pc_rows),a
+	ld a,PIECE_ROWS / 8
+	ld (pc_chars),a
+	ld hl,irq_copy
+	ld (INT_AT + 1),hl
+	ld hl,(pc_slot)
+	ld iy,pp_next
+	ld (pc_sp),sp
+	ld a,c
 	or a
-	jp nz,.black
-	jp (ix)
-.rows	dw .r0, .r1, .r2, .r3, .r4, .r5, .r6, .r7
-; a row a character's line, the next its next (INC D: the bytes' first in A); past the
-; character's last: the next character's first
-.r0	ld a,e				; (A: the row's first byte)
-	rept ROW_BYTES
-	ldi
-	endr
-	jp po,.end
-	ld e,a
-	inc d
-.r1	ld a,e
-	rept ROW_BYTES
-	ldi
-	endr
-	jp po,.end
-	ld e,a
-	inc d
-.r2	ld a,e
-	rept ROW_BYTES
-	ldi
-	endr
-	jp po,.end
-	ld e,a
-	inc d
-.r3	ld a,e
-	rept ROW_BYTES
-	ldi
-	endr
-	jp po,.end
-	ld e,a
-	inc d
-.r4	ld a,e
-	rept ROW_BYTES
-	ldi
-	endr
-	jp po,.end
-	ld e,a
-	inc d
-.r5	ld a,e
-	rept ROW_BYTES
-	ldi
-	endr
-	jp po,.end
-	ld e,a
-	inc d
-.r6	ld a,e
-	rept ROW_BYTES
-	ldi
-	endr
-	jp po,.end
-	ld e,a
-	inc d
-.r7	ld a,e
-	rept ROW_BYTES
-	ldi
-	endr
-	jp po,.end
-	ld e,a
-	inc d
-	ld a,e				; past a character's last row: the next character's
-	add a,32
-	ld e,a
-	jp c,.r0
-	ld a,d
-	sub 8
+	jr nz,pp_char
+	ld a,(pc_hi)			; the top row black, its line not drawn (after that row the
+	or $40				; INT's push would go below screen A: into the ROM)
 	ld d,a
-	jp .r0
-.black	push hl				; every row from black_line
-	ld hl,black_line
-	rept ROW_BYTES
-	ldi
-	endr
-	pop hl
-	jp po,.end
-	PC_DOWN
-	jp .black
-.end	PC_DOWN
-	ld (pc_dst),de
-	ld a,(pc_line)			; past the ring's end: from its start
-	or a
-	jr nz,1F
-	ld hl,ring
-1:	ld (pc_src),hl
+	ld ixh,a
+	ld e,SCREEN_COL
+	ld a,$FF
+	ld b,ROW_BYTES
+1:	ld (de),a
+	inc e
+	djnz 1B
+	ld ixl,SCREEN_COL + ROW_BYTES	; (pp_next: the row below)
+	ld b,8
+	jr pp_next
+pp_page	dec h				; before a page: the one before, or the run before's last
+	ld a,h
+	cp high SL_A - 1
+	jr z,1F
+	cp high SL_B - 1
+	jr z,2F
+	cp high SL_C - 1
+	jr z,3F
+	cp high SL_D - 1
+	jr nz,pp_more
+	ld h,high SL_C_END - 1
+	jr pp_more
+1:	ld h,$FF			; (SL_D's last)
+	jr pp_more
+2:	ld h,high SL_A_END - 1
+	jr pp_more
+3:	ld h,high SL_B_END - 1
+	jr pp_more
+pp_next	ld a,l				; the next row's slot (the line before's)
+pp_adv	sub LN_SIZE
+	ld l,a
+	jr c,pp_page
+pp_more	dec b
+	jr z,pp_down
+	inc ixh				; the row below in the character
+	ld sp,ix
+	jp (hl)
+pp_down	ld a,(pc_chars)			; the character's rows done: the one below, if any
+	dec a
+	jr z,pp_end
+	ld (pc_chars),a
+	ld a,c
+	add a,8
+	ld c,a
+pp_char	ld a,c				; IX: row C's end (row_addr's)
+	and $38
+	add a,a
+	add a,a
+	add a,SCREEN_COL + ROW_BYTES
+	ld ixl,a
+	ld a,c
+	and $C0
+	rrca
+	rrca
+	rrca
+	or $40
+	ld ixh,a
+	ld a,(pc_hi)
+	or ixh
+	ld ixh,a
+	ld b,8
+	ld sp,ix
+	jp (hl)
+pp_end	ld sp,(pc_sp)
+	ld (pc_slot),hl
+	ld hl,irq
+	ld (INT_AT + 1),hl
 	ld a,(pc_rows)
 	or a
 	jp nz,bank_game
@@ -678,6 +723,15 @@ pic_piece:
 	ld a,PIC_READY
 	ld (pic_phase),a
 	jp bank_game
+	assert RIVER_LINES % PIECE_ROWS == 0 && PIECE_ROWS % 8 == 0 && RIVER_TOP == 0
+
+; A black row's code (every row's while the picture is black; the slots' at first: JP here)
+black_code:
+	ld de,$FFFF
+	rept ROW_BYTES / 2
+	push de
+	endr
+	jp (iy)
 
 ; ------------------------------------------------------------------------------------------
 ; The sprites' pictures made 1.5 times as wide once, at the start (bank 7, at $C000 while the
@@ -692,7 +746,7 @@ pic_piece:
 ; copies them into player-missile memory), the bullet (8 rows of a dot), the helicopter's
 ; missile (a row of 2 dots, double). The tables they are made by (S1_EVEN, S1_ODD: a byte's 12
 ; dots, 2 pages each; D3: 3 a dot, 3 pages) at the start; S1_EVEN's kept (char_put's), the
-; others where the ring will be.
+; others where the slots will be.
 SHAPES_FROM	equ $B900
 S1_EVEN		equ $DC00
 shapes1		equ $DE00		; (+ SP_ODD)
@@ -704,10 +758,10 @@ pl_missile	equ pl_bullet + 8 * 2		; (3 bytes; double: no odd one)
 SP_ODD		equ $0800
 shapes2		equ shapes1 + SP_ODD + SP_ODD
 shapes4		equ shapes2 + 3 * 256
-S1_ODD		equ $9700		; (the start's only: in the ring)
+S1_ODD		equ $9700		; (the start's only: in the slots)
 D3		equ $9900
 	assert shapes1 == S1_EVEN + 512 && pl_missile + 3 <= shapes1 + SP_ODD && shapes4 + 6 * 256 <= $10000
-	assert D3 + 3 * 256 <= ring_end && S1_ODD >= ring
+	assert D3 + 3 * 256 <= SL_A_END && S1_ODD >= SL_A
 shapes_make:
 	call bank_pic
 	ld hl,S1_EVEN			; the tables: a byte's dots by the widths' list
@@ -1322,17 +1376,16 @@ spr_tab:	ds SPR_N * SE_SIZE	; the sprites' entries (sprites.asm)
 	align 256
 ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:
 					; pages; ov_exp4: quadrupled, in the Atari's RAM's $0600-)
-ic_sp:		ds 2			; img_clear's stack
-pc_rows:	ds 1			; pic_piece: the rows still to draw,
-pc_line:	ds 1			; the next one's line in the ring,
-pc_src:		ds 2			; its picture,
-pc_dst:		ds 2			; its row on the screen,
+pc_rows:	ds 1			; pic_piece: the rows still to draw (from the top),
+pc_slot:	ds 2			; the next one's code,
 pc_hi:		ds 1			; the screen's high bytes' addition ($80: B),
-pc_black:	ds 1			; all black
-pc_n:		ds 2			; the piece's bytes
+pc_chars:	ds 1			; the piece's characters' rows still to draw,
+pc_sp:		ds 2			; the stack
+pic_ahead:	ds 1			; the game's frames since the picture was taken (to PIC_AHEAD)
+cl_idx:		ds 1			; the newest line's slot
+rl_buf:		ds ROW_BYTES + 1	; the line being made (its decoration may go a byte past)
 st_w:		ds 2			; shapes_make: the widths,
 st_left:	ds 1			; stretch: the dots still to go,
 st_dot:		ds 1			; the dot
-black_line:	ds ROW_BYTES, $FF
 	display "page $8000 data end: ",$
-	assert $ <= ring
+	assert $ <= SL_A
