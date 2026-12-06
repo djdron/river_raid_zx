@@ -482,8 +482,8 @@ dh_desc:	ds 5 * DH_SIZE		; the sprites
 pn_needle:	ds 1			; the needle's clock drawn ($FF: none)
 pn_rest:	ds 1			; all the panel's characters to draw: the next (60: none)
 	align 256
-pd_mask:	ds 256			; a decoration's byte: the dots it sets, their black, the
-pd_val:		ds 256			; edge's (panel_pn.asm)
+pd_black:	ds 256			; a decoration's byte: its black dots, the bank's, the
+pd_bank:	ds 256			; edge's (panel_pn.asm)
 pd_edge:	ds 256
 pn_font:	ds 512			; the panel's characters (64 x 8)
 spr_on:		ds 1			; the sprites' entries set (the picture's frame: sprites.asm)

@@ -152,7 +152,7 @@ pn_char:
 
 ; ------------------------------------------------------------------------------------------
 ; A decoration on the bank (river_gen's dl_deco: its row on the line being made, D its byte,
-; DECO_WIDTH bytes from DECO_BITMAP, 2 bits a dot: 0 the bank, 1 black, 2 the edge, 3 the
+; DECO_WIDTH bytes from DECO_BITMAP, 2 bits a dot: 0 black, 1 the bank, 2 the edge, 3 the
 ; water) for render_line, which puts it into the line's picture. HL, D kept
 pn_deco:
 	ld (pd_width),a
@@ -166,14 +166,14 @@ pn_deco:
 	ld (pd_on),a
 	ret
 
-; At the start: per byte of a decoration's 4 clocks (2 bits each, the first bits 7-6), their
-; 6 dots (2, 1, 2, 1: the line's clocks from an even one) from bit 7: the dots it sets
-; (pd_mask), their black (pd_val), the edge's (pd_edge: render_line puts its pattern there):
-; 1 black, 2 the edge, 3 white
+; At the start: per byte of a decoration's 4 clocks (2 bits each, the first bits 7-6: 0
+; black, 1 the bank, 2 the edge, 3 the water), their 6 dots (2, 1, 2, 1: the line's clocks
+; from an even one) from bit 7: the black ones (pd_black), the bank's (pd_bank), the edge's
+; (pd_edge); the rest of the 6 the water's (render_line puts the line's patterns there)
 pd_init:
-	ld hl,pd_mask
+	ld hl,pd_black
 .byte	ld c,l
-	ld de,0				; D: the mask, E: the black, IXL: the edge
+	ld de,0				; D: the black, E: the bank, IXL: the edge
 	ld ixl,e
 	ld b,4
 .dot	ld a,c
@@ -195,9 +195,10 @@ pd_init:
 	ld ixl,a
 	ld a,c
 	or a
-	jr z,.n
+	jr nz,1F
 	set 0,d
-	dec a
+	jr .n
+1:	dec a
 	jr nz,1F
 	set 0,e
 	jr .n

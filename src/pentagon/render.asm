@@ -153,8 +153,8 @@ render_line:
 	xor a
 	ld (pd_on),a
 ; The decoration's row into the line's picture at HL: its byte j's 4 clocks (byte + j) - 5
-; of the line's 40 (each 6 dots: dot 6 (byte + j - 5) on, pd_init's), those off the river
-; left out
+; of the line's 40 (each 6 dots: dot 6 (byte + j - 5) on, pd_init's: black, or the line's
+; patterns), those off the river left out
 	ld a,(pd_byte)			; C: the 4 clocks' place: byte - 5
 	sub 5
 	ld c,a
@@ -167,34 +167,56 @@ render_line:
 	push bc
 	push de
 	push hl
-	ld a,(de)			; H: its dots' mask, B: their black (the edge's pattern's
-	ld l,a				; where the edge)
-	ld h,high pd_edge
-	ld a,(rl_edge)
-	and (hl)
-	dec h
-	or (hl)
-	ld b,a
-	dec h
-	ld h,(hl)
-	ld l,0
-	ld a,c				; E: its first dot (6 c); the dots moved to it in the byte
-	add a,a				; (HL, BC: the byte's, the next's)
+	ld a,c				; its first dot: 6 c; B: in its byte
+	add a,a
 	add a,c
 	add a,a
-	ld e,a
-	ld c,0
+	ld (pd_x),a
 	and 7
+	ld b,a
+	ld a,(de)			; its 6 dots: black, the bank's, the edge's, the water's
+	ld l,a				; (the patterns turned left as the dots go right)
+	ld h,high pd_black
+	ld c,(hl)
+	inc h
+	ld a,(rl_bank)
+	call pd_rot
+	and (hl)
+	or c
+	ld c,a
+	inc h
+	ld a,(rl_edge)
+	call pd_rot
+	and (hl)
+	or c
+	ld c,a
+	ld a,(hl)
+	dec h
+	or (hl)
+	dec h
+	or (hl)
+	cpl
+	and $FC
+	ld d,a
+	ld a,(rl_water)
+	call pd_rot
+	and d
+	or c
+	ld d,a				; HL, DE: the dots' masks, values in the byte, the next
+	ld e,0
+	ld hl,$FC00
+	ld a,b
+	or a
 	jr z,2F
 1:	srl h
 	rr l
-	srl b
-	rr c
+	srl d
+	rr e
 	dec a
 	jr nz,1B
 2:	ld (pd_m),hl
-	ld (pd_v),bc
-	ld a,e				; HL: its byte in the line
+	ld (pd_v),de
+	ld a,(pd_x)			; HL: its byte in the line
 	rrca
 	rrca
 	rrca
@@ -205,7 +227,7 @@ render_line:
 	ld l,a
 	jr nc,1F
 	inc h
-1:	ld de,(pd_m)			; (the line's dots: its where its mask's are)
+1:	ld de,(pd_m)
 	ld bc,(pd_v)
 	ld a,(hl)
 	xor b
@@ -223,7 +245,16 @@ render_line:
 	pop bc
 .dn	inc de
 	inc c
-	djnz .deco
+	dec b
+	jp nz,.deco
+	ret
+; A turned left B times (B kept)
+pd_rot:	push bc
+	inc b
+	jr 2F
+1:	rlca
+2:	djnz 1B
+	pop bc
 	ret
 
 ; The patterns by a line's place (its last 2 bits): the water, the edge, the bank
@@ -1012,7 +1043,8 @@ rl_n:		ds 8			; the line being made: its numbers (eg_*, bg_*)
 rl_bank:	ds 1			; its patterns: the bank's,
 rl_water:	ds 1			; the water's (LD HL,(rl_water - 1) the same),
 rl_edge:	ds 1			; the edge's
-pd_m:		ds 2			; render_line's decoration: a byte's dots' masks,
+pd_x:		ds 1			; render_line's decoration: a byte's first dot,
+pd_m:		ds 2			; its dots' masks,
 pd_v:		ds 2			; their values
 rd_top:		ds 1			; the display's span_top
 pn_glyph:	ds 8			; the panel's character being drawn (panel_pn.asm)
