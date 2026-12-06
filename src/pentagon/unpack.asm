@@ -7,7 +7,7 @@
 
 	includelua "lz_pack.lua"
 
-UNPACK_AT	equ $9100
+UNPACK_AT	equ $9200
 
 	org UNPACK_AT
 unpack:

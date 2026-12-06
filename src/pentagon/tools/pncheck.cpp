@@ -20,7 +20,7 @@
 //                with its ROMs (Xpeccy+'s: 128p-0, 128p-1, gluk661, trdos504t), reset into
 //                48 BASIC and RANDOMIZE USR 15619: REM: RUN "RIVERRAI" typed (as Xpeccy+'s
 //                autostart does with its boot): so many of the machine's frames, then where
-//                the program is (PNTRDB=disk: drive B's; PNTRDKEY=n: Space pressed at frame n;
+//                the program is (PNTRDB=disk: drive B's, blank: one not formatted; PNTRDKEY=n: Space pressed at frame n;
 //                PNTRDLOG=1: where it is every 25 frames)
 #include <algorithm>
 #include <cmath>
@@ -273,8 +273,10 @@ int runDisk(int argc, char **argv) {
 		return false;
 	};
 	if (!loadDisk(argv[2], 0)) return 2;
-	if (const char *b = std::getenv("PNTRDB"))   // drive B's disk
-		if (!loadDisk(b, 1)) return 2;
+	if (const char *b = std::getenv("PNTRDB")) {   // drive B's disk ("blank": one not formatted)
+		if (!std::strcmp(b, "blank")) flp_insert(comp->dif->flp[1], nullptr);
+		else if (!loadDisk(b, 1)) return 2;
+	}
 	compReset(comp, RES_48);
 	// the keys typed (map row: 0 Space-B (A15) ... 7 Caps-V (A8); the key's bit)
 	auto key = [](char c) -> std::pair<int, int> {
@@ -326,6 +328,10 @@ int runDisk(int argc, char **argv) {
 		const uint16_t pc = comp->cpu->regPC;
 		const bool ram8 = comp->mem->map[0x80].type == MEM_RAM;
 		if (ram8 && pc == loadAt) loads++;
+		if (std::getenv("PNTRDLOG") && pc == 0x5CC2 && starts) {   // TR-DOS's way to BASIC: where to
+			const uint16_t sp = comp->cpu->regSP;
+			std::printf("frame %lld: TR-DOS calls BASIC's %04X\n", comp->tickTotal / kFrameTicks, readZ80(comp, sp) | readZ80(comp, uint16_t(sp + 1)) << 8);
+		}
 		if (std::getenv("PNTRDLOG") && pc == 0x3D13 && starts)
 			std::printf("frame %lld: #3D13 C=%02X A=%02X\n", comp->tickTotal / kFrameTicks, comp->cpu->regC, comp->cpu->regA);
 		if (ram8 && pc == errAt && !diskErrors++ && std::getenv("PNTRDLOG"))

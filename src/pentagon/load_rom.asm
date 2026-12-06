@@ -9,6 +9,7 @@
 LR_CAT		equ ATARI		; the catalog (8 sectors) read where the Atari's RAM will be
 TRDOS		equ $3D13
 ERR_SP		equ $5C3D		; (BASIC's: where an error report goes back to)
+TR_HOOK		equ $5CC2		; (TR-DOS's: its way to BASIC's routines, a RET)
 
 load_rom:
 	xor a				; drive A, then B
@@ -20,24 +21,80 @@ load_rom:
 	ld hl,lr_text
 	call lr_msg
 	jp load_rom
-; From drive A (0: A): the cartridge (NC), or none there or an error (C)
+; From drive A (0: A): the cartridge (NC), or none there or an error (C). A disk error (no
+; disk, one not formatted) comes back here without TR-DOS's report: meanwhile its way to
+; BASIC's routines (TR_HOOK: a RET it jumps to with the routine's address on the stack, BASIC's
+; ROM in from there) is a JP to lr_hook, which lets through those a read uses (BREAK-KEY,
+; TEST-ROOM, MAKE-ROOM, RECLAIM) and takes the first of a report's (CLS, PRINT-A, KEY-SCAN:
+; "Disc Error ... Retry, Abort, Ignore?") as the error; BASIC's error report (an empty drive
+; for TR-DOS 5.04T) comes back through ERR_SP. Both to lr_derr.
 lr_drive:
+	ld b,a
 	ld hl,(ERR_SP)			; an error report: to lr_derr (BASIC's SET-STK returns there)
 	push hl
 	ld hl,lr_derr
 	push hl
 	ld (ERR_SP),sp
+	ld (lr_sp),sp
+	ld hl,(TR_HOOK + 1)		; (the 2 bytes after it TR-DOS's: kept)
+	ld (lr_hsave),hl
+	ld a,$C3			; JP lr_hook
+	ld (TR_HOOK),a
+	ld hl,lr_hook
+	ld (TR_HOOK + 1),hl
+	ld a,b
 	call lr_find
+	call lr_unhook
 	pop hl
 	pop hl
 	ld (ERR_SP),hl
 	ret
 lr_derr:
+	call lr_unhook
 	pop hl				; (ERR_SP as it was)
 	ld (ERR_SP),hl
 	ld (iy + 0),$FF			; (ERR_NR: no error)
+	ei
 	scf
 	ret
+; TR_HOOK as it was (flags kept)
+lr_unhook:
+	ld hl,(lr_hsave)
+	ld (TR_HOOK + 1),hl
+	ld hl,TR_HOOK
+	ld (hl),$C9
+	ret
+; TR-DOS's way to BASIC's routine at the stack's top: a report's (CLS, PRINT-A, KEY-SCAN): the
+; error (the stack as lr_drive left it); else on to it
+lr_hook:
+	ex (sp),hl
+	push af
+	ld a,h
+	or a
+	jr nz,.on
+	ld a,l
+	cp $10				; PRINT-A
+	jr z,.err
+	ld a,h
+.on	cp $02				; KEY-SCAN ($028E)
+	jr nz,1F
+	ld a,l
+	cp $8E
+	jr z,.err
+	jr .go
+1:	cp $0D				; CLS ($0D6B)
+	jr nz,.go
+	ld a,l
+	cp $6B
+	jr z,.err
+.go	pop af
+	ex (sp),hl
+	ret
+.err	ld sp,(lr_sp)			; (lr_derr's address: past it)
+	inc sp
+	inc sp
+	jp lr_derr
+
 lr_find:
 	ld c,1				; the drive, its disk
 	call TRDOS
@@ -186,3 +243,5 @@ lr_msg:	push hl
 	and $1F
 	jr z,1B
 	ret
+lr_sp:		dw 0			; lr_drive's stack
+lr_hsave:	dw 0			; the 2 bytes after TR_HOOK
