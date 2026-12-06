@@ -664,10 +664,21 @@ spr_draw:
 	ld a,l
 	sub 4
 	ld l,a
-	SD_DOWN
-	dec iyl
+	inc h				; a line down (past a character's last: SD_DOWN's rest)
+	ld a,h
+	and 7
+	jr z,.c4
+.n4	dec iyl
 	jp nz,.r4
 	jp .done
+.c4	ld a,l
+	add a,32
+	ld l,a
+	jr c,.n4
+	ld a,h
+	sub 8
+	ld h,a
+	jr .n4
 .r2	ld a,(bc)			; doubled: 2 bytes a row
 	inc bc
 	SD_FIRST
@@ -677,10 +688,21 @@ spr_draw:
 	SD_LAST
 	dec l
 	dec l
-	SD_DOWN
-	dec iyl
+	inc h				; a line down (past a character's last: SD_DOWN's rest)
+	ld a,h
+	and 7
+	jr z,.c2
+.n2	dec iyl
 	jp nz,.r2
 	jp .done
+.c2	ld a,l
+	add a,32
+	ld l,a
+	jr c,.n2
+	ld a,h
+	sub 8
+	ld h,a
+	jr .n2
 .r1	ld a,(bc)
 .dir1	inc bc				; (INC BC or DEC BC, AND the mask: patched)
 .mask1	and $FF
@@ -696,9 +718,21 @@ spr_draw:
 	xor (hl)
 	ld (hl),a
 	dec l
-.z1	SD_DOWN
-	dec iyl
+.z1	inc h				; a line down (past a character's last: SD_DOWN's rest)
+	ld a,h
+	and 7
+	jr z,.c1
+.n1	dec iyl
 	jp nz,.r1
+	jp .done
+.c1	ld a,l
+	add a,32
+	ld l,a
+	jr c,.n1
+	ld a,h
+	sub 8
+	ld h,a
+	jr .n1
 .done	ld hl,(sd_next)
 	jr 1F
 .next	ld de,SE_SIZE
