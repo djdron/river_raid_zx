@@ -59,6 +59,7 @@ RIVER_LINES	equ 160
 RIVER_TOP	equ 0			; the screen's row of the river's top line
 L2_PAGES	equ 2			; the picture "cleared" in two frames, as TS-Conf's (black)
 SCREEN_COL	equ 1			; the river's first byte in a row (240 dots: 30 bytes)
+PIC_FRAMES	equ 3			; a picture shown for 3 frames at least (16.7 a second)
 INT_TABLE	equ $5B00
 INT_AT		equ $5C5C
 STACK_TOP	equ $6000
@@ -156,6 +157,7 @@ start:
 	ld (tv_pal),a
 	xor a
 	ld (attrs_b),a
+	ld (swap_ints),a
 	ld (tm_show),a
 	ld (tm_keys),a
 	ld (spd_keys),a
@@ -217,7 +219,12 @@ main_frame:
 1:	cp PIC_READY
 	halt				; (PIC_NEED: the next frame takes it)
 	jr nz,main_frame
-	ld a,PIC_NEED			; ready: the INT's just come, the screens swap
+	ld a,(swap_ints)		; ready: the INT's just come; PIC_FRAMES of them since the
+	cp PIC_FRAMES			; last swap (an even pace: the river the same lines on each
+	jr c,main_frame			; picture), the screens swap
+	xor a
+	ld (swap_ints),a
+	ld a,PIC_NEED
 	ld (pic_phase),a
 	ld a,(shown_scr)
 	xor 1
@@ -286,11 +293,14 @@ game_frame:
 step_done:				; (the checks compare the game here)
 	ret
 
-; The frame INT: counted (the picture's wait)
+; The frame INT: counted (the game's frames to work out, the frames since the last swap)
 irq:	push af
 	ld a,(ints)
 	inc a
 	ld (ints),a
+	ld a,(swap_ints)
+	inc a
+	ld (swap_ints),a
 	pop af
 	ei
 	ret
@@ -533,6 +543,7 @@ bank_7ffd:	ds 1			; $7FFD as last put out
 shown_scr:	ds 1			; the screen shown: 0 A, 1 B
 pic_phase:	ds 1			; the picture: PIC_NEED, PIC_DRAW, PIC_READY
 attrs_b:	ds 1			; screen B's attributes set (black before)
+swap_ints:	ds 1			; frame INTs since the screens last swapped
 	display "low variables end: ",$
 	assert $ <= STACK_TOP - 256
 

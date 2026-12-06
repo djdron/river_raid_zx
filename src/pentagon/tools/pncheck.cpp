@@ -13,7 +13,7 @@
 //   PNBRIDGE=n: every game starts at bridge n; PNGHOST=1: the plane cannot crash, the fuel
 //   stays full; NXGAME=n (the made-up player's): game n, started at once; PNPROF=file: the
 //   ticks spent at each address (bank 0's and bank 7's $C000- together); PNALL=1: all of a
-//   frame's differences; PNWAV=file: the AY's tones (its registers after each of the game's
+//   frame's differences (PNSHORT=1: the pictures shown after fewer than 3 frames); PNWAV=file: the AY's tones (its registers after each of the game's
 //   frames, as square waves), PNWAVCPP=file: the C++ port's pure tones (POKEY's channels
 //   playing one; the rest left out), 16-bit WAVs at 44 100 a second to listen to
 //        pncheck -trd <disk.trd | disk.scl> <build dir> <frames> <picture.ppm>: the disk booted on a Pentagon
@@ -440,12 +440,16 @@ int main(int argc, char **argv) {
 			const uint16_t pc = comp->cpu->regPC;
 			// (the INT's return to a hook is not a second visit: an INT that came just as the
 			// program got there)
-			const bool fromInt = pc0 >= irqAt && pc0 < irqAt + 12;
+			const bool fromInt = pc0 >= irqAt && pc0 < irqAt + 32;
 			if (fromInt) continue;
 			if (!comp->cpu->flgHALT) busyTicks += comp->tickTotal - t0;
 			if (pc == shownHook) {
 				const long long t = comp->tickTotal;
-				if (lastShown >= 0) tvFrames[std::min(int((t - lastShown + kFrameTicks / 2) / kFrameTicks), 15)]++;
+				if (lastShown >= 0) {
+					const int k = int((t - lastShown + kFrameTicks / 2) / kFrameTicks);
+					tvFrames[std::min(k, 15)]++;
+					if (k < 3 && std::getenv("PNSHORT")) std::printf("frame %d: a picture after %d frames\n", curFrame, k);
+				}
 				else firstShown = t;
 				lastShown = t;
 				pictures++;
