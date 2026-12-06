@@ -109,13 +109,26 @@ start:
 	call load_rom			; (from BASIC: TR-DOS's state as RANDOMIZE USR left it)
 	endif
 	di
-	ld sp,STACK_TOP
-	ld a,GAME_BANK | ROM_48		; screen A shown, the game's bank at $C000
+	ld bc,P7FFD			; all black at once: screen B's attributes black (bank 7
+	ld a,SCREEN_B | ROM_48		; in, screen A still shown), then right after an INT
+	out (c),a			; screen B shown and the border black (the beam above the
+	ld hl,$D800			; paper)
+	ld de,$D801
+	ld bc,767
+	ld (hl),0
+	ldir
+	ld a,GAME_BANK | ROM_48 | 8	; (screen B shown, the game's bank at $C000)
 	ld (bank_7ffd),a
 	ld bc,P7FFD
+	ifndef TEST
+	ei
+	halt
+	di
+	endif
 	out (c),a
 	xor a
 	out ($FE),a
+	ld sp,STACK_TOP
 	ld hl,INT_TABLE			; IM 2: whatever the bus has, the INT at INT_AT
 	ld de,INT_TABLE + 1
 	ld bc,256
@@ -142,9 +155,11 @@ start:
 	ld a,1				; PAL: the Pentagon's frame is 50 Hz
 	ld (tv_pal),a
 	xor a
+	ld (attrs_b),a
 	ld (tm_show),a
 	ld (tm_keys),a
 	ld (spd_keys),a
+	inc a				; (screen B shown: the first picture into A)
 	ld (shown_scr),a
 restart:
 	ld sp,STACK_TOP
@@ -217,6 +232,15 @@ main_frame:
 	ld (bank_7ffd),a
 	ld bc,P7FFD
 	out (c),a
+	ld a,(attrs_b)			; the first: screen B (hidden now) its attributes
+	or a
+	jr nz,shown
+	inc a
+	ld (attrs_b),a
+	call bank_pic
+	ld hl,$D800
+	call screen_attrs
+	call bank_game
 shown:	jr main_frame			; (the checks: a picture shown)
 
 ; One of the game's frames (the Next's and TS-Conf's main_frame but their pictures)
@@ -508,6 +532,7 @@ ints:		ds 1			; frame INTs not yet worked out (main_frame)
 bank_7ffd:	ds 1			; $7FFD as last put out
 shown_scr:	ds 1			; the screen shown: 0 A, 1 B
 pic_phase:	ds 1			; the picture: PIC_NEED, PIC_DRAW, PIC_READY
+attrs_b:	ds 1			; screen B's attributes set (black before)
 	display "low variables end: ",$
 	assert $ <= STACK_TOP - 256
 

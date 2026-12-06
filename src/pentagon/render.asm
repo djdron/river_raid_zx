@@ -51,40 +51,34 @@ display_done:
 
 ; Both screens: the bitmap clear; the river's rows white with black ink, the rest black
 screens_init:
-	ld hl,$4000
-	call .screen
+	ld hl,$4000			; (screen B's attributes black from the start, until it is
+	call .bitmap			; hidden: screen_attrs at the first swap)
+	ld hl,$5800
+	call screen_attrs
 	call bank_pic
 	ld hl,$C000
-	call .screen
+	call .bitmap
 	jp bank_game
-; the screen at HL: bitmap 0, attributes
-.screen	ld d,h
+.bitmap	ld d,h
 	ld e,l
 	inc de
 	ld bc,6144 - 1
 	ld (hl),0
 	ldir
-	inc hl
-	ld b,24				; HL: the attributes
+	ret
+; The attributes from HL: the river's and the panel's columns (1-30) white paper, black ink,
+; the rest black
+screen_attrs:
+	ld b,24
 .ar	ld c,32
-.ac	ld a,b				; (B: 24 - the row; C: 32 - the column)
-	cp 24 - RIVER_LINES / 8 + 1
-	ld a,32
+.ac	ld a,32				; (C: 32 - the column)
+	sub c
+	sub SCREEN_COL
+	cp ROW_BYTES
+	ld a,$38
 	jr c,1F
-	sub c				; the river's rows: columns 1-30
-	sub SCREEN_COL
-	cp ROW_BYTES
-	jr nc,2F
-	jr 4F
-1:	sub c				; the panel's: the same
-	sub SCREEN_COL
-	cp ROW_BYTES
-	jr nc,2F
-4:
-	ld a,$38			; white paper, black ink
-	jr 3F
-2:	xor a
-3:	ld (hl),a
+	xor a
+1:	ld (hl),a
 	inc hl
 	dec c
 	jr nz,.ac

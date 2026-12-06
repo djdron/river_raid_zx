@@ -348,7 +348,7 @@ int runDisk(int argc, char **argv) {
 	std::printf("the disk: the program started %ld times, load_rom %ld (disk errors %ld); %ld pictures shown", starts, loads, diskErrors, shows);
 	if (firstShown >= 0) std::printf(", the first after %lld of the machine's frames", firstShown / kFrameTicks);
 	std::printf("; PC %04X\n", comp->cpu->regPC);
-	writeScreen(comp->mem->ramData, shows && readZ80(comp, shownScrAt) ? 7 : 5, argv[5]);
+	writeScreen(comp->mem->ramData, (comp->p7FFD & 8) ? 7 : 5, argv[5]);   // (the screen shown)
 	return shows ? 0 : 1;
 }
 
