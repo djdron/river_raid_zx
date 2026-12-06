@@ -76,9 +76,9 @@ screens_init:
 	cp ROW_BYTES
 	jr nc,2F
 	jr 4F
-1:	sub c				; the panel's: 6-25
-	sub PN_DOT0 / 8
-	cp 20
+1:	sub c				; the panel's: the same
+	sub SCREEN_COL
+	cp ROW_BYTES
 	jr nc,2F
 4:
 	ld a,$38			; white paper, black ink
@@ -748,9 +748,11 @@ st_three:	db 3, 3, 3, 3, 3, 3, 3, 3
 ; ------------------------------------------------------------------------------------------
 ; The panel (panel_pn.asm): a character, the needle into both screens (bank 7 in for B)
 
-; Panel position A's character (its glyph: pn_glyph)
+; Panel position A's character (its glyph: pn_glyph), 1.5 times as wide as the river: its 8
+; clocks (from an even one) 12 dots (S1_EVEN's), character c from the river's dot 12 c: an
+; even one from a byte's start, an odd one from the middle of one
 char_put:
-	ld c,PN_ROW0			; C: its first row, A: its byte (from the row's river byte)
+	ld c,PN_ROW0			; C: its first row, A: its place in the row
 	cp 20
 	jr c,1F
 	sub 20
@@ -759,18 +761,38 @@ char_put:
 	jr c,1F
 	sub 20
 	ld c,PN_ROW2
-1:	add a,PN_DOT0 / 8 - SCREEN_COL	; (the characters on the screen's bytes)
+1:	ld b,a				; its byte (from the river's): c + c / 2; odd: the half
+	and 1
+	ld (cp_odd),a
+	ld a,b
+	srl a
+	add a,b
 	ld (cp_col),a
 	ld a,c
 	ld (cp_row),a
+	call bank_pic			; its rows' 12 dots (2 bytes each: pn_wide)
+	ld hl,pn_glyph
+	ld bc,pn_wide
+1:	ld e,(hl)
+	ld d,high S1_EVEN
+	ld a,(de)
+	ld (bc),a
+	inc bc
+	inc d
+	ld a,(de)
+	ld (bc),a
+	inc bc
+	inc hl
+	ld a,l
+	cp low (pn_glyph + 8)
+	jr nz,1B
+	ld a,$80			; screen B (bank 7 in), screen A
+	call .screen
 	xor a
 	call .screen
-	call bank_pic
-	ld a,$80
-	call .screen
 	jp bank_game
-.screen	ld (cp_hi),a			; the glyph's 8 rows
-	ld hl,pn_glyph
+.screen	ld (cp_hi),a
+	ld hl,pn_wide
 	ld a,(cp_row)
 	ld b,a
 .row	push bc
@@ -781,19 +803,61 @@ char_put:
 	ld a,(cp_hi)
 	or d
 	ld d,a
-	ld a,(hl)
+	ld c,(hl)			; C, B: the 12 dots
 	inc hl
+	ld b,(hl)
+	inc hl
+	ld a,(cp_odd)
+	or a
+	jr nz,.odd
+	ld a,c				; even: the byte, the next's left half
 	ld (de),a
-	pop bc
+	inc e
+	ld a,(de)
+	xor b
+	and $0F
+	xor b
+	ld (de),a
+	jr .next
+.odd	ld a,c				; odd: the byte's right half, the next
+	rrca
+	rrca
+	rrca
+	rrca
+	ld c,a
+	ld a,(de)
+	xor c
+	and $F0
+	xor c
+	ld (de),a
+	inc e
+	ld a,c
+	and $F0
+	ld c,a
+	ld a,b
+	rrca
+	rrca
+	rrca
+	rrca
+	and $0F
+	or c
+	ld (de),a
+.next	pop bc
 	inc b
 	ld a,l
-	cp low (pn_glyph + 8)
+	cp low (pn_wide + 16)
 	jr nz,.row
 	ret
 
-; The needle (2 dots, 10 rows) at clock A over the panel (the panel's dot: its clock), both
-; screens
+; The needle (2 clocks: 3 dots, 10 rows) at clock A over the panel, both screens: its dot as
+; the river's (sprites.asm: 8 + k + (k + 1) / 2, k = A - RL_CLOCK0)
 needle_put:
+	sub RL_CLOCK0
+	ld c,a
+	inc a
+	srl a
+	add a,c
+	add a,8
 	ld c,a				; its byte (from the river's) and the dots
 	rrca
 	rrca
@@ -804,16 +868,16 @@ needle_put:
 	ld a,c
 	and 7
 	ld b,a
-	ld hl,$C000
+	ld hl,$E000
 	jr z,2F
 1:	srl h
 	rr l
 	djnz 1B
 2:	ld (cp_mask),hl
-	xor a
-	call .screen
 	call bank_pic
 	ld a,$80
+	call .screen
+	xor a
 	call .screen
 	jp bank_game
 .screen	ld (cp_hi),a
@@ -1065,6 +1129,8 @@ cp_row:		ds 1			; char_put, needle_put: the first row,
 cp_col:		ds 1			; the byte (from the river's),
 cp_hi:		ds 1			; the screen's high bytes' addition,
 cp_mask:	ds 2			; the needle's dots (big-endian: the first byte's high)
+cp_odd:		ds 1			; char_put: an odd character (from a byte's middle),
+pn_wide:	ds 16			; its rows made wide
 pd_on:		ds 1			; a decoration's row on the line being made (pn_deco),
 pd_byte:	ds 1			; its byte,
 pd_width:	ds 1			; its width,
