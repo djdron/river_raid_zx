@@ -18,9 +18,9 @@
 ;   $C000-$FFFF  the game (bank 0); while the picture is drawn, bank 7: screen B at $C000, the
 ;                sprites' dots made wide from $DC00 (render.asm)
 ;
-; Build: make (src/pentagon/Makefile): build/river_raid.trd, a TR-DOS disk: its boot loads the
-; program's two files ($8000 and bank 0 at $C000) and starts it; the program finds the
-; cartridge on the disk (load_rom.asm). With -DTEST the banks for pncheck, which puts the
+; Build: make (src/pentagon/Makefile): build/river_raid.trd, a TR-DOS disk: RIVERRAI.B (RUN
+; "RIVERRAI") loads RIVERRAI.C ($8000-$FFFF, bank 0 at $C000) and starts it; the program finds
+; the cartridge, RIVERRAI.D, on drive A or B (load_rom.asm). With -DTEST the banks for pncheck, which puts the
 ; cartridge at $A000 and starts the program at $8000.
 
 	device zxspectrum128

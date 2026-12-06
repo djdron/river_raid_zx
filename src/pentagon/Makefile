@@ -2,8 +2,8 @@
 # ../, the Pentagon's here. Uses the repository's deps/ (make deps at the top: sjasmplus, the
 # C++ port, Xpeccy+).
 #
-# make            build/river_raid.trd: the game on a TR-DOS disk (boot); it finds the
-#                 cartridge on the disk itself (a file "river..." of 8192 bytes)
+# make            build/river_raid.trd: the game on a TR-DOS disk (RUN "RIVERRAI"); it finds
+#                 the cartridge on drive A or B itself (RIVERRAI.D, 8192 bytes)
 # make trd-rom    build/river_raid_rom.trd: the same with your ROM on it (RIVERRAI.D): yours
 #                 only, keep it to yourself
 # make check      runs it on Xpeccy+'s Pentagon and compares it with the C++ port, then boots
@@ -39,7 +39,7 @@ build/tools/pncheck: tools/*.cpp tools/CMakeLists.txt ../tsconf/tools/*.h
 
 check: build/pn_page2.bin build/tools/pncheck trd-rom
 	build/tools/pncheck $(ROM) build $(FRAMES) build/check.ppm
-	build/tools/pncheck -trd build/river_raid_rom.trd build 900 build/check_trd.ppm
+	build/tools/pncheck -trd build/river_raid_rom.trd build 1300 build/check_trd.ppm
 
 clean:
 	rm -rf build

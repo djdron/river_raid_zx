@@ -18,8 +18,10 @@
 //   playing one; the rest left out), 16-bit WAVs at 44 100 a second to listen to
 //        pncheck -trd <disk.trd> <build dir> <frames> <picture.ppm>: the disk booted on a Pentagon
 //                with its ROMs (Xpeccy+'s: 128p-0, 128p-1, gluk661, trdos504t), reset into
-//                TR-DOS: so many of the machine's frames, then where the program is (PNTRDB=disk:
-//                drive B's; PNTRDKEY=n: Space pressed at frame n)
+//                48 BASIC and RANDOMIZE USR 15619: REM: RUN "RIVERRAI" typed (as Xpeccy+'s
+//                autostart does with its boot): so many of the machine's frames, then where
+//                the program is (PNTRDB=disk: drive B's; PNTRDKEY=n: Space pressed at frame n;
+//                PNTRDLOG=1: where it is every 25 frames)
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -266,8 +268,32 @@ int runDisk(int argc, char **argv) {
 	if (loadTRD(comp, argv[2], 0) != ERR_OK) { std::fprintf(stderr, "cannot read %s\n", argv[2]); return 2; }
 	if (const char *b = std::getenv("PNTRDB"))   // drive B's disk
 		if (loadTRD(comp, b, 1) != ERR_OK) { std::fprintf(stderr, "cannot read %s\n", b); return 2; }
-	compReset(comp, RES_DOS);
+	compReset(comp, RES_48);
+	// the keys typed (map row: 0 Space-B (A15) ... 7 Caps-V (A8); the key's bit)
+	auto key = [](char c) -> std::pair<int, int> {
+		static const char *rows[8] = {" $mnb", "\nlkjh", "poiuy", "09876", "12345", "qwert", "asdfg", "^zxcv"};
+		for (int r = 0; r < 8; r++)
+			for (int b = 0; b < 5; b++)
+				if (rows[r][b] == c) return {r, 1 << b};
+		return {0, 0};
+	};
+	const std::pair<int, int> caps = {7, 1}, sym = {0, 2};
+	std::vector<std::vector<std::pair<int, int>>> typed;
+	for (const char *s = "t"; *s; s++) typed.push_back({key(*s)});   // RANDOMIZE
+	typed.push_back({caps, sym});   // extended mode: USR
+	typed.push_back({key('l')});
+	for (const char *s = "15619"; *s; s++) typed.push_back({key(*s)});
+	typed.push_back({sym, key('z')});   // :
+	typed.push_back({key('e')});   // REM
+	typed.push_back({sym, key('z')});
+	typed.push_back({key('r')});   // RUN
+	typed.push_back({sym, key('p')});   // "
+	for (const char *s = "riverrai"; *s; s++) typed.push_back({caps, key(*s)});
+	typed.push_back({sym, key('p')});
+	typed.push_back({key('\n')});   // Enter
 	const uint16_t shownAt = symbol(dir, "shown"), loadAt = symbol(dir, "load_rom"), startAt = symbol(dir, "start");
+	const uint16_t errAt = symbol(dir, "lr_derr");
+	long diskErrors = 0;
 	const uint16_t shownScrAt = symbol(dir, "shown_scr");
 	const long frames = std::atol(argv[4]);
 	const long long end = comp->tickTotal + frames * kFrameTicks;
@@ -279,21 +305,26 @@ int runDisk(int argc, char **argv) {
 			std::printf("t %lld: PC %04X rom page %d dos %d 7ffd %02X\n", comp->tickTotal / kFrameTicks, comp->cpu->regPC, comp->mem->map[0].num >> 6, comp->flgDOS, comp->p7FFD);
 			nextLog += 25 * kFrameTicks;
 		}
-		{   // at the TR-DOS prompt (from about frame 350): R (RUN), then Enter: the boot runs
+		{   // 48 BASIC: RANDOMIZE USR 15619: REM: RUN "RIVERRAI", Enter (as Xpeccy+'s autostart: a key
+			// held 4 frames, 8 between them, from frame 150); later Space at PNTRDKEY's frame
 			const long fr = long(comp->tickTotal / kFrameTicks);
-			comp->keyb->map[5] = (fr >= 400 && fr < 420) ? ~0x08 : -1;
-			comp->keyb->map[1] = (fr >= 460 && fr < 480) ? ~0x01 : -1;
-			static const long keyAt = std::getenv("PNTRDKEY") ? std::atol(std::getenv("PNTRDKEY")) : -100;   // then Space
-			comp->keyb->map[0] = (fr >= keyAt && fr < keyAt + 20) ? ~0x01 : -1;
+			for (int i = 0; i < 8; i++) comp->keyb->map[i] = -1;
+			const long k = (fr - 150) / 12;
+			if (fr >= 150 && k < long(typed.size()) && (fr - 150) % 12 < 4)
+				for (const auto &key : typed[size_t(k)]) comp->keyb->map[key.first] &= ~key.second;
+			static const long keyAt = std::getenv("PNTRDKEY") ? std::atol(std::getenv("PNTRDKEY")) : -100;
+			if (fr >= keyAt && fr < keyAt + 20) comp->keyb->map[0] &= ~0x01;
 		}
 		compExec(comp);
 		const uint16_t pc = comp->cpu->regPC;
 		const bool ram8 = comp->mem->map[0x80].type == MEM_RAM;
 		if (ram8 && pc == loadAt) loads++;
-		if (ram8 && pc == startAt) starts++;
+		if (ram8 && pc == errAt && !diskErrors++ && std::getenv("PNTRDLOG"))
+			std::printf("frame %lld: a disk error (ERR_NR %02X)\n", comp->tickTotal / kFrameTicks, readZ80(comp, 0x5C3A));
+		if (ram8 && pc == startAt && !starts++ && std::getenv("PNTRDLOG")) std::printf("frame %lld: the program starts\n", comp->tickTotal / kFrameTicks);
 		if (ram8 && pc == shownAt) { if (!shows++) firstShown = comp->tickTotal; }
 	}
-	std::printf("the disk: the program started %ld times, load_rom %ld; %ld pictures shown", starts, loads, shows);
+	std::printf("the disk: the program started %ld times, load_rom %ld (disk errors %ld); %ld pictures shown", starts, loads, diskErrors, shows);
 	if (firstShown >= 0) std::printf(", the first after %lld of the machine's frames", firstShown / kFrameTicks);
 	std::printf("; PC %04X\n", comp->cpu->regPC);
 	writeScreen(comp->mem->ramData, shows && readZ80(comp, shownScrAt) ? 7 : 5, argv[5]);
