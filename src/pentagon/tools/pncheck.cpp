@@ -1,12 +1,13 @@
 // pncheck: runs the Pentagon port (the test build) on Xpeccy+'s Pentagon, with no window, and
 // compares it with the C++ port (rr::Game::frame, the attract mode, the same POKEY counter)
 // after each of the game's frames: the river generator's state (RiverGen::diffWithRam), the
-// game's state (the fields of game_ram.cpp), the panel's characters. And the pictures: how
-// many of the machine's frames each took (two: in time; more: late), the work of each (from
-// a picture shown to the next one's ready), the last one written as a PPM.
+// game's state (the fields of game_ram.cpp), the panel's characters. And the time: the game's
+// frames waiting for their turn (one a frame INT: none should wait long), how many of the
+// machine's frames each picture took, the work (the ticks not halted) a frame on average; the
+// last picture written as a PPM.
 //
 // usage: pncheck <River_Raid.rom> <build dir> <frames> [picture.ppm] [-seed N] [-start N | -bot N | -stress]
-//   frames: the game's (two a picture); -start N: START pressed in frame N; -bot N: tscheck's
+//   frames: the game's (one a frame INT); -start N: START pressed in frame N; -bot N: tscheck's
 //   made-up player plays (its choices from N), -stress: at full speed, always firing (the bot
 //   of seed 1 if no -bot)
 //   PNBRIDGE=n: every game starts at bridge n; PNGHOST=1: the plane cannot crash, the fuel
@@ -317,7 +318,7 @@ int main(int argc, char **argv) {
 	}
 	const int frames = std::atoi(argv[3]);
 	const uint16_t stepHook = uint16_t(code[5] | code[6] << 8), shownHook = uint16_t(code[7] | code[8] << 8);
-	const uint16_t pictureHook = symbol(dir, "picture_done");
+	const uint16_t intsAt = symbol(dir, "ints");
 	const uint32_t first = rrzx::pokeyFirstRead(seed, true);
 	code[9] = uint8_t(first);
 	code[10] = uint8_t(first >> 8);
@@ -357,11 +358,11 @@ int main(int argc, char **argv) {
 	game.afterDisplay = [&] { if (ghost) game.ghost(); };
 
 	const uint16_t atari = symbol(dir, "ATARI"), textLoAt = symbol(dir, "TEXT_LO"), shownScrAt = symbol(dir, "shown_scr");
-	// the pictures: when each was shown, the work before it was ready
-	long long lastShown = -1, workStart = -1, workSum = 0, workMax = 0;
-	long pictures = 0, late = 0, workN = 0;
-	int workMaxFrame = 0, curFrame = 0;
-	long tvFrames[8] = {};
+	// the pictures: when each was shown; the ticks not halted; the frames waiting most
+	long long lastShown = -1, busyTicks = 0, firstShown = -1;
+	long pictures = 0;
+	int curFrame = 0, waitMax = 0, waitMaxFrame = 0;
+	long tvFrames[16] = {};
 	// PNPROF=file: the ticks spent at each instruction (by its address; bank 0 and 7 share
 	// $C000-: the game's), for ../tools/prof.py-like sums
 	const char *profPath = std::getenv("PNPROF");
@@ -379,19 +380,12 @@ int main(int argc, char **argv) {
 			// program got there)
 			const bool fromInt = pc0 >= irqAt && pc0 < irqAt + 12;
 			if (fromInt) continue;
-			if (pc == pictureHook && workStart >= 0) {
-				const long long w = comp->tickTotal - workStart;
-				workSum += w;
-				workN++;
-				if (w > workMax) { workMax = w; workMaxFrame = curFrame; }
-			} else if (pc == shownHook) {
+			if (!comp->cpu->flgHALT) busyTicks += comp->tickTotal - t0;
+			if (pc == shownHook) {
 				const long long t = comp->tickTotal;
-				if (lastShown >= 0) {
-					const int k = int((t - lastShown + kFrameTicks / 2) / kFrameTicks);
-					tvFrames[std::min(k, 7)]++;
-					if (k > 2 && late++ < 5) std::printf("frame %d: a picture late (%d of the machine's frames)\n", curFrame, k);
-				}
-				lastShown = workStart = t;
+				if (lastShown >= 0) tvFrames[std::min(int((t - lastShown + kFrameTicks / 2) / kFrameTicks), 15)]++;
+				else firstShown = t;
+				lastShown = t;
 				pictures++;
 			}
 			if (pc == lineHook) linesNow++;
@@ -413,6 +407,7 @@ int main(int argc, char **argv) {
 		else input.start = f == startAt;
 		putInput(ram + kCodeBank * 0x4000 + 12, input);   // in_stick, in_trig, in_console, in_key
 		if (!runTo(stepHook)) { std::printf("frame %d: the program never got to step_done (PC %04X)\n", f, comp->cpu->regPC); return 1; }
+		if (const int w = readZ80(comp, intsAt); w > waitMax) { waitMax = w; waitMaxFrame = f; }
 		int reads = 0;
 		if (input.start && !game.busy()) games++;
 		game.frame(input, [&] { return reads++ ? random.read(249, 13) : random.read(191, 24); });
@@ -455,12 +450,12 @@ int main(int argc, char **argv) {
 			}
 		}
 	}
-	std::printf("%d frames, %ld pictures: %ld late (more than two of the machine's frames)", frames, pictures, late);
-	std::printf("; pictures by the machine's frames they took:");
-	for (int k = 0; k < 8; k++) if (tvFrames[k]) std::printf(" %d: %ld", k, tvFrames[k]);
-	std::printf("\n");
-	std::printf("a picture's work (two of the game's frames and the picture): %lld ticks on average, %lld at most (frame %d), of %ld\n",
-		workN ? workSum / workN : 0, workMax, workMaxFrame, 2 * kFrameTicks);
+	std::printf("%d frames, %ld pictures; the machine's frames a picture took:", frames, pictures);
+	long long tvSum = 0, tvN = 0;
+	for (int k = 0; k < 16; k++) if (tvFrames[k]) { std::printf(" %d: %ld", k, tvFrames[k]); tvSum += k * tvFrames[k]; tvN += tvFrames[k]; }
+	std::printf(" (%.1f a second)\n", tvN ? 50.0 * tvN / tvSum : 0.0);
+	std::printf("the work: %lld ticks a frame on average (of %ld); the game's frames waiting: at most %d (frame %d)\n",
+		firstShown >= 0 && lastShown > firstShown ? busyTicks * kFrameTicks / (comp->tickTotal) : 0, kFrameTicks, waitMax, waitMaxFrame);
 	std::printf("played: %ld games started, %ld crashes, %ld games over, up to bridge %ld\n", games, crashes, gameOvers, maxBridge);
 	std::printf("%d frames compared: %s\n", frames, errors ? "with differences" : "the same");
 	if (profPath) {

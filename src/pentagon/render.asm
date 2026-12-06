@@ -8,16 +8,12 @@
 
 RL_CLOCK0	equ 32 + 20		; the clock of the line's dot 0 (TS-Conf's window)
 EDGE_PAT	equ $AA
-; The copy (render): a run of code per river row, made at the start (copy_make), for each
-; screen its own: A's in bank 1 at $C000, B's in bank 7 after the screen (bank 7 at $C000
-; while the picture is drawn); its line's 20 bytes taken by POP from the ring, put by PUSH into
-; its row, the ring's place for the next row kept (rd_sp)
-CODE_A_BANK	equ 1
-copy_a		equ $C000
-copy_b		equ $DB00		; (after screen B)
-COPY_ROW	equ 39			; a row's code: 12 POPs, LD (rd_sp),SP, LD SP,row end, 12
-CR_NEXT		equ 35			; PUSHes, LD SP,(rd_sp): the next row's at +35
-	assert copy_b + RIVER_LINES * COPY_ROW + 3 <= $10000
+ROW_BYTES	equ 20			; a river row's bytes
+PIECE_ROWS	equ 16			; pic_piece's rows
+PIC_NEED	equ 0			; pic_phase: the next frame to take the picture,
+PIC_DRAW	equ 1			; being drawn,
+PIC_READY	equ 2			; drawn: shown at the next INT
+CODE_A_BANK	equ 1			; (shapes_make's other copy)
 
 ; Bank 7 at $C000 (bank_7ffd's screen kept; A and BC spent)
 bank_pic:
@@ -45,25 +41,20 @@ bank_game:
 
 ; After the display (each game frame's): the picture shows the lines from span_top
 display_done:
+	ld a,(spr_on)			; (the frame that takes the picture)
+	or a
+	ret z
 	ld a,(span_top)
 	ld (rd_top),a
 	jp spr_players			; (sprites.asm)
 
-; Both screens: the bitmap clear; the river's rows white with black ink, the rest black. The
-; copy's code
+; Both screens: the bitmap clear; the river's rows white with black ink, the rest black
 screens_init:
 	ld hl,$4000
 	call .screen
 	call bank_pic
 	ld hl,$C000
 	call .screen
-	ld hl,copy_b			; the copies: B's (bank 7 in), A's
-	ld c,$80
-	call copy_make
-	call bank_code_a
-	ld hl,copy_a
-	ld c,0
-	call copy_make
 	jp bank_game
 ; the screen at HL: bitmap 0, attributes
 .screen	ld d,h
@@ -394,189 +385,127 @@ row_addr:
 	ld d,a
 	ret
 
-; The copy's code for each row from HL, the rows' addresses' high bytes + C ($80: screen B)
-copy_make:
-	ld b,0				; B: the row
-.row	push bc
-	ex de,hl
-	ld hl,.pops
-	ld bc,14
-	ldir
-	ld hl,.save
-	ld bc,4
-	ldir
-	ex de,hl
-	pop bc
-	push bc
-	call row_addr
-	ld a,e				; LD SP,the row's end
-	add a,20
-	ld (hl),$31
-	inc hl
-	ld (hl),a
-	inc hl
-	ld a,d
-	or c
-	ld (hl),a
-	inc hl
-	ex de,hl
-	ld hl,.pushes
-	ld bc,18
-	ldir
-	ex de,hl
-	pop bc
-	inc b
-	ld a,b
-	cp RIVER_LINES
-	jr nz,.row
-	ld (hl),$C3			; (JP copy_done)
-	inc hl
-	ld (hl),low copy_done
-	inc hl
-	ld (hl),high copy_done
-	ret
-.pops	pop af				; bytes 0-7 in the main registers, 8-15 the others,
-	pop bc				; 16-19 IX and IY
-	pop de
-	pop hl
-	exx
-	ex af,af'
-	pop af
-	pop bc
-	pop de
-	pop hl
-	pop ix
-	pop iy
-.save	ld (rd_sp),sp
-.pushes	push iy				; from the row's end down
-	push ix
-	push hl
-	push de
-	push bc
-	push af
-	exx
-	ex af,af'
-	push hl
-	push de
-	push bc
-	push af
-	ld sp,(rd_sp)
-	assert .pushes - .pops == 18 && $ - .pushes == 18 && CR_NEXT == 18 + 3 + 14
-
-; HL: row A's code in the copy from DE (A spent)
-copy_row:
-	push de
-	ld l,a				; 39 A
-	ld h,0
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	ld d,h
-	ld e,l
-	add hl,hl
-	add hl,hl
-	add hl,de
-	ld e,a
-	ld d,0
-	or a
-	sbc hl,de
-	pop de
-	add hl,de
-	ret
-
-; The 160 lines the display saw into the screen not shown, from the ring (right after the INT
-; that showed the other: the copy, with the stack in the ring and the screen, under DI, is
-; over before the next); all black while the reset's picture is cleared and while the colours
-; are off
-render:
+; The picture of the frame that took it (pic_start, right after it: the display's top line
+; rd_top, the sprites' entries) into the screen not shown, a piece at a time between the game's
+; frames (pic_piece: PIECE_ROWS rows of river, by LDI: the INTs on), then the sprites over it;
+; all black while the reset's picture is cleared and while the colours are off
+pic_start:
+	ld a,PIC_DRAW
+	ld (pic_phase),a
 	ld a,(l2_wait)			; (TS-Conf's apply: black)
 	or a
 	jr nz,1F
 	ld a,(l2_clear)
 	or a
-	jp nz,render_black
+	jr nz,2F
 1:	ld a,(show_bank)
 	or a
-	jp z,render_black
-	ld a,(shown_scr)		; the copy for the screen not shown: B's (bank 7), A's
-	or a
-	ld de,copy_b
-	jr z,1F
-	ld de,copy_a
-	call bank_code_a
-	jr 2F
-1:	call bank_pic
-2:	ld (rd_copy),de
-	ld a,(rd_top)			; past the ring's end: the row there goes on from its start
-	neg
-	jr z,1F				; (none: 256 lines on)
-	cp RIVER_LINES
-	jr nc,1F
-	dec a
-	call copy_row
-	ld de,CR_NEXT
-	add hl,de
-	ld (rd_wrap),hl
-	ld (hl),$31			; LD SP,ring: NOP
-	inc hl
-	ld (hl),low ring
-	inc hl
-	ld (hl),high ring
-	inc hl
-	ld (hl),0
-1:	ld a,(rd_top)			; the top line's picture
+	jr z,2F
+	xor a
+	jr 3F
+2:	ld a,1
+3:	ld (pc_black),a
+	ld a,RIVER_LINES
+	ld (pc_rows),a
+	ld a,(rd_top)			; the top line's picture
+	ld (pc_line),a
 	call ring_at
-	di
-	ld (rd_ssp),sp
-	ld sp,hl
-	ld hl,(rd_copy)
-	jp (hl)
-copy_done:
-	ld sp,(rd_ssp)
-	ei
-	ld a,(shown_scr)		; the sprites over it
+	ld (pc_src),hl
+	ld a,(shown_scr)		; the screen not shown: its first row
 	or a
 	ld a,$80
 	jr z,1F
 	xor a
-1:	call spr_draw
-	ld hl,(rd_wrap)			; the row past the ring's end as it was
-	ld a,h
-	or a
-	jr z,1F
-	ld (hl),$ED			; LD SP,(rd_sp)
-	inc hl
-	ld (hl),$7B
-	inc hl
-	ld (hl),low rd_sp
-	inc hl
-	ld (hl),high rd_sp
-	ld hl,0
-	ld (rd_wrap),hl
-1:	jp bank_game
-; every row black
-render_black:
-	call bank_pic
-	ld a,(shown_scr)
-	or a
-	ld c,$80
-	jr z,1F
-	ld c,0
-1:	ld b,0
-.br	call row_addr
+1:	ld (pc_hi),a
+	ld b,0
+	call row_addr
+	ld a,(pc_hi)
+	or d
+	ld d,a
+	ld (pc_dst),de
+	ret
+
+; DE a row down on the screen, from its byte ROW_BYTES (A spent)
+	macro PC_DOWN
+	ld a,e
+	sub ROW_BYTES
+	ld e,a
+	inc d
 	ld a,d
-	or c
-	ld h,a
-	ld l,e
-	ld a,$FF
-	rept 20
+	and 7
+	jr nz,9F
+	ld a,e
+	add a,32
+	ld e,a
+	jr c,9F
+	ld a,d
+	sub 8
+	ld d,a
+9:
+	endm
+
+; The picture's next piece: PIECE_ROWS rows (fewer: to the ring's end, the river's); the last
+; one's sprites
+pic_piece:
+	TM_COLOUR TM_APPLY
+	call bank_pic
+	ld a,(pc_line)			; B: the rows (up to the ring's end)
+	neg
+	jr z,1F
+	cp PIECE_ROWS
+	jr c,2F
+1:	ld a,PIECE_ROWS
+2:	ld hl,pc_rows
+	cp (hl)
+	jr c,1F
+	ld a,(hl)
+1:	ld b,a
+	ld a,(hl)
+	sub b
 	ld (hl),a
-	inc l
+	ld a,(pc_line)
+	add a,b
+	ld (pc_line),a
+	ld hl,0				; BC: their bytes
+	ld de,ROW_BYTES
+1:	add hl,de
+	djnz 1B
+	ld b,h
+	ld c,l
+	ld hl,(pc_src)
+	ld de,(pc_dst)
+	ld a,(pc_black)
+	or a
+	jr nz,.black
+.row	rept ROW_BYTES
+	ldi
 	endr
-	inc b
-	ld a,b
-	cp RIVER_LINES
-	jr nz,.br
+	jp po,.end
+	PC_DOWN
+	jp .row
+.black	push hl				; every row from black_line
+	ld hl,black_line
+	rept ROW_BYTES
+	ldi
+	endr
+	pop hl
+	jp po,.end
+	PC_DOWN
+	jp .black
+.end	PC_DOWN
+	ld (pc_dst),de
+	ld a,(pc_line)			; past the ring's end: from its start
+	or a
+	jr nz,1F
+	ld hl,ring
+1:	ld (pc_src),hl
+	ld a,(pc_rows)
+	or a
+	jp nz,bank_game
+	ld a,(pc_hi)			; the last: the sprites over it, ready
+	call spr_draw
+	ld a,PIC_READY
+	ld (pic_phase),a
 	jp bank_game
 
 ; ------------------------------------------------------------------------------------------
@@ -587,8 +516,7 @@ render_black:
 SHAPES_FROM	equ $B900
 shapes2		equ $F400
 shapes4		equ $F800
-	assert shapes2 >= copy_b + RIVER_LINES * COPY_ROW + 3 && shapes4 + 512 * 4 == $10000
-	assert copy_a + RIVER_LINES * COPY_ROW + 3 <= shapes2
+	assert shapes2 >= $DB00 && shapes4 + 512 * 4 == $10000
 shapes_make:
 	call bank_pic
 	call .make
@@ -969,9 +897,12 @@ pl_wide:	ds 4			; a wide player's row (the helicopter's missile: its dots double
 ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:
 					; pages; ov_exp4: quadrupled, in the Atari's RAM's $0600-)
 ic_sp:		ds 2			; img_clear's stack
-rd_sp:		ds 2			; the copy: the ring's place for the next row,
-rd_ssp:		ds 2			; the stack,
-rd_copy:	ds 2			; the copy's code
-rd_wrap:	ds 2			; the row patched past the ring's end (0: none)
+pc_rows:	ds 1			; pic_piece: the rows still to draw,
+pc_line:	ds 1			; the next one's line in the ring,
+pc_src:		ds 2			; its picture,
+pc_dst:		ds 2			; its row on the screen,
+pc_hi:		ds 1			; the screen's high bytes' addition ($80: B),
+pc_black:	ds 1			; all black
+black_line:	ds ROW_BYTES, $FF
 ring:		ds 256 * 20		; the lines' pictures, 20 bytes each
 ring_end:

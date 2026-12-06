@@ -158,35 +158,50 @@ restart:
 	ld (l2_clear),a
 	ld (l2_wait),a
 	ld (ints),a
+	ld a,PIC_NEED
+	ld (pic_phase),a
 	ld a,$7E			; (no bridge yet: road_row past one)
 	ld (road_row),a
 	call start_attract		; frame 0: the attract mode starts, its first line
 	ei
 
-; Two of the game's frames; at the INT that ends the second frame since the last picture was
-; shown, the picture drawn after the frames before them shown, and theirs drawn into the other
-; screen (right after the INT: render.asm's copy is under DI, over before the next INT)
+; A game's frame for each frame INT (ints: those not yet worked out), the game at the Atari's
+; 50 a second; between them the picture, a piece at a time (render.asm: pic_start, pic_piece):
+; the first frame after a picture is shown takes its picture (spr_on: the sprites' entries, the
+; display's top line) once no INT waits; when the picture is ready, at the next INT the screens
+; swap (in the border at the top: no tear)
 main_frame:
-	xor a				; (the sprites: the second frame's, sprites.asm)
-	ld (spr_on),a
-	call game_frame
-	ld a,1
-	ld (spr_on),a
-	call game_frame
-	TM_COLOUR TM_IDLE
-picture_done:
-	ld a,(ints)			; shown at the INT that ends the second frame since the
-	cp 2				; last picture was shown; late (that INT gone): at the next
-	jr c,.wait
-	halt
-	jr .show
-.wait	halt
 	ld a,(ints)
-	cp 2
-	jr c,.wait
-.show	xor a
-	ld (ints),a
-	ld a,(shown_scr)		; the other screen shown
+	or a
+	jr z,.idle
+	ld hl,ints			; (DEC (HL): the INT can't come in between)
+	dec (hl)
+	ld a,(pic_phase)		; the picture taken: its frame (none other waiting)
+	cp PIC_NEED
+	jr nz,1F
+	ld a,(ints)
+	or a
+	jr nz,1F
+	inc a
+	jr 2F
+1:	xor a
+2:	ld (spr_on),a
+	call game_frame
+	ld a,(spr_on)
+	or a
+	call nz,pic_start		; (render.asm: PIC_DRAW)
+	jr main_frame
+.idle	ld a,(pic_phase)
+	cp PIC_DRAW
+	jr nz,1F
+	call pic_piece			; (PIC_READY once drawn)
+	jr main_frame
+1:	cp PIC_READY
+	halt				; (PIC_NEED: the next frame takes it)
+	jr nz,main_frame
+	ld a,PIC_NEED			; ready: the INT's just come, the screens swap
+	ld (pic_phase),a
+	ld a,(shown_scr)
 	xor 1
 	ld (shown_scr),a
 	add a,a
@@ -199,9 +214,7 @@ picture_done:
 	ld (bank_7ffd),a
 	ld bc,P7FFD
 	out (c),a
-shown:	TM_COLOUR TM_APPLY
-	call render			; (render.asm) into the screen not shown
-	jr main_frame
+shown:	jr main_frame			; (the checks: a picture shown)
 
 ; One of the game's frames (the Next's and TS-Conf's main_frame but their pictures)
 game_frame:
@@ -480,9 +493,10 @@ pokey_audc:	ds 4			; AUDC1-4
 ; ------------------------------------------------------------------------------------------
 ; Variables beside the stack ($5C5F-)
 	org INT_AT + 3
-ints:		ds 1			; frame INTs since the last picture was shown
+ints:		ds 1			; frame INTs not yet worked out (main_frame)
 bank_7ffd:	ds 1			; $7FFD as last put out
 shown_scr:	ds 1			; the screen shown: 0 A, 1 B
+pic_phase:	ds 1			; the picture: PIC_NEED, PIC_DRAW, PIC_READY
 	display "low variables end: ",$
 	assert $ <= STACK_TOP - 256
 
