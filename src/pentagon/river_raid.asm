@@ -156,12 +156,12 @@ restart:
 	call start_attract		; frame 0: the attract mode starts, its first line
 	ei
 
-; Two of the game's frames, then their picture, shown from the INT after the second frame's
+; Two of the game's frames; at the INT that ends the second frame since the last picture was
+; shown, the picture drawn after the frames before them shown, and theirs drawn into the other
+; screen (right after the INT: render.asm's copy is under DI, over before the next INT)
 main_frame:
 	call game_frame
 	call game_frame
-	TM_COLOUR TM_APPLY
-	call render			; (render.asm) into the screen not shown
 	TM_COLOUR TM_IDLE
 picture_done:
 	ld a,(ints)			; shown at the INT that ends the second frame since the
@@ -188,7 +188,9 @@ picture_done:
 	ld (bank_7ffd),a
 	ld bc,P7FFD
 	out (c),a
-shown:	jr main_frame
+shown:	TM_COLOUR TM_APPLY
+	call render			; (render.asm) into the screen not shown
+	jr main_frame
 
 ; One of the game's frames (the Next's and TS-Conf's main_frame but their pictures)
 game_frame:
