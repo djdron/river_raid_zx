@@ -1,5 +1,5 @@
 # Builds the Next's river_raid.nex, TS-Conf's river_raid.spg (for Wild Commander) and the
-# Pentagon's river_raid.trd (a TR-DOS disk without the cartridge) on every push and keeps them
+# Pentagon's river_raid.scl (a TR-DOS disk image without the cartridge) on every push and keeps them
 # as artifacts. The checks need a ROM, which is not
 # in the repository, so they are run locally (make check).
 name: build
@@ -33,5 +33,5 @@ jobs:
           archive: false
       - uses: actions/upload-artifact@v7
         with:
-          path: src/pentagon/build/river_raid.trd
+          path: src/pentagon/build/river_raid.scl
           archive: false

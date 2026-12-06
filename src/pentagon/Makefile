@@ -2,7 +2,7 @@
 # ../, the Pentagon's here. Uses the repository's deps/ (make deps at the top: sjasmplus, the
 # C++ port, Xpeccy+).
 #
-# make            build/river_raid.trd: the game on a TR-DOS disk (RUN "RIVERRAI"); it finds
+# make            build/river_raid.scl: the game on a TR-DOS disk (RUN "RIVERRAI"); it finds
 #                 the cartridge on drive A or B itself (RIVERRAI.D, 8192 bytes)
 # make trd-rom    build/river_raid_rom.trd: the same with your ROM on it (RIVERRAI.D): yours
 #                 only, keep it to yourself
@@ -16,13 +16,13 @@ ROM ?= ../../rom/River_Raid.rom
 FRAMES ?= 3000
 SOURCES := $(wildcard ../*.asm ../*.inc *.asm *.inc)
 
-all: build/river_raid.trd
+all: build/river_raid.scl
 
 build/pn_code.bin: $(SOURCES)
 	@mkdir -p build
 	$(SJASMPLUS) --nologo --msg=war -i. -i.. --sym=build/game.sym river_raid.asm
 
-build/river_raid.trd: build/pn_code.bin tools/mktrd.py
+build/river_raid.scl: build/pn_code.bin tools/mktrd.py
 	python3 tools/mktrd.py build $@
 
 trd-rom: build/pn_code.bin tools/mktrd.py $(ROM)

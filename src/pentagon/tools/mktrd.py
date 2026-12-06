@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""A TR-DOS disk (TRD: 80 cylinders, 2 sides, 16 sectors of 256 bytes) with the Pentagon port.
+"""A TR-DOS disk with the Pentagon port: a TRD (the disk's every sector: 80 cylinders, 2 sides,
+16 sectors of 256 bytes) or, when the name ends in .scl, an SCL (only the files: "SINCLAIR",
+their count, their catalog entries without the sector and track, their sectors, then the sum
+of all the bytes before, 4 bytes).
 
-usage: mktrd.py <build dir> <out.trd> [River_Raid.rom]
+usage: mktrd.py <build dir> <out.trd | out.scl> [River_Raid.rom]
 
 Its files: RIVERRAI.B (BASIC: loads the one below and starts the program at 32768: RUN
 "RIVERRAI" in TR-DOS; no boot: an emulator puts its own there, Xpeccy+'s a menu), RIVERRAI.C
@@ -51,6 +54,16 @@ def main():
     if len(sys.argv) > 3:
         rom = open(sys.argv[3], "rb").read()[:0x2000]
         files.append((b"RIVERRAI", b"D", 0xA000, len(rom), rom))
+
+    if out.lower().endswith(".scl"):
+        scl = bytearray(b"SINCLAIR") + bytes([len(files)])
+        for name, typ, start, length, data in files:
+            scl += name + typ + struct.pack("<HHB", start, length, (len(data) + SECTOR - 1) // SECTOR)
+        for name, typ, start, length, data in files:
+            scl += data + bytes(-len(data) % SECTOR)
+        scl += struct.pack("<I", sum(scl) & 0xFFFFFFFF)
+        open(out, "wb").write(scl)
+        return
 
     disk = bytearray(TRACKS * 16 * SECTOR)
     pos = 16  # the first free sector (logical): track 1, sector 0

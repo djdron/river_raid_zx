@@ -16,7 +16,7 @@
 //   frame's differences; PNWAV=file: the AY's tones (its registers after each of the game's
 //   frames, as square waves), PNWAVCPP=file: the C++ port's pure tones (POKEY's channels
 //   playing one; the rest left out), 16-bit WAVs at 44 100 a second to listen to
-//        pncheck -trd <disk.trd> <build dir> <frames> <picture.ppm>: the disk booted on a Pentagon
+//        pncheck -trd <disk.trd | disk.scl> <build dir> <frames> <picture.ppm>: the disk booted on a Pentagon
 //                with its ROMs (Xpeccy+'s: 128p-0, 128p-1, gluk661, trdos504t), reset into
 //                48 BASIC and RANDOMIZE USR 15619: REM: RUN "RIVERRAI" typed (as Xpeccy+'s
 //                autostart does with its boot): so many of the machine's frames, then where
@@ -248,7 +248,7 @@ void writeScreen(const uint8_t *ram, int bank, const char *path) {
 
 // The disk booted: TR-DOS runs its boot, which loads the program, which loads the cartridge
 int runDisk(int argc, char **argv) {
-	if (argc < 6) { std::fprintf(stderr, "usage: pncheck -trd <disk.trd> <build dir> <frames> <picture.ppm>\n"); return 2; }
+	if (argc < 6) { std::fprintf(stderr, "usage: pncheck -trd <disk.trd | disk.scl> <build dir> <frames> <picture.ppm>\n"); return 2; }
 	const std::string dir = argv[3];
 	symFile = "/game.sym";
 	Computer *comp = compCreate();
@@ -265,9 +265,16 @@ int runDisk(int argc, char **argv) {
 	difSetHW(comp->dif, DIF_BDI);
 	kbd_set_type(comp->keyb, KBD_SPECTRUM);
 	for (int i = 0; i < 8; i++) comp->keyb->map[i] = -1;   // (no key down)
-	if (loadTRD(comp, argv[2], 0) != ERR_OK) { std::fprintf(stderr, "cannot read %s\n", argv[2]); return 2; }
+	auto loadDisk = [&](const char *path, int drive) {   // a TRD or an SCL
+		const std::string p = path;
+		const bool scl = p.size() > 4 && (p.compare(p.size() - 4, 4, ".scl") == 0 || p.compare(p.size() - 4, 4, ".SCL") == 0);
+		if ((scl ? loadSCL(comp, path, drive) : loadTRD(comp, path, drive)) == ERR_OK) return true;
+		std::fprintf(stderr, "cannot read %s\n", path);
+		return false;
+	};
+	if (!loadDisk(argv[2], 0)) return 2;
 	if (const char *b = std::getenv("PNTRDB"))   // drive B's disk
-		if (loadTRD(comp, b, 1) != ERR_OK) { std::fprintf(stderr, "cannot read %s\n", b); return 2; }
+		if (!loadDisk(b, 1)) return 2;
 	compReset(comp, RES_48);
 	// the keys typed (map row: 0 Space-B (A15) ... 7 Caps-V (A8); the key's bit)
 	auto key = [](char c) -> std::pair<int, int> {
