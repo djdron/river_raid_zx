@@ -616,7 +616,7 @@ spr_image:
 	jr z,1F
 2:	dec iyl
 	jp nz,lbl
-	jp .done
+	jp .entry
 1:	ld a,l
 	add a,32
 	ld l,a
@@ -634,9 +634,10 @@ spr_image:
 	ld (hl),a
 	endm
 ; Each entry that is on (by their rows: sd_order) into the screen by OR (SE_W 1: a single one
-; by XOR: white on black), the screen's addresses' high bytes + A ($80: B), SPR_BANK in (the
-; objects' places by their maps; the players' rows: PL_BANK in for them, spr_draw the same
-; there): its rows' bytes one after another (3, 4, 7 a row, made moved). IX, IY spent
+; by XOR: white on black), the screen's addresses' high bytes + A ($80: B), SPR_BANK or
+; PL_BANK in (spr_draw the same in both): its rows' bytes one after another (3, 4, 7 a row,
+; made moved), each with its bank in (an object's: SPR_BANK, its place by its map; a player's:
+; PL_BANK). IX, IY spent
 spr_draw:
 	or $40				; (the screen's: $40 A, $C0 B)
 	ld (sd_hi),a
@@ -686,9 +687,10 @@ spr_draw:
 	ld b,(hl)
 	cp 2				; (the bullet: its row in IX, C)
 	jr z,.go
-	ld a,b				; BC: an object's place by its map; a player's in PL_BANK
-	cp high $C000
+	ld a,b				; BC: an object's place by its map (SPR_BANK in); a player's
+	cp high $C000			; (PL_BANK in; spr_draw the same in both)
 	jr nc,.pl
+	BANK_BC SPR_BANK
 	call .place
 	jr .go
 .pl	BANK_BC PL_BANK
@@ -757,8 +759,6 @@ spr_draw:
 	dec l
 	dec l
 	SD_ROW .rb
-.done	BANK SPR_BANK			; (in again after a player's; spr_draw the same in both)
-	jp .entry
 ; An object's picture (C: its row, B: its map, + 4 the odd clock's) into BC: o1 + 3 j by its
 ; parity and shift (IXL: SE_LO), o2 + 4 j, o4 + 7 j by its shift. DE kept
 .place	push de
