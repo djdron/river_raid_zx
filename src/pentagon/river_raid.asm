@@ -553,10 +553,6 @@ pn_font:	ds 512			; the panel's characters (64 x 8)
 spr_on:		ds 1			; the sprites' entries set (the picture's frame: sprites.asm)
 pokey_audf:	ds 4			; what the sound driver wrote: AUDF1-4,
 pokey_audc:	ds 4			; AUDC1-4
-ay_regs:	ds AYR			; ay_frame: the AY's tones (ay_out's order; sound_ay.asm)
-ay_mask:	ds 1			; (ay_tones.asm's: the channels on the AY)
-ay_ftab:	ds 2			; (ay_tones.asm: PAL's or NTSC's)
-ay_fpal:	ds 256			; the AY's tones: N's fraction by AUDF (ay_tables)
 	display "bank 0 end: ",$
 	assert $ <= $10000
 
@@ -571,6 +567,10 @@ shown_scr:	ds 1			; the screen shown: 0 A, 1 B
 pic_phase:	ds 1			; the picture: PIC_NEED, PIC_DRAW, PIC_READY
 attrs_b:	ds 1			; screen B's attributes set (black before)
 swap_ints:	ds 1			; frame INTs since the screens last swapped
+ay_regs:	ds AYR			; ay_frame: the AY's tones (ay_out's order; sound_ay.asm)
+ay_mask:	ds 1			; (ay_tones.asm's: the channels on the AY)
+ay_ftab:	ds 2			; (ay_tones.asm: PAL's or NTSC's)
+ay_fpal:	ds 256			; the AY's tones: N's fraction by AUDF (ay_tables)
 spr_tab:	ds SPR_N * SE_SIZE	; the sprites' entries (sprites.asm; render.asm's spr_draw)
 	display "low variables end: ",$
 	assert $ <= STACK_TOP - 256
