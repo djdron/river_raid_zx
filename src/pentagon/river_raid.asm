@@ -159,6 +159,7 @@ PIC_AT		equ 24000
 PIC_BASE	equ 9500
 PIC_SPRITE	equ 1750
 PIC_BLACK	equ 2500
+PIC_BLACK_PAD	equ 44000		; (render.asm: pic_draw)
 main_frame:
 	ei
 	halt				; (irq: the interrupts off again)
@@ -178,6 +179,9 @@ main_frame:
 	jr z,5F
 	ld hl,(PIC_AT + PIC_BLACK - PIC_BASE) / 26
 5:	ld de,-PIC_SPRITE / 26
+	ld a,(gf_busy)			; (a reset's frame: its display none of the sprites' work,
+	or a				; the players' entries left as they were)
+	jr nz,3F
 	ld a,(sd_order + 31)		; (pic_sort: the sprites)
 	or a
 	jr z,3F

@@ -793,9 +793,19 @@ pic_draw:
 	ld bc,$FFFF			; (the lines' PUSH BC: black)
 	jp pp_rows
 pp_end	ld sp,(pc_sp)
-	call spr_draw			; the sprites over it
+	ld a,(pc_black)			; the sprites over it (none over black)
+	or a
+	call z,spr_draw
 	BANK GAME_BANK
-	ld a,PIC_NEED
+	ld a,(pc_black)			; all black: its rows ~32 000 ticks, made longer than a
+	or a				; frame, so it passes the next INT as the others do (the
+	jr z,2F				; cycle 2 frames, the game no quicker while it is black)
+	ld bc,PIC_BLACK_PAD / 26
+1:	dec bc
+	ld a,b
+	or c
+	jr nz,1B
+2:	ld a,PIC_NEED
 	ld (pic_phase),a
 	ld a,(shown_scr)		; the first: screen A's attributes (black before)
 	or a

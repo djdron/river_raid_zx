@@ -551,7 +551,7 @@ int main(int argc, char **argv) {
 	const uint16_t ppRowsAt = symbol(dir, "pp_rows"), sdEntryAt = symbol(dir, "spr_draw.on"), picDrawAt = symbol(dir, "pic_draw");
 	uint16_t sdRetAt = 0;
 	for (uint16_t a = ppEndAt; a < ppEndAt + 64; a++)
-		if (memAt(a) == 0xCD && (memAt(uint16_t(a + 1)) | memAt(uint16_t(a + 2)) << 8) == symbol(dir, "spr_draw")) { sdRetAt = uint16_t(a + 3); break; }
+		if ((memAt(a) == 0xCD || memAt(a) == 0xCC) && (memAt(uint16_t(a + 1)) | memAt(uint16_t(a + 2)) << 8) == symbol(dir, "spr_draw")) { sdRetAt = uint16_t(a + 3); break; }
 	struct BeamW { int row, rows; long long a, b; bool spr; };
 	static std::vector<BeamW> beamW;
 	static long long beamT0 = -1, beamRowT = -1, beamSprT = -1, beamIntT = 0;
