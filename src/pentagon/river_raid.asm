@@ -40,6 +40,21 @@ TM_RIVER	equ 3			; magenta: push_line (a new river line, inside main_loop)
 TM_VBI		equ 7			; white: vbi
 TM_SOUND	equ 5			; cyan: the sound
 TM_PANEL	equ 4			; green: the panel
+; Bank n at $C000: $7FFD put out (the 48K ROM in, screen A shown). A, BC spent (BANK_BC: BC
+; kept)
+	macro BANK n
+	ld a,n | ROM_48
+	ld bc,P7FFD
+	out (c),a
+	endm
+	macro BANK_BC n
+	ld a,n | ROM_48
+	push bc
+	ld bc,P7FFD
+	out (c),a
+	pop bc
+	endm
+
 	macro TM_COLOUR c
 	ld a,(tm_show)			; (off: no call, the frame's time as without it)
 	or a
@@ -52,7 +67,6 @@ TM_PANEL	equ 4			; green: the panel
 BORDER		equ $00FE		; (tm_colour: OUT (C) with B 0)
 P7FFD		equ $7FFD
 GAME_BANK	equ 0			; at $C000 while the game runs
-SCREEN_B	equ 7			; the second screen's bank (and the lines' pictures)
 ROM_48		equ $10			; $7FFD: the 48K ROM (TR-DOS's way in)
 RIVER_LINES	equ 160
 RIVER_TOP	equ 0			; the screen's row of the river's top line
@@ -267,7 +281,6 @@ start:
 	ld (hl),0
 	ldir
 	ld a,GAME_BANK | ROM_48		; (screen A shown, the game's bank at $C000)
-	ld (bank_7ffd),a
 	ld bc,P7FFD
 	ifndef TEST
 	ei
@@ -534,7 +547,6 @@ rl_mask:	ds 8			; a byte's dots from dot n on
 rl_buf:		ds ROW_BYTES + 1	; the line being made (render.asm; its decoration may go a byte
 	assert high rl_buf == high (rl_buf + ROW_BYTES)	; past; in a page: cl_line's DEC E)
 ints:		ds 1			; frame INTs not yet worked out (main_frame)
-bank_7ffd:	ds 1			; $7FFD as last put out
 shown_scr:	ds 1			; screen A's attributes still black (pic_draw)
 pic_phase:	ds 1			; the picture: PIC_NEED, PIC_DRAW, PIC_READY
 ay_regs:	ds AYR			; ay_frame: the AY's tones (ay_out's order; sound_ay.asm)

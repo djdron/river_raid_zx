@@ -13,7 +13,7 @@ screens_init:
 	ldir
 	ret
 shapes_make:
-	call bank_pic
+	BANK SPR_BANK
 	ld hl,S1_EVEN			; the tables: a byte's dots by the widths' list
 	ld de,st_even
 	call .table2
@@ -83,8 +83,7 @@ shapes_make:
 	ld hl,sm_map4
 	ld bc,.s4
 	call .map
-	ld a,PL_BANK			; the players'
-	call bank_sel
+	BANK PL_BANK			; the players'
 	call pl_make
 	ld bc,$C0 | high D3 << 8	; the missile: missile 0's 2 bits, double
 	ld hl,sm_buf
@@ -106,7 +105,8 @@ shapes_make:
 	call .bl8
 	ld hl,sm_buf + 6
 	call .bl8
-	jp bank_game
+	BANK GAME_BANK
+	ret
 ; the row at HL (2 bytes) moved right 0-7 dots (3 bytes each) into DE on
 .bl8	xor a
 1:	push af
@@ -569,8 +569,7 @@ pn_widen:
 	ld de,D3
 	ld bc,64 * 8
 	ldir
-	ld a,PL_BANK
-	call bank_sel
+	BANK PL_BANK
 	ld hl,D3
 	ld bc,pn_wfont
 1:	ld e,(hl)
@@ -589,17 +588,18 @@ pn_widen:
 	ld a,h
 	cp high (D3 + 64 * 8)
 	jr nz,1B
-	jp bank_game
+	BANK GAME_BANK
+	ret
 	assert low D3 == 0 && (64 * 8) % 256 == 0
 
 ; spr_draw into SPR_BANK's and PL_BANK's SPR_DRAW_AT
 spr_install:
-	call bank_pic
+	BANK SPR_BANK
 	call .copy
-	ld a,PL_BANK
-	call bank_sel
+	BANK PL_BANK
 	call .copy
-	jp bank_game
+	BANK GAME_BANK
+	ret
 .copy	ld hl,spr_image
 	ld de,spr_draw
 	ld bc,spr_draw_end - spr_draw
@@ -691,8 +691,7 @@ spr_draw:
 	jr nc,.pl
 	call .place
 	jr .go
-.pl	ld a,PL_BANK
-	call .bank
+.pl	BANK_BC PL_BANK
 .go	ld a,(sd_hi)			; HL: its first byte on the screen
 	or d
 	ld h,a
@@ -758,24 +757,8 @@ spr_draw:
 	dec l
 	dec l
 	SD_ROW .rb
-.done	ld a,(bank_7ffd)		; (SPR_BANK in again)
-	and 7
-	cp SPR_BANK
-	jp z,.entry
-	ld a,SPR_BANK
-	call .bank
+.done	BANK SPR_BANK			; (in again after a player's; spr_draw the same in both)
 	jp .entry
-; Bank A at $C000 (spr_draw the same in both; BC, DE kept)
-.bank	push bc
-	ld c,a
-	ld a,(bank_7ffd)
-	and $F8
-	or c
-	ld (bank_7ffd),a
-	ld bc,P7FFD
-	out (c),a
-	pop bc
-	ret
 ; An object's picture (C: its row, B: its map, + 4 the odd clock's) into BC: o1 + 3 j by its
 ; parity and shift (IXL: SE_LO), o2 + 4 j, o4 + 7 j by its shift. DE kept
 .place	push de

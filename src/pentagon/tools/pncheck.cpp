@@ -441,7 +441,6 @@ int main(int argc, char **argv) {
 	static long long slowCur[0x80000], slowSum[2][0x80000];   // (+ $10000 n: bank n's $C000-, n > 0)
 	static std::vector<int> slowTouched;
 	long slowN[2] = {};
-	const uint16_t bank7ffdAt = symbol(dir, "bank_7ffd");
 	static long long prof[0x10000];
 	const uint16_t lineHook = uint16_t(code[3] | code[4] << 8), irqAt = symbol(dir, "irq");
 	long linesNow = 0;
@@ -564,10 +563,11 @@ int main(int argc, char **argv) {
 		for (long n = 0; n < 50000000L; n++) {
 			const uint16_t pc0 = comp->cpu->regPC;
 			const long long t0 = comp->tickTotal;
+			const int bank0 = comp->mem->map[0xC0].num >> 6;   // (the bank at $C000 it ran in)
 			compExec(comp);
 			if (profPath) prof[pc0] += comp->tickTotal - t0;
 			if ((slowPath || overFile) && !comp->cpu->flgHALT) {
-				const int i = pc0 + (pc0 >= 0xC000 ? (ram[5 * 0x4000 + (bank7ffdAt & 0x3FFF)] & 7) * 0x10000 : 0);
+				const int i = pc0 + (pc0 >= 0xC000 ? bank0 * 0x10000 : 0);
 				if (!slowCur[i]) slowTouched.push_back(i);
 				slowCur[i] += comp->tickTotal - t0;
 			}
@@ -578,7 +578,7 @@ int main(int argc, char **argv) {
 			if (fromInt) continue;
 			if (beamFile) {
 				const long long t = comp->tickTotal;
-				const bool b7 = (ram[5 * 0x4000 + (bank7ffdAt & 0x3FFF)] & 7) == 7;
+				const bool b7 = (comp->mem->map[0xC0].num >> 6) == 7;
 				auto rowEnd = [&] { if (beamRow >= 0) beamW.push_back({beamRow, 1, beamRowT - beamT0, t - beamT0, false}); beamRow = -1; };
 				auto sprEnd = [&] { if (beamSprT >= 0 && beamSprRows > 0) beamW.push_back({beamSprRow, beamSprRows, beamSprT - beamT0, t - beamT0, true}); beamSprT = -1; };
 				if (pc == 0x5C5C && beamT0 < 0) beamIntT = t;   // (INT_AT: the INT's JP)

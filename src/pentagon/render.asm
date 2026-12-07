@@ -36,27 +36,6 @@ PIC_NEED	equ 0			; pic_phase: the next frame to take the picture,
 PIC_DRAW	equ 1			; being drawn (pic_start to pic_draw's end),
 PIC_READY	equ 2			; drawn: shown at the next INT
 
-; Bank 7 at $C000 (bank_7ffd's screen kept; A and BC spent)
-bank_pic:
-	ld a,SCREEN_B
-	jr bank_sel
-; Bank A at $C000
-bank_sel:
-	ld c,a
-	ld a,(bank_7ffd)
-	and $F8
-	or c
-	jr 1F
-; The game's bank at $C000 again
-bank_game:
-	ld a,(bank_7ffd)
-	and $F8
-	or GAME_BANK
-1:	ld (bank_7ffd),a
-	ld bc,P7FFD
-	out (c),a
-	ret
-
 ; After the display (each game frame's): the picture shows the lines from span_top
 display_done:
 	ld a,(spr_on)			; (the frame that takes the picture)
@@ -113,12 +92,11 @@ render_line:
 	push iy
 	call rl_make
 	ld a,(span_top)			; (its number: the game's bank out)
-	push af
-	ld a,RING_BANK
-	call bank_sel
-	pop af
+	ld e,a
+	BANK RING_BANK
+	ld a,e
 	call cl_line
-	call bank_game
+	BANK GAME_BANK
 	pop iy
 	pop ix
 cl_done:				; (the checks: a line's code made)
@@ -783,8 +761,7 @@ pic_sort:
 ; its line's code (HL: each line's code puts the next's there). Then the sprites
 pic_draw:
 	TM_COLOUR TM_APPLY
-	ld a,RING_BANK			; (the lines' code at $C000)
-	call bank_sel
+	BANK RING_BANK			; (the lines' code at $C000)
 	ld hl,$4000 + SCREEN_COL	; the top row
 	ld a,$FF
 	ld b,ROW_BYTES
@@ -795,19 +772,19 @@ pic_draw:
 	ld hl,(pc_code)
 	jp pp_rows
 pp_end	ld sp,(pc_sp)
-	call bank_pic			; the sprites over it (bank 7's), ready
+	BANK SPR_BANK			; the sprites over it, ready
 	xor a				; (screen A)
 	call spr_draw
+	BANK GAME_BANK
 	ld a,PIC_NEED
 	ld (pic_phase),a
 	ld a,(shown_scr)		; the first: screen A's attributes (black before)
 	or a
-	jp z,bank_game
+	ret z
 	xor a
 	ld (shown_scr),a
 	ld hl,$5800
-	call screen_attrs
-	jp bank_game
+	jp screen_attrs
 	assert RIVER_TOP == 0
 
 ; A black row's code (every row's while the picture is black; every line's at first)
@@ -903,13 +880,11 @@ char_put:
 	ld (cp_col),a
 	ld a,c
 	ld (cp_row),a
-	push hl
-	ld a,PL_BANK
-	call bank_sel
-	pop hl
-	xor a				; (screen A; PL_BANK in for the characters)
+	BANK PL_BANK			; (the characters)
+	xor a				; (screen A)
 	call .screen
-	jp bank_game
+	BANK GAME_BANK
+	ret
 .screen	push hl
 	ld (cp_hi),a
 	ld a,(cp_row)			; DE: its first row's byte
