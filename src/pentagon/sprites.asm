@@ -133,6 +133,36 @@ spr_players:
 	ld hl,pl_bullet
 	ld bc,8 << 8 | 2
 	call sp_set
+	ld a,(ix + SE_ROW)		; (drawn as its row made: bl_tab's, SE_W 7)
+	inc a
+	jr z,1F
+	ld a,(PLANE_X)			; its row: + 3 (its shift + 8 its parity)
+	add a,4 - RL_CLOCK0
+	and 1
+	rlca
+	rlca
+	rlca
+	ld b,a
+	ld a,(ix + SE_LO)
+	sub HT_LO
+	and 7
+	or b
+	ld b,a
+	add a,a
+	add a,b
+	add a,low bl_tab
+	ld l,a
+	ld h,high bl_tab
+	ld a,(hl)			; into SE_LO, SE_HI, SE_PTR (its high byte $FF: no
+	ld (ix + SE_LO),a		; object's)
+	inc l
+	ld a,(hl)
+	ld (ix + SE_HI),a
+	inc l
+	ld a,(hl)
+	ld (ix + SE_PTR),a
+	ld (ix + SE_PTR + 1),$FF
+	ld (ix + SE_W),7
 1:	ld ix,spr_tab + (SLOTS + 2) * SE_SIZE
 	ld a,(TANK_KIND)		; the tank: its kind's frame (0-7; bit 7 destroyed) at tankY
 	and $7F

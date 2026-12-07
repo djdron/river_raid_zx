@@ -587,6 +587,8 @@ pl_trim:	ds 25 * 4		; the players' frames: their first row's picture, the rows
 	align 256
 spr_tab:	ds SPR_N * SE_SIZE	; the sprites' entries (sprites.asm; render.asm's spr_draw: in
 	assert low spr_tab == 0 && SPR_N * SE_SIZE < 256	; a page)
+bl_tab:		ds 16 * 3		; the bullet's row moved right 0-7 dots, even, odd (render_init.asm)
+	assert high bl_tab == high (bl_tab + 16 * 3 - 1)
 	display "low variables end: ",$
 	assert $ <= STACK_TOP - 256
 

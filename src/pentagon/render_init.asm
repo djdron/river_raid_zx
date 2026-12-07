@@ -140,7 +140,42 @@ shapes_make:
 	inc b
 	ld a,(bc)
 	ld (de),a
+	ld de,bl_tab			; the bullet's row moved right 0-7 dots, even then odd
+	ld hl,pl_bullet
+	call .bl8
+	ld hl,pl_bullet + SP_ODD
+	call .bl8
 	jp bank_game
+; the row at HL (2 bytes) moved right 0-7 dots (3 bytes each) into DE on
+.bl8	xor a
+1:	push af
+	push hl
+	ld b,(hl)
+	inc hl
+	ld c,(hl)
+	ld l,0
+	or a
+	jr z,3F
+2:	srl b
+	rr c
+	rr l
+	dec a
+	jr nz,2B
+3:	ld a,b
+	ld (de),a
+	inc de
+	ld a,c
+	ld (de),a
+	inc de
+	ld a,l
+	ld (de),a
+	inc de
+	pop hl
+	pop af
+	inc a
+	cp 8
+	jr nz,1B
+	ret
 ; kind A's rows (both ways: its shape's offset, + 16) of map B marked E, D of them
 .kind	push bc
 	push af
@@ -811,6 +846,8 @@ spr_draw:
 	jp z,.p3
 	cp 5
 	jp z,.p4
+	cp 7
+	jp z,.b1
 .r6	ld a,(bc)			; quadrupled: 6 bytes a row
 	inc bc
 	SD_FIRST or
@@ -1032,6 +1069,35 @@ spr_draw:
 	sub 8
 	ld h,a
 	jr .n5
+.cb	ld a,l
+	add a,32
+	ld l,a
+	jr c,.nb
+	ld a,h
+	sub 8
+	ld h,a
+	jr .nb
+.b1	ld d,ixl			; the bullet (SE_W 7): its row's 3 bytes made (bl_tab's: SE_LO,
+	ld e,ixh			; SE_HI, SE_PTR), every row's
+.rb	ld a,d
+	or (hl)
+	ld (hl),a
+	inc l
+	ld a,e
+	or (hl)
+	ld (hl),a
+	inc l
+	ld a,c
+	or (hl)
+	ld (hl),a
+	dec l
+	dec l
+	inc h				; a line down (past a character's last: SD_DOWN's rest)
+	ld a,h
+	and 7
+	jr z,.cb
+.nb	dec iyl
+	jr nz,.rb
 .done	ld hl,(sd_next)
 .next	ld a,l
 	add a,SE_SIZE
