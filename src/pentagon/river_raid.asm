@@ -60,8 +60,6 @@ RIVER_LINES	equ 160
 RIVER_TOP	equ 0			; the screen's row of the river's top line
 L2_PAGES	equ 2			; the picture "cleared" in two frames, as TS-Conf's (black)
 SCREEN_COL	equ 1			; the river's first byte in a row (240 dots: 30 bytes)
-PIC_FRAMES	equ 3			; a picture shown for 3 frames at least (16.7 a second)
-PIC_AHEAD	equ 3			; the game's frames while a picture is drawn, at most
 INT_TABLE	equ $5B00
 INT_AT		equ $5C5C
 STACK_TOP	equ $6000
@@ -129,51 +127,45 @@ restart:
 	call start_attract		; frame 0: the attract mode starts, its first line
 	ei
 
-; A game's frame for each frame INT (ints: those not yet worked out), the game at the Atari's
-; 50 a second; between them the picture, a piece at a time (render.asm: pic_start, pic_piece):
-; the first frame after a picture is shown takes its picture (spr_on: the sprites' entries, the
-; display's top line) once no INT waits; when the picture is ready, at the next INT the screens
-; swap (in the border at the top: no tear)
+; Two of the game's frames (each when its INT has come: ints), then the picture of the second
+; (spr_on: it takes the sprites' entries, the display's top line; render.asm: pic_start,
+; pic_draw) into the screen not shown, which is shown at the INT before the next picture's
+; frame (in the border at the top: no tear), 2 INTs at least after the last: a picture each 2
+; frames, the game slower when they take longer (ints: 2 at most)
 main_frame:
+	call frame_int
+	xor a
+	ld (spr_on),a
+	call game_frame
+	ld a,(pic_phase)		; the picture drawn: shown first, at an INT 2 at least after
+	cp PIC_READY			; the last swap
+	jr nz,1F
+2:	halt
+	ld a,(swap_ints)
+	cp 2
+	jr c,2B
+	call pic_swap
+1:	call frame_int
+	ld a,1
+	ld (spr_on),a
+	call game_frame
+	call pic_start
+	call pic_draw			; (render.asm: PIC_READY)
+	jp main_frame
+
+; The next frame's INT: come (one less waiting), or waited for
+frame_int:
 	ld a,(ints)
 	or a
-	jr z,.idle
-	ld a,(pic_phase)		; the game PIC_AHEAD frames past the picture being drawn:
-	cp PIC_DRAW			; it waits for it (render.asm: the lines' slots)
 	jr nz,1F
-	ld a,(pic_ahead)
-	cp PIC_AHEAD
-	jp nc,.draw
-	inc a
-	ld (pic_ahead),a
+	halt
+	jr frame_int
 1:	ld hl,ints			; (DEC (HL): the INT can't come in between)
 	dec (hl)
-	ld a,(pic_phase)		; the picture taken: its frame (none other waiting)
-	cp PIC_NEED
-	jr nz,1F
-	ld a,(ints)
-	or a
-	jr nz,1F
-	inc a
-	jr 2F
-1:	xor a
-2:	ld (spr_on),a
-	call game_frame
-	ld a,(spr_on)
-	or a
-	call nz,pic_start		; (render.asm: PIC_DRAW)
-	jr main_frame
-.idle	ld a,(pic_phase)
-	cp PIC_DRAW
-	jr nz,1F
-.draw	call pic_piece			; (PIC_READY once drawn)
-	jr main_frame
-1:	cp PIC_READY
-	halt				; (PIC_NEED: the next frame takes it)
-	jr nz,main_frame
-	ld a,(swap_ints)		; ready: the INT's just come; PIC_FRAMES of them since the
-	cp PIC_FRAMES			; last swap (an even pace: the river the same lines on each
-	jr c,main_frame			; picture), the screens swap
+	ret
+
+; The screens swapped (the INT's just come): the picture drawn shown
+pic_swap:
 	xor a
 	ld (swap_ints),a
 	ld a,PIC_NEED
@@ -191,16 +183,16 @@ main_frame:
 	ld (bank_7ffd),a
 	ld bc,P7FFD
 	out (c),a
+shown:					; (the checks: a picture shown)
 	ld a,(attrs_b)			; the first: screen B (hidden now) its attributes
 	or a
-	jr nz,shown
+	ret nz
 	inc a
 	ld (attrs_b),a
 	call bank_pic
 	ld hl,$D800
 	call screen_attrs
-	call bank_game
-shown:	jp main_frame			; (the checks: a picture shown)
+	jp bank_game
 
 ; One of the game's frames (the Next's and TS-Conf's main_frame but their pictures)
 game_frame:
@@ -245,10 +237,11 @@ game_frame:
 step_done:				; (the checks compare the game here)
 	ret
 
-; The frame INT: counted (the game's frames to work out, the frames since the last swap)
+; The frame INT: counted (the game's frames to work out: 2 at most, past them the game slower)
 irq:	push af
 	ld a,(ints)
-	inc a
+	cp 2
+	adc a,0
 	ld (ints),a
 	ld a,(swap_ints)
 	inc a
@@ -256,12 +249,13 @@ irq:	push af
 	pop af
 	ei
 	ret
-; The INT while pic_piece pushes a row (the stack in the screen): the same, nothing but its
+; The INT while pic_draw pushes a row (the stack in the screen): the same, nothing but its
 ; return pushed (AF' the only register: no one else's meanwhile)
 irq_copy:
 	ex af,af'
 	ld a,(ints)
-	inc a
+	cp 2
+	adc a,0
 	ld (ints),a
 	ld a,(swap_ints)
 	inc a
@@ -343,7 +337,7 @@ start:
 	call screens_init		; both screens: the river's rows white, the rest black
 	call shapes_make		; the cartridge's shapes made wide (render_init.asm)
 	call spr_install
-	call pp_make			; pic_piece's blocks (render_init.asm)
+	call pp_make			; pic_draw's blocks (render_init.asm)
 	call pn_init			; the panel's characters (panel_pn.asm)
 	call pd_init
 	call ay_tables			; the AY's tones (sound_ay.asm), quiet

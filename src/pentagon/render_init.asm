@@ -214,7 +214,7 @@ st_even:	db 2, 1, 2, 1, 2, 1, 2, 1
 st_odd:		db 1, 2, 1, 2, 1, 2, 1, 2
 st_three:	db 3, 3, 3, 3, 3, 3, 3, 3
 
-; pic_piece's blocks (render.asm: pp_rows), rows 1-159
+; pic_draw's blocks (render.asm: pp_rows), rows 1-159
 pp_make:
 	ld hl,pp_rows
 	ld c,1
@@ -236,7 +236,7 @@ pp_make:
 	inc hl
 	ld a,c
 	inc a
-	and PIECE_ROWS - 1
+	cp RIVER_LINES
 	ld de,pp_end
 	jr z,2F
 	ld d,h
@@ -255,7 +255,6 @@ pp_make:
 	cp RIVER_LINES
 	jr c,1B
 	ret
-	assert (PIECE_ROWS & (PIECE_ROWS - 1)) == 0
 
 ; spr_draw into bank 7 (SPR_DRAW_AT)
 spr_install:

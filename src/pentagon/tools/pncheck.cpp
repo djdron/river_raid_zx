@@ -433,10 +433,10 @@ int main(int argc, char **argv) {
 	long linesNow = 0;
 	// The river lines' code (render.asm: cl_line's slots): each new line's decoded and checked
 	// against the line it was made from (rl_buf); its slot not taken by a new line while the
-	// picture being drawn still needs it; each piece's rows the lines' as they are then
+	// picture being drawn still needs it; each picture's river rows the lines'
 	const uint16_t clDoneAt = symbol(dir, "cl_done"), imgClearAt = symbol(dir, "img_clear"), ppEndAt = symbol(dir, "pp_end");
 	const uint16_t clIdxAt = symbol(dir, "cl_idx"), rlBufAt = symbol(dir, "rl_buf"), spanTopAt = symbol(dir, "span_top");
-	const uint16_t rdTopAt = symbol(dir, "rd_top"), pcRowsAt = symbol(dir, "pc_rows"), pcHiAt = symbol(dir, "pc_hi");
+	const uint16_t rdTopAt = symbol(dir, "rd_top"), pcHiAt = symbol(dir, "pc_hi");
 	const uint16_t picPhaseAt = symbol(dir, "pic_phase"), pcBlackAt = symbol(dir, "pc_black"), blackCodeAt = symbol(dir, "black_code");
 	const uint16_t irqCopyAt = symbol(dir, "irq_copy");
 	const int lnSlots = symbol(dir, "LN_SLOTS"), lnSize = symbol(dir, "LN_SIZE");
@@ -486,16 +486,14 @@ int main(int argc, char **argv) {
 			for (int i = 0; i < 30 && same; i++) same = got[i] == memAt(uint16_t(rlBufAt + i));
 			if (!same) slotError("a line's code not its picture");
 			std::memcpy(lineBytes[top], got, 30);
-			if (memAt(picPhaseAt) == 1 && memAt(pcRowsAt)) {   // PIC_DRAW: the bottom row still to draw
-				const int age = uint8_t(memAt(rdTopAt) + 159 - top);
-				oldestDrawn = std::max(oldestDrawn, age);
-				if (age >= lnSlots) slotError("a new line took the slot of a line the picture still needs");
-			}
 		}
-		else if (pc == ppEndAt) {   // a piece drawn: its rows
-			const int rdTop = memAt(rdTopAt), hi = memAt(pcHiAt), end = 160 - memAt(pcRowsAt);
+		else if (pc == ppEndAt) {   // the river drawn
+			const int rdTop = memAt(rdTopAt), hi = memAt(pcHiAt), end = 160;
+			const int age = uint8_t(rdTop + 159 - memAt(spanTopAt));   // the bottom row's line
+			oldestDrawn = std::max(oldestDrawn, age);
+			if (age >= lnSlots) slotError("a new line took the slot of a line the picture needed");
 			const bool black = memAt(pcBlackAt) != 0;
-			for (int r = end - 16; r < end; r++) {
+			for (int r = 0; r < end; r++) {
 				const uint16_t row = uint16_t((0x4000 | (r & 0xC0) << 5 | (r & 7) << 8 | (r & 0x38) << 2) + 1);
 				for (int i = 0; i < 30; i++) {
 					const uint8_t want = black || r == 0 ? 0xFF : lineBytes[uint8_t(rdTop + r)][i];
@@ -635,6 +633,7 @@ int main(int argc, char **argv) {
 	std::printf(" (%.1f a second)\n", tvN ? 50.0 * tvN / tvSum : 0.0);
 	std::printf("the work: %lld ticks a frame on average (of %ld); the game's frames waiting: at most %d (frame %d)\n",
 		firstShown >= 0 && lastShown > firstShown ? busyTicks * kFrameTicks / (comp->tickTotal) : 0, kFrameTicks, waitMax, waitMaxFrame);
+	std::printf("the game: %.1f of its frames a second (50: as fast as the Atari's)\n", frames * 50.0 * kFrameTicks / double(comp->tickTotal));
 	std::printf("played: %ld games started, %ld crashes, %ld games over, up to bridge %ld\n", games, crashes, gameOvers, maxBridge);
 	std::printf("%d frames compared: %s\n", frames, errors ? "with differences" : "the same");
 	std::printf("the lines' code: %s; the longest %d bytes; the oldest line a picture still needed %d lines old (of %d slots)\n",

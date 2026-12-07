@@ -8,7 +8,7 @@
 ; quadruple; 1: single by XOR, the jets and the tank: seen on the bank, the bridge), its first
 ; row's (the pictures made wide at the start, render.asm's shapes_make: the rows one after
 ; another). As the river, 1.5 times as wide: clock X at the screen's dot
-; 8 + k + (k + 1) / 2, k = X - RL_CLOCK0. The picture (pic_piece) puts them into the screen by
+; 8 + k + (k + 1) / 2, k = X - RL_CLOCK0. The picture (pic_draw) puts them into the screen by
 ; OR after the river (which the next picture's river covers): black; the jets and the tank by
 ; XOR.
 
