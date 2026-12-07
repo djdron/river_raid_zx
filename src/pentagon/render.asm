@@ -700,9 +700,17 @@ pp_down	ld a,(pc_chars)			; the character's rows done: the one below, if any
 	dec a
 	jr z,pp_end
 	ld (pc_chars),a
-	ld a,c
-	add a,8
-	ld c,a
+	ld a,ixl			; IX: the character below's first row's end: 32 on in the
+	add a,32			; third (its last row's high byte - 7), or the next third's
+	ld ixl,a			; (+ 1)
+	ld a,ixh
+	jr c,1F
+	sub 8
+1:	inc a
+	ld ixh,a
+	ld b,8
+	ld sp,ix
+	jp (hl)
 pp_char	ld a,c				; IX: row C's end (row_addr's)
 	and $38
 	add a,a
