@@ -2,12 +2,11 @@
 ; object slot (display's ds_obj puts it in), one per player (the plane, its bullet, the tank,
 ; the helicopter's missile, the shell: spr_players, as TS-Conf's build_sprites), the display of
 ; the frame that takes the picture setting them; one not shown is off. An entry (SE_*): its
-; first row on the river ($FF: off), its rows, its byte on the screen, the shift's pages
-; (display_hits' collision tables: HT_LO + D the byte moved right D dots, HT_HI + D what it
-; leaves for the next; D = 0: HT_IDENT, HT_ZERO), its row's bytes (2 single, 3 double, 6
-; quadruple; 1: single by XOR, the jets and the tank: seen on the bank, the bridge), its first
-; row's (the pictures made wide at the start, render.asm's shapes_make: the rows one after
-; another). As the river, 1.5 times as wide: clock X at the screen's dot
+; first row on the river ($FF: off), its rows, its byte on the screen, its shift (the dots
+; it is moved right, 0-7), (the bullet's), its row's bytes (3 single, 4 double, 7 quadruple; 1:
+; single by XOR, the jets and the tank: seen on the bank, the bridge; 2: the bullet, its row's
+; 3 in SE_LO, SE_HI, SE_PTR), its first row's picture (render.asm: made wide and moved at the
+; start; an object's: its row and size, spr_draw finds it; a player's: in PL_BANK, $C000 on). As the river, 1.5 times as wide: clock X at the screen's dot
 ; 8 + k + (k + 1) / 2, k = X - RL_CLOCK0. The picture (pic_draw) puts them into the screen by
 ; OR after the river (which the next picture's river covers): black; the jets and the tank by
 ; XOR.
@@ -63,14 +62,14 @@ ds_obj:
 	ld a,(iy + 33)			; its size: 1 double, 3 quadruple, else single
 	and 3
 	ld h,0
-	ld c,2
+	ld c,3
 	jr z,.set
 	ld h,2
-	ld c,6
+	ld c,7
 	cp 3
 	jr z,.set
 	ld h,1
-	ld c,3
+	ld c,4
 .set
 	ld a,(ds_rows)
 	ld b,a
@@ -88,9 +87,9 @@ ds_obj:
 	ret nz
 ; Entry IX a single one by XOR (SE_W 1), if it is single
 sp_xor:	ld a,(ix + SE_W)
-	cp 2
+	cp 3
 	ret nz
-	dec (ix + SE_W)
+	ld (ix + SE_W),1
 	ret
 
 ; After the display: the players' entries (TS-Conf's build_sprites: as the game's state has
@@ -130,8 +129,8 @@ spr_players:
 	ld a,(PLANE_X)
 	add a,4
 	ld e,a
-	ld hl,pl_bullet
-	ld bc,8 << 8 | 2
+	ld hl,$8000			; (as a player's: its place unused)
+	ld bc,8 << 8 | 3
 	call sp_set
 	ld a,(ix + SE_ROW)		; (drawn as its row made: bl_tab's, SE_W 7)
 	inc a
@@ -144,8 +143,6 @@ spr_players:
 	rlca
 	ld b,a
 	ld a,(ix + SE_LO)
-	sub HT_LO
-	and 7
 	or b
 	ld b,a
 	add a,a
@@ -161,8 +158,7 @@ spr_players:
 	inc l
 	ld a,(hl)
 	ld (ix + SE_PTR),a
-	ld (ix + SE_PTR + 1),$FF
-	ld (ix + SE_W),7
+	ld (ix + SE_W),2
 1:	ld ix,spr_tab + (SLOTS + 2) * SE_SIZE
 	ld a,(TANK_KIND)		; the tank: its kind's frame (0-7; bit 7 destroyed) at tankY
 	and $7F
@@ -188,8 +184,8 @@ spr_players:
 	or a
 	jr z,1F
 	ld e,a
-	ld hl,pl_missile
-	ld bc,1 << 8 | 3
+	ld hl,$8100
+	ld bc,1 << 8 | 4
 	call sp_set
 1:	ld ix,spr_tab + (SLOTS + 4) * SE_SIZE
 	ld a,(SHELL_FRAME)		; the shell: its frame (0-6) at shellY
@@ -205,8 +201,8 @@ spr_players:
 	ld a,(SHELL_X)
 	ld e,a
 	jp sp_set
-; Frame A (pl_trim's: render_init.asm): HL its first row's picture (not empty), B its rows,
-; C 2 (bytes a row), A the empty rows above it; Z: none
+; Frame A (pl_trim's: render_init.asm's pl_make): HL $80 and its first row's k (not empty),
+; B its rows, C 3 (bytes a row), A the empty rows above it; Z: none
 .frame	add a,a
 	add a,a
 	add a,low pl_trim
@@ -214,20 +210,21 @@ spr_players:
 	ld h,high pl_trim
 	ld e,(hl)
 	inc l
-	ld d,(hl)
 	inc l
 	ld a,(hl)
 	inc l
 	ld b,(hl)
-	ex de,hl
-	ld c,2
+	ld l,e
+	ld h,$80
+	ld c,3
 	inc b
 	dec b
 	ret
 
-; Entry IX: B rows of C bytes each from HL (an object's: H its map, 0 single, 1 double, 2
-; quadruple, + 4 the odd clock's, L its row; a single one's: its odd clock's picture SP_ODD on),
-; the first on line D (220-255: above the screen), at clock E; off if none on the river
+; Entry IX: B rows of C bytes each (3 single, 4 double, 7 quadruple) from HL (an object's: H
+; its map, 0 single, 1 double, 2 quadruple, + 4 the odd clock's, L its row; a player's: H $80,
+; L its first row's k in pl, + 4 the odd clock's; the missile's: H $81), the first on line D
+; (220-255: above the screen), at clock E; off if none on the river
 sp_set:
 	ld (ix + SE_W),c
 	ld a,e				; the screen's dot: k = X - RL_CLOCK0, 8 + k + (k + 1) / 2
@@ -249,21 +246,7 @@ sp_set:
 	sra a
 	add a,c
 	add a,8
-.dot	ld e,a
-	bit 0,c				; a single one by the parity
-	jr z,1F
-	ld a,(ix + SE_W)
-	cp 2
-	jr nz,1F
-	ld a,h
-	cp high $C000
-	jr nc,2F
-	or 4				; (an object's: its odd clock's)
-	ld h,a
-	jr 1F
-2:	add a,high SP_ODD
-	ld h,a
-1:	ld a,e				; its byte, the shift's pages
+.dot	ld e,a				; its byte, its shift
 	rrca
 	rrca
 	rrca
@@ -271,14 +254,13 @@ sp_set:
 	ld (ix + SE_COL),a
 	ld a,e
 	and 7
-	jr z,1F
-	add a,HT_LO
 	ld (ix + SE_LO),a
-	add a,HT_HI - HT_LO
-	ld (ix + SE_HI),a
-	jr 2F
-1:	ld (ix + SE_LO),HT_IDENT
-	ld (ix + SE_HI),HT_ZERO
+	bit 0,c				; a single one: by the parity
+	jr z,2F
+	ld a,(ix + SE_W)
+	cp 3
+	jr nz,2F
+	set 2,h
 2:	ld a,d				; the first row on the river: rows left out above it
 	cp 220
 	jr nc,.above
@@ -290,23 +272,14 @@ sp_set:
 	add a,RIVER_FIRST
 .skip	cp b
 	jr nc,.off
-	ld c,a				; (so many rows: their bytes past; an object's rows)
+	ld c,a				; (so many rows: the rows' on)
 	ld a,b
 	sub c
 	ld b,a
-	ld a,h
-	cp high $C000
-	jr nc,2F
 	ld a,l
 	add a,c
 	ld l,a
-	jr 3F
-2:	ld e,(ix + SE_W)
-	ld d,0
-1:	add hl,de
-	dec c
-	jr nz,1B
-3:	xor a
+	xor a
 .in	cp RIVER_LINES			; (below the river: off)
 	jr nc,.off
 	ld (ix + SE_ROW),a
@@ -318,8 +291,41 @@ sp_set:
 	sub c
 	ld b,a
 1:	ld (ix + SE_ROWS),b
+	ld a,h
+	cp $80
+	jr nc,.pl
 	ld (ix + SE_PTR),l
 	ld (ix + SE_PTR + 1),h
 	ret
 .off	ld (ix + SE_ROW),$FF
+	ret
+.pl	cp $81				; a player's: pl + (8 p + s) PL_N 3 + 3 k
+	jr z,.mis
+	and 4
+	add a,a
+	or (ix + SE_LO)
+	ld b,a
+	ld e,l
+	ld d,0
+	ld h,d
+	add hl,hl
+	add hl,de
+	ld de,pl
+	add hl,de
+	ld de,PL_N * 3
+	inc b
+	jr 2F
+1:	add hl,de
+2:	djnz 1B
+	ld (ix + SE_PTR),l
+	ld (ix + SE_PTR + 1),h
+	ret
+.mis	ld a,(ix + SE_LO)		; the missile's: pl_missile + 4 s
+	add a,a
+	add a,a
+	add a,low pl_missile
+	ld (ix + SE_PTR),a
+	ld a,high pl_missile
+	adc a,0
+	ld (ix + SE_PTR + 1),a
 	ret

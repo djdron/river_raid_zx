@@ -133,11 +133,11 @@ restart:
 ; shown, behind the beam (from about PIC_AT ticks after the INT: tools/beam.py), the INT in
 ; between not taken; the frame's rest, then the next picture's frame (its sprites' entries, the
 ; display's top line rd_top) but its rest, the picture ready (pic_start)
-; (the picture from PIC_AT: what comes before it about 9000 + 1500 ticks a sprite, the last
-; picture's: a wait for the rest; tools/beam.py)
+; (the picture from PIC_AT: what comes before it about PIC_BASE + PIC_SPRITE ticks a sprite,
+; the picture's, pic_sort's in it: a wait for the rest; tools/beam.py)
 PIC_AT		equ 24000
-PIC_BASE	equ 9000
-PIC_SPRITE	equ 1500
+PIC_BASE	equ 9500
+PIC_SPRITE	equ 1750
 main_frame:
 	ei
 	halt				; (irq: the interrupts off again)
@@ -150,6 +150,7 @@ main_frame:
 	ld a,(pic_phase)
 	cp PIC_READY
 	jr nz,1F
+	call pic_sort			; (render.asm: the sprites by their rows)
 .wait	ld hl,(PIC_AT - PIC_BASE) / 26	; (26 ticks a wait: less PIC_SPRITE a sprite)
 	ld de,-PIC_SPRITE / 26
 	ld a,(sd_order + 31)		; (pic_sort: the sprites)
@@ -260,15 +261,12 @@ start:
 	call load_rom			; (from BASIC: TR-DOS's state as RANDOMIZE USR left it)
 	endif
 	di
-	ld bc,P7FFD			; all black at once: screen B's attributes black (bank 7
-	ld a,SCREEN_B | ROM_48		; in, screen A still shown), then right after an INT
-	out (c),a			; screen B shown and the border black (the beam above the
-	ld hl,$D800			; paper)
-	ld de,$D801
-	ld bc,767
+	ld hl,$5800			; all black at once: screen A's attributes black (until the
+	ld de,$5801			; first picture: render.asm's pic_draw), then right after an
+	ld bc,767			; INT the border black (the beam above the paper)
 	ld (hl),0
 	ldir
-	ld a,GAME_BANK | ROM_48 | 8	; (screen B shown, the game's bank at $C000)
+	ld a,GAME_BANK | ROM_48		; (screen A shown, the game's bank at $C000)
 	ld (bank_7ffd),a
 	ld bc,P7FFD
 	ifndef TEST
@@ -297,7 +295,6 @@ start:
 	call shapes_make		; the cartridge's shapes made wide (render_init.asm)
 	call spr_install
 	call pp_make			; pic_draw's blocks (render_init.asm)
-	call pl_trims
 	call rl_masks
 	call pn_init			; the panel's characters (panel_pn.asm)
 	call pn_widen			; (render_init.asm)
@@ -314,7 +311,7 @@ start:
 	ld (tm_show),a
 	ld (tm_keys),a
 	ld (spd_keys),a
-	inc a				; (screen B shown, black: A from the first picture on)
+	inc a				; (screen A's attributes black until the first picture)
 	ld (shown_scr),a
 	jp restart
 	include "render_init.asm"
@@ -538,7 +535,7 @@ rl_buf:		ds ROW_BYTES + 1	; the line being made (render.asm; its decoration may 
 	assert high rl_buf == high (rl_buf + ROW_BYTES)	; past; in a page: cl_line's DEC E)
 ints:		ds 1			; frame INTs not yet worked out (main_frame)
 bank_7ffd:	ds 1			; $7FFD as last put out
-shown_scr:	ds 1			; the screen shown: 0 A, 1 B
+shown_scr:	ds 1			; screen A's attributes still black (pic_draw)
 pic_phase:	ds 1			; the picture: PIC_NEED, PIC_DRAW, PIC_READY
 ay_regs:	ds AYR			; ay_frame: the AY's tones (ay_out's order; sound_ay.asm)
 ay_mask:	ds 1			; (ay_tones.asm's: the channels on the AY)
