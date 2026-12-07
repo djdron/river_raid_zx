@@ -435,6 +435,8 @@ int main(int argc, char **argv) {
 	const char *profPath = std::getenv("PNPROF");
 	const char *slowPath = std::getenv("PNSLOW");
 	const char *overPath = std::getenv("PNOVER");
+	static long sprCur[16][2], sprSum[2][16][2];   // by kind: entries, rows (the picture being drawn)
+	const uint16_t sprTabAt = symbol(dir, "spr_tab");
 	FILE *overFile = overPath ? std::fopen(overPath, "w") : nullptr;
 	static long long slowCur[0x20000], slowSum[2][0x20000];   // (+ $10000: bank 7's $C000-)
 	static std::vector<int> slowTouched;
@@ -506,6 +508,18 @@ int main(int argc, char **argv) {
 			lineLen[top] = std::max(n, 1);
 		}
 		else if (pc == ppEndAt) {   // the river drawn
+			if (overFile) {   // the sprites drawn after it: by kind, their rows
+				std::memset(sprCur, 0, sizeof sprCur);
+				for (int e = 0; e < 16; e++) {
+					const uint16_t at = uint16_t(sprTabAt + 8 * e);
+					if (memAt(at) == 0xFF) continue;
+					int k;
+					if (e < 11) { const int kind = memAt(uint16_t(atari + 0x0500 + e)); k = kind >= 2 && kind <= 6 ? 0 : kind >= 7 && kind <= 15 ? kind - 6 : 15; }
+					else k = 10 + (e - 11);
+					sprCur[k][0]++;
+					sprCur[k][1] += memAt(uint16_t(at + 1));
+				}
+			}
 			const int rdTop = memAt(rdTopAt), hi = memAt(pcHiAt), end = 160;
 			oldestDrawn = std::max(oldestDrawn, int(uint8_t(rdTop + 159 - memAt(spanTopAt))));   // the bottom row's line
 			const bool black = memAt(pcBlackAt) != 0;
@@ -554,6 +568,7 @@ int main(int argc, char **argv) {
 				if ((slowPath || overFile) && lastShown >= 0) {
 					const int k = int((t - lastShown + kFrameTicks / 2) / kFrameTicks), w = k > 2;
 					slowN[w]++;
+					for (int k2 = 0; k2 < 16; k2++) { sprSum[w][k2][0] += sprCur[k2][0]; sprSum[w][k2][1] += sprCur[k2][1]; }
 					if (overFile && w) {   // this picture's frames, at each address
 						std::fprintf(overFile, "picture %d %d\n", curFrame, k);
 						for (int i : slowTouched) std::fprintf(overFile, "%05X %lld\n", i, slowCur[i]);
@@ -671,7 +686,20 @@ int main(int argc, char **argv) {
 		"  took the place of: %d old (the ring: %d bytes)\n", slotErrors ? "ERRORS" : "right", codeMax, oldestDrawn, youngestTaken, ringSize);
 	if (youngestTaken <= oldestDrawn) std::printf("the lines' ring: too small (a line still needed taken over)\n"), errors++;
 	if (slotErrors) errors++;
-	if (overFile) std::fclose(overFile);
+	if (overFile) {
+		std::fclose(overFile);
+		static const char *kn[16] = {"explosion", "jet", "helicopter", "helicopter", "shooter", "shooter", "balloon", "ship", "bridge", "fuel",
+			"plane", "bullet", "tank", "missile", "shell", "?"};
+		std::printf("the sprites a picture on average (in 2 frames: %ld pictures, later: %ld): entries, rows\n", slowN[0], slowN[1]);
+		for (int k = 0; k < 16; k++) {
+			if (k == 3 || k == 5) continue;   // (2 kinds each: with the next)
+			long e0 = sprSum[0][k][0], r0 = sprSum[0][k][1], e1 = sprSum[1][k][0], r1 = sprSum[1][k][1];
+			if (k == 2 || k == 4) { e0 += sprSum[0][k + 1][0]; r0 += sprSum[0][k + 1][1]; e1 += sprSum[1][k + 1][0]; r1 += sprSum[1][k + 1][1]; }
+			if (!e0 && !e1) continue;
+			std::printf("  %-11s %5.2f %6.1f   %5.2f %6.1f\n", kn[k], double(e0) / std::max(slowN[0], 1L), double(r0) / std::max(slowN[0], 1L),
+				double(e1) / std::max(slowN[1], 1L), double(r1) / std::max(slowN[1], 1L));
+		}
+	}
 	if (slowPath) {
 		FILE *sf = std::fopen(slowPath, "w");
 		std::fprintf(sf, "pictures %ld %ld\n", slowN[0], slowN[1]);
