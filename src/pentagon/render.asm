@@ -18,7 +18,7 @@ ROW_BYTES	equ 30			; a river row's bytes
 LN_MAX		equ 15 * 4 + 3 + 2	; a line's code at most
 ; The ring of the lines' code: bank 2 after the program (where the cartridge's unused part is;
 ; not bank 7: the picture is drawn with bank 5 at $C000)
-ln_ring		equ $8B1C		; (river_raid.asm: resident_end at most)
+ln_ring		equ $8B10		; (river_raid.asm: resident_end at most)
 ln_ring_end	equ $B48D		; (the cartridge's data from there)
 ; Rows 1-159's blocks (pic_draw's; made at the start, render_init.asm: pp_make), 8 bytes each:
 ; LD SP with the row's end (the screen at $C000), LD IY with the next block (the last row's:
@@ -108,8 +108,10 @@ img_clear:
 ; rl_buf, dithered by its place (its last 2 bits), then made its code in the ring
 render_line:
 	push ix
+	push iy
 	call rl_make
 	call cl_line
+	pop iy
 	pop ix
 cl_done:				; (the checks: a line's code made)
 	ret
@@ -157,113 +159,273 @@ rl_make:
 	ret z
 	xor a
 	ld (pd_on),a
-; The decoration's row into the line's picture at HL: its byte j's 4 clocks (byte + j) - 5
-; of the line's 40 (each 6 dots: dot 6 (byte + j - 5) on, pd_init's: black, or the line's
-; patterns), moved to their place by display_hits' tables (HT_LO, HT_HI); those off the river
-; left out
-	ld a,(pd_byte)			; C: the 4 clocks' place: byte - 5
+; The decoration's row into the line's picture (rl_buf): its byte j's 4 clocks c = byte + j - 5
+; of the line's 40 (6 dots each, from dot 6 c: 4 c's in 3 bytes; those off the river left
+; out), each dot black or the line's pattern of the bank, the edge or the water (pd_init's
+; tables: which; drot: the patterns by c's last 2 bits): per c's last 2 bits, rd_c0-rd_c3,
+; their constants set for the line (KW: the water's, KB, KE, KK: what the bank's, the edge's,
+; black change in it). IY spent (render_line keeps it)
+	ld a,(pd_byte)			; C: c, HL: the byte, B: the bytes
 	sub 5
 	ld c,a
-	ld de,(pd_bitmap)
+	ld hl,(pd_bitmap)
 	ld a,(pd_width)
 	ld b,a
-.deco	ld a,c
-	cp 40				; (off the river; below 0 too)
-	jr nc,.dn
-	push bc
-	push de
-	push hl
-	ld a,c				; its first dot: 6 c
-	add a,a
-	add a,c
-	add a,a
-	ld (pd_x),a
-	ld a,(de)			; HL: the byte's black dots, the bank's, the edge's
-	ld l,a
-	ld h,high pd_black
-	ld a,c				; DE: the line's patterns for that place (c's last 2 bits:
-	and 3				; drot's)
-	ld b,a
-	ld a,(rl_pat)
-	add a,b
-	ld e,a
-	ld d,high drot
-	ld c,(hl)			; (C: its dots' black so far)
-	inc h
-	ld a,(de)			; the bank's
-	and (hl)
-	or c
-	ld c,a
-	inc h
-	ld a,e				; the edge's
-	add a,4
-	ld e,a
-	ld a,(de)
-	and (hl)
-	or c
-	ld c,a
-	ld a,(hl)			; the water's: the rest of the 6
-	dec h
-	or (hl)
-	dec h
-	or (hl)
-	cpl
-	and $FC
-	ld b,a
-	ld a,e
-	add a,4
-	ld e,a
-	ld a,(de)
-	and b
-	or c
-	ld c,a				; B, C: the dots in the byte, the next (HT_LO, HT_HI); D,
-	ld a,(pd_x)			; E: their mask
-	and 7
+1:	bit 7,c				; (c below 0: left out)
 	jr z,1F
-	add a,HT_LO
-	ld h,a
-	ld l,c
-	ld b,(hl)
-	ld l,$FC
-	ld d,(hl)
-	add a,HT_HI - HT_LO
-	ld h,a
-	ld e,(hl)
-	ld l,c
-	ld c,(hl)
-	jr 2F
-1:	ld b,c
-	ld c,a
-	ld de,$FC00
-2:	ld a,(pd_x)			; HL: its byte in the line
-	rrca
-	rrca
-	rrca
-	and 31
-	pop hl
-	push hl
-	add a,l
-	ld l,a
-	jr nc,1F
-	inc h
-1:	ld a,(hl)			; (the line's dots: its where its mask's are)
-	xor b
-	and d
-	xor (hl)
-	ld (hl),a
 	inc hl
-	ld a,(hl)
-	xor c
-	and e
-	xor (hl)
-	ld (hl),a
-	pop hl
-	pop de
-	pop bc
-.dn	inc de
 	inc c
-	dec b
-	jp nz,.deco
+	djnz 1B
+	ret
+1:	ld a,40				; (c 40 on: left out)
+	sub c
+	ret c
+	ret z
+	cp b
+	jr nc,1F
+	ld b,a
+1:	push hl
+	pop iy
+	ld ixl,b
+	ld a,(rl_pat)
+	ld l,a				; c's last 2 bits 0: the bank's, the edge's, the water's
+	ld h,high drot
+	ld d,(hl)
+	add a,4
+	ld l,a
+	ld e,(hl)
+	add a,4
+	ld l,a
+	ld b,(hl)
+	ld a,b
+	cpl
+	ld (rd_kk0 + 1),a
+	ld a,b
+	and $FC
+	ld (rd_kw0 + 1),a
+	ld a,d
+	xor b
+	ld (rd_kb0 + 1),a
+	ld a,e
+	xor b
+	ld (rd_ke0 + 1),a
+	ld a,l
+	sub 7
+	ld l,a				; c's last 2 bits 1: the bank's, the edge's, the water's
+	ld h,high drot
+	ld d,(hl)
+	add a,4
+	ld l,a
+	ld e,(hl)
+	add a,4
+	ld l,a
+	ld b,(hl)
+	ld a,b
+	cpl
+	ld (rd_kk1 + 1),a
+	ld a,b
+	and $FC
+	ld (rd_kw1 + 1),a
+	ld a,d
+	xor b
+	ld (rd_kb1 + 1),a
+	ld a,e
+	xor b
+	ld (rd_ke1 + 1),a
+	ld a,l
+	sub 7
+	ld l,a				; c's last 2 bits 2: the bank's, the edge's, the water's
+	ld h,high drot
+	ld d,(hl)
+	add a,4
+	ld l,a
+	ld e,(hl)
+	add a,4
+	ld l,a
+	ld b,(hl)
+	ld a,b
+	cpl
+	ld (rd_kk2 + 1),a
+	ld a,b
+	and $FC
+	ld (rd_kw2 + 1),a
+	ld a,d
+	xor b
+	ld (rd_kb2 + 1),a
+	ld a,e
+	xor b
+	ld (rd_ke2 + 1),a
+	ld a,l
+	sub 7
+	ld l,a				; c's last 2 bits 3: the bank's, the edge's, the water's
+	ld h,high drot
+	ld d,(hl)
+	add a,4
+	ld l,a
+	ld e,(hl)
+	add a,4
+	ld l,a
+	ld b,(hl)
+	ld a,b
+	cpl
+	ld (rd_kk3 + 1),a
+	ld a,b
+	and $FC
+	ld (rd_kw3 + 1),a
+	ld a,d
+	xor b
+	ld (rd_kb3 + 1),a
+	ld a,e
+	xor b
+	ld (rd_ke3 + 1),a
+	ld a,c				; HL: c's place in rl_buf: 3 (c >> 2), + 0, 0, 1, 2
+	and $FC
+	rrca
+	rrca
+	ld e,a
+	add a,a
+	add a,e
+	add a,low rl_buf
+	ld l,a
+	ld h,high rl_buf
+	ld a,c
+	and 3
+	jp z,rd_c0
+	dec a
+	jp z,rd_c1
+	inc l
+	dec a
+	jp z,rd_c2
+	inc l
+	jp rd_c3
+	assert ROW_BYTES / 3 * 4 == 40 && high rl_buf == high (rl_buf + ROW_BYTES)
+	assert pd_bank == pd_black + 256 && pd_edge == pd_bank + 256
+rd_c0			; dots 0-5 of a byte
+	ld c,(iy+0)			; A: the byte's 6 dots (bits 7-2) by the constants
+	inc iy
+	ld b,high pd_bank
+	ld a,(bc)
+rd_kb0	and 0
+	ld e,a
+	inc b
+	ld a,(bc)
+rd_ke0	and 0
+	xor e
+	ld e,a
+	ld b,high pd_black
+	ld a,(bc)
+rd_kk0	and 0
+	xor e
+rd_kw0	xor 0
+	ld e,a
+	ld a,(hl)
+	and $03
+	or e
+	ld (hl),a
+	dec ixl
+	ret z
+rd_c1			; dots 6-7, and 0-3 of the next
+	ld c,(iy+0)			; A: the byte's 6 dots (bits 7-2) by the constants
+	inc iy
+	ld b,high pd_bank
+	ld a,(bc)
+rd_kb1	and 0
+	ld e,a
+	inc b
+	ld a,(bc)
+rd_ke1	and 0
+	xor e
+	ld e,a
+	ld b,high pd_black
+	ld a,(bc)
+rd_kk1	and 0
+	xor e
+rd_kw1	xor 0
+	rlca
+	rlca
+	ld e,a
+	and $03
+	ld d,a
+	ld a,(hl)
+	and $FC
+	or d
+	ld (hl),a
+	inc l
+	ld a,e
+	and $F0
+	ld d,a
+	ld a,(hl)
+	and $0F
+	or d
+	ld (hl),a
+	dec ixl
+	ret z
+rd_c2			; dots 4-7, and 0-1 of the next
+	ld c,(iy+0)			; A: the byte's 6 dots (bits 7-2) by the constants
+	inc iy
+	ld b,high pd_bank
+	ld a,(bc)
+rd_kb2	and 0
+	ld e,a
+	inc b
+	ld a,(bc)
+rd_ke2	and 0
+	xor e
+	ld e,a
+	ld b,high pd_black
+	ld a,(bc)
+rd_kk2	and 0
+	xor e
+rd_kw2	xor 0
+	rlca
+	rlca
+	rlca
+	rlca
+	ld e,a
+	and $0F
+	ld d,a
+	ld a,(hl)
+	and $F0
+	or d
+	ld (hl),a
+	inc l
+	ld a,e
+	and $C0
+	ld d,a
+	ld a,(hl)
+	and $3F
+	or d
+	ld (hl),a
+	dec ixl
+	ret z
+rd_c3			; dots 2-7
+	ld c,(iy+0)			; A: the byte's 6 dots (bits 7-2) by the constants
+	inc iy
+	ld b,high pd_bank
+	ld a,(bc)
+rd_kb3	and 0
+	ld e,a
+	inc b
+	ld a,(bc)
+rd_ke3	and 0
+	xor e
+	ld e,a
+	ld b,high pd_black
+	ld a,(bc)
+rd_kk3	and 0
+	xor e
+rd_kw3	xor 0
+	rrca
+	rrca
+	and $3F
+	ld e,a
+	ld a,(hl)
+	and $C0
+	or e
+	ld (hl),a
+	inc l
+	dec ixl
+	jp nz,rd_c0
 	ret
 
 ; The patterns by a line's place (its last 2 bits: 12 bytes each): the bank, the edge, the
@@ -825,7 +987,6 @@ rl_bank:	ds 1			; its patterns: the bank's,
 rl_water:	ds 1			; the water's (LD HL,(rl_water - 1) the same),
 rl_edge:	ds 1			; the edge's
 rl_pat:		ds 1			; drot's for the line (its low byte)
-pd_x:		ds 1			; render_line's decoration: a byte's first dot
 rd_top:		ds 1			; the display's span_top
 pn_glyph:	ds 8			; the panel's character being drawn (panel_pn.asm)
 cp_row:		ds 1			; char_put, needle_put: the first row,
