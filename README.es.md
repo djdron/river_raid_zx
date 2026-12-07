@@ -89,7 +89,7 @@ Para compilar solo hace falta sjasmplus; las comprobaciones necesitan el resto y
 | `src/pentagon/` | el código propio del Pentagon, su Makefile, herramientas y comprobaciones ([pentagon/README.es.md](pentagon/README.es.md)) |
 | `Makefile`, `tools/` | `make` y `make check` para todos los ports, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
 | `.github/workflows/build.yml` | la compilación en GitHub: el .nex, el .spg y el .scl |
-| [docs/HOW_IT_WORKS.es.md](docs/HOW_IT_WORKS.es.md) | cómo se hacen la imagen, las colisiones y el sonido del Atari en el Next y en TS-Conf, para todos |
+| [docs/HOW_IT_WORKS.es.md](docs/HOW_IT_WORKS.es.md) | cómo se hacen la imagen, las colisiones y el sonido del Atari en el Next, en TS-Conf y en el Pentagon, para todos |
 | [next/NOTES.es.md](next/NOTES.es.md) | cómo está hecho el programa para el Next y qué se averiguó, con cifras |
 | [tsconf/NOTES.es.md](tsconf/NOTES.es.md) | lo propio del port para TS-Conf: la placa, la INT, la General Sound y el Covox, el arranque, con cifras |
 | [pentagon/NOTES.es.md](pentagon/NOTES.es.md) | lo propio del port para el Pentagon: la imagen detrás del haz, el código de las líneas del río, los sprites, el disco, con cifras |

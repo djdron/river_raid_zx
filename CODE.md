@@ -2,7 +2,7 @@
 
 English | [Русский](CODE.ru.md) | [Українська](CODE.uk.md) | [Deutsch](CODE.de.md) | [Polski](CODE.pl.md) | [Italiano](CODE.it.md) | [Español](CODE.es.md) | [中文](CODE.zh.md) | [日本語](CODE.ja.md)
 
-For Z80 programmers who want to read the code or make it faster: the code both ports share, in `src/` (the game's logic, the river's generator, the objects' placement and collisions, the panel's characters, the sound driver and POKEY's samples). For each file: what is in it, each routine's job, who calls it and when, how it works, and what it costs (the Next's ticks, A / B as in [next/CODE.md](next/CODE.md)). What differs between the machines is under `ifdef NEXTBUILD` / `TSBUILD`; each machine's own files are in [next/CODE.md](next/CODE.md) and [tsconf/CODE.md](tsconf/CODE.md). The why behind the design is in [next/NOTES.md](next/NOTES.md) and [HANDOFF.md](HANDOFF.md); the plain-words picture in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). The Pentagon port's own files (what differs under `PNBUILD`) are in [pentagon/CODE.md](pentagon/CODE.md).
+For Z80 programmers who want to read the code or make it faster: the code the ports share, in `src/` (the game's logic, the river's generator, the objects' placement and collisions, the panel's characters, the sound driver and POKEY's samples). For each file: what is in it, each routine's job, who calls it and when, how it works, and what it costs (the Next's ticks, A / B as in [next/CODE.md](next/CODE.md)). What differs between the machines is under `ifdef NEXTBUILD` / `TSBUILD` / `PNBUILD`; each machine's own files are in [next/CODE.md](next/CODE.md), [tsconf/CODE.md](tsconf/CODE.md) and [pentagon/CODE.md](pentagon/CODE.md). The why behind the design is in [next/NOTES.md](next/NOTES.md) and [HANDOFF.md](HANDOFF.md); the plain-words picture in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
 ## The order in a frame
 
@@ -44,7 +44,7 @@ the original's RAM addresses.
 | `swap_players`, `update_high_score`, `set_up_game`, `select_game` | | Two players, high score with its check bytes, the game number. | |
 | `show_lives`, `show_score`, `show_bridges`, … | the loop, the VBI | The panel's characters in Atari RAM ($1000). | 620 / 720 |
 | `print_bcd` | the `show_*` | B086: BCD bytes as digits, leading zeros blank. | 1 200 / 1 400 |
-| `read_input` | `main_frame` (not in test builds) | The keyboard (Q A O P, Space/M, Enter, G, H, CAPS + 1/2), Kempston 1 and 2 and the Mega Drive pad, into the Atari's stick, trigger and console bytes. T (on press) toggles `tm_show`, off: the fallback colour black. | — |
+| `read_input` | `main_frame` (not in test builds) | The keyboard (Q A O P, Space/M, Enter, G, H, CAPS + 1/2), Kempston 1 and 2 and the Mega Drive pad, into the Atari's stick, trigger and console bytes. T (on press) toggles `tm_show`, off: the fallback colour black. On TS-Conf and the Pentagon: no CAPS + 1/2, one Kempston for both players, no Mega Drive pad; CAPS + 3 TS-Conf's CPU speed. | — |
 
 ## game.asm: per-frame game parts and the VBI
 
@@ -188,12 +188,12 @@ burst mode with prescaler 55 (15 909 Hz), restarting at its end. Levels 0–240.
 | `pk_on`, `pk_off`, `pk_part*` | the loops | A tone's or the rest's turn at a pulse: the sample gets the change less the part before the turn, the next sample that part (no buzz from whole samples; the noise and the missile turn at the sample's start instead). | |
 | `pk_done` | the loops | The rest of the frame's ticks into `CH_D`, `CH_F`, the output kept. | |
 
-## ay_tones.asm: the pure tones on the AYs (both ports)
+## ay_tones.asm: the pure tones on the AYs (all ports)
 
 | routine | called | what and how | A / B |
 |---|---|---|---|
 | `ay_tables` | the start | N's fraction by AUDF into the port's `ay_fpal`, `ay_fntsc` (256 bytes each): round((AUDF + 1) × f / 256), f 116 PAL, 108 NTSC; N = 3 (AUDF + 1) + it (= (AUDF + 1) × 3.454 / 3.422). | once |
-| `ay_frame` | `pokey_frame` (Next), `snd_frame` (TS-Conf) | Each POKEY channel playing a pure tone (AUDC bits 7-4 1010 or 1110), unrolled (`ay_c1`–`ay_c4`, macro `AY_CH`): its AY channel's period from the table, the volume by `ay_vol`, the mixer's tone bit, its bit in `ay_mask` (the DAC or the card leaves it out); else volume 0. Then `ay_done`: the port's `ay_out`, only the registers the four channels use (15 on the Next, 14 on TS-Conf). | 600 / 600 |
+| `ay_frame` | `pokey_frame` (Next), `snd_frame` (TS-Conf), `gf_c` (Pentagon) | Each POKEY channel playing a pure tone (AUDC bits 7-4 1010 or 1110), unrolled (`ay_c1`–`ay_c4`, macro `AY_CH`): its AY channel's period from the table, the volume by `ay_vol`, the mixer's tone bit, its bit in `ay_mask` (the DAC or the card leaves it out); else volume 0. Then `ay_done`: the port's `ay_out`, only the registers the four channels use (15 on the Next, 14 on TS-Conf, 10 on the Pentagon). | 600 / 600 |
 | `ay_off` | sound off, the start | All the chips ($FF down to `AY_LAST`) quiet: mixers $3F, volumes 0. | |
 | `ay_vol` | `ay_frame` | POKEY's linear volume to the AY's nearest (the Next's YM table; from 8, the game's usual, the top). | |
 

@@ -1,4 +1,4 @@
-# River Raid (Atari 8-bit) → ZX Spectrum Next (and TS-Conf): project state
+# River Raid (Atari 8-bit) → ZX Spectrum Next (TS-Conf, Pentagon): project state
 
 English | [Русский](HANDOFF.ru.md) | [Українська](HANDOFF.uk.md) | [Deutsch](HANDOFF.de.md) | [Polski](HANDOFF.pl.md) | [Italiano](HANDOFF.it.md) | [Español](HANDOFF.es.md) | [中文](HANDOFF.zh.md) | [日本語](HANDOFF.ja.md)
 
@@ -18,12 +18,12 @@ There is no DLI any more, neither its cycles nor its loop: each object stands at
 
 Speed (in the core's ticks a frame's work; a 60 Hz frame is ~481 000 at 28 MHz, ~240 000 at 14 MHz; 50 Hz ~567 000 / ~283 000): the heaviest load, `-stress` from bridge 80 (all slots taken, full speed, firing all the time), NTSC at 14 MHz ~100 400 on average and ~140 500 at most (none late), PAL ~103 300 / ~142 100; at 28 MHz ~122 000 / ~157 600 NTSC, ~124 500 / ~159 500 PAL (the 28 MHz ticks include the memory wait states); the attract mode at 28 MHz PAL ~74 800 / ~99 100. The heaviest frame: the sound up to ~43 000 (the noise and the missile on the DAC, ~180 pulses a frame), the objects' placement and edge tests ~36 000, the sprites' collisions ~14 000, the river's new lines ~35 000. Now, from bridge 80 to 173 (60 000 frames, `-stress`, NTSC at 14 MHz): none late, ~101 000 on average, ~140 500 at most.
 
-The overview of both ports: [README.md](README.md); the Next's controls, building, checks: [next/README.md](next/README.md).
+The overview of all the ports: [README.md](README.md); the Next's controls, building, checks: [next/README.md](next/README.md).
 
 ## The TS-Conf port (src/tsconf/)
 A port to TS-Conf (ZX Evolution / Pentevo): its own files, Makefile and build in `src/tsconf/` (`make -C src/tsconf`), the game's code shared with the Next in `src/`; the details in [tsconf/README.md](tsconf/README.md). The game is complete there too: attract mode, games, panel, scrolling line, sound. Checked with `src/tsconf/build/tools/tscheck` on Xpeccy+'s TSConf core against the C++ port after every frame (the state, the bank colour by line) and the machine's picture of every frame pixel for pixel; attract, bots, `-stress` from bridge 80 at 14 and 7 MHz, with and without a General Sound, a NeoGS. Not run on a real board yet; the user runs the SPG from Wild Commander in his Xpeccy+.
 
-- **Code**: the game logic, display, river generator, collisions, the panel's characters, the sound driver and POKEY's emulation are the Next's, shared in `src/` (what differs under `ifdef NEXTBUILD` / `TSBUILD`: `mul` or adds, the speed keys, the pages); a behaviour change goes to the C++ port first, then into `src/`, and both ports are checked. TS-Conf's own, in `src/tsconf/`: `river_raid.asm` (memory, the frame loop, `apply`, `irq`), `render.asm`, `sprites.asm`, `display_objs.asm`, `sprite_pics.asm`, `panel_ts.asm`, `load_rom.asm`, `unpack.asm`, `sound_gs.asm`, `gs_load.asm`, `gs/` (the General Sound's program), `sound_covox.asm`, `sound_ay.asm` ([tsconf/CODE.md](tsconf/CODE.md)).
+- **Code**: the game logic, display, river generator, collisions, the panel's characters, the sound driver and POKEY's emulation are the Next's, shared in `src/` (what differs under `ifdef NEXTBUILD` / `TSBUILD`: `mul` or adds, the speed keys, the pages); a behaviour change goes to the C++ port first, then into `src/`, and all the ports are checked. TS-Conf's own, in `src/tsconf/`: `river_raid.asm` (memory, the frame loop, `apply`, `irq`), `render.asm`, `sprites.asm`, `display_objs.asm`, `sprite_pics.asm`, `panel_ts.asm`, `load_rom.asm`, `unpack.asm`, `sound_gs.asm`, `gs_load.asm`, `gs/` (the General Sound's program), `sound_covox.asm`, `sound_ay.asm` ([tsconf/CODE.md](tsconf/CODE.md)).
 - **Memory** (16K windows, MEMCONFIG $0E: RAM at $0000): $0000 the Atari's RAM (page 1; page 3, the start's work, while it runs), $4000 buffers (page 5), $8000 code and the cartridge at $A000 (page 2), $C000 code, buffers, stack (page 6); the river's picture from page 32 (16 colours, a line 256 bytes, 512 lines a ring scrolled by GYOFFS), tile map 7, tiles 8, sprites from 24. 14 MHz with the cache (SYSCONFIG $06). The Covox's `pk_channel` quotients: pages 48–79.
 - **The bank's colour by line**: one palette (PALSEL 0) with the bank's colours fixed in it (the two greens and the bridge road's: entries 1, 9-15); each new line's bank is drawn in its colour's entry (`line_bank`, as the C++ port's `lineBankColour`, worked out only by a bridge: `road_row`; nothing switched per line), so the colour goes with the line and the INT comes only twice a frame (the scrolling line's X, the frame). The user's idea. Before: a palette per colour and the INT moved down the frame setting PALSEL (and before that CRAM per line, which glitched at 7 MHz).
 - **Sprites**: the SFILE's entries are always the same, each sprite its own (`spr_list`: the decorations 2 each, the objects one per slot, the players and missiles; a hidden one's ACT off), written straight each frame and copied by one DMA (`sfile_put`); the objects' pictures made at the start at 16, 32 and 64 dots wide (no scale), found by kind, type and mirroring (`obj_pic`); S0 under tile layer 0, the needle and logo (S1) over the panel.
@@ -62,8 +62,8 @@ A port to the Pentagon 128 (Z80 at 3.5 MHz, 128K, one AY, TR-DOS): its own files
 | `src/game.asm` | attract mode start, `prepare`, the objects' movement, the VBI (colours, scrolling line, POKEY's counter) |
 | `src/sound.asm`, `src/next/sound_frame.asm` (page 13), `src/sound_pulses.asm`, `src/next/sound_ay.asm`, `src/next/sound_ay_run.asm` | the sound driver (POKEY's registers), pure tones on the AY, POKEY emulated into the DMA's ring, the DMA and DAC set up (the channels' pulses in page 6, the AY's per-frame code with `pokey_frame` in page 13: the DMA reads the ring at $7C00 through the MMU, so nothing may map another page at $6000-$7FFF while the sound plays) |
 | `src/pokey_ring.asm` | POKEY into a ring of samples on another Z80: the General Sound's program and TS-Conf's sound on the Covox (`pokey_frame`, `snd_fill`, `snd_sum`, `poly_make`, `tables_make`) |
-| `src/ay_tones.asm` | POKEY's pure tones on the AYs, shared by both ports (`ay_frame`, `ay_tables`, `ay_off`; each port says its chips and the registers' places: `src/next/sound_ay_run.asm`, `src/tsconf/sound_ay.asm`) |
-| `src/next/`, `src/tsconf/` | each machine's own files, its Makefile, `tools/` and `build/`; the rest of `src/` is shared |
+| `src/ay_tones.asm` | POKEY's pure tones on the AYs, shared by all the ports (`ay_frame`, `ay_tables`, `ay_off`; each port says its chips and the registers' places: `src/next/sound_ay_run.asm`, `src/tsconf/sound_ay.asm`, `src/pentagon/sound_ay.asm`) |
+| `src/next/`, `src/tsconf/`, `src/pentagon/` | each machine's own files, its Makefile, `tools/` and `build/`; the rest of `src/` is shared |
 | `src/play.asm` | the main loop: controls, pause, the plane, explosions, crashes, resets, new games |
 | `src/panel.asm` | the panel's characters (page 6): `panel_put` writes one only if it changed and lists it for `panel_frame`; `print_bcd`, `show_lives` print nothing that is already there (`pb_cache`, `sl_last`) |
 | `src/display_simple.asm` | the display: each object at its slot's y (IY at its fields where the game keeps them; its sprites written by `ds_obj`), the object's collisions (`dh_obj`), its edge (`ds_edge_test`) |
@@ -84,11 +84,10 @@ A port to the Pentagon 128 (Z80 at 3.5 MHz, 128K, one AY, TR-DOS): its own files
 | `src/next/tools/prof.py` | per-routine time from nxcheck's histograms |
 | [next/NOTES.md](next/NOTES.md) | how it is done and what was found, with numbers |
 | [tsconf/NOTES.md](tsconf/NOTES.md) | the TS-Conf port's own: the board, the INT, the General Sound, the start, with numbers |
-| [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) | how the Atari's picture, collisions and sound are made on the Next and on TS-Conf, for everyone |
-| [CODE.md](CODE.md) | the code both ports share, routine by routine: the game, the river, the collisions, the sound |
+| [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) | how the Atari's picture, collisions and sound are made on the Next, on TS-Conf and on the Pentagon, for everyone |
+| [CODE.md](CODE.md) | the code the ports share, routine by routine: the game, the river, the collisions, the sound |
 | [next/CODE.md](next/CODE.md) | the Next's own files routine by routine, with the numbers measured on it |
 | [tsconf/CODE.md](tsconf/CODE.md) | the TS-Conf port's own files the same way, the changes to the shared ones, and how the two machines differ |
-| `src/pentagon/` | the Pentagon port's own files, its Makefile, `tools/` (pncheck) and `build/` |
 | [pentagon/NOTES.md](pentagon/NOTES.md) | the Pentagon port's own: the cycle, drawing behind the beam, the river's code, the sprites, with numbers |
 | [pentagon/CODE.md](pentagon/CODE.md) | the Pentagon port's own files routine by routine |
 
@@ -105,7 +104,7 @@ A port to the Pentagon 128 (Z80 at 3.5 MHz, 128K, one AY, TR-DOS): its own files
 ## Environment limits
 - sjasmplus 1.24.1 (commit 5c44bea), Xpeccy+ commit 0ec06e33, river_raid commit 7c3ac8c (branch `oop`): `tools/get_deps.sh`. Every change of the C++ port that the program follows needs this commit moved too. Xpeccy+ 2026.10.1 (the user's) draws lines below the visible ones that the headless core does not (`NXFULL=1` writes the whole frame buffer).
 - Xpeccy+'s Next core is used headless through libxpeccy: no firmware (palettes start at 0), not `comp_power_on`; at 60 Hz its picture starts at Layer 2 row 0, at 50 Hz at 24.
-- The checks need the ROM; CI (`.github/workflows/build.yml`) only builds: the .nex and the .spg (artifacts without a zip).
+- The checks need the ROM; CI (`.github/workflows/build.yml`) only builds: the .nex, the .spg and the .scl (artifacts without a zip).
 - Code is indented with tabs. Documentation: `X.md` in English, `X.ru.md` in Russian, and `X.uk.md`, `X.de.md`, `X.pl.md`, `X.it.md`, `X.es.md`, `X.zh.md`, `X.ja.md` (as the C++ port's). `tools/doc_languages.py` writes the language line under each title (a new translation: the word LANGUAGES there). A change to a document goes into every language.
 - Commits: author `djdron <djdron@gmail.com>`, message ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`, no session link.
 

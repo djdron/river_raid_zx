@@ -65,7 +65,7 @@ make -C src/next   # Next のものだけ（make -C src/tsconf、make -C src/pen
 | `src/pentagon/` | Pentagon 独自のコード、その Makefile、ツール、照合（[pentagon/README.ja.md](pentagon/README.ja.md)） |
 | `Makefile`、`tools/` | 全移植の `make` と `make check`、`make deps`（`tools/get_deps.sh`）、`tools/doc_languages.py` |
 | `.github/workflows/build.yml` | GitHub でのビルド：.nex、.spg、.scl |
-| [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md) | Atari の画面・衝突・サウンドを Next と TS-Conf でどう作っているか、誰にでも読める説明 |
+| [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md) | Atari の画面・衝突・サウンドを Next、TS-Conf、Pentagon でどう作っているか、誰にでも読める説明 |
 | [next/NOTES.ja.md](next/NOTES.ja.md) | Next のプログラムの作り方と分かったこと、数値つき |
 | [tsconf/NOTES.ja.md](tsconf/NOTES.ja.md) | TS-Conf 移植独自の部分：ボード、割り込み、General Sound と Covox、起動、数値つき |
 | [pentagon/NOTES.ja.md](pentagon/NOTES.ja.md) | Pentagon 移植独自の部分：ビームの後ろから描く画面、川の行のコード、スプライト、ディスク、数値つき |

@@ -2,7 +2,7 @@
 
 [English](CODE.md) | [Русский](CODE.ru.md) | [Українська](CODE.uk.md) | [Deutsch](CODE.de.md) | [Polski](CODE.pl.md) | [Italiano](CODE.it.md) | [Español](CODE.es.md) | [中文](CODE.zh.md) | 日本語
 
-コードを読みたい、あるいは速くしたい Z80 プログラマ向け：両移植が `src/` で共有するコード（ゲームロジック、川の生成器、オブジェクトの配置と衝突、パネルの文字、サウンドドライバと POKEY のサンプル）。ファイルごとに：中身、各ルーチンの仕事、誰がいつ呼ぶか、どう動くか、コスト（Next のクロック、A / B は [next/CODE.ja.md](next/CODE.ja.md) と同じ）。機種ごとの違いは `ifdef NEXTBUILD` / `TSBUILD` の下；各機種独自のファイルは [next/CODE.ja.md](next/CODE.ja.md) と [tsconf/CODE.ja.md](tsconf/CODE.ja.md)。設計の理由は [next/NOTES.ja.md](next/NOTES.ja.md) と [HANDOFF.ja.md](HANDOFF.ja.md)；平易な説明は [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md)。Pentagon 版独自のファイル（違いは `PNBUILD` の下）は [pentagon/CODE.ja.md](pentagon/CODE.ja.md) にあります。
+コードを読みたい、あるいは速くしたい Z80 プログラマ向け：各移植が `src/` で共有するコード（ゲームロジック、川の生成器、オブジェクトの配置と衝突、パネルの文字、サウンドドライバと POKEY のサンプル）。ファイルごとに：中身、各ルーチンの仕事、誰がいつ呼ぶか、どう動くか、コスト（Next のクロック、A / B は [next/CODE.ja.md](next/CODE.ja.md) と同じ）。機種ごとの違いは `ifdef NEXTBUILD` / `TSBUILD` / `PNBUILD` の下；各機種独自のファイルは [next/CODE.ja.md](next/CODE.ja.md)、[tsconf/CODE.ja.md](tsconf/CODE.ja.md) と [pentagon/CODE.ja.md](pentagon/CODE.ja.md)。設計の理由は [next/NOTES.ja.md](next/NOTES.ja.md) と [HANDOFF.ja.md](HANDOFF.ja.md)；平易な説明は [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md)。
 
 ## 1 フレームの中の順序
 
@@ -43,7 +43,7 @@
 | `swap_players`、`update_high_score`、`set_up_game`、`select_game` | | 2 人プレイ、チェックバイト付きのハイスコア、ゲーム番号。 | |
 | `show_lives`、`show_score`、`show_bridges` など | ループ、VBI | パネルの文字を Atari の RAM（$1000）へ。 | 620 / 720 |
 | `print_bcd` | 各 `show_*` | B086：BCD バイトを数字に、先頭のゼロは空白。 | 1 200 / 1 400 |
-| `read_input` | `main_frame`（テストビルドでは無し） | キーボード（Q A O P、スペース/M、Enter、G、H、CAPS + 1/2）、Kempston 1 と 2、Mega Drive パッドを Atari のジョイスティック、トリガ、コンソールのバイトへ。T（押した時）で `tm_show` を切り替え、オフ時の代替色は黒。 | — |
+| `read_input` | `main_frame`（テストビルドでは無し） | キーボード（Q A O P、スペース/M、Enter、G、H、CAPS + 1/2）、Kempston 1 と 2、Mega Drive パッドを Atari のジョイスティック、トリガ、コンソールのバイトへ。T（押した時）で `tm_show` を切り替え、オフ時の代替色は黒。TS-Conf と Pentagon では：CAPS + 1/2 なし、Kempston は 1 つを両プレイヤーで、メガドライブパッドなし；CAPS + 3 は TS-Conf の CPU 速度。 | — |
 
 ## game.asm：フレームごとのゲーム部分と VBI
 
@@ -171,12 +171,12 @@ C++ 移植の `displayGeometry`（その唯一の表示、`oop` ブランチ）�
 | `pk_on`、`pk_off`、`pk_part*` | 各ループ | 音程やその他のパルスでの反転：そのサンプルには反転前の部分を引いた変化量、次のサンプルにはその部分（サンプル単位の反転によるうなりを避ける。ノイズとミサイルはサンプルの始まりで反転）。 | |
 | `pk_done` | 各ループ | フレームの残り tick を `CH_D`、`CH_F` へ、出力を保存。 | |
 
-## ay_tones.asm：AY の純音（両移植）
+## ay_tones.asm：AY の純音（全移植）
 
 | ルーチン | 呼び出し | 何をどうする | A / B |
 |---|---|---|---|
 | `ay_tables` | 起動時 | AUDF ごとの N の端数を移植の `ay_fpal`、`ay_fntsc`（各 256 バイト）へ：round((AUDF + 1) × f / 256)、f は PAL 116、NTSC 108；N = 3 (AUDF + 1) + それ（= (AUDF + 1) × 3.454 / 3.422）。 | 1 回 |
-| `ay_frame` | `pokey_frame`（Next）、`snd_frame`（TS-Conf） | 純音を鳴らす POKEY のチャンネルごと（AUDC のビット 7-4 が 1010 か 1110）、展開して（`ay_c1`–`ay_c4`、マクロ `AY_CH`）：表から AY チャンネルの周期、`ay_vol` で音量、ミキサーのトーンビット、`ay_mask` のビット（DAC やカードはそれを除く）；そうでなければ音量 0。その後 `ay_done`：移植の `ay_out`、4 チャンネルが使うレジスターだけ（Next 15 個、TS-Conf 14 個）。 | 600 / 600 |
+| `ay_frame` | `pokey_frame`（Next）、`snd_frame`（TS-Conf）、`gf_c`（Pentagon） | 純音を鳴らす POKEY のチャンネルごと（AUDC のビット 7-4 が 1010 か 1110）、展開して（`ay_c1`–`ay_c4`、マクロ `AY_CH`）：表から AY チャンネルの周期、`ay_vol` で音量、ミキサーのトーンビット、`ay_mask` のビット（DAC やカードはそれを除く）；そうでなければ音量 0。その後 `ay_done`：移植の `ay_out`、4 チャンネルが使うレジスターだけ（Next 15 個、TS-Conf 14 個、Pentagon 10 個）。 | 600 / 600 |
 | `ay_off` | サウンドオフ、起動時 | すべてのチップ（$FF から `AY_LAST` まで）を無音に：ミキサー $3F、音量 0。 | |
 | `ay_vol` | `ay_frame` | POKEY の線形の音量を AY の最も近い音量へ（Next の YM 表；ゲームでふつうの 8 から最大）。 | |
 

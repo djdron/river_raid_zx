@@ -88,7 +88,7 @@ Building needs only sjasmplus; the checks need the rest and your ROM at `rom/Riv
 | `src/pentagon/` | the Pentagon's own code, its Makefile, tools and checks ([pentagon/README.md](pentagon/README.md)) |
 | `Makefile`, `tools/` | `make` and `make check` for all the ports, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
 | `.github/workflows/build.yml` | the build on GitHub: the .nex, the .spg and the .scl |
-| [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) | how the Atari's picture, collisions and sound are made on the Next and on TS-Conf, for everyone |
+| [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) | how the Atari's picture, collisions and sound are made on the Next, on TS-Conf and on the Pentagon, for everyone |
 | [next/NOTES.md](next/NOTES.md) | how the Next's program is done and what was found, with numbers |
 | [tsconf/NOTES.md](tsconf/NOTES.md) | the TS-Conf port's own: the board, the INT, the General Sound and the Covox, the start, with numbers |
 | [pentagon/NOTES.md](pentagon/NOTES.md) | the Pentagon port's own: the picture drawn behind the beam, the river lines' code, the sprites, the disk, with numbers |

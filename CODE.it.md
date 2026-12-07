@@ -2,7 +2,7 @@
 
 [English](CODE.md) | [Русский](CODE.ru.md) | [Українська](CODE.uk.md) | [Deutsch](CODE.de.md) | [Polski](CODE.pl.md) | Italiano | [Español](CODE.es.md) | [中文](CODE.zh.md) | [日本語](CODE.ja.md)
 
-Per programmatori Z80 che vogliono leggere il codice o renderlo più veloce: il codice che i due port condividono in `src/` (la logica del gioco, il generatore del fiume, il posizionamento degli oggetti e le collisioni, i caratteri del pannello, il driver audio e i campioni di POKEY). Per ogni file: cosa contiene, il compito di ogni routine, chi la chiama e quando, come funziona e quanto costa (i tick del Next, A / B come in [next/CODE.it.md](next/CODE.it.md)). Ciò che differisce tra le macchine è sotto `ifdef NEXTBUILD` / `TSBUILD`; i file propri di ogni macchina sono in [next/CODE.it.md](next/CODE.it.md) e [tsconf/CODE.it.md](tsconf/CODE.it.md). Il perché del progetto è in [next/NOTES.it.md](next/NOTES.it.md) e [HANDOFF.it.md](HANDOFF.it.md); il quadro a parole semplici in [docs/HOW_IT_WORKS.it.md](docs/HOW_IT_WORKS.it.md). I file propri del port per il Pentagon (ciò che cambia, sotto `PNBUILD`) sono in [pentagon/CODE.it.md](pentagon/CODE.it.md).
+Per programmatori Z80 che vogliono leggere il codice o renderlo più veloce: il codice che i port condividono in `src/` (la logica del gioco, il generatore del fiume, il posizionamento degli oggetti e le collisioni, i caratteri del pannello, il driver audio e i campioni di POKEY). Per ogni file: cosa contiene, il compito di ogni routine, chi la chiama e quando, come funziona e quanto costa (i tick del Next, A / B come in [next/CODE.it.md](next/CODE.it.md)). Ciò che differisce tra le macchine è sotto `ifdef NEXTBUILD` / `TSBUILD` / `PNBUILD`; i file propri di ogni macchina sono in [next/CODE.it.md](next/CODE.it.md), [tsconf/CODE.it.md](tsconf/CODE.it.md) e [pentagon/CODE.it.md](pentagon/CODE.it.md). Il perché del progetto è in [next/NOTES.it.md](next/NOTES.it.md) e [HANDOFF.it.md](HANDOFF.it.md); il quadro a parole semplici in [docs/HOW_IT_WORKS.it.md](docs/HOW_IT_WORKS.it.md).
 
 ## L'ordine nel fotogramma
 
@@ -44,7 +44,7 @@ Lo stato sta agli indirizzi della RAM dell'originale.
 | `swap_players`, `update_high_score`, `set_up_game`, `select_game` | | Due giocatori, record con i suoi byte di controllo, il numero di partita. | |
 | `show_lives`, `show_score`, `show_bridges`, … | il ciclo, il VBI | I caratteri del pannello nella RAM dell'Atari ($1000). | 620 / 720 |
 | `print_bcd` | le `show_*` | B086: byte BCD come cifre, zeri iniziali vuoti. | 1 200 / 1 400 |
-| `read_input` | `main_frame` (non nelle build di prova) | La tastiera (Q A O P, Spazio/M, Invio, G, H, CAPS + 1/2), Kempston 1 e 2 e il pad Mega Drive nei byte di joystick, grilletto e console dell'Atari. T (alla pressione) commuta `tm_show`, spento: il colore di fallback nero. | — |
+| `read_input` | `main_frame` (non nelle build di prova) | La tastiera (Q A O P, Spazio/M, Invio, G, H, CAPS + 1/2), Kempston 1 e 2 e il pad Mega Drive nei byte di joystick, grilletto e console dell'Atari. T (alla pressione) commuta `tm_show`, spento: il colore di fallback nero. Su TS-Conf e sul Pentagon: niente CAPS + 1/2, un solo Kempston per entrambi i giocatori, niente pad Mega Drive; CAPS + 3 la velocità della CPU di TS-Conf. | — |
 
 ## game.asm: parti del gioco per fotogramma e il VBI
 
@@ -193,12 +193,12 @@ modalità burst con prescaler 55 (15 909 Hz), riavviato alla fine. Livelli 0–2
 | `pk_on`, `pk_off`, `pk_part*` | i cicli | La commutazione di un tono o del resto a un impulso: il campione riceve il cambio meno la parte prima della commutazione, il campione successivo quella parte (nessun ronzio da campioni interi; il rumore e il missile commutano invece all'inizio del campione). | |
 | `pk_done` | i cicli | Il resto dei tick del fotogramma in `CH_D`, `CH_F`, l'uscita conservata. | |
 
-## ay_tones.asm: i toni puri sugli AY (entrambi i port)
+## ay_tones.asm: i toni puri sugli AY (tutti i port)
 
 | routine | chiamata | cosa e come | A / B |
 |---|---|---|---|
 | `ay_tables` | l'avvio | La frazione di N per AUDF in `ay_fpal`, `ay_fntsc` del port (256 byte ciascuna): round((AUDF + 1) × f / 256), f 116 PAL, 108 NTSC; N = 3 (AUDF + 1) + essa (= (AUDF + 1) × 3,454 / 3,422). | una volta |
-| `ay_frame` | `pokey_frame` (Next), `snd_frame` (TS-Conf) | Ogni canale POKEY con un tono puro (bit 7-4 di AUDC 1010 o 1110), srotolato (`ay_c1`–`ay_c4`, macro `AY_CH`): il periodo del suo canale AY dalla tabella, il volume con `ay_vol`, il bit del tono nel mixer, il suo bit in `ay_mask` (il DAC o la scheda lo lascia fuori); altrimenti volume 0. Poi `ay_done`: l'`ay_out` del port, solo i registri che usano i quattro canali (15 sul Next, 14 su TS-Conf). | 600 / 600 |
+| `ay_frame` | `pokey_frame` (Next), `snd_frame` (TS-Conf), `gf_c` (Pentagon) | Ogni canale POKEY con un tono puro (bit 7-4 di AUDC 1010 o 1110), srotolato (`ay_c1`–`ay_c4`, macro `AY_CH`): il periodo del suo canale AY dalla tabella, il volume con `ay_vol`, il bit del tono nel mixer, il suo bit in `ay_mask` (il DAC o la scheda lo lascia fuori); altrimenti volume 0. Poi `ay_done`: l'`ay_out` del port, solo i registri che usano i quattro canali (15 sul Next, 14 su TS-Conf, 10 sul Pentagon). | 600 / 600 |
 | `ay_off` | suono spento, l'avvio | Tutti i chip (da $FF in giù fino a `AY_LAST`) zitti: mixer $3F, volumi 0. | |
 | `ay_vol` | `ay_frame` | Il volume lineare di POKEY al più vicino dell'AY (la tabella YM del Next; da 8, il solito del gioco, il massimo). | |
 

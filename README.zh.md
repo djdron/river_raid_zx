@@ -67,7 +67,7 @@ make -C src/next   # 只构建 Next 的（make -C src/tsconf、make -C src/penta
 | `src/pentagon/` | Pentagon 自己的代码、它的 Makefile、工具和核对（[pentagon/README.zh.md](pentagon/README.zh.md)） |
 | `Makefile`、`tools/` | 所有移植的 `make` 和 `make check`，`make deps`（`tools/get_deps.sh`），`tools/doc_languages.py` |
 | `.github/workflows/build.yml` | GitHub 上的构建：.nex、.spg 和 .scl |
-| [docs/HOW_IT_WORKS.zh.md](docs/HOW_IT_WORKS.zh.md) | Atari 的画面、碰撞和声音在 Next 和 TS-Conf 上是怎样做出来的，面向所有人 |
+| [docs/HOW_IT_WORKS.zh.md](docs/HOW_IT_WORKS.zh.md) | Atari 的画面、碰撞和声音在 Next、TS-Conf 和 Pentagon 上是怎样做出来的，面向所有人 |
 | [next/NOTES.zh.md](next/NOTES.zh.md) | Next 的程序是怎样做的、发现了什么，附数字 |
 | [tsconf/NOTES.zh.md](tsconf/NOTES.zh.md) | TS-Conf 移植自己的部分：主板、中断、General Sound 和 Covox、启动，附数字 |
 | [pentagon/NOTES.zh.md](pentagon/NOTES.zh.md) | Pentagon 移植自己的部分：跟在扫描线后面画的画面、河流各行的代码、精灵、磁盘，附数字 |

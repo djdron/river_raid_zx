@@ -1,4 +1,4 @@
-# River Raid（Atari 8 位机）→ ZX Spectrum Next（及 TS-Conf）：项目状态
+# River Raid（Atari 8 位机）→ ZX Spectrum Next（TS-Conf、Pentagon）：项目状态
 
 [English](HANDOFF.md) | [Русский](HANDOFF.ru.md) | [Українська](HANDOFF.uk.md) | [Deutsch](HANDOFF.de.md) | [Polski](HANDOFF.pl.md) | [Italiano](HANDOFF.it.md) | [Español](HANDOFF.es.md) | 中文 | [日本語](HANDOFF.ja.md)
 
@@ -18,12 +18,12 @@ DLI 已经完全没有了，它的时钟周期和它的循环都没有了：每�
 
 速度（一帧的工作量，以核心的时钟计；60 Hz 的一帧在 28 MHz 下约 481 000，在 14 MHz 下约 240 000；50 Hz 约 567 000 / 约 283 000）：最重的负载，从第 80 座桥开始的 `-stress`（所有槽位占满、全速、一直开火），NTSC 14 MHz 下平均约 100 400，最多约 140 500（没有迟到），PAL 约 103 300 / 约 142 100；28 MHz 下 NTSC 约 122 000 / 约 157 600，PAL 约 124 500 / 约 159 500（28 MHz 的时钟包含内存等待）；演示模式在 28 MHz PAL 下约 74 800 / 约 99 100。最重的一帧：声音最多约 43 000（DAC 上的噪声和导弹，每帧约 180 个脉冲），物体的放置和边缘测试约 36 000，精灵的碰撞约 14 000，河流的新行约 35 000。现在从第 80 座桥到第 173 座（60 000 帧，`-stress`，NTSC，14 MHz）：没有迟到，平均约 101 000，最多约 140 500。
 
-两个移植的概述：[README.zh.md](README.zh.md)；Next 的操作、构建和检查：[next/README.zh.md](next/README.zh.md)。
+所有移植的概述：[README.zh.md](README.zh.md)；Next 的操作、构建和检查：[next/README.zh.md](next/README.zh.md)。
 
 ## TS-Conf 移植（src/tsconf/）
 TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和构建在 `src/tsconf/` 中（`make -C src/tsconf`），游戏代码与 Next 共用，在 `src/` 中；详情见 [tsconf/README.zh.md](tsconf/README.zh.md)。那里的游戏也是完整的：演示模式、游戏、面板、滚动字幕、声音。用 `src/tsconf/build/tools/tscheck` 在 Xpeccy+ 的 TSConf 核心上与 C++ 移植在每帧之后核对（状态、每行的河岸颜色），并逐像素核对机器每一帧的画面；演示、机器人、14 和 7 MHz 下从第 80 座桥开始的 `-stress`，有和没有 General Sound，以及 NeoGS。还没有在真正的板子上运行过；用户在他的 Xpeccy+ 中从 Wild Commander 启动 SPG。
 
-- **代码**：游戏逻辑、显示、河流生成器、碰撞、面板的字符、声音驱动和 POKEY 的模拟都是 Next 的，共用于 `src/` 中（不同之处放在 `ifdef NEXTBUILD` / `TSBUILD` 下：`mul` 或加法、速度键、内存页）；行为的改动先进入 C++ 移植，再进入 `src/`，两个移植都要核对。TS-Conf 自己的，在 `src/tsconf/` 中：`river_raid.asm` (内存、帧循环、`apply`、`irq`), `render.asm`, `sprites.asm`, `display_objs.asm`, `sprite_pics.asm`, `panel_ts.asm`, `load_rom.asm`, `unpack.asm`, `sound_gs.asm`, `gs_load.asm`, `gs/` (General Sound 的程序), `sound_covox.asm`、`sound_ay.asm`（[tsconf/CODE.zh.md](tsconf/CODE.zh.md)）。
+- **代码**：游戏逻辑、显示、河流生成器、碰撞、面板的字符、声音驱动和 POKEY 的模拟都是 Next 的，共用于 `src/` 中（不同之处放在 `ifdef NEXTBUILD` / `TSBUILD` 下：`mul` 或加法、速度键、内存页）；行为的改动先进入 C++ 移植，再进入 `src/`，所有移植都要核对。TS-Conf 自己的，在 `src/tsconf/` 中：`river_raid.asm` (内存、帧循环、`apply`、`irq`), `render.asm`, `sprites.asm`, `display_objs.asm`, `sprite_pics.asm`, `panel_ts.asm`, `load_rom.asm`, `unpack.asm`, `sound_gs.asm`, `gs_load.asm`, `gs/` (General Sound 的程序), `sound_covox.asm`、`sound_ay.asm`（[tsconf/CODE.zh.md](tsconf/CODE.zh.md)）。
 - **内存**（16K 窗口，MEMCONFIG $0E：$0000 处为 RAM）：$0000 Atari 的 RAM（第 1 页；启动工作期间为第 3 页），$4000 缓冲区（第 5 页），$8000 代码，卡带在 $A000（第 2 页），$C000 代码、缓冲区、栈（第 6 页）；河流的画面从第 32 页开始（16 色，一行 256 字节，512 行成环，用 GYOFFS 滚动），图块地图第 7 页，图块第 8 页，精灵从第 24 页开始。14 MHz 带缓存（SYSCONFIG $06）。Covox 上 `pk_channel` 的商：第 48–79 页。
 - **按行的河岸颜色**：一个调色板（PALSEL 0），其中河岸的颜色是固定的（两种绿色和桥上道路的颜色：条目 1、9-15）；每个新行的河岸用它的颜色所在的条目来画（`line_bank`，与 C++ 移植的 `lineBankColour` 相同，只在桥附近计算：`road_row`；不按行切换任何东西），所以颜色随行走，INT 每帧只来两次（滚动字幕的 X、帧）。这是用户的主意。以前：每种颜色一个调色板，INT 沿着帧往下走并设置 PALSEL（更早是每行写 CRAM，在 7 MHz 下会出错）。
 - **精灵**：SFILE 的条目始终相同，每个精灵有自己的条目（`spr_list`：装饰每个 2 个，物体每个槽位一个，玩家和导弹；隐藏的关掉 ACT），每帧直接写入并用一次 DMA 复制（`sfile_put`）；物体的画面在启动时做成 16、32 和 64 点宽（没有缩放），按种类、类型和镜像查找（`obj_pic`）；S0 在图块层 0 之下，指针和标志（S1）在面板之上。
@@ -62,8 +62,8 @@ TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和
 | `src/game.asm` | 演示模式的开始、`prepare`、物体的移动、VBI（颜色、滚动字幕、POKEY 计数器） |
 | `src/sound.asm`、`src/next/sound_frame.asm`、`src/sound_pulses.asm`、`src/next/sound_ay.asm`、`src/next/sound_ay_run.asm` | 声音驱动（POKEY 寄存器）、AY 上的纯音、把 POKEY 仿真到 DMA 的环、DMA 和 DAC 的设置（声道的脉冲在第 6 页，AY 的每帧代码和 `pokey_frame` 在第 13 页：DMA 通过 MMU 读取 $7C00 处的环，所以声音播放时不能在 $6000-$7FFF 映射别的页） |
 | `src/pokey_ring.asm` | 在另一个 Z80 上把 POKEY 变成采样环：General Sound 的程序和 TS-Conf 在 Covox 上的声音（`pokey_frame`、`snd_fill`、`snd_sum`、`poly_make`、`tables_make`） |
-| `src/ay_tones.asm` | POKEY 的纯音放到 AY 上，两个移植共用（`ay_frame`、`ay_tables`、`ay_off`；各移植自己说明芯片和寄存器的位置：`src/next/sound_ay_run.asm`、`src/tsconf/sound_ay.asm`） |
-| `src/next/`、`src/tsconf/` | 各台机器自己的文件、它的 Makefile、`tools/` 和 `build/`；`src/` 中其余的是共用的 |
+| `src/ay_tones.asm` | POKEY 的纯音放到 AY 上，所有移植共用（`ay_frame`、`ay_tables`、`ay_off`；各移植自己说明芯片和寄存器的位置：`src/next/sound_ay_run.asm`、`src/tsconf/sound_ay.asm`、`src/pentagon/sound_ay.asm`） |
+| `src/next/`、`src/tsconf/`、`src/pentagon/` | 各台机器自己的文件、它的 Makefile、`tools/` 和 `build/`；`src/` 中其余的是共用的 |
 | `src/play.asm` | 主循环：操作、暂停、飞机、爆炸、坠毁、复位、新游戏 |
 | `src/panel.asm` | 面板字符（第 6 页）：`panel_put` 只在字符变化时写入，并把它记入 `panel_frame` 的列表；`print_bcd`、`show_lives` 不打印已有的内容（`pb_cache`、`sl_last`） |
 | `src/display_simple.asm` | 显示：每个物体在它槽位的 y 上（IY 指向游戏保存它字段的地方；它的精灵由 `ds_obj` 写入），物体的碰撞（`dh_obj`），它的边缘（`ds_edge_test`） |
@@ -84,11 +84,10 @@ TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和
 | `src/next/tools/prof.py` | 根据 nxcheck 的直方图统计各例程耗时 |
 | [next/NOTES.zh.md](next/NOTES.zh.md) | 做法和发现，附数据 |
 | [tsconf/NOTES.zh.md](tsconf/NOTES.zh.md) | TS-Conf 移植自己的部分：主板、中断、General Sound、启动，附数据 |
-| [docs/HOW_IT_WORKS.zh.md](docs/HOW_IT_WORKS.zh.md) | Atari 的画面、碰撞和声音如何在 Next 和 TS-Conf 上实现，面向所有人 |
-| [CODE.zh.md](CODE.zh.md) | 两个移植共用的代码，逐个例程：游戏、河流、碰撞、声音 |
+| [docs/HOW_IT_WORKS.zh.md](docs/HOW_IT_WORKS.zh.md) | Atari 的画面、碰撞和声音如何在 Next、TS-Conf 和 Pentagon 上实现，面向所有人 |
+| [CODE.zh.md](CODE.zh.md) | 各移植共用的代码，逐个例程：游戏、河流、碰撞、声音 |
 | [next/CODE.zh.md](next/CODE.zh.md) | Next 自己的文件，逐个例程，附在它上面测得的数字 |
 | [tsconf/CODE.zh.md](tsconf/CODE.zh.md) | TS-Conf 移植自己的文件（同样的写法）、对共用文件的改动，以及两台机器的区别 |
-| `src/pentagon/` | Pentagon 移植版自己的文件、Makefile、`tools/`（pncheck）和 `build/` |
 | [pentagon/NOTES.zh.md](pentagon/NOTES.zh.md) | Pentagon 移植版特有的：循环、在光束之后绘制、河流的代码、精灵，附数据 |
 | [pentagon/CODE.zh.md](pentagon/CODE.zh.md) | Pentagon 移植版自己的文件，逐个例程 |
 
@@ -105,7 +104,7 @@ TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和
 ## 环境限制
 - sjasmplus 1.24.1（提交 5c44bea），Xpeccy+ 提交 0ec06e33，river_raid 提交 7c3ac8c（分支 `oop`）：`tools/get_deps.sh`。程序跟随的 C++ 移植的每一次改动，都需要把这个提交也移过去。Xpeccy+ 2026.10.1（用户的那个）会画出可见行以下的行，而无窗口的核心不画（`NXFULL=1` 写出整个帧缓冲）。
 - Xpeccy+ 的 Next 内核通过 libxpeccy 无窗口使用：没有固件（调色板从 0 开始），不调用 `comp_power_on`；60 Hz 时画面从 Layer 2 的第 0 行开始，50 Hz 时从第 24 行开始。
-- 检查需要 ROM；CI（`.github/workflows/build.yml`）只构建：.nex 和 .spg（构件不打成 zip）。
+- 检查需要 ROM；CI（`.github/workflows/build.yml`）只构建：.nex、.spg 和 .scl（构件不打成 zip）。
 - 代码用制表符缩进。文档：`X.md` 英文，`X.ru.md` 俄文，以及 `X.uk.md`、`X.de.md`、`X.pl.md`、`X.it.md`、`X.es.md`、`X.zh.md`、`X.ja.md`（与 C++ 移植相同）。`tools/doc_languages.py` 在每个标题下写出语言行（新译文中那里写 LANGUAGES 一词）。文档的改动要进入所有语言。
 - 提交：作者 `djdron <djdron@gmail.com>`，信息以 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` 结尾，不带会话链接。
 

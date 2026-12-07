@@ -1,4 +1,4 @@
-# River Raid（Atari 8 ビット）→ ZX Spectrum Next（と TS-Conf）：プロジェクトの状態
+# River Raid（Atari 8 ビット）→ ZX Spectrum Next（TS-Conf、Pentagon）：プロジェクトの状態
 
 [English](HANDOFF.md) | [Русский](HANDOFF.ru.md) | [Українська](HANDOFF.uk.md) | [Deutsch](HANDOFF.de.md) | [Polski](HANDOFF.pl.md) | [Italiano](HANDOFF.it.md) | [Español](HANDOFF.es.md) | [中文](HANDOFF.zh.md) | 日本語
 
@@ -18,12 +18,12 @@ DLI はもうまったくありません。そのクロックもループもあ�
 
 速度（1 フレームの処理をコアのクロックで数えたもの。60 Hz の 1 フレームは 28 MHz で約 481 000、14 MHz で約 240 000。50 Hz では約 567 000 / 約 283 000）：最も重い負荷、橋 80 からの `-stress`（全スロット使用、全速、常に射撃）は、NTSC 14 MHz で平均約 100 400、最大約 140 500（遅れなし）、PAL で約 103 300 / 約 142 100。28 MHz では NTSC 約 122 000 / 約 157 600、PAL 約 124 500 / 約 159 500（28 MHz のクロックにはメモリのウェイトを含む）。アトラクトモードは 28 MHz PAL で約 74 800 / 約 99 100。最も重いフレーム：音が最大約 43 000（DAC 上のノイズとミサイル、1 フレームに約 180 パルス）、物体の配置と縁のテストが約 36 000、スプライトの衝突が約 14 000、川の新しいライン約 35 000。現在は橋 80 から 173 まで（60 000 フレーム、`-stress`、NTSC、14 MHz）：遅れなし、平均約 101 000、最大約 140 500。
 
-両方の移植の概要：[README.ja.md](README.ja.md)。Next の操作、ビルド、照合：[next/README.ja.md](next/README.ja.md)。
+すべての移植の概要：[README.ja.md](README.ja.md)。Next の操作、ビルド、照合：[next/README.ja.md](next/README.ja.md)。
 
 ## TS-Conf 移植（src/tsconf/）
 TS-Conf（ZX Evolution / Pentevo）への移植：独自のファイル、Makefile、ビルドは `src/tsconf/`（`make -C src/tsconf`）、ゲームのコードは Next と共有で `src/` にある；詳細は [tsconf/README.ja.md](tsconf/README.ja.md)。そちらでもゲームは完全です：アトラクトモード、ゲーム、パネル、スクロールする文字列、音。`src/tsconf/build/tools/tscheck` で Xpeccy+ の TSConf コア上で C++ 移植と毎フレーム後に照合し（状態、行ごとの岸の色）、マシンの毎フレームの画像をピクセル単位で照合しました。アトラクト、ボット、14 MHz と 7 MHz での橋 80 からの `-stress`、General Sound あり・なし、NeoGS。実機ではまだ動かしていません。ユーザーは自分の Xpeccy+ の Wild Commander から SPG を起動しています。
 
-- **コード**：ゲームロジック、表示、川の生成器、衝突、パネルの文字、サウンドドライバ、POKEY のエミュレーションは Next のもので、`src/` で共有する（違いは `ifdef NEXTBUILD` / `TSBUILD` の下：`mul` か加算か、速度キー、ページ）；動作の変更はまず C++ 移植に入れ、次に `src/` へ入れ、両移植を照合する。TS-Conf 独自のもの（`src/tsconf/`）：`river_raid.asm` (メモリ、フレームループ、`apply`、`irq`), `render.asm`, `sprites.asm`, `display_objs.asm`, `sprite_pics.asm`, `panel_ts.asm`, `load_rom.asm`, `unpack.asm`, `sound_gs.asm`, `gs_load.asm`, `gs/` (General Sound のプログラム), `sound_covox.asm`、`sound_ay.asm`（[tsconf/CODE.ja.md](tsconf/CODE.ja.md)）。
+- **コード**：ゲームロジック、表示、川の生成器、衝突、パネルの文字、サウンドドライバ、POKEY のエミュレーションは Next のもので、`src/` で共有する（違いは `ifdef NEXTBUILD` / `TSBUILD` の下：`mul` か加算か、速度キー、ページ）；動作の変更はまず C++ 移植に入れ、次に `src/` へ入れ、すべての移植を照合する。TS-Conf 独自のもの（`src/tsconf/`）：`river_raid.asm` (メモリ、フレームループ、`apply`、`irq`), `render.asm`, `sprites.asm`, `display_objs.asm`, `sprite_pics.asm`, `panel_ts.asm`, `load_rom.asm`, `unpack.asm`, `sound_gs.asm`, `gs_load.asm`, `gs/` (General Sound のプログラム), `sound_covox.asm`、`sound_ay.asm`（[tsconf/CODE.ja.md](tsconf/CODE.ja.md)）。
 - **メモリ**（16K のウィンドウ、MEMCONFIG $0E：$0000 に RAM）：$0000 は Atari の RAM（ページ 1。起動処理の間はページ 3）、$4000 はバッファ（ページ 5）、$8000 はコードと $A000 のカートリッジ（ページ 2）、$C000 はコード、バッファ、スタック（ページ 6）。川の画像はページ 32 から（16 色、1 行 256 バイト、512 行のリングを GYOFFS でスクロール）、タイルマップはページ 7、タイルはページ 8、スプライトは 24 から。14 MHz でキャッシュあり（SYSCONFIG $06）。Covox の `pk_channel` の商：ページ 48–79。
 - **行ごとの岸の色**：パレットは 1 つ（PALSEL 0）で、岸の色はそこに固定されています（2 つの緑と橋の道路の色：エントリ 1、9-15）。新しい行の岸はそれぞれの色のエントリで描きます（`line_bank`、C++ 移植の `lineBankColour` と同じで、橋のところでだけ計算：`road_row`。行ごとに切り替えるものはなし）。そのため色は行とともに動き、INT は 1 フレームに 2 回だけ来ます（スクロールする文字列の X、フレーム）。ユーザーのアイデアです。以前は色ごとのパレットと、フレームを下りながら PALSEL を設定する INT でした（さらに前は行ごとの CRAM で、7 MHz で乱れました）。
 - **スプライト**：SFILE のエントリは常に同じで、スプライトごとに自分のエントリを持ちます（`spr_list`：装飾は 2 つずつ、物体はスロットごとに 1 つ、プレイヤーとミサイル。隠したものは ACT がオフ）。毎フレーム直接書き、1 回の DMA でコピーします（`sfile_put`）。物体の画像は起動時に 16、32、64 ドット幅で作り（スケールなし）、種類・タイプ・ミラーで引きます（`obj_pic`）。S0 はタイル層 0 の下、針とロゴ（S1）はパネルの上です。
@@ -62,8 +62,8 @@ Pentagon 128（3.5 MHz の Z80、128K、AY 1 個、TR-DOS）への移植：独�
 | `src/game.asm` | アトラクトモードの開始、`prepare`、物体の移動、VBI（色、スクロール文字、POKEY のカウンター） |
 | `src/sound.asm`、`src/next/sound_frame.asm`、`src/sound_pulses.asm`、`src/next/sound_ay.asm`、`src/next/sound_ay_run.asm` | サウンドドライバー（POKEY のレジスター）、AY の純音、DMA のリングへの POKEY エミュレーション、DMA と DAC の設定（チャンネルのパルスはページ 6、AY の毎フレームのコードは `pokey_frame` とともにページ 13：DMA は MMU を通して $7C00 のリングを読むので、サウンドが鳴っている間は $6000-$7FFF に別のページを置いてはいけない） |
 | `src/pokey_ring.asm` | 別の Z80 で POKEY をサンプルのリングにする：General Sound のプログラムと TS-Conf の Covox のサウンド（`pokey_frame`、`snd_fill`、`snd_sum`、`poly_make`、`tables_make`） |
-| `src/ay_tones.asm` | POKEY の純音を AY で、両移植で共用（`ay_frame`、`ay_tables`、`ay_off`；チップとレジスターの位置は各移植が決める：`src/next/sound_ay_run.asm`、`src/tsconf/sound_ay.asm`） |
-| `src/next/`、`src/tsconf/` | 各機種独自のファイル、その Makefile、`tools/` と `build/`；`src/` の残りは共有 |
+| `src/ay_tones.asm` | POKEY の純音を AY で、すべての移植で共用（`ay_frame`、`ay_tables`、`ay_off`；チップとレジスターの位置は各移植が決める：`src/next/sound_ay_run.asm`、`src/tsconf/sound_ay.asm`、`src/pentagon/sound_ay.asm`） |
+| `src/next/`、`src/tsconf/`、`src/pentagon/` | 各機種独自のファイル、その Makefile、`tools/` と `build/`；`src/` の残りは共有 |
 | `src/play.asm` | メインループ：操作、ポーズ、飛行機、爆発、墜落、リセット、新しいゲーム |
 | `src/panel.asm` | パネルの文字（ページ 6）：`panel_put` は変わったときだけ書き、`panel_frame` 用に記録する。`print_bcd`、`show_lives` は既にあるものを書かない（`pb_cache`、`sl_last`） |
 | `src/display_simple.asm` | 表示：各物体をそのスロットの y に（IY はゲームがフィールドを保持する場所を指す。そのスプライトは `ds_obj` が書く）、物体の衝突（`dh_obj`）、その縁（`ds_edge_test`） |
@@ -84,11 +84,10 @@ Pentagon 128（3.5 MHz の Z80、128K、AY 1 個、TR-DOS）への移植：独�
 | `src/next/tools/prof.py` | nxcheck のヒストグラムからルーチンごとの時間 |
 | [next/NOTES.ja.md](next/NOTES.ja.md) | どう作ったか、何がわかったか、数字付き |
 | [tsconf/NOTES.ja.md](tsconf/NOTES.ja.md) | TS-Conf 移植独自のもの：ボード、割り込み、General Sound、起動、数字付き |
-| [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md) | Atari の画面、衝突、音が Next と TS-Conf でどう作られているか、誰にでもわかるように |
-| [CODE.ja.md](CODE.ja.md) | 両移植が共有するコードをルーチンごとに：ゲーム、川、衝突、サウンド |
+| [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md) | Atari の画面、衝突、音が Next、TS-Conf、Pentagon でどう作られているか、誰にでもわかるように |
+| [CODE.ja.md](CODE.ja.md) | 各移植が共有するコードをルーチンごとに：ゲーム、川、衝突、サウンド |
 | [next/CODE.ja.md](next/CODE.ja.md) | Next 独自のファイルをルーチンごとに、Next で測った数値つき |
 | [tsconf/CODE.ja.md](tsconf/CODE.ja.md) | TS-Conf 移植独自のファイルを同じ形で、共有ファイルへの変更、2 つのマシンの違い |
-| `src/pentagon/` | Pentagon 版独自のファイル、その Makefile、`tools/`（pncheck）と `build/` |
 | [pentagon/NOTES.ja.md](pentagon/NOTES.ja.md) | Pentagon 版独自の点：サイクル、ビームの後ろでの描画、川のコード、スプライト、数値付き |
 | [pentagon/CODE.ja.md](pentagon/CODE.ja.md) | Pentagon 版独自のファイルをルーチンごとに |
 
@@ -105,7 +104,7 @@ Pentagon 128（3.5 MHz の Z80、128K、AY 1 個、TR-DOS）への移植：独�
 ## 環境の制約
 - sjasmplus 1.24.1（コミット 5c44bea）、Xpeccy+ コミット 0ec06e33、river_raid コミット 7c3ac8c（ブランチ `oop`）：`tools/get_deps.sh`。プログラムが追う C++ 移植の変更のたびに、このコミットも進める必要があります。Xpeccy+ 2026.10.1（ユーザーのもの）は、ウィンドウなしのコアが描かない可視行より下の行を描きます（`NXFULL=1` でフレームバッファ全体を書き出す）。
 - Xpeccy+ の Next コアは libxpeccy を通してウィンドウなしで使います：ファームウェアなし（パレットは 0 から始まる）、`comp_power_on` なし。60 Hz では画面は Layer 2 の 0 行目から、50 Hz では 24 行目から始まります。
-- 照合には ROM が必要；CI（`.github/workflows/build.yml`）はビルドだけ：.nex と .spg（成果物は zip なし）。
+- 照合には ROM が必要；CI（`.github/workflows/build.yml`）はビルドだけ：.nex、.spg、.scl（成果物は zip なし）。
 - コードはタブでインデント。ドキュメント：`X.md` が英語、`X.ru.md` がロシア語、そして `X.uk.md`、`X.de.md`、`X.pl.md`、`X.it.md`、`X.es.md`、`X.zh.md`、`X.ja.md`（C++ 移植と同じ）。`tools/doc_languages.py` が各タイトルの下に言語の行を書きます（新しい翻訳ではそこに LANGUAGES という語を置く）。ドキュメントの変更はすべての言語に入れます。
 - コミット：作成者 `djdron <djdron@gmail.com>`、メッセージの最後は `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`、セッションのリンクなし。
 

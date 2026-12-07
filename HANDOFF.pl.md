@@ -1,4 +1,4 @@
-# River Raid (Atari 8-bit) → ZX Spectrum Next (i TS-Conf): stan projektu
+# River Raid (Atari 8-bit) → ZX Spectrum Next (TS-Conf, Pentagon): stan projektu
 
 [English](HANDOFF.md) | [Русский](HANDOFF.ru.md) | [Українська](HANDOFF.uk.md) | [Deutsch](HANDOFF.de.md) | Polski | [Italiano](HANDOFF.it.md) | [Español](HANDOFF.es.md) | [中文](HANDOFF.zh.md) | [日本語](HANDOFF.ja.md)
 
@@ -18,12 +18,12 @@ DLI nie ma już wcale, ani jego taktów, ani jego pętli: każdy obiekt stoi na 
 
 Szybkość (praca klatki w taktach rdzenia; klatka 60 Hz to ~481 000 przy 28 MHz, ~240 000 przy 14 MHz; 50 Hz ~567 000 / ~283 000): najcięższe obciążenie, `-stress` od mostu 80 (wszystkie sloty zajęte, pełna prędkość, ciągłe strzelanie), NTSC przy 14 MHz ~100 400 średnio i ~140 500 najwyżej (żadna spóźniona), PAL ~103 300 / ~142 100; przy 28 MHz ~122 000 / ~157 600 NTSC, ~124 500 / ~159 500 PAL (takty 28 MHz zawierają oczekiwanie na pamięć); tryb pokazowy przy 28 MHz PAL ~74 800 / ~99 100. Najcięższa klatka: dźwięk do ~43 000 (szum i rakieta na DAC, ~180 impulsów na klatkę), rozmieszczanie obiektów i testy krawędzi ~36 000, kolizje sprite'ów ~14 000, nowe linie rzeki ~35 000. Teraz od mostu 80 do 173 (60 000 klatek, `-stress`, NTSC przy 14 MHz): bez spóźnień, ~101 000 średnio, ~140 500 najwyżej.
 
-Przegląd obu portów: [README.pl.md](README.pl.md); sterowanie, budowanie i testy Next: [next/README.pl.md](next/README.pl.md).
+Przegląd wszystkich portów: [README.pl.md](README.pl.md); sterowanie, budowanie i testy Next: [next/README.pl.md](next/README.pl.md).
 
 ## Port na TS-Conf (src/tsconf/)
 Port na TS-Conf (ZX Evolution / Pentevo): własne pliki, Makefile i budowanie w `src/tsconf/` (`make -C src/tsconf`), kod gry wspólny z Next w `src/`; szczegóły w [tsconf/README.pl.md](tsconf/README.pl.md). Gra jest tam też kompletna: tryb pokazowy, gry, panel, przewijany napis, dźwięk. Sprawdzone `src/tsconf/build/tools/tscheck` na rdzeniu TSConf z Xpeccy+ z portem C++ po każdej klatce (stan, kolor brzegu w wierszach) i obraz maszyny w każdej klatce piksel w piksel; tryb pokazowy, boty, `-stress` od mostu 80 przy 14 i 7 MHz, z General Sound i bez, z NeoGS. Jeszcze nie uruchomione na prawdziwej płycie; użytkownik uruchamia SPG z Wild Commandera w swoim Xpeccy+.
 
-- **Kod**: logika gry, wyświetlanie, generator rzeki, kolizje, znaki panelu, sterownik dźwięku i emulacja POKEY są te same co na Next, wspólne w `src/` (to, co się różni, pod `ifdef NEXTBUILD` / `TSBUILD`: `mul` albo dodawania, klawisze szybkości, strony); zmiana zachowania idzie najpierw do portu C++, potem do `src/`, i sprawdzane są oba porty. Własne TS-Conf, w `src/tsconf/`: `river_raid.asm` (pamięć, pętla klatki, `apply`, `irq`), `render.asm`, `sprites.asm`, `display_objs.asm`, `sprite_pics.asm`, `panel_ts.asm`, `load_rom.asm`, `unpack.asm`, `sound_gs.asm`, `gs_load.asm`, `gs/` (program dla General Sound), `sound_covox.asm`, `sound_ay.asm` ([tsconf/CODE.pl.md](tsconf/CODE.pl.md)).
+- **Kod**: logika gry, wyświetlanie, generator rzeki, kolizje, znaki panelu, sterownik dźwięku i emulacja POKEY są te same co na Next, wspólne w `src/` (to, co się różni, pod `ifdef NEXTBUILD` / `TSBUILD`: `mul` albo dodawania, klawisze szybkości, strony); zmiana zachowania idzie najpierw do portu C++, potem do `src/`, i sprawdzane są wszystkie porty. Własne TS-Conf, w `src/tsconf/`: `river_raid.asm` (pamięć, pętla klatki, `apply`, `irq`), `render.asm`, `sprites.asm`, `display_objs.asm`, `sprite_pics.asm`, `panel_ts.asm`, `load_rom.asm`, `unpack.asm`, `sound_gs.asm`, `gs_load.asm`, `gs/` (program dla General Sound), `sound_covox.asm`, `sound_ay.asm` ([tsconf/CODE.pl.md](tsconf/CODE.pl.md)).
 - **Pamięć** (okna po 16K, MEMCONFIG $0E: RAM pod $0000): $0000 RAM Atari (strona 1; strona 3, praca startu, póki trwa), $4000 bufory (strona 5), $8000 kod i kartridż pod $A000 (strona 2), $C000 kod, bufory, stos (strona 6); obraz rzeki od strony 32 (16 kolorów, wiersz 256 bajtów, 512 wierszy w pierścieniu przewijanym przez GYOFFS), mapa kafli 7, kafle 8, sprite'y od 24. 14 MHz z cache (SYSCONFIG $06). Ilorazy `pk_channel` na Covox: strony 48–79.
 - **Kolor brzegu w wierszach**: jedna paleta (PALSEL 0) z kolorami brzegu ustawionymi na stałe (dwie zielenie i kolory drogi mostu: wpisy 1, 9-15); brzeg każdego nowego wiersza rysowany jest we wpisie swojego koloru (`line_bank`, jak `lineBankColour` portu C++, liczony tylko przy moście: `road_row`; nic nie jest przełączane w wierszach), więc kolor idzie z wierszem, a INT przychodzi tylko dwa razy na klatkę (X przewijanego napisu, klatka). Pomysł użytkownika. Wcześniej: paleta na kolor i INT schodzący w dół klatki i ustawiający PALSEL (a jeszcze wcześniej CRAM na wiersz, co psuło się przy 7 MHz).
 - **Sprite'y**: wpisy SFILE są zawsze te same, każdy sprite ma swój (`spr_list`: dekoracje po 2, obiekty po jednym na slot, gracze i rakiety; u ukrytego ACT wyłączone), co klatkę pisane wprost i kopiowane jednym DMA (`sfile_put`); obrazy obiektów zrobione przy starcie w szerokości 16, 32 i 64 punktów (bez skalowania), wybierane według rodzaju, typu i odbicia (`obj_pic`); S0 pod warstwą kafli 0, wskazówka i logo (S1) nad panelem.
@@ -62,8 +62,8 @@ Port na Pentagon 128 (Z80 3,5 MHz, 128K, jeden AY, TR-DOS): własne pliki, Makef
 | `src/game.asm` | start trybu attract, `prepare`, ruch obiektów, VBI (kolory, przewijany napis, licznik POKEY) |
 | `src/sound.asm`, `src/next/sound_frame.asm`, `src/sound_pulses.asm`, `src/next/sound_ay.asm`, `src/next/sound_ay_run.asm` | sterownik dźwięku (rejestry POKEY), czyste tony na AY, POKEY emulowany do pierścienia DMA, ustawienie DMA i DAC (impulsy kanałów w stronie 6, kod AY na każdą klatkę z `pokey_frame` w stronie 13: DMA czyta pierścień pod $7C00 przez MMU, więc gdy gra dźwięk, nic nie może wstawić innej strony pod $6000-$7FFF) |
 | `src/pokey_ring.asm` | POKEY do pierścienia próbek na innym Z80: program dla General Sound i dźwięk TS-Conf na Covox (`pokey_frame`, `snd_fill`, `snd_sum`, `poly_make`, `tables_make`) |
-| `src/ay_tones.asm` | czyste tony POKEY na AY, wspólne dla obu portów (`ay_frame`, `ay_tables`, `ay_off`; każdy port podaje swoje układy i miejsca rejestrów: `src/next/sound_ay_run.asm`, `src/tsconf/sound_ay.asm`) |
-| `src/next/`, `src/tsconf/` | własne pliki każdej maszyny, jej Makefile, `tools/` i `build/`; reszta `src/` jest wspólna |
+| `src/ay_tones.asm` | czyste tony POKEY na AY, wspólne dla wszystkich portów (`ay_frame`, `ay_tables`, `ay_off`; każdy port podaje swoje układy i miejsca rejestrów: `src/next/sound_ay_run.asm`, `src/tsconf/sound_ay.asm`, `src/pentagon/sound_ay.asm`) |
+| `src/next/`, `src/tsconf/`, `src/pentagon/` | własne pliki każdej maszyny, jej Makefile, `tools/` i `build/`; reszta `src/` jest wspólna |
 | `src/play.asm` | główna pętla: sterowanie, pauza, samolot, wybuchy, katastrofy, resety, nowe gry |
 | `src/panel.asm` | znaki panelu (strona 6): `panel_put` pisze znak tylko, gdy się zmienił, i zapisuje go na listę dla `panel_frame`; `print_bcd`, `show_lives` nie drukują tego, co już jest (`pb_cache`, `sl_last`) |
 | `src/display_simple.asm` | wyświetlanie: każdy obiekt na y swojego slotu (IY na jego polach tam, gdzie trzyma je gra; jego sprite'y pisze `ds_obj`), kolizje obiektu (`dh_obj`), jego krawędź (`ds_edge_test`) |
@@ -84,11 +84,10 @@ Port na Pentagon 128 (Z80 3,5 MHz, 128K, jeden AY, TR-DOS): własne pliki, Makef
 | `src/next/tools/prof.py` | czas na procedurę z histogramów nxcheck |
 | [next/NOTES.pl.md](next/NOTES.pl.md) | jak to zrobiono i co się okazało, z liczbami |
 | [tsconf/NOTES.pl.md](tsconf/NOTES.pl.md) | własne portu na TS-Conf: płyta, przerwanie, General Sound, start, z liczbami |
-| [docs/HOW_IT_WORKS.pl.md](docs/HOW_IT_WORKS.pl.md) | jak obraz, kolizje i dźwięk Atari powstają na Next i na TS-Conf, dla wszystkich |
-| [CODE.pl.md](CODE.pl.md) | wspólny kod obu portów procedura po procedurze: gra, rzeka, kolizje, dźwięk |
+| [docs/HOW_IT_WORKS.pl.md](docs/HOW_IT_WORKS.pl.md) | jak obraz, kolizje i dźwięk Atari powstają na Next, na TS-Conf i na Pentagonie, dla wszystkich |
+| [CODE.pl.md](CODE.pl.md) | wspólny kod wszystkich portów procedura po procedurze: gra, rzeka, kolizje, dźwięk |
 | [next/CODE.pl.md](next/CODE.pl.md) | własne pliki Next procedura po procedurze, z liczbami zmierzonymi na nim |
 | [tsconf/CODE.pl.md](tsconf/CODE.pl.md) | własne pliki portu na TS-Conf tak samo, zmiany we wspólnych i czym różnią się obie maszyny |
-| `src/pentagon/` | własne pliki portu na Pentagona, jego Makefile, `tools/` (pncheck) i `build/` |
 | [pentagon/NOTES.pl.md](pentagon/NOTES.pl.md) | to, co własne w porcie na Pentagona: cykl, rysowanie za wiązką, kod rzeki, sprite'y, z liczbami |
 | [pentagon/CODE.pl.md](pentagon/CODE.pl.md) | własne pliki portu na Pentagona procedura po procedurze |
 
@@ -105,7 +104,7 @@ Port na Pentagon 128 (Z80 3,5 MHz, 128K, jeden AY, TR-DOS): własne pliki, Makef
 ## Ograniczenia środowiska
 - sjasmplus 1.24.1 (commit 5c44bea), Xpeccy+ commit 0ec06e33, river_raid commit 7c3ac8c (gałąź `oop`): `tools/get_deps.sh`. Każda zmiana portu C++, za którą idzie program, wymaga przesunięcia i tego commita. Xpeccy+ 2026.10.1 (użytkownika) rysuje wiersze poniżej widocznych, których rdzeń bez okna nie rysuje (`NXFULL=1` zapisuje cały bufor klatki).
 - Rdzeń Next z Xpeccy+ jest używany bez okna przez libxpeccy: bez firmware (palety zaczynają się od 0), bez `comp_power_on`; przy 60 Hz jego obraz zaczyna się od wiersza 0 Layer 2, przy 50 Hz od 24.
-- Testy potrzebują ROM-u; CI (`.github/workflows/build.yml`) tylko buduje: .nex i .spg (artefakty bez zipa).
+- Testy potrzebują ROM-u; CI (`.github/workflows/build.yml`) tylko buduje: .nex, .spg i .scl (artefakty bez zipa).
 - Wcięcia tabulatorami. Dokumentacja: `X.md` po angielsku, `X.ru.md` po rosyjsku oraz `X.uk.md`, `X.de.md`, `X.pl.md`, `X.it.md`, `X.es.md`, `X.zh.md`, `X.ja.md` (jak w porcie C++). `tools/doc_languages.py` pisze linię języków pod każdym tytułem (w nowym tłumaczeniu stoi tam słowo LANGUAGES). Zmiana dokumentu trafia do wszystkich języków.
 - Commity: autor `djdron <djdron@gmail.com>`, wiadomość kończy się `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`, bez linku do sesji.
 

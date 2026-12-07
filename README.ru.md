@@ -84,7 +84,7 @@ make -C src/next   # только для Next (make -C src/tsconf, make -C src/p
 | `src/pentagon/` | свой код Pentagon, его Makefile, инструменты и проверки ([pentagon/README.ru.md](pentagon/README.ru.md)) |
 | `Makefile`, `tools/` | `make` и `make check` для всех портов, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
 | `.github/workflows/build.yml` | сборка на GitHub: .nex, .spg и .scl |
-| [docs/HOW_IT_WORKS.ru.md](docs/HOW_IT_WORKS.ru.md) | как картинка, столкновения и звук Atari сделаны на Next и на TS-Conf, для всех |
+| [docs/HOW_IT_WORKS.ru.md](docs/HOW_IT_WORKS.ru.md) | как картинка, столкновения и звук Atari сделаны на Next, на TS-Conf и на Пентагоне, для всех |
 | [next/NOTES.ru.md](next/NOTES.ru.md) | как сделана программа для Next и что выяснилось, с цифрами |
 | [tsconf/NOTES.ru.md](tsconf/NOTES.ru.md) | своё у порта для TS-Conf: плата, прерывание, General Sound и Covox, старт, с цифрами |
 | [pentagon/NOTES.ru.md](pentagon/NOTES.ru.md) | своё у порта для Pentagon: картинка вслед за лучом, код строк реки, спрайты, диск, с цифрами |

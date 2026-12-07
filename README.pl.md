@@ -86,7 +86,7 @@ Do budowania potrzebny jest tylko sjasmplus; testom reszta i twój ROM w `rom/Ri
 | `src/pentagon/` | własny kod Pentagona, jego Makefile, narzędzia i testy ([pentagon/README.pl.md](pentagon/README.pl.md)) |
 | `Makefile`, `tools/` | `make` i `make check` dla wszystkich portów, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
 | `.github/workflows/build.yml` | budowanie na GitHubie: .nex, .spg i .scl |
-| [docs/HOW_IT_WORKS.pl.md](docs/HOW_IT_WORKS.pl.md) | jak obraz, kolizje i dźwięk Atari zrobiono na Next i na TS-Conf, dla wszystkich |
+| [docs/HOW_IT_WORKS.pl.md](docs/HOW_IT_WORKS.pl.md) | jak obraz, kolizje i dźwięk Atari zrobiono na Next, na TS-Conf i na Pentagonie, dla wszystkich |
 | [next/NOTES.pl.md](next/NOTES.pl.md) | jak zrobiono program na Next i co ustalono, z liczbami |
 | [tsconf/NOTES.pl.md](tsconf/NOTES.pl.md) | własne sprawy portu na TS-Conf: płyta, przerwanie, General Sound i Covox, start, z liczbami |
 | [pentagon/NOTES.pl.md](pentagon/NOTES.pl.md) | własne sprawy portu na Pentagona: obraz rysowany za promieniem, kod linii rzeki, sprite'y, dyskietka, z liczbami |

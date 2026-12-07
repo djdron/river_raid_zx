@@ -2,7 +2,7 @@
 
 [English](CODE.md) | [Русский](CODE.ru.md) | [Українська](CODE.uk.md) | [Deutsch](CODE.de.md) | [Polski](CODE.pl.md) | [Italiano](CODE.it.md) | [Español](CODE.es.md) | 中文 | [日本語](CODE.ja.md)
 
-写给想阅读代码或让它更快的 Z80 程序员：两个移植在 `src/` 中共用的代码（游戏逻辑、河流生成器、物体的摆放和碰撞、面板的字符、声音驱动和 POKEY 的采样）。每个文件：里面有什么、每个例程的工作、谁在何时调用它、它怎样工作、开销多少（Next 的时钟，A / B 与 [next/CODE.zh.md](next/CODE.zh.md) 中相同）。机器之间的差别放在 `ifdef NEXTBUILD` / `TSBUILD` 下；各台机器自己的文件见 [next/CODE.zh.md](next/CODE.zh.md) 和 [tsconf/CODE.zh.md](tsconf/CODE.zh.md)。设计背后的原因见 [next/NOTES.zh.md](next/NOTES.zh.md) 和 [HANDOFF.zh.md](HANDOFF.zh.md)；通俗的介绍见 [docs/HOW_IT_WORKS.zh.md](docs/HOW_IT_WORKS.zh.md)。Pentagon 移植版自己的文件（不同之处在 `PNBUILD` 下）见 [pentagon/CODE.zh.md](pentagon/CODE.zh.md)。
+写给想阅读代码或让它更快的 Z80 程序员：各移植在 `src/` 中共用的代码（游戏逻辑、河流生成器、物体的摆放和碰撞、面板的字符、声音驱动和 POKEY 的采样）。每个文件：里面有什么、每个例程的工作、谁在何时调用它、它怎样工作、开销多少（Next 的时钟，A / B 与 [next/CODE.zh.md](next/CODE.zh.md) 中相同）。机器之间的差别放在 `ifdef NEXTBUILD` / `TSBUILD` / `PNBUILD` 下；各台机器自己的文件见 [next/CODE.zh.md](next/CODE.zh.md)、[tsconf/CODE.zh.md](tsconf/CODE.zh.md) 和 [pentagon/CODE.zh.md](pentagon/CODE.zh.md)。设计背后的原因见 [next/NOTES.zh.md](next/NOTES.zh.md) 和 [HANDOFF.zh.md](HANDOFF.zh.md)；通俗的介绍见 [docs/HOW_IT_WORKS.zh.md](docs/HOW_IT_WORKS.zh.md)。
 
 ## 一帧中的顺序
 
@@ -43,7 +43,7 @@
 | `swap_players`、`update_high_score`、`set_up_game`、`select_game` | | 双人、带校验字节的最高分、游戏编号。 | |
 | `show_lives`、`show_score`、`show_bridges`…… | 循环、VBI | 面板字符写入 Atari 内存（$1000）。 | 620 / 720 |
 | `print_bcd` | 各 `show_*` | B086：BCD 字节显示为数字，前导零留空。 | 1 200 / 1 400 |
-| `read_input` | `main_frame`（测试构建中没有） | 键盘（Q A O P、空格/M、回车、G、H、CAPS + 1/2）、Kempston 1 和 2 以及 Mega Drive 手柄，写入 Atari 的摇杆、扳机和控制台字节。T（按下时）切换 `tm_show`，关闭时：备用色为黑色。 | — |
+| `read_input` | `main_frame`（测试构建中没有） | 键盘（Q A O P、空格/M、回车、G、H、CAPS + 1/2）、Kempston 1 和 2 以及 Mega Drive 手柄，写入 Atari 的摇杆、扳机和控制台字节。T（按下时）切换 `tm_show`，关闭时：备用色为黑色。TS-Conf 和 Pentagon 上：没有 CAPS + 1/2，一个 Kempston 给两个玩家，没有 Mega Drive 手柄；CAPS + 3 是 TS-Conf 的 CPU 速度。 | — |
 
 ## game.asm：每帧的游戏部分和 VBI
 
@@ -172,12 +172,12 @@
 | `pk_on`、`pk_off`、`pk_part*` | 各循环 | 音调或其余类型在脉冲处的翻转：本采样得到变化量减去翻转前的部分，下一个采样得到那一部分（避免整采样带来的嗡声；噪声和导弹则在采样开始处翻转）。 | |
 | `pk_done` | 各循环 | 本帧剩余 tick 存入 `CH_D`、`CH_F`，保存输出状态。 | |
 
-## ay_tones.asm：AY 上的纯音（两个移植）
+## ay_tones.asm：AY 上的纯音（所有移植）
 
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
 | `ay_tables` | 启动时 | 按 AUDF 把 N 的小数部分写入移植的 `ay_fpal`、`ay_fntsc`（各 256 字节）：round((AUDF + 1) × f / 256)，PAL 的 f 为 116，NTSC 为 108；N = 3 (AUDF + 1) + 它（= (AUDF + 1) × 3.454 / 3.422）。 | 一次 |
-| `ay_frame` | `pokey_frame`（Next）、`snd_frame`（TS-Conf） | 每个播放纯音的 POKEY 声道（AUDC 第 7-4 位 1010 或 1110），展开写（`ay_c1`–`ay_c4`，宏 `AY_CH`）：从表得到它的 AY 声道的周期，音量经 `ay_vol`，混音器的音调位，它在 `ay_mask` 中的位（DAC 或卡跳过它）；否则音量 0。然后 `ay_done`：移植的 `ay_out`，只写四个声道用到的寄存器（Next 上 15 个，TS-Conf 上 14 个）。 | 600 / 600 |
+| `ay_frame` | `pokey_frame`（Next）、`snd_frame`（TS-Conf）、`gf_c`（Pentagon） | 每个播放纯音的 POKEY 声道（AUDC 第 7-4 位 1010 或 1110），展开写（`ay_c1`–`ay_c4`，宏 `AY_CH`）：从表得到它的 AY 声道的周期，音量经 `ay_vol`，混音器的音调位，它在 `ay_mask` 中的位（DAC 或卡跳过它）；否则音量 0。然后 `ay_done`：移植的 `ay_out`，只写四个声道用到的寄存器（Next 上 15 个，TS-Conf 上 14 个，Pentagon 上 10 个）。 | 600 / 600 |
 | `ay_off` | 关闭声音、启动时 | 所有芯片（从 $FF 往下到 `AY_LAST`）静音：混音器 $3F，音量 0。 | |
 | `ay_vol` | `ay_frame` | 把 POKEY 的线性音量换成 AY 最接近的音量（Next 的 YM 表；从游戏常用的 8 起就是最大）。 | |
 
