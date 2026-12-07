@@ -785,17 +785,23 @@ spr_image:
 	ld h,a
 9:
 	endm
-; Each entry that is on into the screen by OR (SE_W 1: a single one by XOR: white on black),
+; Each entry that is on (by their rows: sd_order) into the screen by OR (SE_W 1: a single one by XOR: white on black),
 ; the screen's addresses' high bytes + A ($80: B; bank 7 in): its rows' bytes one after
 ; another (2, 3, 6 a row). IX, IY spent
 spr_draw:
 	or $40				; (the screen's: $40 A, $C0 B)
 	ld (sd_hi),a
-	ld hl,spr_tab
-.entry	ld a,(hl)			; SE_ROW ($FF: off)
-	cp $FF
-	jp z,.next
+	ld hl,sd_order
 	ld (sd_next),hl
+.entry	ld hl,(sd_next)			; the next by its rows (sd_order: render.asm's pic_sort)
+	ld a,(hl)
+	inc l
+	ld (sd_next),hl
+	cp $FF
+	ret z
+	ld l,a
+	ld h,high spr_tab
+.on	ld a,(hl)			; SE_ROW
 	ld b,a				; E: its byte, its row's (010y7y6 0y2y1y0, y5y4y3 + the
 	and $38				; column) low byte
 	add a,a
@@ -1098,13 +1104,7 @@ spr_draw:
 	jr z,.cb
 .nb	dec iyl
 	jr nz,.rb
-.done	ld hl,(sd_next)
-.next	ld a,l
-	add a,SE_SIZE
-	ld l,a
-	cp low (spr_tab + SPR_N * SE_SIZE)
-	jp nz,.entry
-	ret
+.done	jp .entry
 ; An object's picture (C: its row, B: its map, + 4 the odd clock's) into BC: by spr_draw's
 ; shift, u1, u2, u4's; made moved, ps1, ps2's (sd_w 4, 5) by its shift (IXL: SE_LO). DE kept
 .place	push de

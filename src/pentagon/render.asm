@@ -18,7 +18,7 @@ ROW_BYTES	equ 30			; a river row's bytes
 LN_MAX		equ 15 * 4 + 3 + 2	; a line's code at most
 ; The ring of the lines' code: bank 2 after the program (where the cartridge's unused part is;
 ; not bank 7: the picture is drawn with bank 5 at $C000)
-ln_ring		equ $8A10		; (river_raid.asm: resident_end at most)
+ln_ring		equ $8A30		; (river_raid.asm: resident_end at most)
 ln_ring_end	equ $B48D		; (the cartridge's data from there)
 ; Rows 1-159's blocks (pic_draw's; made at the start, render_init.asm: pp_make), 8 bytes each:
 ; LD SP with the row's end (the screen at $C000), LD IY with the next block (the last row's:
@@ -688,8 +688,6 @@ row_addr:
 ; down, then the sprites over it); all black while the reset's picture is cleared and while the
 ; colours are off
 pic_start:
-	ld a,PIC_DRAW
-	ld (pic_phase),a
 	ld a,(l2_wait)			; (TS-Conf's apply: black)
 	or a
 	jr nz,1F
@@ -716,18 +714,62 @@ pic_start:
 	jr z,1F
 	ld hl,black_code
 1:	ld (pc_code),hl
-	ld a,(shown_scr)		; the screen not shown
-	or a
-	ld a,$80
-	jr z,1F
-	xor a
-1:	ld (pc_hi),a
-	or a				; its bank: A's 5, B's 7
-	ld a,5
-	jr z,1F
-	ld a,SCREEN_B
-1:	ld (pc_bank),a
+	call pic_sort
+	ld a,PIC_READY
+	ld (pic_phase),a
 	ret
+
+; The sprites' entries on (their low bytes) in sd_order by their first rows (stable), then $FF
+; (their rows in sd_rows: sd_order + 32)
+pic_sort:
+	ld de,sd_order			; E: the list's end
+	ld hl,spr_tab
+.e	ld a,(hl)			; (SE_ROW: $FF off)
+	cp $FF
+	jr z,.n
+	ld b,a				; B: its row, C: its entry
+	ld c,l
+	push hl
+	ld h,d				; HL: its place, from the end back past those below it
+	ld l,e
+.b	ld a,l
+	cp low sd_order
+	jr z,.put
+	dec l
+	set 5,l
+	ld a,(hl)			; the one before's row: not below it, its place here
+	cp b
+	jr c,.here
+	jr z,.here
+	inc l				; else that one a place on: its row, its entry
+	ld (hl),a
+	dec l
+	res 5,l
+	ld a,(hl)
+	inc l
+	ld (hl),a
+	dec l
+	jr .b
+.here	res 5,l
+	inc l
+.put	ld (hl),c
+	set 5,l
+	ld (hl),b
+	inc e
+	pop hl
+.n	ld a,l
+	add a,SE_SIZE
+	ld l,a
+	cp low (spr_tab + SPR_N * SE_SIZE)
+	jr nz,.e
+	ld a,$FF
+	ld (de),a
+	ld a,e				; (and how many: main_frame's wait)
+	sub low sd_order
+	ld (sd_order + 31),a
+	ret
+	assert (low sd_order & $20) == 0 && sd_rows == sd_order + 32 && high sd_order == high (sd_rows + 15)
+
 
 ; The picture, the screen not shown at $C000 (bank 5 for A, 7 for B): the top row black (its
 ; line not drawn: after it the INT's push would go below the screen, into bank 2), then rows
@@ -738,7 +780,7 @@ pic_start:
 ; the row 8 above's column 31: black on black). Then the sprites
 pic_draw:
 	TM_COLOUR TM_APPLY
-	ld a,(pc_bank)
+	ld a,5				; (screen A at $C000)
 	call bank_sel
 	ld hl,$C000 + SCREEN_COL	; the top row
 	ld a,$FF
@@ -746,19 +788,23 @@ pic_draw:
 1:	ld (hl),a
 	inc l
 	djnz 1B
-	ld hl,irq_copy
-	ld (INT_AT + 1),hl
 	ld (pc_sp),sp
 	ld hl,(pc_code)
 	jp pp_rows
 pp_end	ld sp,(pc_sp)
-	ld hl,irq
-	ld (INT_AT + 1),hl
 	call bank_pic			; the sprites over it (bank 7's), ready
-	ld a,(pc_hi)
+	xor a				; (screen A)
 	call spr_draw
-	ld a,PIC_READY
+	ld a,PIC_NEED
 	ld (pic_phase),a
+	ld a,(shown_scr)		; the first: screen A shown from now on
+	or a
+	jp z,bank_game
+	xor a
+	ld (shown_scr),a
+	ld a,(bank_7ffd)
+	and $F7
+	ld (bank_7ffd),a
 	jp bank_game
 	assert RIVER_TOP == 0
 
@@ -864,9 +910,7 @@ char_put:
 	push hl
 	call bank_pic
 	pop hl
-	ld a,$80			; screen B (bank 7 in), screen A
-	call .screen
-	xor a
+	xor a				; (screen A: bank 7 in for the characters)
 	call .screen
 	jp bank_game
 .screen	push hl
@@ -953,12 +997,9 @@ needle_put:
 	rr l
 	djnz 1B
 2:	ld (cp_mask),hl
-	call bank_pic
-	ld a,$80
-	call .screen
 	xor a
 	call .screen
-	jp bank_game
+	ret
 .screen	ld (cp_hi),a
 	ld b,PN_NEEDLE			; DE: its first row's byte
 	call row_addr
@@ -987,6 +1028,9 @@ needle_put:
 ; SPR_DRAW_AT, in bank 7 (which is in while it runs: the sprites' pictures)
 	assert spr_draw_end <= $10000
 
+	align 256
+ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:
+					; pages; ov_exp4: quadrupled, in the Atari's RAM's $0600-)
 	align 32
 rl_n:		ds 8			; the line being made: its numbers (eg_*, bg_*)
 		ds 1			; (rl_bank - 1: LD HL,(rl_bank - 1) takes rl_bank into H)
@@ -1007,13 +1051,9 @@ pd_bitmap:	ds 2			; its bytes
 sd_hi:		ds 1			; spr_draw: the screen's high bytes' $40 + pc_hi,
 sd_w:		ds 1			; the entry's width,
 sd_next:	ds 2			; the next entry
-	align 256
-ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:
-					; pages; ov_exp4: quadrupled, in the Atari's RAM's $0600-)
 pc_code:	ds 2			; pic_draw: the second row's code,
 pc_hi:		ds 1			; the screen's high bytes' addition ($80: B),
 pc_black:	ds 1			; all black,
-pc_bank:	ds 1			; the screen's bank,
 pc_sp:		ds 2			; the stack
 cl_ptr:		ds 2			; cl_line: the ring's next free place,
 cl_prev:	ds 2			; the newest line's code's place

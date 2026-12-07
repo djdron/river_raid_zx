@@ -1,9 +1,7 @@
 ; River Raid for the Pentagon 128. The attract mode, then the game with START, as the Next's
 ; and TS-Conf's games run them (game.asm, play.asm, display.asm, river_gen.asm: the same
-; code): a game's frame for each frame INT (the Atari's 50 a second); between them the picture
-; of the frame that took it, a piece at a time, into the screen not shown, which is shown from
-; the INT after it is drawn (two screens: banks 5 and 7, port $7FFD bit 3; about 17 pictures
-; a second). Black and white, dithered; 240 dots wide (the Atari's 160 colour clocks 1.5 times
+; code): a game's frame for each frame INT (the Atari's 50 a second), two to a picture, which
+; is drawn into the one screen shown (A) behind the beam (main_frame). Black and white, dithered; 240 dots wide (the Atari's 160 colour clocks 1.5 times
 ; as wide), in the middle of the screen; 160 rows of river, the panel's 32 under it. No
 ; contention on the Pentagon: any bank as fast as any other.
 ;
@@ -15,8 +13,9 @@
 ;   $8000-$8C3F  the program: the frame, the picture (bank 2; the start's code after it)
 ;   $8xxx-$B48C  the river lines' code (render.asm's ring, over the cartridge's unused part)
 ;   $A000-$BFFF  the cartridge (bank 2; its data the game reads from $B48D)
-;   $C000-$FFFF  the game (bank 0, load_rom too); while the picture is drawn, bank 7: screen B at $C000, the
-;                sprites' dots made wide from $DC00 (render.asm)
+;   $C000-$FFFF  the game (bank 0, load_rom too); while the picture is drawn, bank 5 (the river),
+;                then bank 7: the sprites' dots made wide from $DB00 (render.asm; screen B: black
+;                at the start only)
 ;
 ; Build: make (src/pentagon/Makefile): build/river_raid.scl, a TR-DOS disk image: RIVERRAI.B
 ; (RUN "RIVERRAI") loads RIVERRAI.C (unpack.asm: the program and bank 0 packed) and starts it;
@@ -121,98 +120,78 @@ restart:
 	ld (ints),a
 	ld a,PIC_NEED
 	ld (pic_phase),a
+	xor a
+	ld (gf_due),a
 	ld a,$7E			; (no bridge yet: road_row past one)
 	ld (road_row),a
 	call start_attract		; frame 0: the attract mode starts, its first line
 	ei
 
-; Two of the game's frames (each when its INT has come: ints), then the picture of the second
-; (spr_on: it takes the sprites' entries, the display's top line; render.asm: pic_start,
-; pic_draw) into the screen not shown, which is shown at the INT before the next picture's
-; frame (in the border at the top: no tear), 2 INTs at least after the last: a picture each 2
-; frames, the game slower when they take longer (ints: 2 at most)
+; A picture each 2 frames, the interrupts off but at the HALT that waits for the INT the cycle
+; starts at (2 frames on; the game slower when its work takes longer): the last picture's frame's
+; rest (gf_c), the next frame's display (gf_a), then that picture drawn into screen A, the one
+; shown, behind the beam (from about PIC_AT ticks after the INT: tools/beam.py), the INT in
+; between not taken; the frame's rest, then the next picture's frame (its sprites' entries, the
+; display's top line rd_top) but its rest, the picture ready (pic_start)
+; (the picture from PIC_AT: what comes before it about 9000 + 1500 ticks a sprite, the last
+; picture's: a wait for the rest; tools/beam.py)
+PIC_AT		equ 24000
+PIC_BASE	equ 9000
+PIC_SPRITE	equ 1500
 main_frame:
-	call frame_int
+	ei
+	halt				; (irq: the interrupts off again)
+	ld a,(gf_due)			; the last picture's frame's rest
+	or a
+	call nz,gf_c
 	xor a
 	ld (spr_on),a
-	call game_frame
-	ld a,(pic_phase)		; the picture drawn: shown first, at an INT 2 at least after
-	cp PIC_READY			; the last swap
+	call gf_a
+	ld a,(pic_phase)
+	cp PIC_READY
 	jr nz,1F
-2:	halt
-	ld a,(swap_ints)
-	cp 2
-	jr c,2B
-	call pic_swap
-1:	call frame_int
+.wait	ld hl,(PIC_AT - PIC_BASE) / 26	; (26 ticks a wait: less PIC_SPRITE a sprite)
+	ld de,-PIC_SPRITE / 26
+	ld a,(sd_order + 31)		; (pic_sort: the sprites)
+	or a
+	jr z,3F
+	ld b,a
+2:	add hl,de
+	jr nc,4F
+	djnz 2B
+3:	dec hl
+	ld a,h
+	or l
+	jr nz,3B
+4:	call pic_draw			; (render.asm)
+shown:					; (the checks: a picture shown)
+1:	call gf_b
+	call gf_c
 	ld a,1
 	ld (spr_on),a
-	call game_frame
-	call pic_start
-	call pic_draw			; (render.asm: PIC_READY)
+	call gf_a
+	call gf_b
+	call pic_start			; (render.asm: PIC_READY)
+	ld a,1
+	ld (gf_due),a
 	jp main_frame
 
-; The next frame's INT: come (one less waiting), or waited for
-frame_int:
-	ld a,(ints)
-	or a
-	jr nz,1F
-	halt
-	jr frame_int
-1:	ld hl,ints			; (DEC (HL): the INT can't come in between)
-	dec (hl)
-	ret
-
-; The screens swapped (the INT's just come): the picture drawn shown
-pic_swap:
-	xor a
-	ld (swap_ints),a
-	ld a,PIC_NEED
-	ld (pic_phase),a
-	ld a,(shown_scr)
-	xor 1
-	ld (shown_scr),a
-	add a,a
-	add a,a
-	add a,a
-	ld b,a
-	ld a,(bank_7ffd)
-	and $F7
-	or b
-	ld (bank_7ffd),a
-	ld bc,P7FFD
-	out (c),a
-shown:					; (the checks: a picture shown)
-	ld a,(attrs_b)			; the first: screen B (hidden now) its attributes
-	or a
-	ret nz
-	inc a
-	ld (attrs_b),a
-	call bank_pic
-	ld hl,$D800
-	call screen_attrs
-	jp bank_game
-
 ; One of the game's frames (the Next's and TS-Conf's main_frame but their pictures)
-game_frame:
+gf_a:
 	ld a,(colour_bank)		; the colours as this frame's picture shows them
 	ld (show_bank),a
 	ifndef TEST
 	call read_input
 	endif
 	ld a,(busy)
+	ld (gf_busy),a
 	or a
 	jr nz,.busy
 	TM_COLOUR TM_PREPARE
 	call prepare
 	TM_COLOUR TM_DISPLAY
 	call display
-	call display_done		; (render.asm: what the picture shows)
-	TM_COLOUR TM_LOGIC
-	call main_loop
-	TM_COLOUR TM_VBI
-	call vbi
-	jr .panel
+	jp display_done			; (render.asm: what the picture shows)
 .busy	dec a				; sub $B0F1 is clearing memory: the main loop is stuck,
 	ld (busy),a			; only the interrupts run
 	cp 1
@@ -220,49 +199,34 @@ game_frame:
 	ld (SCREEN_ON),a		; colours back on
 .b	TM_COLOUR TM_DISPLAY
 	call display
-	call display_done
-	TM_COLOUR TM_PREPARE
+	jp display_done
+; (a frame's main loop, or the reset's)
+gf_b:	ld a,(gf_busy)
+	or a
+	jr nz,.busy
+	TM_COLOUR TM_LOGIC
+	jp main_loop
+.busy	TM_COLOUR TM_PREPARE
 	call clear_layer2_page
 	TM_COLOUR TM_LOGIC
 	ld a,(busy)
 	or a
-	call z,finish_reset
-	TM_COLOUR TM_VBI
+	ret nz
+	jp finish_reset
+; (a frame's rest)
+gf_c:	TM_COLOUR TM_VBI
 	call vbi
-.panel	TM_COLOUR TM_PANEL
+	TM_COLOUR TM_PANEL
 	call pn_frame			; (panel_pn.asm)
 	TM_COLOUR TM_SOUND
 	call ay_frame			; the pure tones (sound_ay.asm)
 step_done:				; (the checks compare the game here)
 	ret
 
-; The frame INT: counted (the game's frames to work out: 2 at most, past them the game slower)
-irq:	push af
-	ld a,(ints)
-	cp 2
-	adc a,0
-	ld (ints),a
-	ld a,(swap_ints)
-	inc a
-	ld (swap_ints),a
-	pop af
-	ei
+; The frame INT: only HALT's end (main_frame), the interrupts left off
+irq:
+irq_copy:				; (the checks: an INT's code)
 	ret
-; The INT while pic_draw pushes a row (the stack in the screen): the same, nothing but its
-; return pushed (AF' the only register: no one else's meanwhile)
-irq_copy:
-	ex af,af'
-	ld a,(ints)
-	cp 2
-	adc a,0
-	ld (ints),a
-	ld a,(swap_ints)
-	inc a
-	ld (swap_ints),a
-	ex af,af'
-	ei
-	ret
-
 ; The reset's black picture: the TS-Conf's two frames of clearing, counted down (none in the
 ; reset's first frame: its picture is still being shown)
 clear_layer2_page:
@@ -347,12 +311,10 @@ start:
 	ld a,1				; PAL: the Pentagon's frame is 50 Hz
 	ld (tv_pal),a
 	xor a
-	ld (attrs_b),a
-	ld (swap_ints),a
 	ld (tm_show),a
 	ld (tm_keys),a
 	ld (spd_keys),a
-	inc a				; (screen B shown: the first picture into A)
+	inc a				; (screen B shown, black: A from the first picture on)
 	ld (shown_scr),a
 	jp restart
 	include "render_init.asm"
@@ -553,6 +515,8 @@ dh_desc:	ds 5 * DH_SIZE		; the sprites
 pn_needle:	ds 1			; the needle's clock drawn ($FF: none)
 pn_rest:	ds 1			; all the panel's characters to draw: the next (60: none)
 pn_font:	ds 512			; the panel's characters (64 x 8)
+gf_due:		ds 1			; a picture's frame's rest still to come (main_frame)
+gf_busy:	ds 1			; the frame's reset's (gf_a, gf_b)
 spr_on:		ds 1			; the sprites' entries set (the picture's frame: sprites.asm)
 pokey_audf:	ds 4			; what the sound driver wrote: AUDF1-4,
 pokey_audc:	ds 4			; AUDC1-4
@@ -576,8 +540,6 @@ ints:		ds 1			; frame INTs not yet worked out (main_frame)
 bank_7ffd:	ds 1			; $7FFD as last put out
 shown_scr:	ds 1			; the screen shown: 0 A, 1 B
 pic_phase:	ds 1			; the picture: PIC_NEED, PIC_DRAW, PIC_READY
-attrs_b:	ds 1			; screen B's attributes set (black before)
-swap_ints:	ds 1			; frame INTs since the screens last swapped
 ay_regs:	ds AYR			; ay_frame: the AY's tones (ay_out's order; sound_ay.asm)
 ay_mask:	ds 1			; (ay_tones.asm's: the channels on the AY)
 ay_ftab:	ds 2			; (ay_tones.asm: PAL's or NTSC's)
@@ -589,6 +551,11 @@ spr_tab:	ds SPR_N * SE_SIZE	; the sprites' entries (sprites.asm; render.asm's sp
 	assert low spr_tab == 0 && SPR_N * SE_SIZE < 256	; a page)
 bl_tab:		ds 16 * 3		; the bullet's row moved right 0-7 dots, even, odd (render_init.asm)
 	assert high bl_tab == high (bl_tab + 16 * 3 - 1)
+	align 64
+sd_order:	ds 17			; the sprites' entries on (their low bytes) by their first rows,
+	ds 14				; then $FF (render.asm: pic_sort; spr_draw), and their rows,
+	ds 1				; how many
+sd_rows:	ds 16			; (sd_order + 32)
 	display "low variables end: ",$
 	assert $ <= STACK_TOP - 256
 

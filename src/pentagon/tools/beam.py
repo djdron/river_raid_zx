@@ -4,10 +4,10 @@
 # as drawn and with the sprites drawn by their rows. Usage: tools/beam.py beam.txt
 import sys
 B0=17989; L=224; F=71680
-pics=[]; cur=None
+pics=[]; cur=None; starts=[]
 for l in open(sys.argv[1]):
     w=l.split()
-    if w[0]=='P': cur=[]; pics.append(cur)
+    if w[0]=='P': cur=[]; pics.append(cur); starts.append(int(w[2]) if len(w)>2 else -1)
     else: cur.append((w[0],int(w[1]),int(w[2]),int(w[3]),int(w[4])))
 def window(ws):
     lo=-10**9; hi=10**9
@@ -51,3 +51,11 @@ for name,v in res.items():
     # common S that works for most: count pictures where S in [lo,hi] for candidate S
     best=max(range(15000,60000,500),key=lambda S:sum(1 for lo,hi in v if lo<=S<=hi))
     print('   best fixed S %d: fits %d of %d'%(best,sum(1 for lo,hi in v if lo<=best<=hi),n))
+
+# the pictures' own starts (P's second number: ticks from the INT to pic_draw): in their windows
+bad=0; ss=[]
+for ws,S in zip(pics,starts):
+    if len(ws)<100 or S<0: continue
+    lo,hi=window(ws); ss.append(S)
+    if not lo<=S<=hi: bad+=1
+if ss: print('own starts: %d..%d; outside their windows: %d of %d'%(min(ss),max(ss),bad,len(ss)))

@@ -544,13 +544,16 @@ int main(int argc, char **argv) {
 	// by spr_draw's entries, their rows spread over the entry's time), against the beam: the
 	// row r read from kBeam0 + 224 r for 128 ticks after the INT (Pentagon: 80 lines, 69 dots)
 	const char *beamPath = std::getenv("PNBEAM");
-	const uint16_t ppRowsAt = symbol(dir, "pp_rows"), sdEntryAt = symbol(dir, "spr_draw.entry"), picDrawAt = symbol(dir, "pic_draw");
+	const uint16_t ppRowsAt = symbol(dir, "pp_rows"), sdEntryAt = symbol(dir, "spr_draw.on"), picDrawAt = symbol(dir, "pic_draw");
 	uint16_t sdRetAt = 0;
 	for (uint16_t a = ppEndAt; a < ppEndAt + 64; a++)
 		if (memAt(a) == 0xCD && (memAt(uint16_t(a + 1)) | memAt(uint16_t(a + 2)) << 8) == symbol(dir, "spr_draw")) { sdRetAt = uint16_t(a + 3); break; }
 	struct BeamW { int row, rows; long long a, b; bool spr; };
 	static std::vector<BeamW> beamW;
-	static long long beamT0 = -1, beamRowT = -1, beamSprT = -1;
+	static long long beamT0 = -1, beamRowT = -1, beamSprT = -1, beamIntT = 0;
+	static int beamS = 0, beamPad = 0;
+	const uint16_t waitAt = beamPath ? symbol(dir, "main_frame.wait") : 0;
+	static long long beamPadT = 0;
 	static int beamRow = -1, beamSprRow = 0, beamSprRows = 0;
 	static FILE *beamFile = beamPath ? std::fopen(beamPath, "w") : nullptr;
 	auto runTo = [&](uint16_t hook) {
@@ -574,7 +577,9 @@ int main(int argc, char **argv) {
 				const bool b7 = (ram[5 * 0x4000 + (bank7ffdAt & 0x3FFF)] & 7) == 7;
 				auto rowEnd = [&] { if (beamRow >= 0) beamW.push_back({beamRow, 1, beamRowT - beamT0, t - beamT0, false}); beamRow = -1; };
 				auto sprEnd = [&] { if (beamSprT >= 0 && beamSprRows > 0) beamW.push_back({beamSprRow, beamSprRows, beamSprT - beamT0, t - beamT0, true}); beamSprT = -1; };
-				if (pc == picDrawAt) { beamW.clear(); beamT0 = t; beamW.push_back({0, 1, 0, 0, false}); }
+				if (pc == 0x5C5C && beamT0 < 0) beamIntT = t;   // (INT_AT: the INT's JP)
+				if (pc == waitAt) beamPadT = t;
+				if (pc == picDrawAt) { beamPad = int(t - beamPadT); beamW.clear(); beamT0 = t; beamS = int(t - beamIntT); beamW.push_back({0, 1, 0, 0, false}); }
 				else if (beamT0 >= 0 && pc >= ppRowsAt && pc < ppRowsAt + 8 * 159 && (pc - ppRowsAt) % 8 == 0) { rowEnd(); beamRow = (pc - ppRowsAt) / 8 + 1; beamRowT = t; }
 				else if (beamT0 >= 0 && pc == ppEndAt) rowEnd();
 				else if (beamT0 >= 0 && b7 && pc == sdEntryAt) {
@@ -584,7 +589,7 @@ int main(int argc, char **argv) {
 				}
 				else if (beamT0 >= 0 && pc == sdRetAt) {
 					sprEnd();
-					std::fprintf(beamFile, "P %d\n", curFrame);
+					std::fprintf(beamFile, "P %d %d %d\n", curFrame, beamS, beamPad);
 					for (const BeamW &w : beamW) std::fprintf(beamFile, "%c %d %d %lld %lld\n", w.spr ? 'S' : 'R', w.row, w.rows, w.a, w.b);
 					beamT0 = -1;
 				}
