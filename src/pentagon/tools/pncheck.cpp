@@ -344,7 +344,7 @@ int runDisk(int argc, char **argv) {
 		}
 		if (std::getenv("PNTRDLOG") && pc == 0x3D13 && starts)
 			std::printf("frame %lld: #3D13 C=%02X A=%02X\n", comp->tickTotal / kFrameTicks, comp->cpu->regC, comp->cpu->regA);
-		if (ram8 && pc == errAt && !diskErrors++ && std::getenv("PNTRDLOG"))
+		if (ram8 && pc == errAt && (comp->mem->map[0xC0].num >> 6) == kGameBank && !diskErrors++ && std::getenv("PNTRDLOG"))
 			std::printf("frame %lld: a disk error (ERR_NR %02X)\n", comp->tickTotal / kFrameTicks, readZ80(comp, 0x5C3A));
 		// (not a line's code that is there later: its stack in the screen)
 		if (ram8 && pc == startAt && comp->cpu->regSP < 0xC000 && !starts++ && std::getenv("PNTRDLOG")) std::printf("frame %lld: the program starts\n", comp->tickTotal / kFrameTicks);
@@ -473,6 +473,7 @@ int main(int argc, char **argv) {
 		uint16_t p = a;
 		int d = -1, e = -1;
 		for (int w = 0; w < 15; w++) {
+			if (codeAt(p) == 0xC5) { p++; out[29 - 2 * w] = 0xFF; out[28 - 2 * w] = 0xFF; continue; }   // (PUSH BC: $FFFF)
 			if (codeAt(p) == 0x11) { e = codeAt(uint16_t(p + 1)); d = codeAt(uint16_t(p + 2)); p += 3; }
 			if (codeAt(p) != 0xD5 || d < 0) return -1;
 			p++;

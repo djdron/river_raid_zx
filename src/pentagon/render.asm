@@ -3,7 +3,8 @@
 ; then 1) made once, when the line is made (render_line, from push_line: its numbers, spans.asm,
 ; as TS-Conf's render.asm draws them: the bank, the water's gaps over it, the edge's 4 clocks
 ; either side of each), and made code that pushes it (cl_line): its 15 words from the right,
-; LD DE,nn and PUSH DE (a word as the one before it: PUSH DE alone), then LD HL with the
+; LD DE,nn and PUSH DE (a word as the one in DE: PUSH DE alone; $FFFF, black: PUSH BC, BC
+; $FFFF while the picture is drawn), then LD HL with the
 ; place of the line before's (the next row's) and JP (IY); in the ring of the lines' code
 ; (ln_ring), after the line before's (from the start again where the longest would not fit),
 ; its place in ln_lo, ln_hi by its number. The colours dithered by the line's place in the ring
@@ -443,7 +444,7 @@ cl_line:
 	ex de,hl
 	push hl
 	ld de,rl_buf + ROW_BYTES - 1	; DE: the word's D (its E before it)
-	ld a,(de)			; BC: the word before (the first's unlike it)
+	ld a,(de)			; BC: the word in DE (the first's unlike it)
 	cpl
 	ld b,a
 	ld ixl,ROW_BYTES / 2
@@ -454,8 +455,8 @@ cl_line:
 	ld a,(de)
 	cp c
 	jr nz,.e
-.push	ld (hl),$D5			; PUSH DE
-	inc hl
+.push	ld (hl),$D5			; PUSH DE: the word in DE
+.next	inc hl
 	dec e
 	dec ixl
 	jp nz,.w
@@ -474,9 +475,29 @@ cl_line:
 	pop hl				; (the next line's line before)
 	ld (cl_prev),hl
 	ret
-.d	ld b,a				; a word unlike the one before: LD DE,nn
+.d	inc a				; D unlike: $FFFF (PUSH BC: pic_draw's BC $FFFF), or
+	jr nz,1F			; LD DE,nn and PUSH DE
 	ld a,(de)
-.e	ld c,a
+	inc a
+	jr nz,2F
+.bc	ld (hl),$C5
+	jr .next
+1:	dec a
+	ld b,a
+	ld a,(de)
+	jr .ld
+2:	ld b,$FF
+	dec a
+	jr .ld
+.e	inc a				; E unlike (D as in DE): the same
+	jr nz,1F
+	ld a,b
+	inc a
+	jr z,.bc
+	ld a,$FF
+	jr .ld
+1:	dec a
+.ld	ld c,a
 	ld (hl),$11
 	inc hl
 	ld (hl),c
@@ -770,6 +791,7 @@ pic_draw:
 	djnz 1B
 	ld (pc_sp),sp
 	ld hl,(pc_code)
+	ld bc,$FFFF			; (the lines' PUSH BC: black)
 	jp pp_rows
 pp_end	ld sp,(pc_sp)
 	xor a				; the sprites over it (screen A), ready
@@ -788,9 +810,8 @@ pp_end	ld sp,(pc_sp)
 
 ; A black row's code (every row's while the picture is black; every line's at first)
 black_code:
-	ld de,$FFFF
 	rept ROW_BYTES / 2
-	push de
+	push bc				; (pic_draw's BC: $FFFF)
 	endr
 	jp (iy)
 

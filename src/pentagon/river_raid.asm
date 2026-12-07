@@ -152,6 +152,7 @@ restart:
 PIC_AT		equ 24000
 PIC_BASE	equ 9500
 PIC_SPRITE	equ 1750
+PIC_BLACK	equ 2500
 main_frame:
 	ei
 	halt				; (irq: the interrupts off again)
@@ -165,8 +166,12 @@ main_frame:
 	cp PIC_READY
 	jr nz,1F
 	call pic_sort			; (render.asm: the sprites by their rows)
-.wait	ld hl,(PIC_AT - PIC_BASE) / 26	; (26 ticks a wait: less PIC_SPRITE a sprite)
-	ld de,-PIC_SPRITE / 26
+.wait	ld hl,(PIC_AT - PIC_BASE) / 26	; (26 ticks a wait: less PIC_SPRITE a sprite; an all black
+	ld a,(pc_black)			; picture's rows quicker: PIC_BLACK more)
+	or a
+	jr z,5F
+	ld hl,(PIC_AT + PIC_BLACK - PIC_BASE) / 26
+5:	ld de,-PIC_SPRITE / 26
 	ld a,(sd_order + 31)		; (pic_sort: the sprites)
 	or a
 	jr z,3F
