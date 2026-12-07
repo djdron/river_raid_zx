@@ -29,29 +29,29 @@ beschrieben, mit seinen Kosten. Der Überblick steht in [README.de.md](README.de
 ## Die Zahlen
 
 Takte bei 3,5 MHz; ein Bild hat 2 Bilder, 143 360 Takte. `the work` von `pncheck` sind die Takte
-ohne HALT pro Bild: ~56 900 im Attract-Modus, ~58 800 für den erfundenen Spieler ab Brücke 80,
-~59 600 bei `-stress` ab Brücke 80. Die langsamen Bilder (die 3 Bilder brauchen) des erfundenen
+ohne HALT pro Bild: ~56 900 im Attract-Modus, ~58 600 für den erfundenen Spieler ab Brücke 80,
+~59 400 bei `-stress` ab Brücke 80. Die langsamen Bilder (die 3 Bilder brauchen) des erfundenen
 Spielers ab Brücke 5, kann nicht abstürzen (`PNOVER=Datei`, dann `tools/over.py Datei
-build/test.sym`): ~157 000 Takte pro Bild.
+build/test.sym`): ~151 700 Takte pro Bild.
 
 | Routine | Takte | Datei |
 |---|---|---|
-| der Code der Zeilen (die Zeilen des Flusses) | 38 600 | (Bank 3) |
-| `spr_draw` | 18 400 | render_init |
-| `dh_pf` | 9 900 | dh_pf (geteilt) |
-| `display` | 9 800 | display_simple (geteilt) |
+| der Code der Zeilen (die Zeilen des Flusses) | 38 100 | (Bank 3) |
+| `spr_draw` | 18 000 | render_init |
+| `dh_pf` | 9 500 | dh_pf (geteilt) |
+| `display` | 9 900 | display_simple (geteilt) |
 | `cl_line` | 6 900 | render |
-| `rl_run` | 6 900 | render |
-| `ds_edge_test` | 5 500 | display_simple (geteilt) |
+| `rl_run` | 6 800 | render |
+| `ds_edge_test` | 5 800 | display_simple (geteilt) |
 | die Blöcke zwischen den Zeilen (`pp_rows`) | 4 500 | (Bank 5) |
-| `sp_set` | 4 200 | sprites |
-| `move_objects` | 2 900 | game (geteilt) |
-| `pic_sort` | 2 600 | render |
+| `sp_set` | 4 300 | sprites |
+| `move_objects` | 3 000 | game (geteilt) |
+| `pic_sort` | 2 700 | render |
 | `rl_make` | 2 400 | render |
 | `dh_lists` | 2 200 | display_hits (geteilt) |
-| die Wartezeit vor dem Bild (`main_frame`) | 2 000 | river_raid |
+| die Wartezeit vor dem Bild (`main_frame`) | 2 200 | river_raid |
 | `ds_obj` | 1 800 | sprites |
-| `rl_draw` | 1 700 | render |
+| `rl_draw` | 1 600 | render |
 | `sound_driver` | 1 500 | sound (geteilt) |
 | `ay_out` | 1 200 | sound_ay |
 
@@ -90,7 +90,7 @@ Die Banks 1 und 4 sind frei, ebenso $F900-$FFFF von Bank 7 und $EAF0-$FFFF von B
 3. `gf_a` des nächsten Bildes (`spr_on` 0): `read_input`, `prepare`, `display`, `display_done`.
 4. Ein Bild fertig (`pic_phase`): `pic_sort`, die Wartezeit, `pic_draw`. Die Wartezeit: (24 000 −
    9 500 − 1 750 × die Sprites) Takte, 2 500 mehr für ein ganz schwarzes Bild, nie unter 0; 26
-   Takte pro Schritt.
+   Takte pro Schritt. In einem Frame des Neustarts (`gf_busy`) werden keine Sprites gezählt.
 5. `gf_b` (`main_loop`, oder während eines Resets `clear_layer2_page` und `finish_reset`) und
    `gf_c`.
 6. Das Bild des nächsten Bildes (`spr_on` 1): `gf_a` (sein `display` setzt die Einträge der
@@ -133,8 +133,8 @@ Für alle Rechner gleich, außer wo `PNBUILD` es sagt:
 | `cl_line` | `render_line` | Der Code der Zeile an der nächsten Stelle des Rings (vom Anfang, wo der längste nicht passen würde), sein Platz nach `ln_lo` / `ln_hi` nach ihrer Nummer. Von rechts: das Wort in DE: `PUSH DE`; $FFFF: `PUSH BC`; sonst `LD DE,nn` / `PUSH DE`; dann `LD HL` mit dem Code der Zeile davor, `JP (IY)`. | 3 500 pro Zeile |
 | `row_addr` | die Anzeige, `pp_make` | Das erste Flussbyte der Zeile B in Bildschirm A. | |
 | `pic_start` | `main_frame` | Ganz schwarz (`pc_black`: die zwei Bilder des Resets, die Farben aus) oder nicht; `pc_code` der Code der Zeile der zweiten Reihe (`ln_lo` bei `rd_top + 1`, oder `black_code`); `PIC_READY`. | |
-| `pic_sort` | `main_frame`, vor der Wartezeit | Die eingeschalteten Einträge der Sprites nach ihren ersten Zeilen (Einfügen, stabil) nach `sd_order`, dann $FF; ihre Zeilen in `sd_rows` (32 weiter), wie viele bei `sd_order + 31` (für die Wartezeit). | 2 600 |
-| `pic_draw` | `main_frame` | Bank 3 rein; die oberste Zeile schwarz; BC $FFFF; der Stack gemerkt; `JP pp_rows` (der Block von Zeile 1); bei `pp_end` der Stack zurück, `spr_draw`, Bank 0. Das erste Bild setzt die Attribute von Bildschirm A (`screen_attrs`). | 43 000 |
+| `pic_sort` | `main_frame`, vor der Wartezeit | Die eingeschalteten Einträge der Sprites nach ihren ersten Zeilen (Einfügen, stabil) nach `sd_order`, dann $FF; ihre Zeilen in `sd_rows` (32 weiter), wie viele bei `sd_order + 31` (für die Wartezeit). | 2 700 |
+| `pic_draw` | `main_frame` | Bank 3 rein; die oberste Zeile schwarz; BC $FFFF; der Stack gemerkt; `JP pp_rows` (der Block von Zeile 1); bei `pp_end` der Stack zurück, `spr_draw`, Bank 0. Das erste Bild setzt die Attribute von Bildschirm A (`screen_attrs`). Über einem ganz schwarzen Bild keine Sprites; danach eine Schleife bis über ein Frame hinaus (`PIC_BLACK_PAD`), damit auch es den nächsten INT passiert. | 43 000 |
 | `black_code` | `pic_draw` | 15 `PUSH BC`, `JP (IY)`: eine schwarze Zeile. | |
 | `char_put` | `pn_char` | Das Zeichen der Anzeigeposition A, Glyphe L: die 12 Punkte seiner Zeilen (`pn_wfont`, Bank 6 drin) an seinem Byte in Bildschirm A (ein ungerades ab der Mitte eines Bytes), 8 Zeilen. | |
 | `needle_put` | `pn_frame` | Die Nadel des Treibstoffs (3 Punkte, 10 Zeilen) bei Takt A per OR. | |

@@ -40,13 +40,15 @@ Szybkość, na Pentagonie z Xpeccy+ (klatki gry na sekundę, z 50 Atari; obrazy 
 | przebieg | gra | obrazy |
 |---|---|---|
 | tryb attract, 3 000 klatek | 48,7 | 25,0 |
-| wymyślony gracz, od początku | 48,7 | 25,0 |
-| pełna prędkość, ciągle strzelając, od początku (`-stress`) | 48,5 | 24,9 |
-| wymyślony gracz od mostu 5, nie może się rozbić, 15 000 klatek | 46,1 | 23,2 |
-| wymyślony gracz od mostu 80, 15 000 klatek | 45,4 | 22,8 |
-| `-stress` od mostu 80, 15 000 klatek | 44,2 | 22,2 |
+| wymyślony gracz, od początku | 48,3 | 24,8 |
+| pełna prędkość, ciągle strzelając, od początku (`-stress`) | 47,8 | 24,6 |
+| wymyślony gracz od mostu 5, nie może się rozbić, 15 000 klatek | 44,9 | 22,6 |
+| wymyślony gracz od mostu 80, 15 000 klatek | 44,5 | 22,4 |
+| `-stress` od mostu 80, 15 000 klatek | 43,6 | 21,9 |
+| wymyślony gracz od mostu 80, nie może się rozbić, 30 000 klatek (do mostu 106) | 36,8 | 18,4 |
+| `-stress` od mostu 80, nie może się rozbić, 30 000 klatek (do mostu 125) | 33,7 | 16,9 |
 
-Gdy praca jednego obrazu zajmuje więcej niż 2 klatki, zajmuje 3, i gra idzie odpowiednio wolniej.
+Gdy praca jednego obrazu zajmuje więcej niż 2 klatki, zajmuje 3, i gra idzie odpowiednio wolniej. Od mostu 80 wymyślony gracz często się rozbija (około 45 razy w 15 000 klatek), a obrazy resetu są lekkie; bez rozbić, przy wszystkich slotach zajętych, to dwa ostatnie wiersze.
 
 Pamięć: $4000 ekran A, zmienne i stos; $6000 RAM Atari (jego $0000-$1FFF) z tabelami portu w jego
 dziurach; $8000 program (bank 2; rysowanie sprite'ów od $9E00, kartridż od $A000, jego dane

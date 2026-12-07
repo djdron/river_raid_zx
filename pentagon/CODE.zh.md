@@ -26,28 +26,28 @@
 ## 数据
 
 3.5 MHz 下的周期；一张画面 2 帧，143 360 周期。`pncheck` 的 `the work` 是每帧不含 HALT 的周期：
-attract 模式约 56 900，虚拟玩家从第 80 座桥约 58 800，`-stress` 从第 80 座桥约 59 600。虚拟玩家
+attract 模式约 56 900，虚拟玩家从第 80 座桥约 58 600，`-stress` 从第 80 座桥约 59 400。虚拟玩家
 从第 5 座桥开始、不会坠毁时的慢画面（占 3 帧）（`PNOVER=文件`，然后
-`tools/over.py 文件 build/test.sym`）：每张画面约 157 000 周期。
+`tools/over.py 文件 build/test.sym`）：每张画面约 151 700 周期。
 
 | 例程 | 周期 | 文件 |
 |---|---|---|
-| 行代码（河流行） | 38 600 | （bank 3） |
-| `spr_draw` | 18 400 | render_init |
-| `dh_pf` | 9 900 | dh_pf（共用） |
-| `display` | 9 800 | display_simple（共用） |
+| 行代码（河流行） | 38 100 | （bank 3） |
+| `spr_draw` | 18 000 | render_init |
+| `dh_pf` | 9 500 | dh_pf（共用） |
+| `display` | 9 900 | display_simple（共用） |
 | `cl_line` | 6 900 | render |
-| `rl_run` | 6 900 | render |
-| `ds_edge_test` | 5 500 | display_simple（共用） |
+| `rl_run` | 6 800 | render |
+| `ds_edge_test` | 5 800 | display_simple（共用） |
 | 行间小块（`pp_rows`） | 4 500 | （bank 5） |
-| `sp_set` | 4 200 | sprites |
-| `move_objects` | 2 900 | game（共用） |
-| `pic_sort` | 2 600 | render |
+| `sp_set` | 4 300 | sprites |
+| `move_objects` | 3 000 | game（共用） |
+| `pic_sort` | 2 700 | render |
 | `rl_make` | 2 400 | render |
 | `dh_lists` | 2 200 | display_hits（共用） |
-| 画面前的等待（`main_frame`） | 2 000 | river_raid |
+| 画面前的等待（`main_frame`） | 2 200 | river_raid |
 | `ds_obj` | 1 800 | sprites |
-| `rl_draw` | 1 700 | render |
+| `rl_draw` | 1 600 | render |
 | `sound_driver` | 1 500 | sound（共用） |
 | `ay_out` | 1 200 | sound_ay |
 
@@ -83,7 +83,7 @@ bank 1 和 4 空闲，bank 7 的 $F900-$FFFF 和 bank 6 的 $EAF0-$FFFF 也空�
    `step_done`（检查在这里比较游戏）。
 3. 下一帧的 `gf_a`（`spr_on` 0）：`read_input`、`prepare`、`display`、`display_done`。
 4. 画面就绪（`pic_phase`）：`pic_sort`、等待、`pic_draw`。等待：（24 000 − 9 500 − 1 750 × 精灵
-   数）周期，全黑画面加 2 500，不少于 0；每步 26 周期。
+   数）周期，全黑画面加 2 500，不少于 0；每步 26 周期。重开的帧（`gf_busy`）中不计精灵。
 5. `gf_b`（`main_loop`，重开期间为 `clear_layer2_page` 和 `finish_reset`）和 `gf_c`。
 6. 下一张画面所在的帧（`spr_on` 1）：`gf_a`（其 `display` 设置精灵条目，`display_done` 设置顶行
    `rd_top` 和玩家条目）、`gf_b`；`pic_start`。
@@ -124,8 +124,8 @@ bank 1 和 4 空闲，bank 7 的 $F900-$FFFF 和 bank 6 的 $EAF0-$FFFF 也空�
 | `cl_line` | `render_line` | 该行的代码放到环形缓冲区的下一个位置（放不下最长的一行时从头开始），按行号把位置记到 `ln_lo` / `ln_hi`。从右往左：与 DE 相同的字：`PUSH DE`；$FFFF：`PUSH BC`；否则 `LD DE,nn` / `PUSH DE`；然后 `LD HL` 为上一行的代码，`JP (IY)`。 | 每行 3 500 |
 | `row_addr` | 面板、`pp_make` | 第 B 行河流的第一个字节在屏幕 A 中的地址。 | |
 | `pic_start` | `main_frame` | 全黑（`pc_black`：重开的两帧、颜色关闭）与否；`pc_code` 为第二行的行代码（`rd_top + 1` 处的 `ln_lo`，或 `black_code`）；`PIC_READY`。 | |
-| `pic_sort` | `main_frame`，等待之前 | 开启的精灵条目按首行（插入排序，稳定）放进 `sd_order`，然后 $FF；其行在 `sd_rows`（往后 32），数量在 `sd_order + 31`（供等待用）。 | 2 600 |
-| `pic_draw` | `main_frame` | bank 3；顶行黑色；BC 为 $FFFF；保存栈；`JP pp_rows`（第 1 行的小块）；在 `pp_end` 恢复栈，`spr_draw`，bank 0。第一张画面设置屏幕 A 的属性（`screen_attrs`）。 | 43 000 |
+| `pic_sort` | `main_frame`，等待之前 | 开启的精灵条目按首行（插入排序，稳定）放进 `sd_order`，然后 $FF；其行在 `sd_rows`（往后 32），数量在 `sd_order + 31`（供等待用）。 | 2 700 |
+| `pic_draw` | `main_frame` | bank 3；顶行黑色；BC 为 $FFFF；保存栈；`JP pp_rows`（第 1 行的小块）；在 `pp_end` 恢复栈，`spr_draw`，bank 0。第一张画面设置屏幕 A 的属性（`screen_attrs`）。全黑画面上不画精灵；之后一个循环使它超过一帧（`PIC_BLACK_PAD`），这样它也越过下一个 INT。 | 43 000 |
 | `black_code` | `pic_draw` | 15 个 `PUSH BC`，`JP (IY)`：一条黑色行。 | |
 | `char_put` | `pn_char` | 面板位置 A 的字符，字形 L：其各行的 12 点（`pn_wfont`，切到 bank 6）写到屏幕 A 中其字节（奇数位置从字节中间开始），8 行。 | |
 | `needle_put` | `pn_frame` | 燃料指针（3 点，10 行）以 OR 画在色钟 A。 | |

@@ -41,11 +41,11 @@ TS-Conf（ZX Evolution / Pentevo）への移植：独自のファイル、Makefi
 Pentagon 128（3.5 MHz の Z80、128K、AY 1 個、TR-DOS）への移植：独自のファイル、Makefile、ビルドは `src/pentagon/`（`make -C src/pentagon`）、ゲームのコードは `src/` で共通（違いは `PNBUILD` の下）；詳細は [pentagon/README.ja.md](pentagon/README.ja.md)、[pentagon/NOTES.ja.md](pentagon/NOTES.ja.md)、[pentagon/CODE.ja.md](pentagon/CODE.ja.md)。ノイズ、スクロールテキスト、ロゴ以外は完成：白黒、ゲーム 2 フレームごとに 1 画像。`src/pentagon/build/tools/pncheck` で Xpeccy+ の Pentagon コア上、毎フレーム後に C++ 版と比較（状態、パネル、川の各ラインのコードとそのライン）；`make check`：3 000 フレーム、続いて ROM 付きでディスクを起動。
 
 - **サイクル**：画像のサイクルを始める `EI` / `HALT` 以外、割り込みは常にオフ（`irq` は `RET`）。`main_frame`：HALT、前のフレームの `gf_c`、次の `gf_a`、`pic_sort`、待ち、`pic_draw`（前の画像、ビームの後ろで；次の INT は受け付けない）、`gf_b`、`gf_c`、次のフレームの `gf_a` と `gf_b`、`pic_start`。
-- **画面 1 枚**：画面 A のみ、ビームの後ろで描く：ライン r は INT から 17 990 + 224 r サイクル後に読まれる；確認のすべての画像は ~19 400–31 600 に開始すれば収まる。待ち：`PIC_AT` 24 000 − `PIC_BASE` 9 500 − スプライト 1 つにつき `PIC_SPRITE` 1 750、1 ステップ 26 サイクル；全黒の画像は `PIC_BLACK` 2 500 追加。`PNBEAM` と `tools/beam.py` で確認。
+- **画面 1 枚**：画面 A のみ、ビームの後ろで描く：ライン r は INT から 17 990 + 224 r サイクル後に読まれる；確認のすべての画像は ~21 100–37 600 に開始すれば収まる。待ち：`PIC_AT` 24 000 − `PIC_BASE` 9 500 − スプライト 1 つにつき `PIC_SPRITE` 1 750、1 ステップ 26 サイクル；全黒の画像は `PIC_BLACK` 2 500 追加。`PNBEAM` と `tools/beam.py` で確認。全黒の画像：スプライトなし、その後 1 フレームを越えるループ（`PIC_BLACK_PAD` 44 000：リセットのサイクルも 2 フレーム）；リセットのフレームの待ちはスプライトを数えない。
 - **川**：新しいラインを 1 度だけコードに変換（`cl_line`：`LD DE,nn` / `PUSH DE`、$FFFF は `PUSH BC`、描画中 BC = $FFFF）、bank 3 のリング（$C000–$FEFF）に；1 画像はそのうち 160 本をブロック `pp_rows` 経由で実行。
 - **スプライト**：すべての画像は起動時に作成、幅 1.5 倍で 0–7 ドットずらす（物体は bank 7 でマップ `sm_map1/2/4` により、プレイヤーは bank 6）；`spr_draw`（1 コピー、bank 2 の $9E00）が OR で重ねる（XOR：ジェット機、戦車）、最初のラインで並べ替え（`pic_sort`）。
 - **bank**：切り替わるのは $C000 だけ；`BANK n` / `BANK_BC n` はその場で $7FFD の値全体を書く、現在の bank はどこにも記録しない。bank 0 ゲーム、3 ラインのコード、7 物体の画像とマップ、6 パネルの文字とプレイヤー；1 と 4 は空き；bank 2 は $9FF2–$B48C が空き、起動後は $8A2C–$9DFF も。
-- **速度**（毎秒の画像 / ゲームフレーム）：アトラクト 25.0 / 48.7；仮想プレイヤー橋 5 から、墜落なし 23.2 / 46.1；仮想プレイヤー橋 80 から 22.8 / 45.4；`-stress` 橋 80 から 22.2 / 44.2。遅い画像：ラインのコード ~38 600、`spr_draw` ~18 400、`dh_pf` ~9 900、`display` ~9 800。
+- **速度**（毎秒の画像 / ゲームフレーム）：アトラクト 25.0 / 48.7；仮想プレイヤー橋 5 から、墜落なし 22.6 / 44.9；橋 80 から（よく墜落、リセットの画像は軽い）仮想プレイヤー 22.4 / 44.5、`-stress` 21.9 / 43.6；橋 80 から墜落なし、30 000 フレーム、仮想プレイヤー 18.4 / 36.8（橋 106 まで）、`-stress` 16.9 / 33.7（橋 125 まで）。遅い画像：ラインのコード ~38 100、`spr_draw` ~18 000、`dh_pf` ~9 500、`display` ~9 900。
 - **pncheck の環境変数**：PNBRIDGE、PNGHOST、NXGAME、PNPROF、PNSLOW、PNOVER（`tools/over.py`）、PNBEAM（`tools/beam.py`）、PNLINES、PNWAV / PNWAVCPP；`-trd ディスク ビルド フレーム数 out.ppm` でディスクを起動。
 - **未解決**：本物の Pentagon では未実行（TR-DOS での読み込み、実機でのビームのタイミング）；ノイズなし。
 

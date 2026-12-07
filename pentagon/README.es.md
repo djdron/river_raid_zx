@@ -44,13 +44,15 @@ imágenes por segundo, de 25):
 | prueba | juego | imágenes |
 |---|---|---|
 | el modo attract, 3 000 fotogramas | 48,7 | 25,0 |
-| el jugador inventado, desde el principio | 48,7 | 25,0 |
-| a toda velocidad, disparando siempre, desde el principio (`-stress`) | 48,5 | 24,9 |
-| el jugador inventado desde el puente 5, sin poder estrellarse, 15 000 fotogramas | 46,1 | 23,2 |
-| el jugador inventado desde el puente 80, 15 000 fotogramas | 45,4 | 22,8 |
-| `-stress` desde el puente 80, 15 000 fotogramas | 44,2 | 22,2 |
+| el jugador inventado, desde el principio | 48,3 | 24,8 |
+| a toda velocidad, disparando siempre, desde el principio (`-stress`) | 47,8 | 24,6 |
+| el jugador inventado desde el puente 5, sin poder estrellarse, 15 000 fotogramas | 44,9 | 22,6 |
+| el jugador inventado desde el puente 80, 15 000 fotogramas | 44,5 | 22,4 |
+| `-stress` desde el puente 80, 15 000 fotogramas | 43,6 | 21,9 |
+| el jugador inventado desde el puente 80, sin poder estrellarse, 30 000 fotogramas (hasta el puente 106) | 36,8 | 18,4 |
+| `-stress` desde el puente 80, sin poder estrellarse, 30 000 fotogramas (hasta el puente 125) | 33,7 | 16,9 |
 
-Cuando el trabajo de una imagen pasa de 2 fotogramas, toma 3, y el juego va así de más lento.
+Cuando el trabajo de una imagen pasa de 2 fotogramas, toma 3, y el juego va así de más lento. Desde el puente 80 el jugador inventado se estrella a menudo (unas 45 veces en 15 000 fotogramas), y las imágenes de un reinicio son ligeras; sin estrellarse, con todas las ranuras llenas, son las dos últimas filas.
 
 Memoria: $4000 la pantalla A, las variables y la pila; $6000 la RAM del Atari (su $0000-$1FFF) con
 las tablas del port en sus huecos; $8000 el programa (banco 2; el dibujo de los sprites en $9E00,

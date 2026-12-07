@@ -48,15 +48,20 @@ fotograma. El río se dibuja de arriba abajo (~290 ciclos por línea: más lento
 así que nunca lo alcanza), luego los sprites, ordenados por su primera línea (sin ordenar, un
 sprite arriba dibujado el último puede perder el plazo de su línea). `PNBEAM` anota las escrituras
 de cada imagen por línea y `tools/beam.py` calcula qué momentos de inicio sirven: cada imagen de
-las pruebas sirve con un inicio de ~19 400 a ~31 600 ciclos después de la INT.
+las pruebas sirve con un inicio de ~21 100 a ~37 600 ciclos después de la INT.
 
-En un Spectrum nada da la hora, así que la espera antes de dibujar se calcula a partir de lo que
-vino antes: `display` cuesta unos 9 500 + 1 750 ciclos por sprite de la imagen (sus sprites), y la
-espera completa el resto hasta `PIC_AT` (24 000 ciclos; una imagen toda negra 2 500 más: sus líneas
-son más rápidas que el haz, así que decide la última). Fuera de su ventana: 0 de 1 499 imágenes en
-el modo attract, 1 de 7 499 desde el puente 5, 38 de 14 999 desde el puente 80 (en muertes y
-reinicios, cuando `display` cuesta mucho menos de lo que dicen sus sprites). En las imágenes lentas
-la espera es de ~2 000 ciclos de media; en las pesadas, ninguna.
+En un Spectrum nada da la hora, así que la espera antes de dibujar se calcula a partir de lo
+que vino antes: `display` cuesta unos 9 500 + 1 750 ciclos por sprite de la imagen (sus
+sprites), y la espera completa el resto hasta `PIC_AT` (24 000 ciclos; una imagen toda negra 2
+500 más: sus líneas son más rápidas que el haz, así que decide la última). En un fotograma de
+reinicio no se cuentan los sprites: su visualización no hace su trabajo (las entradas de los
+jugadores quedan como estaban). Una imagen toda negra no tiene sprites, y tras ella un bucle la
+hace más larga que un fotograma (`PIC_BLACK_PAD`), así que pasa la INT siguiente como las
+demás: los ciclos de un reinicio también duran 2 fotogramas, no 1 (el juego no se acelera
+mientras la pantalla está negra). Fuera de su ventana: 0 de 1 499 imágenes en el modo attract,
+0 de 7 499 desde el puente 5 y de 14 999 desde el puente 80 sin estrellarse, 1 de 7 499 desde
+el puente 80 estrellándose a menudo (un fotograma pesado: su imagen 141 ciclos tarde). En las
+imágenes lentas la espera es de ~2 200 ciclos de media; en las pesadas, ninguna.
 
 ## El río
 - **La imagen de una línea** (`render_line`, en `push_line`): `rl_make` toma los números de la
@@ -131,21 +136,21 @@ fuera. Sin ruido: las explosiones, el murmullo del río.
 
 ## Velocidad
 Ciclos de las imágenes lentas (que toman 3 fotogramas), el jugador inventado desde el puente 5, sin
-poder estrellarse (`PNOVER`, `tools/over.py`): ~157 000 por imagen frente a 143 360 en 2
+poder estrellarse (`PNOVER`, `tools/over.py`): ~151 700 por imagen frente a 143 360 en 2
 fotogramas.
 
 | parte | ciclos |
 |---|---|
-| el código de las líneas (el río) | 38 600 |
-| `spr_draw` | 18 400 |
-| `dh_pf` (los jugadores frente al río) | 9 900 |
-| `display` | 9 800 |
-| `cl_line` + `rl_run` + `rl_make` + `rl_draw` (líneas nuevas) | 17 800 |
-| `ds_edge_test` | 5 500 |
+| el código de las líneas (el río) | 38 100 |
+| `spr_draw` | 18 000 |
+| `dh_pf` (los jugadores frente al río) | 9 500 |
+| `display` | 9 900 |
+| `cl_line` + `rl_run` + `rl_make` + `rl_draw` (líneas nuevas) | 17 700 |
+| `ds_edge_test` | 5 800 |
 | los bloques entre líneas | 4 500 |
-| `sp_set` | 4 200 |
-| `pic_sort` | 2 600 |
-| la espera antes de la imagen | 2 000 |
+| `sp_set` | 4 300 |
+| `pic_sort` | 2 700 |
+| la espera antes de la imagen | 2 200 |
 
 ## Probado y descartado
 - **Dos pantallas** (dibujar en B mientras se muestra A, intercambiadas en una INT): lo que el port

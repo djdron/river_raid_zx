@@ -45,14 +45,16 @@ Atari; Bilder pro Sekunde, von 25):
 | Lauf | Spiel | Bilder |
 |---|---|---|
 | der Attract-Modus, 3 000 Bilder | 48,7 | 25,0 |
-| der erfundene Spieler, vom Anfang | 48,7 | 25,0 |
-| volle Geschwindigkeit, immer feuernd, vom Anfang (`-stress`) | 48,5 | 24,9 |
-| der erfundene Spieler ab Brücke 5, kann nicht abstürzen, 15 000 Bilder | 46,1 | 23,2 |
-| der erfundene Spieler ab Brücke 80, 15 000 Bilder | 45,4 | 22,8 |
-| `-stress` ab Brücke 80, 15 000 Bilder | 44,2 | 22,2 |
+| der erfundene Spieler, vom Anfang | 48,3 | 24,8 |
+| volle Geschwindigkeit, immer feuernd, vom Anfang (`-stress`) | 47,8 | 24,6 |
+| der erfundene Spieler ab Brücke 5, kann nicht abstürzen, 15 000 Bilder | 44,9 | 22,6 |
+| der erfundene Spieler ab Brücke 80, 15 000 Bilder | 44,5 | 22,4 |
+| `-stress` ab Brücke 80, 15 000 Bilder | 43,6 | 21,9 |
+| der erfundene Spieler ab Brücke 80, kann nicht abstürzen, 30 000 Bilder (bis Brücke 106) | 36,8 | 18,4 |
+| `-stress` ab Brücke 80, kann nicht abstürzen, 30 000 Bilder (bis Brücke 125) | 33,7 | 16,9 |
 
 Braucht die Arbeit eines Bildes länger als 2 Bilder, braucht sie 3, und das Spiel läuft
-entsprechend langsamer.
+entsprechend langsamer. Ab Brücke 80 stürzt der erfundene Spieler oft ab (etwa 45-mal in 15 000 Bildern), und die Bilder eines Neustarts sind leicht; ohne Abstürze, mit allen Slots belegt, sind es die letzten zwei Zeilen.
 
 Speicher: $4000 Bildschirm A, die Variablen und der Stack; $6000 das RAM des Atari (sein
 $0000-$1FFF) mit den Tabellen des Ports in seinen Lücken; $8000 das Programm (Bank 2; das

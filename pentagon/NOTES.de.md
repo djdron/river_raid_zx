@@ -49,16 +49,21 @@ als die 224 des Strahls, er holt also nie auf), dann die Sprites, nach ihren ers
 sortiert (unsortiert kann ein weit oben gezeichneter Sprite, der zuletzt kommt, die Frist seiner
 Zeile verpassen). `PNBEAM` schreibt die Schreibvorgänge jedes Bildes nach Zeilen auf, und
 `tools/beam.py` rechnet aus, welche Startzeiten passen: jedes Bild der Läufe passt zu einem Start
-von ~19 400 bis ~31 600 Takten nach dem INT.
+von ~21 100 bis ~37 600 Takten nach dem INT.
 
-Auf einem Spectrum sagt nichts die Zeit, also wird die Wartezeit vor dem Zeichnen aus dem
-errechnet, was davor kam: `display` kostet etwa 9 500 + 1 750 Takte je Sprite des Bildes (seiner
-Sprites), und die Wartezeit füllt den Rest bis `PIC_AT` auf (24 000 Takte; ein ganz schwarzes
-Bild 2 500 mehr: seine Zeilen sind schneller als der Strahl, also entscheidet die letzte Zeile).
-Außerhalb seines Fensters: 0 von 1 499 Bildern im Attract-Modus, 1 von 7 499 ab Brücke 5, 38 von
-14 999 ab Brücke 80 (bei Abstürzen und Resets, wenn `display` viel billiger ist, als seine Sprites
-sagen). In den langsamen Bildern beträgt die Wartezeit im Mittel ~2 000 Takte; in den schweren
-keine.
+Auf einem Spectrum sagt nichts die Zeit an, also wird die Wartezeit vor dem Zeichnen aus dem
+berechnet, was davor kam: `display` kostet etwa 9 500 + 1 750 Takte pro Sprite des Bildes
+(seine Sprites), und die Wartezeit füllt den Rest bis `PIC_AT` auf (24 000 Takte; ein ganz
+schwarzes Bild 2 500 mehr: seine Zeilen sind schneller als der Strahl, also entscheidet die
+letzte Zeile). In einem Frame des Neustarts werden keine Sprites gezählt: seine Anzeige macht
+keine ihrer Arbeit (die Einträge der Spieler bleiben, wie sie waren). Ein ganz schwarzes Bild
+hat keine Sprites, und danach macht eine Schleife es länger als ein Frame (`PIC_BLACK_PAD`),
+damit es wie die anderen den nächsten INT passiert: auch die Zyklen eines Neustarts dauern 2
+Frames, nicht 1 (das Spiel wird nicht schneller, solange der Bildschirm schwarz ist). Außerhalb
+seines Fensters: 0 von 1 499 Bildern im Attract-Modus, 0 von 7 499 ab Brücke 5 und von 14 999
+ab Brücke 80 ohne Abstürze, 1 von 7 499 ab Brücke 80 mit häufigen Abstürzen (ein schweres
+Frame: sein Bild 141 Takte zu spät). In den langsamen Bildern beträgt die Wartezeit im Schnitt
+~2 200 Takte; in den schweren keine.
 
 ## Der Fluss
 - **Das Bild einer Zeile** (`render_line`, bei `push_line`): `rl_make` nimmt die Zahlen der Zeile
@@ -132,20 +137,20 @@ Kein Rauschen: die Explosionen, das Rauschen des Flusses.
 
 ## Geschwindigkeit
 Takte der langsamen Bilder (die 3 Bilder brauchen), der erfundene Spieler ab Brücke 5, kann
-nicht abstürzen (`PNOVER`, `tools/over.py`): ~157 000 pro Bild gegen 143 360 in 2 Bildern.
+nicht abstürzen (`PNOVER`, `tools/over.py`): ~151 700 pro Bild gegen 143 360 in 2 Bildern.
 
 | Teil | Takte |
 |---|---|
-| der Code der Zeilen (der Fluss) | 38 600 |
-| `spr_draw` | 18 400 |
-| `dh_pf` (die Spieler gegen den Fluss) | 9 900 |
-| `display` | 9 800 |
-| `cl_line` + `rl_run` + `rl_make` + `rl_draw` (neue Zeilen) | 17 800 |
-| `ds_edge_test` | 5 500 |
+| der Code der Zeilen (der Fluss) | 38 100 |
+| `spr_draw` | 18 000 |
+| `dh_pf` (die Spieler gegen den Fluss) | 9 500 |
+| `display` | 9 900 |
+| `cl_line` + `rl_run` + `rl_make` + `rl_draw` (neue Zeilen) | 17 700 |
+| `ds_edge_test` | 5 800 |
 | die Blöcke zwischen den Zeilen | 4 500 |
-| `sp_set` | 4 200 |
-| `pic_sort` | 2 600 |
-| die Wartezeit vor dem Bild | 2 000 |
+| `sp_set` | 4 300 |
+| `pic_sort` | 2 700 |
+| die Wartezeit vor dem Bild | 2 200 |
 
 ## Versucht und verworfen
 - **Zwei Bildschirme** (in B gezeichnet, während A gezeigt wird, bei einem INT getauscht): was

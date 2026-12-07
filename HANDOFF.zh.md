@@ -41,11 +41,11 @@ TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和
 移植到 Pentagon 128（3.5 MHz Z80、128K、一个 AY、TR-DOS）：自己的文件、Makefile 和构建在 `src/pentagon/`（`make -C src/pentagon`），游戏代码共用 `src/`（不同之处在 `PNBUILD` 下）；详情见 [pentagon/README.zh.md](pentagon/README.zh.md)、[pentagon/NOTES.zh.md](pentagon/NOTES.zh.md)、[pentagon/CODE.zh.md](pentagon/CODE.zh.md)。除噪声、滚动文字和标志外是完整的：黑白，每 2 个游戏帧一张画面。用 `src/pentagon/build/tools/pncheck` 在 Xpeccy+ 的 Pentagon 核心上，每帧后与 C++ 移植版比较（状态、面板、每个河流行的代码与其行）；`make check`：3 000 帧，然后用 ROM 启动磁盘。
 
 - **循环**：除了开始画面循环的 `EI` / `HALT` 外中断始终关闭（`irq` 是 `RET`）。`main_frame`：HALT、上一帧的 `gf_c`、下一帧的 `gf_a`、`pic_sort`、等待、`pic_draw`（上一张画面，在光束之后；下一个 INT 不响应）、`gf_b`、`gf_c`、下一帧的 `gf_a` 和 `gf_b`、`pic_start`。
-- **一个屏幕**：只用屏幕 A，在光束之后绘制：第 r 行在 INT 后 17 990 + 224 r 周期被读取；检查中的每张画面在 ~19 400–31 600 开始都能放下。等待：`PIC_AT` 24 000 − `PIC_BASE` 9 500 − 每个精灵 `PIC_SPRITE` 1 750，每步 26 周期；全黑画面再加 `PIC_BLACK` 2 500。由 `PNBEAM` 和 `tools/beam.py` 检查。
+- **一个屏幕**：只用屏幕 A，在光束之后绘制：第 r 行在 INT 后 17 990 + 224 r 周期被读取；检查中的每张画面在 ~21 100–37 600 开始都能放下。等待：`PIC_AT` 24 000 − `PIC_BASE` 9 500 − 每个精灵 `PIC_SPRITE` 1 750，每步 26 周期；全黑画面再加 `PIC_BLACK` 2 500。由 `PNBEAM` 和 `tools/beam.py` 检查。全黑画面：不画精灵，然后一个循环超过一帧（`PIC_BLACK_PAD` 44 000：重开的循环也是 2 帧）；重开的帧中等待不计精灵。
 - **河流**：每个新行一次性转换为代码（`cl_line`：`LD DE,nn` / `PUSH DE`，$FFFF 用 `PUSH BC`，绘制时 BC = $FFFF），放在 bank 3 的环形缓冲区（$C000–$FEFF）中；一张画面通过 `pp_rows` 小块执行其中 160 段。
 - **精灵**：所有图像在启动时生成，宽 1.5 倍并位移 0–7 点（物体在 bank 7，按 `sm_map1/2/4` 映射表；玩家在 bank 6）；`spr_draw`（一份，在 bank 2 的 $9E00）以 OR 合入（XOR：喷气机、坦克），按首行排序（`pic_sort`）。
 - **Bank**：只切换 $C000；`BANK n` / `BANK_BC n` 当场写出 $7FFD 的完整值，没有任何地方记录当前 bank。bank 0 游戏，3 行代码，7 物体图像和映射表，6 面板字符和玩家；1 和 4 空闲；bank 2 中 $9FF2–$B48C 空闲，启动后 $8A2C–$9DFF 也空闲。
-- **速度**（每秒画面数 / 游戏帧数）：attract 25.0 / 48.7；虚拟玩家从第 5 座桥、不会坠毁 23.2 / 46.1；虚拟玩家从第 80 座桥 22.8 / 45.4；`-stress` 从第 80 座桥 22.2 / 44.2。一张慢画面：行代码 ~38 600、`spr_draw` ~18 400、`dh_pf` ~9 900、`display` ~9 800。
+- **速度**（每秒画面数 / 游戏帧数）：attract 25.0 / 48.7；虚拟玩家从第 5 座桥、不会坠毁 22.6 / 44.9；从第 80 座桥（经常坠毁，重开的画面很轻）虚拟玩家 22.4 / 44.5，`-stress` 21.9 / 43.6；从第 80 座桥不坠毁、30 000 帧，虚拟玩家 18.4 / 36.8（到第 106 座桥），`-stress` 16.9 / 33.7（到第 125 座桥）。一张慢画面：行代码 ~38 100、`spr_draw` ~18 000、`dh_pf` ~9 500、`display` ~9 900。
 - **pncheck 环境变量**：PNBRIDGE、PNGHOST、NXGAME、PNPROF、PNSLOW、PNOVER（`tools/over.py`）、PNBEAM（`tools/beam.py`）、PNLINES、PNWAV / PNWAVCPP；`-trd 磁盘 构建 帧数 out.ppm` 启动磁盘。
 - **未决**：未在真正的 Pentagon 上运行（TR-DOS 加载、真实硬件上光束的时序）；没有噪声。
 

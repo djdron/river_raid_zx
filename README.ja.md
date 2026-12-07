@@ -16,7 +16,7 @@ River Raid（Activision、Atari 8 ビット、1983、作者 Carol Shaw）を今�
 | 敵、飛行機、ミサイル | スプライト | スプライト | 川の上に描く（画像は起動時に作り、あらかじめずらしてある） |
 | パネル、スクロール文字 | タイルマップ | タイル層 1（Next のタイルマップと同じ）、スプライト | パネルの文字；スクロール文字とロゴはなし |
 | サウンド | プログラムが POKEY をエミュレートして DAC へ（zxnDMA）、純音は AY | 純音は AY、残り（ノイズ、爆発、ミサイル）は General Sound があればそれで（カード自身の Z80 が POKEY をエミュレート）、なければ Covox で（メイン CPU がカードと同じように）；モノラル | AY の純音；ノイズはなし |
-| CPU | 28 MHz（14 MHz でも間に合う） | 14 MHz（Covox でも 7 MHz で間に合い、General Sound なら 3.5 MHz でも間に合う；Covox の 3.5 MHz では AY の純音だけ） | 3.5 MHz：毎秒 25 枚、最も混む場面では少し遅い |
+| CPU | 28 MHz（14 MHz でも間に合う） | 14 MHz（Covox でも 7 MHz で間に合い、General Sound なら 3.5 MHz でも間に合う；Covox の 3.5 MHz では AY の純音だけ） | 3.5 MHz：毎秒 25 枚、最も混む場面（橋 80 から）では 17–18 枚 |
 | テレビ方式 | PAL 50 Hz または NTSC 60 Hz（CAPS + 1） | PAL 50 Hz | PAL 50 Hz |
 | 詳細 | [next/README.ja.md](next/README.ja.md) | [tsconf/README.ja.md](tsconf/README.ja.md) | [pentagon/README.ja.md](pentagon/README.ja.md) |
 

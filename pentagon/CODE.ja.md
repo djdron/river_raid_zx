@@ -27,29 +27,29 @@ Pentagon 移植版のコードを読みたい、あるいは速くしたい Z80 
 ## 数値
 
 3.5 MHz でのサイクル；1 画像は 2 フレーム、143 360 サイクル。`pncheck` の `the work` は HALT を
-除いた 1 フレームのサイクル：アトラクトモードで約 56 900、仮想プレイヤー橋 80 からで約 58 800、
-`-stress` 橋 80 からで約 59 600。仮想プレイヤー橋 5 から、墜落なしの遅い画像（3 フレームかかる
-もの）（`PNOVER=ファイル`、続いて `tools/over.py ファイル build/test.sym`）：1 画像約 157 000
+除いた 1 フレームのサイクル：アトラクトモードで約 56 900、仮想プレイヤー橋 80 からで約 58 600、
+`-stress` 橋 80 からで約 59 400。仮想プレイヤー橋 5 から、墜落なしの遅い画像（3 フレームかかる
+もの）（`PNOVER=ファイル`、続いて `tools/over.py ファイル build/test.sym`）：1 画像約 151 700
 サイクル。
 
 | ルーチン | サイクル | ファイル |
 |---|---|---|
-| ラインのコード（川のライン） | 38 600 | （bank 3） |
-| `spr_draw` | 18 400 | render_init |
-| `dh_pf` | 9 900 | dh_pf（共通） |
-| `display` | 9 800 | display_simple（共通） |
+| ラインのコード（川のライン） | 38 100 | （bank 3） |
+| `spr_draw` | 18 000 | render_init |
+| `dh_pf` | 9 500 | dh_pf（共通） |
+| `display` | 9 900 | display_simple（共通） |
 | `cl_line` | 6 900 | render |
-| `rl_run` | 6 900 | render |
-| `ds_edge_test` | 5 500 | display_simple（共通） |
+| `rl_run` | 6 800 | render |
+| `ds_edge_test` | 5 800 | display_simple（共通） |
 | ライン間のブロック（`pp_rows`） | 4 500 | （bank 5） |
-| `sp_set` | 4 200 | sprites |
-| `move_objects` | 2 900 | game（共通） |
-| `pic_sort` | 2 600 | render |
+| `sp_set` | 4 300 | sprites |
+| `move_objects` | 3 000 | game（共通） |
+| `pic_sort` | 2 700 | render |
 | `rl_make` | 2 400 | render |
 | `dh_lists` | 2 200 | display_hits（共通） |
-| 画像前の待ち（`main_frame`） | 2 000 | river_raid |
+| 画像前の待ち（`main_frame`） | 2 200 | river_raid |
 | `ds_obj` | 1 800 | sprites |
-| `rl_draw` | 1 700 | render |
+| `rl_draw` | 1 600 | render |
 | `sound_driver` | 1 500 | sound（共通） |
 | `ay_out` | 1 200 | sound_ay |
 
@@ -87,7 +87,7 @@ bank 1 と 4 は空き、bank 7 の $F900-$FFFF と bank 6 の $EAF0-$FFFF も�
    `step_done`（チェックはここでゲームを比較）。
 3. 次のフレームの `gf_a`（`spr_on` 0）：`read_input`、`prepare`、`display`、`display_done`。
 4. 画像の準備ができていれば（`pic_phase`）：`pic_sort`、待ち、`pic_draw`。待ち：（24 000 − 9 500 −
-   1 750 × スプライト数）サイクル、全黒の画像は 2 500 追加、0 未満にはしない；1 ステップ 26 サイクル。
+   1 750 × スプライト数）サイクル、全黒の画像は 2 500 追加、0 未満にはしない；1 ステップ 26 サイクル。リセットのフレーム（`gf_busy`）ではスプライトを数えない。
 5. `gf_b`（`main_loop`、リスタート中は `clear_layer2_page` と `finish_reset`）と `gf_c`。
 6. 次の画像のフレーム（`spr_on` 1）：`gf_a`（その `display` がスプライトのエントリを、
    `display_done` が一番上のライン `rd_top` とプレイヤーのエントリを設定）、`gf_b`；`pic_start`。
@@ -128,8 +128,8 @@ bank 1 と 4 は空き、bank 7 の $F900-$FFFF と bank 6 の $EAF0-$FFFF も�
 | `cl_line` | `render_line` | ラインのコードをリングの次の位置へ（最長のものが入らないところでは先頭から）、ライン番号ごとの位置を `ln_lo` / `ln_hi` へ。右から：DE と同じワード：`PUSH DE`；$FFFF：`PUSH BC`；それ以外は `LD DE,nn` / `PUSH DE`；続いて `LD HL` に前のラインのコード、`JP (IY)`。 | 1 ライン 3 500 |
 | `row_addr` | パネル、`pp_make` | ライン B の川の最初のバイトの画面 A でのアドレス。 | |
 | `pic_start` | `main_frame` | 全黒（`pc_black`：リスタートの 2 フレーム、色オフ）かどうか；`pc_code` に 2 行目のラインのコード（`rd_top + 1` の `ln_lo`、または `black_code`）；`PIC_READY`。 | |
-| `pic_sort` | `main_frame`、待ちの前 | オンのスプライトエントリを最初のラインで（挿入、安定）`sd_order` へ、続いて $FF；そのライン数を `sd_rows`（32 先）、個数を `sd_order + 31`（待ち用）。 | 2 600 |
-| `pic_draw` | `main_frame` | bank 3；一番上のラインは黒；BC $FFFF；スタックを保存；`JP pp_rows`（ライン 1 のブロック）；`pp_end` でスタックを戻し、`spr_draw`、bank 0。最初の画像で画面 A の属性を設定（`screen_attrs`）。 | 43 000 |
+| `pic_sort` | `main_frame`、待ちの前 | オンのスプライトエントリを最初のラインで（挿入、安定）`sd_order` へ、続いて $FF；そのライン数を `sd_rows`（32 先）、個数を `sd_order + 31`（待ち用）。 | 2 700 |
+| `pic_draw` | `main_frame` | bank 3；一番上のラインは黒；BC $FFFF；スタックを保存；`JP pp_rows`（ライン 1 のブロック）；`pp_end` でスタックを戻し、`spr_draw`、bank 0。最初の画像で画面 A の属性を設定（`screen_attrs`）。全黒の画像の上にはスプライトを描かない；その後 1 フレームを越えるまでのループ（`PIC_BLACK_PAD`）で、これも次の INT を越える。 | 43 000 |
 | `black_code` | `pic_draw` | `PUSH BC` 15 個、`JP (IY)`：黒いライン 1 本。 | |
 | `char_put` | `pn_char` | パネルの位置 A の文字、グリフ L：各ラインの 12 ドット（`pn_wfont`、bank 6）を画面 A のそのバイトへ（奇数の位置はバイトの途中から）、8 ライン。 | |
 | `needle_put` | `pn_frame` | 燃料の針（3 ドット、10 ライン）をクロック A に OR で。 | |

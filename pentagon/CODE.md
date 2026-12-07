@@ -28,29 +28,29 @@ with what it costs. The overview is in [README.md](README.md), the why in [NOTES
 ## The numbers
 
 Ticks at 3.5 MHz; a picture has 2 frames, 143 360 ticks. `pncheck`'s `the work` is the
-ticks not halted a frame: ~56 900 in the attract mode, ~58 800 for the made-up player from
-bridge 80, ~59 600 at `-stress` from bridge 80. The slow pictures (taking 3 frames) of the
+ticks not halted a frame: ~56 900 in the attract mode, ~58 600 for the made-up player from
+bridge 80, ~59 400 at `-stress` from bridge 80. The slow pictures (taking 3 frames) of the
 made-up player from bridge 5, unable to crash (`PNOVER=file`, then `tools/over.py file
-build/test.sym`): ~157 000 ticks a picture.
+build/test.sym`): ~151 700 ticks a picture.
 
 | routine | ticks | file |
 |---|---|---|
-| the lines' code (the river's rows) | 38 600 | (bank 3) |
-| `spr_draw` | 18 400 | render_init |
-| `dh_pf` | 9 900 | dh_pf (shared) |
-| `display` | 9 800 | display_simple (shared) |
+| the lines' code (the river's rows) | 38 100 | (bank 3) |
+| `spr_draw` | 18 000 | render_init |
+| `dh_pf` | 9 500 | dh_pf (shared) |
+| `display` | 9 900 | display_simple (shared) |
 | `cl_line` | 6 900 | render |
-| `rl_run` | 6 900 | render |
-| `ds_edge_test` | 5 500 | display_simple (shared) |
+| `rl_run` | 6 800 | render |
+| `ds_edge_test` | 5 800 | display_simple (shared) |
 | the blocks between rows (`pp_rows`) | 4 500 | (bank 5) |
-| `sp_set` | 4 200 | sprites |
-| `move_objects` | 2 900 | game (shared) |
-| `pic_sort` | 2 600 | render |
+| `sp_set` | 4 300 | sprites |
+| `move_objects` | 3 000 | game (shared) |
+| `pic_sort` | 2 700 | render |
 | `rl_make` | 2 400 | render |
 | `dh_lists` | 2 200 | display_hits (shared) |
-| the wait before the picture (`main_frame`) | 2 000 | river_raid |
+| the wait before the picture (`main_frame`) | 2 200 | river_raid |
 | `ds_obj` | 1 800 | sprites |
-| `rl_draw` | 1 700 | render |
+| `rl_draw` | 1 600 | render |
 | `sound_driver` | 1 500 | sound (shared) |
 | `ay_out` | 1 200 | sound_ay |
 
@@ -89,7 +89,7 @@ Banks 1 and 4 are free, and so are $F900-$FFFF of bank 7 and $EAF0-$FFFF of bank
 3. `gf_a` of the next frame (`spr_on` 0): `read_input`, `prepare`, `display`, `display_done`.
 4. A picture ready (`pic_phase`): `pic_sort`, the wait, `pic_draw`. The wait: (24 000 −
    9 500 − 1 750 × the sprites) ticks, 2 500 more for an all-black picture, none below 0; 26
-   ticks a step.
+   ticks a step. In a reset's frame (`gf_busy`) no sprites are counted.
 5. `gf_b` (`main_loop`, or during a reset `clear_layer2_page` and `finish_reset`) and `gf_c`.
 6. The next picture's frame (`spr_on` 1): `gf_a` (its `display` sets the sprites' entries,
    `display_done` the top line `rd_top` and the players' entries), `gf_b`; `pic_start`.
@@ -130,8 +130,8 @@ The same for all the machines but where `PNBUILD` says:
 | `cl_line` | `render_line` | The line's code at the ring's next place (from the start where the longest would not fit), its place into `ln_lo` / `ln_hi` by its number. From the right: the word in DE: `PUSH DE`; $FFFF: `PUSH BC`; else `LD DE,nn` / `PUSH DE`; then `LD HL` with the line before's code, `JP (IY)`. | 3 500 a line |
 | `row_addr` | the panel, `pp_make` | Row B's first river byte in screen A. | |
 | `pic_start` | `main_frame` | All black (`pc_black`: the reset's two frames, the colours off) or not; `pc_code` the second row's line's code (`ln_lo` at `rd_top + 1`, or `black_code`); `PIC_READY`. | |
-| `pic_sort` | `main_frame`, before the wait | The sprites' entries that are on, by their first rows (an insertion, stable), into `sd_order`, then $FF; their rows in `sd_rows` (32 on), how many at `sd_order + 31` (for the wait). | 2 600 |
-| `pic_draw` | `main_frame` | Bank 3 in; the top row black; BC $FFFF; the stack kept; `JP pp_rows` (row 1's block); at `pp_end` the stack back, `spr_draw`, bank 0. The first picture sets screen A's attributes (`screen_attrs`). | 43 000 |
+| `pic_sort` | `main_frame`, before the wait | The sprites' entries that are on, by their first rows (an insertion, stable), into `sd_order`, then $FF; their rows in `sd_rows` (32 on), how many at `sd_order + 31` (for the wait). | 2 700 |
+| `pic_draw` | `main_frame` | Bank 3 in; the top row black; BC $FFFF; the stack kept; `JP pp_rows` (row 1's block); at `pp_end` the stack back, `spr_draw`, bank 0. The first picture sets screen A's attributes (`screen_attrs`). No sprites over an all-black picture; after it a loop to past a frame (`PIC_BLACK_PAD`), so that it passes the next INT too. | 43 000 |
 | `black_code` | `pic_draw` | 15 `PUSH BC`, `JP (IY)`: a black row. | |
 | `char_put` | `pn_char` | Panel position A's character, glyph L: its rows' 12 dots (`pn_wfont`, bank 6 in) at its byte in screen A (an odd one from a byte's middle), 8 rows. | |
 | `needle_put` | `pn_frame` | The fuel's needle (3 dots, 10 rows) at clock A by OR. | |

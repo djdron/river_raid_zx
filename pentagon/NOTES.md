@@ -45,16 +45,20 @@ reads it a frame later: each row has a window of one frame. The river is drawn f
 down (~290 ticks a row: slower than the beam's 224, so it never catches up), then the sprites,
 sorted by their first rows (unsorted, a sprite high up drawn last can miss its row's
 deadline). `PNBEAM` writes each picture's writes by row and `tools/beam.py` works out which
-start times fit: every picture of the runs fits a start from ~19 400 to ~31 600 ticks after
+start times fit: every picture of the runs fits a start from ~21 100 to ~37 600 ticks after
 the INT.
 
 Nothing tells the time on a Spectrum, so the wait before drawing is worked out from what came
 before it: `display` costs about 9 500 + 1 750 ticks per sprite of the picture (its sprites),
-and the wait makes up the rest to `PIC_AT` (24 000 ticks; an all-black picture 2 500 more:
-its rows are quicker than the beam, so the last row decides). Outside its window: 0 of 1 499
-pictures in the attract mode, 1 of 7 499 from bridge 5, 38 of 14 999 from bridge 80 (at deaths
-and resets, when `display` is much cheaper than its sprites say). In the slow pictures the
-wait is ~2 000 ticks on average; in the heavy ones none.
+and the wait makes up the rest to `PIC_AT` (24 000 ticks; an all-black picture 2 500 more: its
+rows are quicker than the beam, so the last row decides). In a reset's frame no sprites are
+counted: its display does none of their work (the players' entries are left as they were). An
+all-black picture has no sprites, and after it a loop makes it longer than a frame
+(`PIC_BLACK_PAD`), so it passes the next INT as the others do: a reset's cycles take 2 frames
+too, not 1 (the game no quicker while the screen is black). Outside its window: 0 of 1 499
+pictures in the attract mode, 0 of 7 499 from bridge 5 and of 14 999 from bridge 80 unable to
+crash, 1 of 7 499 from bridge 80 crashing often (a heavy frame: its picture 141 ticks late). In
+the slow pictures the wait is ~2 200 ticks on average; in the heavy ones none.
 
 ## The river
 - **A line's picture** (`render_line`, at `push_line`): `rl_make` takes the line's numbers (its
@@ -121,20 +125,20 @@ the river's hiss.
 
 ## Speed
 Ticks of the slow pictures (taking 3 frames), the made-up player from bridge 5, unable to crash
-(`PNOVER`, `tools/over.py`): ~157 000 a picture against 143 360 in 2 frames.
+(`PNOVER`, `tools/over.py`): ~151 700 a picture against 143 360 in 2 frames.
 
 | part | ticks |
 |---|---|
-| the lines' code (the river) | 38 600 |
-| `spr_draw` | 18 400 |
-| `dh_pf` (the players against the river) | 9 900 |
-| `display` | 9 800 |
-| `cl_line` + `rl_run` + `rl_make` + `rl_draw` (making new lines) | 17 800 |
-| `ds_edge_test` | 5 500 |
+| the lines' code (the river) | 38 100 |
+| `spr_draw` | 18 000 |
+| `dh_pf` (the players against the river) | 9 500 |
+| `display` | 9 900 |
+| `cl_line` + `rl_run` + `rl_make` + `rl_draw` (making new lines) | 17 700 |
+| `ds_edge_test` | 5 800 |
 | the blocks between rows | 4 500 |
-| `sp_set` | 4 200 |
-| `pic_sort` | 2 600 |
-| the wait before the picture | 2 000 |
+| `sp_set` | 4 300 |
+| `pic_sort` | 2 700 |
+| the wait before the picture | 2 200 |
 
 ## Tried and dropped
 - **Two screens** (drawn into B while A is shown, swapped at an INT): what the port had

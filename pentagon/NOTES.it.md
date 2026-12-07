@@ -48,15 +48,20 @@ dall'alto in basso (~290 tick per riga: più lento dei 224 del raggio, quindi no
 mai), poi gli sprite, ordinati per prima riga (senza ordine uno sprite in alto disegnato per
 ultimo può mancare la scadenza della sua riga). `PNBEAM` registra le scritture di ogni immagine
 per riga e `tools/beam.py` calcola quali istanti di partenza vanno bene: ogni immagine delle prove
-va bene con una partenza da ~19 400 a ~31 600 tick dopo l'INT.
+va bene con una partenza da ~21 100 a ~37 600 tick dopo l'INT.
 
-Su uno Spectrum niente dice l'ora, quindi l'attesa prima del disegno si ricava da ciò che è venuto
-prima: `display` costa circa 9 500 + 1 750 tick per sprite dell'immagine (i suoi sprite), e
-l'attesa completa il resto fino a `PIC_AT` (24 000 tick; un'immagine tutta nera 2 500 in più: le
-sue righe sono più veloci del raggio, quindi decide l'ultima riga). Fuori dalla finestra: 0 su
-1 499 immagini nella modalità attract, 1 su 7 499 dal ponte 5, 38 su 14 999 dal ponte 80 (alle
-morti e ai reset, quando `display` costa molto meno di quanto dicano i suoi sprite). Nelle
-immagini lente l'attesa è in media ~2 000 tick; in quelle pesanti nessuna.
+Su uno Spectrum nulla dice l'ora, quindi l'attesa prima di disegnare è calcolata da ciò che è
+venuto prima: `display` costa circa 9 500 + 1 750 tick per sprite dell'immagine (i suoi
+sprite), e l'attesa completa il resto fino a `PIC_AT` (24 000 tick; un'immagine tutta nera 2
+500 in più: le sue righe sono più veloci del fascio, quindi decide l'ultima riga). In un
+fotogramma di riavvio gli sprite non sono contati: la sua visualizzazione non fa il loro lavoro
+(le voci dei giocatori restano com'erano). Un'immagine tutta nera non ha sprite, e dopo di essa
+un ciclo la rende più lunga di un fotogramma (`PIC_BLACK_PAD`), così supera l'INT successivo
+come le altre: anche i cicli di un riavvio durano 2 fotogrammi, non 1 (il gioco non accelera
+mentre lo schermo è nero). Fuori dalla sua finestra: 0 su 1 499 immagini nel modo attract, 0 su
+7 499 dal ponte 5 e su 14 999 dal ponte 80 senza schianti, 1 su 7 499 dal ponte 80 con schianti
+frequenti (un fotogramma pesante: la sua immagine 141 tick in ritardo). Nelle immagini lente
+l'attesa è in media ~2 200 tick; in quelle pesanti nessuna.
 
 ## Il fiume
 - **L'immagine di una riga** (`render_line`, a `push_line`): `rl_make` prende i numeri della riga
@@ -130,20 +135,20 @@ le esplosioni, il fruscio del fiume.
 
 ## Velocità
 Tick delle immagini lente (che prendono 3 fotogrammi), il giocatore inventato dal ponte 5, che non
-può schiantarsi (`PNOVER`, `tools/over.py`): ~157 000 per immagine contro 143 360 in 2 fotogrammi.
+può schiantarsi (`PNOVER`, `tools/over.py`): ~151 700 per immagine contro 143 360 in 2 fotogrammi.
 
 | parte | tick |
 |---|---|
-| il codice delle righe (il fiume) | 38 600 |
-| `spr_draw` | 18 400 |
-| `dh_pf` (i giocatori contro il fiume) | 9 900 |
-| `display` | 9 800 |
-| `cl_line` + `rl_run` + `rl_make` + `rl_draw` (righe nuove) | 17 800 |
-| `ds_edge_test` | 5 500 |
+| il codice delle righe (il fiume) | 38 100 |
+| `spr_draw` | 18 000 |
+| `dh_pf` (i giocatori contro il fiume) | 9 500 |
+| `display` | 9 900 |
+| `cl_line` + `rl_run` + `rl_make` + `rl_draw` (righe nuove) | 17 700 |
+| `ds_edge_test` | 5 800 |
 | i blocchi tra le righe | 4 500 |
-| `sp_set` | 4 200 |
-| `pic_sort` | 2 600 |
-| l'attesa prima dell'immagine | 2 000 |
+| `sp_set` | 4 300 |
+| `pic_sort` | 2 700 |
+| l'attesa prima dell'immagine | 2 200 |
 
 ## Provato e scartato
 - **Due schermi** (disegnato in B mentre è mostrato A, scambiati a un INT): ciò che il port aveva

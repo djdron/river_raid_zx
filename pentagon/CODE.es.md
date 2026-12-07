@@ -29,29 +29,29 @@ el porqué en [NOTES.es.md](NOTES.es.md).
 ## Las cifras
 
 Ciclos a 3,5 MHz; una imagen tiene 2 fotogramas, 143 360 ciclos. `the work` de `pncheck` son los
-ciclos sin HALT por fotograma: ~56 900 en el modo attract, ~58 800 para el jugador inventado desde
-el puente 80, ~59 600 con `-stress` desde el puente 80. Las imágenes lentas (que toman 3
+ciclos sin HALT por fotograma: ~56 900 en el modo attract, ~58 600 para el jugador inventado desde
+el puente 80, ~59 400 con `-stress` desde el puente 80. Las imágenes lentas (que toman 3
 fotogramas) del jugador inventado desde el puente 5, sin poder estrellarse (`PNOVER=archivo`, luego
-`tools/over.py archivo build/test.sym`): ~157 000 ciclos por imagen.
+`tools/over.py archivo build/test.sym`): ~151 700 ciclos por imagen.
 
 | rutina | ciclos | archivo |
 |---|---|---|
-| el código de las líneas (las líneas del río) | 38 600 | (banco 3) |
-| `spr_draw` | 18 400 | render_init |
-| `dh_pf` | 9 900 | dh_pf (compartido) |
-| `display` | 9 800 | display_simple (compartido) |
+| el código de las líneas (las líneas del río) | 38 100 | (banco 3) |
+| `spr_draw` | 18 000 | render_init |
+| `dh_pf` | 9 500 | dh_pf (compartido) |
+| `display` | 9 900 | display_simple (compartido) |
 | `cl_line` | 6 900 | render |
-| `rl_run` | 6 900 | render |
-| `ds_edge_test` | 5 500 | display_simple (compartido) |
+| `rl_run` | 6 800 | render |
+| `ds_edge_test` | 5 800 | display_simple (compartido) |
 | los bloques entre líneas (`pp_rows`) | 4 500 | (banco 5) |
-| `sp_set` | 4 200 | sprites |
-| `move_objects` | 2 900 | game (compartido) |
-| `pic_sort` | 2 600 | render |
+| `sp_set` | 4 300 | sprites |
+| `move_objects` | 3 000 | game (compartido) |
+| `pic_sort` | 2 700 | render |
 | `rl_make` | 2 400 | render |
 | `dh_lists` | 2 200 | display_hits (compartido) |
-| la espera antes de la imagen (`main_frame`) | 2 000 | river_raid |
+| la espera antes de la imagen (`main_frame`) | 2 200 | river_raid |
 | `ds_obj` | 1 800 | sprites |
-| `rl_draw` | 1 700 | render |
+| `rl_draw` | 1 600 | render |
 | `sound_driver` | 1 500 | sound (compartido) |
 | `ay_out` | 1 200 | sound_ay |
 
@@ -90,7 +90,7 @@ Los bancos 1 y 4 están libres, igual que $F900-$FFFF del banco 7 y $EAF0-$FFFF 
 3. `gf_a` del fotograma siguiente (`spr_on` 0): `read_input`, `prepare`, `display`, `display_done`.
 4. Una imagen lista (`pic_phase`): `pic_sort`, la espera, `pic_draw`. La espera: (24 000 − 9 500 −
    1 750 × los sprites) ciclos, 2 500 más para una imagen toda negra, nunca menos de 0; 26 ciclos
-   por paso.
+   por paso. En un fotograma de reinicio (`gf_busy`) no se cuentan los sprites.
 5. `gf_b` (`main_loop`, o durante un reinicio `clear_layer2_page` y `finish_reset`) y `gf_c`.
 6. El fotograma de la imagen siguiente (`spr_on` 1): `gf_a` (su `display` pone las entradas de los
    sprites, `display_done` la línea de arriba `rd_top` y las entradas de los jugadores), `gf_b`;
@@ -132,8 +132,8 @@ Iguales para todas las máquinas salvo donde lo dice `PNBUILD`:
 | `cl_line` | `render_line` | El código de la línea en el siguiente sitio del anillo (desde el principio donde no cabría el más largo), su sitio a `ln_lo` / `ln_hi` según su número. Desde la derecha: la palabra en DE: `PUSH DE`; $FFFF: `PUSH BC`; si no, `LD DE,nn` / `PUSH DE`; luego `LD HL` con el código de la línea anterior, `JP (IY)`. | 3 500 por línea |
 | `row_addr` | el panel, `pp_make` | El primer byte del río de la línea B en la pantalla A. | |
 | `pic_start` | `main_frame` | Toda negra (`pc_black`: los dos fotogramas del reinicio, los colores apagados) o no; `pc_code` el código de la línea de la segunda fila (`ln_lo` en `rd_top + 1`, o `black_code`); `PIC_READY`. | |
-| `pic_sort` | `main_frame`, antes de la espera | Las entradas de sprites encendidas, por su primera línea (inserción, estable), a `sd_order`, luego $FF; sus líneas en `sd_rows` (32 más allá), cuántas en `sd_order + 31` (para la espera). | 2 600 |
-| `pic_draw` | `main_frame` | Banco 3; la línea de arriba negra; BC $FFFF; la pila guardada; `JP pp_rows` (el bloque de la línea 1); en `pp_end` la pila de vuelta, `spr_draw`, banco 0. La primera imagen pone los atributos de la pantalla A (`screen_attrs`). | 43 000 |
+| `pic_sort` | `main_frame`, antes de la espera | Las entradas de sprites encendidas, por su primera línea (inserción, estable), a `sd_order`, luego $FF; sus líneas en `sd_rows` (32 más allá), cuántas en `sd_order + 31` (para la espera). | 2 700 |
+| `pic_draw` | `main_frame` | Banco 3; la línea de arriba negra; BC $FFFF; la pila guardada; `JP pp_rows` (el bloque de la línea 1); en `pp_end` la pila de vuelta, `spr_draw`, banco 0. La primera imagen pone los atributos de la pantalla A (`screen_attrs`). Sin sprites sobre una imagen toda negra; tras ella un bucle hasta más de un fotograma (`PIC_BLACK_PAD`), para que también pase la INT siguiente. | 43 000 |
 | `black_code` | `pic_draw` | 15 `PUSH BC`, `JP (IY)`: una línea negra. | |
 | `char_put` | `pn_char` | El carácter de la posición A del panel, glifo L: los 12 puntos de sus líneas (`pn_wfont`, banco 6 puesto) en su byte de la pantalla A (uno impar desde la mitad de un byte), 8 líneas. | |
 | `needle_put` | `pn_frame` | La aguja del combustible (3 puntos, 10 líneas) en el ciclo A por OR. | |

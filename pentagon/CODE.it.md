@@ -29,29 +29,29 @@ il perché in [NOTES.it.md](NOTES.it.md).
 ## I numeri
 
 Tick a 3,5 MHz; un'immagine ha 2 fotogrammi, 143 360 tick. `the work` di `pncheck` sono i tick non
-in HALT per fotogramma: ~56 900 nella modalità attract, ~58 800 per il giocatore inventato dal
-ponte 80, ~59 600 a `-stress` dal ponte 80. Le immagini lente (che prendono 3 fotogrammi) del
+in HALT per fotogramma: ~56 900 nella modalità attract, ~58 600 per il giocatore inventato dal
+ponte 80, ~59 400 a `-stress` dal ponte 80. Le immagini lente (che prendono 3 fotogrammi) del
 giocatore inventato dal ponte 5, che non può schiantarsi (`PNOVER=file`, poi `tools/over.py file
-build/test.sym`): ~157 000 tick per immagine.
+build/test.sym`): ~151 700 tick per immagine.
 
 | routine | tick | file |
 |---|---|---|
-| il codice delle righe (le righe del fiume) | 38 600 | (banco 3) |
-| `spr_draw` | 18 400 | render_init |
-| `dh_pf` | 9 900 | dh_pf (condiviso) |
-| `display` | 9 800 | display_simple (condiviso) |
+| il codice delle righe (le righe del fiume) | 38 100 | (banco 3) |
+| `spr_draw` | 18 000 | render_init |
+| `dh_pf` | 9 500 | dh_pf (condiviso) |
+| `display` | 9 900 | display_simple (condiviso) |
 | `cl_line` | 6 900 | render |
-| `rl_run` | 6 900 | render |
-| `ds_edge_test` | 5 500 | display_simple (condiviso) |
+| `rl_run` | 6 800 | render |
+| `ds_edge_test` | 5 800 | display_simple (condiviso) |
 | i blocchi tra le righe (`pp_rows`) | 4 500 | (banco 5) |
-| `sp_set` | 4 200 | sprites |
-| `move_objects` | 2 900 | game (condiviso) |
-| `pic_sort` | 2 600 | render |
+| `sp_set` | 4 300 | sprites |
+| `move_objects` | 3 000 | game (condiviso) |
+| `pic_sort` | 2 700 | render |
 | `rl_make` | 2 400 | render |
 | `dh_lists` | 2 200 | display_hits (condiviso) |
-| l'attesa prima dell'immagine (`main_frame`) | 2 000 | river_raid |
+| l'attesa prima dell'immagine (`main_frame`) | 2 200 | river_raid |
 | `ds_obj` | 1 800 | sprites |
-| `rl_draw` | 1 700 | render |
+| `rl_draw` | 1 600 | render |
 | `sound_driver` | 1 500 | sound (condiviso) |
 | `ay_out` | 1 200 | sound_ay |
 
@@ -90,7 +90,7 @@ I banchi 1 e 4 sono liberi, così come $F900-$FFFF del banco 7 e $EAF0-$FFFF del
 3. `gf_a` del fotogramma successivo (`spr_on` 0): `read_input`, `prepare`, `display`,
    `display_done`.
 4. Un'immagine pronta (`pic_phase`): `pic_sort`, l'attesa, `pic_draw`. L'attesa: (24 000 − 9 500 −
-   1 750 × gli sprite) tick, 2 500 in più per un'immagine tutta nera, mai sotto 0; 26 tick a passo.
+   1 750 × gli sprite) tick, 2 500 in più per un'immagine tutta nera, mai sotto 0; 26 tick a passo. In un fotogramma di riavvio (`gf_busy`) gli sprite non sono contati.
 5. `gf_b` (`main_loop`, o durante un reset `clear_layer2_page` e `finish_reset`) e `gf_c`.
 6. Il fotogramma dell'immagine successiva (`spr_on` 1): `gf_a` (il suo `display` imposta le voci
    degli sprite, `display_done` la riga in alto `rd_top` e le voci dei giocatori), `gf_b`;
@@ -132,8 +132,8 @@ Uguali per tutte le macchine tranne dove lo dice `PNBUILD`:
 | `cl_line` | `render_line` | Il codice della riga nel prossimo posto dell'anello (dall'inizio, dove il più lungo non ci starebbe), il suo posto in `ln_lo` / `ln_hi` secondo il numero. Da destra: la parola in DE: `PUSH DE`; $FFFF: `PUSH BC`; altrimenti `LD DE,nn` / `PUSH DE`; poi `LD HL` con il codice della riga prima, `JP (IY)`. | 3 500 per riga |
 | `row_addr` | il pannello, `pp_make` | Il primo byte del fiume della riga B nello schermo A. | |
 | `pic_start` | `main_frame` | Tutta nera (`pc_black`: i due fotogrammi del reset, i colori spenti) o no; `pc_code` il codice della riga della seconda riga di schermo (`ln_lo` a `rd_top + 1`, o `black_code`); `PIC_READY`. | |
-| `pic_sort` | `main_frame`, prima dell'attesa | Le voci degli sprite accese, per prima riga (inserimento, stabile), in `sd_order`, poi $FF; le loro righe in `sd_rows` (32 più avanti), quante a `sd_order + 31` (per l'attesa). | 2 600 |
-| `pic_draw` | `main_frame` | Banco 3; la riga in alto nera; BC $FFFF; lo stack tenuto; `JP pp_rows` (il blocco della riga 1); a `pp_end` lo stack indietro, `spr_draw`, banco 0. La prima immagine imposta gli attributi dello schermo A (`screen_attrs`). | 43 000 |
+| `pic_sort` | `main_frame`, prima dell'attesa | Le voci degli sprite accese, per prima riga (inserimento, stabile), in `sd_order`, poi $FF; le loro righe in `sd_rows` (32 più avanti), quante a `sd_order + 31` (per l'attesa). | 2 700 |
+| `pic_draw` | `main_frame` | Banco 3; la riga in alto nera; BC $FFFF; lo stack tenuto; `JP pp_rows` (il blocco della riga 1); a `pp_end` lo stack indietro, `spr_draw`, banco 0. La prima immagine imposta gli attributi dello schermo A (`screen_attrs`). Nessuno sprite sopra un'immagine tutta nera; dopo di essa un ciclo fino a oltre un fotogramma (`PIC_BLACK_PAD`), così supera anch'essa l'INT successivo. | 43 000 |
 | `black_code` | `pic_draw` | 15 `PUSH BC`, `JP (IY)`: una riga nera. | |
 | `char_put` | `pn_char` | Il carattere della posizione A del pannello, glifo L: i 12 punti delle sue righe (`pn_wfont`, banco 6 inserito) al suo byte nello schermo A (uno dispari dalla metà di un byte), 8 righe. | |
 | `needle_put` | `pn_frame` | La lancetta del carburante (3 punti, 10 righe) al clock A in OR. | |

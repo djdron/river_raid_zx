@@ -28,28 +28,28 @@ w [NOTES.pl.md](NOTES.pl.md).
 ## Liczby
 
 Takty przy 3,5 MHz; obraz ma 2 klatki, 143 360 taktów. `the work` z `pncheck` to takty bez HALT na
-klatkę: ~56 900 w trybie attract, ~58 800 dla wymyślonego gracza od mostu 80, ~59 600 przy
+klatkę: ~56 900 w trybie attract, ~58 600 dla wymyślonego gracza od mostu 80, ~59 400 przy
 `-stress` od mostu 80. Wolne obrazy (zajmujące 3 klatki) wymyślonego gracza od mostu 5, nie może
-się rozbić (`PNOVER=plik`, potem `tools/over.py plik build/test.sym`): ~157 000 taktów na obraz.
+się rozbić (`PNOVER=plik`, potem `tools/over.py plik build/test.sym`): ~151 700 taktów na obraz.
 
 | procedura | takty | plik |
 |---|---|---|
-| kod linii (linie rzeki) | 38 600 | (bank 3) |
-| `spr_draw` | 18 400 | render_init |
-| `dh_pf` | 9 900 | dh_pf (wspólny) |
-| `display` | 9 800 | display_simple (wspólny) |
+| kod linii (linie rzeki) | 38 100 | (bank 3) |
+| `spr_draw` | 18 000 | render_init |
+| `dh_pf` | 9 500 | dh_pf (wspólny) |
+| `display` | 9 900 | display_simple (wspólny) |
 | `cl_line` | 6 900 | render |
-| `rl_run` | 6 900 | render |
-| `ds_edge_test` | 5 500 | display_simple (wspólny) |
+| `rl_run` | 6 800 | render |
+| `ds_edge_test` | 5 800 | display_simple (wspólny) |
 | bloki między liniami (`pp_rows`) | 4 500 | (bank 5) |
-| `sp_set` | 4 200 | sprites |
-| `move_objects` | 2 900 | game (wspólny) |
-| `pic_sort` | 2 600 | render |
+| `sp_set` | 4 300 | sprites |
+| `move_objects` | 3 000 | game (wspólny) |
+| `pic_sort` | 2 700 | render |
 | `rl_make` | 2 400 | render |
 | `dh_lists` | 2 200 | display_hits (wspólny) |
-| czekanie przed obrazem (`main_frame`) | 2 000 | river_raid |
+| czekanie przed obrazem (`main_frame`) | 2 200 | river_raid |
 | `ds_obj` | 1 800 | sprites |
-| `rl_draw` | 1 700 | render |
+| `rl_draw` | 1 600 | render |
 | `sound_driver` | 1 500 | sound (wspólny) |
 | `ay_out` | 1 200 | sound_ay |
 
@@ -88,7 +88,7 @@ Banki 1 i 4 są wolne, podobnie $F900-$FFFF banku 7 i $EAF0-$FFFF banku 6.
 3. `gf_a` następnej klatki (`spr_on` 0): `read_input`, `prepare`, `display`, `display_done`.
 4. Obraz gotowy (`pic_phase`): `pic_sort`, czekanie, `pic_draw`. Czekanie: (24 000 − 9 500 −
    1 750 × sprite'y) taktów, 2 500 więcej dla całkiem czarnego obrazu, nie poniżej 0; krok 26
-   taktów.
+   taktów. W klatce resetu (`gf_busy`) sprite'y nie są liczone.
 5. `gf_b` (`main_loop`, albo podczas resetu `clear_layer2_page` i `finish_reset`) i `gf_c`.
 6. Klatka następnego obrazu (`spr_on` 1): `gf_a` (jej `display` ustawia wpisy sprite'ów,
    `display_done` górną linię `rd_top` i wpisy graczy), `gf_b`; `pic_start`.
@@ -129,8 +129,8 @@ Takie same dla wszystkich maszyn, poza miejscami oznaczonymi `PNBUILD`:
 | `cl_line` | `render_line` | Kod linii w następnym miejscu pierścienia (od początku, gdzie najdłuższy by się nie zmieścił), jego miejsce do `ln_lo` / `ln_hi` według numeru. Od prawej: słowo jak w DE: `PUSH DE`; $FFFF: `PUSH BC`; inaczej `LD DE,nn` / `PUSH DE`; potem `LD HL` z kodem linii wcześniejszej, `JP (IY)`. | 3 500 na linię |
 | `row_addr` | panel, `pp_make` | Pierwszy bajt rzeki linii B w ekranie A. | |
 | `pic_start` | `main_frame` | Cały czarny (`pc_black`: dwie klatki resetu, kolory wyłączone) czy nie; `pc_code` kod linii drugiego wiersza (`ln_lo` przy `rd_top + 1` albo `black_code`); `PIC_READY`. | |
-| `pic_sort` | `main_frame`, przed czekaniem | Włączone wpisy sprite'ów według pierwszej linii (wstawianie, stabilne) do `sd_order`, potem $FF; ich linie w `sd_rows` (32 dalej), ile — pod `sd_order + 31` (dla czekania). | 2 600 |
-| `pic_draw` | `main_frame` | Bank 3; górna linia czarna; BC $FFFF; stos zapamiętany; `JP pp_rows` (blok linii 1); w `pp_end` stos z powrotem, `spr_draw`, bank 0. Pierwszy obraz ustawia atrybuty ekranu A (`screen_attrs`). | 43 000 |
+| `pic_sort` | `main_frame`, przed czekaniem | Włączone wpisy sprite'ów według pierwszej linii (wstawianie, stabilne) do `sd_order`, potem $FF; ich linie w `sd_rows` (32 dalej), ile — pod `sd_order + 31` (dla czekania). | 2 700 |
+| `pic_draw` | `main_frame` | Bank 3; górna linia czarna; BC $FFFF; stos zapamiętany; `JP pp_rows` (blok linii 1); w `pp_end` stos z powrotem, `spr_draw`, bank 0. Pierwszy obraz ustawia atrybuty ekranu A (`screen_attrs`). Na całkiem czarnym obrazie bez sprite'ów; po nim pętla do ponad klatki (`PIC_BLACK_PAD`), żeby też mijał następne INT. | 43 000 |
 | `black_code` | `pic_draw` | 15 `PUSH BC`, `JP (IY)`: czarna linia. | |
 | `char_put` | `pn_char` | Znak pozycji A panelu, glif L: 12 punktów jego linii (`pn_wfont`, bank 6 włączony) w jego bajcie ekranu A (nieparzysty od środka bajtu), 8 linii. | |
 | `needle_put` | `pn_frame` | Igła paliwa (3 punkty, 10 linii) przy takcie A przez OR. | |

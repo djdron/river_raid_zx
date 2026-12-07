@@ -44,13 +44,15 @@ secondo, di 25):
 | prova | gioco | immagini |
 |---|---|---|
 | la modalità attract, 3 000 fotogrammi | 48,7 | 25,0 |
-| il giocatore inventato, dall'inizio | 48,7 | 25,0 |
-| a tutta velocità, sparando sempre, dall'inizio (`-stress`) | 48,5 | 24,9 |
-| il giocatore inventato dal ponte 5, che non può schiantarsi, 15 000 fotogrammi | 46,1 | 23,2 |
-| il giocatore inventato dal ponte 80, 15 000 fotogrammi | 45,4 | 22,8 |
-| `-stress` dal ponte 80, 15 000 fotogrammi | 44,2 | 22,2 |
+| il giocatore inventato, dall'inizio | 48,3 | 24,8 |
+| a tutta velocità, sparando sempre, dall'inizio (`-stress`) | 47,8 | 24,6 |
+| il giocatore inventato dal ponte 5, che non può schiantarsi, 15 000 fotogrammi | 44,9 | 22,6 |
+| il giocatore inventato dal ponte 80, 15 000 fotogrammi | 44,5 | 22,4 |
+| `-stress` dal ponte 80, 15 000 fotogrammi | 43,6 | 21,9 |
+| il giocatore inventato dal ponte 80, che non può schiantarsi, 30 000 fotogrammi (fino al ponte 106) | 36,8 | 18,4 |
+| `-stress` dal ponte 80, che non può schiantarsi, 30 000 fotogrammi (fino al ponte 125) | 33,7 | 16,9 |
 
-Quando il lavoro di un'immagine supera 2 fotogrammi, ne prende 3, e il gioco va tanto più piano.
+Quando il lavoro di un'immagine supera 2 fotogrammi, ne prende 3, e il gioco va tanto più piano. Dal ponte 80 il giocatore inventato si schianta spesso (circa 45 volte in 15 000 fotogrammi), e le immagini di un riavvio sono leggere; senza schianti, con tutti gli slot pieni, sono le ultime due righe.
 
 Memoria: $4000 lo schermo A, le variabili e lo stack; $6000 la RAM dell'Atari (il suo
 $0000-$1FFF) con le tabelle del port nei suoi buchi; $8000 il programma (banco 2; il disegno degli

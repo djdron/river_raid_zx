@@ -43,16 +43,20 @@ klatkę później: każda linia ma okno jednej klatki. Rzeka jest rysowana z gó
 na linię: wolniej niż 224 promienia, więc go nie dogania), potem sprite'y posortowane według
 pierwszej linii (bez sortowania sprite wysoko, narysowany na końcu, może nie zdążyć przed swoją
 linią). `PNBEAM` zapisuje zapisy każdego obrazu według linii, a `tools/beam.py` liczy, jakie
-momenty startu pasują: każdy obraz przebiegów pasuje do startu od ~19 400 do ~31 600 taktów po
+momenty startu pasują: każdy obraz przebiegów pasuje do startu od ~21 100 do ~37 600 taktów po
 INT.
 
-Na Spectrum nic nie mówi, która godzina, więc czekanie przed rysowaniem liczy się z tego, co było
-przedtem: `display` kosztuje około 9 500 + 1 750 taktów na sprite obrazu (jego sprite'y), a
-czekanie dopełnia resztę do `PIC_AT` (24 000 taktów; całkiem czarny obraz 2 500 więcej: jego linie
-są szybsze od promienia, więc decyduje ostatnia linia). Poza swoim oknem: 0 z 1 499 obrazów w
-trybie attract, 1 z 7 499 od mostu 5, 38 z 14 999 od mostu 80 (przy śmierci i resecie, gdy
-`display` jest dużo tańszy, niż mówią jego sprite'y). W wolnych obrazach czekanie to średnio
-~2 000 taktów; w ciężkich nie ma go wcale.
+Na Spectrum nic nie podaje czasu, więc czekanie przed rysowaniem jest wyliczane z tego, co było
+przed nim: `display` kosztuje około 9 500 + 1 750 taktów na sprite obrazu (jego sprite'y), a
+czekanie dopełnia resztę do `PIC_AT` (24 000 taktów; całkiem czarny obraz 2 500 więcej: jego
+linie są szybsze od wiązki, więc decyduje ostatnia linia). W klatce resetu sprite'y nie są
+liczone: jego wyświetlanie nie wykonuje ich pracy (wpisy graczy zostają, jak były). Całkiem
+czarny obraz nie ma sprite'ów, a po nim pętla robi go dłuższym niż klatka (`PIC_BLACK_PAD`),
+więc jak pozostałe mija następne INT: cykle resetu też trwają 2 klatki, nie 1 (gra nie
+przyspiesza, gdy ekran jest czarny). Poza swoim oknem: 0 z 1 499 obrazów w trybie attract, 0 z
+7 499 od mostu 5 i z 14 999 od mostu 80 bez rozbić, 1 z 7 499 od mostu 80 z częstymi rozbiciami
+(ciężka klatka: jej obraz o 141 taktów za późno). W wolnych obrazach czekanie wynosi średnio ~2
+200 taktów; w ciężkich go nie ma.
 
 ## Rzeka
 - **Obraz linii** (`render_line`, przy `push_line`): `rl_make` bierze liczby linii (jej przerwy
@@ -120,20 +124,20 @@ Bez szumu: wybuchów ani szumu rzeki.
 
 ## Szybkość
 Takty wolnych obrazów (zajmujących 3 klatki), wymyślony gracz od mostu 5, nie może się rozbić
-(`PNOVER`, `tools/over.py`): ~157 000 na obraz wobec 143 360 w 2 klatkach.
+(`PNOVER`, `tools/over.py`): ~151 700 na obraz wobec 143 360 w 2 klatkach.
 
 | część | takty |
 |---|---|
-| kod linii (rzeka) | 38 600 |
-| `spr_draw` | 18 400 |
-| `dh_pf` (gracze wobec rzeki) | 9 900 |
-| `display` | 9 800 |
-| `cl_line` + `rl_run` + `rl_make` + `rl_draw` (nowe linie) | 17 800 |
-| `ds_edge_test` | 5 500 |
+| kod linii (rzeka) | 38 100 |
+| `spr_draw` | 18 000 |
+| `dh_pf` (gracze wobec rzeki) | 9 500 |
+| `display` | 9 900 |
+| `cl_line` + `rl_run` + `rl_make` + `rl_draw` (nowe linie) | 17 700 |
+| `ds_edge_test` | 5 800 |
 | bloki między liniami | 4 500 |
-| `sp_set` | 4 200 |
-| `pic_sort` | 2 600 |
-| czekanie przed obrazem | 2 000 |
+| `sp_set` | 4 300 |
+| `pic_sort` | 2 700 |
+| czekanie przed obrazem | 2 200 |
 
 ## Próbowane i odrzucone
 - **Dwa ekrany** (rysowanie w B, gdy pokazany jest A, zamiana przy INT): to, co port miał

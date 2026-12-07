@@ -43,14 +43,16 @@ of 25):
 | run | game | pictures |
 |---|---|---|
 | the attract mode, 3 000 frames | 48.7 | 25.0 |
-| the made-up player, from the start | 48.7 | 25.0 |
-| full speed, always firing, from the start (`-stress`) | 48.5 | 24.9 |
-| the made-up player from bridge 5, unable to crash, 15 000 frames | 46.1 | 23.2 |
-| the made-up player from bridge 80, 15 000 frames | 45.4 | 22.8 |
-| `-stress` from bridge 80, 15 000 frames | 44.2 | 22.2 |
+| the made-up player, from the start | 48.3 | 24.8 |
+| full speed, always firing, from the start (`-stress`) | 47.8 | 24.6 |
+| the made-up player from bridge 5, unable to crash, 15 000 frames | 44.9 | 22.6 |
+| the made-up player from bridge 80, 15 000 frames | 44.5 | 22.4 |
+| `-stress` from bridge 80, 15 000 frames | 43.6 | 21.9 |
+| the made-up player from bridge 80, unable to crash, 30 000 frames (to bridge 106) | 36.8 | 18.4 |
+| `-stress` from bridge 80, unable to crash, 30 000 frames (to bridge 125) | 33.7 | 16.9 |
 
 When a picture's work takes longer than 2 frames, it takes 3, and the game goes that much
-slower.
+slower. From bridge 80 the made-up player crashes often (some 45 times in 15 000 frames), and a reset's pictures are light; unable to crash, with every slot full, it is the last two rows.
 
 Memory: $4000 screen A, the variables and the stack; $6000 the Atari's RAM ($0000-$1FFF of
 it) with the port's tables in its holes; $8000 the program (bank 2; the sprites' drawing at
