@@ -1004,7 +1004,7 @@ pd_on:		ds 1			; a decoration's row on the line being made (pn_deco),
 pd_byte:	ds 1			; its byte,
 pd_width:	ds 1			; its width,
 pd_bitmap:	ds 2			; its bytes
-sd_hi:		ds 1			; spr_draw: the screen's high bytes' addition,
+sd_hi:		ds 1			; spr_draw: the screen's high bytes' $40 + pc_hi,
 sd_w:		ds 1			; the entry's width,
 sd_next:	ds 2			; the next entry
 	align 256

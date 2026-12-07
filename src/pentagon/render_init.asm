@@ -754,40 +754,46 @@ spr_image:
 ; the screen's addresses' high bytes + A ($80: B; bank 7 in): its rows' bytes one after
 ; another (2, 3, 6 a row). IX, IY spent
 spr_draw:
+	or $40				; (the screen's: $40 A, $C0 B)
 	ld (sd_hi),a
 	ld hl,spr_tab
-	ld b,SPR_N
-.entry	push bc
-	ld a,(hl)			; SE_ROW ($FF: off)
+.entry	ld a,(hl)			; SE_ROW ($FF: off)
 	cp $FF
 	jp z,.next
-	push hl
-	ld b,a
-	call row_addr			; (A, DE)
-	pop hl
-	inc hl
-	ld a,(hl)			; SE_ROWS
-	ld iyl,a
-	inc hl
-	ld a,e				; the screen's byte: + SE_COL - the river's
-	sub SCREEN_COL
-	add a,(hl)
+	ld (sd_next),hl
+	ld b,a				; E: its byte, its row's (010y7y6 0y2y1y0, y5y4y3 + the
+	and $38				; column) low byte
+	add a,a
+	add a,a
+	inc l
+	ld c,(hl)			; SE_ROWS
+	ld iyl,c
+	inc l
+	add a,(hl)			; SE_COL
 	ld e,a
-	inc hl
+	ld a,b				; D: its high byte (sd_hi's added)
+	and $C0
+	rrca
+	rrca
+	rrca
+	ld d,a
+	ld a,b
+	and 7
+	or d
+	ld d,a
+	inc l
 	ld a,(hl)			; SE_LO, SE_HI
 	ld ixl,a
-	inc hl
+	inc l
 	ld a,(hl)
 	ld ixh,a
-	inc hl
+	inc l
 	ld a,(hl)			; SE_W
 	ld (sd_w),a
-	inc hl
+	inc l
 	ld c,(hl)			; SE_PTR
-	inc hl
+	inc l
 	ld b,(hl)
-	inc hl
-	ld (sd_next),hl
 	ld a,b				; BC: an object's place by its map (render.asm)
 	cp high $C000
 	call c,.place
@@ -1027,11 +1033,10 @@ spr_draw:
 	ld h,a
 	jr .n5
 .done	ld hl,(sd_next)
-	jr 1F
-.next	ld de,SE_SIZE
-	add hl,de
-1:	pop bc
-	dec b
+.next	ld a,l
+	add a,SE_SIZE
+	ld l,a
+	cp low (spr_tab + SPR_N * SE_SIZE)
 	jp nz,.entry
 	ret
 ; An object's picture (C: its row, B: its map, + 4 the odd clock's) into BC: by spr_draw's

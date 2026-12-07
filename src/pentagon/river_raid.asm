@@ -582,9 +582,11 @@ ay_regs:	ds AYR			; ay_frame: the AY's tones (ay_out's order; sound_ay.asm)
 ay_mask:	ds 1			; (ay_tones.asm's: the channels on the AY)
 ay_ftab:	ds 2			; (ay_tones.asm: PAL's or NTSC's)
 ay_fpal:	ds 256			; the AY's tones: N's fraction by AUDF (ay_tables)
-spr_tab:	ds SPR_N * SE_SIZE	; the sprites' entries (sprites.asm; render.asm's spr_draw)
 pl_trim:	ds 25 * 4		; the players' frames: their first row's picture, the rows
 	assert high pl_trim == high (pl_trim + 25 * 4 - 1)	; above it, the rows (render_init.asm)
+	align 256
+spr_tab:	ds SPR_N * SE_SIZE	; the sprites' entries (sprites.asm; render.asm's spr_draw: in
+	assert low spr_tab == 0 && SPR_N * SE_SIZE < 256	; a page)
 	display "low variables end: ",$
 	assert $ <= STACK_TOP - 256
 
