@@ -484,6 +484,33 @@ int main(int argc, char **argv) {
 		if (codeAt(uint16_t(p + 3)) != 0xFD || codeAt(uint16_t(p + 4)) != 0xE9) return -1;
 		return p + 5 - a;
 	};
+	// A line's 30 bytes from its numbers (rl_n) and patterns, as rl_draw draws them: runs of the
+	// bank, the edge, the water, each from the last one's end to clock A's dot (rl_dots)
+	const uint16_t rlDecoAt = symbol(dir, "rl_deco"), rlNAt = symbol(dir, "rl_n"), rlDotsAt = symbol(dir, "rl_dots");
+	const uint16_t rlBankAt = symbol(dir, "rl_bank"), rlEdgeAt = symbol(dir, "rl_edge"), rlWaterAt = symbol(dir, "rl_water");
+	auto lineFromNumbers = [&](uint8_t out[30]) {
+		uint8_t nn[8];
+		for (int i = 0; i < 8; i++) nn[i] = memAt(uint16_t(rlNAt + i));
+		const uint8_t bank = memAt(rlBankAt), edge = memAt(rlEdgeAt), water = memAt(rlWaterAt);
+		uint8_t dot[240] = {};
+		int cur = 0;
+		auto run = [&](int clock, uint8_t pat) {
+			const int d = memAt(uint16_t(rlDotsAt + (clock & 255)));
+			for (; cur < d; cur++) dot[cur] = pat >> (7 - (cur & 7)) & 1;
+		};
+		run(nn[0] - 4, bank);
+		run(nn[0], edge);
+		run(nn[2] != 0xFF && uint8_t(nn[2] - 4) < nn[1] ? nn[2] - 4 : nn[1], water);
+		run(nn[1] + 4, edge);
+		if (nn[2] != 0xFF) {
+			run(nn[2] - 4, nn[6] == 0xFF ? edge : bank);
+			run(nn[2], edge);
+			run(nn[3], water);
+			run(nn[3] + 4, edge);
+		}
+		run(255, bank);
+		for (int i = 0; i < 30; i++) { out[i] = 0; for (int k = 0; k < 8; k++) out[i] |= dot[8 * i + k] << (7 - k); }
+	};
 	auto slotError = [&](const char *what) {
 		if (slotErrors++ < 10) std::printf("frame %d: the lines' code: %s\n", curFrame, what);
 	};
@@ -495,8 +522,11 @@ int main(int argc, char **argv) {
 			uint8_t got[30];
 			const int n = decode(a, lineAt[uint8_t(top + 1)], got);
 			codeMax = std::max(codeMax, n);
+			uint8_t want[30];
+			if (!memAt(rlDecoAt)) lineFromNumbers(want);   // from its runs (rl_buf not made)
+			else for (int i = 0; i < 30; i++) want[i] = memAt(uint16_t(rlBufAt + i));
 			bool same = n > 0;
-			for (int i = 0; i < 30 && same; i++) same = got[i] == memAt(uint16_t(rlBufAt + i));
+			for (int i = 0; i < 30 && same; i++) same = got[i] == want[i];
 			if (!same) slotError("a line's code not its picture");
 			for (int k = 1; k < 256; k++) {   // the lines whose code it took the place of
 				const int o = uint8_t(top + k);

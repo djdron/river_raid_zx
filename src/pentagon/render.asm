@@ -136,13 +136,15 @@ rl_make:
 	ld a,(hl)
 	ld (rl_water),a
 	pop af
-	ld de,rl_buf
+	call rl_banks
+	ld a,(pd_on)			; no decoration's row on it: its runs (rr_make), the code
+	or a				; made from them (cl_line: cr_body)
+	ld (rl_deco),a
+	jp z,rr_make
+	ld de,rl_buf			; else its picture in rl_buf, the decoration's row over it
 	push de
 	call rl_draw
 	pop hl
-	ld a,(pd_on)			; a decoration's row on it (panel_pn.asm: pn_deco)
-	or a
-	ret z
 	xor a
 	ld (pd_on),a
 ; The decoration's row into the line's picture (rl_buf): its byte j's 4 clocks c = byte + j - 5
@@ -442,8 +444,11 @@ cl_line:
 	ld (hl),d
 	ex de,hl
 	push hl
-	ld de,rl_buf + ROW_BYTES - 1	; DE: the word's D (its E before it)
 	ld bc,$FFFF			; BC: the word in DE ($FFFF: none yet, DE never loaded so)
+	ld a,(rl_deco)			; from the line's runs (rl_make)
+	or a
+	jp z,cr_body
+	ld de,rl_buf + ROW_BYTES - 1	; DE: the word's D (its E before it)
 	ld ixl,ROW_BYTES / 2
 .w	ld a,(de)
 	dec e
@@ -459,7 +464,7 @@ cl_line:
 	dec e
 	dec ixl
 	jp nz,.w
-	ld (hl),$21			; LD HL,nn
+.end	ld (hl),$21			; LD HL,nn
 	inc hl
 	ld de,(cl_prev)
 	ld (hl),e
@@ -516,8 +521,212 @@ cl_line:
 ; gaps, one bank gap) the edge's; where they meet the later from the earlier's end, the water
 ; up to the next gap's edge (TS-Conf's render.asm: the water's gaps over the bank, the edges
 ; over them)
-rl_draw:
-	ld a,(rl_n + 5)			; the bank's pattern: the edge's on a flashing line
+; The line's code from its runs (rr_make; as the original's line, $AA8C, from runs of whole
+; bytes and the edge's pieces where they meet): from the right, the whole words up to the
+; next run's end one LD DE,nn (unless DE has it) and a PUSH DE each (PUSH BC: $FFFF); a word
+; with runs' ends in it its right run's pattern, at each end x the left one's put in from x
+; on the left (XOR the two's difference under cr_masks' dots before x). In the second
+; registers HL the run's end (rr_end; rr_end - 1: 0, the line's start), C the pattern on its
+; right, B the dot reached (from 240 down), E the word's first dot; IX the word being made
+cr_body:
+	exx
+	ld a,(rr_last)
+	ld l,a
+	ld h,high rr_pat
+	ld c,(hl)			; the last run's pattern
+	add a,RR_END - 1		; the end before it
+	ld l,a
+	ld b,ROW_BYTES * 8
+.w	ld a,b
+	or a
+	jr z,.done
+	sub 16
+	ld e,a
+	ld a,(hl)
+	sub e
+	jr z,.whole
+	jr nc,.part
+.whole	ld a,(hl)			; to the run's end: the whole words
+	add a,15
+	and $F0
+	ld d,a
+	ld a,b
+	sub d
+	ld b,d
+	rrca
+	rrca
+	rrca
+	rrca
+	ex af,af'
+	ld a,c
+	exx
+	ld d,a
+	ld e,a
+	call cw_emit
+	ex af,af'
+	dec a
+	jr z,2F
+	dec hl				; the rest: as the first's PUSH
+	ld d,(hl)
+	inc hl
+1:	ld (hl),d
+	inc hl
+	dec a
+	jr nz,1B
+2:	exx
+	jr .w
+.part	ld d,c				; (A: the end in the word)
+	ld ixl,d
+	ld ixh,d
+.end	ld d,a				; the left run's pattern from the end x on the left
+	res 4,l
+	ld a,(hl)
+	set 4,l
+	xor c
+	push hl
+	ld h,high cr_masks
+	ld l,d
+	ld d,a
+	ld a,(hl)
+	and d
+	xor ixl
+	ld ixl,a
+	set 5,l
+	ld a,(hl)
+	and d
+	xor ixh
+	ld ixh,a
+	pop hl
+	ld a,d
+	xor c
+	ld c,a
+	dec l				; the end before it: in the word too?
+	ld a,(hl)
+	sub e
+	jr z,1F
+	jr nc,.end
+1:	ld b,e
+	push ix
+	exx
+	pop de
+	call cw_emit
+	exx
+	jr .w
+.done	exx
+	jp cl_line.end
+
+; The word DE's code at HL: PUSH BC ($FFFF), else PUSH DE, after LD DE,nn unless DE has it
+; already (BC: the word in DE)
+cw_emit:
+	ld a,d
+	and e
+	inc a
+	jr z,.bc
+	ld a,e
+	cp c
+	jr nz,.ld
+	ld a,d
+	cp b
+	jr z,.push
+.ld	ld (hl),$11
+	inc hl
+	ld (hl),e
+	inc hl
+	ld (hl),d
+	inc hl
+	ld b,d
+	ld c,e
+.push	ld (hl),$D5
+	inc hl
+	ret
+.bc	ld (hl),$C5
+	inc hl
+	ret
+
+; The line's runs from its numbers (rl_n) and patterns, in order, as rl_draw draws them:
+; rr_pat each one's pattern, rr_end the dot it ends at (the next begins there); rr_last
+; the last's place
+rr_make:
+	ld ix,rr_pat
+	ld c,0				; C: the dot reached
+	ld a,(rl_bank)			; the first gap: its left edge, water, right edge
+	ld h,a
+	ld a,(rl_n)
+	sub 4
+	call rr_add
+	ld a,(rl_edge)
+	ld h,a
+	ld a,(rl_n)
+	call rr_add
+	ld a,(rl_n + 2)			; (the water up to the second gap's edge)
+	cp $FF
+	ld a,(rl_n + 1)
+	jr z,1F
+	ld a,(rl_n + 2)
+	sub 4
+	ld hl,rl_n + 1
+	cp (hl)
+	jr c,1F
+	ld a,(hl)
+1:	ld b,a
+	ld a,(rl_water)
+	ld h,a
+	ld a,b
+	call rr_add
+	ld a,(rl_edge)
+	ld h,a
+	ld a,(rl_n + 1)
+	add a,4
+	call rr_add
+	ld a,(rl_n + 2)			; the second gap
+	cp $FF
+	jr z,.end
+	ld a,(rl_n + 6)			; between them: the bank, a small island's inside the edge
+	cp $FF
+	ld a,(rl_edge)
+	jr z,1F
+	ld a,(rl_bank)
+1:	ld h,a
+	ld a,(rl_n + 2)
+	sub 4
+	call rr_add
+	ld a,(rl_edge)
+	ld h,a
+	ld a,(rl_n + 2)
+	call rr_add
+	ld a,(rl_water)
+	ld h,a
+	ld a,(rl_n + 3)
+	call rr_add
+	ld a,(rl_edge)
+	ld h,a
+	ld a,(rl_n + 3)
+	add a,4
+	call rr_add
+.end	ld a,(rl_bank)			; the bank to the end
+	ld h,a
+	ld a,255
+	call rr_add
+	ld a,ixl
+	dec a
+	ld (rr_last),a
+	ret
+; A run to clock A's dot (rl_dots) of the pattern H, if past dot C (then C that dot)
+rr_add:	ld e,a
+	ld d,high rl_dots
+	ld a,(de)
+	cp c
+	ret c
+	ret z
+	ld c,a
+	ld (ix + RR_END),a
+	ld (ix + 0),h
+	inc ix
+	ret
+
+; The bank's pattern: the edge's on a flashing line, the bridge's road's (rl_bank)
+rl_banks:
+	ld a,(rl_n + 5)
 	cp 224
 	ld a,(rl_edge)
 	jr z,1F
@@ -536,6 +745,9 @@ rl_draw:
 	jr 1F
 3:	xor a
 1:	ld (rl_bank),a
+	ret
+
+rl_draw:
 	ld bc,0				; C: the dot reached, B: its byte's dots so far
 	ld a,(rl_n)			; the first gap: its left edge, water, right edge
 	sub 4
@@ -1035,6 +1247,19 @@ needle_put:
 	align 256
 ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:
 					; pages; ov_exp4: quadrupled, in the Atari's RAM's $0600-)
+	align 64
+cr_masks:				; cr_body's: a word's dots before b (E; D at + 32)
+	db $00, $80, $C0, $E0, $F0, $F8, $FC, $FE, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+	ds 15
+	db $00, $00, $00, $00, $00, $00, $00, $00, $00, $80, $C0, $E0, $F0, $F8, $FC, $FE, $FF
+	align 32
+		ds 1
+rr_pat:		ds RR_END - 1		; the line's runs (rr_make): their patterns,
+		ds 1			; (rr_end - 1: 0, the line's start: cr_body)
+rr_end:		ds 15			; the dot each ends at
+RR_END		equ 16
+rr_last:	ds 1			; the last's place (its low byte)
+rl_deco:	ds 1			; a decoration's row on the line: it from rl_buf (else its runs)
 	align 32
 rl_n:		ds 8			; the line being made: its numbers (eg_*, bg_*)
 		ds 1			; (rl_bank - 1: LD HL,(rl_bank - 1) takes rl_bank into H)
