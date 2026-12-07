@@ -2,7 +2,7 @@
 
 English | [Русский](CODE.ru.md) | [Українська](CODE.uk.md) | [Deutsch](CODE.de.md) | [Polski](CODE.pl.md) | [Italiano](CODE.it.md) | [Español](CODE.es.md) | [中文](CODE.zh.md) | [日本語](CODE.ja.md)
 
-For Z80 programmers who want to read the code or make it faster: the code both ports share, in `src/` (the game's logic, the river's generator, the objects' placement and collisions, the panel's characters, the sound driver and POKEY's samples). For each file: what is in it, each routine's job, who calls it and when, how it works, and what it costs (the Next's ticks, A / B as in [next/CODE.md](next/CODE.md)). What differs between the machines is under `ifdef NEXTBUILD` / `TSBUILD`; each machine's own files are in [next/CODE.md](next/CODE.md) and [tsconf/CODE.md](tsconf/CODE.md). The why behind the design is in [next/NOTES.md](next/NOTES.md) and [HANDOFF.md](HANDOFF.md); the plain-words picture in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
+For Z80 programmers who want to read the code or make it faster: the code both ports share, in `src/` (the game's logic, the river's generator, the objects' placement and collisions, the panel's characters, the sound driver and POKEY's samples). For each file: what is in it, each routine's job, who calls it and when, how it works, and what it costs (the Next's ticks, A / B as in [next/CODE.md](next/CODE.md)). What differs between the machines is under `ifdef NEXTBUILD` / `TSBUILD`; each machine's own files are in [next/CODE.md](next/CODE.md) and [tsconf/CODE.md](tsconf/CODE.md). The why behind the design is in [next/NOTES.md](next/NOTES.md) and [HANDOFF.md](HANDOFF.md); the plain-words picture in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). The Pentagon port's own files (what differs under `PNBUILD`) are in [pentagon/CODE.md](pentagon/CODE.md).
 
 ## The order in a frame
 
@@ -21,6 +21,7 @@ Each port's own:
 
 - **Next** ("The frame" in [next/CODE.md](next/CODE.md)): `wait_frame` polls the beam's line (208 NTSC, 220 PAL); `apply` makes it all live at once (Layer 2's scroll and colours, the sprites' attributes, the panel's tiles, the Copper's list); `pokey_frame` puts the frame's samples into the DAC's ring and its tones to the AY.
 - **TS-Conf** ("The frame" in [tsconf/CODE.md](tsconf/CODE.md)): `wait_frame` HALTs until the frame INT below the panel; then `apply`, `panel_draw`, `snd_frame`. With the General Sound `apply` sends the card its registers, and `snd_frame` plays only the AY tones. With the Covox `snd_frame` makes the samples itself, and the line INT plays them ~320 times a frame.
+- **Pentagon** ("The cycle" in [pentagon/CODE.md](pentagon/CODE.md)): a picture every 2 frames. `main_frame` HALTs, finishes the last frame (`gf_c`: `vbi`, the panel, the AY's tones), starts the next (`gf_a`: `read_input`, `prepare`, `display`), draws the previous picture behind the beam with the interrupts off (`pic_draw`), then the rest of that frame and the whole next one (`gf_b`, `gf_c`, `gf_a`, `gf_b`).
 
 ## play.asm: the main loop (A197–A6EA)
 
@@ -196,7 +197,7 @@ burst mode with prescaler 55 (15 909 Hz), restarting at its end. Levels 0–240.
 | `ay_off` | sound off, the start | All the chips ($FF down to `AY_LAST`) quiet: mixers $3F, volumes 0. | |
 | `ay_vol` | `ay_frame` | POKEY's linear volume to the AY's nearest (the Next's YM table; from 8, the game's usual, the top). | |
 
-Each port says which AY channel each POKEY channel is and where its registers are in `ay_regs` (`AY_Pn`, `AY_Vn`, `AY_Xn`, `AY_Bn`, `AY_MIXERS`): `src/next/sound_ay_run.asm`, `src/tsconf/sound_ay.asm`.
+Each port says which AY channel each POKEY channel is and where its registers are in `ay_regs` (`AY_Pn`, `AY_Vn`, `AY_Xn`, `AY_Bn`, `AY_MIXERS`): `src/next/sound_ay_run.asm`, `src/tsconf/sound_ay.asm`. The Pentagon's: `src/pentagon/sound_ay.asm` (one AY).
 
 ## Includes
 

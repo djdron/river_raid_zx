@@ -2,7 +2,7 @@
 
 [English](CODE.md) | [Русский](CODE.ru.md) | [Українська](CODE.uk.md) | [Deutsch](CODE.de.md) | [Polski](CODE.pl.md) | [Italiano](CODE.it.md) | [Español](CODE.es.md) | 中文 | [日本語](CODE.ja.md)
 
-写给想阅读代码或让它更快的 Z80 程序员：两个移植在 `src/` 中共用的代码（游戏逻辑、河流生成器、物体的摆放和碰撞、面板的字符、声音驱动和 POKEY 的采样）。每个文件：里面有什么、每个例程的工作、谁在何时调用它、它怎样工作、开销多少（Next 的时钟，A / B 与 [next/CODE.zh.md](next/CODE.zh.md) 中相同）。机器之间的差别放在 `ifdef NEXTBUILD` / `TSBUILD` 下；各台机器自己的文件见 [next/CODE.zh.md](next/CODE.zh.md) 和 [tsconf/CODE.zh.md](tsconf/CODE.zh.md)。设计背后的原因见 [next/NOTES.zh.md](next/NOTES.zh.md) 和 [HANDOFF.zh.md](HANDOFF.zh.md)；通俗的介绍见 [docs/HOW_IT_WORKS.zh.md](docs/HOW_IT_WORKS.zh.md)。
+写给想阅读代码或让它更快的 Z80 程序员：两个移植在 `src/` 中共用的代码（游戏逻辑、河流生成器、物体的摆放和碰撞、面板的字符、声音驱动和 POKEY 的采样）。每个文件：里面有什么、每个例程的工作、谁在何时调用它、它怎样工作、开销多少（Next 的时钟，A / B 与 [next/CODE.zh.md](next/CODE.zh.md) 中相同）。机器之间的差别放在 `ifdef NEXTBUILD` / `TSBUILD` 下；各台机器自己的文件见 [next/CODE.zh.md](next/CODE.zh.md) 和 [tsconf/CODE.zh.md](tsconf/CODE.zh.md)。设计背后的原因见 [next/NOTES.zh.md](next/NOTES.zh.md) 和 [HANDOFF.zh.md](HANDOFF.zh.md)；通俗的介绍见 [docs/HOW_IT_WORKS.zh.md](docs/HOW_IT_WORKS.zh.md)。Pentagon 移植版自己的文件（不同之处在 `PNBUILD` 下）见 [pentagon/CODE.zh.md](pentagon/CODE.zh.md)。
 
 ## 一帧中的顺序
 
@@ -21,6 +21,7 @@
 
 - **Next**（[next/CODE.zh.md](next/CODE.zh.md) 的“一帧”）：`wait_frame` 轮询电子束所在行（NTSC 208，PAL 220）；`apply` 一次性生效（Layer 2 的滚动和颜色、精灵属性、面板图块、Copper 列表）；`pokey_frame` 把本帧采样放进 DAC 的环形缓冲区，音调送到 AY。
 - **TS-Conf**（[tsconf/CODE.zh.md](tsconf/CODE.zh.md) 的“一帧”）：`wait_frame` 用 HALT 等待面板下方的帧 INT；然后 `apply`、`panel_draw`、`snd_frame`。使用 General Sound 时 `apply` 把寄存器发给声卡，`snd_frame` 只输出 AY 音调。使用 Covox 时采样由 `snd_frame` 自己生成，行 INT 每帧约 320 次输出它们。
+- **Pentagon**（[pentagon/CODE.zh.md](pentagon/CODE.zh.md) 中的「循环」）：每 2 帧一张画面。`main_frame` 执行 HALT，完成上一帧（`gf_c`：`vbi`、面板、AY 音调），开始下一帧（`gf_a`：`read_input`、`prepare`、`display`），在关闭中断的情况下于光束之后画出上一张画面（`pic_draw`），然后是该帧的剩余部分和整个下一帧（`gf_b`、`gf_c`、`gf_a`、`gf_b`）。
 
 ## play.asm：主循环（A197–A6EA）
 
@@ -180,7 +181,7 @@
 | `ay_off` | 关闭声音、启动时 | 所有芯片（从 $FF 往下到 `AY_LAST`）静音：混音器 $3F，音量 0。 | |
 | `ay_vol` | `ay_frame` | 把 POKEY 的线性音量换成 AY 最接近的音量（Next 的 YM 表；从游戏常用的 8 起就是最大）。 | |
 
-每个移植说明每个 POKEY 声道对应哪个 AY 声道，以及它的寄存器在 `ay_regs` 中的位置（`AY_Pn`、`AY_Vn`、`AY_Xn`、`AY_Bn`、`AY_MIXERS`）：`src/next/sound_ay_run.asm`、`src/tsconf/sound_ay.asm`。
+每个移植说明每个 POKEY 声道对应哪个 AY 声道，以及它的寄存器在 `ay_regs` 中的位置（`AY_Pn`、`AY_Vn`、`AY_Xn`、`AY_Bn`、`AY_MIXERS`）：`src/next/sound_ay_run.asm`、`src/tsconf/sound_ay.asm`。Pentagon 的：`src/pentagon/sound_ay.asm`（一个 AY）。
 
 ## 包含文件
 

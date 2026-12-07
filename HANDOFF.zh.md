@@ -2,7 +2,7 @@
 
 [English](HANDOFF.md) | [Русский](HANDOFF.ru.md) | [Українська](HANDOFF.uk.md) | [Deutsch](HANDOFF.de.md) | [Polski](HANDOFF.pl.md) | [Italiano](HANDOFF.it.md) | [Español](HANDOFF.es.md) | 中文 | [日本語](HANDOFF.ja.md)
 
-这个文件用于在任何电脑上或新的对话中接手工作。新会话请以“阅读 HANDOFF.zh.md 和 next/NOTES.zh.md”开始（TS-Conf 移植还要读 tsconf/README.zh.md, tsconf/NOTES.zh.md）。
+这个文件用于在任何电脑上或新的对话中接手工作。新会话请以“阅读 HANDOFF.zh.md 和 next/NOTES.zh.md”开始（TS-Conf 移植还要读 tsconf/README.zh.md, tsconf/NOTES.zh.md）。Pentagon 移植版另读 pentagon/README.zh.md、pentagon/NOTES.zh.md。
 
 ## 目标
 River Raid（Activision，Atari 800，1983，作者 Carol Shaw）在 ZX Spectrum Next 上运行，基于 [djdron/river_raid](https://github.com/djdron/river_raid) 中的 C++ 移植：
@@ -36,6 +36,18 @@ TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和
 - **速度**（14 MHz，每帧约 287 000）：演示平均约 36 500，最多约 50 300；从第 80 座桥的 `-stress` 约 58 800 / 约 77 900；7 MHz 下（每帧约 143 000）从第 80 座桥的 `-stress` 约 47 600 / 约 66 400（没有迟到的帧）；3.5 MHz 下（CAPS + 3，每帧约 71 700）机器人 1 从开始的 `-stress` 约 27 200 / 约 42 500（没有迟到）；从第 80 座桥的 `-stress` 约 47 200 / 约 65 800（没有迟到）。 用 Covox 时（含中断）：演示约 53 500 / 约 69 800，机器人 1 约 61 400 / 约 92 700，从第 80 座桥的 `-stress` 约 101 000 / 约 131 500（没有迟到）。从第 80 座桥到第 169 座（60 000 帧，`-stress`）也没有迟到：3.5 MHz 下约 47 800 / 约 65 100，用 Covox 时 7 MHz 下约 100 600 / 约 138 400（共约 143 400），3.5 MHz 下约 46 900 / 约 64 400。
 - **tscheck 环境变量**：TSGS（默认 gs，neo，0）、TSWAV / TSWAVCPP、TSSPEED、TSBRIDGE、TSGHOST、NXGAME、TSSHOT（加 TSFULL 为带边框的整帧）、TSBORDER（打开 T）、TSDIFF、TSTIME、TSBUSY、TSTRACE=n（第 n − 1 和 n 帧里每条指令的时钟和 PC，以及 DMA 的传输：一帧的时间线）；`-spg 文件 帧数 out.ppm -sd 文件夹` 用主机文件夹充当卡运行 SPG。 TSGS=0：没有声卡，用 Covox（核对它的采样）。
 - **未决**：还没在真正的 Evo/Pentevo 上运行（键盘、Kempston、SD 读取、GS 和 NeoGS 的真实固件都按 Xpeccy+ 的模拟）；GS 程序一旦装进声卡就一直留到断电（更新的构建不会覆盖上传）；声音已与 C++ 移植做了数值比较（寄存器完全一致，音量包络相似度 0.96），用户在 Xpeccy+ 上试听。DMA 的 SFILE 复制和行填充以及 T 键只在 Xpeccy+ 上试过。 Covox 只在 Xpeccy+ 上听过（它的 Covox 在端口 $FB）。
+
+## Pentagon 移植（src/pentagon/）
+移植到 Pentagon 128（3.5 MHz Z80、128K、一个 AY、TR-DOS）：自己的文件、Makefile 和构建在 `src/pentagon/`（`make -C src/pentagon`），游戏代码共用 `src/`（不同之处在 `PNBUILD` 下）；详情见 [pentagon/README.zh.md](pentagon/README.zh.md)、[pentagon/NOTES.zh.md](pentagon/NOTES.zh.md)、[pentagon/CODE.zh.md](pentagon/CODE.zh.md)。除噪声、滚动文字和标志外是完整的：黑白，每 2 个游戏帧一张画面。用 `src/pentagon/build/tools/pncheck` 在 Xpeccy+ 的 Pentagon 核心上，每帧后与 C++ 移植版比较（状态、面板、每个河流行的代码与其行）；`make check`：3 000 帧，然后用 ROM 启动磁盘。
+
+- **循环**：除了开始画面循环的 `EI` / `HALT` 外中断始终关闭（`irq` 是 `RET`）。`main_frame`：HALT、上一帧的 `gf_c`、下一帧的 `gf_a`、`pic_sort`、等待、`pic_draw`（上一张画面，在光束之后；下一个 INT 不响应）、`gf_b`、`gf_c`、下一帧的 `gf_a` 和 `gf_b`、`pic_start`。
+- **一个屏幕**：只用屏幕 A，在光束之后绘制：第 r 行在 INT 后 17 990 + 224 r 周期被读取；检查中的每张画面在 ~19 400–31 600 开始都能放下。等待：`PIC_AT` 24 000 − `PIC_BASE` 9 500 − 每个精灵 `PIC_SPRITE` 1 750，每步 26 周期；全黑画面再加 `PIC_BLACK` 2 500。由 `PNBEAM` 和 `tools/beam.py` 检查。
+- **河流**：每个新行一次性转换为代码（`cl_line`：`LD DE,nn` / `PUSH DE`，$FFFF 用 `PUSH BC`，绘制时 BC = $FFFF），放在 bank 3 的环形缓冲区（$C000–$FEFF）中；一张画面通过 `pp_rows` 小块执行其中 160 段。
+- **精灵**：所有图像在启动时生成，宽 1.5 倍并位移 0–7 点（物体在 bank 7，按 `sm_map1/2/4` 映射表；玩家在 bank 6）；`spr_draw`（一份，在 bank 2 的 $9E00）以 OR 合入（XOR：喷气机、坦克），按首行排序（`pic_sort`）。
+- **Bank**：只切换 $C000；`BANK n` / `BANK_BC n` 当场写出 $7FFD 的完整值，没有任何地方记录当前 bank。bank 0 游戏，3 行代码，7 物体图像和映射表，6 面板字符和玩家；1 和 4 空闲；bank 2 中 $9FF2–$B48C 空闲，启动后 $8A2C–$9DFF 也空闲。
+- **速度**（每秒画面数 / 游戏帧数）：attract 25.0 / 48.7；虚拟玩家从第 5 座桥、不会坠毁 23.2 / 46.1；虚拟玩家从第 80 座桥 22.8 / 45.4；`-stress` 从第 80 座桥 22.2 / 44.2。一张慢画面：行代码 ~38 600、`spr_draw` ~18 400、`dh_pf` ~9 900、`display` ~9 800。
+- **pncheck 环境变量**：PNBRIDGE、PNGHOST、NXGAME、PNPROF、PNSLOW、PNOVER（`tools/over.py`）、PNBEAM（`tools/beam.py`）、PNLINES、PNWAV / PNWAVCPP；`-trd 磁盘 构建 帧数 out.ppm` 启动磁盘。
+- **未决**：未在真正的 Pentagon 上运行（TR-DOS 加载、真实硬件上光束的时序）；没有噪声。
 
 ## 需要什么
 - 整个项目文件夹；`make deps` 把 sjasmplus、C++ 移植和 Xpeccy+ 取到 `deps/`。
@@ -76,6 +88,9 @@ TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和
 | [CODE.zh.md](CODE.zh.md) | 两个移植共用的代码，逐个例程：游戏、河流、碰撞、声音 |
 | [next/CODE.zh.md](next/CODE.zh.md) | Next 自己的文件，逐个例程，附在它上面测得的数字 |
 | [tsconf/CODE.zh.md](tsconf/CODE.zh.md) | TS-Conf 移植自己的文件（同样的写法）、对共用文件的改动，以及两台机器的区别 |
+| `src/pentagon/` | Pentagon 移植版自己的文件、Makefile、`tools/`（pncheck）和 `build/` |
+| [pentagon/NOTES.zh.md](pentagon/NOTES.zh.md) | Pentagon 移植版特有的：循环、在光束之后绘制、河流的代码、精灵，附数据 |
+| [pentagon/CODE.zh.md](pentagon/CODE.zh.md) | Pentagon 移植版自己的文件，逐个例程 |
 
 ## 已确认的事实（全部核对过）
 1. **相同的 RAM。** Atari 的 16 KB RAM 是位于 $0000–$3FFF 的 8K 第 30–31 页：每个变量都在原版的地址上。RAM 转储与原版和 C++ 移植逐字节比较（`Game::diffWithRam`）。
@@ -129,3 +144,4 @@ nxcheck 在每帧之后核对：游戏状态，Layer 2 中每个河流行对照 
 - 如果需要：AY 的纯音用立体声（NR $09）。
 - 在真正的 Next 上运行（键盘、摇杆、DMA 声音、ROM 加载、带内存等待的速度）。
 - TS-Conf：在真正的 Evo/Pentevo 上运行 SPG（有 General Sound 或 NeoGS，以及没有声卡时用 Covox）。
+- Pentagon：在真正的 Pentagon 上运行；河流行的代码和 `spr_draw` 占慢画面的大部分。

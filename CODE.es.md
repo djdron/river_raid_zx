@@ -2,7 +2,7 @@
 
 [English](CODE.md) | [Русский](CODE.ru.md) | [Українська](CODE.uk.md) | [Deutsch](CODE.de.md) | [Polski](CODE.pl.md) | [Italiano](CODE.it.md) | Español | [中文](CODE.zh.md) | [日本語](CODE.ja.md)
 
-Para programadores de Z80 que quieran leer el código o hacerlo más rápido: el código que comparten los dos ports en `src/` (la lógica del juego, el generador del río, la colocación de los objetos y las colisiones, los caracteres del panel, el driver de sonido y las muestras de POKEY). Para cada archivo: qué contiene, la tarea de cada rutina, quién la llama y cuándo, cómo funciona y cuánto cuesta (los ticks del Next, A / B como en [next/CODE.es.md](next/CODE.es.md)). Lo que difiere entre las máquinas va bajo `ifdef NEXTBUILD` / `TSBUILD`; los archivos propios de cada máquina están en [next/CODE.es.md](next/CODE.es.md) y [tsconf/CODE.es.md](tsconf/CODE.es.md). El porqué del diseño está en [next/NOTES.es.md](next/NOTES.es.md) y [HANDOFF.es.md](HANDOFF.es.md); la imagen en palabras sencillas en [docs/HOW_IT_WORKS.es.md](docs/HOW_IT_WORKS.es.md).
+Para programadores de Z80 que quieran leer el código o hacerlo más rápido: el código que comparten los dos ports en `src/` (la lógica del juego, el generador del río, la colocación de los objetos y las colisiones, los caracteres del panel, el driver de sonido y las muestras de POKEY). Para cada archivo: qué contiene, la tarea de cada rutina, quién la llama y cuándo, cómo funciona y cuánto cuesta (los ticks del Next, A / B como en [next/CODE.es.md](next/CODE.es.md)). Lo que difiere entre las máquinas va bajo `ifdef NEXTBUILD` / `TSBUILD`; los archivos propios de cada máquina están en [next/CODE.es.md](next/CODE.es.md) y [tsconf/CODE.es.md](tsconf/CODE.es.md). El porqué del diseño está en [next/NOTES.es.md](next/NOTES.es.md) y [HANDOFF.es.md](HANDOFF.es.md); la imagen en palabras sencillas en [docs/HOW_IT_WORKS.es.md](docs/HOW_IT_WORKS.es.md). Los archivos propios del port para el Pentagon (lo que cambia, bajo `PNBUILD`) están en [pentagon/CODE.es.md](pentagon/CODE.es.md).
 
 ## El orden en el fotograma
 
@@ -21,6 +21,7 @@ Lo propio de cada port:
 
 - **Next** («El fotograma» en [next/CODE.es.md](next/CODE.es.md)): `wait_frame` consulta la línea del haz (208 NTSC, 220 PAL); `apply` activa todo a la vez (desplazamiento y colores de Layer 2, atributos de los sprites, tiles del panel, lista del Copper); `pokey_frame` pone las muestras del fotograma en el anillo del DAC y los tonos en el AY.
 - **TS-Conf** («El fotograma» en [tsconf/CODE.es.md](tsconf/CODE.es.md)): `wait_frame` espera con HALT la INT del fotograma bajo el panel; luego `apply`, `panel_draw`, `snd_frame`. Con el General Sound `apply` envía a la tarjeta los registros, y `snd_frame` solo suena los tonos AY. Con el Covox las muestras las hace el propio `snd_frame`, y la INT de línea las saca ~320 veces por fotograma.
+- **Pentagon** («El ciclo» en [pentagon/CODE.es.md](pentagon/CODE.es.md)): una imagen cada 2 fotogramas. `main_frame` hace HALT, termina el último fotograma (`gf_c`: `vbi`, el panel, los tonos del AY), empieza el siguiente (`gf_a`: `read_input`, `prepare`, `display`), dibuja la imagen anterior detrás del haz con las interrupciones apagadas (`pic_draw`), luego el resto de ese fotograma y el siguiente entero (`gf_b`, `gf_c`, `gf_a`, `gf_b`).
 
 ## play.asm: el bucle principal (A197–A6EA)
 
@@ -201,7 +202,7 @@ en modo ráfaga con preescalador 55 (15 909 Hz), reiniciado al final. Niveles 0�
 | `ay_off` | sonido apagado, el arranque | Todos los chips (de $FF hacia abajo hasta `AY_LAST`) en silencio: mezcladores $3F, volúmenes 0. | |
 | `ay_vol` | `ay_frame` | El volumen lineal de POKEY al más cercano del AY (la tabla YM del Next; desde 8, el habitual del juego, el máximo). | |
 
-Cada port dice qué canal del AY es cada canal de POKEY y dónde están sus registros en `ay_regs` (`AY_Pn`, `AY_Vn`, `AY_Xn`, `AY_Bn`, `AY_MIXERS`): `src/next/sound_ay_run.asm`, `src/tsconf/sound_ay.asm`.
+Cada port dice qué canal del AY es cada canal de POKEY y dónde están sus registros en `ay_regs` (`AY_Pn`, `AY_Vn`, `AY_Xn`, `AY_Bn`, `AY_MIXERS`): `src/next/sound_ay_run.asm`, `src/tsconf/sound_ay.asm`. Los del Pentagon: `src/pentagon/sound_ay.asm` (un AY).
 
 ## Includes
 

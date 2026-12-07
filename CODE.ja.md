@@ -2,7 +2,7 @@
 
 [English](CODE.md) | [Русский](CODE.ru.md) | [Українська](CODE.uk.md) | [Deutsch](CODE.de.md) | [Polski](CODE.pl.md) | [Italiano](CODE.it.md) | [Español](CODE.es.md) | [中文](CODE.zh.md) | 日本語
 
-コードを読みたい、あるいは速くしたい Z80 プログラマ向け：両移植が `src/` で共有するコード（ゲームロジック、川の生成器、オブジェクトの配置と衝突、パネルの文字、サウンドドライバと POKEY のサンプル）。ファイルごとに：中身、各ルーチンの仕事、誰がいつ呼ぶか、どう動くか、コスト（Next のクロック、A / B は [next/CODE.ja.md](next/CODE.ja.md) と同じ）。機種ごとの違いは `ifdef NEXTBUILD` / `TSBUILD` の下；各機種独自のファイルは [next/CODE.ja.md](next/CODE.ja.md) と [tsconf/CODE.ja.md](tsconf/CODE.ja.md)。設計の理由は [next/NOTES.ja.md](next/NOTES.ja.md) と [HANDOFF.ja.md](HANDOFF.ja.md)；平易な説明は [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md)。
+コードを読みたい、あるいは速くしたい Z80 プログラマ向け：両移植が `src/` で共有するコード（ゲームロジック、川の生成器、オブジェクトの配置と衝突、パネルの文字、サウンドドライバと POKEY のサンプル）。ファイルごとに：中身、各ルーチンの仕事、誰がいつ呼ぶか、どう動くか、コスト（Next のクロック、A / B は [next/CODE.ja.md](next/CODE.ja.md) と同じ）。機種ごとの違いは `ifdef NEXTBUILD` / `TSBUILD` の下；各機種独自のファイルは [next/CODE.ja.md](next/CODE.ja.md) と [tsconf/CODE.ja.md](tsconf/CODE.ja.md)。設計の理由は [next/NOTES.ja.md](next/NOTES.ja.md) と [HANDOFF.ja.md](HANDOFF.ja.md)；平易な説明は [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md)。Pentagon 版独自のファイル（違いは `PNBUILD` の下）は [pentagon/CODE.ja.md](pentagon/CODE.ja.md) にあります。
 
 ## 1 フレームの中の順序
 
@@ -21,6 +21,7 @@
 
 - **Next**（[next/CODE.ja.md](next/CODE.ja.md) の「1 フレーム」）：`wait_frame` がビームの行をポーリング（NTSC 208、PAL 220）；`apply` がすべてを一度に有効にする（Layer 2 のスクロールと色、スプライトの属性、パネルのタイル、Copper のリスト）；`pokey_frame` がフレームのサンプルを DAC のリングへ、トーンを AY へ。
 - **TS-Conf**（[tsconf/CODE.ja.md](tsconf/CODE.ja.md) の「1 フレーム」）：`wait_frame` が HALT でパネル下のフレーム INT を待つ；次に `apply`、`panel_draw`、`snd_frame`。General Sound では `apply` がカードにレジスタを送り、`snd_frame` は AY のトーンだけを出す。Covox ではサンプルを `snd_frame` 自身が作り、ライン INT が 1 フレームに約 320 回それを出す。
+- **Pentagon**（[pentagon/CODE.ja.md](pentagon/CODE.ja.md) の「サイクル」）：2 フレームごとに 1 画像。`main_frame` は HALT し、前のフレームを終え（`gf_c`：`vbi`、パネル、AY の音）、次のフレームを始め（`gf_a`：`read_input`、`prepare`、`display`）、割り込みオフでビームの後ろに前の画像を描き（`pic_draw`）、そのフレームの残りと次のフレーム全体を行います（`gf_b`、`gf_c`、`gf_a`、`gf_b`）。
 
 ## play.asm：メインループ（A197–A6EA）
 
@@ -179,7 +180,7 @@ C++ 移植の `displayGeometry`（その唯一の表示、`oop` ブランチ）�
 | `ay_off` | サウンドオフ、起動時 | すべてのチップ（$FF から `AY_LAST` まで）を無音に：ミキサー $3F、音量 0。 | |
 | `ay_vol` | `ay_frame` | POKEY の線形の音量を AY の最も近い音量へ（Next の YM 表；ゲームでふつうの 8 から最大）。 | |
 
-各移植が、POKEY の各チャンネルがどの AY チャンネルか、そのレジスターが `ay_regs` のどこかを決める（`AY_Pn`、`AY_Vn`、`AY_Xn`、`AY_Bn`、`AY_MIXERS`）：`src/next/sound_ay_run.asm`、`src/tsconf/sound_ay.asm`。
+各移植が、POKEY の各チャンネルがどの AY チャンネルか、そのレジスターが `ay_regs` のどこかを決める（`AY_Pn`、`AY_Vn`、`AY_Xn`、`AY_Bn`、`AY_MIXERS`）：`src/next/sound_ay_run.asm`、`src/tsconf/sound_ay.asm`。Pentagon のものは `src/pentagon/sound_ay.asm`（AY 1 個）。
 
 ## インクルードファイル
 

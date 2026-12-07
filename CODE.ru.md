@@ -2,7 +2,7 @@
 
 [English](CODE.md) | Русский | [Українська](CODE.uk.md) | [Deutsch](CODE.de.md) | [Polski](CODE.pl.md) | [Italiano](CODE.it.md) | [Español](CODE.es.md) | [中文](CODE.zh.md) | [日本語](CODE.ja.md)
 
-Для программистов Z80, которые хотят читать код или ускорять его: общий код обоих портов в `src/` (логика игры, генератор реки, расстановка объектов и столкновения, символы панели, звуковой драйвер и сэмплы POKEY). Для каждого файла: что в нём, работа каждой процедуры, кто и когда её вызывает, как она устроена и сколько стоит (такты Next, A / B как в [next/CODE.ru.md](next/CODE.ru.md)). То, чем машины отличаются, — под `ifdef NEXTBUILD` / `TSBUILD`; собственные файлы каждой машины описаны в [next/CODE.ru.md](next/CODE.ru.md) и [tsconf/CODE.ru.md](tsconf/CODE.ru.md). Почему всё устроено так — в [next/NOTES.ru.md](next/NOTES.ru.md) и [HANDOFF.ru.md](HANDOFF.ru.md); картина простыми словами — в [docs/HOW_IT_WORKS.ru.md](docs/HOW_IT_WORKS.ru.md).
+Для программистов Z80, которые хотят читать код или ускорять его: общий код обоих портов в `src/` (логика игры, генератор реки, расстановка объектов и столкновения, символы панели, звуковой драйвер и сэмплы POKEY). Для каждого файла: что в нём, работа каждой процедуры, кто и когда её вызывает, как она устроена и сколько стоит (такты Next, A / B как в [next/CODE.ru.md](next/CODE.ru.md)). То, чем машины отличаются, — под `ifdef NEXTBUILD` / `TSBUILD`; собственные файлы каждой машины описаны в [next/CODE.ru.md](next/CODE.ru.md) и [tsconf/CODE.ru.md](tsconf/CODE.ru.md). Почему всё устроено так — в [next/NOTES.ru.md](next/NOTES.ru.md) и [HANDOFF.ru.md](HANDOFF.ru.md); картина простыми словами — в [docs/HOW_IT_WORKS.ru.md](docs/HOW_IT_WORKS.ru.md). Собственные файлы порта на Пентагон (что отличается, под `PNBUILD`) — в [pentagon/CODE.ru.md](pentagon/CODE.ru.md).
 
 ## Порядок в кадре
 
@@ -21,6 +21,7 @@
 
 - **Next** (раздел «Кадр» в [next/CODE.ru.md](next/CODE.ru.md)): `wait_frame` опрашивает строку луча (208 NTSC, 220 PAL); `apply` включает всё сразу (прокрутка и цвета Layer 2, атрибуты спрайтов, тайлы панели, список Copper); `pokey_frame` кладёт сэмплы кадра в кольцо DAC и тоны в AY.
 - **TS-Conf** (раздел «Кадр» в [tsconf/CODE.ru.md](tsconf/CODE.ru.md)): `wait_frame` ждёт через HALT кадровое INT под панелью; затем `apply`, `panel_draw`, `snd_frame`. С General Sound `apply` шлёт регистры карте, а `snd_frame` выводит только тоны AY. С Covox сэмплы делает сам `snd_frame`, а строчное INT выводит их ~320 раз за кадр.
+- **Pentagon** («Цикл» в [pentagon/CODE.ru.md](pentagon/CODE.ru.md)): картинка раз в 2 кадра. `main_frame` делает HALT, заканчивает прошлый кадр (`gf_c`: `vbi`, панель, тона AY), начинает следующий (`gf_a`: `read_input`, `prepare`, `display`), рисует предыдущую картинку за лучом с выключенными прерываниями (`pic_draw`), потом остаток того кадра и весь следующий (`gf_b`, `gf_c`, `gf_a`, `gf_b`).
 
 ## play.asm: главный цикл (A197–A6EA)
 
@@ -197,7 +198,7 @@ $DF в burst-режиме с прескейлером 55 (15 909 Гц), начи
 | `ay_off` | звук выключен, старт | Все чипы (с $FF вниз до `AY_LAST`) тихо: микшеры $3F, громкости 0. | |
 | `ay_vol` | `ay_frame` | Линейная громкость POKEY в ближайшую у AY (таблица YM Next; с 8, обычной в игре, — верх). | |
 
-Каждый порт говорит, какой канал AY у каждого канала POKEY и где его регистры в `ay_regs` (`AY_Pn`, `AY_Vn`, `AY_Xn`, `AY_Bn`, `AY_MIXERS`): `src/next/sound_ay_run.asm`, `src/tsconf/sound_ay.asm`.
+Каждый порт говорит, какой канал AY у каждого канала POKEY и где его регистры в `ay_regs` (`AY_Pn`, `AY_Vn`, `AY_Xn`, `AY_Bn`, `AY_MIXERS`): `src/next/sound_ay_run.asm`, `src/tsconf/sound_ay.asm`. У Пентагона: `src/pentagon/sound_ay.asm` (один AY).
 
 ## Включаемые файлы
 

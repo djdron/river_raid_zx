@@ -2,7 +2,7 @@
 
 [English](HANDOFF.md) | [Русский](HANDOFF.ru.md) | [Українська](HANDOFF.uk.md) | Deutsch | [Polski](HANDOFF.pl.md) | [Italiano](HANDOFF.it.md) | [Español](HANDOFF.es.md) | [中文](HANDOFF.zh.md) | [日本語](HANDOFF.ja.md)
 
-Diese Datei dient dazu, die Arbeit auf jedem Computer oder in einem neuen Chat fortzusetzen. Beginne eine neue Sitzung mit „lies HANDOFF.de.md und next/NOTES.de.md“ (für den TS-Conf-Port auch tsconf/README.de.md, tsconf/NOTES.de.md).
+Diese Datei dient dazu, die Arbeit auf jedem Computer oder in einem neuen Chat fortzusetzen. Beginne eine neue Sitzung mit „lies HANDOFF.de.md und next/NOTES.de.md“ (für den TS-Conf-Port auch tsconf/README.de.md, tsconf/NOTES.de.md). Für den Pentagon-Port: pentagon/README.de.md, pentagon/NOTES.de.md.
 
 ## Ziel
 River Raid (Activision, Atari 800, 1983, von Carol Shaw) auf dem ZX Spectrum Next, auf Grundlage des C++-Ports in [djdron/river_raid](https://github.com/djdron/river_raid):
@@ -36,6 +36,18 @@ Ein Port auf TS-Conf (ZX Evolution / Pentevo): eigene Dateien, Makefile und Buil
 - **Geschwindigkeit** (14 MHz, ~287 000 pro Bild): Attract ~36 500 im Schnitt, ~50 300 höchstens; `-stress` ab Brücke 80 ~58 800 / ~77 900; bei 7 MHz (~143 000 pro Bild) `-stress` ab Brücke 80 ~47 600 / ~66 400 (keine verspäteten Bilder); bei 3,5 MHz (CAPS + 3, ~71 700 pro Bild) Bot 1 `-stress` vom Start ~27 200 / ~42 500 (keines verspätet); `-stress` ab Brücke 80 ~47 200 / ~65 800 (keines verspätet). Auf dem Covox (mit den INTs): Attract ~53 500 / ~69 800, Bot 1 ~61 400 / ~92 700, `-stress` ab Brücke 80 ~101 000 / ~131 500 (keines verspätet). Ab Brücke 80 bis 169 (60 000 Bilder, `-stress`) auch keins zu spät: bei 3,5 MHz ~47 800 / ~65 100, auf dem Covox bei 7 MHz ~100 600 / ~138 400 von ~143 400, bei 3,5 ~46 900 / ~64 400.
 - **tscheck-Umgebung**: TSGS (gs Standard, neo, 0), TSWAV / TSWAVCPP, TSSPEED, TSBRIDGE, TSGHOST, NXGAME, TSSHOT (mit TSFULL das ganze Bild mit Rand), TSBORDER (T an), TSDIFF, TSTIME, TSBUSY, TSTRACE=n (Takt und PC jedes Befehls über die Bilder n − 1 und n und die Übertragungen des DMA: die Zeitachse eines Bildes); `-spg Datei Bilder out.ppm -sd Ordner` lässt die SPG mit einem Ordner des Hosts als Karte laufen. TSGS=0: keine Karte, der Covox (seine Samples geprüft).
 - **Offen**: nicht auf einem echten Evo/Pentevo (Tastatur, Kempston, das Lesen der SD, die echte Firmware der GS und die einer NeoGS sind so, wie Xpeccy+ sie modelliert); das GS-Programm bleibt, einmal in der Karte, bis zum Ausschalten (ein neuerer Build wird nicht darüber geladen); der Ton wurde numerisch mit dem C++-Port verglichen (Register exakt, die Lautstärkehüllkurve zu 0,96 ähnlich), der Benutzer hört ihn sich in Xpeccy+ an. Die SFILE-Kopie und die Zeilenfüllungen per DMA und die Taste T sind nur auf Xpeccy+ ausprobiert. Der Covox ist nur auf Xpeccy+ gehört (sein Covox an Port $FB).
+
+## Der Pentagon-Port (src/pentagon/)
+Ein Port für den Pentagon 128 (Z80 mit 3,5 MHz, 128K, ein AY, TR-DOS): eigene Dateien, Makefile und Build in `src/pentagon/` (`make -C src/pentagon`), der Code des Spiels gemeinsam in `src/` (was abweicht, unter `PNBUILD`); Details in [pentagon/README.de.md](pentagon/README.de.md), [pentagon/NOTES.de.md](pentagon/NOTES.de.md), [pentagon/CODE.de.md](pentagon/CODE.de.md). Vollständig bis auf die Geräusche, die Laufschrift und das Logo: schwarz-weiß, ein Bild alle 2 Spielframes. Geprüft mit `src/pentagon/build/tools/pncheck` auf dem Pentagon-Kern von Xpeccy+ gegen den C++-Port nach jedem Frame (der Zustand, das Panel, der Code jeder Flusszeile gegen ihre Zeile); `make check`: 3 000 Frames, dann die Diskette mit dem ROM gebootet.
+
+- **Der Zyklus**: die Interrupts sind die ganze Zeit aus, außer beim `EI` / `HALT`, mit dem der Zyklus eines Bildes beginnt (`irq` ist `RET`). `main_frame`: HALT, `gf_c` des letzten Frames, `gf_a` des nächsten, `pic_sort`, eine Wartezeit, `pic_draw` (das vorige Bild, hinter dem Strahl; der nächste INT wird nicht angenommen), `gf_b`, `gf_c`, `gf_a` und `gf_b` des nächsten Frames, `pic_start`.
+- **Ein Bildschirm**: nur Bildschirm A, hinter dem Strahl gezeichnet: Zeile r wird 17 990 + 224 r Takte nach dem INT gelesen; jedes Bild der Prüfungen passt mit einem Start bei ~19 400–31 600. Die Wartezeit: `PIC_AT` 24 000 − `PIC_BASE` 9 500 − `PIC_SPRITE` 1 750 pro Sprite, 26 Takte pro Schritt; `PIC_BLACK` 2 500 mehr für ein ganz schwarzes Bild. `PNBEAM` und `tools/beam.py` prüfen das.
+- **Der Fluss**: jede neue Zeile wird einmal in Code verwandelt (`cl_line`: `LD DE,nn` / `PUSH DE`, `PUSH BC` für $FFFF, BC = $FFFF beim Zeichnen), in einem Ring in Bank 3 ($C000–$FEFF); ein Bild führt 160 davon über die Blöcke `pp_rows` aus.
+- **Sprites**: alle Bilder werden beim Start gemacht, 1,5-fach breit und um 0–7 Punkte verschoben (die Objekte in Bank 7 über die Maps `sm_map1/2/4`, die Spieler in Bank 6); `spr_draw` (eine Kopie, in Bank 2 bei $9E00) fügt sie mit OR ein (XOR: die Jets, der Panzer), sortiert nach ihrer ersten Zeile (`pic_sort`).
+- **Bänke**: nur $C000 wird umgeschaltet; `BANK n` / `BANK_BC n` schreiben an Ort und Stelle den ganzen Wert von $7FFD, nichts merkt sich die Bank. Bank 0 das Spiel, 3 der Code der Zeilen, 7 die Bilder und Maps der Objekte, 6 die Zeichen des Panels und die Spieler; 1 und 4 frei; in Bank 2 ist $9FF2–$B48C frei, nach dem Start auch $8A2C–$9DFF.
+- **Tempo** (Bilder / Spielframes pro Sekunde): Attract 25,0 / 48,7; der Bot ab Brücke 5, ohne abstürzen zu können, 23,2 / 46,1; der Bot ab Brücke 80 22,8 / 45,4; `-stress` ab Brücke 80 22,2 / 44,2. Ein langsames Bild: der Code der Zeilen ~38 600, `spr_draw` ~18 400, `dh_pf` ~9 900, `display` ~9 800.
+- **pncheck-Variablen**: PNBRIDGE, PNGHOST, NXGAME, PNPROF, PNSLOW, PNOVER (`tools/over.py`), PNBEAM (`tools/beam.py`), PNLINES, PNWAV / PNWAVCPP; `-trd Diskette Build Frames out.ppm` bootet eine Diskette.
+- **Offen**: noch nicht auf einem echten Pentagon gelaufen (das Laden über TR-DOS, das Timing des Strahls auf echter Hardware); keine Geräusche.
 
 ## Was du brauchst
 - Den ganzen Projektordner; `make deps` holt sjasmplus, den C++-Port und Xpeccy+ nach `deps/`.
@@ -76,6 +88,9 @@ Ein Port auf TS-Conf (ZX Evolution / Pentevo): eigene Dateien, Makefile und Buil
 | [CODE.de.md](CODE.de.md) | der Code, den beide Ports teilen, Routine für Routine: das Spiel, der Fluss, die Kollisionen, der Ton |
 | [next/CODE.de.md](next/CODE.de.md) | die eigenen Dateien des Next Routine für Routine, mit den auf ihm gemessenen Zahlen |
 | [tsconf/CODE.de.md](tsconf/CODE.de.md) | die eigenen Dateien des TS-Conf-Ports ebenso, die Änderungen an den gemeinsamen und wie sich die beiden Maschinen unterscheiden |
+| `src/pentagon/` | die eigenen Dateien des Pentagon-Ports, sein Makefile, `tools/` (pncheck) und `build/` |
+| [pentagon/NOTES.de.md](pentagon/NOTES.de.md) | das Eigene des Pentagon-Ports: der Zyklus, das Zeichnen hinter dem Strahl, der Code des Flusses, die Sprites, mit Zahlen |
+| [pentagon/CODE.de.md](pentagon/CODE.de.md) | die eigenen Dateien des Pentagon-Ports Routine für Routine |
 
 ## Festgestellte Tatsachen (alle geprüft)
 1. **Dasselbe RAM.** Die 16 KB RAM des Atari sind die 8K-Seiten 30–31 an $0000–$3FFF: jede Variable an der Adresse des Originals. Ein RAM-Abzug stimmt Byte für Byte mit dem des Originals und des C++-Ports überein (`Game::diffWithRam`).
@@ -129,3 +144,4 @@ nxcheck prüft nach jedem Bild: den Spielzustand, jede Flusszeile in Layer 2 geg
 - Falls gewünscht: die Töne des AY in Stereo (NR $09).
 - Auf einem echten Next laufen lassen (Tastatur, Joysticks, der DMA-Ton, das Laden des ROM, die Geschwindigkeit mit Speicherwartezyklen).
 - TS-Conf: die SPG auf einem echten Evo/Pentevo laufen lassen (mit General Sound oder NeoGS und ohne: der Covox).
+- Pentagon: auf einem echten Pentagon laufen lassen; der Code der Flusszeilen und `spr_draw` sind der größte Teil eines langsamen Bildes.

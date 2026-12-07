@@ -2,7 +2,7 @@
 
 [English](HANDOFF.md) | [Русский](HANDOFF.ru.md) | [Українська](HANDOFF.uk.md) | [Deutsch](HANDOFF.de.md) | [Polski](HANDOFF.pl.md) | [Italiano](HANDOFF.it.md) | [Español](HANDOFF.es.md) | [中文](HANDOFF.zh.md) | 日本語
 
-このファイルは、どのコンピューターでも、新しいチャットでも作業を引き継げるようにするためのものです。新しいセッションは「HANDOFF.ja.md と next/NOTES.ja.md を読んで」から始めてください（TS-Conf 移植については tsconf/README.ja.md, tsconf/NOTES.ja.md も）。
+このファイルは、どのコンピューターでも、新しいチャットでも作業を引き継げるようにするためのものです。新しいセッションは「HANDOFF.ja.md と next/NOTES.ja.md を読んで」から始めてください（TS-Conf 移植については tsconf/README.ja.md, tsconf/NOTES.ja.md も）。Pentagon 版は pentagon/README.ja.md、pentagon/NOTES.ja.md も。
 
 ## 目標
 River Raid（Activision、Atari 800、1983、作者 Carol Shaw）を ZX Spectrum Next で。[djdron/river_raid](https://github.com/djdron/river_raid) の C++ 移植をもとにします：
@@ -36,6 +36,18 @@ TS-Conf（ZX Evolution / Pentevo）への移植：独自のファイル、Makefi
 - **速度**（14 MHz、1 フレーム約 287 000）：アトラクトで平均約 36 500、最大約 50 300。橋 80 からの `-stress` で約 58 800 / 約 77 900。7 MHz（1 フレーム約 143 000）では橋 80 からの `-stress` で約 47 600 / 約 66 400（遅れたフレームなし）。3.5 MHz（CAPS + 3、1 フレーム約 71 700）ではボット 1 の最初からの `-stress` で約 27 200 / 約 42 500（遅れなし）。橋 80 からの `-stress` は約 47 200 / 約 65 800（遅れなし）。 Covox では（割り込み込み）：アトラクト約 53 500 / 約 69 800、ボット 1 約 61 400 / 約 92 700、橋 80 からの `-stress` 約 101 000 / 約 131 500（遅れなし）。橋 80 から 169 まで（60 000 フレーム、`-stress`）も遅れなし：3.5 MHz で約 47 800 / 約 65 100、Covox では 7 MHz で約 100 600 / 約 138 400（約 143 400 中）、3.5 MHz で約 46 900 / 約 64 400。
 - **tscheck の環境変数**：TSGS（既定 gs、neo、0）、TSWAV / TSWAVCPP、TSSPEED、TSBRIDGE、TSGHOST、NXGAME、TSSHOT（TSFULL でボーダー込みのフレーム全体）、TSBORDER（T オン）、TSDIFF、TSTIME、TSBUSY、TSTRACE=n（フレーム n − 1 と n の各命令のクロックと PC、DMA の転送：1 フレームのタイムライン）。`-spg ファイル フレーム数 out.ppm -sd フォルダー` はホストのフォルダーをカードとして SPG を動かす。 TSGS=0：カードなし、Covox（そのサンプルを照合）。
 - **未解決**：実機の Evo/Pentevo ではない（キーボード、Kempston、SD の読み取り、GS と NeoGS の実際のファームウェアは Xpeccy+ のモデルどおり）。GS のプログラムは一度カードに入ると電源を切るまで残る（新しいビルドを上書きでアップロードはしない）。サウンドは C++ 移植と数値で比較済み（レジスターは完全一致、音量の包絡線は 0.96 の類似度）、ユーザーが Xpeccy+ で聴いている。DMA による SFILE のコピーと行の塗りつぶし、T キーは Xpeccy+ でしか試していない。 Covox は Xpeccy+ でしか聴いていない（その Covox はポート $FB）。
+
+## Pentagon 版（src/pentagon/）
+Pentagon 128（3.5 MHz の Z80、128K、AY 1 個、TR-DOS）への移植：独自のファイル、Makefile、ビルドは `src/pentagon/`（`make -C src/pentagon`）、ゲームのコードは `src/` で共通（違いは `PNBUILD` の下）；詳細は [pentagon/README.ja.md](pentagon/README.ja.md)、[pentagon/NOTES.ja.md](pentagon/NOTES.ja.md)、[pentagon/CODE.ja.md](pentagon/CODE.ja.md)。ノイズ、スクロールテキスト、ロゴ以外は完成：白黒、ゲーム 2 フレームごとに 1 画像。`src/pentagon/build/tools/pncheck` で Xpeccy+ の Pentagon コア上、毎フレーム後に C++ 版と比較（状態、パネル、川の各ラインのコードとそのライン）；`make check`：3 000 フレーム、続いて ROM 付きでディスクを起動。
+
+- **サイクル**：画像のサイクルを始める `EI` / `HALT` 以外、割り込みは常にオフ（`irq` は `RET`）。`main_frame`：HALT、前のフレームの `gf_c`、次の `gf_a`、`pic_sort`、待ち、`pic_draw`（前の画像、ビームの後ろで；次の INT は受け付けない）、`gf_b`、`gf_c`、次のフレームの `gf_a` と `gf_b`、`pic_start`。
+- **画面 1 枚**：画面 A のみ、ビームの後ろで描く：ライン r は INT から 17 990 + 224 r サイクル後に読まれる；確認のすべての画像は ~19 400–31 600 に開始すれば収まる。待ち：`PIC_AT` 24 000 − `PIC_BASE` 9 500 − スプライト 1 つにつき `PIC_SPRITE` 1 750、1 ステップ 26 サイクル；全黒の画像は `PIC_BLACK` 2 500 追加。`PNBEAM` と `tools/beam.py` で確認。
+- **川**：新しいラインを 1 度だけコードに変換（`cl_line`：`LD DE,nn` / `PUSH DE`、$FFFF は `PUSH BC`、描画中 BC = $FFFF）、bank 3 のリング（$C000–$FEFF）に；1 画像はそのうち 160 本をブロック `pp_rows` 経由で実行。
+- **スプライト**：すべての画像は起動時に作成、幅 1.5 倍で 0–7 ドットずらす（物体は bank 7 でマップ `sm_map1/2/4` により、プレイヤーは bank 6）；`spr_draw`（1 コピー、bank 2 の $9E00）が OR で重ねる（XOR：ジェット機、戦車）、最初のラインで並べ替え（`pic_sort`）。
+- **bank**：切り替わるのは $C000 だけ；`BANK n` / `BANK_BC n` はその場で $7FFD の値全体を書く、現在の bank はどこにも記録しない。bank 0 ゲーム、3 ラインのコード、7 物体の画像とマップ、6 パネルの文字とプレイヤー；1 と 4 は空き；bank 2 は $9FF2–$B48C が空き、起動後は $8A2C–$9DFF も。
+- **速度**（毎秒の画像 / ゲームフレーム）：アトラクト 25.0 / 48.7；仮想プレイヤー橋 5 から、墜落なし 23.2 / 46.1；仮想プレイヤー橋 80 から 22.8 / 45.4；`-stress` 橋 80 から 22.2 / 44.2。遅い画像：ラインのコード ~38 600、`spr_draw` ~18 400、`dh_pf` ~9 900、`display` ~9 800。
+- **pncheck の環境変数**：PNBRIDGE、PNGHOST、NXGAME、PNPROF、PNSLOW、PNOVER（`tools/over.py`）、PNBEAM（`tools/beam.py`）、PNLINES、PNWAV / PNWAVCPP；`-trd ディスク ビルド フレーム数 out.ppm` でディスクを起動。
+- **未解決**：本物の Pentagon では未実行（TR-DOS での読み込み、実機でのビームのタイミング）；ノイズなし。
 
 ## 必要なもの
 - プロジェクトのフォルダー全体。`make deps` が sjasmplus、C++ 移植、Xpeccy+ を `deps/` に取得します。
@@ -76,6 +88,9 @@ TS-Conf（ZX Evolution / Pentevo）への移植：独自のファイル、Makefi
 | [CODE.ja.md](CODE.ja.md) | 両移植が共有するコードをルーチンごとに：ゲーム、川、衝突、サウンド |
 | [next/CODE.ja.md](next/CODE.ja.md) | Next 独自のファイルをルーチンごとに、Next で測った数値つき |
 | [tsconf/CODE.ja.md](tsconf/CODE.ja.md) | TS-Conf 移植独自のファイルを同じ形で、共有ファイルへの変更、2 つのマシンの違い |
+| `src/pentagon/` | Pentagon 版独自のファイル、その Makefile、`tools/`（pncheck）と `build/` |
+| [pentagon/NOTES.ja.md](pentagon/NOTES.ja.md) | Pentagon 版独自の点：サイクル、ビームの後ろでの描画、川のコード、スプライト、数値付き |
+| [pentagon/CODE.ja.md](pentagon/CODE.ja.md) | Pentagon 版独自のファイルをルーチンごとに |
 
 ## 確定した事実（すべて照合済み）
 1. **同じ RAM。** Atari の 16 KB の RAM は $0000–$3FFF の 8K ページ 30–31：すべての変数がオリジナルのアドレスにあります。RAM のダンプはオリジナルおよび C++ 移植とバイト単位で比較します（`Game::diffWithRam`）。
@@ -129,3 +144,4 @@ nxcheck は毎フレーム後に照合します：ゲームの状態、Layer 2 �
 - 必要なら：AY の純音をステレオに（NR $09）。
 - 実機の Next で動かす（キーボード、ジョイスティック、DMA のサウンド、ROM の読み込み、メモリーウェイト込みの速度）。
 - TS-Conf：SPG を本物の Evo/Pentevo で動かす（General Sound か NeoGS あり、そしてなしで Covox）。
+- Pentagon：本物の Pentagon で動かす；川のラインのコードと `spr_draw` が遅い画像の大部分。

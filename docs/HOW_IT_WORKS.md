@@ -2,11 +2,11 @@
 
 English | [Русский](HOW_IT_WORKS.ru.md) | [Українська](HOW_IT_WORKS.uk.md) | [Deutsch](HOW_IT_WORKS.de.md) | [Polski](HOW_IT_WORKS.pl.md) | [Italiano](HOW_IT_WORKS.it.md) | [Español](HOW_IT_WORKS.es.md) | [中文](HOW_IT_WORKS.zh.md) | [日本語](HOW_IT_WORKS.ja.md)
 
-This is for anyone curious, no programming needed. How the game itself works (the river, enemies, bridges, why it gets harder) is told in the C++ port's [docs/HOW_IT_WORKS.md](https://github.com/djdron/river_raid/blob/main/docs/HOW_IT_WORKS.md). Here: how the Atari's picture, its collisions and its sound are made on two different computers, the ZX Spectrum Next and a ZX Evolution board running TS-Conf. Most of it is the same on both; where they differ, each has its own part (**On the Next**, **On TS-Conf**).
+This is for anyone curious, no programming needed. How the game itself works (the river, enemies, bridges, why it gets harder) is told in the C++ port's [docs/HOW_IT_WORKS.md](https://github.com/djdron/river_raid/blob/main/docs/HOW_IT_WORKS.md). Here: how the Atari's picture, its collisions and its sound are made on two different computers, the ZX Spectrum Next and a ZX Evolution board running TS-Conf. Most of it is the same on both; where they differ, each has its own part (**On the Next**, **On TS-Conf**). A third has joined them since: the Pentagon 128, a plain 128K Spectrum with no sprites, no Copper and no DAC; its parts are **On the Pentagon**.
 
-## Three different machines
+## Four different machines
 
-The Atari 800 of 1979 has a 6502 processor at 1.79 MHz. The Next has a Z80 at up to 28 MHz; TS-Conf a Z80 at up to 14 MHz. All three are 8-bit computers, but their video chips work very differently.
+The Atari 800 of 1979 has a 6502 processor at 1.79 MHz. The Next has a Z80 at up to 28 MHz; TS-Conf a Z80 at up to 14 MHz. All three are 8-bit computers, but their video chips work very differently. The Pentagon has the Spectrum's own Z80 at 3.5 MHz.
 
 The **Atari** draws the screen line by line, as the TV's beam goes. For moving things it has only eight "sprites": four **players** (each 8 dots wide) and four **missiles** (each 2 dots wide). Eight is far too few for River Raid's plane, jets, helicopters, ships, tanks, balloons, fuel depots and bridges, so the game cheats: it re-uses one player for every enemy down the screen. While the beam draws the screen, a small piece of code (the *display list interrupt*, DLI) wakes up before each object, moves player 3 to the object's place, gives it the object's shape and colour row by row, and when the object is finished, moves the same player down to the next object. Ten objects on screen are really one player, moved ten times during one picture.
 
@@ -16,13 +16,15 @@ The **Next** has a much more generous video chip: a full-colour background layer
 
 **TS-Conf** is a set-up of the ZX Evolution (Pentevo) board's video chip: a background picture in 16 or 256 colours that the hardware can scroll, two layers of tiles, up to 85 sprites of any size up to 64×64 dots (but none can be stretched), its own DMA for copying memory fast, and an interrupt that can be set to come at any line of the screen. It has no Copper. Its sound is usually a *General Sound*: a card with a Z80 of its own and four 8-bit DACs. Or a *Covox*: a plain 8-bit DAC on a port, which the main processor itself has to feed, number by number.
 
-Neither can do what the Atari does, re-using a sprite while the picture is being drawn. But neither needs to: they simply have enough sprites. So the ports do not copy what the Atari's chips do. They copy **what the Atari shows**, then build the same picture from each machine's parts.
+The **Pentagon 128** is a clone of the Spectrum 128 with nothing added: one screen of 256×192 dots, each dot one bit, white or black (colour only in 8×8 squares), no sprites, no scrolling, no Copper, no DMA, and one AY sound chip. All it can do is let the processor write into the screen's memory as fast as the processor can. Nothing slows the processor down when it touches the screen's memory, so every tick counts the same.
+
+Neither can do what the Atari does, re-using a sprite while the picture is being drawn. But neither needs to: they simply have enough sprites. So the ports do not copy what the Atari's chips do. They copy **what the Atari shows**, then build the same picture from each machine's parts. The Pentagon has no sprites at all, so there the program draws everything that moves into the picture itself.
 
 ## Every frame, the Atari's work first
 
-Fifty times a second (on the Next sixty too, as an American NTSC machine; TS-Conf's frame is 50) the program does exactly the work the Atari did for that frame: it moves the river on, moves the enemies, the plane, the bullet, reads the joystick, counts fuel and score. It keeps all of it in the same memory, at the same places, as the Atari did. That is what makes it checkable: the copy of the Atari's memory can be compared byte by byte with a real Atari's (an emulator of it) and with the C++ port, after every frame.
+Fifty times a second (on the Next sixty too, as an American NTSC machine; TS-Conf's frame is 50) the program does exactly the work the Atari did for that frame: it moves the river on, moves the enemies, the plane, the bullet, reads the joystick, counts fuel and score. It keeps all of it in the same memory, at the same places, as the Atari did. That is what makes it checkable: the copy of the Atari's memory can be compared byte by byte with a real Atari's (an emulator of it) and with the C++ port, after every frame. The Pentagon has no time to draw a picture every frame, so it does two frames of the Atari's work for each picture: 25 pictures a second, the game itself still at 50.
 
-This part is the same program on both machines: both ports are built from the same source files for the game, the river's generator, the enemies' placing and the collisions. Only the picture and the sound are each machine's own.
+This part is the same program on both machines: both ports are built from the same source files for the game, the river's generator, the enemies' placing and the collisions. Only the picture and the sound are each machine's own. The Pentagon's port is made from the same files.
 
 ## The river
 
@@ -35,6 +37,8 @@ The houses, roads and mountains on the banks (the decorations) are drawn by the 
 **On the Next** the river is in Layer 2, a 320×256 picture of 256 colours. Layer 2 is stored by columns, so a new line is written down 320 columns. The bank's colours (the two greens and the road's) are Layer 2's palette entries 1 and 4 to 10. A decoration is six 16×16 sprites at double width, which the hardware moves as one: each frame only the first one's height changes.
 
 **On TS-Conf** the river is a 16-colour picture, 320×240, two dots in a byte, so a new line is 160 bytes written straight along its row, most of it filled by the DMA. The bank's colours are entries of the river's palette, as on the Next. A decoration is two sprites (TS-Conf's sprites are up to 64 dots wide).
+
+**On the Pentagon** the river is black and white: the bank black, its edge every other dot, the water white. The Atari's 160 colour clocks become 240 dots (one clock two dots, the next one, in turn), 30 bytes a line. Drawing those bytes one by one would be far too slow, so when the game makes a new line, the program turns it once into a small piece of code that writes its 30 bytes with the Z80's fastest trick: it points the stack at the line's end in the screen and PUSHes two bytes at a time. About 256 such pieces are kept in a ring; a picture just runs the newest 160, one per screen line, top to bottom. The decorations are drawn into the line before it becomes code, so they cost nothing more.
 
 ## The enemies: from one player to many sprites
 
@@ -50,19 +54,23 @@ The plane, its bullet, the tanks on the banks, the tank's shell and the helicopt
 
 **On TS-Conf** a sprite can be up to 64×64 dots, so every object is one sprite, but the hardware cannot stretch it: each picture is made at the start three times, 16, 32 and 64 dots wide. What lies outside the river is hidden under a tile layer that is black above the river and grey under the panel.
 
+**On the Pentagon** there are no sprites, so the program puts each object into the picture itself, over the river: its dots are ORed in (the jets and the tank are XORed, so they show white on the black bank). That needs each picture of each object 1.5 times as wide as the Atari's and shifted to any of the 8 dots within a byte; all of them are made at the start, ready shifted, and fill two of the machine's memory pages. The plane, its bullet, the tank, the missile and the shell are drawn the same way.
+
 ## Collisions: who touched what
 
 On the Atari, the game never works out collisions itself. The video chip does it: while drawing, whenever a player's dot lands on a coloured dot of the playfield, or on another player's dot, it sets a bit in a collision register ("player 2 touched colour 1", "missile 2 touched player 3"). The DLI reads these registers after each object: that is how the game knows that the bullet hit this ship, that the plane flew into the bank, that a jet reached the edge and must turn.
 
 These bits are only ever set, never cleared by the chip: they stay until the program clears them all at once (by writing to a register called HITCLR). And player 3 is every enemy in turn. Read once at the end of the frame, the registers would say only "player 3 touched something", not which ship. So after each object the DLI copies the registers into the game's memory, next to that object ("the bullet hit the object in slot 5"), clears them, and moves player 3 on to the next object. The game looks there later.
 
-Neither the Next's video chip nor TS-Conf's has anything like that, so the program works it out itself, and only what the game reads: the plane with the bank, the bullet with the bank and with objects, the objects with the bank edge, the tank with the edge, the helicopter's missile with the plane and the bank, the shell with the plane and objects. (The Next does have one hardware flag of this kind, "two sprites overlapped", but it says neither which sprites nor anything about the river, and it comes a frame too late.)
+Neither the Next's video chip nor TS-Conf's has anything like that, so the program works it out itself, and only what the game reads: the plane with the bank, the bullet with the bank and with objects, the objects with the bank edge, the tank with the edge, the helicopter's missile with the plane and the bank, the shell with the plane and objects. (The Next does have one hardware flag of this kind, "two sprites overlapped", but it says neither which sprites nor anything about the river, and it comes a frame too late.) The Pentagon has no such chip at all.
 
 Every moving thing is where the game put it, so each collision is a question about a few lines. For each sprite: on its lines, do its dots touch the bank (or the edge)? For two sprites: on the lines both are on, do their dots meet? The work goes "cheap first, exact only if needed": first whether their boxes meet at all; only then the dots, a line at a time: each line's dots lined up with the other's and compared all at once (shapes have gaps a bullet can pass through). For a helicopter, balloon or ship against the bank's edge the ends of each of its lines are enough: an edge between them counts as a touch. The bank is looked at without its houses and roads: then each line of the river is just bank, edge, water, edge, bank (twice with an island), a handful of numbers kept from when the line was made. And water is never a collision in River Raid. Most of it is avoided with "is it even close?": each line of the river remembers where its water starts and ends, so a sprite or an enemy well inside the water is passed over with two comparisons.
 
 Here the ports no longer follow the Atari's timing. The Atari's DLI reads the chip's registers right after each object and clears them, so it sees a touch only within a window of lines; a bullet touching only an object's last row, for example, falls between two windows and is counted a frame later, when the bullet is deeper in. The ports count a touch wherever it happens. In about one frame in a thousand (one in four hundred at the far bridges, where every enemy slot is full) this decides otherwise: always a hit or a crash a frame earlier than on the Atari. Nobody playing would notice, but the game no longer follows the original frame for frame. It is the price of speed: the timetable and its reads took more than half the work of the busiest frames.
 
 **On both machines** lining the dots up costs nothing now: each sprite's dots come ready shifted from tables made once at the start, and comparing a line is four table reads and two ANDs. On the Next the enemies' placing and all the collisions take about 56 000 of its ticks in the busiest frame, about 10% of a fiftieth of a second; on TS-Conf, even at 3.5 MHz, a quarter of its top speed, no frame comes late at all, not even in the busiest scenes.
+
+**On the Pentagon**, at 3.5 MHz, the same code does it: the collisions and the enemies' edges take about a ninth of a picture's work.
 
 ## The panel and the scrolling line
 
@@ -71,6 +79,8 @@ Below the river the Atari shows a panel in large letters (score, game number, fu
 **On the Next** the letters are *tiles*: small 8×8 pictures arranged in a grid, like letters on a page, each Atari letter two tiles. The scrolling line is a ring: the whole tile row slides sideways two dots a frame, and only the letter coming in on the right is written into the column that has just slid out on the left. Because the tile layer is exactly as wide as the screen, that column also shows at the right edge; there it is hidden, and a single sprite shows the letter coming in instead. The panel's grey background is the river's own layer, with its four colours turned grey by the Copper for the panel's lines; the fuel needle appears over the grey but under the letters, as on the Atari.
 
 **On TS-Conf** the panel is a tile layer too, as on the Next: its letters are drawn once as tiles when the program starts, and the game writes only which tile goes where. Its first row and the scrolling line sit a few dots lower than a tile row, so they have tiles of their own drawn that much lower: the layer never has to move up or down. The scrolling line is a ring of 32 letters across a map 512 dots wide; the interrupt sets where it starts showing, so only the letter coming in is written. A second tile layer gives the grey under the letters (and the black above the river), and the needle and the logo are sprites over it.
+
+**On the Pentagon** the panel is three rows of letters under the river, each letter 12 dots wide, made at the start from the Atari's; a letter is written into the screen only when it changes, a few a frame, and the fuel needle is drawn over the gauge. There is no scrolling line and no logo: they would cost more time than the Pentagon has.
 
 The pictures are 320 dots wide: everything the machines can draw is in there, and around it only a single colour (the border). The Atari's picture is a little wider: the river and panel by 8 of its pixels on the left, the scrolling line by about 3 of its letters. So in the attract mode the scrolling text is cut at the edges.
 
@@ -88,17 +98,23 @@ Working the wave out tick by tick would be far too slow. Instead each channel ju
 
 **On TS-Conf with a Covox** (when the start finds no General Sound) there is no second processor, so the main one does the card's work: once a frame it runs the same wave-making code into a ring in its own memory, as the card does, and the pure tones go to the AYs as before. Playing it needs a number on the Covox's port 15 800 times a second, so the board's interrupt is set to come at every line of the screen, 320 times a frame, and each time it puts the next number out. That is about a sixth of the processor's time at 14 MHz and a third at 7, where the game still keeps up; at 3.5 MHz it would be nearly two thirds, so there the Covox stays quiet and only the AYs' tones play. The board's DMA clears the ring's new part each frame, so the processor only works the wave out. So all three ways work alike: right after a picture goes live its tones go to the AYs and its numbers are made, two frames ahead of the playing.
 
+**On the Pentagon** there is no DAC and no time to make a wave, so only the pure tones play, on its one AY chip: the start's beeps, the engine, firing, the missiles. The noises (explosions, the river's rumble) are silent.
+
 ## Interrupts
 
 **On the Next** they are not used at all. What the Atari's DLI did is worked out ahead of time, as a calculation, while the previous picture is still showing. What has to change at a particular line of the real screen (the panel's colours and its letters' rows) is written into the Copper's list, and the Copper, which never misses a line, does it. The processor only has to watch which line the beam is on, to switch to the new frame below the scrolling line, where nothing changes on the screen. The sound does not need them either: the DMA plays it without the processor.
 
 **On TS-Conf**, with no Copper, the interrupt does the little that must happen at a given line: it comes once at the scrolling line, to set where that line starts showing, and once at the frame's end, to tell the program that the frame is over. The change takes effect at the end of the line, so it does not matter how long the interrupt takes to arrive.
 
+**On the Pentagon** the interrupt only marks the start of a frame; nothing is done in it. Its screen has no second page to draw on while the other is shown, so the picture is drawn into the very screen being shown, behind the beam: each screen line is written only after the beam has passed it, and finished before the beam comes back to it a frame later. The program starts the picture at a moment worked out from the work that came before (nothing on a Spectrum tells the time), with the interrupts off, so nothing can stop it on the way. So the picture never tears or flickers.
+
 ## Starting
 
 **On the Next** the program loads the cartridge's image, River_Raid.rom, from its own folder through the Next's DOS.
 
 **On TS-Conf** the program is started from Wild Commander, which gives it neither a folder nor a DOS, so it reads the SD card itself (FAT16 or FAT32) and searches it for River_Raid.rom, the root first, then every folder. While it works, the screen stays black. Without the file it says so in the middle of the screen, in the Atari's font and colours, and looks again after a key.
+
+**On the Pentagon** the game is a TR-DOS disk: the program loads itself, then looks on drives A and B for the cartridge's image as the file RIVERRAI.D, and asks for it if it is not there.
 
 ## Time
 
@@ -108,12 +124,14 @@ All of this has to happen within a fiftieth of a second.
 
 **On TS-Conf** at 14 MHz an average frame takes about 13% of its time, the busiest scenes about 21% on average and 27% at most. At 7 MHz the busiest take 46% at most, and at 3.5 MHz even flying at full speed from bridge 80, every slot full, keeps up: about 92% of a frame at most, none late. With the Covox, its interrupt included, the busiest take 46% at 14 MHz at most, and at 7 MHz, flying from bridge 80 to 169, up to 97%: still none late.
 
+**On the Pentagon** at 3.5 MHz a picture's work, two of the game's frames, has to fit into two fiftieths of a second. In the attract mode it nearly always does: 25 pictures a second, the game at 48.7 frames of 50. From bridge 80, every slot full, about 22 pictures and 44 of the game's frames a second: when a picture's work spills over, it simply takes three frames, and the game runs that much slower. A quarter of a slow picture's work goes to running the river's lines, an eighth to drawing the objects.
+
 It was not always so fast. Playing the Atari's DLI cycle by cycle, with its collision registers emulated line by line, took about 60% of the Next's frame on average and up to 88%; at the busy bridges a frame was often late. Then, step by step, first in the C++ port and checked against the original each time: the cycles were dropped but for a few rules; the enemies became ready-made multicolour sprites; the other sprites were taken from where the game put them instead of searched for; the collisions were worked out from the sprites' rows; the DLI's loop became a timetable; all the sprites' pictures were made at the start; the panel and the scrolling line were written only where they change; the DLI went altogether, the collisions plain geometry with "is it even close?" first; and finally the river's lines became a few numbers each instead of bytes, the decorations sprites, and every sprite got a fixed place. Only after the DLI had gone was the TS-Conf port made, on the same code. A frame that is late is simply shown twice: only the speed depends on the processor, not what happens in the game.
 
 ## How we know it is right
 
 Every change to what the game does is made first in the C++ port and compared there with the original game running in an Atari emulator: after every frame the whole of the Atari's memory (the river's newest line, every object, the score, fuel, the collisions), and the river as drawn against the original's screen, dot for dot.
 
-Then the ports, each in an emulator of its machine (the Next's and TS-Conf's cores of Xpeccy+, TS-Conf's with its General Sound): after every frame the copy of the Atari's memory is compared with the C++ port, and so are each river line's colours, the bank's colour line by line and the sound card's numbers; and the whole picture of every frame, dot for dot. Hundreds of thousands of frames of games played by a simple robot player, from the first bridge to bridge 200 (the robot can be made unable to crash, on both sides, to get that far), are the same. TS-Conf has been checked only in the emulator so far, not on a real board.
+Then the ports, each in an emulator of its machine (the Next's and TS-Conf's cores of Xpeccy+, TS-Conf's with its General Sound): after every frame the copy of the Atari's memory is compared with the C++ port, and so are each river line's colours, the bank's colour line by line and the sound card's numbers; and the whole picture of every frame, dot for dot. Hundreds of thousands of frames of games played by a simple robot player, from the first bridge to bridge 200 (the robot can be made unable to crash, on both sides, to get that far), are the same. TS-Conf has been checked only in the emulator so far, not on a real board. The Pentagon's port is checked the same way, in Xpeccy+'s Pentagon core; there each river line's code is also read back and compared with the line it was made from. It too has been run only in the emulator so far.
 
 One difference from the original is known, and chosen: the collisions (above, a hit or a crash a frame earlier in about one frame in a thousand). The Atari's own way is kept on a branch of the C++ port, which can still be checked against the original.

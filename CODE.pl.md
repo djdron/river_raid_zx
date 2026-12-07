@@ -2,7 +2,7 @@
 
 [English](CODE.md) | [Русский](CODE.ru.md) | [Українська](CODE.uk.md) | [Deutsch](CODE.de.md) | Polski | [Italiano](CODE.it.md) | [Español](CODE.es.md) | [中文](CODE.zh.md) | [日本語](CODE.ja.md)
 
-Dla programistów Z80, którzy chcą czytać kod albo go przyspieszać: wspólny kod obu portów w `src/` (logika gry, generator rzeki, rozmieszczanie obiektów i kolizje, znaki panelu, sterownik dźwięku i próbki POKEY). Dla każdego pliku: co w nim jest, zadanie każdej procedury, kto i kiedy ją wywołuje, jak działa i ile kosztuje (takty Next, A / B jak w [next/CODE.pl.md](next/CODE.pl.md)). To, czym maszyny się różnią, jest pod `ifdef NEXTBUILD` / `TSBUILD`; własne pliki każdej maszyny są opisane w [next/CODE.pl.md](next/CODE.pl.md) i [tsconf/CODE.pl.md](tsconf/CODE.pl.md). Dlaczego wszystko jest tak zrobione — w [next/NOTES.pl.md](next/NOTES.pl.md) i [HANDOFF.pl.md](HANDOFF.pl.md); obraz prostymi słowami — w [docs/HOW_IT_WORKS.pl.md](docs/HOW_IT_WORKS.pl.md).
+Dla programistów Z80, którzy chcą czytać kod albo go przyspieszać: wspólny kod obu portów w `src/` (logika gry, generator rzeki, rozmieszczanie obiektów i kolizje, znaki panelu, sterownik dźwięku i próbki POKEY). Dla każdego pliku: co w nim jest, zadanie każdej procedury, kto i kiedy ją wywołuje, jak działa i ile kosztuje (takty Next, A / B jak w [next/CODE.pl.md](next/CODE.pl.md)). To, czym maszyny się różnią, jest pod `ifdef NEXTBUILD` / `TSBUILD`; własne pliki każdej maszyny są opisane w [next/CODE.pl.md](next/CODE.pl.md) i [tsconf/CODE.pl.md](tsconf/CODE.pl.md). Dlaczego wszystko jest tak zrobione — w [next/NOTES.pl.md](next/NOTES.pl.md) i [HANDOFF.pl.md](HANDOFF.pl.md); obraz prostymi słowami — w [docs/HOW_IT_WORKS.pl.md](docs/HOW_IT_WORKS.pl.md). Własne pliki portu na Pentagona (co się różni, pod `PNBUILD`) są w [pentagon/CODE.pl.md](pentagon/CODE.pl.md).
 
 ## Kolejność w klatce
 
@@ -21,6 +21,7 @@ Własne w portach:
 
 - **Next** („Klatka” w [next/CODE.pl.md](next/CODE.pl.md)): `wait_frame` odpytuje linię promienia (208 NTSC, 220 PAL); `apply` włącza wszystko naraz (przewijanie i kolory Layer 2, atrybuty sprite'ów, kafelki panelu, listę Coppera); `pokey_frame` kładzie próbki klatki do pierścienia DAC, a tony na AY.
 - **TS-Conf** („Klatka” w [tsconf/CODE.pl.md](tsconf/CODE.pl.md)): `wait_frame` czeka przez HALT na klatkowy INT pod panelem; potem `apply`, `panel_draw`, `snd_frame`. Z General Sound `apply` wysyła karcie rejestry, a `snd_frame` gra tylko tony AY. Z Covoksem próbki robi sam `snd_frame`, a INT linii podaje je ~320 razy na klatkę.
+- **Pentagon** („Cykl” w [pentagon/CODE.pl.md](pentagon/CODE.pl.md)): obraz co 2 klatki. `main_frame` robi HALT, kończy ostatnią klatkę (`gf_c`: `vbi`, panel, tony AY), zaczyna następną (`gf_a`: `read_input`, `prepare`, `display`), rysuje poprzedni obraz za wiązką z wyłączonymi przerwaniami (`pic_draw`), potem resztę tamtej klatki i całą następną (`gf_b`, `gf_c`, `gf_a`, `gf_b`).
 
 ## play.asm: pętla główna (A197–A6EA)
 
@@ -197,7 +198,7 @@ zxnDMA w trybie burst z dzielnikiem 55 (15 909 Hz), restartowane na końcu. Pozi
 | `ay_off` | dźwięk wyłączony, start | Wszystkie układy (od $FF w dół do `AY_LAST`) cicho: miksery $3F, głośności 0. | |
 | `ay_vol` | `ay_frame` | Liniowa głośność POKEY na najbliższą AY (tablica YM Next; od 8, zwykłej w grze, maksimum). | |
 
-Każdy port mówi, który kanał AY ma każdy kanał POKEY i gdzie są jego rejestry w `ay_regs` (`AY_Pn`, `AY_Vn`, `AY_Xn`, `AY_Bn`, `AY_MIXERS`): `src/next/sound_ay_run.asm`, `src/tsconf/sound_ay.asm`.
+Każdy port mówi, który kanał AY ma każdy kanał POKEY i gdzie są jego rejestry w `ay_regs` (`AY_Pn`, `AY_Vn`, `AY_Xn`, `AY_Bn`, `AY_MIXERS`): `src/next/sound_ay_run.asm`, `src/tsconf/sound_ay.asm`. U Pentagona: `src/pentagon/sound_ay.asm` (jeden AY).
 
 ## Pliki dołączane
 
