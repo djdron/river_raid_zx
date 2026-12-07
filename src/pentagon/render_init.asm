@@ -714,7 +714,7 @@ spr_draw:
 	ld l,e
 	ld a,(sd_w)
 	cp 2
-	jp z,.r2
+	jp z,.o2
 	jp c,.x2
 	cp 3
 	jp z,.r3
@@ -777,21 +777,86 @@ spr_draw:
 	sub 8
 	ld h,a
 	jr .n3
-.r2	ld a,(bc)			; single: 2 bytes a row (none: skipped)
-	inc bc
-	ld d,a
-	ld a,(bc)
-	inc bc
+; single (SE_W 2 by OR, 1 by XOR: the op put into the code): 2 bytes a row, moved by
+; registers: right (shift 1-4) or left (5-7: 8 - it) as 24 bits, then 3 bytes into the screen
+.x2	ld a,$AE			; XOR (HL)
+	jr 1F
+.o2	ld a,$B6			; OR (HL)
+1:	ld (.op1),a
+	ld (.op2),a
+	ld (.op3),a
+	ld (.op4),a
+	ld (.op5),a
+	ld (.op6),a
+	ld a,ixl			; its shift (SE_LO: HT_LO + it, HT_IDENT 0): IX its code
+	sub HT_LO
+	and 7
+	add a,a
 	ld e,a
+	ld d,0
+	push hl
+	ld hl,.shifts
+	add hl,de
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	pop hl
+	push de
+	pop ix
+.w2	ld a,(bc)			; D, E: the row's 2 bytes (none: skipped)
+	ld d,a
+	inc bc
+	ld a,(bc)
+	ld e,a
+	inc bc
 	or d
 	jr z,.z2
+	xor a
+	jp (ix)
+.mr4	srl d				; moved right: D, E, A
+	rr e
+	rra
+.mr3	srl d
+	rr e
+	rra
+.mr2	srl d
+	rr e
+	rra
+.mr1	srl d
+	rr e
+	rra
+.mr0	inc l				; (from the last)
+	inc l
+.op1	or (hl)
+	ld (hl),a
+	dec l
 	ld a,e
-	ex af,af'
+.op2	or (hl)
+	ld (hl),a
+	dec l
 	ld a,d
-	SD_FIRST or
-	ex af,af'
-	SD_MORE or
-	SD_LAST or
+.op3	or (hl)
+	ld (hl),a
+	jr .z2
+.ml3	sla e				; moved left 8 - shift: A, D, E
+	rl d
+	rla
+.ml2	sla e
+	rl d
+	rla
+.ml1	sla e
+	rl d
+	rla
+.op4	or (hl)
+	ld (hl),a
+	inc l
+	ld a,d
+.op5	or (hl)
+	ld (hl),a
+	inc l
+	ld a,e
+.op6	or (hl)
+	ld (hl),a
 	dec l
 	dec l
 .z2	inc h				; a line down (past a character's last: SD_DOWN's rest)
@@ -799,7 +864,7 @@ spr_draw:
 	and 7
 	jr z,.c2
 .n2	dec iyl
-	jp nz,.r2
+	jp nz,.w2
 	jp .done
 .c2	ld a,l
 	add a,32
@@ -809,38 +874,7 @@ spr_draw:
 	sub 8
 	ld h,a
 	jr .n2
-.x2	ld a,(bc)			; single by XOR (SE_W 1): 2 bytes a row (none: skipped)
-	inc bc
-	ld d,a
-	ld a,(bc)
-	inc bc
-	ld e,a
-	or d
-	jr z,.zx
-	ld a,e
-	ex af,af'
-	ld a,d
-	SD_FIRST xor
-	ex af,af'
-	SD_MORE xor
-	SD_LAST xor
-	dec l
-	dec l
-.zx	inc h				; a line down (past a character's last: SD_DOWN's rest)
-	ld a,h
-	and 7
-	jr z,.cx
-.nx	dec iyl
-	jp nz,.x2
-	jp .done
-.cx	ld a,l
-	add a,32
-	ld l,a
-	jr c,.nx
-	ld a,h
-	sub 8
-	ld h,a
-	jr .nx
+.shifts	dw .mr0, .mr1, .mr2, .mr3, .mr4, .ml3, .ml2, .ml1
 .p3	ld a,(bc)			; single, made moved: 3 bytes a row
 	inc bc
 	or (hl)
