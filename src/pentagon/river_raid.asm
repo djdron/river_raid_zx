@@ -333,6 +333,7 @@ start:
 	call shapes_make		; the cartridge's shapes made wide (render_init.asm)
 	call spr_install
 	call pp_make			; pic_draw's blocks (render_init.asm)
+	call pl_trims
 	call rl_masks
 	call pn_init			; the panel's characters (panel_pn.asm)
 	call pn_widen			; (render_init.asm)
@@ -582,6 +583,8 @@ ay_mask:	ds 1			; (ay_tones.asm's: the channels on the AY)
 ay_ftab:	ds 2			; (ay_tones.asm: PAL's or NTSC's)
 ay_fpal:	ds 256			; the AY's tones: N's fraction by AUDF (ay_tables)
 spr_tab:	ds SPR_N * SE_SIZE	; the sprites' entries (sprites.asm; render.asm's spr_draw)
+pl_trim:	ds 25 * 4		; the players' frames: their first row's picture, the rows
+	assert high pl_trim == high (pl_trim + 25 * 4 - 1)	; above it, the rows (render_init.asm)
 	display "low variables end: ",$
 	assert $ <= STACK_TOP - 256
 

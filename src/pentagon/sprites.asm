@@ -110,13 +110,14 @@ spr_players:
 	djnz 1B
 	ld ix,spr_tab + SLOTS * SE_SIZE
 	ld a,(PLANE_FRAME)		; the plane: its frame (0-9) at $AA
-	ld hl,pl_plane
-	ld bc,14 << 8 | 2
 	call .frame
-	ld d,$AA
+	jr z,1F
+	add a,$AA
+	ld d,a
 	ld a,(PLANE_X)
 	ld e,a
 	call sp_set
+1:
 	ld ix,spr_tab + (SLOTS + 1) * SE_SIZE
 	ld a,(BULLET_Y)			; its bullet: 8 rows from bulletY (none at 1; not above $1C)
 	dec a
@@ -137,10 +138,12 @@ spr_players:
 	and $7F
 	cp 8
 	jr nc,1F
-	ld hl,pl_tank
-	ld bc,11 << 8 | 2
+	add a,10
 	call .frame
+	jr z,1F
+	ld d,a
 	ld a,(TANK_Y)
+	add a,d
 	ld d,a
 	ld a,(TANK_X)
 	ld e,a
@@ -162,27 +165,34 @@ spr_players:
 	ld a,(SHELL_FRAME)		; the shell: its frame (0-6) at shellY
 	cp 7
 	ret nc
-	ld hl,pl_shell
-	ld bc,16 << 8 | 2
+	add a,18
 	call .frame
+	ret z
+	ld d,a
 	ld a,(SHELL_Y)
+	add a,d
 	ld d,a
 	ld a,(SHELL_X)
 	ld e,a
 	jp sp_set
-; HL: frame A's picture, B rows of 2 bytes each from HL. BC kept
-.frame	or a
-	ret z
-	push bc
-	ld c,b
-	ld b,a
-	ld a,c
+; Frame A (pl_trim's: render_init.asm): HL its first row's picture (not empty), B its rows,
+; C 2 (bytes a row), A the empty rows above it; Z: none
+.frame	add a,a
 	add a,a
-	ld e,a
-	ld d,0
-1:	add hl,de
-	djnz 1B
-	pop bc
+	add a,low pl_trim
+	ld l,a
+	ld h,high pl_trim
+	ld e,(hl)
+	inc l
+	ld d,(hl)
+	inc l
+	ld a,(hl)
+	inc l
+	ld b,(hl)
+	ex de,hl
+	ld c,2
+	inc b
+	dec b
 	ret
 
 ; Entry IX: B rows of C bytes each from HL (an object's: H its map, 0 single, 1 double, 2

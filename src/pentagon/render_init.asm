@@ -494,6 +494,89 @@ st_even:	db 2, 1, 2, 1, 2, 1, 2, 1
 st_odd:		db 1, 2, 1, 2, 1, 2, 1, 2
 st_three:	db 3, 3, 3, 3, 3, 3, 3, 3
 
+; The players' frames (plane 0-9, tank 10-17, shell 18-24) in pl_trim (river_raid.asm): the
+; picture's first row that is not empty, the empty rows above it, the rows from it to the last
+; one not empty (none: 0; the cartridge's frames by their shape pointers)
+pl_trims:
+	ld ix,pl_trim
+	ld hl,ROM_PLANE_SHAPE
+	ld de,pl_plane
+	ld bc,10 << 8 | 14
+	call .trims
+	ld hl,ROM_TANK_SHAPE
+	ld de,pl_tank
+	ld bc,8 << 8 | 11
+	call .trims
+	ld hl,ROM_SHELL_SHAPE
+	ld de,pl_shell
+	ld bc,7 << 8 | 16
+; B frames of C rows (2 bytes each from DE), their shapes' pointers at HL
+.trims	push bc
+	push hl
+	push de
+	ld a,(hl)			; HL: its rows
+	inc hl
+	ld h,(hl)
+	ld l,a
+	ld b,0				; B: the empty ones above
+1:	ld a,b
+	cp c
+	jr z,2F
+	call .at
+	jr nz,2F
+	inc b
+	jr 1B
+2:	ld d,c				; D: past the last not empty
+3:	ld a,d
+	cp b
+	jr z,4F
+	dec a
+	call .at
+	jr nz,4F
+	dec d
+	jr 3B
+4:	pop hl				; its first's picture: + 2 B
+	push hl
+	ld a,b
+	add a,a
+	add a,l
+	ld (ix + 0),a
+	ld a,h
+	adc a,0
+	ld (ix + 1),a
+	ld (ix + 2),b
+	ld a,d
+	sub b
+	ld (ix + 3),a
+	inc ix
+	inc ix
+	inc ix
+	inc ix
+	pop hl				; the next frame's picture: + 2 C
+	ld a,c
+	add a,a
+	ld e,a
+	ld d,0
+	add hl,de
+	ex de,hl
+	pop hl
+	inc hl
+	inc hl
+	pop bc
+	djnz .trims
+	ret
+; NZ: row A from HL not empty (HL kept)
+.at	push hl
+	add a,l
+	ld l,a
+	adc a,h
+	sub l
+	ld h,a
+	ld a,(hl)
+	pop hl
+	or a
+	ret
+
 ; pic_draw's blocks (render.asm: pp_rows), rows 1-159
 pp_make:
 	ld hl,pp_rows
