@@ -41,37 +41,80 @@ shapes_make:
 	ld (hl),e
 	inc l
 	jr nz,1B
-	ld hl,SHAPES_FROM + 255		; the objects': HL the shape's byte, into DE shapes1, IX
-	ld de,shapes1			; shapes2, IY shapes4
-	ld ix,shapes2
-	ld iy,shapes4
-1:	push hl
-	ld c,(hl)
-	call .one
-	ld b,high D3			; double: D3's
-	ld a,(bc)
-	ld (ix + 0),a
-	inc b
-	ld a,(bc)
-	ld (ix + 1),a
-	inc b
-	ld a,(bc)
-	ld (ix + 2),a
-	inc ix
-	inc ix
-	inc ix
-	ld l,c				; quadruple: ov_exp2's two bytes, D3's of each
-	ld h,high ov_exp2
-	ld c,(hl)
-	call .three
-	inc h
-	ld c,(hl)
-	call .three
+	ld hl,sm_map1			; the objects': their rows' maps unused, then marked (1: by
+	ld (hl),$FF			; spr_draw's shift, 2: made moved; render.asm), then their
+	ld de,sm_map1 + 1		; places
+	ld bc,3 * 256 - 1
+	ldir
+	ld hl,sm_types
+1:	ld a,(hl)			; each type: its kinds (2 by the animation for 8-11), the
+	cp $FF				; explosions' (marked 1), its rows (by the type, + 1)
+	jr z,.marked
+	ld c,a
+	inc hl
+	ld b,(hl)
+	inc hl
+	ld e,(hl)
+	inc hl
+	push hl
+	ld a,c
+	add a,low ROM_OBJECT_HEIGHT
+	ld l,a
+	ld h,high ROM_OBJECT_HEIGHT
+	ld d,(hl)
+	inc d				; (display_simple's: its first row's from 0 to the height)
+	ld a,c
+	call .kind
+	ld a,c
+	sub 8
+	cp 4
+	jr nc,2F
+	ld a,c
+	xor 1
+	call .kind
+2:	ld e,1
+	ld a,2
+3:	push af
+	call .kind
+	pop af
+	inc a
+	cp 7
+	jr c,3B
 	pop hl
-	dec hl
-	ld a,h
-	cp high SHAPES_FROM - 1
+	jr 1B
+	assert high ROM_OBJECT_HEIGHT == high ROM_SHAPE_OFFSET
+.marked	xor a				; their places: the marked ones one after another by r
+	ld (sm_u),a
+	ld (sm_j),a
+	ld hl,sm_map1
+1:	ld a,(hl)
+	cp 1
+	call z,.s_u
+	cp 2
+	call z,.s_p
+	inc l
 	jr nz,1B
+	xor a
+	ld (sm_u),a
+	ld (sm_j),a
+	ld hl,sm_map2
+1:	ld a,(hl)
+	cp 1
+	call z,.d_u
+	cp 2
+	call z,.d_p
+	inc l
+	jr nz,1B
+	xor a
+	ld (sm_u),a
+	ld hl,sm_map4
+1:	ld a,(hl)
+	cp 1
+	call z,.q_u
+	inc l
+	jr nz,1B
+	ld hl,SP_ODD
+	ld (sm_odd),hl
 	ld hl,ROM_PLANE_SHAPE		; the players': their frames
 	ld de,pl_plane
 	ld bc,10 << 8 | 14
@@ -98,7 +141,230 @@ shapes_make:
 	ld a,(bc)
 	ld (de),a
 	jp bank_game
-; byte C's 12 dots to DE, the odd clock's to DE + SP_ODD (DE on; BC kept)
+; kind A's rows (both ways: its shape's offset, + 16) of map B marked E, D of them
+.kind	push bc
+	push af
+	call .mark
+	pop af
+	add a,16
+	call .mark
+	pop bc
+	ret
+.mark	add a,low ROM_SHAPE_OFFSET
+	ld l,a
+	ld h,high ROM_SHAPE_OFFSET
+	ld a,(hl)			; (its first row: i, r = 255 - i)
+	ld c,d
+1:	push af
+	cpl
+	ld l,a
+	ld h,b
+	ld (hl),e
+	pop af
+	inc a
+	dec c
+	jr nz,1B
+	ret
+; Row r (L) of map H: the u-th (sm_u) by spr_draw's shift (single: 2 bytes, the odd clock's
+; U1_N 2 on; double: 3; quadruple: 6), or the j-th (sm_j) made moved right 0-7 dots (single:
+; 3 bytes, both clocks' (8 blocks on), ps1; double: 4, ps2); past their room: unused. HL
+; kept, A not 1, 2
+.s_u	ld a,(sm_u)
+	cp U1_N
+	jr nc,.unused
+	call .next_u
+	push hl
+	ld l,a
+	ld h,0
+	add hl,hl
+	ld de,u1
+	add hl,de
+	ex de,hl
+	ld hl,U1_N * 2
+	ld (sm_odd),hl
+	call .one
+	pop hl
+	xor a
+	ret
+.d_u	ld a,(sm_u)
+	cp U2_N
+	jr nc,.unused
+	call .next_u
+	push hl
+	ld l,a
+	ld h,0
+	ld d,h
+	ld e,l
+	add hl,hl
+	add hl,de
+	ld de,u2
+	add hl,de
+	ex de,hl
+	ld l,c
+	ld h,high D3
+	ld b,3
+1:	ld a,(hl)
+	ld (de),a
+	inc de
+	inc h
+	djnz 1B
+	pop hl
+	xor a
+	ret
+.q_u	ld a,(sm_u)
+	cp U4_N
+	jr nc,.unused
+	call .next_u
+	push hl
+	ld l,a
+	ld h,0
+	ld d,h
+	ld e,l
+	add hl,hl
+	add hl,de
+	add hl,hl
+	ld de,u4
+	add hl,de
+	push hl
+	pop iy
+	ld l,c				; ov_exp2's two bytes, D3's of each
+	ld h,high ov_exp2
+	ld c,(hl)
+	call .three
+	inc h
+	ld c,(hl)
+	call .three
+	pop hl
+	xor a
+	ret
+.unused	ld (hl),$FF
+	xor a
+	ret
+; the map's the u-th (A: sm_u, on), C: row r's byte (HL, A kept)
+.next_u	ld (hl),a
+	inc a
+	ld (sm_u),a
+	dec a
+; C: row r's byte, 255 - r (HL, A, B kept)
+.byte	push hl
+	push af
+	ld a,l
+	cpl
+	ld l,a
+	ld h,high SHAPES_FROM
+	ld c,(hl)
+	pop af
+	pop hl
+	ret
+	assert low SHAPES_FROM == 0
+.s_p	ld a,(sm_j)
+	cp PS1_N
+	jr nc,.unused
+	call .next_j
+	push hl
+	ld l,a				; HL: ps1 + 3 j
+	ld h,0
+	ld d,h
+	ld e,l
+	add hl,hl
+	add hl,de
+	ld de,ps1
+	add hl,de
+	push hl
+	ld b,high S1_EVEN
+	call .buf2
+	ld de,PS1_N * 3
+	ld a,3
+	call .moved
+	pop hl
+	ld de,8 * PS1_N * 3
+	add hl,de
+	ld b,high S1_ODD
+	call .buf2
+	ld de,PS1_N * 3
+	ld a,3
+	call .moved
+	pop hl
+	xor a
+	ret
+.d_p	ld a,(sm_j)
+	cp PS2_N
+	jr nc,.unused
+	call .next_j
+	push hl
+	ld l,a				; HL: ps2 + 4 j
+	ld h,0
+	add hl,hl
+	add hl,hl
+	ld de,ps2
+	add hl,de
+	push hl
+	ld l,c				; its 3 bytes (D3's), 0
+	ld h,high D3
+	ld de,sm_buf
+	ld b,3
+1:	ld a,(hl)
+	ld (de),a
+	inc de
+	inc h
+	djnz 1B
+	xor a
+	ld (de),a
+	pop hl
+	ld de,PS2_N * 4
+	ld a,4
+	call .moved
+	pop hl
+	xor a
+	ret
+; the map's $80 + the j-th (A: sm_j, on), C: row r's byte (HL, A kept)
+.next_j	push af
+	or $80
+	ld (hl),a
+	pop af
+	inc a
+	ld (sm_j),a
+	dec a
+	jp .byte
+; sm_buf: byte C's 12 dots (page B's, the next's), 0 (HL, C kept)
+.buf2	push hl
+	ld l,c
+	ld h,b
+	ld a,(hl)
+	ld (sm_buf),a
+	inc h
+	ld a,(hl)
+	ld (sm_buf + 1),a
+	xor a
+	ld (sm_buf + 2),a
+	pop hl
+	ret
+; sm_buf's A bytes into HL, then 7 times a dot more moved right, each DE on (C kept)
+.moved	ld (sm_k),a
+	ld b,8
+1:	push bc
+	push hl
+	push de
+	ex de,hl
+	ld hl,sm_buf
+	ld a,(sm_k)
+	ld c,a
+	ld b,0
+	ldir
+	ld hl,sm_buf
+	ld a,(sm_k)
+	ld b,a
+	or a
+2:	rr (hl)
+	inc hl
+	djnz 2B
+	pop de
+	pop hl
+	add hl,de
+	pop bc
+	djnz 1B
+	ret
+; byte C's 12 dots to DE, the odd clock's to DE + sm_odd (DE on; BC kept)
 .one	push bc
 	push hl
 	ld l,c
@@ -114,7 +380,7 @@ shapes_make:
 	ld b,(hl)
 	inc h
 	ld c,(hl)
-	ld hl,SP_ODD
+	ld hl,(sm_odd)
 	add hl,de
 	ld (hl),b
 	inc hl
@@ -209,6 +475,20 @@ stretch:
 	dec a
 	jr nz,1B
 	ret
+; the objects' types: its map, its kinds' mark (1: by spr_draw's shift, 2: made moved)
+sm_types:	db 7, high sm_map1, 1	; jets (by XOR)
+		db 8, high sm_map1, 2	; helicopters
+		db 10, high sm_map1, 2	; (those that fire)
+		db 12, high sm_map1, 2	; balloons
+		db 15, high sm_map1, 2	; fuel
+		db 13, high sm_map2, 2	; ships
+		db 14, high sm_map4, 1	; bridges
+		db $FF
+sm_u:		ds 1
+sm_j:		ds 1
+sm_k:		ds 1
+sm_odd:		ds 2
+sm_buf:		ds 4
 ; the widths: a single-size's by its first clock's parity, a double-size's
 st_even:	db 2, 1, 2, 1, 2, 1, 2, 1
 st_odd:		db 1, 2, 1, 2, 1, 2, 1, 2
@@ -425,6 +705,9 @@ spr_draw:
 	ld b,(hl)
 	inc hl
 	ld (sd_next),hl
+	ld a,b				; BC: an object's place by its map (render.asm)
+	cp high $C000
+	call c,.place
 	ld a,(sd_hi)			; HL: its first byte on the screen
 	or d
 	ld h,a
@@ -435,6 +718,10 @@ spr_draw:
 	jp c,.x2
 	cp 3
 	jp z,.r3
+	cp 4
+	jp z,.p3
+	cp 5
+	jp z,.p4
 .r6	ld a,(bc)			; quadrupled: 6 bytes a row
 	inc bc
 	SD_FIRST or
@@ -554,6 +841,74 @@ spr_draw:
 	sub 8
 	ld h,a
 	jr .nx
+.p3	ld a,(bc)			; single, made moved: 3 bytes a row
+	inc bc
+	or (hl)
+	ld (hl),a
+	inc l
+	ld a,(bc)
+	inc bc
+	or (hl)
+	ld (hl),a
+	inc l
+	ld a,(bc)
+	inc bc
+	or (hl)
+	ld (hl),a
+	dec l
+	dec l
+	inc h				; a line down (past a character's last: SD_DOWN's rest)
+	ld a,h
+	and 7
+	jr z,.c4
+.n4	dec iyl
+	jp nz,.p3
+	jp .done
+.c4	ld a,l
+	add a,32
+	ld l,a
+	jr c,.n4
+	ld a,h
+	sub 8
+	ld h,a
+	jr .n4
+.p4	ld a,(bc)			; double, made moved: 4 bytes a row
+	inc bc
+	or (hl)
+	ld (hl),a
+	inc l
+	ld a,(bc)
+	inc bc
+	or (hl)
+	ld (hl),a
+	inc l
+	ld a,(bc)
+	inc bc
+	or (hl)
+	ld (hl),a
+	inc l
+	ld a,(bc)
+	inc bc
+	or (hl)
+	ld (hl),a
+	dec l
+	dec l
+	dec l
+	inc h
+	ld a,h
+	and 7
+	jr z,.c5
+.n5	dec iyl
+	jp nz,.p4
+	jp .done
+.c5	ld a,l
+	add a,32
+	ld l,a
+	jr c,.n5
+	ld a,h
+	sub 8
+	ld h,a
+	jr .n5
 .done	ld hl,(sd_next)
 	jr 1F
 .next	ld de,SE_SIZE
@@ -562,6 +917,100 @@ spr_draw:
 	dec b
 	jp nz,.entry
 	ret
+; An object's picture (C: its row, B: its map, + 4 the odd clock's) into BC: by spr_draw's
+; shift, u1, u2, u4's; made moved, ps1, ps2's (sd_w 4, 5) by its shift (IXL: SE_LO). DE kept
+.place	push de
+	ld a,b
+	and 3
+	add a,high sm_map1
+	ld h,a
+	ld l,c
+	ld e,(hl)			; (the map's: u, or $80 + j)
+	sub high sm_map1		; (A: the size)
+	ld d,0
+	bit 7,e
+	jr nz,.made
+	or a
+	jr nz,1F
+	ex de,hl			; single: u1 + 2 u (the odd clock's U1_N 2 on)
+	add hl,hl
+	ld de,u1
+	add hl,de
+	bit 2,b
+	jr z,.got
+	ld de,U1_N * 2
+	add hl,de
+	jr .got
+1:	ld h,d				; double: u2 + 3 u, quadruple: u4 + 6 u
+	ld l,e
+	add hl,hl
+	add hl,de
+	ld de,u2
+	dec a
+	jr z,2F
+	add hl,hl
+	ld de,u4
+2:	add hl,de
+	jr .got
+.made	res 7,e
+	ld h,d
+	ld l,e
+	or a
+	jr nz,1F
+	add hl,hl			; single: ps1 + 3 j + (8 parity + shift) PS1_N 3
+	add hl,de
+	ld a,ixl
+	sub HT_LO
+	and 7
+	bit 2,b
+	jr z,2F
+	or 8
+2:	add a,a
+	ld e,a
+	push hl
+	ld hl,.ps1
+	add hl,de
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	pop hl
+	add hl,de
+	ld a,4
+	jr .w
+1:	add hl,hl			; double: ps2 + 4 j + shift PS2_N 4
+	add hl,hl
+	ld a,ixl
+	sub HT_LO
+	and 7
+	add a,a
+	ld e,a
+	push hl
+	ld hl,.ps2
+	add hl,de
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	pop hl
+	add hl,de
+	ld a,5
+.w	ld (sd_w),a
+.got	ld b,h
+	ld c,l
+	pop de
+	ret
+	assert HT_IDENT == HT_LO + 8
+.ps1
+.n = 0
+	dup 16
+	dw ps1 + .n * PS1_N * 3
+.n = .n + 1
+	edup
+.ps2
+.n = 0
+	dup 8
+	dw ps2 + .n * PS2_N * 4
+.n = .n + 1
+	edup
 
 spr_draw_end:
 	ent

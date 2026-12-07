@@ -40,8 +40,8 @@ obj_off:
 
 ; The object of slot ds_current (display_simple's: ds_rowp its first row, going down in
 ; memory, ds_rows of them from the line of ds_counter, X and size at IY + 22, + 33): its
-; picture's row (the shape's byte at $B900 + i: shapes1 + 2 (255 - i), shapes2 + 3 (255 - i),
-; shapes4 + 6 (255 - i)). IY kept
+; picture's row (the shape's byte at $B900 + i: row 255 - i of render.asm's maps, its size's:
+; spr_draw finds its place). IY kept
 ds_obj:
 	ld a,(spr_on)
 	or a
@@ -57,35 +57,21 @@ ds_obj:
 	ld a,(ds_rows)
 	or a
 	ret z
-	ld a,(ds_rowp)			; HL: 255 - (its row - $B900)
-	cpl
+	ld a,(ds_rowp)			; L: 255 - (its row - $B900), H: its map (SE_PTR's an
+	cpl				; object's: below $C000)
 	ld l,a
-	ld h,0
 	ld a,(iy + 33)			; its size: 1 double, 3 quadruple, else single
 	and 3
-	cp 1
-	jr z,.double
-	cp 3
-	jr z,.quad
-	add hl,hl			; single: x 2
-	ld de,shapes1
+	ld h,0
 	ld c,2
-	jr .set
-.double	ld d,h				; x 3
-	ld e,l
-	add hl,hl
-	add hl,de
-	ld de,shapes2
-	ld c,3
-	jr .set
-.quad	ld d,h				; x 6
-	ld e,l
-	add hl,hl
-	add hl,de
-	add hl,hl
-	ld de,shapes4
+	jr z,.set
+	ld h,2
 	ld c,6
-.set	add hl,de
+	cp 3
+	jr z,.set
+	ld h,1
+	ld c,3
+.set
 	ld a,(ds_rows)
 	ld b,a
 	ld a,(ds_counter)
@@ -199,7 +185,8 @@ spr_players:
 	pop bc
 	ret
 
-; Entry IX: B rows of C bytes each from HL (a single one's: its odd clock's picture SP_ODD on),
+; Entry IX: B rows of C bytes each from HL (an object's: H its map, 0 single, 1 double, 2
+; quadruple, + 4 the odd clock's, L its row; a single one's: its odd clock's picture SP_ODD on),
 ; the first on line D (220-255: above the screen), at clock E; off if none on the river
 sp_set:
 	ld (ix + SE_W),c
@@ -229,7 +216,12 @@ sp_set:
 	cp 2
 	jr nz,1F
 	ld a,h
-	add a,high SP_ODD
+	cp high $C000
+	jr nc,2F
+	or 4				; (an object's: its odd clock's)
+	ld h,a
+	jr 1F
+2:	add a,high SP_ODD
 	ld h,a
 1:	ld a,e				; its byte, the shift's pages
 	rrca
@@ -258,16 +250,23 @@ sp_set:
 	add a,RIVER_FIRST
 .skip	cp b
 	jr nc,.off
-	ld c,a				; (so many rows: their bytes past)
+	ld c,a				; (so many rows: their bytes past; an object's rows)
 	ld a,b
 	sub c
 	ld b,a
-	ld e,(ix + SE_W)
+	ld a,h
+	cp high $C000
+	jr nc,2F
+	ld a,l
+	add a,c
+	ld l,a
+	jr 3F
+2:	ld e,(ix + SE_W)
 	ld d,0
 1:	add hl,de
 	dec c
 	jr nz,1B
-	xor a
+3:	xor a
 .in	cp RIVER_LINES			; (below the river: off)
 	jr nc,.off
 	ld (ix + SE_ROW),a

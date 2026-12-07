@@ -1,22 +1,42 @@
 ; RIVERRAI.C (tools/mktrd.py), loaded at UNPACK_AT by RIVERRAI.B and started there: this
-; unpacker and two streams packed (by lz_pack.lua, the Next's and TS-Conf's, while assembling):
-; the program ($8000 to UNPACK_AT, its end; the rest of the page unused until the ring and the
-; cartridge's place) and bank 0 ($C000-$FFFF, at $C000 from BASIC), each into its place,
-; neither reaching this file; then the program's start. The format: lz_pack.lua; a stream ends
-; when the output reaches its end.
+; unpacker (copied to UNPACKER first, in the Atari's RAM's place, free yet) and two streams
+; packed (by lz_pack.lua, the Next's and TS-Conf's, while assembling): bank 0 ($C000-$FFFF, at
+; $C000 from BASIC) first, then the program ($8000 to code_end, its end; the rest of the page
+; unused until the ring and the cartridge's place), each into its place: the file from 4K
+; before the program's end, the program's stream from past it (the bank's read before the
+; program's output reaches it); then the program's start. The format: lz_pack.lua; a stream
+; ends when the output reaches its end.
 
 	includelua "lz_pack.lua"
 
-UNPACK_AT	equ code_end		; (river_raid.asm: the program's end)
+UNPACK_AT	equ code_end - $1000	; (river_raid.asm: the program's end)
+UNPACKER	equ ATARI
+
+	lua pass3 ; luamc-ok
+	-- the streams (and the bytes they are of) packed before this file is put over them
+	PN_RANGES = {{0xC000, 0x10000}, {0x8000, _c("code_end")}}
+	PN_OUT, PN_BYTES = {}, {}
+	for i, r in ipairs(PN_RANGES) do
+		PN_OUT[i] = lz_pack(r[1], r[2])
+		for a = r[1], r[2] - 1 do PN_BYTES[a] = sj.get_byte(a) end
+	end
+	endlua
 
 	org UNPACK_AT
 unpack:
+	ld hl,.copy
+	ld de,UNPACKER
+	ld bc,.copied - .copy
+	ldir
+	jp UNPACKER
+.copy
+	disp UNPACKER
 	ld hl,packed
-	ld de,$8000
-	ld bc,UNPACK_AT
-	call .stream
 	ld de,$C000
 	ld bc,0
+	call .stream
+	ld de,$8000
+	ld bc,code_end
 	call .stream
 	jp start
 ; one stream from HL into DE, up to BC
@@ -90,13 +110,16 @@ unpack:
 	scf
 	rl b
 	ret
+	ent
+.copied
 
 packed:
 	lua pass3 ; luamc-ok
 	local at = sj.current_address
 	local n = 0
-	for _, r in ipairs({{0x8000, _c("UNPACK_AT")}, {0xC000, 0x10000}}) do
-		local out = lz_pack(r[1], r[2])
+	for i, r in ipairs(PN_RANGES) do
+		if r[1] == 0x8000 and at + n < _c("code_end") then sj.error("RIVERRAI.C: the program's stream before its end") end
+		local out = PN_OUT[i]
 		-- (unpacked again here, as .stream does: the same bytes, or an error)
 		local p, q, bits, nb = 1, r[1], 0, 0
 		local function bit()
@@ -120,12 +143,12 @@ packed:
 			end
 		end
 		for a = r[1], r[2] - 1 do
-			if got[a] ~= sj.get_byte(a) then sj.error(string.format("lz_pack: $%04X unpacks wrong", a)) break end
+			if got[a] ~= PN_BYTES[a] then sj.error(string.format("lz_pack: $%04X unpacks wrong", a)) break end
 		end
 		for k = 1, #out do sj.add_byte(out[k]) end
 		n = n + #out
 	end
-	print(string.format("> packed: $8000-$%04X and $C000-$FFFF into %d bytes, RIVERRAI.C $%04X-$%04X", _c("UNPACK_AT"), n, _c("UNPACK_AT"), at + n))
+	print(string.format("> packed: $8000-$%04X and $C000-$FFFF into %d bytes, RIVERRAI.C $%04X-$%04X", _c("code_end"), n, _c("UNPACK_AT"), at + n))
 	if at + n > 0xC000 then sj.error("RIVERRAI.C reaches $C000 (bank 0's output)") end
 	sj.parse_line(string.format('\tsavebin "build/pn_packed.bin",$%04X,%d', _c("UNPACK_AT"), at + n - _c("UNPACK_AT")))
 	endlua

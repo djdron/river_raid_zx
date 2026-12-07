@@ -771,34 +771,48 @@ black_code:
 	jp (iy)
 
 ; ------------------------------------------------------------------------------------------
-; The sprites' pictures made 1.5 times as wide once, at the start (bank 7, at $C000 while the
-; picture is drawn), as the Next's and TS-Conf's are made at theirs: a clock's dots 2 or 1 by
-; its parity (the line's), so a single-size sprite's 8 by its first clock's parity (its row 2
-; bytes: 12 dots from bit 7 of the first; the odd clock's picture SP_ODD on), a double-size's
-; always 3 a clock (3 bytes), a quadruple's 6 (6 bytes). The objects' shapes ($B900-$B9FF: the
-; cartridge's shape table at $BB40 a byte, their rows going down in the cartridge) the other
-; way round: the byte at $B900 + i at shapes1 + 2 (255 - i), shapes2 + 3 (255 - i), shapes4 +
-; 6 (255 - i), so that an object's rows follow one another; the players' (TS-Conf's pl_pics):
-; the plane's, the tank's and the shell's frames (their shape pointers' tables, as prepare
-; copies them into player-missile memory), the bullet (8 rows of a dot), the helicopter's
-; missile (a row of 2 dots, double). The tables they are made by (S1_EVEN, S1_ODD: a byte's 12
-; dots, 2 pages each; D3: 3 a dot, 3 pages) at the start; S1_EVEN's kept (char_put's), the
-; others where the lines' ring will be.
+; The sprites' pictures made 1.5 times as wide once, at the start (render_init.asm's
+; shapes_make; bank 7, at $C000 while the sprites are drawn), as the Next's and TS-Conf's are
+; made at theirs: a clock's dots 2 or 1 by its parity (the line's), so a single-size sprite's
+; 8 by its first clock's parity (its row 2 bytes: 12 dots from bit 7 of the first), a
+; double-size's always 3 a clock (3 bytes), a quadruple's 6 (6 bytes). The objects' (rows of
+; the cartridge's shapes, $B900 + i) by size, row r = 255 - i (an object's rows one after
+; another): sm_map1, sm_map2, sm_map4 say where (u: the u-th in u1, u2, u4, by OR at
+; spr_draw's shift; $80 + j: the j-th in ps1, ps2, made moved right 0-7 dots already, a byte
+; more a row: the most drawn, the helicopters', the balloon's, the fuel's, the ship's;
+; unused: $FF). The players' (TS-Conf's pl_pics) after their maps: the plane's, the tank's and
+; the shell's frames (their shape pointers' tables, as prepare copies them into player-missile
+; memory), the bullet (8 rows of a dot), the helicopter's missile (a row of 2 dots, double);
+; a single one's odd clock's picture SP_ODD on. The tables they are made by (S1_EVEN,
+; S1_ODD: a byte's 12 dots, 2 pages each; D3: 3 a dot, 3 pages) at the start, where the
+; lines' ring will be.
 SHAPES_FROM	equ $B900
-S1_EVEN		equ $DC00
-shapes1		equ $DE00		; (+ SP_ODD)
-pl_plane	equ shapes1 + 2 * 256	; (+ SP_ODD) 10 frames of 14 rows,
+PS1_N		equ 84			; the rows made moved (singles: the helicopters, the balloon, the fuel)
+PS2_N		equ 16			; (doubles: the ship)
+U1_N		equ 84			; the others (singles: the jets, the explosions)
+U2_N		equ 24			; (doubles: the explosions)
+U4_N		equ 80			; (quadruples: the bridge, the explosions)
+sm_map1		equ $DB00
+sm_map2		equ sm_map1 + 256
+sm_map4		equ sm_map2 + 256
+pn_wfont	equ sm_map4 + 256	; the panel's characters made wide (render_init.asm: pn_widen)
+pl_plane	equ pn_wfont + 64 * 16	; (+ SP_ODD) 10 frames of 14 rows,
 pl_tank		equ pl_plane + 10 * 14 * 2	; 8 of 11,
 pl_shell	equ pl_tank + 8 * 11 * 2	; 7 of 16,
 pl_bullet	equ pl_shell + 7 * 16 * 2	; 8 rows,
 pl_missile	equ pl_bullet + 8 * 2		; (3 bytes; double: no odd one)
-SP_ODD		equ $0800
-shapes2		equ shapes1 + SP_ODD + SP_ODD
-shapes4		equ shapes2 + 3 * 256
+SP_ODD		equ $0300
+ps1		equ pl_plane + SP_ODD + pl_missile - pl_plane	; (parity p, shift s: + (8 p + s) PS1_N 3)
+ps2		equ ps1 + 16 * PS1_N * 3	; (shift s: + s PS2_N 4)
+u1		equ ps2 + 8 * PS2_N * 4		; (+ U1_N 2: the odd clock's)
+u2		equ u1 + 2 * U1_N * 2
+u4		equ u2 + U2_N * 3
+SPR_DRAW_AT	equ u4 + U4_N * 6	; spr_draw (render_init.asm)
 S1_ODD		equ $9700		; (the start's only: in the lines' ring)
 D3		equ $9900
-	assert shapes1 == S1_EVEN + 512 && pl_missile + 3 <= shapes1 + SP_ODD && shapes4 + 6 * 256 <= $10000
-	assert D3 + 3 * 256 <= ln_ring_end && S1_ODD >= ln_ring	; (and the start's code: river_raid.asm)
+S1_EVEN		equ $9C00
+	assert pl_missile + 3 <= pl_plane + SP_ODD && (low pn_wfont & 15) == 0 && (SP_ODD & $FF) == 0
+	assert S1_EVEN + 512 <= ln_ring_end && S1_ODD >= ln_ring	; (and the start's code: river_raid.asm)
 ; ------------------------------------------------------------------------------------------
 ; The panel (panel_pn.asm): a character, the needle into both screens (bank 7 in for B)
 
@@ -971,10 +985,7 @@ needle_put:
 ; ------------------------------------------------------------------------------------------
 ; The sprites' entries (sprites.asm) into the screen not shown: spr_draw (render_init.asm) at
 ; SPR_DRAW_AT, in bank 7 (which is in while it runs: the sprites' pictures)
-SPR_DRAW_AT	equ $F700
-	assert shapes4 + 6 * 256 <= SPR_DRAW_AT
-pn_wfont	equ $F900		; the panel's characters made wide (render_init.asm: pn_widen)
-	assert spr_draw_end <= pn_wfont && pn_wfont + 64 * 16 <= $10000
+	assert spr_draw_end <= $10000
 
 	align 32
 rl_n:		ds 8			; the line being made: its numbers (eg_*, bg_*)
