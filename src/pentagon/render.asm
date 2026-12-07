@@ -18,7 +18,7 @@ ROW_BYTES	equ 30			; a river row's bytes
 LN_MAX		equ 15 * 4 + 3 + 2	; a line's code at most
 ; The ring of the lines' code: bank 2 after the program (where the cartridge's unused part is;
 ; not bank 7: the picture is drawn with bank 5 at $C000)
-ln_ring		equ $8B10		; (river_raid.asm: resident_end at most)
+ln_ring		equ $8A10		; (river_raid.asm: resident_end at most)
 ln_ring_end	equ $B48D		; (the cartridge's data from there)
 ; Rows 1-159's blocks (pic_draw's; made at the start, render_init.asm: pp_make), 8 bytes each:
 ; LD SP with the row's end (the screen at $C000), LD IY with the next block (the last row's:
@@ -30,6 +30,7 @@ pp_rows		equ ATARI + $0B00
 	assert ln_ring_end - ln_ring >= 162 * LN_MAX + LN_MAX - 1
 ln_lo		equ ATARI + $0100	; each line's code's place (by its number; black_code: none)
 ln_hi		equ ATARI + $0200
+rl_dots		equ ATARI + $0300	; rl_run: clock A's dot (render_init.asm: rl_masks)
 PIC_NEED	equ 0			; pic_phase: the next frame to take the picture,
 PIC_DRAW	equ 1			; being drawn (pic_start to pic_draw's end),
 PIC_READY	equ 2			; drawn: shown at the next INT
@@ -583,16 +584,11 @@ rl_draw:
 ; dot k + (k + 1) / 2; none if not past C) the pattern H; B the byte's dots so far (C not on
 ; a byte's start), DE that byte (in rl_buf: its page's rl_mask, rl_mask2; INC E). HL, IXL
 ; spent
-rl_run:	sub RL_CLOCK0			; A: the line's clock (0-160), its dot (0-240)
-	jr nc,1F
-	xor a
-1:	cp 161
-	jr c,1F
-	ld a,160
-1:	ld l,a
-	inc a
-	srl a
-	add a,l
+rl_run:	push hl				; A: its dot (rl_dots)
+	ld l,a
+	ld h,high rl_dots
+	ld a,(hl)
+	pop hl
 	cp c				; (not past C: none)
 	ret c
 	ret z

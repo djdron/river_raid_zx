@@ -256,8 +256,24 @@ pp_make:
 	jr c,1B
 	ret
 
-; rl_run's masks (river_raid.asm: rl_mask, rl_mask2)
+; rl_run's masks (river_raid.asm: rl_mask, rl_mask2) and dots (render.asm: rl_dots: clock k
+; RL_CLOCK0 + k's k + (k + 1) / 2, k 0-160)
 rl_masks:
+	ld hl,rl_dots
+1:	ld a,l
+	sub RL_CLOCK0
+	jr nc,2F
+	xor a
+2:	cp 161
+	jr c,2F
+	ld a,160
+2:	ld c,a
+	inc a
+	srl a
+	add a,c
+	ld (hl),a
+	inc l
+	jr nz,1B
 	ld hl,rl_mask
 	ld a,$FF
 1:	ld (hl),a
