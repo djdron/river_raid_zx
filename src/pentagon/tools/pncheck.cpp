@@ -431,67 +431,70 @@ int main(int argc, char **argv) {
 	static long long prof[0x10000];
 	const uint16_t lineHook = uint16_t(code[3] | code[4] << 8), irqAt = symbol(dir, "irq");
 	long linesNow = 0;
-	// The river lines' code (render.asm: cl_line's slots): each new line's decoded and checked
-	// against the line it was made from (rl_buf); its slot not taken by a new line while the
-	// picture being drawn still needs it; each picture's river rows the lines'
+	// The river lines' code (render.asm: cl_line's ring): each new line's decoded and checked
+	// against the line it was made from (rl_buf) and its LD HL against the line before's place;
+	// the youngest line its place took over (none a picture could still need); each picture's
+	// river rows the lines'
 	const uint16_t clDoneAt = symbol(dir, "cl_done"), imgClearAt = symbol(dir, "img_clear"), ppEndAt = symbol(dir, "pp_end");
-	const uint16_t clIdxAt = symbol(dir, "cl_idx"), rlBufAt = symbol(dir, "rl_buf"), spanTopAt = symbol(dir, "span_top");
+	const uint16_t lnLoAt = symbol(dir, "ln_lo"), lnHiAt = symbol(dir, "ln_hi"), rlBufAt = symbol(dir, "rl_buf"), spanTopAt = symbol(dir, "span_top");
 	const uint16_t rdTopAt = symbol(dir, "rd_top"), pcHiAt = symbol(dir, "pc_hi");
-	const uint16_t picPhaseAt = symbol(dir, "pic_phase"), pcBlackAt = symbol(dir, "pc_black"), blackCodeAt = symbol(dir, "black_code");
+	const uint16_t pcBlackAt = symbol(dir, "pc_black"), blackCodeAt = symbol(dir, "black_code");
 	const uint16_t irqCopyAt = symbol(dir, "irq_copy");
-	const int lnSlots = symbol(dir, "LN_SLOTS"), lnSize = symbol(dir, "LN_SIZE");
-	const uint16_t slotRuns[4][2] = {{symbol(dir, "SL_A"), symbol(dir, "SL_NA")}, {symbol(dir, "SL_B"), symbol(dir, "SL_NB")},
-		{symbol(dir, "SL_C"), symbol(dir, "SL_NC")}, {symbol(dir, "SL_D"), symbol(dir, "SL_ND")}};
-	auto memIn = [&](uint16_t a, int bankC) -> uint8_t {   // bank 5, 2 at $4000, $8000; bankC at $C000
-		const int bank = a < 0x8000 ? 5 : a < 0xC000 ? kCodeBank : bankC;
+	const int ringSize = symbol(dir, "ln_ring_end") - symbol(dir, "ln_ring");
+	auto memAt = [&](uint16_t a) -> uint8_t {   // bank 5, 2 at $4000, $8000; the game's at $C000
+		const int bank = a < 0x8000 ? 5 : a < 0xC000 ? kCodeBank : kGameBank;
 		return ram[bank * 0x4000 + (a & 0x3FFF)];
 	};
-	auto memAt = [&](uint16_t a) { return memIn(a, kGameBank); };   // the variables
-	auto codeAt = [&](uint16_t a) { return memIn(a, 7); };   // the slots
-	auto slotAt = [&](int idx) -> uint16_t {
-		for (auto &r : slotRuns) { if (idx < r[1]) return uint16_t(r[0] + lnSize * idx); idx -= r[1]; }
-		return 0;
-	};
 	static uint8_t lineBytes[256][30];
-	std::memset(lineBytes, 0xFF, sizeof lineBytes);
-	int slotErrors = 0, oldestDrawn = 0, codeMax = 0;
-	// slot idx's: its 30 bytes; its length (-1: not as cl_line, img_clear make it: its end LD HL with the slot before's place)
-	auto decodeSlot = [&](int idx, uint8_t *out) -> int {
-		const uint16_t a = slotAt(idx), before = slotAt((idx + lnSlots - 1) % lnSlots);
-		auto ldHl = [&](uint16_t p) { return codeAt(p) == 0x21 && (codeAt(uint16_t(p + 1)) | codeAt(uint16_t(p + 2)) << 8) == before; };
-		if (ldHl(a) && codeAt(uint16_t(a + 3)) == 0xC3 && (codeAt(uint16_t(a + 4)) | codeAt(uint16_t(a + 5)) << 8) == blackCodeAt) { std::memset(out, 0xFF, 30); return 6; }
+	static uint16_t lineAt[256];
+	static int lineLen[256];   // (0: black, none in the ring)
+	auto linesBlack = [&] { std::memset(lineBytes, 0xFF, sizeof lineBytes); for (int i = 0; i < 256; i++) { lineAt[i] = blackCodeAt; lineLen[i] = 0; } };
+	linesBlack();
+	int slotErrors = 0, oldestDrawn = 0, codeMax = 0, youngestTaken = 256;
+	// the code at a: its 30 bytes; its length (-1: not as cl_line makes it, its LD HL not before)
+	auto decode = [&](uint16_t a, uint16_t before, uint8_t *out) -> int {
 		uint16_t p = a;
 		int d = -1, e = -1;
 		for (int w = 0; w < 15; w++) {
-			if (codeAt(p) == 0x11) { e = codeAt(uint16_t(p + 1)); d = codeAt(uint16_t(p + 2)); p += 3; }
-			if (codeAt(p) != 0xD5 || d < 0) return -1;
+			if (memAt(p) == 0x11) { e = memAt(uint16_t(p + 1)); d = memAt(uint16_t(p + 2)); p += 3; }
+			if (memAt(p) != 0xD5 || d < 0) return -1;
 			p++;
 			out[29 - 2 * w] = uint8_t(d);
 			out[28 - 2 * w] = uint8_t(e);
 		}
-		if (!ldHl(p) || codeAt(uint16_t(p + 3)) != 0xFD || codeAt(uint16_t(p + 4)) != 0xE9) return -1;
+		if (memAt(p) != 0x21 || (memAt(uint16_t(p + 1)) | memAt(uint16_t(p + 2)) << 8) != before) return -1;
+		if (memAt(uint16_t(p + 3)) != 0xFD || memAt(uint16_t(p + 4)) != 0xE9) return -1;
 		return p + 5 - a;
 	};
 	auto slotError = [&](const char *what) {
 		if (slotErrors++ < 10) std::printf("frame %d: the lines' code: %s\n", curFrame, what);
 	};
 	auto checkSlots = [&](uint16_t pc) {
-		if (pc == imgClearAt) std::memset(lineBytes, 0xFF, sizeof lineBytes);
+		if (pc == imgClearAt) linesBlack();
 		else if (pc == clDoneAt) {
 			const int top = memAt(spanTopAt);
+			const uint16_t a = uint16_t(memAt(uint16_t(lnLoAt + top)) | memAt(uint16_t(lnHiAt + top)) << 8);
 			uint8_t got[30];
-			const int n = decodeSlot(memAt(clIdxAt), got);
+			const int n = decode(a, lineAt[uint8_t(top + 1)], got);
 			codeMax = std::max(codeMax, n);
 			bool same = n > 0;
 			for (int i = 0; i < 30 && same; i++) same = got[i] == memAt(uint16_t(rlBufAt + i));
 			if (!same) slotError("a line's code not its picture");
+			for (int k = 1; k < 256; k++) {   // the lines whose code it took the place of
+				const int o = uint8_t(top + k);
+				if (lineLen[o] > 0 && a < lineAt[o] + lineLen[o] && lineAt[o] < a + std::max(n, 1)) {
+					youngestTaken = std::min(youngestTaken, k);
+					lineLen[o] = 0;
+					lineAt[o] = 0;
+				}
+			}
 			std::memcpy(lineBytes[top], got, 30);
+			lineAt[top] = a;
+			lineLen[top] = std::max(n, 1);
 		}
 		else if (pc == ppEndAt) {   // the river drawn
 			const int rdTop = memAt(rdTopAt), hi = memAt(pcHiAt), end = 160;
-			const int age = uint8_t(rdTop + 159 - memAt(spanTopAt));   // the bottom row's line
-			oldestDrawn = std::max(oldestDrawn, age);
-			if (age >= lnSlots) slotError("a new line took the slot of a line the picture needed");
+			oldestDrawn = std::max(oldestDrawn, int(uint8_t(rdTop + 159 - memAt(spanTopAt))));   // the bottom row's line
 			const bool black = memAt(pcBlackAt) != 0;
 			for (int r = 0; r < end; r++) {
 				const uint16_t row = uint16_t((0x4000 | (r & 0xC0) << 5 | (r & 7) << 8 | (r & 0x38) << 2) + 1);
@@ -636,8 +639,9 @@ int main(int argc, char **argv) {
 	std::printf("the game: %.1f of its frames a second (50: as fast as the Atari's)\n", frames * 50.0 * kFrameTicks / double(comp->tickTotal));
 	std::printf("played: %ld games started, %ld crashes, %ld games over, up to bridge %ld\n", games, crashes, gameOvers, maxBridge);
 	std::printf("%d frames compared: %s\n", frames, errors ? "with differences" : "the same");
-	std::printf("the lines' code: %s; the longest %d bytes; the oldest line a picture still needed %d lines old (of %d slots)\n",
-		slotErrors ? "ERRORS" : "right", codeMax, oldestDrawn, lnSlots);
+	std::printf("the lines' code: %s; the longest %d bytes; a picture needed lines up to %d old; the youngest line whose code a new one\n"
+		"  took the place of: %d old (the ring: %d bytes)\n", slotErrors ? "ERRORS" : "right", codeMax, oldestDrawn, youngestTaken, ringSize);
+	if (youngestTaken <= oldestDrawn) std::printf("the lines' ring: too small (a line still needed taken over)\n"), errors++;
 	if (slotErrors) errors++;
 	if (profPath) {
 		FILE *pf = std::fopen(profPath, "w");

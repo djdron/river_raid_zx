@@ -12,9 +12,9 @@
 ;   $4000-$5AFF  screen A (bank 5)
 ;   $5B00-$5C00  the IM 2 table (257 bytes of $5C), the INT at $5C5C; then variables and the stack
 ;   $6000-$7FFF  the Atari's RAM ($0000-$1FFF of it: ATARI_BASE), our tables in its holes
-;   $8000-$968C  the program: the frame, the picture (bank 2)
-;   $9700-$B3FF  the river lines' code (render.asm's slots, over the cartridge's unused part;
-;                more in the Atari's RAM's $0100-$04FF and bank 7's $DB00-$DBFF, $F700-$FFFF)
+;   $8000-$8C3F  the program: the frame, the picture (bank 2; the start's code after it)
+;   $8C40-$AF94  the river lines' code (render.asm's ring, over the cartridge's unused part),
+;                then pic_draw's blocks
 ;   $A000-$BFFF  the cartridge (bank 2; its data the game reads from $B48D)
 ;   $C000-$FFFF  the game (bank 0, load_rom too); while the picture is drawn, bank 7: screen B at $C000, the
 ;                sprites' dots made wide from $DC00 (render.asm)
@@ -293,9 +293,9 @@ ay_ftab:	ds 2			; (ay_tones.asm: PAL's or NTSC's)
 ay_fpal:	ds 256			; the AY's tones: N's fraction by AUDF (ay_tables)
 resident_end:
 	display "page $8000 resident end: ",$
-	assert $ <= SL_A		; (render.asm: the lines' code from there)
+	assert $ <= ln_ring		; (render.asm: the lines' code from there)
 
-; The start (entry's), its code: where the lines' slots will be
+; The start (entry's), its code: where the lines' ring will be
 start:
 	ifndef TEST
 	call load_rom			; (from BASIC: TR-DOS's state as RANDOMIZE USR left it)
@@ -571,7 +571,7 @@ pic_phase:	ds 1			; the picture: PIC_NEED, PIC_DRAW, PIC_READY
 attrs_b:	ds 1			; screen B's attributes set (black before)
 swap_ints:	ds 1			; frame INTs since the screens last swapped
 	display "low variables end: ",$
-	assert $ <= SL_D		; (render.asm: the lines' slots after them)
+	assert $ <= STACK_TOP - 256
 
 	ifdef TEST
 	savebin "build/pn_page2.bin",$8000,$2000

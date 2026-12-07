@@ -1,4 +1,4 @@
-; The start's code (river_raid.asm's code_end before it: overwritten by the lines' slots once
+; The start's code (river_raid.asm's code_end before it: overwritten by the lines' ring once
 ; the river is cleared): the screens, the sprites' pictures made wide (render.asm), spr_draw
 ; put in bank 7
 
