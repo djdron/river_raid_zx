@@ -802,10 +802,33 @@ D3		equ $9900
 ; ------------------------------------------------------------------------------------------
 ; The panel (panel_pn.asm): a character, the needle into both screens (bank 7 in for B)
 
-; Panel position A's character (its glyph: pn_glyph), 1.5 times as wide as the river: its 8
-; clocks (from an even one) 12 dots (S1_EVEN's), character c from the river's dot 12 c: an
-; even one from a byte's start, an odd one from the middle of one
+; The next row's place after DE's (in the screen: the character's rows, the third's)
+	macro PN_DOWN
+	inc d
+	ld a,d
+	and 7
+	jr nz,.d@@
+	ld a,e
+	add a,32
+	ld e,a
+	jr c,.d@@
+	ld a,d
+	sub 8
+	ld d,a
+.d@@
+	endm
+
+; Panel position A's character, glyph L, 1.5 times as wide as the river: its 8 clocks (from an
+; even one) 12 dots (pn_wfont's, bank 7), character c from the river's dot 12 c: an even one
+; from a byte's start, an odd one from the middle of one; into both screens
 char_put:
+	ld h,0				; HL: its rows' 12 dots (2 bytes each)
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	ld de,pn_wfont
+	add hl,de
 	ld c,PN_ROW0			; C: its first row, A: its place in the row
 	cp 20
 	jr c,1F
@@ -824,32 +847,18 @@ char_put:
 	ld (cp_col),a
 	ld a,c
 	ld (cp_row),a
-	call bank_pic			; its rows' 12 dots (2 bytes each: pn_wide)
-	ld hl,pn_glyph
-	ld bc,pn_wide
-1:	ld e,(hl)
-	ld d,high S1_EVEN
-	ld a,(de)
-	ld (bc),a
-	inc bc
-	inc d
-	ld a,(de)
-	ld (bc),a
-	inc bc
-	inc hl
-	ld a,l
-	cp low (pn_glyph + 8)
-	jr nz,1B
+	push hl
+	call bank_pic
+	pop hl
 	ld a,$80			; screen B (bank 7 in), screen A
 	call .screen
 	xor a
 	call .screen
 	jp bank_game
-.screen	ld (cp_hi),a
-	ld hl,pn_wide
-	ld a,(cp_row)
+.screen	push hl
+	ld (cp_hi),a
+	ld a,(cp_row)			; DE: its first row's byte
 	ld b,a
-.row	push bc
 	call row_addr
 	ld a,(cp_col)
 	add a,e
@@ -857,10 +866,11 @@ char_put:
 	ld a,(cp_hi)
 	or d
 	ld d,a
-	ld c,(hl)			; C, B: the 12 dots
-	inc hl
+	ld ixl,8
+.row	ld c,(hl)			; C, B: the 12 dots
+	inc l
 	ld b,(hl)
-	inc hl
+	inc l
 	ld a,(cp_odd)
 	or a
 	jr nz,.odd
@@ -896,12 +906,13 @@ char_put:
 	and $0F
 	or c
 	ld (de),a
-.next	pop bc
-	inc b
-	ld a,l
-	cp low (pn_wide + 16)
+.next	dec e
+	PN_DOWN
+	dec ixl
 	jr nz,.row
+	pop hl
 	ret
+	assert (low pn_wfont & 15) == 0
 
 ; The needle (2 clocks: 3 dots, 10 rows) at clock A over the panel, both screens: its dot as
 ; the river's (sprites.asm: 8 + k + (k + 1) / 2, k = A - RL_CLOCK0)
@@ -935,28 +946,26 @@ needle_put:
 	call .screen
 	jp bank_game
 .screen	ld (cp_hi),a
-	ld b,PN_NEEDLE
-.row	push bc
+	ld b,PN_NEEDLE			; DE: its first row's byte
 	call row_addr
 	ld a,(cp_col)
 	add a,e
-	ld l,a
+	ld e,a
 	ld a,(cp_hi)
 	or d
-	ld h,a
-	ld de,(cp_mask)
-	ld a,(hl)
-	or d
-	ld (hl),a
-	inc l
-	ld a,(hl)
-	or e
-	ld (hl),a
-	pop bc
-	inc b
-	ld a,b
-	cp PN_NEEDLE + 10
-	jr nz,.row
+	ld d,a
+	ld hl,(cp_mask)
+	ld b,10
+.row	ld a,(de)
+	or h
+	ld (de),a
+	inc e
+	ld a,(de)
+	or l
+	ld (de),a
+	dec e
+	PN_DOWN
+	djnz .row
 	ret
 
 ; ------------------------------------------------------------------------------------------
@@ -964,6 +973,8 @@ needle_put:
 ; SPR_DRAW_AT, in bank 7 (which is in while it runs: the sprites' pictures)
 SPR_DRAW_AT	equ $F700
 	assert shapes4 + 6 * 256 <= SPR_DRAW_AT
+pn_wfont	equ $F900		; the panel's characters made wide (render_init.asm: pn_widen)
+	assert spr_draw_end <= pn_wfont && pn_wfont + 64 * 16 <= $10000
 
 	align 32
 rl_n:		ds 8			; the line being made: its numbers (eg_*, bg_*)
@@ -973,13 +984,11 @@ rl_water:	ds 1			; the water's (LD HL,(rl_water - 1) the same),
 rl_edge:	ds 1			; the edge's
 rl_pat:		ds 1			; drot's for the line (its low byte)
 rd_top:		ds 1			; the display's span_top
-pn_glyph:	ds 8			; the panel's character being drawn (panel_pn.asm)
 cp_row:		ds 1			; char_put, needle_put: the first row,
 cp_col:		ds 1			; the byte (from the river's),
 cp_hi:		ds 1			; the screen's high bytes' addition,
 cp_mask:	ds 2			; the needle's dots (big-endian: the first byte's high)
 cp_odd:		ds 1			; char_put: an odd character (from a byte's middle),
-pn_wide:	ds 16			; its rows made wide
 pd_on:		ds 1			; a decoration's row on the line being made (pn_deco),
 pd_byte:	ds 1			; its byte,
 pd_width:	ds 1			; its width,

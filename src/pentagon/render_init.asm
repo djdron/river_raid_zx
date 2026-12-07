@@ -300,6 +300,35 @@ rl_masks:
 	djnz 1B
 	ret
 
+; The panel's characters (pn_init's pn_font, bank 0) made wide into pn_wfont (bank 7): each
+; row's 8 dots 12 (S1_EVEN's), through D3's place (render.asm: the start's, done with)
+pn_widen:
+	ld hl,pn_font
+	ld de,D3
+	ld bc,64 * 8
+	ldir
+	call bank_pic
+	ld hl,D3
+	ld bc,pn_wfont
+1:	ld e,(hl)
+	ld d,high S1_EVEN
+	ld a,(de)
+	ld (bc),a
+	inc bc
+	inc d
+	ld a,(de)
+	ld (bc),a
+	inc bc
+	inc hl
+	ld a,l
+	or a
+	jr nz,1B
+	ld a,h
+	cp high (D3 + 64 * 8)
+	jr nz,1B
+	jp bank_game
+	assert low D3 == 0 && (64 * 8) % 256 == 0
+
 ; spr_draw into bank 7 (SPR_DRAW_AT)
 spr_install:
 	call bank_pic

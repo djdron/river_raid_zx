@@ -335,6 +335,7 @@ start:
 	call pp_make			; pic_draw's blocks (render_init.asm)
 	call rl_masks
 	call pn_init			; the panel's characters (panel_pn.asm)
+	call pn_widen			; (render_init.asm)
 	call pd_init
 	call ay_tables			; the AY's tones (sound_ay.asm), quiet
 	call ay_off

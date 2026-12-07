@@ -4,8 +4,8 @@
 ; 22: the scrolling line and the logo, below, left out). Not stretched as the river: a dot a
 ; colour clock, the screen's dot the clock (character c at dot 48 + 8 c: the screen's byte
 ; 6 + c). Drawn when the game changes them (panel_put's list, pf_dirty): into both screens at
-; once (the game's frame, bank 0 in: the glyph from pn_font, char_put in bank 2 pages bank 7
-; in for screen B).
+; once (the game's frame, bank 0 in: char_put in bank 2 pages bank 7 in, the glyphs made wide
+; there, render_init.asm's pn_widen).
 
 PN_ROW0		equ 164			; the panel's rows' first screen rows (C++ 186, 198, 206)
 PN_ROW1		equ 176
@@ -130,25 +130,14 @@ pn_frame:
 	pop af
 	add a,40
 	; (falls through)
-; Panel position A's character into both screens (its glyph into pn_glyph)
+; Panel position A's character into both screens
 pn_char:
-	push af
 	ld l,a
 	ld h,high PANEL
-	ld a,(hl)
-	and $3F
-	ld l,a
-	ld h,0
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	ld de,pn_font
-	add hl,de
-	ld de,pn_glyph
-	ld bc,8
-	ldir
-	pop af
-	jp char_put			; (bank 2)
+	ld l,(hl)
+	res 6,l
+	res 7,l
+	jp char_put			; (bank 2: its glyph L)
 
 ; ------------------------------------------------------------------------------------------
 ; A decoration on the bank (river_gen's dl_deco: its row on the line being made, D its byte,
