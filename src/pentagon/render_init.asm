@@ -1,6 +1,6 @@
 ; The start's code (river_raid.asm's code_end before it: overwritten by the lines' ring once
 ; the river is cleared): the screens, the sprites' pictures made wide (render.asm), spr_draw
-; put in bank 7
+; put in place
 
 ; Both screens: the bitmap clear; the river's rows white with black ink, the rest black
 screens_init:
@@ -592,15 +592,9 @@ pn_widen:
 	ret
 	assert low D3 == 0 && (64 * 8) % 256 == 0
 
-; spr_draw into SPR_BANK's and PL_BANK's SPR_DRAW_AT
+; spr_draw into SPR_DRAW_AT (past the start's tables: after shapes_make)
 spr_install:
-	BANK SPR_BANK
-	call .copy
-	BANK PL_BANK
-	call .copy
-	BANK GAME_BANK
-	ret
-.copy	ld hl,spr_image
+	ld hl,spr_image
 	ld de,spr_draw
 	ld bc,spr_draw_end - spr_draw
 	ldir
@@ -634,9 +628,8 @@ spr_image:
 	ld (hl),a
 	endm
 ; Each entry that is on (by their rows: sd_order) into the screen by OR (SE_W 1: a single one
-; by XOR: white on black), the screen's addresses' high bytes + A ($80: B), SPR_BANK or
-; PL_BANK in (spr_draw the same in both): its rows' bytes one after another (3, 4, 7 a row,
-; made moved), each with its bank in (an object's: SPR_BANK, its place by its map; a player's:
+; by XOR: white on black), the screen's addresses' high bytes + A ($80: B): its rows' bytes
+; one after another (3, 4, 7 a row, made moved), each with its bank in (an object's: SPR_BANK, its place by its map; a player's:
 ; PL_BANK). IX, IY spent
 spr_draw:
 	or $40				; (the screen's: $40 A, $C0 B)
@@ -688,7 +681,7 @@ spr_draw:
 	cp 2				; (the bullet: its row in IX, C)
 	jr z,.go
 	ld a,b				; BC: an object's place by its map (SPR_BANK in); a player's
-	cp high $C000			; (PL_BANK in; spr_draw the same in both)
+	cp high $C000			; (PL_BANK in)
 	jr nc,.pl
 	BANK_BC SPR_BANK
 	call .place

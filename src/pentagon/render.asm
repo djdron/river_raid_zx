@@ -772,8 +772,7 @@ pic_draw:
 	ld hl,(pc_code)
 	jp pp_rows
 pp_end	ld sp,(pc_sp)
-	BANK SPR_BANK			; the sprites over it, ready
-	xor a				; (screen A)
+	xor a				; the sprites over it (screen A), ready
 	call spr_draw
 	BANK GAME_BANK
 	ld a,PIC_NEED
@@ -806,10 +805,10 @@ black_code:
 ; the j-th in o1, o2, o4; unused: $FF): o1 in blocks by the parity p and s (8 p + s), O1_N rows
 ; each; o2, o4 by s (bank SPR_BANK). The players' (bank PL_BANK): the plane's, the tank's and
 ; the shell's frames' rows but their empty ones above and below (sprites.asm: pl_trim), pl in
-; blocks 8 p + s; the helicopter's missile (2 dots, double) in pl_missile by s. spr_draw at
-; $C000 in both banks; the panel's characters made wide in PL_BANK's. The tables they are made
-; by (S1_EVEN, S1_ODD: a byte's 12 dots, 2 pages each; D3: 3 a dot, 3 pages) at the start,
-; where the lines' ring will be.
+; blocks 8 p + s; the helicopter's missile (2 dots, double) in pl_missile by s; the panel's
+; characters made wide in PL_BANK's. The tables they are made by (S1_EVEN, S1_ODD: a byte's 12
+; dots, 2 pages each; D3: 3 a dot, 3 pages) at the start, in bank 2's memory free after it
+; (spr_draw then put past them, at SPR_DRAW_AT).
 SHAPES_FROM	equ $B900
 O1_N		equ 168			; the objects' rows: singles,
 O2_N		equ 40			; doubles,
@@ -817,14 +816,14 @@ O4_N		equ 80			; quadruples
 PL_N		equ 207			; the players' rows
 SPR_BANK	equ 7
 PL_BANK		equ 6
-SPR_DRAW_AT	equ $C000		; spr_draw (render_init.asm)
-sm_map1		equ $C300
+SPR_DRAW_AT	equ $9E00		; spr_draw (render_init.asm: bank 2, past the start's tables)
+sm_map1		equ $C000
 sm_map2		equ sm_map1 + 256
 sm_map4		equ sm_map2 + 256
 o1		equ sm_map4 + 256	; (block b: + b O1_N 3)
 o2		equ o1 + 16 * O1_N * 3	; (s: + s O2_N 4)
 o4		equ o2 + 8 * O2_N * 4	; (s: + s O4_N 7)
-pn_wfont	equ $C300		; (bank PL_BANK) the panel's characters made wide (pn_widen)
+pn_wfont	equ $C000		; (bank PL_BANK) the panel's characters made wide (pn_widen)
 pl		equ pn_wfont + 64 * 16	; (block b: + b PL_N 3)
 pl_missile	equ pl + 16 * PL_N * 3	; (s: + 4 s)
 S1_ODD		equ $9700		; (the start's only: in the lines' ring)
@@ -996,9 +995,9 @@ needle_put:
 	ret
 
 ; ------------------------------------------------------------------------------------------
-; The sprites' entries (sprites.asm) into the screen not shown: spr_draw (render_init.asm) at
-; SPR_DRAW_AT, in bank 7 (which is in while it runs: the sprites' pictures)
-	assert spr_draw_end <= sm_map1 && spr_draw_end <= pn_wfont
+; The sprites' entries (sprites.asm) into screen A: spr_draw (render_init.asm) at SPR_DRAW_AT
+; (bank 2, before the cartridge's data)
+	assert SPR_DRAW_AT >= S1_EVEN + 512 && spr_draw_end <= $B48D
 
 	align 256
 ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:

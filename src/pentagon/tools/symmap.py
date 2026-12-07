@@ -30,8 +30,6 @@ def load(sym_path):
         for a, n in code:
             if a > i:
                 break
-            if spr_at <= a < spr_end:
-                continue
             best = n
         return best or '$%04X' % i
     return name
