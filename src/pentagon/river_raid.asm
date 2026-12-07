@@ -122,6 +122,12 @@ restart:
 	di
 	call tv_setup
 	call img_clear			; every line black (no line pictured yet)
+	ld hl,spr_tab			; no sprite shown (spr_players leaves the players' while
+	ld de,SE_SIZE			; busy: a START in the first frame, its picture's frame busy)
+	ld b,SPR_N
+1:	ld (hl),$FF
+	add hl,de
+	djnz 1B
 	ld hl,0
 	ld (scroll),hl
 	xor a
