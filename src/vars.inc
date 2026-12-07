@@ -210,7 +210,7 @@ ROM_PLAYER_TWO_TEXT	equ $BB8F
 	if ATARI == 0
 TEXT_LO			equ $3FB3	; its text: $B800 + this (the display list's LMS)
 	else
-TEXT_LO			equ ATARI + $0B00	; (moved down, where start_attract clears and start_game
+TEXT_LO			equ ATARI + $10FF	; (moved down, where start_attract clears and start_game
 	endif				; does not: the rest of $2000-$3FFF is not used, so
 					; a port with ATARI keeps only $0000-$1FFF; the checks take
 					; it from the build's symbols)

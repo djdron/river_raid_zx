@@ -16,21 +16,19 @@ RL_CLOCK0	equ 48			; the line's clock 0 (the Atari's 160 in the middle: clock 12
 					; screen's dot 128)
 ROW_BYTES	equ 30			; a river row's bytes
 LN_SIZE		equ 66			; a line's code (15 x 4 + 3 + 2 at most)
-; The slots, runs of them: idx 0- in bank 2 after the program (where the cartridge's unused part
-; is), then the Atari's RAM's free $0100-$04FF, then bank 7's free pages (at $C000 while the
-; picture's drawn, and while a line's made)
-SL_A		equ $9140		; (river_raid.asm: code_end at most)
+; The slots, runs of them (none in bank 7: the picture may be drawn with bank 5 at $C000):
+; idx 0- in bank 2 after the program (where the cartridge's unused part is), then the Atari's
+; RAM's free $0100-$04FF and $0B00-$0FFF
+SL_A		equ $8C40		; (river_raid.asm: resident_end at most)
 SL_A_END	equ $B48D		; (the cartridge's data from there)
 SL_B		equ ATARI + $0100
 SL_B_END	equ ATARI + $0500
-SL_C		equ $DB00
-SL_C_END	equ $DC00
-SL_D		equ $F700		; (to $FFFF)
+SL_C		equ ATARI + $0B00	; (vars.inc: TEXT_LO, PANEL from $1000)
+SL_C_END	equ ATARI + $1000
 SL_NA		equ (SL_A_END - SL_A) / LN_SIZE
 SL_NB		equ (SL_B_END - SL_B) / LN_SIZE
 SL_NC		equ (SL_C_END - SL_C) / LN_SIZE
-SL_ND		equ ($10000 - SL_D) / LN_SIZE
-LN_SLOTS	equ SL_NA + SL_NB + SL_NC + SL_ND
+LN_SLOTS	equ SL_NA + SL_NB + SL_NC
 	assert LN_SLOTS >= 180 && LN_SLOTS < 256
 PIECE_ROWS	equ 16			; pic_piece's rows
 PIC_NEED	equ 0			; pic_phase: the next frame to take the picture,
@@ -67,23 +65,6 @@ display_done:
 	ld (rd_top),a
 	jp spr_players			; (sprites.asm)
 
-; Both screens: the bitmap clear; the river's rows white with black ink, the rest black
-screens_init:
-	ld hl,$4000			; (screen B's attributes black from the start, until it is
-	call .bitmap			; hidden: screen_attrs at the first swap)
-	ld hl,$5800
-	call screen_attrs
-	call bank_pic
-	ld hl,$C000
-	call .bitmap
-	jp bank_game
-.bitmap	ld d,h
-	ld e,l
-	inc de
-	ld bc,6144 - 1
-	ld (hl),0
-	ldir
-	ret
 ; The attributes from HL: the river's and the panel's columns (1-30) white paper, black ink,
 ; the rest black
 screen_attrs:
@@ -109,7 +90,6 @@ img_clear:
 	push hl
 	push de
 	push bc
-	call bank_pic
 	xor a
 	ld (cl_idx),a
 	ld a,LN_SLOTS - 1		; DE: the slot before's
@@ -135,7 +115,6 @@ img_clear:
 	inc a
 	cp LN_SLOTS
 	jr c,1B
-	call bank_game
 	pop bc
 	pop de
 	pop hl
@@ -152,10 +131,6 @@ slot_at:
 	jr c,.at
 	sub SL_NB
 	ld hl,SL_C
-	cp SL_NC
-	jr c,.at
-	sub SL_NC
-	ld hl,SL_D
 .at	push de				; + LN_SIZE A
 	ld e,a
 	ld d,0
@@ -347,7 +322,7 @@ drot:	db $FF, $FF, $FF, $FF, $AA, $AA, $AA, $AA, $00, $00, $00, $00
 
 ; The newest line's code (cl_idx's next slot): rl_buf's 15 words from the right, LD DE,nn
 ; (a word unlike the one before it) and PUSH DE each, then LD HL with the slot before's place,
-; JP (IY) (bank 7 in meanwhile; IX spent)
+; JP (IY) (IX spent)
 cl_line:
 	ld a,(cl_idx)
 	push af
@@ -360,7 +335,6 @@ cl_line:
 	xor a
 1:	ld (cl_idx),a
 	call slot_at
-	call bank_pic
 	ex de,hl
 	ld hl,rl_buf + ROW_BYTES - 1
 	ld b,ROW_BYTES / 2
@@ -407,7 +381,7 @@ cl_line:
 	inc de
 	ld a,$E9
 	ld (de),a
-	jp bank_game
+	ret
 	assert ROW_BYTES == 30
 
 ; The line rl_n into DE (30 bytes) in one pass from the left: its runs of bank, edge, water
@@ -780,202 +754,7 @@ shapes4		equ shapes2 + 3 * 256
 S1_ODD		equ $9700		; (the start's only: in the slots)
 D3		equ $9900
 	assert shapes1 == S1_EVEN + 512 && pl_missile + 3 <= shapes1 + SP_ODD && shapes4 + 6 * 256 <= $10000
-	assert D3 + 3 * 256 <= SL_A_END && S1_ODD >= SL_A
-shapes_make:
-	call bank_pic
-	ld hl,S1_EVEN			; the tables: a byte's dots by the widths' list
-	ld de,st_even
-	call .table2
-	ld hl,S1_ODD
-	ld de,st_odd
-	call .table2
-	ld l,0
-1:	ld h,high D3
-	push hl
-	ld c,l
-	ld hl,st_three
-	call stretch
-	pop hl
-	ld (hl),b
-	inc h
-	ld (hl),d
-	inc h
-	ld (hl),e
-	inc l
-	jr nz,1B
-	ld hl,SHAPES_FROM + 255		; the objects': HL the shape's byte, into DE shapes1, IX
-	ld de,shapes1			; shapes2, IY shapes4
-	ld ix,shapes2
-	ld iy,shapes4
-1:	push hl
-	ld c,(hl)
-	call .one
-	ld b,high D3			; double: D3's
-	ld a,(bc)
-	ld (ix + 0),a
-	inc b
-	ld a,(bc)
-	ld (ix + 1),a
-	inc b
-	ld a,(bc)
-	ld (ix + 2),a
-	inc ix
-	inc ix
-	inc ix
-	ld l,c				; quadruple: ov_exp2's two bytes, D3's of each
-	ld h,high ov_exp2
-	ld c,(hl)
-	call .three
-	inc h
-	ld c,(hl)
-	call .three
-	pop hl
-	dec hl
-	ld a,h
-	cp high SHAPES_FROM - 1
-	jr nz,1B
-	ld hl,ROM_PLANE_SHAPE		; the players': their frames
-	ld de,pl_plane
-	ld bc,10 << 8 | 14
-	call .frames
-	ld hl,ROM_TANK_SHAPE
-	ld bc,8 << 8 | 11
-	call .frames
-	ld hl,ROM_SHELL_SHAPE
-	ld bc,7 << 8 | 16
-	call .frames
-	ld b,8				; the bullet: 8 rows of a dot (missile 2's bit 5)
-1:	ld c,$80
-	call .one
-	djnz 1B
-	ld bc,$C0 | high D3 << 8	; the missile: missile 0's 2 bits, double
-	ld a,(bc)
-	ld (de),a
-	inc de
-	inc b
-	ld a,(bc)
-	ld (de),a
-	inc de
-	inc b
-	ld a,(bc)
-	ld (de),a
-	jp bank_game
-; byte C's 12 dots to DE, the odd clock's to DE + SP_ODD (DE on; BC kept)
-.one	push bc
-	push hl
-	ld l,c
-	ld h,high S1_EVEN
-	ld a,(hl)
-	ld (de),a
-	inc h
-	ld a,(hl)
-	inc de
-	ld (de),a
-	dec de
-	ld h,high S1_ODD
-	ld b,(hl)
-	inc h
-	ld c,(hl)
-	ld hl,SP_ODD
-	add hl,de
-	ld (hl),b
-	inc hl
-	ld (hl),c
-	inc de
-	inc de
-	pop hl
-	pop bc
-	ret
-; B frames, their shapes' pointers at HL, C rows each, made into DE on
-.frames	push bc
-	push hl
-	ld a,(hl)
-	inc hl
-	ld h,(hl)
-	ld l,a
-	ld b,c
-1:	ld c,(hl)
-	call .one
-	inc hl
-	djnz 1B
-	pop hl
-	inc hl
-	inc hl
-	pop bc
-	djnz .frames
-	ret
-; byte C's D3 dots to IY (on)
-.three	ld b,high D3
-	ld a,(bc)
-	ld (iy + 0),a
-	inc b
-	ld a,(bc)
-	ld (iy + 1),a
-	inc b
-	ld a,(bc)
-	ld (iy + 2),a
-	inc iy
-	inc iy
-	inc iy
-	ret
-; the 2 pages from HL: each byte's dots by the widths from DE
-.table2	ld (st_w),de
-1:	push hl
-	ld c,l
-	ld hl,(st_w)
-	call stretch
-	pop hl
-	ld (hl),b
-	inc h
-	ld (hl),d
-	dec h
-	inc l
-	jr nz,1B
-	ret
-
-; C's 8 dots (bit 7 first), dot i as wide as byte i from HL says (24 in all at most), into B,
-; D, E (bit 7 of B the first; the rest clear). A, C, HL spent
-stretch:
-	xor a
-	ld b,a
-	ld d,a
-	ld e,a
-	ld a,24
-	ld (st_left),a
-	scf				; (C's bit 0: past the last dot, C 0)
-	rl c
-.dot	sbc a,a				; (the dot in the carry)
-	ld (st_dot),a
-	ld a,(st_left)
-	sub (hl)
-	ld (st_left),a
-	ld a,(hl)
-	inc hl
-.px	push af
-	ld a,(st_dot)
-	rla
-	rl e
-	rl d
-	rl b
-	pop af
-	dec a
-	jr nz,.px
-	sla c
-	jr nz,.dot
-	ld a,(st_left)			; to the first's bit 7
-	or a
-	ret z
-1:	sla e
-	rl d
-	rl b
-	dec a
-	jr nz,1B
-	ret
-; the widths: a single-size's by its first clock's parity, a double-size's
-st_even:	db 2, 1, 2, 1, 2, 1, 2, 1
-st_odd:		db 1, 2, 1, 2, 1, 2, 1, 2
-st_three:	db 3, 3, 3, 3, 3, 3, 3, 3
-
+	assert D3 + 3 * 256 <= SL_A_END && S1_ODD >= SL_A	; (and the start's code: river_raid.asm)
 ; ------------------------------------------------------------------------------------------
 ; The panel (panel_pn.asm): a character, the needle into both screens (bank 7 in for B)
 
@@ -1137,230 +916,10 @@ needle_put:
 	ret
 
 ; ------------------------------------------------------------------------------------------
-; The sprites' entries (sprites.asm) into the screen not shown (bank 7 in for B)
-
-; (spr_draw's) byte A moved right: its left part into the screen (HL) by op (OR, XOR), the
-; rest kept (IYH)
-	macro SD_FIRST op
-	ld e,a
-	ld d,ixl
-	ld a,(de)
-	op (hl)
-	ld (hl),a
-	inc l
-	ld d,ixh
-	ld a,(de)
-	ld iyh,a
-	endm
-; the next byte A: its left part with the last one's rest
-	macro SD_MORE op
-	ld e,a
-	ld d,ixl
-	ld a,(de)
-	or iyh
-	op (hl)
-	ld (hl),a
-	inc l
-	ld d,ixh
-	ld a,(de)
-	ld iyh,a
-	endm
-; the last one's rest
-	macro SD_LAST op
-	ld a,iyh
-	op (hl)
-	ld (hl),a
-	endm
-; HL a line down on the screen
-	macro SD_DOWN
-	inc h
-	ld a,h
-	and 7
-	jr nz,9F
-	ld a,l
-	add a,32
-	ld l,a
-	jr c,9F
-	ld a,h
-	sub 8
-	ld h,a
-9:
-	endm
-; Each entry that is on into the screen by OR (SE_W 1: a single one by XOR: white on black),
-; the screen's addresses' high bytes + A ($80: B; bank 7 in): its rows' bytes one after
-; another (2, 3, 6 a row). IX, IY spent
-spr_draw:
-	ld (sd_hi),a
-	ld hl,spr_tab
-	ld b,SPR_N
-.entry	push bc
-	ld a,(hl)			; SE_ROW ($FF: off)
-	cp $FF
-	jp z,.next
-	push hl
-	ld b,a
-	call row_addr			; (A, DE)
-	pop hl
-	inc hl
-	ld a,(hl)			; SE_ROWS
-	ld iyl,a
-	inc hl
-	ld a,e				; the screen's byte: + SE_COL - the river's
-	sub SCREEN_COL
-	add a,(hl)
-	ld e,a
-	inc hl
-	ld a,(hl)			; SE_LO, SE_HI
-	ld ixl,a
-	inc hl
-	ld a,(hl)
-	ld ixh,a
-	inc hl
-	ld a,(hl)			; SE_W
-	ld (sd_w),a
-	inc hl
-	ld c,(hl)			; SE_PTR
-	inc hl
-	ld b,(hl)
-	inc hl
-	ld (sd_next),hl
-	ld a,(sd_hi)			; HL: its first byte on the screen
-	or d
-	ld h,a
-	ld l,e
-	ld a,(sd_w)
-	cp 2
-	jp z,.r2
-	jp c,.x2
-	cp 3
-	jp z,.r3
-.r6	ld a,(bc)			; quadrupled: 6 bytes a row
-	inc bc
-	SD_FIRST or
-	rept 5
-	ld a,(bc)
-	inc bc
-	SD_MORE or
-	endr
-	SD_LAST or
-	ld a,l
-	sub 6
-	ld l,a
-	inc h				; a line down (past a character's last: SD_DOWN's rest)
-	ld a,h
-	and 7
-	jr z,.c6
-.n6	dec iyl
-	jp nz,.r6
-	jp .done
-.c6	ld a,l
-	add a,32
-	ld l,a
-	jr c,.n6
-	ld a,h
-	sub 8
-	ld h,a
-	jr .n6
-.r3	ld a,(bc)			; doubled: 3 bytes a row
-	inc bc
-	SD_FIRST or
-	ld a,(bc)
-	inc bc
-	SD_MORE or
-	ld a,(bc)
-	inc bc
-	SD_MORE or
-	SD_LAST or
-	ld a,l
-	sub 3
-	ld l,a
-	inc h				; a line down (past a character's last: SD_DOWN's rest)
-	ld a,h
-	and 7
-	jr z,.c3
-.n3	dec iyl
-	jp nz,.r3
-	jp .done
-.c3	ld a,l
-	add a,32
-	ld l,a
-	jr c,.n3
-	ld a,h
-	sub 8
-	ld h,a
-	jr .n3
-.r2	ld a,(bc)			; single: 2 bytes a row (none: skipped)
-	inc bc
-	ld d,a
-	ld a,(bc)
-	inc bc
-	ld e,a
-	or d
-	jr z,.z2
-	ld a,e
-	ex af,af'
-	ld a,d
-	SD_FIRST or
-	ex af,af'
-	SD_MORE or
-	SD_LAST or
-	dec l
-	dec l
-.z2	inc h				; a line down (past a character's last: SD_DOWN's rest)
-	ld a,h
-	and 7
-	jr z,.c2
-.n2	dec iyl
-	jp nz,.r2
-	jp .done
-.c2	ld a,l
-	add a,32
-	ld l,a
-	jr c,.n2
-	ld a,h
-	sub 8
-	ld h,a
-	jr .n2
-.x2	ld a,(bc)			; single by XOR (SE_W 1): 2 bytes a row (none: skipped)
-	inc bc
-	ld d,a
-	ld a,(bc)
-	inc bc
-	ld e,a
-	or d
-	jr z,.zx
-	ld a,e
-	ex af,af'
-	ld a,d
-	SD_FIRST xor
-	ex af,af'
-	SD_MORE xor
-	SD_LAST xor
-	dec l
-	dec l
-.zx	inc h				; a line down (past a character's last: SD_DOWN's rest)
-	ld a,h
-	and 7
-	jr z,.cx
-.nx	dec iyl
-	jp nz,.x2
-	jp .done
-.cx	ld a,l
-	add a,32
-	ld l,a
-	jr c,.nx
-	ld a,h
-	sub 8
-	ld h,a
-	jr .nx
-.done	ld hl,(sd_next)
-	jr 1F
-.next	ld de,SE_SIZE
-	add hl,de
-1:	pop bc
-	dec b
-	jp nz,.entry
-	ret
+; The sprites' entries (sprites.asm) into the screen not shown: spr_draw (render_init.asm) at
+; SPR_DRAW_AT, in bank 7 (which is in while it runs: the sprites' pictures)
+SPR_DRAW_AT	equ $F700
+	assert shapes4 + 6 * 256 <= SPR_DRAW_AT
 
 ; Masks: the first byte's from dot 0-7 of it on, the last's to dot 0-7 of it
 	align 16

@@ -107,64 +107,6 @@ test_ghost:
 	ret
 	endif
 
-start:
-	ifndef TEST
-	call load_rom			; (from BASIC: TR-DOS's state as RANDOMIZE USR left it)
-	endif
-	di
-	ld bc,P7FFD			; all black at once: screen B's attributes black (bank 7
-	ld a,SCREEN_B | ROM_48		; in, screen A still shown), then right after an INT
-	out (c),a			; screen B shown and the border black (the beam above the
-	ld hl,$D800			; paper)
-	ld de,$D801
-	ld bc,767
-	ld (hl),0
-	ldir
-	ld a,GAME_BANK | ROM_48 | 8	; (screen B shown, the game's bank at $C000)
-	ld (bank_7ffd),a
-	ld bc,P7FFD
-	ifndef TEST
-	ei
-	halt
-	di
-	endif
-	out (c),a
-	xor a
-	out ($FE),a
-	ld sp,STACK_TOP
-	ld hl,INT_TABLE			; IM 2: whatever the bus has, the INT at INT_AT
-	ld de,INT_TABLE + 1
-	ld bc,256
-	ld (hl),high INT_AT
-	ldir
-	ld a,$C3			; JP irq
-	ld (INT_AT),a
-	ld hl,irq
-	ld (INT_AT + 1),hl
-	ld a,high INT_TABLE
-	ld i,a
-	im 2
-	call init_tables
-	call screens_init		; both screens: the river's rows white, the rest black
-	call shapes_make		; the cartridge's shapes made wide (render.asm)
-	call pn_init			; the panel's characters (panel_pn.asm)
-	call pd_init
-	call ay_tables			; the AY's tones (sound_ay.asm), quiet
-	call ay_off
-	ld hl,(rnd_init)
-	ld (rnd_state),hl
-	ld a,(rnd_init + 2)
-	ld (rnd_state + 2),a
-	ld a,1				; PAL: the Pentagon's frame is 50 Hz
-	ld (tv_pal),a
-	xor a
-	ld (attrs_b),a
-	ld (swap_ints),a
-	ld (tm_show),a
-	ld (tm_keys),a
-	ld (spd_keys),a
-	inc a				; (screen B shown: the first picture into A)
-	ld (shown_scr),a
 restart:
 	ld sp,STACK_TOP
 	di
@@ -355,10 +297,76 @@ ay_regs:	ds AYR			; ay_frame: the AY's tones (ay_out's order; sound_ay.asm)
 ay_mask:	ds 1			; (ay_tones.asm's: the channels on the AY)
 ay_ftab:	ds 2			; (ay_tones.asm: PAL's or NTSC's)
 ay_fpal:	ds 256			; the AY's tones: N's fraction by AUDF (ay_tables)
-ay_fntsc:	ds 256
+resident_end:
+	display "page $8000 resident end: ",$
+	assert $ <= SL_A		; (render.asm: the lines' code from there)
+
+; The start (entry's), its code: where the lines' slots will be
+start:
+	ifndef TEST
+	call load_rom			; (from BASIC: TR-DOS's state as RANDOMIZE USR left it)
+	endif
+	di
+	ld bc,P7FFD			; all black at once: screen B's attributes black (bank 7
+	ld a,SCREEN_B | ROM_48		; in, screen A still shown), then right after an INT
+	out (c),a			; screen B shown and the border black (the beam above the
+	ld hl,$D800			; paper)
+	ld de,$D801
+	ld bc,767
+	ld (hl),0
+	ldir
+	ld a,GAME_BANK | ROM_48 | 8	; (screen B shown, the game's bank at $C000)
+	ld (bank_7ffd),a
+	ld bc,P7FFD
+	ifndef TEST
+	ei
+	halt
+	di
+	endif
+	out (c),a
+	xor a
+	out ($FE),a
+	ld sp,STACK_TOP
+	ld hl,INT_TABLE			; IM 2: whatever the bus has, the INT at INT_AT
+	ld de,INT_TABLE + 1
+	ld bc,256
+	ld (hl),high INT_AT
+	ldir
+	ld a,$C3			; JP irq
+	ld (INT_AT),a
+	ld hl,irq
+	ld (INT_AT + 1),hl
+	ld a,high INT_TABLE
+	ld i,a
+	im 2
+	call init_tables
+	call screens_init		; both screens: the river's rows white, the rest black
+	call shapes_make		; the cartridge's shapes made wide (render_init.asm)
+	call spr_install
+	call pn_init			; the panel's characters (panel_pn.asm)
+	call pd_init
+	call ay_tables			; the AY's tones (sound_ay.asm), quiet
+	call ay_off
+	ld hl,(rnd_init)
+	ld (rnd_state),hl
+	ld a,(rnd_init + 2)
+	ld (rnd_state + 2),a
+	ld a,1				; PAL: the Pentagon's frame is 50 Hz
+	ld (tv_pal),a
+	xor a
+	ld (attrs_b),a
+	ld (swap_ints),a
+	ld (tm_show),a
+	ld (tm_keys),a
+	ld (spd_keys),a
+	inc a				; (screen B shown: the first picture into A)
+	ld (shown_scr),a
+	jp restart
+	include "render_init.asm"
 code_end:				; (unpack.asm: RIVERRAI.C from there)
 	display "page $8000 end: ",$
-	assert $ <= SL_A		; (render.asm: the lines' code from there)
+	assert $ <= S1_ODD		; (render.asm: the start's tables there)
+ay_fntsc	equ S1_ODD		; (NTSC's, made by ay_tables but not used: after shapes_make)
 
 ; ------------------------------------------------------------------------------------------
 ; The game (bank 0 at $C000)

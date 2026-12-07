@@ -210,12 +210,14 @@ bank_colour:
 ; unused; render.asm's line code there on the Pentagon). A 0, HL ATARI + $0600
 clear_atari_vars:
 	ld hl,ATARI
-	call 1F
+	call clear_page
 	ld hl,ATARI + $0500
-1:	xor a
-2:	ld (hl),a
+; Page HL cleared (A 0, HL the next page)
+clear_page:
+	xor a
+1:	ld (hl),a
 	inc l
-	jr nz,2B
+	jr nz,1B
 	inc h
 	ret
 
@@ -223,13 +225,10 @@ clear_atari_vars:
 ; The state of the attract mode at the frame its river starts (Game::startAttract): game 1,
 ; no plane, the first river line.
 start_attract:
-	call clear_atari_vars		; the Atari's RAM cleared (but $0100-$04FF: unused here,
-					; and $0600-$09FF)
-	ld hl,ATARI + $0A00		; (but $1100-$1FFF: the collisions' tables, hit_init)
-	ld de,ATARI + $0A01
-	ld bc,$06FF
-	ld (hl),l
-	ldir
+	call clear_atari_vars		; the Atari's RAM cleared but what is unused here
+	ld hl,PANEL			; ($0100-$04FF, $0A00-$0FFF) and the tables ($0600-$09FF,
+	call clear_page			; $1100-$1FFF: hit_init's): the panel's page, TEXT_LO
+	assert low PANEL == 0 && (ATARI == 0 || high TEXT_LO == high PANEL)
 	if ATARI == 0			; (with ATARI only $0000-$1FFF: TEXT_LO moved down)
 	ld hl,$2000
 	ld de,$2001

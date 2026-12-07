@@ -440,8 +440,8 @@ int main(int argc, char **argv) {
 	const uint16_t picPhaseAt = symbol(dir, "pic_phase"), pcBlackAt = symbol(dir, "pc_black"), blackCodeAt = symbol(dir, "black_code");
 	const uint16_t irqCopyAt = symbol(dir, "irq_copy");
 	const int lnSlots = symbol(dir, "LN_SLOTS"), lnSize = symbol(dir, "LN_SIZE");
-	const uint16_t slotRuns[4][2] = {{symbol(dir, "SL_A"), symbol(dir, "SL_NA")}, {symbol(dir, "SL_B"), symbol(dir, "SL_NB")},
-		{symbol(dir, "SL_C"), symbol(dir, "SL_NC")}, {symbol(dir, "SL_D"), symbol(dir, "SL_ND")}};
+	const uint16_t slotRuns[3][2] = {{symbol(dir, "SL_A"), symbol(dir, "SL_NA")}, {symbol(dir, "SL_B"), symbol(dir, "SL_NB")},
+		{symbol(dir, "SL_C"), symbol(dir, "SL_NC")}};
 	auto memIn = [&](uint16_t a, int bankC) -> uint8_t {   // bank 5, 2 at $4000, $8000; bankC at $C000
 		const int bank = a < 0x8000 ? 5 : a < 0xC000 ? kCodeBank : bankC;
 		return ram[bank * 0x4000 + (a & 0x3FFF)];
