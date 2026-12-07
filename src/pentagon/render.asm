@@ -279,69 +279,63 @@ drot:	db $FF, $FF, $FF, $FF, $AA, $AA, $AA, $AA, $00, $00, $00, $00
 ; right, LD DE,nn (a word unlike the one before it) and PUSH DE each, then LD HL with the line
 ; before's place, JP (IY) (IX spent)
 cl_line:
-	ld de,(cl_ptr)			; DE: its place (where the longest fits)
-	ld hl,ln_ring_end - LN_MAX
-	or a
-	sbc hl,de
+	ld hl,(cl_ptr)			; HL: its place (where the longest fits)
+	ld de,-(ln_ring_end - LN_MAX + 1)
+	add hl,de
+	ld hl,(cl_ptr)
 	jr nc,1F
-	ld de,ln_ring
+	ld hl,ln_ring
 1:	ld a,(span_top)
-	ld l,a
-	ld h,high ln_lo
+	ld e,a
+	ld d,high ln_lo
+	ex de,hl
 	ld (hl),e
 	inc h
 	ld (hl),d
-	push de
-	ld hl,rl_buf + ROW_BYTES - 1
-	ld b,ROW_BYTES / 2
-	ld a,(hl)			; (the first unlike any before it)
-	cpl
-	ld ixh,a
-.w	ld a,(hl)			; D
-	dec hl
-	cp ixh
-	jr nz,.new
-	ld a,(hl)			; E
-	cp ixl
-	jr z,.push
-.new	ld a,$11			; LD DE,nn
-	ld (de),a
-	inc de
-	ld a,(hl)
-	ld (de),a
-	ld ixl,a
-	inc de
-	inc hl
-	ld a,(hl)
-	ld (de),a
-	ld ixh,a
-	inc de
-	dec hl
-.push	ld a,$D5			; PUSH DE
-	ld (de),a
-	inc de
-	dec hl
-	djnz .w
-	ld a,$21			; LD HL,nn
-	ld (de),a
-	inc de
-	ld hl,(cl_prev)
 	ex de,hl
+	push hl
+	ld de,rl_buf + ROW_BYTES - 1	; DE: the word's D (its E before it)
+	ld a,(de)			; BC: the word before (the first's unlike it)
+	cpl
+	ld b,a
+	ld ixl,ROW_BYTES / 2
+.w	ld a,(de)
+	dec e
+	cp b
+	jr nz,.d
+	ld a,(de)
+	cp c
+	jr nz,.e
+.push	ld (hl),$D5			; PUSH DE
+	inc hl
+	dec e
+	dec ixl
+	jp nz,.w
+	ld (hl),$21			; LD HL,nn
+	inc hl
+	ld de,(cl_prev)
 	ld (hl),e
 	inc hl
 	ld (hl),d
 	inc hl
-	ex de,hl
-	ld a,$FD			; JP (IY)
-	ld (de),a
-	inc de
-	ld a,$E9
-	ld (de),a
-	inc de
-	ld (cl_ptr),de
+	ld (hl),$FD			; JP (IY)
+	inc hl
+	ld (hl),$E9
+	inc hl
+	ld (cl_ptr),hl
 	pop hl				; (the next line's line before)
 	ld (cl_prev),hl
 	ret
+.d	ld b,a				; a word unlike the one before: LD DE,nn
+	ld a,(de)
+.e	ld c,a
+	ld (hl),$11
+	inc hl
+	ld (hl),c
+	inc hl
+	ld (hl),b
+	inc hl
+	jr .push
 	assert ROW_BYTES == 30
 
 ; The line rl_n into DE (30 bytes) in one pass from the left: its runs of bank, edge, water

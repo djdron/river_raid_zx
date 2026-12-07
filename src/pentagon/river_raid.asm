@@ -563,6 +563,8 @@ pokey_audc:	ds 4			; AUDC1-4
 ; ------------------------------------------------------------------------------------------
 ; Variables beside the stack ($5C5F-)
 	org INT_AT + 3
+rl_buf:		ds ROW_BYTES + 1	; the line being made (render.asm; its decoration may go a byte
+	assert high rl_buf == high (rl_buf + ROW_BYTES)	; past; in a page: cl_line's DEC E)
 ints:		ds 1			; frame INTs not yet worked out (main_frame)
 bank_7ffd:	ds 1			; $7FFD as last put out
 shown_scr:	ds 1			; the screen shown: 0 A, 1 B
@@ -570,7 +572,6 @@ pic_phase:	ds 1			; the picture: PIC_NEED, PIC_DRAW, PIC_READY
 attrs_b:	ds 1			; screen B's attributes set (black before)
 swap_ints:	ds 1			; frame INTs since the screens last swapped
 spr_tab:	ds SPR_N * SE_SIZE	; the sprites' entries (sprites.asm; render.asm's spr_draw)
-rl_buf:		ds ROW_BYTES + 1	; the line being made (render.asm; its decoration may go a byte past)
 	display "low variables end: ",$
 	assert $ <= STACK_TOP - 256
 
