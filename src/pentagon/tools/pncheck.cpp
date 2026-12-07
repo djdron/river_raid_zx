@@ -14,7 +14,8 @@
 //   stays full; NXGAME=n (the made-up player's): game n, started at once; PNPROF=file: the
 //   ticks spent at each address (bank 0's and bank 7's $C000- together); PNSLOW=file: the
 //   same for the pictures shown 2 frames after the last and those later (tools/slow.py: by
-//   function, a picture's average; bank 7's $C000- apart); PNLINES=file: each river line
+//   function, a picture's average; bank 7's $C000- apart); PNOVER=file: each picture later
+//   than 2 frames, its ticks at each address (tools/over.py: by function); PNLINES=file: each river line
 //   made (its 30 bytes, from its code: two builds' to compare); PNALL=1: all of a
 //   frame's differences (PNSHORT=1: the pictures shown after fewer than 3 frames); PNWAV=file: the AY's tones (its registers after each of the game's
 //   frames, as square waves), PNWAVCPP=file: the C++ port's pure tones (POKEY's channels
@@ -433,6 +434,8 @@ int main(int argc, char **argv) {
 	// $C000-: the game's), for ../tools/prof.py-like sums
 	const char *profPath = std::getenv("PNPROF");
 	const char *slowPath = std::getenv("PNSLOW");
+	const char *overPath = std::getenv("PNOVER");
+	FILE *overFile = overPath ? std::fopen(overPath, "w") : nullptr;
 	static long long slowCur[0x20000], slowSum[2][0x20000];   // (+ $10000: bank 7's $C000-)
 	static std::vector<int> slowTouched;
 	long slowN[2] = {};
@@ -529,7 +532,7 @@ int main(int argc, char **argv) {
 			const long long t0 = comp->tickTotal;
 			compExec(comp);
 			if (profPath) prof[pc0] += comp->tickTotal - t0;
-			if (slowPath && !comp->cpu->flgHALT) {
+			if ((slowPath || overFile) && !comp->cpu->flgHALT) {
 				const int i = pc0 + (pc0 >= 0xC000 && (ram[5 * 0x4000 + (bank7ffdAt & 0x3FFF)] & 7) == 7 ? 0x10000 : 0);
 				if (!slowCur[i]) slowTouched.push_back(i);
 				slowCur[i] += comp->tickTotal - t0;
@@ -548,9 +551,13 @@ int main(int argc, char **argv) {
 					if (k < 3 && std::getenv("PNSHORT")) std::printf("frame %d: a picture after %d frames\n", curFrame, k);
 				}
 				else firstShown = t;
-				if (slowPath && lastShown >= 0) {
-					const int w = (t - lastShown + kFrameTicks / 2) / kFrameTicks > 2;
+				if ((slowPath || overFile) && lastShown >= 0) {
+					const int k = int((t - lastShown + kFrameTicks / 2) / kFrameTicks), w = k > 2;
 					slowN[w]++;
+					if (overFile && w) {   // this picture's frames, at each address
+						std::fprintf(overFile, "picture %d %d\n", curFrame, k);
+						for (int i : slowTouched) std::fprintf(overFile, "%05X %lld\n", i, slowCur[i]);
+					}
 					for (int i : slowTouched) { slowSum[w][i] += slowCur[i]; slowCur[i] = 0; }
 					slowTouched.clear();
 				}
@@ -664,6 +671,7 @@ int main(int argc, char **argv) {
 		"  took the place of: %d old (the ring: %d bytes)\n", slotErrors ? "ERRORS" : "right", codeMax, oldestDrawn, youngestTaken, ringSize);
 	if (youngestTaken <= oldestDrawn) std::printf("the lines' ring: too small (a line still needed taken over)\n"), errors++;
 	if (slotErrors) errors++;
+	if (overFile) std::fclose(overFile);
 	if (slowPath) {
 		FILE *sf = std::fopen(slowPath, "w");
 		std::fprintf(sf, "pictures %ld %ld\n", slowN[0], slowN[1]);
