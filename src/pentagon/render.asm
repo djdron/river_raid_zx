@@ -581,7 +581,8 @@ rl_draw:
 	ld a,255
 ; DE's dots from dot C to clock A's (RL_CLOCK0 the line's clock 0, 160 of them; clock k
 ; dot k + (k + 1) / 2; none if not past C) the pattern H; B the byte's dots so far (C not on
-; a byte's start), DE that byte. L spent
+; a byte's start), DE that byte (in rl_buf: its page's rl_mask, rl_mask2; INC E). HL, IXL
+; spent
 rl_run:	sub RL_CLOCK0			; A: the line's clock (0-160), its dot (0-240)
 	jr nc,1F
 	xor a
@@ -599,53 +600,50 @@ rl_run:	sub RL_CLOCK0			; A: the line's clock (0-160), its dot (0-240)
 	xor c
 	and $F8
 	jr nz,.cross
-	push de				; in C's byte: B + the pattern's dots C to L (fill_l's
-	ld d,high fill_l		; from C on, less those from L on)
-	ld a,c
+	ld a,c				; in C's byte: B + the pattern's dots C to L
 	and 7
-	or low fill_l
-	ld e,a
-	ld a,(de)
+	add a,a
+	add a,a
+	add a,a
 	ld c,a
 	ld a,l
 	and 7
-	or low fill_l
+	or c
+	add a,low rl_mask2
+	ld c,e
 	ld e,a
 	ld a,(de)
-	xor c
-	pop de
+	ld e,c
 	and h
 	or b
 	ld b,a
 	ld c,l
 	ret
-.cross	push de				; C's byte: B + the pattern's dots from C, out
-	ld d,high fill_l
-	ld a,c
-	and 7
-	or low fill_l
-	ld e,a
-	ld a,(de)
-	pop de
-	and h
-	or b
-	ld (de),a
-	inc de
-	ld a,c				; the bytes between: the pattern (into .fill: 2 bytes of
-	and $F8				; code each)
-	ld c,a
-	ld a,l
+.cross	ld a,c				; IXL: the bytes between (into .fill: 2 bytes of code
+	and $F8				; each from its end)
+	neg
+	add a,l
 	and $F8
-	sub c
 	rrca
 	rrca
 	sub 2
-	ld b,h
-	push hl
-	ld c,a
+	ld ixl,a
+	ld a,c				; C's byte: B + the pattern's dots from C, out
+	and 7
+	or low rl_mask
+	ld c,e
+	ld e,a
+	ld a,(de)
+	ld e,c
+	and h
+	or b
+	ld (de),a
+	inc e
+	ld b,h				; (B, C: the pattern, the dot it ends at)
+	ld c,l
 	ld hl,.end
 	ld a,l
-	sub c
+	sub ixl
 	ld l,a
 	jr nc,1F
 	dec h
@@ -653,23 +651,20 @@ rl_run:	sub RL_CLOCK0			; A: the line's clock (0-160), its dot (0-240)
 	jp (hl)
 .fill	rept ROW_BYTES - 1
 	ld (de),a
-	inc de
+	inc e
 	endr
-.end	pop hl				; L's byte: the pattern's dots before L
-	push de
-	ld d,high fill_l
-	ld a,l
+.end	ld a,c				; L's byte: the pattern's dots before L
 	and 7
-	or low fill_l
+	or low rl_mask
+	ld l,e
 	ld e,a
 	ld a,(de)
-	pop de
+	ld e,l
 	cpl
-	and h
+	and b
 	ld b,a
-	ld c,l
 	ret
-	assert (low fill_l & 7) == 0
+	assert (low rl_mask & 7) == 0
 
 ; DE: river row B's first byte in screen A (A spent)
 row_addr:
@@ -973,12 +968,6 @@ needle_put:
 ; SPR_DRAW_AT, in bank 7 (which is in while it runs: the sprites' pictures)
 SPR_DRAW_AT	equ $F700
 	assert shapes4 + 6 * 256 <= SPR_DRAW_AT
-
-; Masks: the first byte's from dot 0-7 of it on, the last's to dot 0-7 of it
-	align 16
-fill_l:	db $FF, $7F, $3F, $1F, $0F, $07, $03, $01
-fill_r:	db $80, $C0, $E0, $F0, $F8, $FC, $FE, $FF
-	assert high fill_l == high (fill_r + 7)
 
 	align 32
 rl_n:		ds 8			; the line being made: its numbers (eg_*, bg_*)

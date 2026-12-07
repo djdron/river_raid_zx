@@ -333,6 +333,7 @@ start:
 	call shapes_make		; the cartridge's shapes made wide (render_init.asm)
 	call spr_install
 	call pp_make			; pic_draw's blocks (render_init.asm)
+	call rl_masks
 	call pn_init			; the panel's characters (panel_pn.asm)
 	call pd_init
 	call ay_tables			; the AY's tones (sound_ay.asm), quiet
@@ -557,6 +558,14 @@ pokey_audc:	ds 4			; AUDC1-4
 	assert $ <= $10000
 
 ; ------------------------------------------------------------------------------------------
+; rl_run's masks (render.asm; made by render_init.asm's rl_masks) after the INT's table, in
+; rl_buf's page
+	org $5C01
+rl_mask2:	ds 64			; the dots c to l of a byte (8 c + l)
+	org $5C48
+rl_mask:	ds 8			; a byte's dots from dot n on
+	assert $ <= INT_AT && high rl_mask2 == high rl_buf && high rl_mask == high rl_buf
+
 ; Variables beside the stack ($5C5F-)
 	org INT_AT + 3
 rl_buf:		ds ROW_BYTES + 1	; the line being made (render.asm; its decoration may go a byte

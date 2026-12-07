@@ -256,6 +256,34 @@ pp_make:
 	jr c,1B
 	ret
 
+; rl_run's masks (river_raid.asm: rl_mask, rl_mask2)
+rl_masks:
+	ld hl,rl_mask
+	ld a,$FF
+1:	ld (hl),a
+	inc l
+	srl a
+	jr nz,1B
+	ld de,rl_mask2
+	ld hl,rl_mask
+	ld b,8
+1:	ld c,(hl)
+	push hl
+	ld hl,rl_mask
+	push bc
+	ld b,8
+2:	ld a,(hl)
+	xor c
+	ld (de),a
+	inc e
+	inc l
+	djnz 2B
+	pop bc
+	pop hl
+	inc l
+	djnz 1B
+	ret
+
 ; spr_draw into bank 7 (SPR_DRAW_AT)
 spr_install:
 	call bank_pic

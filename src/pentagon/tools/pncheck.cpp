@@ -14,7 +14,8 @@
 //   stays full; NXGAME=n (the made-up player's): game n, started at once; PNPROF=file: the
 //   ticks spent at each address (bank 0's and bank 7's $C000- together); PNSLOW=file: the
 //   same for the pictures shown 2 frames after the last and those later (tools/slow.py: by
-//   function, a picture's average; bank 7's $C000- apart); PNALL=1: all of a
+//   function, a picture's average; bank 7's $C000- apart); PNLINES=file: each river line
+//   made (its 30 bytes, from its code: two builds' to compare); PNALL=1: all of a
 //   frame's differences (PNSHORT=1: the pictures shown after fewer than 3 frames); PNWAV=file: the AY's tones (its registers after each of the game's
 //   frames, as square waves), PNWAVCPP=file: the C++ port's pure tones (POKEY's channels
 //   playing one; the rest left out), 16-bit WAVs at 44 100 a second to listen to
@@ -496,6 +497,7 @@ int main(int argc, char **argv) {
 					lineAt[o] = 0;
 				}
 			}
+			if (const char *lp = std::getenv("PNLINES")) { static FILE *lf = std::fopen(lp, "w"); for (int i = 0; i < 30; i++) std::fprintf(lf, "%02X", got[i]); std::fprintf(lf, "\n"); }
 			std::memcpy(lineBytes[top], got, 30);
 			lineAt[top] = a;
 			lineLen[top] = std::max(n, 1);
