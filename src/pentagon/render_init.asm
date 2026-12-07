@@ -214,6 +214,49 @@ st_even:	db 2, 1, 2, 1, 2, 1, 2, 1
 st_odd:		db 1, 2, 1, 2, 1, 2, 1, 2
 st_three:	db 3, 3, 3, 3, 3, 3, 3, 3
 
+; pic_piece's blocks (render.asm: pp_rows), rows 1-159
+pp_make:
+	ld hl,pp_rows
+	ld c,1
+1:	ld b,c				; (row_addr: DE its first byte in screen A)
+	call row_addr
+	ld (hl),$31			; LD SP,nn: its end at $C000
+	inc hl
+	ld a,e
+	add a,ROW_BYTES
+	ld (hl),a
+	inc hl
+	ld a,d
+	or $80
+	ld (hl),a
+	inc hl
+	ld (hl),$FD			; LD IY,nn: the next block, or pp_end
+	inc hl
+	ld (hl),$21
+	inc hl
+	ld a,c
+	inc a
+	and PIECE_ROWS - 1
+	ld de,pp_end
+	jr z,2F
+	ld d,h
+	ld e,l
+	inc de
+	inc de
+	inc de
+2:	ld (hl),e
+	inc hl
+	ld (hl),d
+	inc hl
+	ld (hl),$E9			; JP (HL)
+	inc hl
+	inc c
+	ld a,c
+	cp RIVER_LINES
+	jr c,1B
+	ret
+	assert (PIECE_ROWS & (PIECE_ROWS - 1)) == 0
+
 ; spr_draw into bank 7 (SPR_DRAW_AT)
 spr_install:
 	call bank_pic

@@ -343,6 +343,7 @@ start:
 	call screens_init		; both screens: the river's rows white, the rest black
 	call shapes_make		; the cartridge's shapes made wide (render_init.asm)
 	call spr_install
+	call pp_make			; pic_piece's blocks (render_init.asm)
 	call pn_init			; the panel's characters (panel_pn.asm)
 	call pd_init
 	call ay_tables			; the AY's tones (sound_ay.asm), quiet
@@ -576,7 +577,7 @@ pic_phase:	ds 1			; the picture: PIC_NEED, PIC_DRAW, PIC_READY
 attrs_b:	ds 1			; screen B's attributes set (black before)
 swap_ints:	ds 1			; frame INTs since the screens last swapped
 	display "low variables end: ",$
-	assert $ <= STACK_TOP - 256
+	assert $ <= SL_D		; (render.asm: the lines' slots after them)
 
 	ifdef TEST
 	savebin "build/pn_page2.bin",$8000,$2000

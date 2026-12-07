@@ -18,17 +18,24 @@ ROW_BYTES	equ 30			; a river row's bytes
 LN_SIZE		equ 66			; a line's code (15 x 4 + 3 + 2 at most)
 ; The slots, runs of them (none in bank 7: the picture may be drawn with bank 5 at $C000):
 ; idx 0- in bank 2 after the program (where the cartridge's unused part is), then the Atari's
-; RAM's free $0100-$04FF and $0B00-$0FFF
+; RAM's free $0100-$04FF and $0B00-$0FFF, then the low memory's under the stack
 SL_A		equ $8C40		; (river_raid.asm: resident_end at most)
-SL_A_END	equ $B48D		; (the cartridge's data from there)
+SL_A_END	equ pp_rows
+; Rows 1-159's blocks (pic_piece's; made at the start, render_init.asm: pp_make), 8 bytes each:
+; LD SP with the row's end (the screen at $C000), LD IY with the next block (the piece's last
+; row's: pp_end), JP (HL) (the row's line's code); before the cartridge's data ($B48D)
+pp_rows		equ $B48D - 8 * (RIVER_LINES - 1)
 SL_B		equ ATARI + $0100
 SL_B_END	equ ATARI + $0500
 SL_C		equ ATARI + $0B00	; (vars.inc: TEXT_LO, PANEL from $1000)
 SL_C_END	equ ATARI + $1000
+SL_D		equ $5C68		; (river_raid.asm: the low variables before, the stack after)
+SL_D_END	equ STACK_TOP - 128
 SL_NA		equ (SL_A_END - SL_A) / LN_SIZE
 SL_NB		equ (SL_B_END - SL_B) / LN_SIZE
 SL_NC		equ (SL_C_END - SL_C) / LN_SIZE
-LN_SLOTS	equ SL_NA + SL_NB + SL_NC
+SL_ND		equ (SL_D_END - SL_D) / LN_SIZE
+LN_SLOTS	equ SL_NA + SL_NB + SL_NC + SL_ND
 	assert LN_SLOTS >= 180 && LN_SLOTS < 256
 PIECE_ROWS	equ 16			; pic_piece's rows
 PIC_NEED	equ 0			; pic_phase: the next frame to take the picture,
@@ -131,6 +138,10 @@ slot_at:
 	jr c,.at
 	sub SL_NB
 	ld hl,SL_C
+	cp SL_NC
+	jr c,.at
+	sub SL_NC
+	ld hl,SL_D
 .at	push de				; + LN_SIZE A
 	ld e,a
 	ld d,0
@@ -626,84 +637,57 @@ pic_start:
 	jr z,1F
 	xor a
 1:	ld (pc_hi),a
+	or a				; its bank: A's 5, B's 7
+	ld a,5
+	jr z,1F
+	ld a,SCREEN_B
+1:	ld (pc_bank),a
 	ret
 
-; The picture's next piece: PIECE_ROWS rows (2 characters' rows), from the top down: per row
-; the stack at its end (IX), its line's code (HL: each line's code puts the next's there),
-; back at pp_next (IY). Meanwhile the INT's irq_copy (river_raid.asm), which only
+; The picture's next piece: PIECE_ROWS rows, from the top down, with the screen not shown at
+; $C000 (bank 5 for A, 7 for B): per row (pp_rows, a block each) the stack at its end, back
+; there at the next block (IY), its line's code (HL: each line's code puts the next's there);
+; past the piece's last, pp_end. Meanwhile the INT's irq_copy (river_raid.asm), which only
 ; pushes its return under the stack: into what is still to be pushed, or the byte before the
-; row (column 0, or the row 8 above's column 31: black on black). The last piece: the sprites
+; row (column 0, or the row 8 above's column 31: black on black). The top row black (its line
+; not drawn: after it the INT's push would go below the screen, into bank 2). The last piece:
+; the sprites
 pic_piece:
 	TM_COLOUR TM_APPLY
-	call bank_pic
-	ld a,(pc_rows)			; C: the top row of the character's rows
+	ld a,(pc_bank)
+	call bank_sel
+	ld a,(pc_rows)			; C: the piece's top row
 	neg
 	add a,RIVER_LINES
 	ld c,a
 	ld a,(pc_rows)
 	sub PIECE_ROWS
 	ld (pc_rows),a
-	ld a,PIECE_ROWS / 8
-	ld (pc_chars),a
 	ld hl,irq_copy
 	ld (INT_AT + 1),hl
-	ld hl,(pc_slot)
-	ld iy,pp_next
 	ld (pc_sp),sp
 	ld a,c
 	or a
-	jr nz,pp_char
-	ld a,(pc_hi)			; the top row black, its line not drawn (after that row the
-	or $40				; INT's push would go below screen A: into the ROM)
-	ld d,a
-	ld ixh,a
-	ld e,SCREEN_COL
+	jr nz,1F
+	ld hl,$C000 + SCREEN_COL	; the top row
 	ld a,$FF
 	ld b,ROW_BYTES
-1:	ld (de),a
-	inc e
-	djnz 1B
-	ld ixl,SCREEN_COL + ROW_BYTES	; (pp_next: the row below)
-	ld b,8
-pp_next	dec b
-	jr z,pp_down
-	inc ixh				; the row below in the character
-	ld sp,ix
-	jp (hl)
-pp_down	ld a,(pc_chars)			; the character's rows done: the one below, if any
-	dec a
-	jr z,pp_end
-	ld (pc_chars),a
-	ld a,ixl			; IX: the character below's first row's end: 32 on in the
-	add a,32			; third (its last row's high byte - 7), or the next third's
-	ld ixl,a			; (+ 1)
-	ld a,ixh
-	jr c,1F
-	sub 8
-1:	inc a
-	ld ixh,a
-	ld b,8
-	ld sp,ix
-	jp (hl)
-pp_char	ld a,c				; IX: row C's end (row_addr's)
-	and $38
-	add a,a
-	add a,a
-	add a,SCREEN_COL + ROW_BYTES
-	ld ixl,a
-	ld a,c
-	and $C0
-	rrca
-	rrca
-	rrca
-	or $40
-	ld ixh,a
-	ld a,(pc_hi)
-	or ixh
-	ld ixh,a
-	ld b,8
-	ld sp,ix
-	jp (hl)
+2:	ld (hl),a
+	inc l
+	djnz 2B
+	inc c
+1:	ld l,c				; IX: row C's block
+	ld h,0
+	dec l
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	ld de,pp_rows
+	add hl,de
+	push hl
+	pop ix
+	ld hl,(pc_slot)
+	jp (ix)
 pp_end	ld sp,(pc_sp)
 	ld (pc_slot),hl
 	ld hl,irq
@@ -711,12 +695,13 @@ pp_end	ld sp,(pc_sp)
 	ld a,(pc_rows)
 	or a
 	jp nz,bank_game
-	ld a,(pc_hi)			; the last: the sprites over it, ready
+	call bank_pic			; the last: the sprites over it (bank 7's), ready
+	ld a,(pc_hi)
 	call spr_draw
 	ld a,PIC_READY
 	ld (pic_phase),a
 	jp bank_game
-	assert RIVER_LINES % PIECE_ROWS == 0 && PIECE_ROWS % 8 == 0 && RIVER_TOP == 0
+	assert RIVER_LINES % PIECE_ROWS == 0 && RIVER_TOP == 0
 
 ; A black row's code (every row's while the picture is black; the slots' at first: JP here)
 black_code:
@@ -958,7 +943,7 @@ pc_rows:	ds 1			; pic_piece: the rows still to draw (from the top),
 pc_slot:	ds 2			; the next one's code,
 pc_hi:		ds 1			; the screen's high bytes' addition ($80: B),
 pc_black:	ds 1			; all black,
-pc_chars:	ds 1			; the piece's characters' rows still to draw,
+pc_bank:	ds 1			; the screen's bank,
 pc_sp:		ds 2			; the stack
 pic_ahead:	ds 1			; the game's frames since the picture was taken (to PIC_AHEAD)
 cl_idx:		ds 1			; the newest line's slot
