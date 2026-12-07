@@ -12,7 +12,9 @@
 //   of seed 1 if no -bot)
 //   PNBRIDGE=n: every game starts at bridge n; PNGHOST=1: the plane cannot crash, the fuel
 //   stays full; NXGAME=n (the made-up player's): game n, started at once; PNPROF=file: the
-//   ticks spent at each address (bank 0's and bank 7's $C000- together); PNALL=1: all of a
+//   ticks spent at each address (bank 0's and bank 7's $C000- together); PNSLOW=file: the
+//   same for the pictures shown 2 frames after the last and those later (tools/slow.py: by
+//   function, a picture's average; bank 7's $C000- apart); PNALL=1: all of a
 //   frame's differences (PNSHORT=1: the pictures shown after fewer than 3 frames); PNWAV=file: the AY's tones (its registers after each of the game's
 //   frames, as square waves), PNWAVCPP=file: the C++ port's pure tones (POKEY's channels
 //   playing one; the rest left out), 16-bit WAVs at 44 100 a second to listen to
@@ -429,6 +431,11 @@ int main(int argc, char **argv) {
 	// PNPROF=file: the ticks spent at each instruction (by its address; bank 0 and 7 share
 	// $C000-: the game's), for ../tools/prof.py-like sums
 	const char *profPath = std::getenv("PNPROF");
+	const char *slowPath = std::getenv("PNSLOW");
+	static long long slowCur[0x20000], slowSum[2][0x20000];   // (+ $10000: bank 7's $C000-)
+	static std::vector<int> slowTouched;
+	long slowN[2] = {};
+	const uint16_t bank7ffdAt = symbol(dir, "bank_7ffd");
 	static long long prof[0x10000];
 	const uint16_t lineHook = uint16_t(code[3] | code[4] << 8), irqAt = symbol(dir, "irq");
 	long linesNow = 0;
@@ -520,6 +527,11 @@ int main(int argc, char **argv) {
 			const long long t0 = comp->tickTotal;
 			compExec(comp);
 			if (profPath) prof[pc0] += comp->tickTotal - t0;
+			if (slowPath && !comp->cpu->flgHALT) {
+				const int i = pc0 + (pc0 >= 0xC000 && (ram[5 * 0x4000 + (bank7ffdAt & 0x3FFF)] & 7) == 7 ? 0x10000 : 0);
+				if (!slowCur[i]) slowTouched.push_back(i);
+				slowCur[i] += comp->tickTotal - t0;
+			}
 			const uint16_t pc = comp->cpu->regPC;
 			// (the INT's return to a hook is not a second visit: an INT that came just as the
 			// program got there)
@@ -534,6 +546,12 @@ int main(int argc, char **argv) {
 					if (k < 3 && std::getenv("PNSHORT")) std::printf("frame %d: a picture after %d frames\n", curFrame, k);
 				}
 				else firstShown = t;
+				if (slowPath && lastShown >= 0) {
+					const int w = (t - lastShown + kFrameTicks / 2) / kFrameTicks > 2;
+					slowN[w]++;
+					for (int i : slowTouched) { slowSum[w][i] += slowCur[i]; slowCur[i] = 0; }
+					slowTouched.clear();
+				}
 				lastShown = t;
 				pictures++;
 			}
@@ -644,6 +662,12 @@ int main(int argc, char **argv) {
 		"  took the place of: %d old (the ring: %d bytes)\n", slotErrors ? "ERRORS" : "right", codeMax, oldestDrawn, youngestTaken, ringSize);
 	if (youngestTaken <= oldestDrawn) std::printf("the lines' ring: too small (a line still needed taken over)\n"), errors++;
 	if (slotErrors) errors++;
+	if (slowPath) {
+		FILE *sf = std::fopen(slowPath, "w");
+		std::fprintf(sf, "pictures %ld %ld\n", slowN[0], slowN[1]);
+		for (int a = 0; a < 0x20000; a++) if (slowSum[0][a] || slowSum[1][a]) std::fprintf(sf, "%05X %lld %lld\n", a, slowSum[0][a], slowSum[1][a]);
+		std::fclose(sf);
+	}
 	if (profPath) {
 		FILE *pf = std::fopen(profPath, "w");
 		for (int a = 0; a < 0x10000; a++) if (prof[a]) std::fprintf(pf, "%04X %lld\n", a, prof[a]);
