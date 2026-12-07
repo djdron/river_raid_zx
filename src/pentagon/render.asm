@@ -9,8 +9,8 @@
 ; (ln_ring), after the line before's (from the start again where the longest would not fit),
 ; its place in ln_lo, ln_hi by its number. The colours dithered by the line's place in the ring
 ; of the lines' numbers (drot: the water mostly white, the edge every other dot, the bank mostly black).
-; Each picture (pic_start, pic_draw) the screen not shown gets the 160 lines from the
-; display's span_top on, each by its code with the stack at the row's end.
+; Each picture (pic_start, pic_draw, behind the beam: main_frame) screen A gets the 160 lines
+; from the display's span_top on, each by its code with the stack at the row's end.
 ; Dots set are black (ink), clear white (paper).
 
 RL_CLOCK0	equ 48			; the line's clock 0 (the Atari's 160 in the middle: clock 128 the
@@ -33,9 +33,8 @@ pp_rows		equ ATARI + $0B00
 ln_lo		equ ATARI + $0100	; each line's code's place (by its number; black_code: none)
 ln_hi		equ ATARI + $0200
 rl_dots		equ ATARI + $0300	; rl_run: clock A's dot (render_init.asm: rl_masks)
-PIC_NEED	equ 0			; pic_phase: the next frame to take the picture,
-PIC_DRAW	equ 1			; being drawn (pic_start to pic_draw's end),
-PIC_READY	equ 2			; drawn: shown at the next INT
+PIC_NEED	equ 0			; pic_phase: no picture to draw (restart, pic_draw),
+PIC_READY	equ 1			; its frame worked out (pic_start): pic_draw next
 
 ; After the display (each game frame's): the picture shows the lines from span_top
 display_done:
@@ -690,7 +689,7 @@ row_addr:
 	ret
 
 ; The picture of the frame that took it (pic_start, right after it: the display's top line
-; rd_top, the sprites' entries) into the screen not shown (pic_draw: the river from the top
+; rd_top, the sprites' entries) into screen A (pic_draw: the river from the top
 ; down, then the sprites over it); all black while the reset's picture is cleared and while the
 ; colours are off
 pic_start:
@@ -794,8 +793,7 @@ pic_draw:
 	ld bc,$FFFF			; (the lines' PUSH BC: black)
 	jp pp_rows
 pp_end	ld sp,(pc_sp)
-	xor a				; the sprites over it (screen A), ready
-	call spr_draw
+	call spr_draw			; the sprites over it
 	BANK GAME_BANK
 	ld a,PIC_NEED
 	ld (pic_phase),a
@@ -1040,11 +1038,9 @@ pd_on:		ds 1			; a decoration's row on the line being made (pn_deco),
 pd_byte:	ds 1			; its byte,
 pd_width:	ds 1			; its width,
 pd_bitmap:	ds 2			; its bytes
-sd_hi:		ds 1			; spr_draw: the screen's high bytes ($40: screen A),
-sd_w:		ds 1			; the entry's width,
+sd_w:		ds 1			; spr_draw: the entry's width,
 sd_next:	ds 2			; the next entry
 pc_code:	ds 2			; pic_draw: the second row's code,
-pc_hi:		ds 1			; the screen's high bytes' addition (0: screen A; the checks'),
 pc_black:	ds 1			; all black,
 pc_sp:		ds 2			; the stack
 cl_ptr:		ds 2			; cl_line: the ring's next free place,

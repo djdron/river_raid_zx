@@ -82,7 +82,7 @@ ov_exp4		equ ATARI + $0600	; dh_obj's and spr_draw's: a byte's dots quadrupled (
 entry:	jp start
 	dw line_done			; for the checks: where a river line is ready,
 	dw step_done			; where one of the game's frames has been worked out,
-	dw shown			; and where a picture has just been shown
+	dw pic_draw			; and where a picture is drawn
 rnd_init:
 	db $01,$00,$00			; POKEY's counter at the first read (the checks set it)
 in_stick:	db $0F,$0F		; the controls of the frame (the checks set them)
@@ -162,7 +162,7 @@ PIC_BLACK	equ 2500
 main_frame:
 	ei
 	halt				; (irq: the interrupts off again)
-	ld a,(gf_due)			; the last picture's frame's rest
+.cycle	ld a,(gf_due)			; (the checks: a cycle's end)			; the last picture's frame's rest
 	or a
 	call nz,gf_c
 	xor a
@@ -190,7 +190,6 @@ main_frame:
 	or l
 	jr nz,3B
 4:	call pic_draw			; (render.asm)
-shown:					; (the checks: a picture shown)
 1:	call gf_b
 	call gf_c
 	ld a,1
@@ -559,7 +558,7 @@ rl_buf:		ds ROW_BYTES + 1	; the line being made (render.asm; its decoration may 
 	assert high rl_buf == high (rl_buf + ROW_BYTES)	; past; in a page: cl_line's DEC E)
 ints:		ds 1			; frame INTs not yet worked out (main_frame)
 shown_scr:	ds 1			; screen A's attributes still black (pic_draw)
-pic_phase:	ds 1			; the picture: PIC_NEED, PIC_DRAW, PIC_READY
+pic_phase:	ds 1			; the picture: PIC_NEED, PIC_READY
 ay_regs:	ds AYR			; ay_frame: the AY's tones (ay_out's order; sound_ay.asm)
 ay_mask:	ds 1			; (ay_tones.asm's: the channels on the AY)
 ay_ftab:	ds 2			; (ay_tones.asm: PAL's or NTSC's)

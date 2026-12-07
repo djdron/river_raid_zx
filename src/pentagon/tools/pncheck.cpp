@@ -3,7 +3,7 @@
 // after each of the game's frames: the river generator's state (RiverGen::diffWithRam), the
 // game's state (the fields of game_ram.cpp), the panel's characters. And the time: the game's
 // frames waiting for their turn (one a frame INT: none should wait long), how many of the
-// machine's frames each picture took, the work (the ticks not halted) a frame on average; the
+// machine's frames each cycle took (a picture each), the work (the ticks not halted) a frame on average; the
 // last picture written as a PPM.
 //
 // usage: pncheck <River_Raid.rom> <build dir> <frames> [picture.ppm] [-seed N] [-start N | -bot N | -stress]
@@ -12,12 +12,12 @@
 //   of seed 1 if no -bot)
 //   PNBRIDGE=n: every game starts at bridge n; PNGHOST=1: the plane cannot crash, the fuel
 //   stays full; NXGAME=n (the made-up player's): game n, started at once; PNPROF=file: the
-//   ticks spent at each address (bank 0's and bank 7's $C000- together); PNSLOW=file: the
-//   same for the pictures shown 2 frames after the last and those later (tools/slow.py: by
-//   function, a picture's average; bank 7's $C000- apart); PNOVER=file: each picture later
+//   ticks spent at each address (each bank's $C000- apart, as PNSLOW's); PNSLOW=file: the
+//   same for the cycles (a picture each) of 2 frames and those longer (tools/slow.py: by
+//   function, a cycle's average; each bank's $C000- apart); PNOVER=file: each cycle longer
 //   than 2 frames, its ticks at each address (tools/over.py: by function); PNLINES=file: each river line
 //   made (its 30 bytes, from its code: two builds' to compare); PNALL=1: all of a
-//   frame's differences (PNSHORT=1: the pictures shown after fewer than 3 frames); PNWAV=file: the AY's tones (its registers after each of the game's
+//   frame's differences; PNWAV=file: the AY's tones (its registers after each of the game's
 //   frames, as square waves), PNWAVCPP=file: the C++ port's pure tones (POKEY's channels
 //   playing one; the rest left out), 16-bit WAVs at 44 100 a second to listen to
 //        pncheck -trd <disk.trd | disk.scl> <build dir> <frames> <picture.ppm>: the disk booted on a Pentagon
@@ -307,10 +307,9 @@ int runDisk(int argc, char **argv) {
 	typed.push_back({sym, key('z')});
 	typed.push_back({key('r')});   // RUN (boot)
 	typed.push_back({key('\n')});   // Enter
-	const uint16_t shownAt = symbol(dir, "shown"), loadAt = symbol(dir, "load_rom"), startAt = symbol(dir, "start");
+	const uint16_t shownAt = symbol(dir, "pic_draw"), loadAt = symbol(dir, "load_rom"), startAt = symbol(dir, "start");
 	const uint16_t errAt = symbol(dir, "lr_derr");
 	long diskErrors = 0;
-	const uint16_t shownScrAt = symbol(dir, "shown_scr");
 	const long frames = std::atol(argv[4]);
 	const long long end = comp->tickTotal + frames * kFrameTicks;
 	long loads = 0, starts = 0, shows = 0;
@@ -424,14 +423,15 @@ int main(int argc, char **argv) {
 	random.nextFrame();
 	game.afterDisplay = [&] { if (ghost) game.ghost(); };
 
-	const uint16_t atari = symbol(dir, "ATARI"), textLoAt = symbol(dir, "TEXT_LO"), shownScrAt = symbol(dir, "shown_scr");
-	// the pictures: when each was shown; the ticks not halted; the frames waiting most
-	long long lastShown = -1, busyTicks = 0, firstShown = -1;
+	const uint16_t atari = symbol(dir, "ATARI"), textLoAt = symbol(dir, "TEXT_LO");
+	// the pictures: the first and last drawn, the cycles' frames (a picture each); the ticks not
+	// halted; the frames waiting most
+	long long lastShown = -1, busyTicks = 0, firstShown = -1, lastCycle = -1;
 	long pictures = 0;
 	int curFrame = 0, waitMax = 0, waitMaxFrame = 0;
 	long tvFrames[16] = {};
-	// PNPROF=file: the ticks spent at each instruction (by its address; bank 0 and 7 share
-	// $C000-: the game's), for ../tools/prof.py-like sums
+	// PNPROF=file: the ticks spent at each instruction (by its address, + $10000 n for bank n's
+	// $C000-, n > 0: tools/symmap.py)
 	const char *profPath = std::getenv("PNPROF");
 	const char *slowPath = std::getenv("PNSLOW");
 	const char *overPath = std::getenv("PNOVER");
@@ -441,7 +441,7 @@ int main(int argc, char **argv) {
 	static long long slowCur[0x80000], slowSum[2][0x80000];   // (+ $10000 n: bank n's $C000-, n > 0)
 	static std::vector<int> slowTouched;
 	long slowN[2] = {};
-	static long long prof[0x10000];
+	static long long prof[0x80000];
 	const uint16_t lineHook = uint16_t(code[3] | code[4] << 8), irqAt = symbol(dir, "irq");
 	long linesNow = 0;
 	// The river lines' code (render.asm: cl_line's ring): each new line's decoded and checked
@@ -450,7 +450,7 @@ int main(int argc, char **argv) {
 	// river rows the lines'
 	const uint16_t clDoneAt = symbol(dir, "cl_done"), imgClearAt = symbol(dir, "img_clear"), ppEndAt = symbol(dir, "pp_end");
 	const uint16_t lnLoAt = symbol(dir, "ln_lo"), lnHiAt = symbol(dir, "ln_hi"), rlBufAt = symbol(dir, "rl_buf"), spanTopAt = symbol(dir, "span_top");
-	const uint16_t rdTopAt = symbol(dir, "rd_top"), pcHiAt = symbol(dir, "pc_hi");
+	const uint16_t rdTopAt = symbol(dir, "rd_top");
 	const uint16_t pcBlackAt = symbol(dir, "pc_black"), blackCodeAt = symbol(dir, "black_code");
 	const uint16_t irqCopyAt = symbol(dir, "irq_copy");
 	const int ringSize = symbol(dir, "ln_ring_end") - symbol(dir, "ln_ring");
@@ -524,7 +524,7 @@ int main(int argc, char **argv) {
 					sprCur[k][1] += memAt(uint16_t(at + 1));
 				}
 			}
-			const int rdTop = memAt(rdTopAt), hi = memAt(pcHiAt), end = 160;
+			const int rdTop = memAt(rdTopAt), end = 160;
 			oldestDrawn = std::max(oldestDrawn, int(uint8_t(rdTop + 159 - memAt(spanTopAt))));   // the bottom row's line
 			const bool black = memAt(pcBlackAt) != 0;
 			for (int r = 0; r < end; r++) {
@@ -532,7 +532,7 @@ int main(int argc, char **argv) {
 				for (int i = 0; i < 30; i++) {
 					const uint8_t want = black || r == 0 ? 0xFF : lineBytes[uint8_t(rdTop + r)][i];
 					const uint16_t a = uint16_t(row + i);
-					const uint8_t have = hi ? ram[7 * 0x4000 + (a & 0x3FFF)] : ram[5 * 0x4000 + (a & 0x3FFF)];
+					const uint8_t have = ram[5 * 0x4000 + (a & 0x3FFF)];   // (screen A)
 					if (have != want) {
 						char b[96];
 						std::snprintf(b, sizeof b, "the picture's row %d byte %d: %02X, its line's %02X", r, i, have, want);
@@ -560,13 +560,14 @@ int main(int argc, char **argv) {
 	static long long beamPadT = 0;
 	static int beamRow = -1, beamSprRow = 0, beamSprRows = 0;
 	static FILE *beamFile = beamPath ? std::fopen(beamPath, "w") : nullptr;
+	const uint16_t cycleAt = symbol(dir, "main_frame.cycle");
 	auto runTo = [&](uint16_t hook) {
 		for (long n = 0; n < 50000000L; n++) {
 			const uint16_t pc0 = comp->cpu->regPC;
 			const long long t0 = comp->tickTotal;
 			const int bank0 = comp->mem->map[0xC0].num >> 6;   // (the bank at $C000 it ran in)
 			compExec(comp);
-			if (profPath) prof[pc0] += comp->tickTotal - t0;
+			if (profPath) prof[pc0 + (pc0 >= 0xC000 ? bank0 * 0x10000 : 0)] += comp->tickTotal - t0;
 			if ((slowPath || overFile) && !comp->cpu->flgHALT) {
 				const int i = pc0 + (pc0 >= 0xC000 ? bank0 * 0x10000 : 0);
 				if (!slowCur[i]) slowTouched.push_back(i);
@@ -576,10 +577,9 @@ int main(int argc, char **argv) {
 			// (the INT's return to a hook is not a second visit: an INT that came just as the
 			// program got there)
 			const bool fromInt = (pc0 >= irqAt && pc0 < irqAt + 32) || (pc0 >= irqCopyAt && pc0 < irqCopyAt + 32);
-			if (fromInt) continue;
+			if (fromInt && pc != cycleAt) continue;   // (the cycle's end: always from the INT)
 			if (beamFile) {
 				const long long t = comp->tickTotal;
-				const bool b7 = (comp->mem->map[0xC0].num >> 6) == 7;
 				auto rowEnd = [&] { if (beamRow >= 0) beamW.push_back({beamRow, 1, beamRowT - beamT0, t - beamT0, false}); beamRow = -1; };
 				auto sprEnd = [&] { if (beamSprT >= 0 && beamSprRows > 0) beamW.push_back({beamSprRow, beamSprRows, beamSprT - beamT0, t - beamT0, true}); beamSprT = -1; };
 				if (pc == 0x5C5C && beamT0 < 0) beamIntT = t;   // (INT_AT: the INT's JP)
@@ -587,7 +587,7 @@ int main(int argc, char **argv) {
 				if (pc == picDrawAt) { beamPad = int(t - beamPadT); beamW.clear(); beamT0 = t; beamS = int(t - beamIntT); beamW.push_back({0, 1, 0, 0, false}); }
 				else if (beamT0 >= 0 && pc >= ppRowsAt && pc < ppRowsAt + 8 * 159 && (pc - ppRowsAt) % 8 == 0) { rowEnd(); beamRow = (pc - ppRowsAt) / 8 + 1; beamRowT = t; }
 				else if (beamT0 >= 0 && pc == ppEndAt) rowEnd();
-				else if (beamT0 >= 0 && b7 && pc == sdEntryAt) {
+				else if (beamT0 >= 0 && pc == sdEntryAt) {
 					sprEnd();
 					const uint16_t e = uint16_t(comp->cpu->regHL);
 					if (memAt(e) != 0xFF) { beamSprRow = memAt(e); beamSprRows = memAt(uint16_t(e + 1)); beamSprT = t; }
@@ -600,16 +600,17 @@ int main(int argc, char **argv) {
 				}
 			}
 			if (!comp->cpu->flgHALT) busyTicks += comp->tickTotal - t0;
-			if (pc == shownHook) {
+			if (pc == shownHook) {   // a picture drawn
+				if (firstShown < 0) firstShown = comp->tickTotal;
+				lastShown = comp->tickTotal;
+				pictures++;
+			}
+			if (pc == cycleAt) {   // a cycle's end (the INT its HALT waited for): its frames
 				const long long t = comp->tickTotal;
-				if (lastShown >= 0) {
-					const int k = int((t - lastShown + kFrameTicks / 2) / kFrameTicks);
-					tvFrames[std::min(k, 15)]++;
-					if (k < 3 && std::getenv("PNSHORT")) std::printf("frame %d: a picture after %d frames\n", curFrame, k);
-				}
-				else firstShown = t;
-				if ((slowPath || overFile) && lastShown >= 0) {
-					const int k = int((t - lastShown + kFrameTicks / 2) / kFrameTicks), w = k > 2;
+				const int k = lastCycle >= 0 ? int((t - lastCycle + kFrameTicks / 2) / kFrameTicks) : 0;
+				if (lastCycle >= 0) tvFrames[std::min(k, 15)]++;
+				if ((slowPath || overFile) && lastCycle >= 0) {
+					const int w = k > 2;
 					slowN[w]++;
 					for (int k2 = 0; k2 < 16; k2++) { sprSum[w][k2][0] += sprCur[k2][0]; sprSum[w][k2][1] += sprCur[k2][1]; }
 					if (overFile && w) {   // this picture's frames, at each address
@@ -619,8 +620,7 @@ int main(int argc, char **argv) {
 					for (int i : slowTouched) { slowSum[w][i] += slowCur[i]; slowCur[i] = 0; }
 					slowTouched.clear();
 				}
-				lastShown = t;
-				pictures++;
+				lastCycle = t;
 			}
 			if (pc == lineHook) linesNow++;
 			if (pc == clDoneAt || pc == imgClearAt || pc == ppEndAt) checkSlots(pc);
@@ -716,7 +716,7 @@ int main(int argc, char **argv) {
 			}
 		}
 	}
-	std::printf("%d frames, %ld pictures; the machine's frames a picture took:", frames, pictures);
+	std::printf("%d frames, %ld pictures; the machine's frames a cycle took (a picture each):", frames, pictures);
 	long long tvSum = 0, tvN = 0;
 	for (int k = 0; k < 16; k++) if (tvFrames[k]) { std::printf(" %d: %ld", k, tvFrames[k]); tvSum += k * tvFrames[k]; tvN += tvFrames[k]; }
 	std::printf(" (%.1f a second)\n", tvN ? 50.0 * tvN / tvSum : 0.0);
@@ -751,7 +751,7 @@ int main(int argc, char **argv) {
 	}
 	if (profPath) {
 		FILE *pf = std::fopen(profPath, "w");
-		for (int a = 0; a < 0x10000; a++) if (prof[a]) std::fprintf(pf, "%04X %lld\n", a, prof[a]);
+		for (int a = 0; a < 0x80000; a++) if (prof[a]) std::fprintf(pf, "%05X %lld\n", a, prof[a]);
 		std::fclose(pf);
 	}
 	if (std::getenv("PNDUMP")) {   // the river's lines: the program's numbers (at the display's top) and C++ shores
@@ -804,6 +804,6 @@ int main(int argc, char **argv) {
 	};
 	if (wavPath) writeWav(wavPath, wavAy);
 	if (wavCppPath) writeWav(wavCppPath, wavCpp);
-	if (ppm) writeScreen(ram, readZ80(comp, shownScrAt) ? 7 : 5, ppm);
+	if (ppm) writeScreen(ram, 5, ppm);   // (screen A)
 	return errors ? 1 : 0;
 }

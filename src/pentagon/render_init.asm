@@ -631,8 +631,6 @@ spr_image:
 ; one after another (3, 4, 7 a row, made moved), each with its bank in (an object's: SPR_BANK, its place by its map; a player's:
 ; PL_BANK). IX, IY spent
 spr_draw:
-	or $40				; (the screen's: $40 A, $C0 B)
-	ld (sd_hi),a
 	ld hl,sd_order
 	ld (sd_next),hl
 .entry	ld hl,(sd_next)			; the next by its rows (sd_order: render.asm's pic_sort)
@@ -654,7 +652,7 @@ spr_draw:
 	inc l
 	add a,(hl)			; SE_COL
 	ld e,a
-	ld a,b				; D: its high byte (sd_hi's added)
+	ld a,b				; D: its high byte (screen A's $40 in)
 	and $C0
 	rrca
 	rrca
@@ -663,6 +661,7 @@ spr_draw:
 	ld a,b
 	and 7
 	or d
+	or $40
 	ld d,a
 	inc l
 	ld a,(hl)			; SE_LO, SE_HI
@@ -686,9 +685,7 @@ spr_draw:
 	call .place
 	jr .go
 .pl	BANK_BC PL_BANK
-.go	ld a,(sd_hi)			; HL: its first byte on the screen
-	or d
-	ld h,a
+.go	ld h,d				; HL: its first byte on the screen
 	ld l,e
 	ld a,(sd_w)
 	cp 3
