@@ -443,9 +443,7 @@ cl_line:
 	ex de,hl
 	push hl
 	ld de,rl_buf + ROW_BYTES - 1	; DE: the word's D (its E before it)
-	ld a,(de)			; BC: the word in DE (the first's unlike it)
-	cpl
-	ld b,a
+	ld bc,$FFFF			; BC: the word in DE ($FFFF: none yet, DE never loaded so)
 	ld ixl,ROW_BYTES / 2
 .w	ld a,(de)
 	dec e
@@ -454,6 +452,8 @@ cl_line:
 	ld a,(de)
 	cp c
 	jr nz,.e
+	inc a				; ($FFFF as in BC: DE not loaded yet, PUSH BC)
+	jr z,.ff
 .push	ld (hl),$D5			; PUSH DE: the word in DE
 .next	inc hl
 	dec e
@@ -503,6 +503,10 @@ cl_line:
 	inc hl
 	ld (hl),b
 	inc hl
+	jr .push
+.ff	ld a,b
+	inc a
+	jr z,.bc
 	jr .push
 	assert ROW_BYTES == 30
 
