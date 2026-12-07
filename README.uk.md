@@ -3,7 +3,8 @@
 [English](README.md) | [Русский](README.ru.md) | Українська | [Deutsch](README.de.md) | [Polski](README.pl.md) | [Italiano](README.it.md) | [Español](README.es.md) | [中文](README.zh.md) | [日本語](README.ja.md)
 
 River Raid (Activision, Atari 8-bit, 1983, авторка Керол Шоу) на сьогоднішніх машинах ZX
-Spectrum: **ZX Spectrum Next** і **TS-Conf** (ZX Evolution / Pentevo). Обидва порти зроблено
+Spectrum: **ZX Spectrum Next** і **TS-Conf** (ZX Evolution / Pentevo), а також на **Pentagon 128**.
+Усі порти зроблено
 на основі C++-порту [djdron/river_raid](https://github.com/djdron/river_raid): у ньому
 розібрано, як оригінал робить усе, і його звірено з оригіналом кадр за кадром. Логіка гри —
 як в оригіналі, кадр за кадром, у тій самій RAM за тими самими адресами; кожна машина показує
@@ -14,29 +15,29 @@ Spectrum: **ZX Spectrum Next** і **TS-Conf** (ZX Evolution / Pentevo). Обид
 
 ## Порти
 
-| | [ZX Spectrum Next](next/README.uk.md) | [TS-Conf](tsconf/README.uk.md) (ZX Evolution / Pentevo) |
-|---|---|---|
-| Файл | `river_raid.nex` (відкривається в Browser) | `river_raid.spg` (запускається з Wild Commander) |
-| ROM | `River_Raid.rom` у тій самій теці, що й .nex | `River_Raid.rom` будь-де на SD-картці (FAT16/32) |
-| Річка | Layer 2, точки берега кожного рядка малюються своїм індексом кольору (одна палітра) | режим 16 кольорів з апаратним прокручуванням, точки берега кожного рядка малюються своїм індексом кольору (одна палітра) |
-| Вороги, літак, ракети | спрайти | спрайти |
-| Панель, рядок, що біжить | tilemap | шар тайлів 1 (як tilemap у Next), спрайти |
-| Звук | POKEY емулює програма в ЦАП (zxnDMA), чисті тони на AY | чисті тони на AY, решта (шум, вибухи, ракета) на General Sound, якщо вона є (POKEY емулює власний Z80 карти), інакше на Covox (основний процесор, як на карті); моно |
-| Процесор | 28 МГц (встигає і на 14) | 14 МГц (на Covox встигає і на 7, з General Sound і на 3,5; на Covox на 3,5 лише тони AY) |
-| ТБ | PAL 50 Гц або NTSC 60 Гц (CAPS + 1) | PAL 50 Гц |
-| Докладно | [next/README.uk.md](next/README.uk.md) | [tsconf/README.uk.md](tsconf/README.uk.md) |
+| | [ZX Spectrum Next](next/README.uk.md) | [TS-Conf](tsconf/README.uk.md) (ZX Evolution / Pentevo) | [Pentagon 128](pentagon/README.uk.md) |
+|---|---|---|---|
+| Файл | `river_raid.nex` (відкривається в Browser) | `river_raid.spg` (запускається з Wild Commander) | `river_raid.scl`, диск TR-DOS (`RUN "RIVERRAI"`) |
+| ROM | `River_Raid.rom` у тій самій теці, що й .nex | `River_Raid.rom` будь-де на SD-картці (FAT16/32) | `RIVERRAI.D` на диску в дисководі A або B |
+| Річка | Layer 2, точки берега кожного рядка малюються своїм індексом кольору (одна палітра) | режим 16 кольорів з апаратним прокручуванням, точки берега кожного рядка малюються своїм індексом кольору (одна палітра) | екран Спектрума, чорно-білий: кожен рядок один раз перетворюється на код, який його виводить; картинка раз на 2 кадри малюється слідом за променем |
+| Вороги, літак, ракети | спрайти | спрайти | малюються поверх річки (їхні картинки готуються під час старту, уже зсунуті) |
+| Панель, рядок, що біжить | tilemap | шар тайлів 1 (як tilemap у Next), спрайти | символи панелі; без рядка, що біжить, і логотипа |
+| Звук | POKEY емулює програма в ЦАП (zxnDMA), чисті тони на AY | чисті тони на AY, решта (шум, вибухи, ракета) на General Sound, якщо вона є (POKEY емулює власний Z80 карти), інакше на Covox (основний процесор, як на карті); моно | чисті тони на AY; без шуму |
+| Процесор | 28 МГц (встигає і на 14) | 14 МГц (на Covox встигає і на 7, з General Sound і на 3,5; на Covox на 3,5 лише тони AY) | 3,5 МГц: 25 картинок за секунду, у найнавантаженіших місцях трохи повільніше |
+| ТБ | PAL 50 Гц або NTSC 60 Гц (CAPS + 1) | PAL 50 Гц | PAL 50 Гц |
+| Докладно | [next/README.uk.md](next/README.uk.md) | [tsconf/README.uk.md](tsconf/README.uk.md) | [pentagon/README.uk.md](pentagon/README.uk.md) |
 
-Гра готова на обох: attract mode, ігри 1-8 (старт з мосту 1, 5, 20 або 50; один гравець або
-двоє по черзі), літак, пальне й бази, вороги, танки, ракети гелікоптерів, мости, очки, життя,
-рекорд, пауза, панель і рядок, що біжить, з райдужним логотипом. На справжньому залізі поки не
-запускалися: обидва звіряються на емуляторі [Xpeccy+](https://github.com/dotkoval/xpeccy-plus)
-(його ядра Next і TSConf).
+Гра готова на всіх трьох: attract mode, ігри 1-8 (старт з мосту 1, 5, 20 або 50; один гравець
+або двоє по черзі), літак, пальне й бази, вороги, танки, ракети гелікоптерів, мости, очки,
+життя, рекорд, пауза, панель; на Next і TS-Conf ще рядок, що біжить, з райдужним логотипом,
+колір і всі звуки. На справжньому залізі поки не запускалися: усі звіряються на емуляторі
+[Xpeccy+](https://github.com/dotkoval/xpeccy-plus) (його ядра Next, TSConf і Pentagon).
 
 ## Де взяти
 
 Програми збираються на GitHub при кожному push:
-[Actions](https://github.com/djdron/river_raid_zx/actions), workflow `build`, два його артефакти: `river_raid.nex` і
-`river_raid.spg`. Потрібен свій `River_Raid.rom`: образ картриджа,
+[Actions](https://github.com/djdron/river_raid_zx/actions), workflow `build`, три його артефакти: `river_raid.nex`,
+`river_raid.spg` і `river_raid.scl`. Потрібен свій `River_Raid.rom`: образ картриджа,
 8192 байти, без заголовка (як у C++-порту). Без нього з'являється повідомлення з проханням
 його покласти, а після натискання клавіші програма шукає знову.
 
@@ -51,15 +52,16 @@ Spectrum: **ZX Spectrum Next** і **TS-Conf** (ZX Evolution / Pentevo). Обид
 | пауза | H | |
 
 На Next є ще кілька клавіш (PAL/NTSC, звук, частота процесора, час кадру на бордюрі):
-[next/README.uk.md](next/README.uk.md).
+[next/README.uk.md](next/README.uk.md). На TS-Conf і Pentagon клавіша T показує роботу кадру на
+бордюрі.
 
 ## Як перевіряється
 
-Усе, що змінює поведінку гри, робиться спершу в C++-порту, потім у спільному коді обох
+Усе, що змінює поведінку гри, робиться спершу в C++-порту, потім у спільному коді всіх
 портів (`src/`). У кожного порту своя перевірка: програма йде на ядрі Xpeccy+ без вікна поруч
 із C++-портом, з тим самим введенням і тим самим лічильником POKEY, і після кожного кадру вони
 порівнюються: стан гри, генератор річки, панель і картинка піксель у піксель (`make check` для
-обох, або `make -C src/next check`, `make -C src/tsconf check`; вигаданий гравець грає сотні
+всіх, або `make -C src/next check`, `make -C src/tsconf check`, `make -C src/pentagon check`; вигаданий гравець грає сотні
 тисяч кадрів). Програму для Next звірено ще й із самим оригінальним картриджем на libatari800
 (`make -C src/next check-original`).
 
@@ -67,8 +69,8 @@ Spectrum: **ZX Spectrum Next** і **TS-Conf** (ZX Evolution / Pentevo). Обид
 
 ```
 make deps          # sjasmplus, C++-порт і Xpeccy+ у deps/ (git, компілятор C/C++, make, cmake, zlib)
-make               # обидва: src/next/build/river_raid.nex, src/tsconf/build/river_raid.spg
-make -C src/next   # лише для Next (make -C src/tsconf: лише для TS-Conf)
+make               # усі: src/next/build/river_raid.nex, src/tsconf/build/river_raid.spg, src/pentagon/build/river_raid.scl
+make -C src/next   # лише для Next (make -C src/tsconf, make -C src/pentagon: лише для них)
 ```
 
 Для збирання потрібен лише sjasmplus; перевіркам — решта і ваш ROM у `rom/River_Raid.rom`.
@@ -77,17 +79,20 @@ make -C src/next   # лише для Next (make -C src/tsconf: лише для T
 
 | Шлях | Що |
 |---|---|
-| `src/` | спільний код обох портів: логіка гри, генератор річки, розстановка об'єктів і зіткнення, символи панелі, звуковий драйвер та емуляція POKEY (те, чим машини відрізняються, під `ifdef NEXTBUILD` / `TSBUILD`) |
+| `src/` | спільний код всіх портів: логіка гри, генератор річки, розстановка об'єктів і зіткнення, символи панелі, звуковий драйвер та емуляція POKEY (те, чим машини відрізняються, під `ifdef NEXTBUILD` / `TSBUILD` / `PNBUILD`) |
 | `src/next/` | власний код ZX Spectrum Next, його Makefile, інструменти й перевірки ([next/README.uk.md](next/README.uk.md)) |
 | `src/tsconf/` | власний код TS-Conf, його Makefile, інструменти й перевірки, програма для General Sound у `gs/` ([tsconf/README.uk.md](tsconf/README.uk.md)) |
-| `Makefile`, `tools/` | `make` і `make check` для обох портів, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
-| `.github/workflows/build.yml` | збирання на GitHub: .nex і .spg |
+| `src/pentagon/` | власний код Pentagon, його Makefile, інструменти й перевірки ([pentagon/README.uk.md](pentagon/README.uk.md)) |
+| `Makefile`, `tools/` | `make` і `make check` для всіх портів, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
+| `.github/workflows/build.yml` | збирання на GitHub: .nex, .spg і .scl |
 | [docs/HOW_IT_WORKS.uk.md](docs/HOW_IT_WORKS.uk.md) | як картинку, зіткнення і звук Atari зроблено на Next і на TS-Conf, для всіх |
 | [next/NOTES.uk.md](next/NOTES.uk.md) | як зроблено програму для Next і що з'ясувалося, з цифрами |
 | [tsconf/NOTES.uk.md](tsconf/NOTES.uk.md) | своє в порту для TS-Conf: плата, переривання, General Sound і Covox, старт, з цифрами |
-| [CODE.uk.md](CODE.uk.md) | спільний код обох портів за процедурами: гра, річка, зіткнення, звук |
+| [pentagon/NOTES.uk.md](pentagon/NOTES.uk.md) | своє в порту для Pentagon: картинка слідом за променем, код рядків річки, спрайти, диск, з цифрами |
+| [CODE.uk.md](CODE.uk.md) | спільний код всіх портів за процедурами: гра, річка, зіткнення, звук |
 | [next/CODE.uk.md](next/CODE.uk.md) | власні файли Next за процедурами, з цифрами, виміряними на ньому |
 | [tsconf/CODE.uk.md](tsconf/CODE.uk.md) | вихідний код для TS-Conf на асемблері за процедурами і чим дві машини відрізняються |
+| [pentagon/CODE.uk.md](pentagon/CODE.uk.md) | вихідний код для Pentagon на асемблері за процедурами |
 | [HANDOFF.uk.md](HANDOFF.uk.md) | стан проєкту, щоб продовжити роботу |
 
 ## Ліцензія

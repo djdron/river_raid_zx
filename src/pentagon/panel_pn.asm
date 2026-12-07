@@ -1,11 +1,11 @@
 ; The panel under the river: river_raid/port/src/status_bar.cpp (drawStatusBar, PAL's layout)
 ; in black and white, its 3 rows of 20 characters (PANEL: the score, the fuel gauge, the lives,
-; the bridge) and the fuel's needle, in rows 160-191 of both screens (the C++ port's rows less
+; the bridge) and the fuel's needle, in rows 160-191 of screen A (the C++ port's rows less
 ; 22: the scrolling line and the logo, below, left out). Not stretched as the river: a dot a
 ; colour clock, the screen's dot the clock (character c at dot 48 + 8 c: the screen's byte
-; 6 + c). Drawn when the game changes them (panel_put's list, pf_dirty): into both screens at
-; once (the game's frame, bank 0 in: char_put in bank 2 pages bank 7 in, the glyphs made wide
-; there, render_init.asm's pn_widen).
+; 6 + c). Drawn when the game changes them (panel_put's list, pf_dirty): into screen A (the
+; game's frame, bank 0 in: char_put in bank 2 puts PL_BANK in, the glyphs made wide there,
+; render_init.asm's pn_widen).
 
 PN_ROW0		equ 164			; the panel's rows' first screen rows (C++ 186, 198, 206)
 PN_ROW1		equ 176
@@ -130,7 +130,7 @@ pn_frame:
 	pop af
 	add a,40
 	; (falls through)
-; Panel position A's character into both screens
+; Panel position A's character into screen A
 pn_char:
 	ld l,a
 	ld h,high PANEL

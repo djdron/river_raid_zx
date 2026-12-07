@@ -309,7 +309,7 @@ start:
 	ld i,a
 	im 2
 	call init_tables
-	call screens_init		; both screens: the river's rows white, the rest black
+	call screens_init		; screen A: its bitmap clear (its attributes black)
 	call shapes_make		; the cartridge's shapes made wide (render_init.asm)
 	call spr_install
 	call pp_make			; pic_draw's blocks (render_init.asm)

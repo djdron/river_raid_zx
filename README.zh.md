@@ -3,32 +3,32 @@
 [English](README.md) | [Русский](README.ru.md) | [Українська](README.uk.md) | [Deutsch](README.de.md) | [Polski](README.pl.md) | [Italiano](README.it.md) | [Español](README.es.md) | 中文 | [日本語](README.ja.md)
 
 River Raid（Activision，Atari 8 位机，1983，作者 Carol Shaw）在今天的 ZX Spectrum 机器上：
-**ZX Spectrum Next** 和 **TS-Conf**（ZX Evolution / Pentevo）。两个移植都基于
+**ZX Spectrum Next** 和 **TS-Conf**（ZX Evolution / Pentevo），以及 **Pentagon 128**。所有移植都基于
 [djdron/river_raid](https://github.com/djdron/river_raid) 中的 C++ 移植：它弄清了原版如何完成每一件事，并与原版逐帧核对。游戏逻辑与原版一致，逐帧相同，使用同样的 RAM、同样的地址；每台机器用自己的硬件把它显示出来。
 
 非官方的爱好者项目，用于学习目的，与 Activision 和 Microsoft 无关。项目中不包含游戏本身：程序在运行时读取你自己的卡带映像。
 
-## 两个移植
+## 各移植
 
-| | [ZX Spectrum Next](next/README.zh.md) | [TS-Conf](tsconf/README.zh.md)（ZX Evolution / Pentevo） |
-|---|---|---|
-| 文件 | `river_raid.nex`（在 Browser 中打开） | `river_raid.spg`（从 Wild Commander 启动） |
-| ROM | `River_Raid.rom` 与 .nex 放在同一文件夹 | `River_Raid.rom` 放在 SD 卡上任意位置（FAT16/32） |
-| 河流 | Layer 2，每行的河岸点用其颜色的调色板项绘制（一套调色板） | 16 色模式，硬件卷动，每行的河岸点用其颜色的调色板项绘制（一套调色板） |
-| 敌人、飞机、导弹 | 精灵 | 精灵 |
-| 面板、滚动字幕 | tilemap | 图块层 1（与 Next 的 tilemap 一样）、精灵 |
-| 声音 | 程序模拟 POKEY 输出到 DAC（zxnDMA），纯音在 AY 上 | 纯音在 AY 上，其余（噪声、爆炸、导弹）有 General Sound 时在它上面（由卡自己的 Z80 模拟 POKEY），否则在 Covox 上（由主 CPU 像声卡那样模拟）；单声道 |
-| CPU | 28 MHz（14 MHz 也够） | 14 MHz（用 Covox 时 7 MHz 也够，有 General Sound 时 3.5 MHz 也够；用 Covox 时在 3.5 MHz 只有 AY 的纯音） |
-| 电视制式 | PAL 50 Hz 或 NTSC 60 Hz（CAPS + 1） | PAL 50 Hz |
-| 详细说明 | [next/README.zh.md](next/README.zh.md) | [tsconf/README.zh.md](tsconf/README.zh.md) |
+| | [ZX Spectrum Next](next/README.zh.md) | [TS-Conf](tsconf/README.zh.md)（ZX Evolution / Pentevo） | [Pentagon 128](pentagon/README.zh.md) |
+|---|---|---|---|
+| 文件 | `river_raid.nex`（在 Browser 中打开） | `river_raid.spg`（从 Wild Commander 启动） | `river_raid.scl`，一张 TR-DOS 磁盘（`RUN "RIVERRAI"`） |
+| ROM | `River_Raid.rom` 与 .nex 放在同一文件夹 | `River_Raid.rom` 放在 SD 卡上任意位置（FAT16/32） | 驱动器 A 或 B 中磁盘上的 `RIVERRAI.D` |
+| 河流 | Layer 2，每行的河岸点用其颜色的调色板项绘制（一套调色板） | 16 色模式，硬件卷动，每行的河岸点用其颜色的调色板项绘制（一套调色板） | Spectrum 自己的屏幕，黑白：每一行只转换一次，成为输出它的代码；每 2 帧一幅画面，跟在扫描线后面画 |
+| 敌人、飞机、导弹 | 精灵 | 精灵 | 画在河流上（它们的图像在启动时做好，已经移位） |
+| 面板、滚动字幕 | tilemap | 图块层 1（与 Next 的 tilemap 一样）、精灵 | 面板的字符；没有滚动字幕和标志 |
+| 声音 | 程序模拟 POKEY 输出到 DAC（zxnDMA），纯音在 AY 上 | 纯音在 AY 上，其余（噪声、爆炸、导弹）有 General Sound 时在它上面（由卡自己的 Z80 模拟 POKEY），否则在 Covox 上（由主 CPU 像声卡那样模拟）；单声道 | AY 上的纯音；没有噪声 |
+| CPU | 28 MHz（14 MHz 也够） | 14 MHz（用 Covox 时 7 MHz 也够，有 General Sound 时 3.5 MHz 也够；用 Covox 时在 3.5 MHz 只有 AY 的纯音） | 3.5 MHz：每秒 25 幅画面，最繁忙的地方稍慢 |
+| 电视制式 | PAL 50 Hz 或 NTSC 60 Hz（CAPS + 1） | PAL 50 Hz | PAL 50 Hz |
+| 详细说明 | [next/README.zh.md](next/README.zh.md) | [tsconf/README.zh.md](tsconf/README.zh.md) | [pentagon/README.zh.md](pentagon/README.zh.md) |
 
-两个移植的游戏都已完整：演示模式（attract mode）、游戏 1-8（从第 1、5、20 或 50 座桥开始；单人或双人轮流）、飞机、燃料与补给站、敌人、坦克、直升机的导弹、桥、得分、生命、最高分、暂停、面板以及带彩虹标志的滚动字幕。两者都还没有在真机上运行过：都在模拟器 [Xpeccy+](https://github.com/dotkoval/xpeccy-plus)（它的 Next 和 TSConf 内核）上核对。
+三个移植的游戏都已完整：演示模式（attract mode）、游戏 1-8（从第 1、5、20 或 50 座桥开始；单人或双人轮流）、飞机、燃料与补给站、敌人、坦克、直升机的导弹、桥、得分、生命、最高分、暂停、面板；Next 和 TS-Conf 上还有带彩虹标志的滚动字幕、彩色和全部声音。它们都还没有在真机上运行过：都在模拟器 [Xpeccy+](https://github.com/dotkoval/xpeccy-plus)（它的 Next、TSConf 和 Pentagon 内核）上核对。
 
 ## 获取
 
 每次 push 时程序都会在 GitHub 上构建：
-[Actions](https://github.com/djdron/river_raid_zx/actions)，workflow `build`，它的两个产物：`river_raid.nex` 和
-`river_raid.spg`。需要你自己的 `River_Raid.rom`：卡带镜像，8192
+[Actions](https://github.com/djdron/river_raid_zx/actions)，workflow `build`，它的三个产物：`river_raid.nex`、
+`river_raid.spg` 和 `river_raid.scl`。需要你自己的 `River_Raid.rom`：卡带镜像，8192
 字节，无文件头（与 C++ 移植所用的相同）。没有它时会显示一条消息请你放入，按任意键后程序再次查找。
 
 ## 操作
@@ -41,18 +41,18 @@ River Raid（Activision，Atari 8 位机，1983，作者 Carol Shaw）在今天�
 | SELECT（游戏 1-8） | G | （Next：Mega Drive 手柄的 A） |
 | 暂停 | H | |
 
-Next 还有几个按键（PAL/NTSC、声音、CPU 速度、在边框上显示一帧的时间）：[next/README.zh.md](next/README.zh.md)。
+Next 还有几个按键（PAL/NTSC、声音、CPU 速度、在边框上显示一帧的时间）：[next/README.zh.md](next/README.zh.md)。在 TS-Conf 和 Pentagon 上，T 在边框上显示一帧的工作。
 
 ## 如何核对
 
-凡是改变游戏行为的改动，都先在 C++ 移植中完成，再写进两个移植共用的代码（`src/`）。每个移植都有自己的核对：程序在 Xpeccy+ 的内核上无窗口运行，旁边是 C++ 移植，输入相同、POKEY 计数器相同，每帧之后比较两者：游戏状态、河流生成器、面板，以及逐像素的画面（`make check` 核对两者，或 `make -C src/next check`、`make -C src/tsconf check`；一个虚构的玩家玩几十万帧）。Next 的程序还与在 libatari800 上运行的原版卡带本身做了比较（`make -C src/next check-original`）。
+凡是改变游戏行为的改动，都先在 C++ 移植中完成，再写进各移植共用的代码（`src/`）。每个移植都有自己的核对：程序在 Xpeccy+ 的内核上无窗口运行，旁边是 C++ 移植，输入相同、POKEY 计数器相同，每帧之后比较两者：游戏状态、河流生成器、面板，以及逐像素的画面（`make check` 核对全部，或 `make -C src/next check`、`make -C src/tsconf check`、`make -C src/pentagon check`；一个虚构的玩家玩几十万帧）。Next 的程序还与在 libatari800 上运行的原版卡带本身做了比较（`make -C src/next check-original`）。
 
 ## 构建
 
 ```
 make deps          # sjasmplus, C++ 移植和 Xpeccy+ 下载到 deps/（需要 git、C/C++ 编译器、make、cmake、zlib）
-make               # 两者：src/next/build/river_raid.nex、src/tsconf/build/river_raid.spg
-make -C src/next   # 只构建 Next 的（make -C src/tsconf：只构建 TS-Conf 的）
+make               # 全部：src/next/build/river_raid.nex、src/tsconf/build/river_raid.spg、src/pentagon/build/river_raid.scl
+make -C src/next   # 只构建 Next 的（make -C src/tsconf、make -C src/pentagon：只构建它们的）
 ```
 
 构建只需要 sjasmplus；核对需要其余的工具以及放在 `rom/River_Raid.rom` 的 ROM。
@@ -61,17 +61,20 @@ make -C src/next   # 只构建 Next 的（make -C src/tsconf：只构建 TS-Conf
 
 | 路径 | 内容 |
 |---|---|
-| `src/` | 两个移植共用的代码：游戏逻辑、河流生成器、对象的放置与碰撞、面板的字符、声音驱动和 POKEY 的模拟（机器之间的差别放在 `ifdef NEXTBUILD` / `TSBUILD` 下） |
+| `src/` | 各移植共用的代码：游戏逻辑、河流生成器、对象的放置与碰撞、面板的字符、声音驱动和 POKEY 的模拟（机器之间的差别放在 `ifdef NEXTBUILD` / `TSBUILD` / `PNBUILD` 下） |
 | `src/next/` | ZX Spectrum Next 自己的代码、它的 Makefile、工具和核对（[next/README.zh.md](next/README.zh.md)） |
 | `src/tsconf/` | TS-Conf 自己的代码、它的 Makefile、工具和核对，General Sound 的程序在 `gs/` 中（[tsconf/README.zh.md](tsconf/README.zh.md)） |
-| `Makefile`、`tools/` | 两个移植的 `make` 和 `make check`，`make deps`（`tools/get_deps.sh`），`tools/doc_languages.py` |
-| `.github/workflows/build.yml` | GitHub 上的构建：.nex 和 .spg |
+| `src/pentagon/` | Pentagon 自己的代码、它的 Makefile、工具和核对（[pentagon/README.zh.md](pentagon/README.zh.md)） |
+| `Makefile`、`tools/` | 所有移植的 `make` 和 `make check`，`make deps`（`tools/get_deps.sh`），`tools/doc_languages.py` |
+| `.github/workflows/build.yml` | GitHub 上的构建：.nex、.spg 和 .scl |
 | [docs/HOW_IT_WORKS.zh.md](docs/HOW_IT_WORKS.zh.md) | Atari 的画面、碰撞和声音在 Next 和 TS-Conf 上是怎样做出来的，面向所有人 |
 | [next/NOTES.zh.md](next/NOTES.zh.md) | Next 的程序是怎样做的、发现了什么，附数字 |
 | [tsconf/NOTES.zh.md](tsconf/NOTES.zh.md) | TS-Conf 移植自己的部分：主板、中断、General Sound 和 Covox、启动，附数字 |
-| [CODE.zh.md](CODE.zh.md) | 两个移植共用的代码，逐个例程：游戏、河流、碰撞、声音 |
+| [pentagon/NOTES.zh.md](pentagon/NOTES.zh.md) | Pentagon 移植自己的部分：跟在扫描线后面画的画面、河流各行的代码、精灵、磁盘，附数字 |
+| [CODE.zh.md](CODE.zh.md) | 各移植共用的代码，逐个例程：游戏、河流、碰撞、声音 |
 | [next/CODE.zh.md](next/CODE.zh.md) | Next 自己的文件，逐个例程，附在它上面测得的数字 |
 | [tsconf/CODE.zh.md](tsconf/CODE.zh.md) | TS-Conf 移植的汇编源代码，逐个例程，以及两台机器的区别 |
+| [pentagon/CODE.zh.md](pentagon/CODE.zh.md) | Pentagon 移植的汇编源代码，逐个例程 |
 | [HANDOFF.zh.md](HANDOFF.zh.md) | 项目状态，用于接手工作 |
 
 ## 许可证

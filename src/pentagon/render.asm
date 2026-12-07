@@ -853,7 +853,7 @@ S1_EVEN		equ $9C00
 	assert o4 + 8 * O4_N * 7 <= $10000 && pl_missile + 8 * 4 <= $10000 && (low pn_wfont & 15) == 0
 	assert S1_EVEN + 512 <= $A000	; (start's: bank 2's free memory, past the program's code)
 ; ------------------------------------------------------------------------------------------
-; The panel (panel_pn.asm): a character, the needle into both screens (bank 7 in for B)
+; The panel (panel_pn.asm): a character, the needle into screen A
 
 ; The next row's place after DE's (in the screen: the character's rows, the third's)
 	macro PN_DOWN
@@ -872,8 +872,8 @@ S1_EVEN		equ $9C00
 	endm
 
 ; Panel position A's character, glyph L, 1.5 times as wide as the river: its 8 clocks (from an
-; even one) 12 dots (pn_wfont's, bank 7), character c from the river's dot 12 c: an even one
-; from a byte's start, an odd one from the middle of one; into both screens
+; even one) 12 dots (pn_wfont's, PL_BANK), character c from the river's dot 12 c: an even one
+; from a byte's start, an odd one from the middle of one; into screen A
 char_put:
 	ld h,0				; HL: its rows' 12 dots (2 bytes each)
 	add hl,hl
@@ -964,7 +964,7 @@ char_put:
 	ret
 	assert (low pn_wfont & 15) == 0
 
-; The needle (2 clocks: 3 dots, 10 rows) at clock A over the panel, both screens: its dot as
+; The needle (2 clocks: 3 dots, 10 rows) at clock A over the panel, screen A: its dot as
 ; the river's (sprites.asm: 8 + k + (k + 1) / 2, k = A - RL_CLOCK0)
 needle_put:
 	sub RL_CLOCK0
@@ -1040,11 +1040,11 @@ pd_on:		ds 1			; a decoration's row on the line being made (pn_deco),
 pd_byte:	ds 1			; its byte,
 pd_width:	ds 1			; its width,
 pd_bitmap:	ds 2			; its bytes
-sd_hi:		ds 1			; spr_draw: the screen's high bytes' $40 + pc_hi,
+sd_hi:		ds 1			; spr_draw: the screen's high bytes ($40: screen A),
 sd_w:		ds 1			; the entry's width,
 sd_next:	ds 2			; the next entry
 pc_code:	ds 2			; pic_draw: the second row's code,
-pc_hi:		ds 1			; the screen's high bytes' addition ($80: B),
+pc_hi:		ds 1			; the screen's high bytes' addition (0: screen A; the checks'),
 pc_black:	ds 1			; all black,
 pc_sp:		ds 2			; the stack
 cl_ptr:		ds 2			; cl_line: the ring's next free place,

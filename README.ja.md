@@ -2,31 +2,31 @@
 
 [English](README.md) | [Русский](README.ru.md) | [Українська](README.uk.md) | [Deutsch](README.de.md) | [Polski](README.pl.md) | [Italiano](README.it.md) | [Español](README.es.md) | [中文](README.zh.md) | 日本語
 
-River Raid（Activision、Atari 8 ビット、1983、作者 Carol Shaw）を今日の ZX Spectrum マシンで：**ZX Spectrum Next** と **TS-Conf**（ZX Evolution / Pentevo）。どちらも [djdron/river_raid](https://github.com/djdron/river_raid) の C++ 移植をもとにしています。C++ 移植はオリジナルがすべてをどう行っているかを解き明かし、オリジナルとフレームごとに照合されています。ゲームのロジックはオリジナルどおり、フレームごとに同じで、同じ RAM の同じアドレスを使います。表示はそれぞれのマシンが自分のハードウェアで行います。
+River Raid（Activision、Atari 8 ビット、1983、作者 Carol Shaw）を今日の ZX Spectrum マシンで：**ZX Spectrum Next** と **TS-Conf**（ZX Evolution / Pentevo）、そして **Pentagon 128**。どれも [djdron/river_raid](https://github.com/djdron/river_raid) の C++ 移植をもとにしています。C++ 移植はオリジナルがすべてをどう行っているかを解き明かし、オリジナルとフレームごとに照合されています。ゲームのロジックはオリジナルどおり、フレームごとに同じで、同じ RAM の同じアドレスを使います。表示はそれぞれのマシンが自分のハードウェアで行います。
 
 学習目的の非公式なファンプロジェクトで、Activision や Microsoft とは関係ありません。ゲーム自体は含まれていません。プログラムは実行時にあなた自身のカートリッジイメージを読み込みます。
 
 ## 移植
 
-| | [ZX Spectrum Next](next/README.ja.md) | [TS-Conf](tsconf/README.ja.md)（ZX Evolution / Pentevo） |
-|---|---|---|
-| ファイル | `river_raid.nex`（Browser で開く） | `river_raid.spg`（Wild Commander から起動） |
-| ROM | `River_Raid.rom` を .nex と同じフォルダーに | `River_Raid.rom` を SD カードのどこにでも（FAT16/32） |
-| 川 | Layer 2、各ラインの岸の点をその色のパレット項目で描く（パレット 1 つ） | 16 色モード、ハードウェアスクロール、各ラインの岸の点をその色のパレット項目で描く（パレット 1 つ） |
-| 敵、飛行機、ミサイル | スプライト | スプライト |
-| パネル、スクロール文字 | タイルマップ | タイル層 1（Next のタイルマップと同じ）、スプライト |
-| サウンド | プログラムが POKEY をエミュレートして DAC へ（zxnDMA）、純音は AY | 純音は AY、残り（ノイズ、爆発、ミサイル）は General Sound があればそれで（カード自身の Z80 が POKEY をエミュレート）、なければ Covox で（メイン CPU がカードと同じように）；モノラル |
-| CPU | 28 MHz（14 MHz でも間に合う） | 14 MHz（Covox でも 7 MHz で間に合い、General Sound なら 3.5 MHz でも間に合う；Covox の 3.5 MHz では AY の純音だけ） |
-| テレビ方式 | PAL 50 Hz または NTSC 60 Hz（CAPS + 1） | PAL 50 Hz |
-| 詳細 | [next/README.ja.md](next/README.ja.md) | [tsconf/README.ja.md](tsconf/README.ja.md) |
+| | [ZX Spectrum Next](next/README.ja.md) | [TS-Conf](tsconf/README.ja.md)（ZX Evolution / Pentevo） | [Pentagon 128](pentagon/README.ja.md) |
+|---|---|---|---|
+| ファイル | `river_raid.nex`（Browser で開く） | `river_raid.spg`（Wild Commander から起動） | `river_raid.scl`、TR-DOS ディスク（`RUN "RIVERRAI"`） |
+| ROM | `River_Raid.rom` を .nex と同じフォルダーに | `River_Raid.rom` を SD カードのどこにでも（FAT16/32） | ドライブ A または B のディスク上の `RIVERRAI.D` |
+| 川 | Layer 2、各ラインの岸の点をその色のパレット項目で描く（パレット 1 つ） | 16 色モード、ハードウェアスクロール、各ラインの岸の点をその色のパレット項目で描く（パレット 1 つ） | Spectrum 本来の画面、白黒：各行を一度だけそれを出力するコードに変換；2 フレームに 1 枚の画面をビームの後ろから描く |
+| 敵、飛行機、ミサイル | スプライト | スプライト | 川の上に描く（画像は起動時に作り、あらかじめずらしてある） |
+| パネル、スクロール文字 | タイルマップ | タイル層 1（Next のタイルマップと同じ）、スプライト | パネルの文字；スクロール文字とロゴはなし |
+| サウンド | プログラムが POKEY をエミュレートして DAC へ（zxnDMA）、純音は AY | 純音は AY、残り（ノイズ、爆発、ミサイル）は General Sound があればそれで（カード自身の Z80 が POKEY をエミュレート）、なければ Covox で（メイン CPU がカードと同じように）；モノラル | AY の純音；ノイズはなし |
+| CPU | 28 MHz（14 MHz でも間に合う） | 14 MHz（Covox でも 7 MHz で間に合い、General Sound なら 3.5 MHz でも間に合う；Covox の 3.5 MHz では AY の純音だけ） | 3.5 MHz：毎秒 25 枚、最も混む場面では少し遅い |
+| テレビ方式 | PAL 50 Hz または NTSC 60 Hz（CAPS + 1） | PAL 50 Hz | PAL 50 Hz |
+| 詳細 | [next/README.ja.md](next/README.ja.md) | [tsconf/README.ja.md](tsconf/README.ja.md) | [pentagon/README.ja.md](pentagon/README.ja.md) |
 
-どちらでもゲームは完成しています：アトラクトモード、ゲーム 1-8（橋 1、5、20、50 から開始、1 人または 2 人交代）、飛行機、燃料と補給基地、敵、戦車、ヘリコプターのミサイル、橋、得点、残機、ハイスコア、ポーズ、パネル、虹色のロゴ付きのスクロール文字。実機ではまだ動かしていません。どちらもエミュレーター [Xpeccy+](https://github.com/dotkoval/xpeccy-plus)（その Next コアと TSConf コア）で照合しています。
+3 機種すべてでゲームは完成しています：アトラクトモード、ゲーム 1-8（橋 1、5、20、50 から開始、1 人または 2 人交代）、飛行機、燃料と補給基地、敵、戦車、ヘリコプターのミサイル、橋、得点、残機、ハイスコア、ポーズ、パネル。Next と TS-Conf ではさらに虹色のロゴ付きのスクロール文字、カラー、すべてのサウンド。実機ではまだ動かしていません。どれもエミュレーター [Xpeccy+](https://github.com/dotkoval/xpeccy-plus)（その Next、TSConf、Pentagon コア）で照合しています。
 
 ## 入手方法
 
 プログラムは push のたびに GitHub でビルドされる：
-[Actions](https://github.com/djdron/river_raid_zx/actions)、workflow `build` の 2 つの成果物：`river_raid.nex` と
-`river_raid.spg`。自分の `River_Raid.rom`（カートリッジのイメージ、8192
+[Actions](https://github.com/djdron/river_raid_zx/actions)、workflow `build` の 3 つの成果物：`river_raid.nex`、
+`river_raid.spg`、`river_raid.scl`。自分の `River_Raid.rom`（カートリッジのイメージ、8192
 バイト、ヘッダなし、C++ 移植と同じもの）が必要。ないとそれを求めるメッセージが出て、キーを押すとプログラムが再び探す。
 
 ## 操作
@@ -39,18 +39,18 @@ River Raid（Activision、Atari 8 ビット、1983、作者 Carol Shaw）を今�
 | SELECT（ゲーム 1-8） | G | （Next：メガドライブパッドの A） |
 | ポーズ | H | |
 
-Next にはさらにいくつかのキーがあります（PAL/NTSC、サウンド、CPU 速度、フレームの処理時間のボーダー表示）：[next/README.ja.md](next/README.ja.md)。
+Next にはさらにいくつかのキーがあります（PAL/NTSC、サウンド、CPU 速度、フレームの処理時間のボーダー表示）：[next/README.ja.md](next/README.ja.md)。TS-Conf と Pentagon では T でフレームの処理をボーダーに表示します。
 
 ## 照合の方法
 
-ゲームの動作を変えるものはすべて、まず C++ 移植で行い、次に両移植が共有するコード（`src/`）に入れる。各移植には照合があり、プログラムを Xpeccy+ のコア上でウィンドウなしに動かし、同じ入力・同じ POKEY カウンタの C++ 移植と並べて、毎フレーム後に比較する：ゲームの状態、川の生成器、パネル、そして画面をピクセル単位で（`make check` で両方、または `make -C src/next check`、`make -C src/tsconf check`；架空のプレイヤーが数十万フレームをプレイする）。Next のプログラムは libatari800 上で動かした元のカートリッジそのものとも比較してある（`make -C src/next check-original`）。
+ゲームの動作を変えるものはすべて、まず C++ 移植で行い、次に各移植が共有するコード（`src/`）に入れる。各移植には照合があり、プログラムを Xpeccy+ のコア上でウィンドウなしに動かし、同じ入力・同じ POKEY カウンタの C++ 移植と並べて、毎フレーム後に比較する：ゲームの状態、川の生成器、パネル、そして画面をピクセル単位で（`make check` ですべて、または `make -C src/next check`、`make -C src/tsconf check`、`make -C src/pentagon check`；架空のプレイヤーが数十万フレームをプレイする）。Next のプログラムは libatari800 上で動かした元のカートリッジそのものとも比較してある（`make -C src/next check-original`）。
 
 ## ビルド
 
 ```
 make deps          # sjasmplus, C++ 移植、Xpeccy+ を deps/ へ（git、C/C++ コンパイラ、make、cmake、zlib が必要）
-make               # 両方：src/next/build/river_raid.nex、src/tsconf/build/river_raid.spg
-make -C src/next   # Next のものだけ（make -C src/tsconf：TS-Conf のものだけ）
+make               # すべて：src/next/build/river_raid.nex、src/tsconf/build/river_raid.spg、src/pentagon/build/river_raid.scl
+make -C src/next   # Next のものだけ（make -C src/tsconf、make -C src/pentagon：それぞれのものだけ）
 ```
 
 ビルドに必要なのは sjasmplus だけ。照合には残りと `rom/River_Raid.rom` に置いた自分の ROM が必要。
@@ -59,17 +59,20 @@ make -C src/next   # Next のものだけ（make -C src/tsconf：TS-Conf のも�
 
 | パス | 内容 |
 |---|---|
-| `src/` | 両移植が共有するコード：ゲームロジック、川の生成器、オブジェクトの配置と衝突、パネルの文字、サウンドドライバと POKEY のエミュレーション（機種ごとの違いは `ifdef NEXTBUILD` / `TSBUILD` の下） |
+| `src/` | 各移植が共有するコード：ゲームロジック、川の生成器、オブジェクトの配置と衝突、パネルの文字、サウンドドライバと POKEY のエミュレーション（機種ごとの違いは `ifdef NEXTBUILD` / `TSBUILD` / `PNBUILD` の下） |
 | `src/next/` | ZX Spectrum Next 独自のコード、その Makefile、ツール、照合（[next/README.ja.md](next/README.ja.md)） |
 | `src/tsconf/` | TS-Conf 独自のコード、その Makefile、ツール、照合、`gs/` に General Sound 用プログラム（[tsconf/README.ja.md](tsconf/README.ja.md)） |
-| `Makefile`、`tools/` | 両移植の `make` と `make check`、`make deps`（`tools/get_deps.sh`）、`tools/doc_languages.py` |
-| `.github/workflows/build.yml` | GitHub でのビルド：.nex と .spg |
+| `src/pentagon/` | Pentagon 独自のコード、その Makefile、ツール、照合（[pentagon/README.ja.md](pentagon/README.ja.md)） |
+| `Makefile`、`tools/` | 全移植の `make` と `make check`、`make deps`（`tools/get_deps.sh`）、`tools/doc_languages.py` |
+| `.github/workflows/build.yml` | GitHub でのビルド：.nex、.spg、.scl |
 | [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md) | Atari の画面・衝突・サウンドを Next と TS-Conf でどう作っているか、誰にでも読める説明 |
 | [next/NOTES.ja.md](next/NOTES.ja.md) | Next のプログラムの作り方と分かったこと、数値つき |
 | [tsconf/NOTES.ja.md](tsconf/NOTES.ja.md) | TS-Conf 移植独自の部分：ボード、割り込み、General Sound と Covox、起動、数値つき |
-| [CODE.ja.md](CODE.ja.md) | 両移植が共有するコードをルーチンごとに：ゲーム、川、衝突、サウンド |
+| [pentagon/NOTES.ja.md](pentagon/NOTES.ja.md) | Pentagon 移植独自の部分：ビームの後ろから描く画面、川の行のコード、スプライト、ディスク、数値つき |
+| [CODE.ja.md](CODE.ja.md) | 各移植が共有するコードをルーチンごとに：ゲーム、川、衝突、サウンド |
 | [next/CODE.ja.md](next/CODE.ja.md) | Next 独自のファイルをルーチンごとに、Next で測った数値つき |
 | [tsconf/CODE.ja.md](tsconf/CODE.ja.md) | TS-Conf 移植のアセンブリソースをルーチンごとに、そして 2 機種の違い |
+| [pentagon/CODE.ja.md](pentagon/CODE.ja.md) | Pentagon 移植のアセンブリソースをルーチンごとに |
 | [HANDOFF.ja.md](HANDOFF.ja.md) | プロジェクトの状態、作業を引き継ぐために |
 
 ## ライセンス

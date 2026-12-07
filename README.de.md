@@ -3,7 +3,8 @@
 [English](README.md) | [Русский](README.ru.md) | [Українська](README.uk.md) | Deutsch | [Polski](README.pl.md) | [Italiano](README.it.md) | [Español](README.es.md) | [中文](README.zh.md) | [日本語](README.ja.md)
 
 River Raid (Activision, Atari 8-bit, 1983, von Carol Shaw) auf den heutigen ZX-Spectrum-
-Rechnern: dem **ZX Spectrum Next** und **TS-Conf** (ZX Evolution / Pentevo). Beide beruhen auf
+Rechnern: dem **ZX Spectrum Next** und **TS-Conf** (ZX Evolution / Pentevo), und auf dem **Pentagon
+128**. Alle beruhen auf
 dem C++-Port in [djdron/river_raid](https://github.com/djdron/river_raid), der ermittelt, wie
 das Original alles macht, und Bild für Bild mit ihm abgeglichen ist. Die Spiellogik ist die des
 Originals, Bild für Bild, im selben RAM an denselben Adressen; jeder Rechner zeigt sie mit
@@ -14,30 +15,31 @@ Spiel ist nicht enthalten: Das Programm liest zur Laufzeit dein eigenes Cartridg
 
 ## Die Ports
 
-| | [ZX Spectrum Next](next/README.de.md) | [TS-Conf](tsconf/README.de.md) (ZX Evolution / Pentevo) |
-|---|---|---|
-| Datei | `river_raid.nex` (im Browser geöffnet) | `river_raid.spg` (aus Wild Commander gestartet) |
-| Das ROM | `River_Raid.rom` im selben Ordner wie die .nex | `River_Raid.rom` irgendwo auf der SD-Karte (FAT16/32) |
-| Der Fluss | Layer 2, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) | der 16-Farben-Modus, per Hardware gescrollt, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) |
-| Gegner, Flugzeug, Raketen | Sprites | Sprites |
-| Anzeige, Laufschrift | die Tilemap | Tile-Ebene 1 (wie die Tilemap des Next), Sprites |
-| Ton | POKEY vom Programm emuliert in den DAC (zxnDMA), die reinen Töne auf dem AY | die reinen Töne auf den AYs, der Rest (Rauschen, Explosionen, die Rakete) auf einer General Sound, wenn eine da ist (POKEY vom eigenen Z80 der Karte emuliert), sonst auf dem Covox (von der Haupt-CPU, wie auf der Karte); mono |
-| CPU | 28 MHz (reicht auch mit 14) | 14 MHz (auf dem Covox reicht auch 7, mit General Sound auch 3,5; auf dem Covox bei 3,5 nur die Töne der AYs) |
-| TV | PAL 50 Hz oder NTSC 60 Hz (CAPS + 1) | PAL 50 Hz |
-| Einzelheiten | [next/README.de.md](next/README.de.md) | [tsconf/README.de.md](tsconf/README.de.md) |
+| | [ZX Spectrum Next](next/README.de.md) | [TS-Conf](tsconf/README.de.md) (ZX Evolution / Pentevo) | [Pentagon 128](pentagon/README.de.md) |
+|---|---|---|---|
+| Datei | `river_raid.nex` (im Browser geöffnet) | `river_raid.spg` (aus Wild Commander gestartet) | `river_raid.scl`, eine TR-DOS-Diskette (`RUN "RIVERRAI"`) |
+| Das ROM | `River_Raid.rom` im selben Ordner wie die .nex | `River_Raid.rom` irgendwo auf der SD-Karte (FAT16/32) | `RIVERRAI.D` auf der Diskette in Laufwerk A oder B |
+| Der Fluss | Layer 2, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) | der 16-Farben-Modus, per Hardware gescrollt, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) | der Spectrum-Bildschirm, schwarzweiß: jede Zeile einmal in Code verwandelt, der sie ausgibt; alle 2 Bilder ein Bild, hinter dem Strahl gezeichnet |
+| Gegner, Flugzeug, Raketen | Sprites | Sprites | über den Fluss gezeichnet (ihre Bilder beim Start gemacht, schon verschoben) |
+| Anzeige, Laufschrift | die Tilemap | Tile-Ebene 1 (wie die Tilemap des Next), Sprites | die Zeichen der Anzeige; keine Laufschrift, kein Logo |
+| Ton | POKEY vom Programm emuliert in den DAC (zxnDMA), die reinen Töne auf dem AY | die reinen Töne auf den AYs, der Rest (Rauschen, Explosionen, die Rakete) auf einer General Sound, wenn eine da ist (POKEY vom eigenen Z80 der Karte emuliert), sonst auf dem Covox (von der Haupt-CPU, wie auf der Karte); mono | die reinen Töne auf dem AY; kein Rauschen |
+| CPU | 28 MHz (reicht auch mit 14) | 14 MHz (auf dem Covox reicht auch 7, mit General Sound auch 3,5; auf dem Covox bei 3,5 nur die Töne der AYs) | 3,5 MHz: 25 Bilder pro Sekunde, an den vollsten Stellen etwas langsamer |
+| TV | PAL 50 Hz oder NTSC 60 Hz (CAPS + 1) | PAL 50 Hz | PAL 50 Hz |
+| Einzelheiten | [next/README.de.md](next/README.de.md) | [tsconf/README.de.md](tsconf/README.de.md) | [pentagon/README.de.md](pentagon/README.de.md) |
 
-Das Spiel ist auf beiden vollständig: der Attract-Modus, die Spiele 1-8 (Start an Brücke 1, 5,
-20 oder 50; ein Spieler oder zwei abwechselnd), das Flugzeug, Treibstoff und Depots, Gegner,
-Panzer, die Raketen der Hubschrauber, Brücken, Punkte, Leben, Rekord, Pause, die Anzeige und
-die Laufschrift mit dem Regenbogenlogo. Auf echter Hardware lief noch keiner: Beide werden auf
-dem Emulator [Xpeccy+](https://github.com/dotkoval/xpeccy-plus) geprüft (seinen Next- und
-TSConf-Kernen).
+Das Spiel ist auf allen dreien vollständig: der Attract-Modus, die Spiele 1-8 (Start an Brücke
+1, 5, 20 oder 50; ein Spieler oder zwei abwechselnd), das Flugzeug, Treibstoff und Depots,
+Gegner, Panzer, die Raketen der Hubschrauber, Brücken, Punkte, Leben, Rekord, Pause, die
+Anzeige; auf dem Next und TS-Conf auch die Laufschrift mit dem Regenbogenlogo, in Farbe und mit
+allen Tönen. Auf echter Hardware lief noch keiner: Alle werden auf dem Emulator
+[Xpeccy+](https://github.com/dotkoval/xpeccy-plus) geprüft (seinen Next-, TSConf- und
+Pentagon-Kernen).
 
 ## Bezugsquelle
 
 Die Programme werden bei jedem Push auf GitHub gebaut:
-[Actions](https://github.com/djdron/river_raid_zx/actions), der Workflow `build`, seine zwei Artefakte: `river_raid.nex` und
-`river_raid.spg`. Du brauchst dein eigenes `River_Raid.rom`: das
+[Actions](https://github.com/djdron/river_raid_zx/actions), der Workflow `build`, seine drei Artefakte: `river_raid.nex`,
+`river_raid.spg` und `river_raid.scl`. Du brauchst dein eigenes `River_Raid.rom`: das
 Cartridge-Abbild, 8192 Bytes, ohne Header (wie es der C++-Port verwendet). Ohne es bittet eine
 Meldung darum, und nach einem Tastendruck sucht das Programm erneut.
 
@@ -52,16 +54,17 @@ Meldung darum, und nach einem Tastendruck sucht das Programm erneut.
 | Pause | H | |
 
 Der Next hat noch ein paar Tasten mehr (PAL/NTSC, Ton, CPU-Takt, die Zeit des Bildes am
-Rand): [next/README.de.md](next/README.de.md).
+Rand): [next/README.de.md](next/README.de.md). Auf TS-Conf und dem Pentagon zeigt T die Arbeit
+des Bildes am Rand.
 
 ## Wie geprüft wird
 
 Alles, was das Verhalten des Spiels ändert, wird zuerst im C++-Port gemacht, dann im Code,
-den beide Ports teilen (`src/`). Jeder Port hat eine Prüfung, die das Programm auf dem Kern
+den alle Ports teilen (`src/`). Jeder Port hat eine Prüfung, die das Programm auf dem Kern
 von Xpeccy+ ohne Fenster laufen lässt, neben dem C++-Port mit derselben Eingabe und demselben
 POKEY-Zähler, und beide nach jedem Bild vergleicht: den Zustand des Spiels, den
-Flussgenerator, die Anzeige und das Bild Pixel für Pixel (`make check` für beide, oder
-`make -C src/next check`, `make -C src/tsconf check`; ein erfundener Spieler spielt
+Flussgenerator, die Anzeige und das Bild Pixel für Pixel (`make check` für alle, oder
+`make -C src/next check`, `make -C src/tsconf check`, `make -C src/pentagon check`; ein erfundener Spieler spielt
 Hunderttausende Bilder). Das Programm für den Next ist außerdem mit der Original-Cartridge
 selbst verglichen, auf libatari800 (`make -C src/next check-original`).
 
@@ -69,8 +72,8 @@ selbst verglichen, auf libatari800 (`make -C src/next check-original`).
 
 ```
 make deps          # sjasmplus, den C++-Port und Xpeccy+ nach deps/ (git, ein C/C++-Compiler, make, cmake, zlib)
-make               # beide: src/next/build/river_raid.nex, src/tsconf/build/river_raid.spg
-make -C src/next   # nur den des Next (make -C src/tsconf: nur den von TS-Conf)
+make               # alle: src/next/build/river_raid.nex, src/tsconf/build/river_raid.spg, src/pentagon/build/river_raid.scl
+make -C src/next   # nur den des Next (make -C src/tsconf, make -C src/pentagon: nur deren)
 ```
 
 Zum Bauen genügt sjasmplus; die Prüfungen brauchen den Rest und dein ROM unter `rom/River_Raid.rom`.
@@ -79,17 +82,20 @@ Zum Bauen genügt sjasmplus; die Prüfungen brauchen den Rest und dein ROM unter
 
 | Pfad | Was |
 |---|---|
-| `src/` | der Code, den beide Ports teilen: die Spiellogik, der Flussgenerator, die Platzierung der Objekte und die Kollisionen, die Zeichen der Anzeige, der Soundtreiber und die Emulation von POKEY (was sich zwischen den Maschinen unterscheidet, unter `ifdef NEXTBUILD` / `TSBUILD`) |
+| `src/` | der Code, den alle Ports teilen: die Spiellogik, der Flussgenerator, die Platzierung der Objekte und die Kollisionen, die Zeichen der Anzeige, der Soundtreiber und die Emulation von POKEY (was sich zwischen den Maschinen unterscheidet, unter `ifdef NEXTBUILD` / `TSBUILD` / `PNBUILD`) |
 | `src/next/` | der eigene Code des ZX Spectrum Next, sein Makefile, Werkzeuge und Prüfungen ([next/README.de.md](next/README.de.md)) |
 | `src/tsconf/` | der eigene Code von TS-Conf, sein Makefile, Werkzeuge und Prüfungen, das Programm für die General Sound in `gs/` ([tsconf/README.de.md](tsconf/README.de.md)) |
-| `Makefile`, `tools/` | `make` und `make check` für beide Ports, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
-| `.github/workflows/build.yml` | der Build auf GitHub: die .nex und die .spg |
+| `src/pentagon/` | der eigene Code des Pentagon, sein Makefile, Werkzeuge und Prüfungen ([pentagon/README.de.md](pentagon/README.de.md)) |
+| `Makefile`, `tools/` | `make` und `make check` für alle Ports, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
+| `.github/workflows/build.yml` | der Build auf GitHub: die .nex, die .spg und die .scl |
 | [docs/HOW_IT_WORKS.de.md](docs/HOW_IT_WORKS.de.md) | wie Bild, Kollisionen und Ton des Atari auf dem Next und auf TS-Conf entstehen, für alle |
 | [next/NOTES.de.md](next/NOTES.de.md) | wie das Programm für den Next gemacht ist und was sich gezeigt hat, mit Zahlen |
 | [tsconf/NOTES.de.md](tsconf/NOTES.de.md) | das Eigene des TS-Conf-Ports: die Platine, der INT, die General Sound und der Covox, der Start, mit Zahlen |
-| [CODE.de.md](CODE.de.md) | der Code, den beide Ports teilen, Routine für Routine: das Spiel, der Fluss, die Kollisionen, der Ton |
+| [pentagon/NOTES.de.md](pentagon/NOTES.de.md) | das Eigene des Pentagon-Ports: das Bild hinter dem Strahl, der Code der Flusszeilen, die Sprites, die Diskette, mit Zahlen |
+| [CODE.de.md](CODE.de.md) | der Code, den alle Ports teilen, Routine für Routine: das Spiel, der Fluss, die Kollisionen, der Ton |
 | [next/CODE.de.md](next/CODE.de.md) | die eigenen Dateien des Next Routine für Routine, mit den auf ihm gemessenen Zahlen |
 | [tsconf/CODE.de.md](tsconf/CODE.de.md) | der Assembler-Quelltext des TS-Conf-Ports Routine für Routine, und wie sich die beiden Maschinen unterscheiden |
+| [pentagon/CODE.de.md](pentagon/CODE.de.md) | der Assembler-Quelltext des Pentagon-Ports Routine für Routine |
 | [HANDOFF.de.md](HANDOFF.de.md) | der Stand des Projekts, um die Arbeit fortzusetzen |
 
 ## Lizenz

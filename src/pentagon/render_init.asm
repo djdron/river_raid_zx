@@ -1,8 +1,7 @@
-; The start's code (river_raid.asm's code_end before it: overwritten by the lines' ring once
-; the river is cleared): the screens, the sprites' pictures made wide (render.asm), spr_draw
-; put in place
+; The start's code (river_raid.asm's code_end before it: free once it has run): the screen,
+; the sprites' pictures made wide and moved (render.asm), spr_draw put in place
 
-; Both screens: the bitmap clear; the river's rows white with black ink, the rest black
+; Screen A: the bitmap clear (its attributes black until the first picture: pic_draw)
 screens_init:
 	ld hl,$4000			; (its attributes black until the first picture)
 .bitmap	ld d,h
@@ -562,7 +561,7 @@ rl_masks:
 	djnz 1B
 	ret
 
-; The panel's characters (pn_init's pn_font, bank 0) made wide into pn_wfont (bank 7): each
+; The panel's characters (pn_init's pn_font, bank 0) made wide into pn_wfont (PL_BANK): each
 ; row's 8 dots 12 (S1_EVEN's), through D3's place (render.asm: the start's, done with)
 pn_widen:
 	ld hl,pn_font
