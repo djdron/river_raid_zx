@@ -13,8 +13,7 @@
 ;   $5B00-$5C00  the IM 2 table (257 bytes of $5C), the INT at $5C5C; then variables and the stack
 ;   $6000-$7FFF  the Atari's RAM ($0000-$1FFF of it: ATARI_BASE), our tables in its holes
 ;   $8000-$8C3F  the program: the frame, the picture (bank 2; the start's code after it)
-;   $8C40-$AF94  the river lines' code (render.asm's ring, over the cartridge's unused part),
-;                then pic_draw's blocks
+;   $8xxx-$B48C  the river lines' code (render.asm's ring, over the cartridge's unused part)
 ;   $A000-$BFFF  the cartridge (bank 2; its data the game reads from $B48D)
 ;   $C000-$FFFF  the game (bank 0, load_rom too); while the picture is drawn, bank 7: screen B at $C000, the
 ;                sprites' dots made wide from $DC00 (render.asm)
@@ -570,6 +569,8 @@ shown_scr:	ds 1			; the screen shown: 0 A, 1 B
 pic_phase:	ds 1			; the picture: PIC_NEED, PIC_DRAW, PIC_READY
 attrs_b:	ds 1			; screen B's attributes set (black before)
 swap_ints:	ds 1			; frame INTs since the screens last swapped
+spr_tab:	ds SPR_N * SE_SIZE	; the sprites' entries (sprites.asm; render.asm's spr_draw)
+rl_buf:		ds ROW_BYTES + 1	; the line being made (render.asm; its decoration may go a byte past)
 	display "low variables end: ",$
 	assert $ <= STACK_TOP - 256
 

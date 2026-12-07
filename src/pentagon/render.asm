@@ -18,12 +18,16 @@ ROW_BYTES	equ 30			; a river row's bytes
 LN_MAX		equ 15 * 4 + 3 + 2	; a line's code at most
 ; The ring of the lines' code: bank 2 after the program (where the cartridge's unused part is;
 ; not bank 7: the picture is drawn with bank 5 at $C000)
-ln_ring		equ $8C40		; (river_raid.asm: resident_end at most)
-ln_ring_end	equ pp_rows
+ln_ring		equ $8B1C		; (river_raid.asm: resident_end at most)
+ln_ring_end	equ $B48D		; (the cartridge's data from there)
 ; Rows 1-159's blocks (pic_draw's; made at the start, render_init.asm: pp_make), 8 bytes each:
 ; LD SP with the row's end (the screen at $C000), LD IY with the next block (the last row's:
-; pp_end), JP (HL) (the row's line's code); before the cartridge's data ($B48D)
-pp_rows		equ $B48D - 8 * (RIVER_LINES - 1)
+; pp_end), JP (HL) (the row's line's code); in the Atari's RAM's free $0B00-$0FFF
+pp_rows		equ ATARI + $0B00
+	assert pp_rows + 8 * (RIVER_LINES - 1) <= ATARI + $1000
+; (a picture's lines, the 162 newest at most, always in the ring: their code at most LN_MAX
+; each, and the ring's end left where the longest would not fit)
+	assert ln_ring_end - ln_ring >= 162 * LN_MAX + LN_MAX - 1
 ln_lo		equ ATARI + $0100	; each line's code's place (by its number; black_code: none)
 ln_hi		equ ATARI + $0200
 PIC_NEED	equ 0			; pic_phase: the next frame to take the picture,
@@ -843,7 +847,6 @@ pd_bitmap:	ds 2			; its bytes
 sd_hi:		ds 1			; spr_draw: the screen's high bytes' addition,
 sd_w:		ds 1			; the entry's width,
 sd_next:	ds 2			; the next entry
-spr_tab:	ds SPR_N * SE_SIZE	; the sprites' entries (sprites.asm)
 	align 256
 ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:
 					; pages; ov_exp4: quadrupled, in the Atari's RAM's $0600-)
@@ -854,7 +857,6 @@ pc_bank:	ds 1			; the screen's bank,
 pc_sp:		ds 2			; the stack
 cl_ptr:		ds 2			; cl_line: the ring's next free place,
 cl_prev:	ds 2			; the newest line's code's place
-rl_buf:		ds ROW_BYTES + 1	; the line being made (its decoration may go a byte past)
 st_w:		ds 2			; shapes_make: the widths,
 st_left:	ds 1			; stretch: the dots still to go,
 st_dot:		ds 1			; the dot
