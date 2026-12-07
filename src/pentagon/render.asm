@@ -16,12 +16,13 @@ RL_CLOCK0	equ 48			; the line's clock 0 (the Atari's 160 in the middle: clock 12
 					; screen's dot 128)
 ROW_BYTES	equ 30			; a river row's bytes
 LN_MAX		equ 15 * 4 + 3 + 2	; a line's code at most
-; The ring of the lines' code: bank 2 after the program (where the cartridge's unused part is;
-; not bank 7: the picture is drawn with bank 5 at $C000)
-ln_ring		equ $8A30		; (river_raid.asm: resident_end at most)
-ln_ring_end	equ $B48D		; (the cartridge's data from there)
+; The ring of the lines' code: bank RING_BANK at $C000 (in while cl_line makes a line's, and
+; while pic_draw runs them: the screen at $4000)
+RING_BANK	equ 3
+ln_ring		equ $C000
+ln_ring_end	equ $FF00
 ; Rows 1-159's blocks (pic_draw's; made at the start, render_init.asm: pp_make), 8 bytes each:
-; LD SP with the row's end (the screen at $C000), LD IY with the next block (the last row's:
+; LD SP with the row's end (screen A at $4000), LD IY with the next block (the last row's:
 ; pp_end), JP (HL) (the row's line's code); in the Atari's RAM's free $0B00-$0FFF
 pp_rows		equ ATARI + $0B00
 	assert pp_rows + 8 * (RIVER_LINES - 1) <= ATARI + $1000
@@ -111,7 +112,13 @@ render_line:
 	push ix
 	push iy
 	call rl_make
+	ld a,(span_top)			; (its number: the game's bank out)
+	push af
+	ld a,RING_BANK
+	call bank_sel
+	pop af
 	call cl_line
+	call bank_game
 	pop iy
 	pop ix
 cl_done:				; (the checks: a line's code made)
@@ -442,14 +449,14 @@ drot:	db $FF, $FF, $FF, $FF, $AA, $AA, $AA, $AA, $00, $00, $00, $00
 ; right, LD DE,nn (a word unlike the one before it) and PUSH DE each, then LD HL with the line
 ; before's place, JP (IY) (IX spent)
 cl_line:
+	ld c,a				; (A: its number)
 	ld hl,(cl_ptr)			; HL: its place (where the longest fits)
 	ld de,-(ln_ring_end - LN_MAX + 1)
 	add hl,de
 	ld hl,(cl_ptr)
 	jr nc,1F
 	ld hl,ln_ring
-1:	ld a,(span_top)
-	ld e,a
+1:	ld e,c
 	ld d,high ln_lo
 	ex de,hl
 	ld (hl),e
@@ -770,18 +777,15 @@ pic_sort:
 	assert (low sd_order & $20) == 0 && sd_rows == sd_order + 32 && high sd_order == high (sd_rows + 15)
 
 
-; The picture, the screen not shown at $C000 (bank 5 for A, 7 for B): the top row black (its
-; line not drawn: after it the INT's push would go below the screen, into bank 2), then rows
-; 1-159 from the top down, a block each (pp_rows): the stack at its end, back there at the
-; next block (IY; past the last, pp_end), its line's code (HL: each line's code puts the
-; next's there). Meanwhile the INT's irq_copy (river_raid.asm), which only pushes its return
-; under the stack: into what is still to be pushed, or the byte before the row (column 0, or
-; the row 8 above's column 31: black on black). Then the sprites
+; The picture into screen A (main_frame: behind the beam, the interrupts off), RING_BANK in:
+; the top row black (its line not drawn), then rows 1-159 from the top down, a block each
+; (pp_rows): the stack at its end, back there at the next block (IY; past the last, pp_end),
+; its line's code (HL: each line's code puts the next's there). Then the sprites
 pic_draw:
 	TM_COLOUR TM_APPLY
-	ld a,5				; (screen A at $C000)
+	ld a,RING_BANK			; (the lines' code at $C000)
 	call bank_sel
-	ld hl,$C000 + SCREEN_COL	; the top row
+	ld hl,$4000 + SCREEN_COL	; the top row
 	ld a,$FF
 	ld b,ROW_BYTES
 1:	ld (hl),a
@@ -850,7 +854,7 @@ S1_ODD		equ $9700		; (the start's only: in the lines' ring)
 D3		equ $9900
 S1_EVEN		equ $9C00
 	assert o4 + 8 * O4_N * 7 <= $10000 && pl_missile + 8 * 4 <= $10000 && (low pn_wfont & 15) == 0
-	assert S1_EVEN + 512 <= ln_ring_end && S1_ODD >= ln_ring	; (and the start's code: river_raid.asm)
+	assert S1_EVEN + 512 <= $A000	; (start's: bank 2's free memory, past the program's code)
 ; ------------------------------------------------------------------------------------------
 ; The panel (panel_pn.asm): a character, the needle into both screens (bank 7 in for B)
 
@@ -1054,4 +1058,4 @@ st_w:		ds 2			; shapes_make: the widths,
 st_left:	ds 1			; stretch: the dots still to go,
 st_dot:		ds 1			; the dot
 	display "page $8000 data end: ",$
-	assert $ <= ln_ring
+	assert $ <= $A000

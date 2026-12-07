@@ -484,15 +484,13 @@ pp_make:
 	ld c,1
 1:	ld b,c				; (row_addr: DE its first byte in screen A)
 	call row_addr
-	ld (hl),$31			; LD SP,nn: its end at $C000
+	ld (hl),$31			; LD SP,nn: its end
 	inc hl
 	ld a,e
 	add a,ROW_BYTES
 	ld (hl),a
 	inc hl
-	ld a,d
-	or $80
-	ld (hl),a
+	ld (hl),d
 	inc hl
 	ld (hl),$FD			; LD IY,nn: the next block, or pp_end
 	inc hl

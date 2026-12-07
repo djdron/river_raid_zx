@@ -337,7 +337,7 @@ int runDisk(int argc, char **argv) {
 		compExec(comp);
 		const uint16_t pc = comp->cpu->regPC;
 		const bool ram8 = comp->mem->map[0x80].type == MEM_RAM;
-		if (ram8 && pc == loadAt) loads++;
+		if (ram8 && pc == loadAt && (comp->mem->map[0xC0].num >> 6) == kGameBank) loads++;   // (bank 0's, not the ring's)
 		if (std::getenv("PNTRDLOG") && pc == 0x5CC2 && starts) {   // TR-DOS's way to BASIC: where to
 			const uint16_t sp = comp->cpu->regSP;
 			std::printf("frame %lld: TR-DOS calls BASIC's %04X\n", comp->tickTotal / kFrameTicks, readZ80(comp, sp) | readZ80(comp, uint16_t(sp + 1)) << 8);
@@ -438,7 +438,7 @@ int main(int argc, char **argv) {
 	static long sprCur[16][2], sprSum[2][16][2];   // by kind: entries, rows (the picture being drawn)
 	const uint16_t sprTabAt = symbol(dir, "spr_tab");
 	FILE *overFile = overPath ? std::fopen(overPath, "w") : nullptr;
-	static long long slowCur[0x20000], slowSum[2][0x20000];   // (+ $10000: bank 7's $C000-)
+	static long long slowCur[0x80000], slowSum[2][0x80000];   // (+ $10000 n: bank n's $C000-, n > 0)
 	static std::vector<int> slowTouched;
 	long slowN[2] = {};
 	const uint16_t bank7ffdAt = symbol(dir, "bank_7ffd");
@@ -455,6 +455,10 @@ int main(int argc, char **argv) {
 	const uint16_t pcBlackAt = symbol(dir, "pc_black"), blackCodeAt = symbol(dir, "black_code");
 	const uint16_t irqCopyAt = symbol(dir, "irq_copy");
 	const int ringSize = symbol(dir, "ln_ring_end") - symbol(dir, "ln_ring");
+	const int ringBank = symbol(dir, "RING_BANK");
+	auto codeAt = [&](uint16_t a) -> uint8_t {   // the lines' code: the ring's bank at $C000
+		return a >= 0xC000 ? ram[ringBank * 0x4000 + (a & 0x3FFF)] : ram[(a < 0x8000 ? 5 : kCodeBank) * 0x4000 + (a & 0x3FFF)];
+	};
 	auto memAt = [&](uint16_t a) -> uint8_t {   // bank 5, 2 at $4000, $8000; the game's at $C000
 		const int bank = a < 0x8000 ? 5 : a < 0xC000 ? kCodeBank : kGameBank;
 		return ram[bank * 0x4000 + (a & 0x3FFF)];
@@ -470,14 +474,14 @@ int main(int argc, char **argv) {
 		uint16_t p = a;
 		int d = -1, e = -1;
 		for (int w = 0; w < 15; w++) {
-			if (memAt(p) == 0x11) { e = memAt(uint16_t(p + 1)); d = memAt(uint16_t(p + 2)); p += 3; }
-			if (memAt(p) != 0xD5 || d < 0) return -1;
+			if (codeAt(p) == 0x11) { e = codeAt(uint16_t(p + 1)); d = codeAt(uint16_t(p + 2)); p += 3; }
+			if (codeAt(p) != 0xD5 || d < 0) return -1;
 			p++;
 			out[29 - 2 * w] = uint8_t(d);
 			out[28 - 2 * w] = uint8_t(e);
 		}
-		if (memAt(p) != 0x21 || (memAt(uint16_t(p + 1)) | memAt(uint16_t(p + 2)) << 8) != before) return -1;
-		if (memAt(uint16_t(p + 3)) != 0xFD || memAt(uint16_t(p + 4)) != 0xE9) return -1;
+		if (codeAt(p) != 0x21 || (codeAt(uint16_t(p + 1)) | codeAt(uint16_t(p + 2)) << 8) != before) return -1;
+		if (codeAt(uint16_t(p + 3)) != 0xFD || codeAt(uint16_t(p + 4)) != 0xE9) return -1;
 		return p + 5 - a;
 	};
 	auto slotError = [&](const char *what) {
@@ -563,7 +567,7 @@ int main(int argc, char **argv) {
 			compExec(comp);
 			if (profPath) prof[pc0] += comp->tickTotal - t0;
 			if ((slowPath || overFile) && !comp->cpu->flgHALT) {
-				const int i = pc0 + (pc0 >= 0xC000 && (ram[5 * 0x4000 + (bank7ffdAt & 0x3FFF)] & 7) == 7 ? 0x10000 : 0);
+				const int i = pc0 + (pc0 >= 0xC000 ? (ram[5 * 0x4000 + (bank7ffdAt & 0x3FFF)] & 7) * 0x10000 : 0);
 				if (!slowCur[i]) slowTouched.push_back(i);
 				slowCur[i] += comp->tickTotal - t0;
 			}
@@ -741,7 +745,7 @@ int main(int argc, char **argv) {
 	if (slowPath) {
 		FILE *sf = std::fopen(slowPath, "w");
 		std::fprintf(sf, "pictures %ld %ld\n", slowN[0], slowN[1]);
-		for (int a = 0; a < 0x20000; a++) if (slowSum[0][a] || slowSum[1][a]) std::fprintf(sf, "%05X %lld %lld\n", a, slowSum[0][a], slowSum[1][a]);
+		for (int a = 0; a < 0x80000; a++) if (slowSum[0][a] || slowSum[1][a]) std::fprintf(sf, "%05X %lld %lld\n", a, slowSum[0][a], slowSum[1][a]);
 		std::fclose(sf);
 	}
 	if (profPath) {

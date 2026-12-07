@@ -10,12 +10,12 @@
 ;   $4000-$5AFF  screen A (bank 5)
 ;   $5B00-$5C00  the IM 2 table (257 bytes of $5C), the INT at $5C5C; then variables and the stack
 ;   $6000-$7FFF  the Atari's RAM ($0000-$1FFF of it: ATARI_BASE), our tables in its holes
-;   $8000-$8C3F  the program: the frame, the picture (bank 2; the start's code after it)
-;   $8xxx-$B48C  the river lines' code (render.asm's ring, over the cartridge's unused part)
+;   $8000-$8A2F  the program: the frame, the picture (bank 2; the start's code and tables after
+;                it, free once it has run, to the cartridge's data)
 ;   $A000-$BFFF  the cartridge (bank 2; its data the game reads from $B48D)
-;   $C000-$FFFF  the game (bank 0, load_rom too); while the picture is drawn, bank 5 (the river),
-;                then bank 7: the sprites' dots made wide from $DB00 (render.asm; screen B: black
-;                at the start only)
+;   $C000-$FFFF  the game (bank 0, load_rom too); bank 3: the river lines' code (render.asm's
+;                ring: while a line's is made, while the picture is drawn); banks 7 and 6: the
+;                sprites' pictures made wide and moved (render.asm)
 ;
 ; Build: make (src/pentagon/Makefile): build/river_raid.scl, a TR-DOS disk image: RIVERRAI.B
 ; (RUN "RIVERRAI") loads RIVERRAI.C (unpack.asm: the program and bank 0 packed) and starts it;
@@ -253,7 +253,7 @@ deco_clear:
 	include "render.asm"
 resident_end:
 	display "page $8000 resident end: ",$
-	assert $ <= ln_ring		; (render.asm: the lines' code from there)
+	assert $ <= S1_ODD		; (render.asm: the start's tables from there)
 
 ; The start (entry's), its code: where the lines' ring will be
 start:
