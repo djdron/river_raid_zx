@@ -627,13 +627,10 @@ spr_image:
 	ld (hl),a
 	endm
 	macro SD_MASK
-	ld a,(bc)
-	inc bc
-	and (hl)
-	ld e,a
-	ld a,(bc)
-	inc bc
-	or e
+	pop de
+	ld a,(hl)
+	and e
+	or d
 	ld (hl),a
 	endm
 ; Each entry that is on (by their rows: sd_order) into the screen by OR (SE_W 1: a single one
@@ -731,14 +728,33 @@ spr_draw:
 	dec l
 	dec l
 	SD_ROW .x3
-.m3	SD_MASK				; the tank: its mask by AND, its picture by OR (tk_make's: 3
-	inc l				; bytes a row, each its mask's then its picture's)
+.m3	ld (sd_sp),sp			; the tank: its mask by AND, its picture by OR (tk_make's: 3
+	ld ixl,c			; bytes a row, each its mask's then its picture's: POP DE,
+	ld ixh,b			; the interrupts off)
+	ld sp,ix
+.mr	SD_MASK
+	inc l
 	SD_MASK
 	inc l
 	SD_MASK
 	dec l
 	dec l
-	SD_ROW .m3
+	inc h				; (SD_ROW's, the stack back at the end)
+	ld a,h
+	and 7
+	jr z,1F
+2:	dec iyl
+	jp nz,.mr
+	ld sp,(sd_sp)
+	jp .entry
+1:	ld a,l
+	add a,32
+	ld l,a
+	jr c,2B
+	ld a,h
+	sub 8
+	ld h,a
+	jr 2B
 .w3	SD_PUT or			; single: 3 bytes a row
 	inc l
 	SD_PUT or
