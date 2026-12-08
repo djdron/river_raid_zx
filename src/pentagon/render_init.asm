@@ -1180,3 +1180,86 @@ dg_buf:		ds 4 * 5
 DG_PL		equ 12
 dg_pl:		ds 3 * DG_PL + 1
 DG_SH		equ $A800		; (4 pages over the cartridge's 6502 code, not used: S1_EVEN's after)
+
+; ------------------------------------------------------------------------------------------
+; cq_pieces with the bank white (cq_white: the bridge's road's white rows): each piece's word
+; its dots of the bank 0 (the bank left of the edge: those before its first dot o; right:
+; those from o + 6; o 11 on two words, the first's from dot 16, the second's from 0)
+cq_whiten:
+	ld hl,cq_pieces
+	ld de,cq_white
+	ld bc,3 * 256
+	ldir
+	ld hl,cq_white + 1		; HL: a piece's first word's
+	ld c,3 * 2 * 16			; C: the pieces left
+.piece	ld a,l				; B: its o, the side by bit 7 of L (128 a side)
+	rrca
+	rrca
+	rrca
+	and $0F
+	ld b,a
+	bit 7,l
+	jr nz,.right
+	ld a,b				; the bank left: the first o dots of its word from dot 0 (o 11
+	cp 11				; on: its second, the first's from dot 16)
+	jr c,2F
+	push hl
+	inc hl
+	inc hl
+	inc hl
+	inc hl
+	call .ones
+	call .clear
+	pop hl
+	jr .next
+2:	call .ones
+	jr .and
+.right	ld a,b				; the bank right: dots from o + 6
+	cp 11
+	jr c,2F
+	sub 10				; (o 11 on: the first word dots 16 on, from o - 10; the
+	call .ones			; second word all the bank's from o + 6 - 16: none, o < 16)
+	call .clear
+	jr .next
+2:	add a,6
+	call .ones
+.and	call .clear
+.next	ld a,l
+	add a,8
+	ld l,a
+	jr nc,1F
+	inc h
+1:	dec c
+	jr nz,.piece
+	ret
+; DE: the first A dots 0, the rest 1 (big-endian: D the first byte), the right side's
+; complement taken by .clear (bit 7 of L)
+.ones	ld de,$FFFF
+	or a
+	ret z
+1:	srl d
+	rr e
+	dec a
+	jr nz,1B
+	ret
+; the word at HL: the bank's dots (left: not DE's; right: DE's) cleared
+.clear	bit 7,l
+	jr nz,1F
+	ld a,d
+	cpl
+	ld d,a
+	ld a,e
+	cpl
+	ld e,a
+1:	ld a,d				; (DE: the bank's)
+	cpl
+	and (hl)
+	ld (hl),a
+	inc hl
+	ld a,e
+	cpl
+	and (hl)
+	ld (hl),a
+	dec hl
+	ret
+

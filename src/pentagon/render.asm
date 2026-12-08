@@ -609,7 +609,7 @@ rr_add:	ld e,a
 ; edges' pieces from a table by their place in the byte): its shores, each its edge's 6 dots
 ; (4 clocks) with the bank on one side, the water on the other, in words of their own: their
 ; first dots (cq_x), 2 or 4 (cq_k), the patterns' pieces (cq_hi). cq_on: 0 if not simple
-; (flashing, the bridge's road, a small island, an edge at the river's end, two shores in a
+; (flashing, a small island, an edge at the river's end, two shores in a
 ; word: rr_make)
 cq_make:
 	xor a
@@ -620,18 +620,23 @@ cq_make:
 	ld a,(rl_pat)
 	ld l,a
 	ld h,high drot
-	ld a,(rl_bank)
+	ld a,(rl_bank)			; the bank's pattern: drot's, or the road's white (cq_white)
+	ld c,high cq_pieces
 	cp (hl)
+	jr z,1F
+	or a
 	ret nz
-	ld a,l				; the patterns' pieces: drot's 0 and 2 the same
+	ld c,high cq_white
+1:	ld a,l				; the patterns' pieces: drot's 0 and 2 the same
 	sub low drot
-	ld b,high cq_pieces
+	ld b,c
 	cp 12
 	jr nz,1F
 	inc b
 1:	cp 36
 	jr nz,1F
-	ld b,high cq_pieces + 2
+	inc b
+	inc b
 1:	ld a,b
 	ld (cq_hi),a
 	ld h,high rl_dots		; C, B, E, D: the edges' first dots
@@ -1551,6 +1556,8 @@ cq_pieces:
 		end
 	end
 	endlua
+cq_white	equ $AC00		; cq_pieces with the bank white (the bridge's road's rows: 0), 3
+					; pages over the cartridge's 6502 code, not used (cq_whiten)
 cq_x:		ds 4			; cq_make: the shores' edges' first dots,
 cq_k:		ds 1			; how many (2, 4),
 cq_hi:		ds 1			; the patterns' pieces,
