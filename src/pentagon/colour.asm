@@ -171,6 +171,30 @@ at_install:
 	dec h
 	inc l
 	jr nz,1B
+	ld hl,sx_dot			; sp_set's: clock X's dot on the screen, k = X - RL_CLOCK0:
+2:	ld a,l				; 8 + k + (k + 1) / 2 ($FF: off the screen's left, right)
+	cp RL_CLOCK0 - 5
+	jr c,.off
+	sub RL_CLOCK0
+	ld c,a
+	jr c,.left
+	inc a
+	srl a
+	add a,c
+	jr c,.off
+	add a,8
+	jr c,.off
+	cp 248
+	jr c,.put
+.off	ld a,$FF
+	jr .put
+.left	inc a				; (-5 to -1)
+	sra a
+	add a,c
+	add a,8
+.put	ld (hl),a
+	inc l
+	jr nz,2B
 	ret
 
 ; ------------------------------------------------------------------------------------------

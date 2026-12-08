@@ -50,10 +50,8 @@ ds_obj:
 	add a,a
 	add a,a
 	add a,a
-	ld e,a
-	ld d,0
-	ld ix,spr_tab
-	add ix,de
+	ld ixl,a
+	ld ixh,high spr_tab
 	ld a,(ds_rows)
 	or a
 	ret z
@@ -218,26 +216,21 @@ spr_players:
 ; (220-255: above the screen), at clock E; off if none on the river
 sp_set:
 	ld (ix + SE_W),c
-	ld a,e				; the screen's dot: k = X - RL_CLOCK0, 8 + k + (k + 1) / 2
-	cp RL_CLOCK0 - 5		; (off the screen's left, right: off)
-	jp c,.off
-	sub RL_CLOCK0
-	ld c,a
-	jr c,.left
-	inc a
-	srl a
-	add a,c
-	jp c,.off
-	add a,8
-	jp c,.off
-	cp 248
-	jp nc,.off
-	jr .dot
-.left	inc a				; (-5 to -1)
-	sra a
-	add a,c
-	add a,8
-.dot	ld e,a				; its byte, its shift
+	push hl				; the screen's dot (sx_dot: colour.asm's at_install; $FF: off)
+	ld h,high sx_dot
+	ld l,e
+	ld a,(hl)
+	pop hl
+	cp $FF
+	jp z,.off
+	bit 0,e				; a single one: by the parity (X's, k's: X - RL_CLOCK0)
+	ld e,a				; its byte, its shift
+	jr z,2F
+	ld a,c
+	cp 3
+	jr nz,2F
+	set 2,h
+2:	ld a,e
 	rrca
 	rrca
 	rrca
@@ -246,13 +239,7 @@ sp_set:
 	ld a,e
 	and 7
 	ld (ix + SE_LO),a
-	bit 0,c				; a single one: by the parity
-	jr z,2F
-	ld a,(ix + SE_W)
-	cp 3
-	jr nz,2F
-	set 2,h
-2:	ld a,d				; the first row on the river: rows left out above it
+	ld a,d				; the first row on the river: rows left out above it
 	cp 220
 	jr nc,.above
 	sub RIVER_FIRST
@@ -297,19 +284,23 @@ sp_set:
 	and 4
 	add a,a
 	or (ix + SE_LO)
+	add a,a				; (pl_base's: 8 p + s's word)
+	add a,low pl_base
+	ld c,a
+	adc a,high pl_base
+	sub c
 	ld b,a
 	ld e,l
 	ld d,0
 	ld h,d
 	add hl,hl
 	add hl,de
-	ld de,pl
+	ld a,(bc)
+	ld e,a
+	inc bc
+	ld a,(bc)
+	ld d,a
 	add hl,de
-	ld de,PL_N * 3
-	inc b
-	jr 2F
-1:	add hl,de
-2:	djnz 1B
 	ld (ix + SE_PTR),l
 	ld (ix + SE_PTR + 1),h
 	ret

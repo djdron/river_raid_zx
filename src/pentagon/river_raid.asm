@@ -363,7 +363,9 @@ code_end:				; (unpack.asm: RIVERRAI.C from there)
 	display "page $8000 end: ",$
 	assert $ <= AT_END && $ <= sd_rlo	; (the cartridge from $A000; spr_draw from SPR_DRAW_AT, put
 					; at the start's end; ay_fntsc, dk_tab past it)
-ay_fntsc	equ AT_END		; (NTSC's, made by ay_tables but not used)
+ay_fntsc	equ AT_END		; (NTSC's, made by ay_tables but not used:
+sx_dot		equ ay_fntsc		; over it sp_set's, colour.asm's at_install after ay_tables)
+	assert low sx_dot == 0
 
 ; ------------------------------------------------------------------------------------------
 ; The game (bank 0 at $C000)
