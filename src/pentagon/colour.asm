@@ -1,4 +1,4 @@
-; The river's colours (attributes, 8 by 8 dots): a cell all bank (AT_LAND: its dots green on
+; The river's colours (attributes, 8 by 8 dots, all BRIGHT): a cell all bank (AT_LAND: its dots green on
 ; black; the bridge's road's AT_ROAD, black on white), all water (AT_WATER: paper blue, ink
 ; black for the sprites), or both (AT_MIXED: paper blue, the bank's dots green; with the road
 ; AT_WATER). By blocks of 8 lines (their numbers 8 k to 8 k + 7): at a block's first line
@@ -14,10 +14,10 @@
 B4_BANK		equ 4
 B4_AT		equ $F000
 	assert TK_AT + 16 * TK_N * 6 <= B4_AT
-AT_LAND		equ $04
+AT_LAND		equ $44
 AT_MIXED	equ $4C
 AT_WATER	equ $48
-AT_ROAD		equ $38
+AT_ROAD		equ $78
 AT_END		equ $A500		; (colour_a.asm's code, the stubs, at_tab before it)
 AT_SLOTS	equ $F700		; (bank RING_BANK) 32 blocks' rows' code (64 bytes each)
 AT_V		equ $B400		; (over the cartridge's 6502 code, before its data)
