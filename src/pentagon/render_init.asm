@@ -477,46 +477,6 @@ pl_make:
 	or a
 	ret
 
-; pic_draw's blocks (render.asm: pp_rows), rows 1-159
-pp_make:
-	ld hl,pp_rows
-	ld c,1
-1:	ld b,c				; (row_addr: DE its first byte in screen A)
-	call row_addr
-	ld (hl),$31			; LD SP,nn: its end
-	inc hl
-	ld a,e
-	add a,ROW_BYTES
-	ld (hl),a
-	inc hl
-	ld (hl),d
-	inc hl
-	ld (hl),$FD			; LD IY,nn: the next block, or pp_end
-	inc hl
-	ld (hl),$21
-	inc hl
-	ld a,c
-	inc a
-	cp RIVER_LINES
-	ld de,pp_end
-	jr z,2F
-	ld d,h
-	ld e,l
-	inc de
-	inc de
-	inc de
-2:	ld (hl),e
-	inc hl
-	ld (hl),d
-	inc hl
-	ld (hl),$E9			; JP (HL)
-	inc hl
-	inc c
-	ld a,c
-	cp RIVER_LINES
-	jr c,1B
-	ret
-
 ; rl_run's masks (river_raid.asm: rl_mask, rl_mask2) and dots (render.asm: rl_dots: clock k
 ; RL_CLOCK0 + k's k + (k + 1) / 2, k 0-160)
 rl_masks:
@@ -593,10 +553,25 @@ pn_widen:
 
 ; spr_draw into SPR_DRAW_AT (past the start's tables: after shapes_make)
 spr_install:
+	if spr_image < SPR_DRAW_AT	; (over its own end: from the end)
+	ld hl,spr_image + spr_draw_end - spr_draw - 1
+	ld de,spr_draw_end - 1
+	ld bc,spr_draw_end - spr_draw
+	lddr
+	else
 	ld hl,spr_image
 	ld de,spr_draw
 	ld bc,spr_draw_end - spr_draw
 	ldir
+	endif
+	ld hl,at_zero			; (at_make's: the lines none yet, at_gv's all bank: at_clear)
+	ld b,ROW_BYTES
+1:	ld (hl),0
+	inc hl
+	djnz 1B
+	BANK B4_BANK
+	call at_clear
+	BANK GAME_BANK
 	ret
 
 spr_image:
@@ -866,8 +841,65 @@ spr_draw:
 	dw o4 + .n * O4_N * 7
 .n = .n + 1
 	edup
+
+; ------------------------------------------------------------------------------------------
+; The river's colours (attributes, 8 by 8 dots): a cell all bank (land: AT_LAND, its dots
+; green; the bridge's road's AT_ROAD, black on white), all water (AT_WATER: paper blue, ink
+; black for the sprites), or both (AT_MIXED: paper blue, the bank's dots green; with the
+; road AT_WATER). The cells of a row of them by its 8 lines' gaps: each line's (at_make,
+; when it is made: at_gv, by its last 3 bits) its gaps' columns with water (wf to wlx) and all
+; water (ff to flx), the bank's elsewhere; the 8 lines' (this one and the 7 below it, made
+; before it) the row's attributes (at_buf: cl_line puts them before the line's code in the
+; ring). Each picture, past the cells' rows' last rows (pp_make's blocks: their next the
+; stubs, at_stubs), their line's (rd_top + 8 cy) into the screen's (at_copy)
+AT_LAND		equ $04
+AT_MIXED	equ $4C
+AT_WATER	equ $48
+AT_ROAD		equ $38
+
+; The cells' row's attributes (a stub's: A 8 cy, DE' its place, IY the next block; AF, the
+; registers kept: EX AF,AF', EXX) from its first line's (rd_top + 8 cy: before its code; a
+; black picture, or the line none: at_zero's)
+at_copy:
+	ld c,a
+	ld a,(pc_black)
+	or a
+	jr nz,.zero
+	ld a,(rd_top)
+	add a,c
+	ld l,a
+	ld h,high ln_lo
+	ld a,(hl)
+	inc h
+	ld h,(hl)
+	ld l,a
+	ld a,h
+	cp high ln_ring
+	jr c,.zero
+	ld bc,-ROW_BYTES
+	add hl,bc
+.copy	rept ROW_BYTES
+	ldi
+	endr
+	exx
+	ex af,af'
+	jp (iy)
+.zero	ld hl,at_zero
+	jr .copy
+; the stubs (at_make_stubs, at the start: AT_STUB bytes each): the cells' row cy's after its
+; last row's line (pp_make's blocks), then the next block: EX AF,AF', EXX, LD DE with its
+; place, LD A,8 cy, LD IY with the next block, JP at_copy
+AT_STUB		equ 14
 spr_draw_end:
 	ent
+at_stubs	equ spr_draw_end
+at_gv		equ $A500		; at_make's: 8 lines' gaps (16 bytes each)
+at_agg		equ at_gv + 128		; their 2 gaps'
+at_buf		equ at_agg + 8		; the row's (ROW_BYTES)
+at_zero		equ at_buf + ROW_BYTES	; a black row's (0s)
+at_top		equ at_zero + ROW_BYTES	; at_make's: the line's number, the road's row
+at_road		equ at_top + 1
+	assert at_road < dk_tab && at_stubs + AT_STUB * RIVER_LINES / 8 <= at_gv && high at_buf == high (at_buf + ROW_BYTES - 1)
 
 ; ------------------------------------------------------------------------------------------
 ; The decorations made moved (after pd_init; cq_deco puts them on a line): per width W
@@ -1233,106 +1265,6 @@ dg_pl:		ds 3 * DG_PL + 1
 DG_SH		equ $A800		; (4 pages over the cartridge's 6502 code, not used: S1_EVEN's after)
 
 ; ------------------------------------------------------------------------------------------
-; cq_pieces with the bank rd_pats' brightness 2, 3, 4, 6 (cq_road, 3 pages each by set: rl_banks'
-; rl_road 1-4): each piece's word its dots of the bank that pattern (the bank left of the
-; edge: those before its first dot o; right: those from o + 6; o 11 on two words, the first's
-; from dot 16, the second's from 0)
-cr_pats:	db $DD, $77, $77, $AA, $DD, $77, $AA, $55, $55, $88, $22, $22	; (rd_pats' 2, 3, 4, 6)
-cq_roads:
-	ld de,cq_road
-	ld b,4
-1:	push bc
-	ld hl,cq_pieces
-	ld bc,3 * 256
-	ldir
-	pop bc
-	djnz 1B
-	ld ix,cr_pats
-	ld hl,cq_road + 1		; HL: a piece's first word's
-.page	ld a,(ix + 0)
-	ld (cr_pat),a
-	inc ix
-	ld c,2 * 16			; C: the pieces left
-.piece	ld a,l				; B: its o, the side by bit 7 of L (128 a side)
-	rrca
-	rrca
-	rrca
-	and $0F
-	ld b,a
-	bit 7,l
-	jr nz,.right
-	ld a,b				; the bank left: the first o dots of its word from dot 0 (o 11
-	cp 11				; on: its second, the first's from dot 16)
-	jr c,2F
-	push hl
-	inc hl
-	inc hl
-	inc hl
-	inc hl
-	call .ones
-	call .put
-	pop hl
-	jr .next
-2:	call .ones
-	jr .and
-.right	ld a,b				; the bank right: dots from o + 6
-	cp 11
-	jr c,2F
-	sub 10				; (o 11 on: the first word dots 16 on, from o - 10; the
-	call .ones			; second word all the bank's from o + 6 - 16: none, o < 16)
-	call .put
-	jr .next
-2:	add a,6
-	call .ones
-.and	call .put
-.next	ld a,l
-	add a,8
-	ld l,a
-	jr nc,1F
-	inc h
-1:	dec c
-	jr nz,.piece
-	ld a,h
-	cp high cq_road + 12
-	jr nz,.page
-	ret
-; DE: the first A dots 0, the rest 1 (big-endian: D the first byte)
-.ones	ld de,$FFFF
-	or a
-	ret z
-1:	srl d
-	rr e
-	dec a
-	jr nz,1B
-	ret
-; the word at HL: the bank's dots (left: not DE's; right: DE's) the road's pattern
-.put	bit 7,l
-	jr nz,1F
-	ld a,d
-	cpl
-	ld d,a
-	ld a,e
-	cpl
-	ld e,a
-1:	ld a,d				; (DE: the bank's)
-	call .dot
-	inc hl
-	ld a,e
-	call .dot
-	dec hl
-	ret
-.dot	ld b,a
-	cpl
-	and (hl)
-	ld (hl),a
-	ld a,(cr_pat)
-	and b
-	or (hl)
-	ld (hl),a
-	ret
-cr_pat:		ds 1
-
-; ------------------------------------------------------------------------------------------
 ; The tank's frames (pl_trim's 10-17, pl's rows: after pl_make) with a mask, by AND then OR
 ; (spr_draw's SE_W 5: seen on any pattern): in TK_BANK by block b (8 p + s, as pl's: TK_N 6
 ; bytes each), a frame's rows from t (tk_t0) with a row more above it and below, each row its
@@ -1504,4 +1436,3 @@ tk_n:		ds 1
 tk_b:		ds 1
 tk_d:		ds 3
 tk_buf:		ds 13 * 3 + 6
-

@@ -29,7 +29,7 @@ pp_rows		equ ATARI + $0B00
 	assert pp_rows + 8 * (RIVER_LINES - 1) <= ATARI + $1000
 ; (a picture's lines, the 162 newest at most, always in the ring: their code at most LN_MAX
 ; each, and the ring's end left where the longest would not fit)
-	assert ln_ring_end - ln_ring >= 162 * LN_MAX + LN_MAX - 1
+	assert ln_ring_end - ln_ring >= 162 * (LN_MAX + ROW_BYTES) + LN_MAX + ROW_BYTES - 1
 ln_lo		equ ATARI + $0100	; each line's code's place (by its number; black_code: none)
 ln_hi		equ ATARI + $0200
 rl_dots		equ ATARI + $0300	; rl_run: clock A's dot (render_init.asm: rl_masks)
@@ -81,9 +81,13 @@ img_clear:
 	ld (cl_prev),hl
 	ld hl,ln_ring
 	ld (cl_ptr),hl
+	BANK B4_BANK			; (colour.asm: bank 4)
+	call at_clear
+	BANK GAME_BANK
 	pop bc
 	pop hl
 	ret
+
 
 ; The newest line's picture (push_line's; HL spent): drawn from its numbers (span_top) into
 ; rl_buf, dithered by its place (its last 2 bits), then made its code in the ring
@@ -91,6 +95,13 @@ render_line:
 	push ix
 	push iy
 	call rl_make
+	ld a,(span_top)			; its cells' row's colours (colour.asm: bank 4)
+	ld (at_top),a
+	ld a,(road_row)
+	ld (at_road),a
+	BANK B4_BANK
+	call at_make
+	BANK GAME_BANK
 	ld a,(span_top)			; (its number: the game's bank out)
 	ld e,a
 	BANK RING_BANK
@@ -308,13 +319,20 @@ drot:	db $FF, $FF, $FF, $FF, $AA, $AA, $AA, $AA, $00, $00, $00, $00
 ; before's place, JP (IY) (IX spent)
 cl_line:
 	ld c,a				; (A: its number)
-	ld hl,(cl_ptr)			; HL: its place (where the longest fits)
-	ld de,-(ln_ring_end - LN_MAX + 1)
+	ld hl,(cl_ptr)			; HL: its place (where the longest fits, its cells' row's
+	ld de,-(ln_ring_end - LN_MAX - ROW_BYTES + 1)	; colours before it: at_make's)
 	add hl,de
 	ld hl,(cl_ptr)
 	jr nc,1F
 	ld hl,ln_ring
-1:	ld e,c
+1:	ex de,hl
+	ld hl,at_buf
+	push bc
+	ld bc,ROW_BYTES
+	ldir
+	pop bc
+	ex de,hl
+	ld e,c
 	ld d,high ln_lo
 	ex de,hl
 	ld (hl),e
@@ -1482,8 +1500,8 @@ O4_N		equ 80			; quadruples
 PL_N		equ 207			; the players' rows
 SPR_BANK	equ 7
 PL_BANK		equ 6
-SPR_DRAW_AT	equ S1_ODD		; spr_draw (render_init.asm: put there at the start's end, its
-					; tables done with)
+SPR_DRAW_AT	equ $A000		; spr_draw (render_init.asm: put there at the start's end, over
+					; the cartridge's 6502 code, not used)
 TK_BANK		equ 4			; the tank's frames with their mask (tk_make)
 TK_AT		equ $C000
 TK_N		equ 8 * 13		; (its rows: 8 frames, 11 rows at most + 2)
@@ -1496,10 +1514,10 @@ o4		equ o2 + 8 * O2_N * 4	; (s: + s O4_N 7)
 pn_wfont	equ $C000		; (bank PL_BANK) the panel's characters made wide (pn_widen)
 pl		equ pn_wfont + 64 * 16	; (block b: + b PL_N 3)
 pl_missile	equ pl + 16 * PL_N * 3	; (s: + 4 s)
-S1_ODD		equ $A000		; (the start's only: over the cartridge's 6502 code, not used)
-D3		equ $A200
-S1_EVEN		equ $A500
-dk_tab		equ S1_EVEN + 512	; dk_gen: per decoration's width 3-10 and its first dot's place
+S1_ODD		equ $A800		; (the start's only, till pn_widen: over the cartridge's 6502
+D3		equ $AA00		; code, not used, where cq_road's go later)
+S1_EVEN		equ $AD00
+dk_tab		equ $A700		; dk_gen: per decoration's width 3-10 and its first dot's place
 					; in its word (8: 6 k mod 16), its rows' blocks: their bank
 					; ($7FFD's), the first's place, their words (nw); 256 bytes over
 					; the cartridge's 6502 code too

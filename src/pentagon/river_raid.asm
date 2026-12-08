@@ -47,6 +47,11 @@ TM_PANEL	equ 4			; green: the panel
 	ld bc,P7FFD
 	out (c),a
 	endm
+	macro B4_CALL l			; (colour.asm's, in bank 4)
+	BANK B4_BANK
+	call l
+	BANK GAME_BANK
+	endm
 	macro BANK_BC n
 	ld a,n | ROM_48
 	push bc
@@ -320,19 +325,20 @@ start:
 	call init_tables
 	call screens_init		; screen A: its bitmap clear (its attributes black)
 	call shapes_make		; the cartridge's shapes made wide (render_init.asm)
-	call pp_make			; pic_draw's blocks (render_init.asm)
+	B4_CALL pp_make			; pic_draw's blocks (colour.asm)
 	call rl_masks
 	call pn_init			; the panel's characters (panel_pn.asm)
 	call pn_widen			; (render_init.asm)
 	call pd_init
 	call dk_gen			; the decorations made moved (render_init.asm)
-	call cq_roads
+	B4_CALL cq_roads
 	call tk_make			; the tank's frames with a mask (render_init.asm)
-	call spr_install		; (over the start's tables: done with)
 	xor a				; (the lines' colour's patterns: rl_banks)
 	call rl_cache
 	call ay_tables			; the AY's tones (sound_ay.asm), quiet
 	call ay_off
+	call spr_install		; (the start's code's end: over it, at $A000 on)
+	B4_CALL at_make_stubs
 	ld hl,(rnd_init)
 	ld (rnd_state),hl
 	ld a,(rnd_init + 2)
@@ -349,8 +355,9 @@ start:
 	include "render_init.asm"
 code_end:				; (unpack.asm: RIVERRAI.C from there)
 	display "page $8000 end: ",$
-	assert $ <= SPR_DRAW_AT	; (render.asm: spr_draw from there, put after the start)
-ay_fntsc	equ S1_EVEN + 256	; (NTSC's, made by ay_tables but not used: after shapes_make)
+	assert $ <= at_gv && $ <= $A000	; (the cartridge from $A000; spr_draw from SPR_DRAW_AT, put
+					; at the start's end; ay_fntsc, at_gv, dk_tab past it)
+ay_fntsc	equ at_gv		; (NTSC's, made by ay_tables but not used: at_gv's later)
 
 ; ------------------------------------------------------------------------------------------
 ; The game (bank 0 at $C000)
@@ -587,9 +594,21 @@ sd_rows:	ds 16			; (sd_order + 32)
 	display "low variables end: ",$
 	assert $ <= STACK_TOP - 256
 
+; ------------------------------------------------------------------------------------------
+; Bank 4's code (colour.asm): assembled past the program's place (unpack.asm: into bank 4)
+	org $A000
+b4_image:
+	disp B4_AT
+	include "colour.asm"
+	ent
+b4_end:
+	display "bank 4 code: ",b4_end - b4_image
+	assert b4_end - b4_image <= $1000
+
 	ifdef TEST
 	savebin "build/pn_page2.bin",$8000,$2000
 	savebin "build/pn_page0.bin",$C000,$4000
+	savebin "build/pn_page4.bin",b4_image,$1000
 	else
 	include "unpack.asm"		; (build/pn_packed.bin, tools/mktrd.py's RIVERRAI.C)
 	endif

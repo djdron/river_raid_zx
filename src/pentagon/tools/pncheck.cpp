@@ -243,7 +243,8 @@ void writeScreen(const uint8_t *ram, int bank, const char *path) {
 			const uint8_t attr = s[0x1800 + (y >> 3) * 32 + (x >> 3)];
 			const bool ink = s[a] & (0x80 >> (x & 7));
 			const int c = ink ? attr & 7 : (attr >> 3) & 7;
-			const uint8_t rgb[3] = {uint8_t(c & 2 ? 205 : 0), uint8_t(c & 4 ? 205 : 0), uint8_t(c & 1 ? 205 : 0)};
+			const uint8_t v = attr & 0x40 ? 255 : 205;   // (BRIGHT)
+			const uint8_t rgb[3] = {uint8_t(c & 2 ? v : 0), uint8_t(c & 4 ? v : 0), uint8_t(c & 1 ? v : 0)};
 			std::fwrite(rgb, 1, 3, o);
 		}
 	std::fclose(o);
@@ -398,6 +399,9 @@ int main(int argc, char **argv) {
 	uint8_t *ram = comp->mem->ramData;
 	std::memset(ram, 0, MEM_128K);
 	std::memcpy(ram + kCodeBank * 0x4000, code.data(), 0x2000);
+	{ std::vector<uint8_t> b4;   // bank 4's code (colour.asm: at $F000)
+		if (!readFile(dir + "/pn_page4.bin", b4) || b4.size() != 0x1000) { std::fprintf(stderr, "cannot read %s/pn_page4.bin\n", dir.c_str()); return 2; }
+		std::memcpy(ram + 4 * 0x4000 + 0x3000, b4.data(), 0x1000); }
 	std::memcpy(ram + kCodeBank * 0x4000 + 0x2000, romData.data(), 0x2000);   // the cartridge at $A000
 	std::memcpy(ram + kGameBank * 0x4000, game0.data(), 0x4000);
 	comp->cpu->regPC = 0x8000;

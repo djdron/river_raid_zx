@@ -2,19 +2,19 @@
 ; unpacker (copied to UNPACKER first, in the Atari's RAM's place, free yet) and two streams
 ; packed (by lz_pack.lua, the Next's and TS-Conf's, while assembling): bank 0 ($C000-$FFFF, at
 ; $C000 from BASIC) first, then the program ($8000 to code_end, its end; the rest of the page
-; unused until the ring and the cartridge's place), each into its place: the file from 6K
+; unused until the ring and the cartridge's place), each into its place: the file from 8K
 ; before the program's end, the program's stream from past it (the bank's read before the
 ; program's output reaches it); then the program's start. The format: lz_pack.lua; a stream
 ; ends when the output reaches its end.
 
 	includelua "lz_pack.lua"
 
-UNPACK_AT	equ code_end - $1800	; (river_raid.asm: the program's end; the program's stream from past it: packed)
+UNPACK_AT	equ code_end - $2000	; (river_raid.asm: the program's end; the program's stream from past it: packed)
 UNPACKER	equ ATARI
 
 	lua pass3 ; luamc-ok
 	-- the streams (and the bytes they are of) packed before this file is put over them
-	PN_RANGES = {{0xC000, 0x10000}, {0x8000, _c("code_end")}}
+	PN_RANGES = {{0xC000, 0x10000}, {0x8000, _c("code_end")}, {_c("b4_image"), _c("b4_end")}}
 	PN_OUT, PN_BYTES = {}, {}
 	for i, r in ipairs(PN_RANGES) do
 		PN_OUT[i] = lz_pack(r[1], r[2])
@@ -38,6 +38,17 @@ unpack:
 	ld de,$8000
 	ld bc,code_end
 	call .stream
+	push hl				; bank 4's (colour.asm), then bank 0 back
+	ld a,B4_BANK | ROM_48
+	ld bc,P7FFD
+	out (c),a
+	pop hl
+	ld de,B4_AT
+	ld bc,B4_AT + b4_end - b4_image
+	call .stream
+	ld a,GAME_BANK | ROM_48
+	ld bc,P7FFD
+	out (c),a
 	jp start
 ; one stream from HL into DE, up to BC
 .stream	ld a,c
