@@ -1,15 +1,11 @@
 ; The river's colours (attributes, 8 by 8 dots): a cell all bank (AT_LAND: its dots green on
 ; black; the bridge's road's AT_ROAD, black on white), all water (AT_WATER: paper blue, ink
 ; black for the sprites), or both (AT_MIXED: paper blue, the bank's dots green; with the road
-; AT_WATER). By blocks of 8 lines (their numbers 8 k to 8 k + 7): each line's gaps (at_make,
-; when it is made) into its block's (AT_BLK + 16 k: per gap the columns with water, wf to
-; wlx, the least and the most, those all water, ff to flx, the most and the least; the road);
-; at a block's first line (8 k + 7) the cells' rows' code for a row from a line of the block
-; below it, just made (k + 1, with k + 2: the row in them, wherever it starts), then for one
-; from this block by its first line so far (k, with k + 1) (colour_a.asm's at_build: LD DE,nn
+; AT_WATER). By blocks of 8 lines (their numbers 8 k to 8 k + 7): at a block's first line
+; (8 k + 7) its cells' row by that line (at_make), its code (colour_a.asm's at_build: LD DE,nn
 ; and PUSH DE, into AT_SLOTS + 64 k, bank RING_BANK); each picture past a cells' row's last row
 ; its stub (at_stubs: pp_make's blocks' next) runs its first line's block's (colour_a.asm's
-; at_copy; a black picture, or no line: 0s).
+; at_copy; a black picture, or no line: 0s), only while the colours change (at_pic).
 ;
 ; Here (bank 4, B4_AT on, past the tank's; its own stream in RIVERRAI.C, unpack.asm;
 ; pn_page4.bin for the checks): at_make (render_line's: at_top, at_road the line's number and
@@ -22,26 +18,46 @@ AT_LAND		equ $04
 AT_MIXED	equ $4C
 AT_WATER	equ $48
 AT_ROAD		equ $38
-AT_BLK		equ $A500		; 32 blocks' (16 bytes each: wf, wlx, ff, flx, a gap's; the road)
+AT_END		equ $A500		; (colour_a.asm's code, the stubs, at_tab before it)
 AT_SLOTS	equ $F700		; (bank RING_BANK) 32 blocks' rows' code (64 bytes each)
 AT_V		equ $B400		; (over the cartridge's 6502 code, before its data)
-at_line		equ AT_V		; at_make's: the line's gaps, the road (9 bytes)
-at_agg		equ AT_V + 16		; at_build's: the 2 blocks' (9)
-at_buf		equ AT_V + 32		; the row (ROW_BYTES)
+at_buf		equ AT_V + 32		; at_make's: the row (ROW_BYTES)
 at_top		equ AT_V + 64		; the line's number,
 at_road		equ AT_V + 65		; the road's row (render_line's)
 at_new		equ AT_V + 66		; a block's rows made since the last picture (at_pic)
-at_done		equ AT_V + 67		; a block's first line made: the block ($FF: none; render_line's
-					; at_build: k + 1's, then k's)
+at_done		equ AT_V + 67		; a block just made: its rows' code to make (render_line's
+					; at_build; $FF: none)
 at_last		equ AT_V + 68		; the last picture's rd_top / 8 * 8 (at_pic)
 at_black	equ AT_V + 69		; its 0s put (a black picture)
 at_linked	equ AT_V + 70		; the stubs in the blocks
 at_stack	equ AT_V + $80
-	assert at_stack <= $B48D && high at_buf == high (at_buf + ROW_BYTES - 1) && AT_BLK + 32 * 16 <= dk_tab
+	assert at_stack <= $B48D && high at_buf == high (at_buf + ROW_BYTES - 1)
 
-; The line being made's (rl_n, at_top, at_road) gaps into its block's
+; A block's first line (rl_n, at_top 8 k + 7, at_road; any other: nothing) its cells' rows'
+; attributes (at_buf: the bank's, its gaps' columns with water AT_MIXED, all water AT_WATER;
+; the road's AT_ROAD, AT_WATER), at_done k (render_line's at_build: their code)
 at_make:
-	ld ix,at_line
+	ld a,$FF
+	ld (at_done),a
+	ld a,(at_top)
+	and 7
+	cp 7
+	ret nz
+	ld a,(rl_n + 5)			; C: the bank's, D: both's (the road: not on a flashing line)
+	cp 224
+	ld c,AT_LAND
+	ld d,AT_MIXED
+	jr z,1F
+	ld a,(at_road)
+	cp 20
+	jr nc,1F
+	ld c,AT_ROAD
+	ld d,AT_WATER
+1:	ld hl,at_buf
+	ld b,ROW_BYTES
+2:	ld (hl),c
+	inc l
+	djnz 2B
 	ld h,high rl_dots		; the first gap: from rl_n's clock to rl_n + 1's (an island's
 	ld a,(rl_n)			; left edge first, rl_n + 2 - 4)
 	ld l,a
@@ -49,149 +65,81 @@ at_make:
 	ld a,(rl_n + 2)
 	cp $FF
 	ld a,(rl_n + 1)
-	jr z,1F
+	jr z,3F
 	ld a,(rl_n + 2)
 	sub 4
 	ld c,a
 	ld a,(rl_n + 1)
 	cp c
-	jr c,1F
+	jr c,3F
 	ld a,c
-1:	ld l,a
+3:	ld l,a
 	ld c,(hl)
 	call .gap
-	ld a,(rl_n + 2)			; the second: rl_n + 2's to rl_n + 3's (none: the first's)
+	ld a,(rl_n + 2)			; the second: rl_n + 2's to rl_n + 3's
 	cp $FF
-	jr z,2F
+	jr z,4F
+	ld h,high rl_dots
 	ld l,a
 	ld b,(hl)
 	ld a,(rl_n + 3)
 	ld l,a
 	ld c,(hl)
-2:	call .gap
-	xor a				; the road (not on a flashing line)
-	ld b,a
-	ld a,(rl_n + 5)
-	cp 224
-	jr z,3F
-	ld a,(at_road)
-	cp 20
-	jr nc,3F
-	inc b
-3:	ld (ix + 0),b
-	ld a,(at_top)			; HL: its block's (AT_BLK + 16 k)
-	ld c,a
-	and $F8
-	ld l,a
-	ld h,0
-	add hl,hl
-	ld de,AT_BLK
-	add hl,de
-	ld de,at_line
-	ld a,c				; its first line (8 k + 7): the line's
-	and 7
-	cp 7
-	jr nz,4F
-	ex de,hl
-	ld bc,9
-	ldir
-	jr .made
-4:	ld b,2				; else the least, the most, the most, the least
-5:	ld a,(de)
-	cp (hl)
-	jr nc,6F
-	ld (hl),a
-6:	inc l
-	inc e
-	ld a,(de)
-	cp (hl)
-	jr c,6F
-	ld (hl),a
-6:	inc l
-	inc e
-	ld a,(de)
-	cp (hl)
-	jr c,6F
-	ld (hl),a
-6:	inc l
-	inc e
-	ld a,(de)
-	cp (hl)
-	jr nc,6F
-	ld (hl),a
-6:	inc l
-	inc e
-	djnz 5B
-	ld a,(de)
-	or (hl)
-	ld (hl),a
-.made	ld a,(at_top)			; a block's first line (8 k + 7): render_line's at_build (block
-	ld c,a				; k + 1 made, k by its first line so far)
+	call .gap
+4:	ld a,(at_top)			; (at_done: k)
 	rrca
 	rrca
 	rrca
 	and $1F
-	ld b,a
-	ld a,c
-	and 7
-	cp 7
-	ld a,b
-	jr z,7F
-	ld a,$FF
-7:	ld (at_done),a
+	ld (at_done),a
 	ret
-; a gap from dot B to dot C into IX on (IX + 4 after): wf, wlx, ff, flx
+; a gap from dot B to dot C: its columns with water (B / 8 to (C + 7) / 8) both's (D), those
+; all water ((B + 7) / 8 to C / 8) AT_WATER. D kept
 .gap	ld a,b
 	rrca
 	rrca
 	rrca
 	and $1F
-	ld (ix + 0),a
+	ld e,a
 	ld a,c
 	add a,7
 	rrca
 	rrca
 	rrca
 	and $1F
-	ld (ix + 1),a
+	push bc
+	ld c,d
+	call .fill
+	pop bc
 	ld a,b
 	add a,7
 	rrca
 	rrca
 	rrca
 	and $1F
-	ld (ix + 2),a
+	ld e,a
 	ld a,c
 	rrca
 	rrca
 	rrca
 	and $1F
-	ld (ix + 3),a
-	inc ix
-	inc ix
-	inc ix
-	inc ix
+	ld c,AT_WATER
+; columns E to A (past it) C's
+.fill	sub e
+	ret c
+	ret z
+	ld b,a
+	ld a,e
+	add a,low at_buf
+	ld l,a
+	ld h,high at_buf
+1:	ld (hl),c
+	inc l
+	djnz 1B
 	ret
 
-; No block made: all the bank's (no water)
+; No block's rows made (img_clear's, the start's): the colours made again at the next picture
 at_clear:
-	ld hl,AT_BLK
-	ld b,32
-1:	ld c,2
-2:	ld (hl),31
-	inc hl
-	ld (hl),0
-	inc hl
-	ld (hl),31
-	inc hl
-	ld (hl),0
-	inc hl
-	dec c
-	jr nz,2B
-	ld (hl),0
-	ld de,8
-	add hl,de
-	djnz 1B
 	ld a,$FF
 	ld (at_done),a
 	ld (at_last),a

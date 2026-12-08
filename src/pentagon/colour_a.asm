@@ -31,8 +31,8 @@ at_copy:
 	cp high ln_ring			; (a line's: in the ring)
 	ld hl,at_zcode
 	jr c,.go
-	ld a,c
-	and $F8				; HL: AT_SLOTS + 64 k (8 k * 8)
+	ld a,c				; HL: AT_SLOTS + 64 k (8 k * 8)
+	and $F8
 	ld l,a
 	rrca
 	rrca
@@ -143,96 +143,11 @@ at_pic:
 	djnz 5B
 	ret
 
-; Block A's row's code (render_line's, RING_BANK in: AT_SLOTS + 64 k) by it and the block below
-; it (k + 1): their gaps' columns with water, all water, the road on any. IX, IY kept
+; Block A's cells' rows' code (render_line's, RING_BANK in: AT_SLOTS + 64 k) from at_buf (at_make's)
+; from the right: LD DE,nn and PUSH DE (PUSH DE alone: the word in DE), then EXX, EX AF,AF',
+; JP (IY)
 at_build:
-	ld c,a
-	ld l,a				; HL: block k's, DE: k + 1's
-	ld h,0
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	ld de,AT_BLK
-	add hl,de
-	push hl
-	ld a,c
-	inc a
-	and 31
 	ld l,a
-	ld h,0
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	add hl,de
-	ex de,hl
-	pop hl
-	push bc
-	ld bc,at_agg
-	ld a,2
-1:	push af
-	ld a,(de)			; wf: the least
-	cp (hl)
-	jr c,2F
-	ld a,(hl)
-2:	ld (bc),a
-	inc hl
-	inc de
-	inc c
-	ld a,(de)			; wlx: the most
-	cp (hl)
-	jr nc,2F
-	ld a,(hl)
-2:	ld (bc),a
-	inc hl
-	inc de
-	inc c
-	ld a,(de)			; ff: the most
-	cp (hl)
-	jr nc,2F
-	ld a,(hl)
-2:	ld (bc),a
-	inc hl
-	inc de
-	inc c
-	ld a,(de)			; flx: the least
-	cp (hl)
-	jr c,2F
-	ld a,(hl)
-2:	ld (bc),a
-	inc hl
-	inc de
-	inc c
-	pop af
-	dec a
-	jr nz,1B
-	ld a,(de)			; the road
-	or (hl)
-	ld c,AT_LAND			; C: the bank's, D: both's
-	ld d,AT_MIXED
-	jr z,3F
-	ld c,AT_ROAD
-	ld d,AT_WATER
-3:	ld hl,at_buf			; the row: the bank's, the gaps' both's, their water's
-	ld b,ROW_BYTES
-4:	ld (hl),c
-	inc l
-	djnz 4B
-	ld a,d
-	ld hl,at_agg
-	call .fill
-	ld a,d
-	ld hl,at_agg + 4
-	call .fill
-	ld a,AT_WATER
-	ld hl,at_agg + 2
-	call .fill
-	ld a,AT_WATER
-	ld hl,at_agg + 6
-	call .fill
-	pop bc				; its code from the right: LD DE,nn and PUSH DE (PUSH DE alone:
-	ld l,c				; the word in DE), then EXX, EX AF,AF', JP (IY)
 	ld h,0
 	add hl,hl
 	add hl,hl
@@ -244,17 +159,17 @@ at_build:
 	add hl,de
 	ex de,hl
 	ld hl,at_buf + ROW_BYTES - 1
-	ld bc,$FFFF
+	ld bc,$FFFF			; (BC: the word in DE)
 	ld a,ROW_BYTES / 2
-5:	push af
-	ld a,(hl)			; (its D, then its E)
+1:	ex af,af'
+	ld a,(hl)			; its D
 	dec l
 	cp b
-	jr nz,6F
+	jr nz,2F
 	ld a,(hl)
 	cp c
-	jr z,7F
-6:	ld b,(hl)			; (B: E for now)
+	jr z,3F
+2:	ld b,(hl)
 	inc l
 	ld a,(hl)
 	dec l
@@ -268,14 +183,13 @@ at_build:
 	ld (hl),b
 	inc hl
 	ex de,hl
-7:	ex de,hl
-	ld (hl),$D5
-	inc hl
-	ex de,hl
+3:	ld a,$D5
+	ld (de),a
+	inc de
 	dec l
-	pop af
+	ex af,af'
 	dec a
-	jr nz,5B
+	jr nz,1B
 	ex de,hl
 	ld (hl),$D9			; EXX
 	inc hl
@@ -286,24 +200,4 @@ at_build:
 	ld (hl),$E9
 	ld a,1				; (the screen's to change: at_pic)
 	ld (at_new),a
-	ret
-; columns (HL) to (HL + 1) A's (at_buf)
-.fill	ld e,a
-	ld a,(hl)
-	inc hl
-	ld b,(hl)
-	cp b
-	ret nc
-	ld c,a
-	ld a,b
-	sub c
-	ld b,a
-	ld a,c
-	add a,low at_buf
-	ld l,a
-	ld h,high at_buf
-	ld a,e
-1:	ld (hl),a
-	inc l
-	djnz 1B
 	ret

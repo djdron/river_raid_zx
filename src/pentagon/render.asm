@@ -107,16 +107,10 @@ render_line:
 	BANK RING_BANK
 	ld a,e
 	call cl_line
-	ld a,(at_done)			; a block's first line: the block below's cells' rows' code,
-	cp $FF				; then this one's (colour_a.asm)
-	jr z,1F
-	push af
-	inc a
-	and 31
-	call at_build
-	pop af
-	call at_build
-1:	BANK GAME_BANK
+	ld a,(at_done)			; a block's first line: the block below's cells' rows' code
+	cp $FF				; (colour_a.asm)
+	call nz,at_build
+	BANK GAME_BANK
 	pop iy
 	pop ix
 cl_done:				; (the checks: a line's code made)

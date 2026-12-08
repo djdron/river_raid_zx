@@ -357,9 +357,9 @@ start:
 	include "render_init.asm"
 code_end:				; (unpack.asm: RIVERRAI.C from there)
 	display "page $8000 end: ",$
-	assert $ <= AT_BLK && $ <= $A000	; (the cartridge from $A000; spr_draw from SPR_DRAW_AT, put
-					; at the start's end; ay_fntsc, AT_BLK, dk_tab past it)
-ay_fntsc	equ AT_BLK		; (NTSC's, made by ay_tables but not used: at_clear's later)
+	assert $ <= AT_END && $ <= $A000	; (the cartridge from $A000; spr_draw from SPR_DRAW_AT, put
+					; at the start's end; ay_fntsc, dk_tab past it)
+ay_fntsc	equ AT_END		; (NTSC's, made by ay_tables but not used)
 
 ; ------------------------------------------------------------------------------------------
 ; The game (bank 0 at $C000)
@@ -614,7 +614,7 @@ AT_CA_FROM	equ B4_AT + ca_image - b4_image
 AT_STUB		equ 7
 at_stubs	equ AT_CODE + ca_end - ca_image
 at_tab		equ at_stubs + AT_STUB * RIVER_LINES / 8	; (at_copy's: 4 bytes a cells' row)
-	assert at_tab + 4 * RIVER_LINES / 8 <= AT_BLK
+	assert at_tab + 4 * RIVER_LINES / 8 <= AT_END
 	display "bank 4 code: ",b4_end - b4_image
 	assert b4_end - b4_image <= $1000
 
