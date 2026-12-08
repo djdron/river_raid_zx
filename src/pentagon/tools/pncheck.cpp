@@ -532,7 +532,7 @@ int main(int argc, char **argv) {
 				const uint16_t first = uint16_t(memAt(uint16_t(0xBBF0 + 2 * w)) | memAt(uint16_t(0xBBF1 + 2 * w)) << 8);
 				const int row = (bm - first) / w;
 				if (memAt(pdRowAt) != row) slotError("a decoration's row not known");
-				const uint8_t pat[4] = {0, memAt(rlBankAt), uint8_t(row & 1 ? 0x55 : 0xAA), uint8_t((row & 3) == 1 ? 0x22 : (row & 3) == 3 ? 0x88 : 0x00)};
+				const uint8_t pat[4] = {0, memAt(rlBankAt), uint8_t(row & 1 ? 0x55 : 0xAA), uint8_t((row & 3) == 1 ? 0x22 : (row & 3) == 3 ? 0x88 : 0x00)};   // (its water dotted: a shade of its own)
 				for (int j = 0; j < w; j++) {
 					const int c = c0 + j;
 					if (c < 0 || c >= 40) continue;

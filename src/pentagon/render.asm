@@ -294,13 +294,14 @@ dk_put:
 	ret
 
 ; The patterns by a line's place (its last 2 bits: 12 bytes each): the bank, the edge, the
-; water, each turned left as a decoration's 6 dots from dot 6 c go right (c's last 2 bits: 0,
-; 6, 4, 2 dots): rl_bank, rl_edge, rl_water the first of each
+; water (no dots: the fuel depots' letters clear over it), each turned left as a decoration's
+; 6 dots from dot 6 c go right (c's last 2 bits: 0, 6, 4, 2 dots): rl_bank, rl_edge, rl_water
+; the first of each
 	align 64
 drot:	db $FF, $FF, $FF, $FF, $AA, $AA, $AA, $AA, $00, $00, $00, $00
-	db $DD, $77, $DD, $77, $55, $55, $55, $55, $22, $88, $22, $88
+	db $DD, $77, $DD, $77, $55, $55, $55, $55, $00, $00, $00, $00
 	db $FF, $FF, $FF, $FF, $AA, $AA, $AA, $AA, $00, $00, $00, $00
-	db $77, $DD, $77, $DD, $55, $55, $55, $55, $88, $22, $88, $22
+	db $77, $DD, $77, $DD, $55, $55, $55, $55, $00, $00, $00, $00
 
 ; The newest line's code (in the ring after the line before's): rl_buf's 15 words from the
 ; right, LD DE,nn (a word unlike the one before it) and PUSH DE each, then LD HL with the line
@@ -1629,7 +1630,7 @@ cr_masks:				; cr_body's: a word's dots before b (E; D at + 32)
 	align 256
 cq_pieces:
 	lua allpass ; luamc-ok
-	local sets = {{0xFF, 0xAA, 0x00}, {0xDD, 0x55, 0x22}, {0x77, 0x55, 0x88}}
+	local sets = {{0xFF, 0xAA, 0x00}, {0xDD, 0x55, 0x00}, {0x77, 0x55, 0x00}}
 	local function word(a, e, b, o, base)
 		local lo, hi = 0, 0
 		for k = 0, 15 do

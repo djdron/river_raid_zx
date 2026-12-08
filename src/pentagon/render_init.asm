@@ -823,8 +823,8 @@ spr_draw_end:
 ; (dk_list: in bank 1) and shift k (its first group c's last 3 bits: its first dot s = 6 k
 ; mod 16 in its first word; its words nw = (s + 6 W + 15) / 16), per row a block of 4 nw
 ; bytes: its words' mask (2 nw: 0 at its dots but the bank's, which are the line's), then its
-; picture (2 nw: its black dots, the edge's and the water's in drot's patterns, the set by
-; its row: rows 1, 3 phases 1, 3's, the rest 0's; the same each byte from dot 0); dk_tab. The
+; picture (2 nw: its black dots, the edge's and the water's (dotted: 00, 22, 00, 88 by its
+; row; the line's water no dots) the edge's AA, 55 by its row; the same each byte from dot 0); dk_tab. The
 ; row's dots by kind made moved once for s and s + 8 (dk_pairs: the latter's a byte on)
 dk_list:
 	db 10, 1, 6, 1, 4, 1, 3, 1, 8, 1, 5, 1, 0
@@ -1038,8 +1038,8 @@ dg_block:
 	push hl
 	ld e,a
 	ld d,0
-	ld a,(dg_r)			; its patterns, the edge's and the water's: by its row
-	ld b,a
+	ld a,(dg_r)			; its patterns, the edge's and the water's: by its row (its water
+	ld b,a				; dotted as the line's was, a shade of its own)
 	ld a,(dg_rows)
 	sub b
 	and 3
