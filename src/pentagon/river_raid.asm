@@ -603,12 +603,12 @@ pl_trim:	ds 25 * 4		; the players' frames: their first row's picture, the rows
 	align 256
 spr_tab:	ds SPR_N * SE_SIZE	; the sprites' entries (sprites.asm; spr_draw: in a page, in the
 	assert low spr_tab == 0 && SPR_N * SE_SIZE < 256	; order they are drawn in)
-se_bullet	equ spr_tab		; the bullet's, the missile's, the shell's first (small: any
-se_missile	equ se_bullet + SE_SIZE	; row), then the objects' slots (the display's bands: from the
-se_shell	equ se_missile + SE_SIZE	; top down), the tank's (after the bridge it is on), the
-se_objs		equ se_shell + SE_SIZE	; plane's last (always at the bottom)
-se_tank		equ se_objs + SLOTS * SE_SIZE
-se_plane	equ se_tank + SE_SIZE
+se_bullet	equ spr_tab		; the bullet's, the tank's, the missile's, the shell's first,
+se_tank		equ se_bullet + SE_SIZE	; then the objects' slots (the display's bands: from the top
+se_missile	equ se_tank + SE_SIZE	; down), the plane's last (always at the bottom)
+se_shell	equ se_missile + SE_SIZE
+se_objs		equ se_shell + SE_SIZE
+se_plane	equ se_objs + SLOTS * SE_SIZE
 	assert se_plane + SE_SIZE == spr_tab + SPR_N * SE_SIZE
 bl_tab:		ds 16 * 3		; the bullet's row moved right 0-7 dots, even, odd (render_init.asm)
 	assert high bl_tab == high (bl_tab + 16 * 3 - 1)

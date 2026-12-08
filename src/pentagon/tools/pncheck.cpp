@@ -578,9 +578,9 @@ int main(int argc, char **argv) {
 					const uint16_t at = uint16_t(sprTabAt + 8 * e);
 					if (memAt(at) == 0xFF) continue;
 					int k;
-					// (spr_tab's order: the bullet, the missile, the shell, the 11 slots, the tank, the plane)
-					if (e >= 3 && e < 14) { const int kind = memAt(uint16_t(atari + 0x0500 + e - 3)); k = kind >= 2 && kind <= 6 ? 0 : kind >= 7 && kind <= 15 ? kind - 6 : 15; }
-					else { static const int pk[16] = {11, 13, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 10}; k = pk[e]; }
+					// (spr_tab's order: the bullet, the tank, the missile, the shell, the 11 slots, the plane)
+					if (e >= 4 && e < 15) { const int kind = memAt(uint16_t(atari + 0x0500 + e - 4)); k = kind >= 2 && kind <= 6 ? 0 : kind >= 7 && kind <= 15 ? kind - 6 : 15; }
+					else { static const int pk[16] = {11, 12, 13, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10}; k = pk[e]; }
 					sprCur[k][0]++;
 					sprCur[k][1] += memAt(uint16_t(at + 1));
 				}
@@ -837,7 +837,7 @@ int main(int argc, char **argv) {
 			if (readZ80(comp, a) == 0xFF) continue;
 			std::printf("entry %2d: row %3d rows %2d col %2d bytes %d picture %04X", e, readZ80(comp, a), readZ80(comp, a + 1),
 				readZ80(comp, a + 2), readZ80(comp, a + 5), readZ80(comp, a + 6) | readZ80(comp, a + 7) << 8);
-			if (e >= 3 && e < 14) std::printf("  slot kind %02X", readZ80(comp, uint16_t(atari + 0x0500 + e - 3)));
+			if (e >= 4 && e < 15) std::printf("  slot kind %02X", readZ80(comp, uint16_t(atari + 0x0500 + e - 4)));
 			std::printf("\n");
 		}
 	}
