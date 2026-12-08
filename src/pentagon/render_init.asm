@@ -699,6 +699,17 @@ spr_draw:
 .pl	BANK_BC PL_BANK
 	jr .go
 .tk	BANK_BC TK_BANK
+	ld a,d				; (its mask's first row a line up: SE_ROW its picture's)
+	dec d
+	and 7
+	jr nz,.go
+	ld a,e
+	sub 32
+	ld e,a
+	jr c,.go
+	ld a,d
+	add a,8
+	ld d,a
 .go	ld h,d				; HL: its first byte on the screen
 	ld l,e
 	ld a,(sd_w)

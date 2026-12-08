@@ -1108,11 +1108,15 @@ rl_cache:
 ; The tank's entry (sprites.asm's spr_players, bank 0; A its kind's frame 0-7): its frame
 ; with its mask (tk_make's in TK_BANK: a row more above and below), drawn by it (SE_W 5)
 sp_tank:
-	ld c,a
+	ld e,a				; E: its frame's first row in TK_BANK (t)
+	ld d,0
+	ld hl,tk_t0
+	add hl,de
+	ld e,(hl)
+	push de
 	add a,10
-	push bc
 	call spr_players.frame
-	pop bc
+	pop hl				; (L: t; the flags kept)
 	ret z
 	ld d,a
 	ld a,(TANK_Y)
@@ -1121,22 +1125,16 @@ sp_tank:
 	ld d,a
 	inc b
 	inc b
-	ld a,c
-	add a,low tk_t0
-	ld l,a
-	ld a,high tk_t0
-	adc a,0
-	ld h,a
-	ld l,(hl)
 	ld h,$82			; (sp_set: sp_tk's)
 	ld c,3
 	ld a,(TANK_X)
 	ld e,a
 	call sp_set
-	ld a,(ix + SE_W)
-	cp 3
-	ret nz
-	ld (ix + SE_W),5
+	ld a,(ix + SE_ROW)		; (off: $FF)
+	inc a
+	ret z
+	ld (ix + SE_ROW),a		; (its row its picture's, a row below its mask's: pic_sort puts
+	ld (ix + SE_W),5		; it after the bridge it is on, as by XOR; spr_draw a row up)
 	ret
 ; sp_set's for the tank (A its H: + 4 the odd clock's, L its first row's t): TK_AT +
 ; (8 p + s) TK_N 6 + 6 t
