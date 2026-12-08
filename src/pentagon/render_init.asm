@@ -1182,16 +1182,26 @@ dg_pl:		ds 3 * DG_PL + 1
 DG_SH		equ $A800		; (4 pages over the cartridge's 6502 code, not used: S1_EVEN's after)
 
 ; ------------------------------------------------------------------------------------------
-; cq_pieces with the bank white (cq_white: the bridge's road's white rows): each piece's word
-; its dots of the bank 0 (the bank left of the edge: those before its first dot o; right:
-; those from o + 6; o 11 on two words, the first's from dot 16, the second's from 0)
-cq_whiten:
+; cq_pieces with the bank rd_pats' brightness 2, 3, 4, 6 (cq_road, 3 pages each by set: rl_banks'
+; rl_road 1-4): each piece's word its dots of the bank that pattern (the bank left of the
+; edge: those before its first dot o; right: those from o + 6; o 11 on two words, the first's
+; from dot 16, the second's from 0)
+cr_pats:	db $DD, $77, $77, $AA, $DD, $77, $AA, $55, $55, $88, $22, $22	; (rd_pats' 2, 3, 4, 6)
+cq_roads:
+	ld de,cq_road
+	ld b,4
+1:	push bc
 	ld hl,cq_pieces
-	ld de,cq_white
 	ld bc,3 * 256
 	ldir
-	ld hl,cq_white + 1		; HL: a piece's first word's
-	ld c,3 * 2 * 16			; C: the pieces left
+	pop bc
+	djnz 1B
+	ld ix,cr_pats
+	ld hl,cq_road + 1		; HL: a piece's first word's
+.page	ld a,(ix + 0)
+	ld (cr_pat),a
+	inc ix
+	ld c,2 * 16			; C: the pieces left
 .piece	ld a,l				; B: its o, the side by bit 7 of L (128 a side)
 	rrca
 	rrca
@@ -1209,7 +1219,7 @@ cq_whiten:
 	inc hl
 	inc hl
 	call .ones
-	call .clear
+	call .put
 	pop hl
 	jr .next
 2:	call .ones
@@ -1219,11 +1229,11 @@ cq_whiten:
 	jr c,2F
 	sub 10				; (o 11 on: the first word dots 16 on, from o - 10; the
 	call .ones			; second word all the bank's from o + 6 - 16: none, o < 16)
-	call .clear
+	call .put
 	jr .next
 2:	add a,6
 	call .ones
-.and	call .clear
+.and	call .put
 .next	ld a,l
 	add a,8
 	ld l,a
@@ -1231,9 +1241,11 @@ cq_whiten:
 	inc h
 1:	dec c
 	jr nz,.piece
+	ld a,h
+	cp high cq_road + 12
+	jr nz,.page
 	ret
-; DE: the first A dots 0, the rest 1 (big-endian: D the first byte), the right side's
-; complement taken by .clear (bit 7 of L)
+; DE: the first A dots 0, the rest 1 (big-endian: D the first byte)
 .ones	ld de,$FFFF
 	or a
 	ret z
@@ -1242,8 +1254,8 @@ cq_whiten:
 	dec a
 	jr nz,1B
 	ret
-; the word at HL: the bank's dots (left: not DE's; right: DE's) cleared
-.clear	bit 7,l
+; the word at HL: the bank's dots (left: not DE's; right: DE's) the road's pattern
+.put	bit 7,l
 	jr nz,1F
 	ld a,d
 	cpl
@@ -1252,14 +1264,19 @@ cq_whiten:
 	cpl
 	ld e,a
 1:	ld a,d				; (DE: the bank's)
-	cpl
-	and (hl)
-	ld (hl),a
+	call .dot
 	inc hl
 	ld a,e
+	call .dot
+	dec hl
+	ret
+.dot	ld b,a
 	cpl
 	and (hl)
 	ld (hl),a
-	dec hl
+	ld a,(cr_pat)
+	and b
+	or (hl)
+	ld (hl),a
 	ret
-
+cr_pat:		ds 1

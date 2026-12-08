@@ -117,6 +117,7 @@ rl_make:
 	ld a,l
 	push af
 	and 3				; its patterns: the bank, the edge, the water (drot)
+	ld (rl_ph),a
 	ld e,a
 	add a,a
 	add a,e
@@ -332,7 +333,9 @@ cl_line:
 	ld de,rl_buf + ROW_BYTES - 1	; DE: the word's D (its E before it)
 	ld ixl,ROW_BYTES / 2
 .w	ld a,(de)
-	dec e
+	cp $AA				; ($AAAA: PUSH AF, pic_draw's AF)
+	jr z,.aa
+.w1	dec e
 	cp b
 	jr nz,.d
 	ld a,(de)
@@ -394,6 +397,15 @@ cl_line:
 	inc a
 	jr z,.bc
 	jr .push
+.aa	dec e
+	ld a,(de)
+	inc e
+	cp $AA
+	ld a,$AA
+	jr nz,.w1
+	dec e
+	ld (hl),$F5
+	jr .next
 	assert ROW_BYTES == 30
 
 ; The line rl_n into DE (30 bytes) in one pass from the left: its runs of bank, edge, water
@@ -503,7 +515,12 @@ cw_emit:
 	and e
 	inc a
 	jr z,.bc
-	ld a,e
+	ld a,d
+	cp $AA
+	jr nz,1F
+	cp e
+	jr z,.af
+1:	ld a,e
 	cp c
 	jr nz,.ld
 	ld a,d
@@ -521,6 +538,9 @@ cw_emit:
 	inc hl
 	ret
 .bc	ld (hl),$C5
+	inc hl
+	ret
+.af	ld (hl),$F5
 	inc hl
 	ret
 
@@ -620,13 +640,18 @@ cq_make:
 	ld a,(rl_pat)
 	ld l,a
 	ld h,high drot
-	ld a,(rl_bank)			; the bank's pattern: drot's, or the road's white (cq_white)
-	ld c,high cq_pieces
-	cp (hl)
-	jr z,1F
+	ld a,(rl_road)			; the bank's pattern's pieces (rl_banks): cq_pieces, cq_road's
+	ld c,high cq_pieces		; 1-4 (3 pages each), none
 	or a
-	ret nz
-	ld c,high cq_white
+	jr z,1F
+	inc a
+	ret z
+	sub 2
+	ld c,a
+	add a,a
+	add a,c
+	add a,high cq_road
+	ld c,a
 1:	ld a,l				; the patterns' pieces: drot's 0 and 2 the same
 	sub low drot
 	ld b,c
@@ -712,16 +737,17 @@ cq_make:
 	ld (cq_on),a
 	ret
 
-; A run's A whole words (from IXL down) of the pattern at P: PUSH BC each ($FFFF), else
-; LD DE,nn, PUSH DE each
-	macro CQ_RUN P
+; A run's A whole words (from IXL down) of the pattern at P: LD DE,nn, PUSH DE each; the bank's
+; (OP: rl_bop) PUSH BC each ($FFFF) or PUSH AF ($AAAA) if so (the water's never: 00, 22, 88)
+	macro CQ_RUN P, OP
 	or a
 	jr z,.e
 	ld b,a
-	ld a,(P)
-	cp $FF
-	ld a,$C5
-	jr z,.w
+	if OP
+	ld a,(rl_bop)
+	or a
+	jr nz,.w
+	endif
 	ld (hl),$11
 	inc hl
 	ld a,(P)
@@ -754,7 +780,7 @@ cq_make:
 	call cq_bank
 	pop de
 	else
-	CQ_RUN rl_water
+	CQ_RUN rl_water, 0
 	endif
 	ld a,e
 	rrca
@@ -961,7 +987,7 @@ cq_bank:
 	sub c
 	jr .run
 .plain	ld a,c
-.run	CQ_RUN rl_bank
+.run	CQ_RUN rl_bank, 1
 	ret
 
 ; The simple line's code (cq_make's; cl_line's HL): from the right its shores' runs and pieces,
@@ -987,28 +1013,102 @@ rl_lines:
 	ret nz
 	jp rr_make
 
-; The bank's pattern: the edge's on a flashing line, the bridge's road's (rl_bank)
+; The bank's pattern (rl_bank): the edge's on a flashing line, else by the line's colour's
+; brightness (the Atari's: the bank's greens, the bridge's road's, as TS-Conf's line_bank),
+; rd_pats' (the darker, the more dots), and its pieces' (rl_road: cq_pieces' 0, cq_road's
+; 1-4, else 255: none, by its runs)
 rl_banks:
 	ld a,(rl_n + 5)
 	cp 224
-	ld a,(rl_edge)
-	jr z,1F
-	ld a,(road_row)			; the bridge's road: white on its first and last rows and
-	cp 20				; its stripe's (10, 11: ROM_ROAD_COLOURS' yellow), else black
-	jr nc,2F
-	or a
-	jr z,3F
-	cp 19
-	jr z,3F
-	cp 10
-	jr z,3F
-	cp 11
-	jr z,3F
-2:	ld a,(rl_bank)
-	jr 1F
-3:	xor a
-1:	ld (rl_bank),a
+	jr nz,1F
+	ld a,(rl_edge)			; (its PUSH: the edge's AA a PUSH AF)
+	ld (rl_bank),a
+	cp $AA
+	ld a,$F5
+	jr z,2F
+	xor a
+2:	ld (rl_bop),a
 	ret
+1:	ld a,(road_row)			; the colour: the road's by its row; past it the frame's on its
+	cp $7F				; first line, then the line before's
+	jr z,.col
+	cp $7E
+	jr z,.past
+	or a
+	jp m,.green
+	ld e,a
+	ld d,0
+	ld hl,ROM_ROAD_COLOURS
+	add hl,de
+	ld a,(hl)
+	jr 2F
+.past	ld a,$7F
+	ld (road_row),a
+.green	call bank_colour
+2:	ld hl,rl_col			; a new one: its patterns (rl_cache)
+	cp (hl)
+	call nz,rl_cache
+.col	ld a,(rl_ph)			; its place's: the bank's pattern, its PUSH
+	ld e,a
+	ld d,0
+	ld hl,rl_c4
+	add hl,de
+	ld a,(hl)
+	ld (rl_bank),a
+	inc hl
+	inc hl
+	inc hl
+	inc hl
+	ld a,(hl)
+	ld (rl_bop),a
+	ret
+; Colour A the lines' (rl_col): its brightness b (2 b), its patterns by the line's place
+; (rd_pats' 4 b on: rl_c4), their PUSH (rl_o4: PUSH BC $FF, PUSH AF $AA, else 0), their
+; pieces (rd_slot's: rl_road)
+rl_cache:
+	ld (rl_col),a
+	and $0E
+	ld c,a
+	rrca
+	ld e,a
+	ld d,0
+	ld hl,rd_slot
+	add hl,de
+	ld a,(hl)
+	ld (rl_road),a
+	ld a,c
+	add a,a
+	ld e,a
+	ld hl,rd_pats
+	add hl,de
+	ld de,rl_c4
+	ld b,4
+1:	ld a,(hl)
+	ld (de),a
+	push de
+	inc de
+	inc de
+	inc de
+	inc de
+	ld c,$C5
+	cp $FF
+	jr z,2F
+	ld c,$F5
+	cp $AA
+	jr z,2F
+	ld c,0
+2:	ld a,c
+	ld (de),a
+	pop de
+	inc hl
+	inc de
+	djnz 1B
+	ret
+; the patterns by brightness 0-7 (the Atari's colour's 2 b; b 1: drot's), by the line's place
+; (its last 2 bits), the dots 1 - b / 8 of them; their pieces (rl_road)
+rd_pats:	db $FF, $FF, $FF, $FF, $FF, $DD, $FF, $77, $DD, $77, $DD, $77, $AA, $DD, $AA, $77
+		db $AA, $55, $AA, $55, $88, $55, $88, $55, $88, $22, $88, $22, $00, $22, $00, $88
+rd_slot:	db 255, 0, 1, 2, 3, 255, 4, 255
 
 rl_draw:
 	ld bc,0				; C: the dot reached, B: its byte's dots so far
@@ -1269,7 +1369,10 @@ pic_draw:
 	djnz 1B
 	ld (pc_sp),sp
 	ld hl,(pc_code)
-	ld bc,$FFFF			; (the lines' PUSH BC: black)
+	ld bc,$FFFF			; (the lines' PUSH BC: black; PUSH AF: $AAAA, the light bank's)
+	ld de,$AAAA
+	push de
+	pop af
 	jp pp_rows
 pp_end	ld sp,(pc_sp)
 	ld a,(pc_black)			; the sprites over it (none over black)
@@ -1337,10 +1440,11 @@ pl_missile	equ pl + 16 * PL_N * 3	; (s: + 4 s)
 S1_ODD		equ $A000		; (the start's only: over the cartridge's 6502 code, not used)
 D3		equ $A200
 S1_EVEN		equ $A500
-dk_tab		equ $B300		; dk_gen: per decoration's width 3-10 and its first dot's place
+dk_tab		equ S1_EVEN + 512	; dk_gen: per decoration's width 3-10 and its first dot's place
 					; in its word (8: 6 k mod 16), its rows' blocks: their bank
 					; ($7FFD's), the first's place, their words (nw); 256 bytes over
-					; the cartridge's 6502 code too, before its data ($B48D)
+					; the cartridge's 6502 code too
+	assert dk_tab + 256 <= cq_road
 	assert o4 + 8 * O4_N * 7 <= $10000 && pl_missile + 8 * 4 <= $10000 && (low pn_wfont & 15) == 0
 	assert S1_EVEN + 512 <= $B48D	; (the cartridge's data from there)
 ; ------------------------------------------------------------------------------------------
@@ -1556,8 +1660,9 @@ cq_pieces:
 		end
 	end
 	endlua
-cq_white	equ $AC00		; cq_pieces with the bank white (the bridge's road's rows: 0), 3
-					; pages over the cartridge's 6502 code, not used (cq_whiten)
+cq_road		equ $A800		; cq_pieces with the bank rd_pats' brightness 2, 3, 4, 6 (3
+					; pages each: rl_banks' rl_road 1-4), over the cartridge's 6502
+					; code, not used (cq_roads; after dk_gen's DG_SH)
 cq_x:		ds 4			; cq_make: the shores' edges' first dots,
 cq_k:		ds 1			; how many (2, 4),
 cq_hi:		ds 1			; the patterns' pieces,
@@ -1569,6 +1674,12 @@ dk_o:		ds 1			; its picture's from it,
 dk_n:		ds 1			; its bytes,
 dk_bank:	ds 1			; their bank ($7FFD's)
 rl_pd:		ds 1			; a decoration's row on the line (pncheck)
+rl_col:		ds 1			; the line's colour (rl_banks: the Atari's)
+rl_ph:		ds 1			; its place's last 2 bits (its patterns: rl_banks)
+rl_bop:		ds 1			; the bank's words: PUSH BC, PUSH AF (pic_draw's), else 0 (CQ_RUN)
+rl_c4:		ds 4			; the lines' colour's patterns by their place (rl_cache),
+rl_o4:		ds 4			; their PUSH
+rl_road:	ds 1			; the bank's pattern's pieces (rl_banks)
 	align 32
 		ds 1
 rr_pat:		ds RR_END - 1		; the line's runs (rr_make): their patterns,

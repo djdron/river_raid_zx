@@ -327,7 +327,9 @@ start:
 	call pn_widen			; (render_init.asm)
 	call pd_init
 	call dk_gen			; the decorations made moved (render_init.asm)
-	call cq_whiten
+	call cq_roads
+	xor a				; (the lines' colour's patterns: rl_banks)
+	call rl_cache
 	call ay_tables			; the AY's tones (sound_ay.asm), quiet
 	call ay_off
 	ld hl,(rnd_init)

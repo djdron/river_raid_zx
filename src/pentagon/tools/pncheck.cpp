@@ -474,6 +474,7 @@ int main(int argc, char **argv) {
 		int d = -1, e = -1;
 		for (int w = 0; w < 15; w++) {
 			if (codeAt(p) == 0xC5) { p++; out[29 - 2 * w] = 0xFF; out[28 - 2 * w] = 0xFF; continue; }   // (PUSH BC: $FFFF)
+			if (codeAt(p) == 0xF5) { p++; out[29 - 2 * w] = 0xAA; out[28 - 2 * w] = 0xAA; continue; }   // (PUSH AF: $AAAA)
 			if (codeAt(p) == 0x11) { e = codeAt(uint16_t(p + 1)); d = codeAt(uint16_t(p + 2)); p += 3; }
 			if (codeAt(p) != 0xD5 || d < 0) return -1;
 			p++;
