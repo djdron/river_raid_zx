@@ -817,3 +817,377 @@ spr_draw:
 	edup
 spr_draw_end:
 	ent
+
+; ------------------------------------------------------------------------------------------
+; The decorations made moved (after pd_init; cq_deco puts them on a line): per width W
+; (dk_list: in banks 1 and 4) and shift k (its first group c's last 3 bits: its first dot
+; s = 6 k mod 16 in its first word; its words nw = (s + 6 W + 15) / 16), per row a block of
+; 8 nw bytes: its words' mask (2 nw: 0 at its dots), then its picture by the line's patterns'
+; set (drot's phases 0 and 2, 1, 3: 2 nw each: its dots black, the bank's, the edge's, the
+; water's in the set's patterns, the same each byte from dot 0); dk_tab. The row's dots by
+; kind made moved once for s and s + 8 (dk_pairs: the latter's a byte on)
+dk_list:
+	db 10, 1, 6, 1, 4, 1, 3, 1, 8, 4, 5, 4, 0
+dk_pairs:
+	db 0, 4, 1, 5, 6, 2, 3, 7
+
+dk_gen:
+	ld hl,DG_SH			; the moving's tables: a dot's 6 (bits 7-2) moved right 0-7 dots,
+	ld c,0				; its first byte at DG_SH + sh / 4 pages + (its byte | sh & 3), its
+.sh	ld b,64				; second 2 pages on
+	ld a,c
+	and 3
+	ld l,a
+	ld a,c
+	rrca
+	rrca
+	and 1
+	add a,high DG_SH
+	ld h,a
+1:	ld a,l
+	and $FC
+	ld d,a
+	ld e,0
+	ld a,c
+	or a
+	jr z,3F
+2:	srl d
+	rr e
+	dec a
+	jr nz,2B
+3:	ld (hl),d
+	inc h
+	inc h
+	ld (hl),e
+	dec h
+	dec h
+	ld a,l
+	add a,4
+	ld l,a
+	djnz 1B
+	inc c
+	ld a,c
+	cp 8
+	jr nz,.sh
+	ld hl,dk_list
+	ld (dg_list),hl
+	xor a
+	ld (dg_bank),a
+.w	ld hl,(dg_list)			; a width: its bank (from $C000 at a new one), rows, bytes
+	ld a,(hl)
+	or a
+	ret z
+	ld (dg_w),a
+	inc hl
+	ld b,(hl)
+	inc hl
+	ld (dg_list),hl
+	ld a,(dg_bank)
+	cp b
+	jr z,1F
+	ld a,b
+	ld (dg_bank),a
+	ld hl,$C000
+	ld (dg_addr),hl
+1:	ld a,(dg_w)
+	ld l,a
+	ld h,0
+	ld de,ROM_DECO_ROWS
+	add hl,de
+	ld a,(hl)
+	ld (dg_rows),a
+	ld a,(dg_w)
+	add a,a
+	ld l,a
+	ld h,0
+	ld de,ROM_DECO_BITMAP
+	add hl,de
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	ld (dg_bm),de
+	ld hl,dk_pairs
+	ld (dg_q),hl
+.pair	ld hl,(dg_q)			; a pair of shifts: s (0, 6, 4, 2), s + 8
+	ld a,(hl)
+	ld b,a
+	add a,a
+	add a,b
+	add a,a
+	and 15
+	ld (dg_s),a
+	ld a,b
+	ld c,0
+	ld de,dg_nwa
+	call dg_entry
+	ld hl,(dg_q)
+	inc hl
+	ld a,(hl)
+	inc hl
+	ld (dg_q),hl
+	ld c,8
+	ld de,dg_nwb
+	call dg_entry
+	ld hl,(dg_bm)
+	ld (dg_p),hl
+	ld a,(dg_rows)
+	ld (dg_r),a
+.row	ld hl,dg_pl			; a row: its dots black, the bank's, the edge's, the water's
+	ld b,4 * DG_PL + 1		; (dg_pl, a byte 0 before each)
+1:	ld (hl),0
+	inc hl
+	djnz 1B
+	ld a,(dg_s)
+	ld (dg_d),a
+	ld a,(dg_w)
+	ld (dg_j),a
+.grp	ld hl,(dg_p)			; its groups
+	ld a,(hl)
+	inc hl
+	ld (dg_p),hl
+	call dg_group
+	ld a,(dg_d)
+	add a,6
+	ld (dg_d),a
+	ld hl,dg_j
+	dec (hl)
+	jr nz,.grp
+	ld ix,dg_pl + 1			; s's block, s + 8's
+	ld hl,dg_nwa
+	call dg_block
+	ld ix,dg_pl
+	ld hl,dg_nwb
+	call dg_block
+	ld hl,dg_r
+	dec (hl)
+	jr nz,.row
+	ld hl,(dg_q)
+	ld a,l
+	cp low (dk_pairs + 8)
+	jp nz,.pair
+	jp .w
+
+; Shift A's dk_tab entry (its first dot s + C: its words, at DE, and its blocks' place, at
+; DE + 1), its blocks' room taken (dg_addr)
+dg_entry:
+	push de
+	push af
+	ld a,(dg_s)			; nw
+	add a,c
+	ld c,a
+	ld a,(dg_w)
+	ld b,a
+	add a,a
+	add a,b
+	add a,a
+	add a,c
+	add a,15
+	rrca
+	rrca
+	rrca
+	rrca
+	and $0F
+	ld (de),a
+	ld c,a
+	pop af
+	ld b,a				; its entry: (W - 3) * 8 + k
+	ld a,(dg_w)
+	sub 3
+	add a,a
+	add a,a
+	add a,a
+	add a,b
+	ld l,a
+	ld h,0
+	add hl,hl
+	add hl,hl
+	ld de,dk_tab
+	add hl,de
+	ld a,(dg_bank)
+	or ROM_48
+	ld (hl),a
+	inc hl
+	ld de,(dg_addr)
+	ld (hl),e
+	inc hl
+	ld (hl),d
+	inc hl
+	ld (hl),c
+	pop hl				; its place
+	inc hl
+	ld (hl),e
+	inc hl
+	ld (hl),d
+	ld b,0				; its room: rows * 8 nw
+	sla c
+	sla c
+	sla c
+	ex de,hl
+	ld a,(dg_rows)
+1:	add hl,bc
+	dec a
+	jr nz,1B
+	ld (dg_addr),hl
+	ret
+
+; A row's block (HL: its words, then its place, moved on) from its dots by kind (IX), into its
+; bank
+dg_block:
+	ld a,(hl)
+	add a,a
+	ld (dg_c),a
+	push hl
+	ld e,a
+	ld d,0
+	ld hl,dg_buf
+1:	push hl
+	ld b,(ix + 0)			; the mask: none of them
+	ld c,(ix + DG_PL)
+	ld a,b
+	or c
+	or (ix + 2 * DG_PL)
+	or (ix + 3 * DG_PL)
+	cpl
+	ld (hl),a
+	add hl,de			; the sets': the bank's FF, DD, 77; the edge's AA, 55, 55; the
+	ld a,(ix + 2 * DG_PL)		; water's 00, 22, 88 (drot's)
+	and $AA
+	or b
+	or c
+	ld (hl),a
+	add hl,de
+	ld a,(ix + 3 * DG_PL)
+	and $22
+	or b
+	ld (hl),a
+	ld a,c
+	and $DD
+	or (hl)
+	ld (hl),a
+	ld a,(ix + 2 * DG_PL)
+	and $55
+	or (hl)
+	ld (hl),a
+	add hl,de
+	ld a,(ix + 3 * DG_PL)
+	and $88
+	or b
+	ld (hl),a
+	ld a,c
+	and $77
+	or (hl)
+	ld (hl),a
+	ld a,(ix + 2 * DG_PL)
+	and $55
+	or (hl)
+	ld (hl),a
+	pop hl
+	inc hl
+	inc ix
+	ld a,(dg_c)
+	dec a
+	ld (dg_c),a
+	jr nz,1B
+	pop hl
+	ld a,(dg_bank)			; into its bank
+	or ROM_48
+	ld bc,P7FFD
+	out (c),a
+	ld a,(hl)
+	add a,a
+	add a,a
+	add a,a
+	ld c,a
+	ld b,0
+	inc hl
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	push hl
+	ld hl,dg_buf
+	ldir
+	pop hl
+	ld (hl),d
+	dec hl
+	ld (hl),e
+	BANK GAME_BANK
+	ret
+
+; A group (A: its byte, dg_d: its dot) into the row's dots (dg_pl): its 6 (pd_init's tables)
+; moved by DG_SH's
+	macro DG_PUT r, o
+	ld a,r
+	or d
+	ld l,a
+	ld a,(hl)
+	or (ix + o)
+	ld (ix + o),a
+	inc h
+	inc h
+	ld a,(hl)
+	or (ix + o + 1)
+	ld (ix + o + 1),a
+	dec h
+	dec h
+	endm
+dg_group:
+	ld l,a
+	ld h,high pd_black
+	ld b,(hl)			; B: the black, C: the bank's, E: the edge's
+	inc h
+	ld c,(hl)
+	inc h
+	ld e,(hl)
+	ld a,(dg_d)			; IX: its first byte in the black's; D, H: the moving's
+	push af
+	rrca
+	rrca
+	rrca
+	and $1F
+	add a,low (dg_pl + 1)
+	ld ixl,a
+	ld a,0
+	adc a,high (dg_pl + 1)
+	ld ixh,a
+	pop af
+	and 7
+	ld d,a
+	rrca
+	rrca
+	and 1
+	add a,high DG_SH
+	ld h,a
+	ld a,d
+	and 3
+	ld d,a
+	DG_PUT b, 0
+	DG_PUT c, DG_PL
+	DG_PUT e, 2 * DG_PL
+	ld a,b				; the water's: the rest
+	or c
+	or e
+	cpl
+	and $FC
+	ld b,a
+	DG_PUT b, 3 * DG_PL
+	ret
+
+dg_list:	ds 2
+dg_bank:	ds 1
+dg_addr:	ds 2
+dg_w:		ds 1
+dg_rows:	ds 1
+dg_bm:		ds 2
+dg_q:		ds 2
+dg_s:		ds 1
+dg_nwa:		ds 3			; s's words, its blocks' place
+dg_nwb:		ds 3			; s + 8's
+dg_p:		ds 2
+dg_r:		ds 1
+dg_d:		ds 1
+dg_j:		ds 1
+dg_c:		ds 1
+dg_buf:		ds 8 * 5
+DG_PL		equ 12
+dg_pl:		ds 4 * DG_PL + 1
+DG_SH		equ $A800		; (4 pages over the cartridge's 6502 code, not used: S1_EVEN's after)

@@ -139,22 +139,6 @@ pn_char:
 	res 7,l
 	jp char_put			; (bank 2: its glyph L)
 
-; ------------------------------------------------------------------------------------------
-; A decoration on the bank (river_gen's dl_deco: its row on the line being made, D its byte,
-; DECO_WIDTH bytes from DECO_BITMAP, 2 bits a dot: 0 black, 1 the bank, 2 the edge, 3 the
-; water) for render_line, which puts it into the line's picture. HL, D kept
-pn_deco:
-	ld (pd_width),a
-	ld a,d
-	ld (pd_byte),a
-	push hl
-	ld hl,(DECO_BITMAP)
-	ld (pd_bitmap),hl
-	pop hl
-	ld a,1
-	ld (pd_on),a
-	ret
-
 ; At the start: per byte of a decoration's 4 clocks (2 bits each, the first bits 7-6: 0
 ; black, 1 the bank, 2 the edge, 3 the water), their 6 dots (2, 1, 2, 1: the line's clocks
 ; from an even one) from bit 7: the black ones (pd_black), the bank's (pd_bank), the edge's

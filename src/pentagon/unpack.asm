@@ -2,14 +2,14 @@
 ; unpacker (copied to UNPACKER first, in the Atari's RAM's place, free yet) and two streams
 ; packed (by lz_pack.lua, the Next's and TS-Conf's, while assembling): bank 0 ($C000-$FFFF, at
 ; $C000 from BASIC) first, then the program ($8000 to code_end, its end; the rest of the page
-; unused until the ring and the cartridge's place), each into its place: the file from 4K
+; unused until the ring and the cartridge's place), each into its place: the file from 5K
 ; before the program's end, the program's stream from past it (the bank's read before the
 ; program's output reaches it); then the program's start. The format: lz_pack.lua; a stream
 ; ends when the output reaches its end.
 
 	includelua "lz_pack.lua"
 
-UNPACK_AT	equ code_end - $1000	; (river_raid.asm: the program's end)
+UNPACK_AT	equ code_end - $1400	; (river_raid.asm: the program's end; the program's stream from past it: packed)
 UNPACKER	equ ATARI
 
 	lua pass3 ; luamc-ok

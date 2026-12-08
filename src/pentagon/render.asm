@@ -928,29 +928,92 @@ cq_make:
 .one	ex de,hl
 	endm
 
+; ------------------------------------------------------------------------------------------
+; A decoration on the bank (river_gen's dl_deco: its row on the line being made, D its byte,
+; DECO_WIDTH bytes from DECO_BITMAP, 2 bits a dot: 0 black, 1 the bank, 2 the edge, 3 the
+; water) for render_line, which puts it into the line's picture (page $8000: bank 0's full). HL, DE,
+; BC kept
+pn_deco:
+	ld (pd_width),a
+	ld a,d
+	ld (pd_byte),a
+	push hl
+	push de
+	push bc
+	ld a,(pd_width)			; its row (pd_row): 0 at its first bytes, the last one's next
+	add a,a				; after the last one's, else not known (255)
+	ld l,a
+	ld h,0
+	ld bc,ROM_DECO_BITMAP
+	add hl,bc
+	ld c,(hl)
+	inc hl
+	ld b,(hl)
+	ld de,(DECO_BITMAP)
+	ld h,d
+	ld l,e
+	or a
+	sbc hl,bc
+	ld a,0
+	jr z,2F
+	ld hl,(pd_bitmap)
+	ld a,(pd_width)
+	add a,l
+	ld l,a
+	adc a,h
+	sub l
+	ld h,a
+	or a
+	sbc hl,de
+	ld a,255
+	jr nz,2F
+	ld a,(pd_row)
+	cp 255
+	jr z,2F
+	inc a
+2:	ld (pd_row),a
+	ld (pd_bitmap),de
+	pop bc
+	pop de
+	pop hl
+	ld a,1
+	ld (pd_on),a
+	ret
+
 ; A decoration's row on a simple line (cq_make's): its words (its 4-clock groups from
-; pd_byte - 5: dots 6 c on) in one of the bank's runs (left of the first shore, between the
-; second and the third, right of the last): rl_buf's words there the bank, the row over them
-; (rd_over), their place (cq_w0, cq_w1: cq_bank; rl_dlo, rl_dend: pncheck). Else cq_on 0
+; pd_byte - 5: dots 6 c on, all on the river) in one of the bank's runs (left of the first
+; shore, between the second and the third, right of the last), made from its row's block
+; (dk_gen's: made moved): rl_buf's words there the bank AND its mask, OR its picture in the
+; line's patterns; their place (cq_w0, cq_w1: cq_bank; rl_dlo, rl_dend: pncheck). Else cq_on 0
 cq_deco:
-	ld a,(pd_byte)
+	ld a,(pd_row)			; (its row not known: no)
+	inc a
+	jp z,.no
+	ld a,(pd_byte)			; C: its first group (all of it on the river, or no)
 	sub 5
+	jp c,.no
 	ld c,a
 	ld a,(pd_width)
 	ld b,a
-1:	bit 7,c				; (c below 0, 40 on: left out; none left: nothing to put)
-	jr z,2F
-	inc c
-	djnz 1B
-	ret
-2:	ld a,40
-	sub c
-	ret c
-	ret z
-	cp b
-	jr nc,3F
-	ld b,a
-3:	ld a,c				; E, D: its first and last word
+	add a,c
+	cp 41
+	jp nc,.no
+	ld a,b				; its blocks: dk_tab's entry (W - 3) * 8 + its first dot's
+	add a,a				; place in its word (c's last 3 bits)
+	add a,a
+	add a,a
+	ld l,a
+	ld a,c
+	and 7
+	or l
+	ld l,a
+	ld h,0
+	add hl,hl
+	add hl,hl
+	ld de,dk_tab - 3 * 32
+	add hl,de
+	ld (cq_dk),hl
+	ld a,c				; E, D: its first and last word
 	add a,a
 	add a,c
 	add a,a
@@ -960,18 +1023,11 @@ cq_deco:
 	rrca
 	and $0F
 	ld e,a
-	ld a,c
-	add a,b
-	ld d,a
-	add a,a
-	add a,d
-	add a,a
+	inc hl
+	inc hl
+	inc hl
+	add a,(hl)
 	dec a
-	rrca
-	rrca
-	rrca
-	rrca
-	and $0F
 	ld d,a
 	ld a,(cq_x)			; left of the first shore's words
 	rrca
@@ -1022,20 +1078,76 @@ cq_deco:
 	ld (cq_on),a
 	ret
 .in	ld (cq_w0),de
-	ld a,e
+	ld hl,(cq_dk)			; HL: its row's block (its words' mask): its first + row * 8 nw
+	inc hl
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	ld a,(hl)
+	ld ixl,a
+	ld a,(pd_row)
+	ld c,a
+	ld b,0
+	ld h,b
+	ld l,b
+	ld a,ixl
+1:	add hl,bc
+	dec a
+	jr nz,1B
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	add hl,de
+	ld a,ixl			; C: its bytes (2 nw), DE: its picture's (the line's
+	add a,a				; patterns' set: its phase 1's the 2nd, 3's the 3rd, else the 1st)
+	ld c,a
+	ld e,a
+	ld d,b
+	ld a,(rl_pat)
+	sub low drot
+	cp 12
+	jr nz,2F
+	sla e
+2:	cp 36
+	jr nz,3F
+	ld a,c
+	add a,a
+	add a,c
+	ld e,a
+3:	push hl
+	add hl,de
+	ld de,(cq_dk)			; its bank in
+	ld a,(de)
+	push bc
+	ld bc,P7FFD
+	out (c),a
+	ld a,(cq_w0)			; its picture into rl_buf's words
 	add a,a
 	add a,low rl_buf
-	ld l,a
-	ld h,high rl_buf
-	ld a,d
-	sub e
-	inc a
-	add a,a
-	ld b,a
-	ld a,(rl_bank)
-1:	ld (hl),a
-	inc l
+	ld e,a
+	ld d,high rl_buf
+	pop bc
+	push de
+	push bc
+	ldir
+	pop bc
+	pop de
+	pop hl
+	ld a,(rl_bank)			; OR the bank AND the mask
+	ld ixh,a
+	ld b,c
+1:	ld a,(hl)
+	and ixh
+	ex de,hl
+	or (hl)
+	ld (hl),a
+	ex de,hl
+	inc hl
+	inc e
 	djnz 1B
+	BANK GAME_BANK
+	ld de,(cq_w0)
 	ld a,e				; (their dots: pncheck)
 	add a,a
 	add a,a
@@ -1049,7 +1161,7 @@ cq_deco:
 	add a,a
 	add a,a
 	ld (rl_dend),a
-	jp rd_over
+	ret
 
 ; A bank's run's A whole words (from IXL down; cl_line's HL): a decoration's words in it
 ; (cq_w0 to cq_w1) from rl_buf (LD DE,nn and PUSH DE each), the run's on each side of them
@@ -1479,6 +1591,10 @@ pl_missile	equ pl + 16 * PL_N * 3	; (s: + 4 s)
 S1_ODD		equ $A000		; (the start's only: over the cartridge's 6502 code, not used)
 D3		equ $A200
 S1_EVEN		equ $A500
+dk_tab		equ $B300		; dk_gen: per decoration's width 3-10 and its first dot's place
+					; in its word (8: 6 k mod 16), its rows' blocks: their bank
+					; ($7FFD's), the first's place, their words (nw); 256 bytes over
+					; the cartridge's 6502 code too, before its data ($B48D)
 	assert o4 + 8 * O4_N * 7 <= $10000 && pl_missile + 8 * 4 <= $10000 && (low pn_wfont & 15) == 0
 	assert S1_EVEN + 512 <= $B48D	; (the cartridge's data from there)
 ; ------------------------------------------------------------------------------------------
@@ -1727,6 +1843,8 @@ pd_on:		ds 1			; a decoration's row on the line being made (pn_deco),
 pd_byte:	ds 1			; its byte,
 pd_width:	ds 1			; its width,
 pd_bitmap:	ds 2			; its bytes
+pd_row:		ds 1			; its row (255: not known)
+cq_dk:		ds 2			; cq_deco: its dk_tab's entry
 sd_w:		ds 1			; spr_draw: the entry's width,
 sd_next:	ds 2			; the next entry
 pc_code:	ds 2			; pic_draw: the second row's code,

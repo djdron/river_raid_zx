@@ -326,6 +326,7 @@ start:
 	call pn_init			; the panel's characters (panel_pn.asm)
 	call pn_widen			; (render_init.asm)
 	call pd_init
+	call dk_gen			; the decorations made moved (render_init.asm)
 	call ay_tables			; the AY's tones (sound_ay.asm), quiet
 	call ay_off
 	ld hl,(rnd_init)

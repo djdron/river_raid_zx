@@ -32,6 +32,9 @@ AY_B4		equ 1
 	ld (ay_regs + 6),a
 	endm
 
+	if high $ != high ($ + 15)		; (ay_tones.asm's ay_vol first: in one page)
+	align 16
+	endif
 	include "ay_tones.asm"
 
 ay_done	equ ay_out

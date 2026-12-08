@@ -487,6 +487,7 @@ int main(int argc, char **argv) {
 	// A line's 30 bytes from its numbers (rl_n) and patterns, as rl_draw draws them: runs of the
 	// bank, the edge, the water, each from the last one's end to clock A's dot (rl_dots)
 	const uint16_t rlDecoAt = symbol(dir, "rl_deco"), rlDloAt = symbol(dir, "rl_dlo"), rlDendAt = symbol(dir, "rl_dend"), rlNAt = symbol(dir, "rl_n"), rlDotsAt = symbol(dir, "rl_dots");
+	const uint16_t pdByteAt = symbol(dir, "pd_byte"), pdWidthAt = symbol(dir, "pd_width"), pdBitmapAt = symbol(dir, "pd_bitmap");
 	const uint16_t rlBankAt = symbol(dir, "rl_bank"), rlEdgeAt = symbol(dir, "rl_edge"), rlWaterAt = symbol(dir, "rl_water");
 	auto lineFromNumbers = [&](uint8_t out[30]) {
 		uint8_t nn[8];
@@ -523,9 +524,26 @@ int main(int argc, char **argv) {
 			const int n = decode(a, lineAt[uint8_t(top + 1)], got);
 			codeMax = std::max(codeMax, n);
 			uint8_t want[30];
-			if (!memAt(rlDecoAt)) {   // from its runs, a decoration's words from rl_buf
+			if (!memAt(rlDecoAt)) {   // from its runs, a decoration's row over them (its bytes' 4 clocks: 0 black, 1 the bank, 2 the edge, 3 the water; 2, 1, 2, 1 dots from dot 6 c)
 				lineFromNumbers(want);
-				for (int d = memAt(rlDloAt); d < memAt(rlDendAt); d += 16) { want[d / 8] = memAt(uint16_t(rlBufAt + d / 8)); want[d / 8 + 1] = memAt(uint16_t(rlBufAt + d / 8 + 1)); }
+				if (memAt(rlDloAt) < memAt(rlDendAt)) {
+					const uint8_t pat[4] = {0, memAt(rlBankAt), memAt(rlEdgeAt), memAt(rlWaterAt)};
+					const int c0 = memAt(pdByteAt) - 5, w = memAt(pdWidthAt);
+					const uint16_t bm = uint16_t(memAt(pdBitmapAt) | memAt(uint16_t(pdBitmapAt + 1)) << 8);
+					for (int j = 0; j < w; j++) {
+						const int c = c0 + j;
+						if (c < 0 || c >= 40) continue;
+						const uint8_t b = memAt(uint16_t(bm + j));
+						int x = 6 * c;
+						for (int q = 0; q < 4; q++) {
+							const int v = b >> (6 - 2 * q) & 3;
+							for (int n = 0; n < (q & 1 ? 1 : 2); n++, x++) {
+								const int bit = v == 0 ? 1 : pat[v] >> (7 - (x & 7)) & 1;
+								want[x / 8] = uint8_t((want[x / 8] & ~(0x80 >> (x & 7))) | bit << (7 - (x & 7)));
+							}
+						}
+					}
+				}
 			}
 			else for (int i = 0; i < 30; i++) want[i] = memAt(uint16_t(rlBufAt + i));
 			bool same = n > 0;
