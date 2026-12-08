@@ -92,28 +92,19 @@ spr_draw:
 	ret z
 	ld l,a
 	ld h,high spr_tab
-.on	ld a,(hl)			; SE_ROW
-	ld b,a				; E: its byte, its row's (010y7y6 0y2y1y0, y5y4y3 + the
-	and $38				; column) low byte
-	add a,a
-	add a,a
+.on	ld e,(hl)			; SE_ROW: DE its row's first byte (sd_rlo, sd_rhi) + SE_COL
+	ld d,high sd_rlo
 	inc l
-	ld c,(hl)			; SE_ROWS
-	ld iyl,c
+	ld a,(hl)			; SE_ROWS
+	ld iyl,a
 	inc l
+	ld a,(de)
 	add a,(hl)			; SE_COL
-	ld e,a
-	ld a,b				; D: its high byte (screen A's $40 in)
-	and $C0
-	rrca
-	rrca
-	rrca
+	ld c,a
+	inc d
+	ld a,(de)
 	ld d,a
-	ld a,b
-	and 7
-	or d
-	or $40
-	ld d,a
+	ld e,c
 	inc l
 	ld a,(hl)			; SE_LO, SE_HI
 	ld ixl,a
@@ -135,7 +126,35 @@ spr_draw:
 	cp high $C000			; (PL_BANK in)
 	jr nc,.pl
 	BANK_BC SPR_BANK
-	call .place
+	ld a,b				; (sd_base's: its word's)
+	and 7
+	add a,a
+	add a,a
+	add a,a
+	or ixl
+	add a,a
+	ld ixh,a
+	ld a,b				; BC: its row's offset (the map's)
+	and 3
+	add a,high sm_map1
+	ld h,a
+	ld l,c
+	ld c,(hl)
+	ld a,h
+	add a,3
+	ld h,a
+	ld b,(hl)
+	ld a,ixh			; + its base
+	add a,low sd_base
+	ld l,a
+	ld h,high sd_base
+	ld a,(hl)
+	inc l
+	ld h,(hl)
+	ld l,a
+	add hl,bc
+	ld b,h
+	ld c,l
 	jr .go
 .pl	BANK_BC PL_BANK
 	jr .go
@@ -272,72 +291,23 @@ spr_draw:
 	dec l
 	dec l
 	SD_ROW .rb
-; An object's picture (C: its row, B: its map, + 4 the odd clock's) into BC: o1 + 3 j by its
-; parity and shift (IXL: SE_LO), o2 + 4 j, o4 + 7 j by its shift. DE kept
-.place	push de
-	ld a,b
-	and 3
-	add a,high sm_map1
-	ld h,a
-	ld l,c
-	ld e,(hl)			; (the map's: j)
-	ld d,0
-	ld h,d
-	ld l,e
-	sub high sm_map1		; (A: the size)
-	jr z,.p1
-	dec a
-	jr z,.p2
-	add hl,hl			; quadruple: 7 j, by s
-	add hl,de
-	add hl,hl
-	add hl,de
-	ld de,.t4
-	jr .adds
-.p2	add hl,hl			; double: 4 j, by s
-	add hl,hl
-	ld de,.t2
-.adds	ld a,ixl
-	jr .add
-.p1	add hl,hl			; single: 3 j, by 8 p + s
-	add hl,de
-	ld a,ixl
-	bit 2,b
-	jr z,1F
-	or 8
-1:	ld de,.t1
-.add	ex de,hl			; + the A-th word at DE
-	add a,a
-	add a,l
-	ld l,a
-	jr nc,1F
-	inc h
-1:	ld a,(hl)
-	inc hl
-	ld h,(hl)
-	ld l,a
-	add hl,de
-	ld b,h
-	ld c,l
-	pop de
-	ret
-.t1
+; (.on's) an object's picture's place: its map's (B: + 4 the odd clock's, C: its row) the row's
+; offset (sm_map1, 2, 4 and their high bytes + 3 pages: 3 j, 4 j, 7 j), + sd_base's by the size,
+; the parity and the shift (IXL: SE_LO): (B mod 8) 8 + s
+sd_base:
 .n = 0
-	dup 16
-	dw o1 + .n * O1_N * 3
+	dup 64
+	if (.n >> 3) == 0 || (.n >> 3) == 4
+	dw o1 + ((.n >> 5) * 8 + (.n & 7)) * O1_N * 3
+	elseif (.n >> 3) == 1 || (.n >> 3) == 5
+	dw o2 + (.n & 7) * O2_N * 4
+	elseif (.n >> 3) == 2 || (.n >> 3) == 6
+	dw o4 + (.n & 7) * O4_N * 7
+	else
+	dw 0
+	endif
 .n = .n + 1
 	edup
-.t2
-.n = 0
-	dup 8
-	dw o2 + .n * O2_N * 4
-.n = .n + 1
-	edup
-.t4
-.n = 0
-	dup 8
-	dw o4 + .n * O4_N * 7
-.n = .n + 1
-	edup
+	assert low sd_base <= $80
 
 spr_draw_end:

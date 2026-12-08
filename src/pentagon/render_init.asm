@@ -82,6 +82,15 @@ shapes_make:
 	ld hl,sm_map4
 	ld bc,.s4
 	call .map
+	ld hl,sm_map1			; then each j its row's offset in its block (3 j, 4 j, 7 j:
+	ld c,3				; spr_draw's), the high bytes 3 pages on
+	call .words
+	ld hl,sm_map2
+	ld c,4
+	call .words
+	ld hl,sm_map4
+	ld c,7
+	call .words
 	BANK PL_BANK			; the players'
 	call pl_make
 	ld bc,$C0 | high D3 << 8	; the missile: missile 0's 2 bits, double
@@ -186,6 +195,32 @@ shapes_make:
 	jr nz,1B
 	ret
 	assert low SHAPES_FROM == 0
+; map HL's j (not $FF) C j: its low byte there, its high 3 pages on
+.words	ld a,(hl)
+	cp $FF
+	jr z,2F
+	push hl
+	ld e,a
+	ld d,0
+	ld h,d
+	ld l,d
+	ld b,c
+1:	add hl,de
+	djnz 1B
+	ex de,hl
+	pop hl
+	ld (hl),e
+	inc h
+	inc h
+	inc h
+	ld (hl),d
+	dec h
+	dec h
+	dec h
+2:	inc l
+	jr nz,.words
+	ret
+	assert sm_maph == sm_map1 + 3 * 256
 ; single j: o1 + 3 j, both parities
 .s1	cp O1_N
 	ret nc

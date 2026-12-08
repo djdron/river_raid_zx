@@ -361,7 +361,7 @@ start:
 	include "render_init.asm"
 code_end:				; (unpack.asm: RIVERRAI.C from there)
 	display "page $8000 end: ",$
-	assert $ <= AT_END && $ <= $A000	; (the cartridge from $A000; spr_draw from SPR_DRAW_AT, put
+	assert $ <= AT_END && $ <= sd_rlo	; (the cartridge from $A000; spr_draw from SPR_DRAW_AT, put
 					; at the start's end; ay_fntsc, dk_tab past it)
 ay_fntsc	equ AT_END		; (NTSC's, made by ay_tables but not used)
 
@@ -622,6 +622,8 @@ b4_end:
 AT_CODE		equ spr_draw_end	; (colour_a.asm's place, past spr_draw)
 AT_CA_FROM	equ B4_AT + ca_image - b4_image
 SD_FROM		equ B4_AT + sd_image - b4_image
+sd_rlo		equ $9E00		; spr_draw's: a row's first byte's low, high (+ 256; past the
+					; program's end, colour.asm's at_install)
 at_rows		equ AT_CODE + ca_end - ca_image
 	assert at_rows + 8 * (CL_END - CL_TOP) / 8 <= AT_END
 	display "bank 4 code: ",b4_end - b4_image

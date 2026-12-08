@@ -150,6 +150,27 @@ at_install:
 	ld de,spr_draw
 	ld bc,spr_draw_end - spr_draw
 	ldir
+	ld hl,sd_rlo			; its rows' first bytes: (y5y4y3 000, 010y7y6 0y2y1y0)
+1:	ld a,l
+	and $38
+	add a,a
+	add a,a
+	ld (hl),a
+	inc h
+	ld a,l
+	and $C0
+	rrca
+	rrca
+	rrca
+	ld b,a
+	ld a,l
+	and 7
+	or b
+	or $40
+	ld (hl),a
+	dec h
+	inc l
+	jr nz,1B
 	ret
 
 ; ------------------------------------------------------------------------------------------

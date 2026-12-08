@@ -1499,7 +1499,7 @@ black_code:
 ; (shift s), a byte more a row: 3, 4, 7 bytes (spr_draw puts the rows by OR, the jets and the
 ; tank by XOR). The objects' (rows of the cartridge's shapes, $B900 + i) by size, row
 ; r = 255 - i (an object's rows one after another): sm_map1, sm_map2, sm_map4 say which (j:
-; the j-th in o1, o2, o4; unused: $FF): o1 in blocks by the parity p and s (8 p + s), O1_N rows
+; the j-th in o1, o2, o4; unused: $FF; then 3 j, 4 j, 7 j, a word: spr_draw): o1 in blocks by the parity p and s (8 p + s), O1_N rows
 ; each; o2, o4 by s (bank SPR_BANK). The players' (bank PL_BANK): the plane's, the tank's and
 ; the shell's frames' rows but their empty ones above and below (sprites.asm: pl_trim), pl in
 ; blocks 8 p + s; the helicopter's missile (2 dots, double) in pl_missile by s; the panel's
@@ -1521,7 +1521,8 @@ TK_N		equ 8 * 13		; (its rows: 8 frames, 11 rows at most + 2)
 sm_map1		equ $C000
 sm_map2		equ sm_map1 + 256
 sm_map4		equ sm_map2 + 256
-o1		equ sm_map4 + 256	; (block b: + b O1_N 3)
+sm_maph		equ sm_map4 + 256	; (their offsets' high bytes: sm_map1 + 3 pages etc.; the low
+o1		equ sm_maph + 3 * 256	; bytes in sm_map1 etc.; spr_draw) (block b: + b O1_N 3)
 o2		equ o1 + 16 * O1_N * 3	; (s: + s O2_N 4)
 o4		equ o2 + 8 * O2_N * 4	; (s: + s O4_N 7)
 pn_wfont	equ $C000		; (bank PL_BANK) the panel's characters made wide (pn_widen)
