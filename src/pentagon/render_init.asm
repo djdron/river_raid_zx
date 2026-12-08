@@ -593,6 +593,11 @@ spr_image:
 	op (hl)
 	ld (hl),a
 	endm
+	macro SD_OR r
+	ld a,r
+	or (hl)
+	ld (hl),a
+	endm
 	macro SD_MASK
 	pop de
 	ld a,(hl)
@@ -605,6 +610,7 @@ spr_image:
 ; one after another (3, 4, 7 a row, made moved), each with its bank in (an object's: SPR_BANK, its place by its map; a player's:
 ; PL_BANK). IX, IY spent
 spr_draw:
+	ld (sd_sp),sp			; (.w3, .w4, .m3: their data by POP, the interrupts off)
 	ld hl,sd_order
 	ld (sd_next),hl
 .entry	ld hl,(sd_next)			; the next by its rows (sd_order: render.asm's pic_sort)
@@ -722,25 +728,91 @@ spr_draw:
 	sub 8
 	ld h,a
 	jr 2B
-.w3	SD_PUT or			; single: 3 bytes a row
+.w3	ld ixl,c			; single: 3 bytes a row, by POP (2 rows 3 words: .a3 the
+	ld ixh,b			; first's, .b3 the second's; the last row's word past them
+	call .cnt			; read, not used)
+	ld sp,ix
+.a3	pop de
+	SD_OR e
 	inc l
-	SD_PUT or
+	SD_OR d
 	inc l
-	SD_PUT or
+	pop de
+	SD_OR e
 	dec l
 	dec l
-	SD_ROW .w3
-.w4	SD_PUT or			; double: 4
+	inc h
+	djnz .b3
+	ld ix,.b3
+	jp .nx
+.b3	SD_OR d
 	inc l
-	SD_PUT or
+	pop de
+	SD_OR e
 	inc l
-	SD_PUT or
+	SD_OR d
+	dec l
+	dec l
+	inc h
+	djnz .a3
+	ld ix,.a3
+	jp .nx
+.w4	ld ixl,c			; double: 4, by POP
+	ld ixh,b
+	call .cnt
+	ld sp,ix
+.a4	pop de
+	SD_OR e
 	inc l
-	SD_PUT or
+	SD_OR d
+	inc l
+	pop de
+	SD_OR e
+	inc l
+	SD_OR d
 	dec l
 	dec l
 	dec l
-	SD_ROW .w4
+	inc h
+	djnz .a4
+	ld ix,.a4
+; (.w3's, .w4's) a character's rows done (B): the next's (C left; none: the next entry), then
+; on at IX
+.nx	ld a,c
+	or a
+	jr z,.end
+	ld a,l				; (SD_ROW's: the next character's)
+	add a,32
+	ld l,a
+	jr c,1F
+	ld a,h
+	sub 8
+	ld h,a
+1:	ld a,c
+	ld b,8
+	sub b
+	ld c,a
+	jr nc,2F
+	add a,b
+	ld b,a
+	ld c,0
+2:	jp (ix)
+.end	ld sp,(sd_sp)
+	jp .entry
+; (.w3's, .w4's) B: the rows in the first character (to its end, or all: IYL), C: those left
+.cnt	ld a,h
+	and 7
+	sub 8
+	neg
+	ld b,a
+	ld a,iyl
+	sub b
+	ld c,a
+	ret nc
+	add a,b
+	ld b,a
+	ld c,0
+	ret
 .w7	SD_PUT or			; quadruple: 7
 	rept 6
 	inc l
