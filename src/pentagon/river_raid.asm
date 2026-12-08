@@ -552,7 +552,6 @@ tm_keys:	ds 1			; T last frame
 spd_keys:	ds 1			; CAPS + 3 last frame (no use here)
 colour_on:	ds 1			; C: the river in colour (render.asm: pic_start)
 cm_keys:	ds 1			; C last frame
-sp_par:		ds 1			; the singles' dots this picture: 2, 1 a clock (0) or 1, 2 (sprites.asm)
 span_top:	ds 1			; the river's top line in the ring of the lines' numbers (spans.asm)
 DS_EVENTS	equ 32
 ds_counter:	ds 1
