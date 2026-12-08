@@ -618,10 +618,9 @@ ca_end:
 b4_end:
 AT_CODE		equ spr_draw_end	; (colour_a.asm's place, past spr_draw)
 AT_CA_FROM	equ B4_AT + ca_image - b4_image
-AT_STUB		equ 7
+AT_STUB		equ 10
 at_stubs	equ AT_CODE + ca_end - ca_image
-at_tab		equ at_stubs + AT_STUB * RIVER_LINES / 8	; (at_copy's: 4 bytes a cells' row)
-	assert at_tab + 4 * RIVER_LINES / 8 <= AT_END
+	assert at_stubs + AT_STUB * RIVER_LINES / 8 <= AT_END
 	display "bank 4 code: ",b4_end - b4_image
 	assert b4_end - b4_image <= $1000
 

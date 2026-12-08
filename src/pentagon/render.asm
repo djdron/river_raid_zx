@@ -97,21 +97,28 @@ render_line:
 	push ix
 	push iy
 	call rl_make
-	ld a,(span_top)			; its cells' row's colours (colour.asm: bank 4)
-	ld (at_top),a
+	ld a,(span_top)			; a block's middle line: its cells' row's colours (colour.asm:
+	ld (at_top),a			; bank 4)
+	and 7
+	cp AT_LINE
+	jr nz,1F
 	ld a,(road_row)
 	ld (at_road),a
 	BANK B4_BANK
 	call at_make
 	BANK GAME_BANK
-	ld a,(span_top)			; (its number: the game's bank out)
+1:	ld a,(span_top)			; (its number: the game's bank out)
 	ld e,a
 	BANK RING_BANK
 	ld a,e
 	call cl_line
-	ld a,(at_done)			; a block's first line: the block below's cells' rows' code
-	cp $FF				; (colour_a.asm)
-	call nz,at_build
+	ld a,(at_done)			; (at_make's) its cells' rows' code (colour_a.asm)
+	cp $FF
+	jr z,1F
+	call at_build
+	ld a,$FF
+	ld (at_done),a
+1:
 	BANK GAME_BANK
 	pop iy
 	pop ix

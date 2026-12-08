@@ -1,80 +1,10 @@
 ; The river's colours' code (colour.asm's at_install puts it at AT_CODE, past spr_draw: run
 ; with any bank at $C000, the lines' ring while a picture is drawn)
 
-; A stub's (A: 8 cy; EX AF,AF' and EXX done: the lines' registers kept): the cells' row cy's
-; attributes by its first line's (rd_top + 8 cy) block's code (AT_SLOTS + 64 k; no line:
-; at_zcode), the stack at the row's end; then the next block (IY). at_tab's entry 4 cy: the
-; row's end, the next block (row 8 cy + 8's; past the last row, pp_end)
-at_copy:
-	ld c,a
-	rrca				; (4 cy)
-	add a,low at_tab
-	ld l,a
-	adc a,high at_tab
-	sub l
-	ld h,a
-	ld e,(hl)			; DE: the row's end
-	inc hl
-	ld d,(hl)
-	inc hl
-	ld a,(hl)
-	ld iyl,a
-	inc hl
-	ld a,(hl)
-	ld iyh,a
-	ld a,(rd_top)
-	add a,c
-	ld c,a
-	ld l,a
-	ld h,high ln_hi
-	ld a,(hl)
-	cp high ln_ring			; (a line's: in the ring)
-	ld hl,at_zcode
-	jr c,.go
-	ld a,c				; k (its colours not made yet: the block below's)
-	rrca
-	rrca
-	rrca
-	and $1F
-	ld hl,at_pend
-	cp (hl)
-	jr nz,1F
-	inc a
-	and 31
-1:	add a,a				; HL: AT_SLOTS + 64 k (8 k * 8)
-	add a,a
-	add a,a
-	ld l,a
-	rrca
-	rrca
-	rrca
-	rrca
-	rrca
-	and 7
-	add a,high AT_SLOTS
-	ld h,a
-	ld a,l
-	add a,a
-	add a,a
-	add a,a
-	ld l,a
-.go	ex de,hl
-	ld sp,hl
-	ex de,hl
-	jp (hl)
-at_zcode:
-	ld de,0
-	rept ROW_BYTES / 2
-	push de
-	endr
-	exx
-	ex af,af'
-	jp (iy)
-
-; Each picture's start (pic_draw's): in colour (pc_colour) the cells' rows' stubs in the blocks
-; (pp_make's: rows 8 cy + 7's next: every picture's colours, the same time each), rows 1-18
-; (CL_TOP-CL_END); when that changes (at_state) the river's attributes once: all 0 (a black
-; picture's, colour's), white paper (black and white's), the stubs in or out
+; Each picture's start (pic_draw's, the interrupts off): in colour (pc_colour) the cells' rows'
+; stubs (at_stubs: LD SP, LD IY, JP; pp_make's blocks' rows 8 cy + 7's next) their blocks' code,
+; rows 1-18 (CL_TOP-CL_END): blocks rd_top / 8 + cy (at_slot, every picture the same time; those
+; all made, their lines older than rd_top); when the picture's kind changes (at_state) at_kind
 at_pic:
 	ld a,(pc_black)
 	or a
@@ -84,7 +14,33 @@ at_pic:
 	add a,2
 1:	ld hl,at_state
 	cp (hl)
-	ret z
+	call nz,at_kind
+	ld a,(at_state)
+	cp 3
+	ret nz
+	ld a,(rd_top)			; HL: at_slot + 2 (rd_top / 8 + CL_TOP / 8)
+	and $F8
+	rrca
+	rrca
+	add a,low (at_slot + CL_TOP / 4)
+	ld l,a
+	adc a,high (at_slot + CL_TOP / 4)
+	sub l
+	ld h,a
+	ld (at_sp),sp
+	ld sp,hl
+CY = CL_TOP / 8
+	dup (CL_END - CL_TOP) / 8
+	pop de
+	ld (at_stubs + AT_STUB * CY + 8),de
+CY = CY + 1
+	edup
+	ld sp,(at_sp)
+	ret
+
+; The river's attributes once: all 0 (a black picture's, colour's), white paper (black and
+; white's); the stubs in or out (A: at_state's new)
+at_kind:
 	ld (hl),a
 	ld c,0
 	cp 2
@@ -151,8 +107,8 @@ at_pic:
 	ret
 
 ; Block A's cells' rows' code (render_line's, RING_BANK in: AT_SLOTS + 64 k) from at_buf (at_make's)
-; from the right: LD DE,nn and PUSH DE (PUSH DE alone: the word in DE), then EXX, EX AF,AF',
-; JP (IY)
+; from the right: LD DE,nn and PUSH DE (PUSH DE alone: the word in DE), then JP (IY) (the
+; lines' registers but DE untouched)
 at_build:
 	ld l,a
 	ld h,0
@@ -198,10 +154,6 @@ at_build:
 	dec a
 	jr nz,1B
 	ex de,hl
-	ld (hl),$D9			; EXX
-	inc hl
-	ld (hl),$08			; EX AF,AF'
-	inc hl
 	ld (hl),$FD			; JP (IY)
 	inc hl
 	ld (hl),$E9
@@ -222,3 +174,11 @@ at_init_slots:
 	cp 32
 	jr c,2B
 	ret
+
+; Block k's code's place (k 0-63: AT_SLOTS + 64 (k mod 32))
+at_slot:
+K = 0
+	dup 64
+	dw AT_SLOTS + 64 * (K & 31)
+K = K + 1
+	edup
