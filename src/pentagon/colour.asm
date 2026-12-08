@@ -4,7 +4,7 @@
 ; (8 k + 7) its cells' row by that line (at_make), its code (colour_a.asm's at_build: LD DE,nn
 ; and PUSH DE, into AT_SLOTS + 64 k, bank RING_BANK); each picture past a cells' row's last row
 ; its stub (at_stubs: pp_make's blocks' next) runs its first line's block's (colour_a.asm's
-; at_copy; a black picture, or no line: 0s), only while the colours change (at_pic).
+; at_copy; a black picture, or no line: 0s), every picture.
 ;
 ; Here (bank 4, B4_AT on, past the tank's; its own stream in RIVERRAI.C, unpack.asm;
 ; pn_page4.bin for the checks): at_make (render_line's: at_top, at_road the line's number and
@@ -23,13 +23,11 @@ AT_V		equ $B400		; (over the cartridge's 6502 code, before its data)
 at_buf		equ AT_V + 32		; at_make's: the row (ROW_BYTES)
 at_top		equ AT_V + 64		; the line's number,
 at_road		equ AT_V + 65		; the road's row (render_line's)
-at_new		equ AT_V + 66		; a block's rows made since the last picture (at_pic)
 AT_LINE		equ 4			; the line of a block its colours are by (8 k + 4: its middle)
 at_pend		equ AT_V + 71		; the block whose colours are not made yet (at_copy: the one below
 					; it's; $FF: none)
 at_done		equ AT_V + 67		; a block just made: its rows' code to make (render_line's
 					; at_build; $FF: none)
-at_last		equ AT_V + 68		; the last picture's rd_top / 8 * 8 (at_pic)
 at_black	equ AT_V + 69		; its 0s put (a black picture)
 at_linked	equ AT_V + 70		; the stubs in the blocks
 at_stack	equ AT_V + $80
@@ -156,7 +154,6 @@ at_make:
 at_clear:
 	ld a,$FF
 	ld (at_done),a
-	ld (at_last),a
 	ld (at_pend),a
 	xor a
 	ld (at_black),a

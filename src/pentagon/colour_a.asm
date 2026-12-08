@@ -72,8 +72,8 @@ at_zcode:
 	jp (iy)
 
 ; Each picture's start (pic_draw's): the cells' rows' stubs in the blocks (pp_make's: rows 8 cy
-; + 7's next) only while the attributes change (the lines' blocks' place, rd_top / 8, moved;
-; a block's rows made: at_new); a black picture's all 0 at once
+; + 7's next: every picture's colours, the same time each); a black picture's all 0 at once,
+; the stubs out
 at_pic:
 	ld a,(pc_black)
 	or a
@@ -96,23 +96,10 @@ at_pic:
 	add hl,de
 	pop bc
 	djnz 2B
-	ld a,$FF			; (then all again)
-	ld (at_last),a
 	xor a
 	jr .link
 1:	ld (at_black),a
-	ld a,(rd_top)
-	and $F8
-	ld hl,at_last
-	cp (hl)
-	ld (hl),a
-	ld a,(at_new)
-	jr z,3F
-	ld a,1
-3:	push af
-	xor a
-	ld (at_new),a
-	pop af
+	inc a
 ; the stubs linked (A not 0) or not
 .link	ld hl,at_linked
 	cp (hl)
@@ -209,8 +196,6 @@ at_build:
 	ld (hl),$FD			; JP (IY)
 	inc hl
 	ld (hl),$E9
-	ld a,1				; (the screen's to change: at_pic)
-	ld (at_new),a
 	ret
 
 ; All the blocks' rows' code black (at the start, RING_BANK in: none made yet)
