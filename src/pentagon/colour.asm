@@ -28,7 +28,8 @@ at_pend		equ AT_V + 71		; the block whose colours are not made yet (at_copy: the
 					; it's; $FF: none)
 at_done		equ AT_V + 67		; a block just made: its rows' code to make (render_line's
 					; at_build; $FF: none)
-at_black	equ AT_V + 69		; its 0s put (a black picture)
+at_state	equ AT_V + 69		; the attributes put for (at_pic): 1 black, 2 black and white,
+					; 3 colour (0: none yet)
 at_linked	equ AT_V + 70		; the stubs in the blocks
 at_stack	equ AT_V + $80
 	assert at_stack <= $B48D && high at_buf == high (at_buf + ROW_BYTES - 1)
@@ -156,7 +157,7 @@ at_clear:
 	ld (at_done),a
 	ld (at_pend),a
 	xor a
-	ld (at_black),a
+	ld (at_state),a
 	ret
 
 ; colour_a.asm's code into AT_CODE (after spr_install)
@@ -234,7 +235,7 @@ pp_make:
 ; rl_road 1-4): each piece's word its dots of the bank that pattern (the bank left of the
 ; edge: those before its first dot o; right: those from o + 6; o 11 on two words, the first's
 ; from dot 16, the second's from 0)
-cr_pats:	db $DD, $77, $77, $00, $80, $08, $AA, $55, $55, $88, $22, $22	; (rd_pats' 2, 3, 4, 6)
+cr_pats:	db $DD, $77, $77, $AA, $DD, $77, $AA, $55, $55, $88, $22, $22	; (rd_pats' 2, 3, 4, 6)
 cq_roads:
 	ld de,cq_road
 	ld b,4
@@ -364,9 +365,9 @@ at_make_stubs:
 	ld de,pp_rows
 	add hl,de
 	pop de
-	ld a,c
-	cp RIVER_LINES - 8
-	jr nz,2F
+	ld a,c				; (the colours' last row's: pp_end)
+	cp CL_END - 8
+	jr c,2F
 	ld hl,pp_end
 2:	ld (ix + 2),l
 	ld (ix + 3),h

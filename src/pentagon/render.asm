@@ -27,6 +27,8 @@ ln_ring_end	equ AT_SLOTS		; (colour.asm's blocks' rows' code past it)
 ; pp_end), JP (HL) (the row's line's code); in the Atari's RAM's free $0B00-$0FFF
 pp_rows		equ ATARI + $0B00
 	assert pp_rows + 8 * RIVER_LINES <= ATARI + $1000
+CL_TOP		equ 8			; in colour (colour_on): rows CL_TOP to CL_END - 1 only, their
+CL_END		equ RIVER_LINES - 8	; colours' rows 1-18 (the rest black: its attributes 0)
 ; (a picture's lines, the 162 newest at most, always in the ring: their code at most LN_MAX
 ; each, and the ring's end left where the longest would not fit)
 	assert ln_ring_end - ln_ring >= 162 * LN_MAX + LN_MAX - 1
@@ -1175,7 +1177,7 @@ sp_tk:	and 4
 
 ; the patterns by brightness 0-7 (the Atari's colour's 2 b; b 1: drot's), by the line's place
 ; (its last 2 bits), the dots 1 - b / 8 of them; their pieces (rl_road)
-rd_pats:	db $FF, $FF, $FF, $FF, $00, $88, $00, $22, $DD, $77, $DD, $77, $00, $80, $00, $08
+rd_pats:	db $FF, $FF, $FF, $FF, $FF, $DD, $FF, $77, $DD, $77, $DD, $77, $AA, $DD, $AA, $77
 		db $AA, $55, $AA, $55, $88, $55, $88, $55, $88, $22, $88, $22, $00, $22, $00, $88
 rd_slot:	db 255, 0, 1, 2, 3, 255, 4, 255
 
@@ -1354,7 +1356,19 @@ pic_start:
 	jr 3F
 2:	ld a,1				; (all from black_code)
 3:	ld (pc_black),a
-	ld a,(rd_top)			; the top line's code
+	ld a,(pc_black)			; in colour (and not black) rows CL_TOP to CL_END only
+	or a
+	ld a,(colour_on)
+	jr z,1F
+	xor a
+1:	ld (pc_colour),a
+	or a
+	ld de,pp_rows
+	ld a,(rd_top)			; the top row's line's code
+	jr z,1F
+	ld de,pp_rows + 8 * CL_TOP
+	add a,CL_TOP
+1:	ld (pd_jp + 1),de
 	ld l,a
 	ld h,high ln_lo
 	ld a,(hl)
@@ -1436,7 +1450,7 @@ pic_draw:
 	ld de,$AAAA
 	push de
 	pop af
-	jp pp_rows
+pd_jp	jp pp_rows			; (pic_start's: the first row's block)
 pp_end	ld sp,(pc_sp)
 	ld a,(pc_black)			; the sprites over it (none over black)
 	or a
@@ -1457,6 +1471,7 @@ pp_end	ld sp,(pc_sp)
 	ret z
 	xor a
 	ld (shown_scr),a
+	ld (at_state),a			; (the river's again at the next picture: at_pic)
 	ld hl,$5800
 	jp screen_attrs
 	assert RIVER_TOP == 0
@@ -1696,7 +1711,7 @@ cr_masks:				; cr_body's: a word's dots before b (E; D at + 32)
 	align 256
 cq_pieces:
 	lua allpass ; luamc-ok
-	local sets = {{0x00, 0xAA, 0x00}, {0x88, 0x55, 0x00}, {0x22, 0x55, 0x00}}	-- (the bank: rd_pats' 1)
+	local sets = {{0xFF, 0xAA, 0x00}, {0xDD, 0x55, 0x00}, {0x77, 0x55, 0x00}}
 	local function word(a, e, b, o, base)
 		local lo, hi = 0, 0
 		for k = 0, 15 do
@@ -1777,8 +1792,9 @@ pd_row:		ds 1			; its row (255: not known)
 sd_w:		ds 1			; spr_draw: the entry's width,
 sd_next:	ds 2			; the next entry
 sd_sp:		ds 2			; the stack (the tank's rows by POP)
-pc_code:	ds 2			; pic_draw: the second row's code,
+pc_code:	ds 2			; pic_draw: the first row's code,
 pc_black:	ds 1			; all black,
+pc_colour:	ds 1			; in colour (colour_on, not black),
 pc_sp:		ds 2			; the stack
 cl_ptr:		ds 2			; cl_line: the ring's next free place,
 cl_prev:	ds 2			; the newest line's code's place

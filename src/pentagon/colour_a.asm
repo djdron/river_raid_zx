@@ -71,34 +71,43 @@ at_zcode:
 	ex af,af'
 	jp (iy)
 
-; Each picture's start (pic_draw's): the cells' rows' stubs in the blocks (pp_make's: rows 8 cy
-; + 7's next: every picture's colours, the same time each); a black picture's all 0 at once,
-; the stubs out
+; Each picture's start (pic_draw's): in colour (pc_colour) the cells' rows' stubs in the blocks
+; (pp_make's: rows 8 cy + 7's next: every picture's colours, the same time each), rows 1-18
+; (CL_TOP-CL_END); when that changes (at_state) the river's attributes once: all 0 (a black
+; picture's, colour's), white paper (black and white's), the stubs in or out
 at_pic:
 	ld a,(pc_black)
 	or a
-	jr z,1F
-	ld a,(at_black)			; (black: 0s once)
-	or a
-	ret nz
-	inc a
-	ld (at_black),a
+	ld a,1
+	jr nz,1F
+	ld a,(pc_colour)
+	add a,2
+1:	ld hl,at_state
+	cp (hl)
+	ret z
+	ld (hl),a
+	ld c,0
+	cp 2
+	jr nz,3F
+	ld c,$38			; (screen_attrs')
+3:	push af
 	ld hl,$5800 + 1
 	ld b,RIVER_LINES / 8
 2:	push bc
 	ld d,h
 	ld e,l
 	inc de
-	ld (hl),0
+	ld (hl),c
 	ld bc,ROW_BYTES - 1
 	ldir
 	ld de,32 - ROW_BYTES + 1
 	add hl,de
 	pop bc
 	djnz 2B
-	xor a
-	jr .link
-1:	ld (at_black),a
+	pop af
+	cp 3
+	ld a,0
+	jr nz,.link
 	inc a
 ; the stubs linked (A not 0) or not
 .link	ld hl,at_linked

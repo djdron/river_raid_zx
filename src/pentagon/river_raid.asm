@@ -354,7 +354,9 @@ start:
 	ld (tm_show),a
 	ld (tm_keys),a
 	ld (spd_keys),a
-	inc a				; (screen A's attributes black until the first picture)
+	ld (cm_keys),a
+	inc a				; (in colour; screen A's attributes black until the first
+	ld (colour_on),a		; picture)
 	ld (shown_scr),a
 	jp restart
 	include "render_init.asm"
@@ -538,6 +540,8 @@ ms_right:	ds 1
 tm_show:	ds 1			; T: the frame's work shown on the border
 tm_keys:	ds 1			; T last frame
 spd_keys:	ds 1			; CAPS + 3 last frame (no use here)
+colour_on:	ds 1			; C: the river in colour (render.asm: pic_start)
+cm_keys:	ds 1			; C last frame
 span_top:	ds 1			; the river's top line in the ring of the lines' numbers (spans.asm)
 DS_EVENTS	equ 32
 ds_counter:	ds 1

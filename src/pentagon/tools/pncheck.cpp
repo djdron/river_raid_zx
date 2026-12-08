@@ -456,6 +456,9 @@ int main(int argc, char **argv) {
 	const uint16_t lnLoAt = symbol(dir, "ln_lo"), lnHiAt = symbol(dir, "ln_hi"), rlBufAt = symbol(dir, "rl_buf"), spanTopAt = symbol(dir, "span_top");
 	const uint16_t rdTopAt = symbol(dir, "rd_top");
 	const uint16_t pcBlackAt = symbol(dir, "pc_black"), blackCodeAt = symbol(dir, "black_code");
+	const uint16_t pcColourAt = symbol(dir, "pc_colour"), colourOnAt = symbol(dir, "colour_on");
+	const int clTop = symbol(dir, "CL_TOP"), clEnd = symbol(dir, "CL_END");
+	const int colourEvery = std::getenv("PNCOLOUR") ? std::atoi(std::getenv("PNCOLOUR")) : 0;   // colour_on: in turn every n frames, black and white first (0: as the program has it)
 	const uint16_t irqCopyAt = symbol(dir, "irq_copy");
 	const int ringSize = symbol(dir, "ln_ring_end") - symbol(dir, "ln_ring");
 	const int ringBank = symbol(dir, "RING_BANK");
@@ -584,7 +587,8 @@ int main(int argc, char **argv) {
 			const int rdTop = memAt(rdTopAt), end = 160;
 			oldestDrawn = std::max(oldestDrawn, int(uint8_t(rdTop + 159 - memAt(spanTopAt))));   // the bottom row's line
 			const bool black = memAt(pcBlackAt) != 0;
-			for (int r = 0; r < end; r++) {
+			const bool colour = memAt(pcColourAt) != 0;   // (in colour: rows CL_TOP to CL_END only)
+			for (int r = colour ? clTop : 0; r < (colour ? clEnd : end); r++) {
 				const uint16_t row = uint16_t((0x4000 | (r & 0xC0) << 5 | (r & 7) << 8 | (r & 0x38) << 2) + 1);
 				for (int i = 0; i < 30; i++) {
 					const uint8_t want = black ? 0xFF : lineBytes[uint8_t(rdTop + r)][i];
@@ -704,7 +708,8 @@ int main(int argc, char **argv) {
 		rr::Input input;
 		if (botSeed) input = bot.next(game);
 		else input.start = f == startAt;
-		putInput(ram + kCodeBank * 0x4000 + 12, input);   // in_stick, in_trig, in_console, in_key
+		putInput(ram + kCodeBank * 0x4000 + 12, input);
+		if (colourEvery > 0) ram[(colourOnAt < 0xC000 ? kCodeBank : kGameBank) * 0x4000 + (colourOnAt & 0x3FFF)] = uint8_t(f / colourEvery & 1);   // in_stick, in_trig, in_console, in_key
 		if (!runTo(stepHook)) { std::printf("frame %d: the program never got to step_done (PC %04X)\n", f, comp->cpu->regPC); return 1; }
 		if (const int w = readZ80(comp, intsAt); w > waitMax) { waitMax = w; waitMaxFrame = f; }
 		int reads = 0;

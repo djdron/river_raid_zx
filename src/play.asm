@@ -1021,7 +1021,8 @@ select_game:
 ; Mega Drive pad also START, and A for SELECT.
 	else
 ; G SELECT (the game number), H pause; T the frame's work on the border, CAPS + 3 the CPU (14,
-; 7, 3.5 MHz in turn; on the Covox at 3.5 only the AYs' tones). Kempston joystick (port $1F).
+; 7, 3.5 MHz in turn; on the Covox at 3.5 only the AYs' tones); the Pentagon: C the river in
+; colour or black and white. Kempston joystick (port $1F).
 	endif
 	ifndef TEST
 read_input:
@@ -1117,6 +1118,22 @@ read_input:
 	pop bc
 .tm	ld a,h
 	ld (tm_keys),a
+	ifdef PNBUILD
+	ld b,$FE			; C: the river in colour or black and white (when pressed)
+	in a,(c)
+	cpl
+	and 8
+	ld h,a
+	ld a,(cm_keys)
+	cpl
+	and h
+	jr z,.cm
+	ld a,(colour_on)
+	xor 1
+	ld (colour_on),a
+.cm	ld a,h
+	ld (cm_keys),a
+	endif
 	ld b,$FE			; CAPS + 3: 14, 7 and 3.5 MHz in turn (when pressed; on the
 	endif				; Covox at 3.5 no samples: snd_frame)
 	in a,(c)
