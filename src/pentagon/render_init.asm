@@ -820,14 +820,14 @@ spr_draw_end:
 
 ; ------------------------------------------------------------------------------------------
 ; The decorations made moved (after pd_init; cq_deco puts them on a line): per width W
-; (dk_list: in banks 1 and 4) and shift k (its first group c's last 3 bits: its first dot
-; s = 6 k mod 16 in its first word; its words nw = (s + 6 W + 15) / 16), per row a block of
-; 8 nw bytes: its words' mask (2 nw: 0 at its dots), then its picture by the line's patterns'
-; set (drot's phases 0 and 2, 1, 3: 2 nw each: its dots black, the bank's, the edge's, the
-; water's in the set's patterns, the same each byte from dot 0); dk_tab. The row's dots by
-; kind made moved once for s and s + 8 (dk_pairs: the latter's a byte on)
+; (dk_list: in bank 1) and shift k (its first group c's last 3 bits: its first dot s = 6 k
+; mod 16 in its first word; its words nw = (s + 6 W + 15) / 16), per row a block of 4 nw
+; bytes: its words' mask (2 nw: 0 at its dots but the bank's, which are the line's), then its
+; picture (2 nw: its black dots, the edge's and the water's in drot's patterns, the set by
+; its row: rows 1, 3 phases 1, 3's, the rest 0's; the same each byte from dot 0); dk_tab. The
+; row's dots by kind made moved once for s and s + 8 (dk_pairs: the latter's a byte on)
 dk_list:
-	db 10, 1, 6, 1, 4, 1, 3, 1, 8, 4, 5, 4, 0
+	db 10, 1, 6, 1, 4, 1, 3, 1, 8, 1, 5, 1, 0
 dk_pairs:
 	db 0, 4, 1, 5, 6, 2, 3, 7
 
@@ -932,8 +932,8 @@ dk_gen:
 	ld (dg_p),hl
 	ld a,(dg_rows)
 	ld (dg_r),a
-.row	ld hl,dg_pl			; a row: its dots black, the bank's, the edge's, the water's
-	ld b,4 * DG_PL + 1		; (dg_pl, a byte 0 before each)
+.row	ld hl,dg_pl			; a row: its dots black, the edge's, the water's
+	ld b,3 * DG_PL + 1		; (dg_pl, a byte 0 before each)
 1:	ld (hl),0
 	inc hl
 	djnz 1B
@@ -1018,8 +1018,7 @@ dg_entry:
 	ld (hl),e
 	inc hl
 	ld (hl),d
-	ld b,0				; its room: rows * 8 nw
-	sla c
+	ld b,0				; its room: rows * 4 nw
 	sla c
 	sla c
 	ex de,hl
@@ -1039,47 +1038,39 @@ dg_block:
 	push hl
 	ld e,a
 	ld d,0
+	ld a,(dg_r)			; its patterns, the edge's and the water's: by its row
+	ld b,a
+	ld a,(dg_rows)
+	sub b
+	and 3
+	ld bc,$AA00
+	cp 1
+	jr nz,1F
+	ld bc,$5522
+1:	cp 3
+	jr nz,2F
+	ld bc,$5588
+2:	ld a,b
+	ld (.edge + 1),a
+	ld a,c
+	ld (.water + 1),a
 	ld hl,dg_buf
-1:	push hl
-	ld b,(ix + 0)			; the mask: none of them
+.byte	ld b,(ix + 0)			; the mask: none of them
 	ld c,(ix + DG_PL)
 	ld a,b
 	or c
 	or (ix + 2 * DG_PL)
-	or (ix + 3 * DG_PL)
 	cpl
 	ld (hl),a
-	add hl,de			; the sets': the bank's FF, DD, 77; the edge's AA, 55, 55; the
-	ld a,(ix + 2 * DG_PL)		; water's 00, 22, 88 (drot's)
-	and $AA
-	or b
-	or c
-	ld (hl),a
-	add hl,de
-	ld a,(ix + 3 * DG_PL)
-	and $22
-	or b
-	ld (hl),a
+	push hl
+	add hl,de			; the picture
 	ld a,c
-	and $DD
-	or (hl)
-	ld (hl),a
-	ld a,(ix + 2 * DG_PL)
-	and $55
-	or (hl)
-	ld (hl),a
-	add hl,de
-	ld a,(ix + 3 * DG_PL)
-	and $88
+.edge	and 0
 	or b
-	ld (hl),a
-	ld a,c
-	and $77
-	or (hl)
-	ld (hl),a
+	ld b,a
 	ld a,(ix + 2 * DG_PL)
-	and $55
-	or (hl)
+.water	and 0
+	or b
 	ld (hl),a
 	pop hl
 	inc hl
@@ -1087,14 +1078,13 @@ dg_block:
 	ld a,(dg_c)
 	dec a
 	ld (dg_c),a
-	jr nz,1B
+	jr nz,.byte
 	pop hl
 	ld a,(dg_bank)			; into its bank
 	or ROM_48
 	ld bc,P7FFD
 	out (c),a
 	ld a,(hl)
-	add a,a
 	add a,a
 	add a,a
 	ld c,a
@@ -1161,15 +1151,14 @@ dg_group:
 	and 3
 	ld d,a
 	DG_PUT b, 0
-	DG_PUT c, DG_PL
-	DG_PUT e, 2 * DG_PL
+	DG_PUT e, DG_PL
 	ld a,b				; the water's: the rest
 	or c
 	or e
 	cpl
 	and $FC
 	ld b,a
-	DG_PUT b, 3 * DG_PL
+	DG_PUT b, 2 * DG_PL
 	ret
 
 dg_list:	ds 2
@@ -1187,7 +1176,7 @@ dg_r:		ds 1
 dg_d:		ds 1
 dg_j:		ds 1
 dg_c:		ds 1
-dg_buf:		ds 8 * 5
+dg_buf:		ds 4 * 5
 DG_PL		equ 12
-dg_pl:		ds 4 * DG_PL + 1
+dg_pl:		ds 3 * DG_PL + 1
 DG_SH		equ $A800		; (4 pages over the cartridge's 6502 code, not used: S1_EVEN's after)

@@ -983,8 +983,8 @@ pn_deco:
 ; A decoration's row on a simple line (cq_make's): its words (its 4-clock groups from
 ; pd_byte - 5: dots 6 c on, all on the river) in one of the bank's runs (left of the first
 ; shore, between the second and the third, right of the last), made from its row's block
-; (dk_gen's: made moved): rl_buf's words there the bank AND its mask, OR its picture in the
-; line's patterns; their place (cq_w0, cq_w1: cq_bank; rl_dlo, rl_dend: pncheck). Else cq_on 0
+; (dk_gen's: made moved): rl_buf's words there the bank AND its mask, OR its picture; their
+; place (cq_w0, cq_w1: cq_bank; rl_dlo, rl_dend: pncheck). Else cq_on 0
 cq_deco:
 	ld a,(pd_row)			; (its row not known: no)
 	inc a
@@ -1078,7 +1078,7 @@ cq_deco:
 	ld (cq_on),a
 	ret
 .in	ld (cq_w0),de
-	ld hl,(cq_dk)			; HL: its row's block (its words' mask): its first + row * 8 nw
+	ld hl,(cq_dk)			; HL: its row's block (its words' mask): its first + row * 4 nw
 	inc hl
 	ld e,(hl)
 	inc hl
@@ -1097,25 +1097,13 @@ cq_deco:
 	jr nz,1B
 	add hl,hl
 	add hl,hl
-	add hl,hl
 	add hl,de
-	ld a,ixl			; C: its bytes (2 nw), DE: its picture's (the line's
-	add a,a				; patterns' set: its phase 1's the 2nd, 3's the 3rd, else the 1st)
+	ld a,ixl			; C: its bytes (2 nw), DE: its picture's place in the block
+	add a,a
 	ld c,a
 	ld e,a
 	ld d,b
-	ld a,(rl_pat)
-	sub low drot
-	cp 12
-	jr nz,2F
-	sla e
-2:	cp 36
-	jr nz,3F
-	ld a,c
-	add a,a
-	add a,c
-	ld e,a
-3:	push hl
+	push hl
 	add hl,de
 	ld de,(cq_dk)			; its bank in
 	ld a,(de)

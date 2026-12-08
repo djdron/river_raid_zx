@@ -487,7 +487,7 @@ int main(int argc, char **argv) {
 	// A line's 30 bytes from its numbers (rl_n) and patterns, as rl_draw draws them: runs of the
 	// bank, the edge, the water, each from the last one's end to clock A's dot (rl_dots)
 	const uint16_t rlDecoAt = symbol(dir, "rl_deco"), rlDloAt = symbol(dir, "rl_dlo"), rlDendAt = symbol(dir, "rl_dend"), rlNAt = symbol(dir, "rl_n"), rlDotsAt = symbol(dir, "rl_dots");
-	const uint16_t pdByteAt = symbol(dir, "pd_byte"), pdWidthAt = symbol(dir, "pd_width"), pdBitmapAt = symbol(dir, "pd_bitmap");
+	const uint16_t pdByteAt = symbol(dir, "pd_byte"), pdWidthAt = symbol(dir, "pd_width"), pdBitmapAt = symbol(dir, "pd_bitmap"), pdRowAt = symbol(dir, "pd_row");
 	const uint16_t rlBankAt = symbol(dir, "rl_bank"), rlEdgeAt = symbol(dir, "rl_edge"), rlWaterAt = symbol(dir, "rl_water");
 	auto lineFromNumbers = [&](uint8_t out[30]) {
 		uint8_t nn[8];
@@ -524,10 +524,11 @@ int main(int argc, char **argv) {
 			const int n = decode(a, lineAt[uint8_t(top + 1)], got);
 			codeMax = std::max(codeMax, n);
 			uint8_t want[30];
-			if (!memAt(rlDecoAt)) {   // from its runs, a decoration's row over them (its bytes' 4 clocks: 0 black, 1 the bank, 2 the edge, 3 the water; 2, 1, 2, 1 dots from dot 6 c)
+			if (!memAt(rlDecoAt)) {   // from its runs, a decoration's row over them (its bytes' 4 clocks: 0 black, 1 the bank (the line's), 2 the edge, 3 the water (the patterns by its row, dk_gen's); 2, 1, 2, 1 dots from dot 6 c)
 				lineFromNumbers(want);
 				if (memAt(rlDloAt) < memAt(rlDendAt)) {
-					const uint8_t pat[4] = {0, memAt(rlBankAt), memAt(rlEdgeAt), memAt(rlWaterAt)};
+					const int row = memAt(pdRowAt) & 3;
+					const uint8_t pat[4] = {0, memAt(rlBankAt), uint8_t(row & 1 ? 0x55 : 0xAA), uint8_t(row == 1 ? 0x22 : row == 3 ? 0x88 : 0x00)};
 					const int c0 = memAt(pdByteAt) - 5, w = memAt(pdWidthAt);
 					const uint16_t bm = uint16_t(memAt(pdBitmapAt) | memAt(uint16_t(pdBitmapAt + 1)) << 8);
 					for (int j = 0; j < w; j++) {
