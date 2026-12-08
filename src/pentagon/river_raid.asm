@@ -320,7 +320,6 @@ start:
 	call init_tables
 	call screens_init		; screen A: its bitmap clear (its attributes black)
 	call shapes_make		; the cartridge's shapes made wide (render_init.asm)
-	call spr_install
 	call pp_make			; pic_draw's blocks (render_init.asm)
 	call rl_masks
 	call pn_init			; the panel's characters (panel_pn.asm)
@@ -328,6 +327,8 @@ start:
 	call pd_init
 	call dk_gen			; the decorations made moved (render_init.asm)
 	call cq_roads
+	call tk_make			; the tank's frames with a mask (render_init.asm)
+	call spr_install		; (over the start's tables: done with)
 	xor a				; (the lines' colour's patterns: rl_banks)
 	call rl_cache
 	call ay_tables			; the AY's tones (sound_ay.asm), quiet
@@ -349,7 +350,7 @@ start:
 code_end:				; (unpack.asm: RIVERRAI.C from there)
 	display "page $8000 end: ",$
 	assert $ <= SPR_DRAW_AT	; (render.asm: spr_draw from there, put after the start)
-ay_fntsc	equ S1_ODD		; (NTSC's, made by ay_tables but not used: after shapes_make)
+ay_fntsc	equ S1_EVEN + 256	; (NTSC's, made by ay_tables but not used: after shapes_make)
 
 ; ------------------------------------------------------------------------------------------
 ; The game (bank 0 at $C000)

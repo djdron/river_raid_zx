@@ -626,6 +626,16 @@ spr_image:
 	op (hl)
 	ld (hl),a
 	endm
+	macro SD_MASK
+	ld a,(bc)
+	inc bc
+	and (hl)
+	ld e,a
+	ld a,(bc)
+	inc bc
+	or e
+	ld (hl),a
+	endm
 ; Each entry that is on (by their rows: sd_order) into the screen by OR (SE_W 1: a single one
 ; by XOR: white on black), the screen's addresses' high bytes + A ($80: B): its rows' bytes
 ; one after another (3, 4, 7 a row, made moved), each with its bank in (an object's: SPR_BANK, its place by its map; a player's:
@@ -678,6 +688,8 @@ spr_draw:
 	ld b,(hl)
 	cp 2				; (the bullet: its row in IX, C)
 	jr z,.go
+	cp 5				; (the tank: TK_BANK's)
+	jr z,.tk
 	ld a,b				; BC: an object's place by its map (SPR_BANK in); a player's
 	cp high $C000			; (PL_BANK in)
 	jr nc,.pl
@@ -685,11 +697,15 @@ spr_draw:
 	call .place
 	jr .go
 .pl	BANK_BC PL_BANK
+	jr .go
+.tk	BANK_BC TK_BANK
 .go	ld h,d				; HL: its first byte on the screen
 	ld l,e
 	ld a,(sd_w)
 	cp 3
 	jp z,.w3
+	cp 5
+	jp z,.m3
 	cp 4
 	jp z,.w4
 	cp 7
@@ -704,6 +720,14 @@ spr_draw:
 	dec l
 	dec l
 	SD_ROW .x3
+.m3	SD_MASK				; the tank: its mask by AND, its picture by OR (tk_make's: 3
+	inc l				; bytes a row, each its mask's then its picture's)
+	SD_MASK
+	inc l
+	SD_MASK
+	dec l
+	dec l
+	SD_ROW .m3
 .w3	SD_PUT or			; single: 3 bytes a row
 	inc l
 	SD_PUT or
@@ -1280,3 +1304,177 @@ cq_roads:
 	ld (hl),a
 	ret
 cr_pat:		ds 1
+
+; ------------------------------------------------------------------------------------------
+; The tank's frames (pl_trim's 10-17, pl's rows: after pl_make) with a mask, by AND then OR
+; (spr_draw's SE_W 5: seen on any pattern): in TK_BANK by block b (8 p + s, as pl's: TK_N 6
+; bytes each), a frame's rows from t (tk_t0) with a row more above it and below, each row its
+; 3 bytes' mask and picture one after another; the mask the picture's dots and the dots next
+; to them (left, right, above, below, and between) 0
+tk_make:
+	ld ix,pl_trim + 10 * 4
+	ld hl,tk_t0
+	xor a
+	ld (tk_t),a
+.frame	ld a,(tk_t)			; its first row (t)
+	ld (hl),a
+	inc hl
+	push hl
+	ld a,(ix + 3)			; its rows (n): n + 2 of them
+	ld (tk_n),a
+	add a,2
+	ld b,a
+	ld a,(tk_t)
+	add a,b
+	ld (tk_t),a
+	xor a
+	ld (tk_b),a
+.block	ld hl,tk_buf			; the frame's rows in block b: from tk_buf + 6 (2 rows 0
+	ld b,13 * 3 + 6			; before, 2 after)
+1:	ld (hl),0
+	inc hl
+	djnz 1B
+	BANK PL_BANK
+	ld a,(ix + 0)			; its rows in pl: pl + b PL_N 3 + 3 k
+	ld l,a
+	ld h,0
+	ld d,h
+	ld e,l
+	add hl,hl
+	add hl,de
+	ld de,pl
+	add hl,de
+	ld de,PL_N * 3
+	ld a,(tk_b)
+	or a
+	jr z,2F
+	ld b,a
+1:	add hl,de
+	djnz 1B
+2:	ld a,(tk_n)
+	or a
+	jr z,3F
+	ld b,a
+	add a,a
+	add a,b
+	ld c,a
+	ld b,0
+	ld de,tk_buf + 6
+	ldir
+3:	BANK TK_BANK
+	ld a,(tk_b)			; DE: its place: TK_AT + b TK_N 6 + 6 t
+	ld b,a
+	ld hl,TK_AT
+	ld de,TK_N * 6
+	or a
+	jr z,2F
+1:	add hl,de
+	djnz 1B
+2:	pop de
+	push de
+	dec de
+	ld a,(de)
+	ld e,a
+	ld d,0
+	push hl
+	ld h,d
+	ld l,e
+	add hl,hl
+	add hl,de
+	add hl,hl
+	pop de
+	add hl,de
+	ex de,hl
+	push ix
+	ld ix,tk_buf			; its n + 2 rows: the one above it from tk_buf + 3
+	ld a,(tk_n)
+	add a,2
+.row	push af
+	ld a,(ix + 0)			; B, C, (tk_u2): the 3 rows' dots
+	or (ix + 3)
+	or (ix + 6)
+	ld b,a
+	ld a,(ix + 1)
+	or (ix + 4)
+	or (ix + 7)
+	ld c,a
+	ld a,(ix + 2)
+	or (ix + 5)
+	or (ix + 8)
+	push de
+	ld e,a
+	ld h,b				; with them moved right a dot,
+	ld l,c
+	srl h
+	rr l
+	rra
+	or e
+	ld (tk_d + 2),a
+	ld a,l
+	or c
+	ld (tk_d + 1),a
+	ld a,h
+	or b
+	ld (tk_d),a
+	ld h,b				; and left
+	ld l,c
+	ld a,e
+	sla a
+	rl l
+	rl h
+	ld d,a
+	ld a,(tk_d + 2)
+	or d
+	cpl
+	ld (tk_d + 2),a
+	ld a,(tk_d + 1)
+	or l
+	cpl
+	ld (tk_d + 1),a
+	ld a,(tk_d)
+	or h
+	cpl
+	pop de
+	ld (de),a			; its mask and picture by byte
+	inc de
+	ld a,(ix + 3)
+	ld (de),a
+	inc de
+	ld a,(tk_d + 1)
+	ld (de),a
+	inc de
+	ld a,(ix + 4)
+	ld (de),a
+	inc de
+	ld a,(tk_d + 2)
+	ld (de),a
+	inc de
+	ld a,(ix + 5)
+	ld (de),a
+	inc de
+	inc ix
+	inc ix
+	inc ix
+	pop af
+	dec a
+	jr nz,.row
+	pop ix
+	BANK GAME_BANK
+	ld a,(tk_b)
+	inc a
+	ld (tk_b),a
+	cp 16
+	jp nz,.block
+	pop hl
+	ld de,4
+	add ix,de
+	ld a,l
+	cp low (tk_t0 + 8)
+	jp nz,.frame
+	ret
+tk_t:		ds 1
+tk_n:		ds 1
+tk_b:		ds 1
+tk_d:		ds 3
+tk_buf:		ds 13 * 3 + 6
+

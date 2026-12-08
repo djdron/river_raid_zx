@@ -1105,6 +1105,62 @@ rl_cache:
 	inc de
 	djnz 1B
 	ret
+; The tank's entry (sprites.asm's spr_players, bank 0; A its kind's frame 0-7): its frame
+; with its mask (tk_make's in TK_BANK: a row more above and below), drawn by it (SE_W 5)
+sp_tank:
+	ld c,a
+	add a,10
+	push bc
+	call spr_players.frame
+	pop bc
+	ret z
+	ld d,a
+	ld a,(TANK_Y)
+	add a,d
+	dec a
+	ld d,a
+	inc b
+	inc b
+	ld a,c
+	add a,low tk_t0
+	ld l,a
+	ld a,high tk_t0
+	adc a,0
+	ld h,a
+	ld l,(hl)
+	ld h,$82			; (sp_set: sp_tk's)
+	ld c,3
+	ld a,(TANK_X)
+	ld e,a
+	call sp_set
+	ld a,(ix + SE_W)
+	cp 3
+	ret nz
+	ld (ix + SE_W),5
+	ret
+; sp_set's for the tank (A its H: + 4 the odd clock's, L its first row's t): TK_AT +
+; (8 p + s) TK_N 6 + 6 t
+sp_tk:	and 4
+	add a,a
+	or (ix + SE_LO)
+	ld b,a
+	ld e,l
+	ld d,0
+	ld h,d
+	add hl,hl
+	add hl,de
+	add hl,hl
+	ld de,TK_AT
+	add hl,de
+	ld de,TK_N * 6
+	inc b
+	jr 2F
+1:	add hl,de
+2:	djnz 1B
+	ld (ix + SE_PTR),l
+	ld (ix + SE_PTR + 1),h
+	ret
+
 ; the patterns by brightness 0-7 (the Atari's colour's 2 b; b 1: drot's), by the line's place
 ; (its last 2 bits), the dots 1 - b / 8 of them; their pieces (rl_road)
 rd_pats:	db $FF, $FF, $FF, $FF, $FF, $DD, $FF, $77, $DD, $77, $DD, $77, $AA, $DD, $AA, $77
@@ -1428,7 +1484,11 @@ O4_N		equ 80			; quadruples
 PL_N		equ 207			; the players' rows
 SPR_BANK	equ 7
 PL_BANK		equ 6
-SPR_DRAW_AT	equ $9E00		; spr_draw (render_init.asm: bank 2, past the start's code)
+SPR_DRAW_AT	equ S1_ODD		; spr_draw (render_init.asm: put there at the start's end, its
+					; tables done with)
+TK_BANK		equ 4			; the tank's frames with their mask (tk_make)
+TK_AT		equ $C000
+TK_N		equ 8 * 13		; (its rows: 8 frames, 11 rows at most + 2)
 sm_map1		equ $C000
 sm_map2		equ sm_map1 + 256
 sm_map4		equ sm_map2 + 256
@@ -1613,8 +1673,8 @@ needle_put:
 
 ; ------------------------------------------------------------------------------------------
 ; The sprites' entries (sprites.asm) into screen A: spr_draw (render_init.asm) at SPR_DRAW_AT
-; (bank 2, before the cartridge's data)
-	assert spr_draw_end <= $A000
+; (bank 2, over the cartridge's 6502 code, before ay_fntsc)
+	assert spr_draw_end <= ay_fntsc
 
 	align 256
 ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:
@@ -1677,6 +1737,7 @@ dk_bank:	ds 1			; their bank ($7FFD's)
 rl_pd:		ds 1			; a decoration's row on the line (pncheck)
 rl_col:		ds 1			; the line's colour (rl_banks: the Atari's)
 rl_ph:		ds 1			; its place's last 2 bits (its patterns: rl_banks)
+tk_t0:		ds 8			; the tank's frames' first rows in TK_BANK (tk_make)
 rl_bop:		ds 1			; the bank's words: PUSH BC, PUSH AF (pic_draw's), else 0 (CQ_RUN)
 rl_c4:		ds 4			; the lines' colour's patterns by their place (rl_cache),
 rl_o4:		ds 4			; their PUSH

@@ -4,12 +4,13 @@
 ; the frame that takes the picture setting them; one not shown is off. An entry (SE_*): its
 ; first row on the river ($FF: off), its rows, its byte on the screen, its shift (the dots
 ; it is moved right, 0-7), (the bullet's), its row's bytes (3 single, 4 double, 7 quadruple; 1:
-; single by XOR, the jets and the tank: seen on the bank, the bridge; 2: the bullet, its row's
+; single by XOR, the jets: seen on the bank, the bridge; 5: the tank by its mask (AND, then
+; OR: seen on any pattern); 2: the bullet, its row's
 ; 3 in SE_LO, SE_HI, SE_PTR), its first row's picture (render.asm: made wide and moved at the
 ; start; an object's: its row and size, spr_draw finds it; a player's: in PL_BANK, $C000 on). As the river, 1.5 times as wide: clock X at the screen's dot
 ; 8 + k + (k + 1) / 2, k = X - RL_CLOCK0. The picture (pic_draw) puts them into the screen by
-; OR after the river (which the next picture's river covers): black; the jets and the tank by
-; XOR.
+; OR after the river (which the next picture's river covers): black; the jets by XOR; the
+; tank by its mask.
 
 SE_ROW		equ 0
 SE_ROWS		equ 1
@@ -164,17 +165,7 @@ spr_players:
 	and $7F
 	cp 8
 	jr nc,1F
-	add a,10
-	call .frame
-	jr z,1F
-	ld d,a
-	ld a,(TANK_Y)
-	add a,d
-	ld d,a
-	ld a,(TANK_X)
-	ld e,a
-	call sp_set
-	call sp_xor			; (by XOR: seen on the bridge)
+	call sp_tank			; (render.asm: by its mask, seen on any pattern)
 1:	ld ix,spr_tab + (SLOTS + 3) * SE_SIZE
 	ld a,(MISSILE_Y)		; the helicopter's missile: its row (from $1C), while it has
 	cp $1C				; a position
@@ -301,6 +292,8 @@ sp_set:
 	ret
 .pl	cp $81				; a player's: pl + (8 p + s) PL_N 3 + 3 k
 	jr z,.mis
+	bit 1,a				; (the tank's: render.asm)
+	jp nz,sp_tk
 	and 4
 	add a,a
 	or (ix + SE_LO)
