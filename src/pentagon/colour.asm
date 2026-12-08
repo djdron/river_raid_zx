@@ -24,6 +24,9 @@ at_buf		equ AT_V + 32		; at_make's: the row (ROW_BYTES)
 at_top		equ AT_V + 64		; the line's number,
 at_road		equ AT_V + 65		; the road's row (render_line's)
 at_new		equ AT_V + 66		; a block's rows made since the last picture (at_pic)
+AT_LINE		equ 4			; the line of a block its colours are by (8 k + 4: its middle)
+at_pend		equ AT_V + 71		; the block whose colours are not made yet (at_copy: the one below
+					; it's; $FF: none)
 at_done		equ AT_V + 67		; a block just made: its rows' code to make (render_line's
 					; at_build; $FF: none)
 at_last		equ AT_V + 68		; the last picture's rd_top / 8 * 8 (at_pic)
@@ -32,15 +35,25 @@ at_linked	equ AT_V + 70		; the stubs in the blocks
 at_stack	equ AT_V + $80
 	assert at_stack <= $B48D && high at_buf == high (at_buf + ROW_BYTES - 1)
 
-; A block's first line (rl_n, at_top 8 k + 7, at_road; any other: nothing) its cells' rows'
+; A block's middle line (rl_n, at_top 8 k + AT_LINE, at_road; any other: nothing) its cells' rows'
 ; attributes (at_buf: the bank's, its gaps' columns with water AT_MIXED, all water AT_WATER;
 ; the road's AT_ROAD, AT_WATER), at_done k (render_line's at_build: their code)
 at_make:
 	ld a,$FF
 	ld (at_done),a
-	ld a,(at_top)
+	ld a,(at_top)			; (a block's first line, 8 k + 7: it not made yet, at_pend)
+	ld c,a
 	and 7
 	cp 7
+	jr nz,1F
+	ld a,c
+	rrca
+	rrca
+	rrca
+	and $1F
+	ld (at_pend),a
+	ret
+1:	cp AT_LINE
 	ret nz
 	ld a,(rl_n + 5)			; C: the bank's, D: both's (the road: not on a flashing line)
 	cp 224
@@ -85,12 +98,14 @@ at_make:
 	ld l,a
 	ld c,(hl)
 	call .gap
-4:	ld a,(at_top)			; (at_done: k)
+4:	ld a,(at_top)			; (at_done: k; made)
 	rrca
 	rrca
 	rrca
 	and $1F
 	ld (at_done),a
+	ld a,$FF
+	ld (at_pend),a
 	ret
 ; a gap from dot B to dot C: its columns with water (B / 8 to (C + 7) / 8) both's (D), those
 ; all water ((B + 7) / 8 to C / 8) AT_WATER. D kept
@@ -142,6 +157,7 @@ at_clear:
 	ld a,$FF
 	ld (at_done),a
 	ld (at_last),a
+	ld (at_pend),a
 	xor a
 	ld (at_black),a
 	ret

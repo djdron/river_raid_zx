@@ -339,6 +339,9 @@ start:
 	call ay_off
 	call spr_install		; (the start's code's end: over it, at $A000 on)
 	B4_CALL at_install		; (colour.asm: the river's colours)
+	BANK RING_BANK
+	call at_init_slots
+	BANK GAME_BANK
 	B4_CALL at_make_stubs
 	B4_CALL at_clear
 	ld hl,(rnd_init)

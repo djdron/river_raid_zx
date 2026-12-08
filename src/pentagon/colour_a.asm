@@ -31,8 +31,19 @@ at_copy:
 	cp high ln_ring			; (a line's: in the ring)
 	ld hl,at_zcode
 	jr c,.go
-	ld a,c				; HL: AT_SLOTS + 64 k (8 k * 8)
-	and $F8
+	ld a,c				; k (its colours not made yet: the block below's)
+	rrca
+	rrca
+	rrca
+	and $1F
+	ld hl,at_pend
+	cp (hl)
+	jr nz,1F
+	inc a
+	and 31
+1:	add a,a				; HL: AT_SLOTS + 64 k (8 k * 8)
+	add a,a
+	add a,a
 	ld l,a
 	rrca
 	rrca
@@ -200,4 +211,20 @@ at_build:
 	ld (hl),$E9
 	ld a,1				; (the screen's to change: at_pic)
 	ld (at_new),a
+	ret
+
+; All the blocks' rows' code black (at the start, RING_BANK in: none made yet)
+at_init_slots:
+	ld hl,at_buf
+	ld b,ROW_BYTES
+1:	ld (hl),0
+	inc l
+	djnz 1B
+	xor a
+2:	push af
+	call at_build
+	pop af
+	inc a
+	cp 32
+	jr c,2B
 	ret
