@@ -25,11 +25,16 @@ SPR_N		equ SLOTS + 5
 ; ------------------------------------------------------------------------------------------
 ; The game's part (bank 0)
 
-; At the display's start: the objects' entries off (ds_obj puts in those shown)
+; At the display's start (the picture's): the singles' dots the other way (sp_par), the objects'
+; entries off (ds_obj puts in those shown)
 obj_off:
 	ld a,(spr_on)
 	or a
 	ret z
+	ld hl,sp_par			; (the singles' other dots: sp_set)
+	ld a,(hl)
+	xor 1
+	ld (hl),a
 	ld hl,se_objs
 	ld de,SE_SIZE
 	ld b,SLOTS
@@ -224,8 +229,9 @@ sp_set:
 	pop hl
 	cp $FF
 	jp z,.off
-	bit 0,e				; a single one: by the parity (X's, k's: X - RL_CLOCK0)
 	ld e,a				; its byte, its shift
+	ld a,(sp_par)			; a single one: its dots 2, 1 a clock or 1, 2 in turn, a
+	or a				; picture each (sp_par: obj_off's)
 	jr z,2F
 	ld a,c
 	cp 3
