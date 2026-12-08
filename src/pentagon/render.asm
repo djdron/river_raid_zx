@@ -27,8 +27,9 @@ ln_ring_end	equ AT_SLOTS		; (colour.asm's blocks' rows' code past it)
 ; pp_end), JP (HL) (the row's line's code); in the Atari's RAM's free $0B00-$0FFF
 pp_rows		equ ATARI + $0B00
 	assert pp_rows + 8 * RIVER_LINES <= ATARI + $1000
-CL_TOP		equ 8			; in colour (colour_on): rows CL_TOP to CL_END - 1 only, their
-CL_END		equ RIVER_LINES - 8	; colours' rows 1-18 (the rest black: its attributes 0)
+CL_TOP		equ 16			; in colour (colour_on): rows CL_TOP to CL_END - 1 only, their
+CL_END		equ RIVER_LINES		; colours' rows 2-19 (the rest black: its attributes 0; the
+					; player's plane at the bottom whole)
 ; (a picture's lines, the 162 newest at most, always in the ring: their code at most LN_MAX
 ; each, and the ring's end left where the longest would not fit)
 	assert ln_ring_end - ln_ring >= 162 * LN_MAX + LN_MAX - 1

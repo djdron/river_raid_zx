@@ -59,7 +59,11 @@ at_kind:
 	pop bc
 	djnz 2B
 	pop af
+	if CL_END < RIVER_LINES
 	ld hl,pp_rows + 8 * CL_END	; (row CL_END's block)
+	else
+	ld hl,pp_end
+	endif
 	cp 3
 	jr nz,4F
 	ld hl,at_go

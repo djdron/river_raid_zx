@@ -3,7 +3,7 @@
 ; with water blue (AT_WATER, AT_MIXED). By blocks of 8 lines (their numbers 8 k to 8 k + 7): at a block's first line
 ; its middle line's (8 k + AT_LINE) cells' row by that line (at_make), its code as a river
 ; line's (colour_a.asm's at_build: into AT_SLOTS + AT_SLOT k, bank RING_BANK; the next block's
-; code in HL); each picture in colour, past the river's rows, the colours' rows 1-18 as the
+; code in HL); each picture in colour, past the river's rows, the colours' rows 2-19 as the
 ; river's (at_rows: blocks rd_top / 8 + cy, from colour_a.asm's at_go), every picture.
 ;
 ; Here (bank 4, B4_AT on, past the tank's; its own stream in RIVERRAI.C, unpack.asm;
@@ -290,7 +290,7 @@ cq_roads:
 	ret
 cr_pat:		ds 1
 
-; at_rows (after at_install: past AT_CODE's), 8 bytes each, the colours' rows 1-18 (CL_TOP /
+; at_rows (after at_install: past AT_CODE's), 8 bytes each, the colours' rows 2-19 (CL_TOP /
 ; 8 to CL_END / 8 - 1) as the river's rows (pp_make's): LD SP, the row's end; LD IY, the
 ; next (past the last: pp_end); JP (HL) (each block's code puts the next's in HL)
 at_make_rows:
