@@ -140,11 +140,15 @@ at_clear:
 	ld (at_state),a
 	ret
 
-; colour_a.asm's code into AT_CODE (after spr_install)
+; colour_a.asm's code into AT_CODE, spr_draw (spr_draw.asm) into SPR_DRAW_AT (the start's tables done
 at_install:
 	ld hl,AT_CA_FROM
 	ld de,AT_CODE
 	ld bc,ca_end - ca_image
+	ldir
+	ld hl,SD_FROM			; spr_draw (spr_draw.asm)
+	ld de,spr_draw
+	ld bc,spr_draw_end - spr_draw
 	ldir
 	ret
 

@@ -337,8 +337,7 @@ start:
 	call rl_cache
 	call ay_tables			; the AY's tones (sound_ay.asm), quiet
 	call ay_off
-	call spr_install		; (the start's code's end: over it, at $A000 on)
-	B4_CALL at_install		; (colour.asm: the river's colours)
+	B4_CALL at_install		; (colour.asm: spr_draw, the river's colours)
 	BANK RING_BANK
 	call at_init_slots
 	BANK GAME_BANK
@@ -615,9 +614,14 @@ ca_image:
 	include "colour_a.asm"
 	ent
 ca_end:
+sd_image:
+	disp SPR_DRAW_AT
+	include "spr_draw.asm"
+	ent
 b4_end:
 AT_CODE		equ spr_draw_end	; (colour_a.asm's place, past spr_draw)
 AT_CA_FROM	equ B4_AT + ca_image - b4_image
+SD_FROM		equ B4_AT + sd_image - b4_image
 at_rows		equ AT_CODE + ca_end - ca_image
 	assert at_rows + 8 * (CL_END - CL_TOP) / 8 <= AT_END
 	display "bank 4 code: ",b4_end - b4_image
