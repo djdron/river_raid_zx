@@ -342,7 +342,7 @@ start:
 	BANK RING_BANK
 	call at_init_slots
 	BANK GAME_BANK
-	B4_CALL at_make_stubs
+	B4_CALL at_make_rows
 	B4_CALL at_clear
 	ld hl,(rnd_init)
 	ld (rnd_state),hl
@@ -618,9 +618,8 @@ ca_end:
 b4_end:
 AT_CODE		equ spr_draw_end	; (colour_a.asm's place, past spr_draw)
 AT_CA_FROM	equ B4_AT + ca_image - b4_image
-AT_STUB		equ 10
-at_stubs	equ AT_CODE + ca_end - ca_image
-	assert at_stubs + AT_STUB * RIVER_LINES / 8 <= AT_END
+at_rows		equ AT_CODE + ca_end - ca_image
+	assert at_rows + 8 * (CL_END - CL_TOP) / 8 <= AT_END
 	display "bank 4 code: ",b4_end - b4_image
 	assert b4_end - b4_image <= $1000
 

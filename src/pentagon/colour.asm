@@ -1,10 +1,10 @@
 ; The river's colours (attributes, 8 by 8 dots, all BRIGHT, ink black as in black and white:
 ; the paper the colour): a cell all bank green (AT_LAND; the bridge's road's AT_ROAD, white),
 ; with water blue (AT_WATER, AT_MIXED). By blocks of 8 lines (their numbers 8 k to 8 k + 7): at a block's first line
-; its middle line's (8 k + AT_LINE) cells' row by that line (at_make), its code (colour_a.asm's
-; at_build: LD DE,nn and PUSH DE, into AT_SLOTS + 64 k, bank RING_BANK); each picture in
-; colour past a cells' row's last row its stub (at_stubs: pp_make's blocks' next) runs its first
-; line's block's (colour_a.asm's at_pic: the stubs' jumps), every picture.
+; its middle line's (8 k + AT_LINE) cells' row by that line (at_make), its code as a river
+; line's (colour_a.asm's at_build: into AT_SLOTS + AT_SLOT k, bank RING_BANK; the next block's
+; code in HL); each picture in colour, past the river's rows, the colours' rows 1-18 as the
+; river's (at_rows: blocks rd_top / 8 + cy, from colour_a.asm's at_go), every picture.
 ;
 ; Here (bank 4, B4_AT on, past the tank's; its own stream in RIVERRAI.C, unpack.asm;
 ; pn_page4.bin for the checks): at_make (render_line's: at_top, at_road the line's number and
@@ -17,8 +17,9 @@ AT_LAND		equ $60
 AT_MIXED	equ $48
 AT_WATER	equ $48
 AT_ROAD		equ $78
-AT_END		equ $A500		; (colour_a.asm's code, the stubs before it)
-AT_SLOTS	equ $F700		; (bank RING_BANK) 32 blocks' rows' code (64 bytes each)
+AT_END		equ $A500		; (colour_a.asm's code, at_rows before it)
+AT_SLOT		equ 80			; (15 LD DE,nn and PUSH DE, LD HL,nn, JP (IY) at most)
+AT_SLOTS	equ $FF00 - 32 * AT_SLOT	; (bank RING_BANK) 32 blocks' rows' code
 AT_V		equ $B400		; (over the cartridge's 6502 code, before its data)
 at_buf		equ AT_V + 32		; at_make's: the row (ROW_BYTES)
 at_top		equ AT_V + 64		; the line's number,
@@ -28,8 +29,7 @@ at_done		equ AT_V + 67		; a block just made: its rows' code to make (render_line
 					; at_build; $FF: none)
 at_state	equ AT_V + 69		; the attributes put for (at_pic): 1 black, 2 black and white,
 					; 3 colour (0: none yet)
-at_linked	equ AT_V + 70		; the stubs in the blocks
-at_sp		equ AT_V + 72		; at_pic's stack
+at_first	equ AT_V + 72		; the colours' first row's code (at_pic's: at_go)
 at_stack	equ AT_V + $80
 	assert at_stack <= $B48D && high at_buf == high (at_buf + ROW_BYTES - 1)
 
@@ -164,31 +164,11 @@ pp_make:
 	inc hl
 	ld (hl),d
 	inc hl
-	ld (hl),$FD			; LD IY,nn: the next block, or pp_end; past a cells' row's
-	inc hl				; last row its stub (at_stubs: its colours, then the next)
+	ld (hl),$FD			; LD IY,nn: the next block, or pp_end
+	inc hl
 	ld (hl),$21
 	inc hl
 	ld a,c
-	and 7
-	cp 7
-	jr nz,3F
-	ld a,c				; (DE: at_stubs + AT_STUB cy: 10 cy)
-	rrca
-	rrca
-	rrca
-	and $1F
-	ld e,a
-	add a,a
-	add a,a
-	add a,e
-	add a,a
-	add a,low at_stubs
-	ld e,a
-	ld a,high at_stubs
-	adc a,0
-	ld d,a
-	jr 2F
-3:	ld a,c
 	inc a
 	cp RIVER_LINES
 	ld de,pp_end
@@ -310,13 +290,13 @@ cq_roads:
 	ret
 cr_pat:		ds 1
 
-; at_stubs (after at_install: past AT_CODE's), AT_STUB bytes each, the cells' row cy's: LD SP,
-; its row's end; LD IY, the next block (row 8 cy + 8's; the colours' last's, CL_END - 8, and
-; past: pp_end); JP, its block's code (at_pic's, each picture)
-at_make_stubs:
-	ld hl,at_stubs
-	ld de,$5800 + 31		; DE: the row's end, C: 8 cy
-	ld c,0
+; at_rows (after at_install: past AT_CODE's), 8 bytes each, the colours' rows 1-18 (CL_TOP /
+; 8 to CL_END / 8 - 1) as the river's rows (pp_make's): LD SP, the row's end; LD IY, the
+; next (past the last: pp_end); JP (HL) (each block's code puts the next's in HL)
+at_make_rows:
+	ld hl,at_rows
+	ld de,$5800 + 32 * CL_TOP / 8 + 31	; DE: the row's end
+	ld b,(CL_END - CL_TOP) / 8
 1:	ld (hl),$31			; LD SP,nn
 	inc hl
 	ld (hl),e
@@ -328,32 +308,20 @@ at_make_stubs:
 	ld (hl),$21
 	inc hl
 	push de
-	ld a,c				; the next block: pp_rows + 8 (8 cy + 8)
-	add a,8
-	ex de,hl
-	ld l,a
-	ld h,0
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	push bc
-	ld bc,pp_rows
-	add hl,bc
-	pop bc
-	ld a,c
-	cp CL_END - 8
-	jr c,2F
-	ld hl,pp_end
-2:	ex de,hl
-	ld (hl),e
+	ld d,h
+	ld e,l
+	inc de
+	inc de
+	inc de
+	ld a,b
+	dec a
+	jr nz,2F
+	ld de,pp_end
+2:	ld (hl),e
 	inc hl
 	ld (hl),d
 	inc hl
-	ld (hl),$C3			; JP nn (at_pic's)
-	inc hl
-	ld (hl),low AT_SLOTS
-	inc hl
-	ld (hl),high AT_SLOTS
+	ld (hl),$E9			; JP (HL)
 	inc hl
 	pop de
 	ld a,e
@@ -361,11 +329,5 @@ at_make_stubs:
 	ld e,a
 	jr nc,3F
 	inc d
-3:	ld a,c
-	add a,8
-	ld c,a
-	cp RIVER_LINES
-	jr c,1B
-	ld a,1				; (pp_make's blocks: the stubs in them)
-	ld (at_linked),a
+3:	djnz 1B
 	ret
