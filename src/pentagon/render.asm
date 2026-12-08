@@ -1175,7 +1175,7 @@ sp_tk:	and 4
 
 ; the patterns by brightness 0-7 (the Atari's colour's 2 b; b 1: drot's), by the line's place
 ; (its last 2 bits), the dots 1 - b / 8 of them; their pieces (rl_road)
-rd_pats:	db $FF, $FF, $FF, $FF, $FF, $DD, $FF, $77, $DD, $77, $DD, $77, $AA, $DD, $AA, $77
+rd_pats:	db $FF, $FF, $FF, $FF, $00, $88, $00, $22, $DD, $77, $DD, $77, $00, $80, $00, $08
 		db $AA, $55, $AA, $55, $88, $55, $88, $55, $88, $22, $88, $22, $00, $22, $00, $88
 rd_slot:	db 255, 0, 1, 2, 3, 255, 4, 255
 
@@ -1703,7 +1703,7 @@ cr_masks:				; cr_body's: a word's dots before b (E; D at + 32)
 	align 256
 cq_pieces:
 	lua allpass ; luamc-ok
-	local sets = {{0xFF, 0xAA, 0x00}, {0xDD, 0x55, 0x00}, {0x77, 0x55, 0x00}}
+	local sets = {{0x00, 0xAA, 0x00}, {0x88, 0x55, 0x00}, {0x22, 0x55, 0x00}}	-- (the bank: rd_pats' 1)
 	local function word(a, e, b, o, base)
 		local lo, hi = 0, 0
 		for k = 0, 15 do

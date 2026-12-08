@@ -221,7 +221,7 @@ pp_make:
 ; rl_road 1-4): each piece's word its dots of the bank that pattern (the bank left of the
 ; edge: those before its first dot o; right: those from o + 6; o 11 on two words, the first's
 ; from dot 16, the second's from 0)
-cr_pats:	db $DD, $77, $77, $AA, $DD, $77, $AA, $55, $55, $88, $22, $22	; (rd_pats' 2, 3, 4, 6)
+cr_pats:	db $DD, $77, $77, $00, $80, $08, $AA, $55, $55, $88, $22, $22	; (rd_pats' 2, 3, 4, 6)
 cq_roads:
 	ld de,cq_road
 	ld b,4
