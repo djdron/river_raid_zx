@@ -281,7 +281,7 @@ deco_clear:
 	include "render.asm"
 resident_end:
 	display "page $8000 resident end: ",$
-	assert $ <= S1_ODD		; (render.asm: the start's tables from there)
+	assert $ <= SPR_DRAW_AT	; (render.asm: spr_draw from there)
 
 ; The start (entry's), its code: where the lines' ring will be
 start:
@@ -344,7 +344,7 @@ start:
 	include "render_init.asm"
 code_end:				; (unpack.asm: RIVERRAI.C from there)
 	display "page $8000 end: ",$
-	assert $ <= S1_ODD		; (render.asm: the start's tables there)
+	assert $ <= SPR_DRAW_AT	; (render.asm: spr_draw from there, put after the start)
 ay_fntsc	equ S1_ODD		; (NTSC's, made by ay_tables but not used: after shapes_make)
 
 ; ------------------------------------------------------------------------------------------

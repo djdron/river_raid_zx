@@ -140,7 +140,7 @@ rl_make:
 	ld a,(pd_on)			; no decoration's row on it: its runs (rr_make), the code
 	or a				; made from them (cl_line: cr_body)
 	ld (rl_deco),a
-	jp z,rr_make
+	jp z,rl_lines
 	ld de,rl_buf			; else its picture in rl_buf, the decoration's row over it
 	push de
 	call rl_draw
@@ -445,9 +445,14 @@ cl_line:
 	ex de,hl
 	push hl
 	ld bc,$FFFF			; BC: the word in DE ($FFFF: none yet, DE never loaded so)
-	ld a,(rl_deco)			; from the line's runs (rl_make)
+	ld a,(rl_deco)			; from its plan or its runs (rl_make), else rl_buf's
 	or a
-	jp z,cr_body
+	jr nz,2F
+	ld a,(cq_on)
+	or a
+	jp nz,cq_body
+	jp cr_body
+2:
 	ld de,rl_buf + ROW_BYTES - 1	; DE: the word's D (its E before it)
 	ld ixl,ROW_BYTES / 2
 .w	ld a,(de)
@@ -723,6 +728,194 @@ rr_add:	ld e,a
 	ld (ix + 0),h
 	inc ix
 	ret
+
+; A simple line's plan (cl_line: cq_body; as the original's line, $AA8C: runs of whole bytes,
+; the edges' pieces from a table by their place in the byte): its shores, each its edge's 6
+; dots (4 clocks) with the bank on one side, the water on the other, in words of their own;
+; from the right: the whole words of a run up to the next shore's words (cq_plan: their count,
+; the run's pattern), that shore's words' code (cq_pieces by the patterns, the side the bank
+; is on and the edge's dot in its word; its length). Z: made; NZ: not simple (flashing, the
+; bridge's road, a small island, an edge at the river's end, two shores in a word: rr_make)
+cq_make:
+	ld a,(rl_n + 5)
+	cp 224
+	jp z,.no
+	ld a,(rl_pat)
+	ld l,a
+	ld h,high drot
+	ld a,(rl_bank)
+	cp (hl)
+	jp nz,.no
+	ld a,l				; the patterns' table: drot's 0 and 2 (and the road's
+	sub low drot			; colours) the same
+	ld b,high cq_pieces
+	cp 12
+	jr nz,1F
+	inc b
+1:	cp 36
+	jr nz,1F
+	ld b,high cq_pieces + 2
+1:	ld a,b
+	ld (cq_hi),a
+	ld hl,cq_c			; the shores' clocks: the edges' first
+	ld a,(rl_n)
+	sub 4
+	cp RL_CLOCK0
+	jp c,.no
+	ld (hl),a
+	inc l
+	ld a,(rl_n + 1)
+	ld (hl),a
+	ld b,2
+	ld a,(rl_n + 2)
+	cp $FF
+	jr z,2F
+	ld a,(rl_n + 6)
+	cp $FF
+	jp z,.no
+	inc l
+	ld a,(rl_n + 2)
+	sub 4
+	ld (hl),a
+	inc l
+	ld a,(rl_n + 3)
+	ld (hl),a
+	ld b,4
+2:	ld a,(hl)			; (the last one's 4 clocks in the river)
+	cp RL_CLOCK0 + 160 - 4 + 1
+	jp nc,.no
+	ld ix,cq_plan
+	ld c,ROW_BYTES / 2		; C: the words not yet planned
+.s	ld e,(hl)
+	ld d,high rl_dots
+	ld a,(de)
+	ld e,a				; E: its edge's first dot
+	add a,5
+	rrca
+	rrca
+	rrca
+	rrca
+	and $0F
+	cp c				; its last word before the ones planned
+	jp nc,.no
+	cpl
+	add a,c
+	ld (ix + 0),a			; the whole words on its right
+	ld a,l				; the run on its right: the bank (a gap's right shore) or the
+	sub low cq_c			; water
+	rrca
+	ld a,(rl_bank)
+	jr c,3F
+	ld a,(rl_water)
+3:	ld (ix + 1),a
+	ld a,l				; its piece: 128 the bank on the right, 8 the edge's dot
+	sub low cq_c
+	rrca
+	and $80
+	ld d,a
+	ld a,e
+	and $0F
+	cp 11				; (from dot 11 on: in two words)
+	ld (ix + 4),4
+	jr c,3F
+	ld (ix + 4),8
+3:	add a,a
+	add a,a
+	add a,a
+	or d
+	ld (ix + 2),a
+	ld a,(cq_hi)
+	ld (ix + 3),a
+	ld a,e				; its first word: the ones before not yet planned
+	rrca
+	rrca
+	rrca
+	rrca
+	and $0F
+	ld c,a
+	ld de,5
+	add ix,de
+	dec l
+	djnz .s
+	ld (ix + 0),c			; the bank to the line's start
+	ld a,(rl_bank)
+	ld (ix + 1),a
+	ld (ix + 3),0
+	xor a
+	ret
+.no	ld a,1
+	or a
+	ret
+	assert high cq_c == high (cq_c + 3)
+
+; The simple line's code by its plan (cq_make; cl_line's HL, BC)
+cq_body:
+	ld ix,cq_plan
+.b	ld a,(ix + 0)			; the run's whole words: PUSH BC each ($FFFF), else
+	or a				; LD DE,nn (unless DE has it) and PUSH DE each
+	jr z,.p
+	ld e,a
+	ld a,(ix + 1)
+	cp $FF
+	jr nz,1F
+2:	ld (hl),$C5
+	inc hl
+	dec e
+	jr nz,2B
+	jr .p
+1:	cp c
+	jr nz,3F
+	cp b
+	jr z,4F
+3:	ld (hl),$11
+	inc hl
+	ld (hl),a
+	inc hl
+	ld (hl),a
+	inc hl
+	ld b,a
+	ld c,a
+4:	ld (hl),$D5
+	inc hl
+	dec e
+	jr nz,4B
+.p	ld a,(ix + 3)			; the shore's piece (none: the end)
+	or a
+	jp z,cl_line.end
+	ld d,a
+	ld e,(ix + 2)
+	ex de,hl
+	ldi
+	ldi
+	ldi
+	ldi
+	ld a,(ix + 4)
+	cp 8
+	jr nz,5F
+	ldi
+	ldi
+	ldi
+	ldi
+5:	dec hl				; BC: its last word (DE's)
+	dec hl
+	ld b,(hl)
+	dec hl
+	ld c,(hl)
+	ex de,hl
+	ld de,5
+	add ix,de
+	jr .b
+
+; A line with no decoration: by its plan (cq_make) if it is simple, else from its runs
+rl_lines:
+	call cq_make
+	ld a,0
+	jr nz,1F
+	inc a
+1:	ld (cq_on),a
+	or a
+	ret nz
+	jp rr_make
 
 ; The bank's pattern: the edge's on a flashing line, the bridge's road's (rl_bank)
 rl_banks:
@@ -1052,8 +1245,8 @@ black_code:
 ; the shell's frames' rows but their empty ones above and below (sprites.asm: pl_trim), pl in
 ; blocks 8 p + s; the helicopter's missile (2 dots, double) in pl_missile by s; the panel's
 ; characters made wide in PL_BANK's. The tables they are made by (S1_EVEN, S1_ODD: a byte's 12
-; dots, 2 pages each; D3: 3 a dot, 3 pages) at the start, in bank 2's memory free after it
-; (spr_draw then put past them, at SPR_DRAW_AT).
+; dots, 2 pages each; D3: 3 a dot, 3 pages) at the start, over the cartridge's 6502 code
+; (not used: its data from $B48D).
 SHAPES_FROM	equ $B900
 O1_N		equ 168			; the objects' rows: singles,
 O2_N		equ 40			; doubles,
@@ -1061,7 +1254,7 @@ O4_N		equ 80			; quadruples
 PL_N		equ 207			; the players' rows
 SPR_BANK	equ 7
 PL_BANK		equ 6
-SPR_DRAW_AT	equ $9E00		; spr_draw (render_init.asm: bank 2, past the start's tables)
+SPR_DRAW_AT	equ $9E00		; spr_draw (render_init.asm: bank 2, past the start's code)
 sm_map1		equ $C000
 sm_map2		equ sm_map1 + 256
 sm_map4		equ sm_map2 + 256
@@ -1071,11 +1264,11 @@ o4		equ o2 + 8 * O2_N * 4	; (s: + s O4_N 7)
 pn_wfont	equ $C000		; (bank PL_BANK) the panel's characters made wide (pn_widen)
 pl		equ pn_wfont + 64 * 16	; (block b: + b PL_N 3)
 pl_missile	equ pl + 16 * PL_N * 3	; (s: + 4 s)
-S1_ODD		equ $9700		; (the start's only: in the lines' ring)
-D3		equ $9900
-S1_EVEN		equ $9C00
+S1_ODD		equ $A000		; (the start's only: over the cartridge's 6502 code, not used)
+D3		equ $A200
+S1_EVEN		equ $A500
 	assert o4 + 8 * O4_N * 7 <= $10000 && pl_missile + 8 * 4 <= $10000 && (low pn_wfont & 15) == 0
-	assert S1_EVEN + 512 <= $A000	; (start's: bank 2's free memory, past the program's code)
+	assert S1_EVEN + 512 <= $B48D	; (the cartridge's data from there)
 ; ------------------------------------------------------------------------------------------
 ; The panel (panel_pn.asm): a character, the needle into screen A
 
@@ -1242,7 +1435,7 @@ needle_put:
 ; ------------------------------------------------------------------------------------------
 ; The sprites' entries (sprites.asm) into screen A: spr_draw (render_init.asm) at SPR_DRAW_AT
 ; (bank 2, before the cartridge's data)
-	assert SPR_DRAW_AT >= S1_EVEN + 512 && spr_draw_end <= $B48D
+	assert spr_draw_end <= $A000
 
 	align 256
 ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:
@@ -1252,6 +1445,47 @@ cr_masks:				; cr_body's: a word's dots before b (E; D at + 32)
 	db $00, $80, $C0, $E0, $F0, $F8, $FC, $FE, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
 	ds 15
 	db $00, $00, $00, $00, $00, $00, $00, $00, $00, $80, $C0, $E0, $F0, $F8, $FC, $FE, $FF
+; The shores' pieces (cq_make, cq_body): for the patterns (drot's 0 and 2, 1, 3), the bank on
+; the left then on the right, the edge's first dot o in its word: its word's code (o 0-10;
+; LD DE,nn and PUSH DE), or its next word's then its word's (o 11-15)
+	align 256
+cq_pieces:
+	lua allpass ; luamc-ok
+	local sets = {{0xFF, 0xAA, 0x00}, {0xDD, 0x55, 0x22}, {0x77, 0x55, 0x88}}
+	local function word(a, e, b, o, base)
+		local lo, hi = 0, 0
+		for k = 0, 15 do
+			local f = base + k
+			local p = (f < o) and a or ((f < o + 6) and e or b)
+			local bit = (p >> (7 - k % 8)) & 1
+			if k < 8 then lo = lo | (bit << (7 - k)) else hi = hi | (bit << (15 - k)) end
+		end
+		return lo, hi
+	end
+	for s = 1, 3 do
+		local bank, edge, water = sets[s][1], sets[s][2], sets[s][3]
+		for side = 0, 1 do
+			local a, b = bank, water
+			if side == 1 then a, b = water, bank end
+			for o = 0, 15 do
+				local code
+				if o <= 10 then
+					local lo, hi = word(a, edge, b, o, 0)
+					code = {0x11, lo, hi, 0xD5, 0, 0, 0, 0}
+				else
+					local lo1, hi1 = word(a, edge, b, o, 16)
+					local lo, hi = word(a, edge, b, o, 0)
+					code = {0x11, lo1, hi1, 0xD5, 0x11, lo, hi, 0xD5}
+				end
+				for _, v in ipairs(code) do sj.add_byte(v) end
+			end
+		end
+	end
+	endlua
+cq_c:		ds 4			; cq_make: the shores' clocks,
+cq_hi:		ds 1			; the patterns' pieces,
+cq_on:		ds 1			; the line by its plan (cl_line: cq_body)
+cq_plan:	ds 5 * 5		; the runs' words and patterns, the shores' pieces, their lengths
 	align 32
 		ds 1
 rr_pat:		ds RR_END - 1		; the line's runs (rr_make): their patterns,
