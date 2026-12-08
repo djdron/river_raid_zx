@@ -177,7 +177,7 @@ main_frame:
 	ld a,(pic_phase)
 	cp PIC_READY
 	jr nz,1F
-	call pic_sort			; (render.asm: the sprites by their rows)
+	call pic_sort			; (render.asm: the sprites' order)
 .wait	ld hl,(PIC_AT - PIC_BASE) / 26	; (26 ticks a wait: less PIC_SPRITE a sprite; an all black
 	ld a,(pc_black)			; picture's rows quicker: PIC_BLACK more)
 	or a
@@ -597,10 +597,9 @@ spr_tab:	ds SPR_N * SE_SIZE	; the sprites' entries (sprites.asm; render.asm's sp
 bl_tab:		ds 16 * 3		; the bullet's row moved right 0-7 dots, even, odd (render_init.asm)
 	assert high bl_tab == high (bl_tab + 16 * 3 - 1)
 	align 64
-sd_order:	ds 17			; the sprites' entries on (their low bytes) by their first rows,
-	ds 14				; then $FF (render.asm: pic_sort; spr_draw), and their rows,
+sd_order:	ds 17			; the sprites' entries on (their low bytes) in the order drawn,
+	ds 14				; then $FF (render.asm: pic_sort; spr_draw),
 	ds 1				; how many
-sd_rows:	ds 16			; (sd_order + 32)
 	display "low variables end: ",$
 	assert $ <= STACK_TOP - 256
 

@@ -1392,56 +1392,39 @@ pic_start:
 	ld (pic_phase),a
 	ret
 
-; The sprites' entries on (their low bytes) in sd_order by their first rows (stable), then $FF
-; (their rows in sd_rows: sd_order + 32)
+; The sprites' entries on (their low bytes) in sd_order, the order they are drawn in (from the
+; top down, as the beam's next picture comes: spr_draw), then $FF: the bullet's, the tank's,
+; the missile's, the shell's first, the objects' slots (the display's bands: from the top
+; down), the plane's last (always at the bottom)
 pic_sort:
 	ld de,sd_order			; E: the list's end
-	ld hl,spr_tab
-.e	ld a,(hl)			; (SE_ROW: $FF off)
-	cp $FF
-	jr z,.n
-	ld b,a				; B: its row, C: its entry
-	ld c,l
-	push hl
-	ld h,d				; HL: its place, from the end back past those below it
-	ld l,e
-.b	ld a,l
-	cp low sd_order
-	jr z,.put
-	dec l
-	set 5,l
-	ld a,(hl)			; the one before's row: not below it, its place here
-	cp b
-	jr c,.here
-	jr z,.here
-	inc l				; else that one a place on: its row, its entry
-	ld (hl),a
-	dec l
-	res 5,l
-	ld a,(hl)
-	inc l
-	ld (hl),a
-	dec l
-	jr .b
-.here	res 5,l
-	inc l
-.put	ld (hl),c
-	set 5,l
-	ld (hl),b
-	inc e
-	pop hl
-.n	ld a,l
-	add a,SE_SIZE
-	ld l,a
-	cp low (spr_tab + SPR_N * SE_SIZE)
-	jr nz,.e
+	ld hl,spr_tab + (SLOTS + 1) * SE_SIZE
+	ld b,SPR_N - SLOTS - 1
+	call .add
+	ld l,low spr_tab
+	ld b,SLOTS
+	call .add
+	ld b,1
+	call .add
 	ld a,$FF
 	ld (de),a
 	ld a,e				; (and how many: main_frame's wait)
 	sub low sd_order
 	ld (sd_order + 31),a
 	ret
-	assert (low sd_order & $20) == 0 && sd_rows == sd_order + 32 && high sd_order == high (sd_rows + 15)
+; B entries from HL's, those on
+.add	ld a,(hl)			; (SE_ROW: $FF off)
+	inc a
+	jr z,1F
+	ld a,l
+	ld (de),a
+	inc e
+1:	ld a,l
+	add a,SE_SIZE
+	ld l,a
+	djnz .add
+	ret
+	assert high sd_order == high (sd_order + 31) && low spr_tab == 0
 
 
 ; The picture into screen A (main_frame: behind the beam, the interrupts off), RING_BANK in:

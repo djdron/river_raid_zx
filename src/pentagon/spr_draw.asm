@@ -76,7 +76,7 @@
 	or d
 	ld (hl),a
 	endm
-; Each entry that is on (by their rows: sd_order) into the screen by OR (SE_W 1: a single one
+; Each entry that is on (in sd_order's order) into the screen by OR (SE_W 1: a single one
 ; by XOR: white on black), the screen's addresses' high bytes + A ($80: B): its rows' bytes
 ; one after another (3, 4, 7 a row, made moved), each with its bank in (an object's: SPR_BANK, its place by its map; a player's:
 ; PL_BANK). IX, IY spent
