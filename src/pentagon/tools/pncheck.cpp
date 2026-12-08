@@ -486,7 +486,7 @@ int main(int argc, char **argv) {
 	};
 	// A line's 30 bytes from its numbers (rl_n) and patterns, as rl_draw draws them: runs of the
 	// bank, the edge, the water, each from the last one's end to clock A's dot (rl_dots)
-	const uint16_t rlDecoAt = symbol(dir, "rl_deco"), rlNAt = symbol(dir, "rl_n"), rlDotsAt = symbol(dir, "rl_dots");
+	const uint16_t rlDecoAt = symbol(dir, "rl_deco"), rlDloAt = symbol(dir, "rl_dlo"), rlDendAt = symbol(dir, "rl_dend"), rlNAt = symbol(dir, "rl_n"), rlDotsAt = symbol(dir, "rl_dots");
 	const uint16_t rlBankAt = symbol(dir, "rl_bank"), rlEdgeAt = symbol(dir, "rl_edge"), rlWaterAt = symbol(dir, "rl_water");
 	auto lineFromNumbers = [&](uint8_t out[30]) {
 		uint8_t nn[8];
@@ -523,7 +523,10 @@ int main(int argc, char **argv) {
 			const int n = decode(a, lineAt[uint8_t(top + 1)], got);
 			codeMax = std::max(codeMax, n);
 			uint8_t want[30];
-			if (!memAt(rlDecoAt)) lineFromNumbers(want);   // from its runs (rl_buf not made)
+			if (!memAt(rlDecoAt)) {   // from its runs, a decoration's words from rl_buf
+				lineFromNumbers(want);
+				for (int d = memAt(rlDloAt); d < memAt(rlDendAt); d += 16) { want[d / 8] = memAt(uint16_t(rlBufAt + d / 8)); want[d / 8 + 1] = memAt(uint16_t(rlBufAt + d / 8 + 1)); }
+			}
 			else for (int i = 0; i < 30; i++) want[i] = memAt(uint16_t(rlBufAt + i));
 			bool same = n > 0;
 			for (int i = 0; i < 30 && same; i++) same = got[i] == want[i];

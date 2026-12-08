@@ -137,22 +137,43 @@ rl_make:
 	ld (rl_water),a
 	pop af
 	call rl_banks
-	ld a,(pd_on)			; no decoration's row on it: its runs (rr_make), the code
-	or a				; made from them (cl_line: cr_body)
+	ld a,255			; (no decoration's words: cq_bank; pncheck)
+	ld (cq_w1),a
+	ld (rl_dlo),a
+	xor a
+	ld (rl_dend),a
 	ld (rl_deco),a
+	ld a,(pd_on)			; no decoration's row on it: by its shores or its runs
+	or a
 	jp z,rl_lines
-	ld de,rl_buf			; else its picture in rl_buf, the decoration's row over it
+	xor a
+	ld (pd_on),a
+	call cq_make			; a simple line, the row in a bank's run: by its shores
+	ld a,(cq_on)
+	or a
+	jr z,1F
+	call cq_deco
+	ld a,(cq_on)
+	or a
+	ret nz
+1:	ld a,255
+	ld (cq_w1),a
+	ld (rl_dlo),a
+	xor a
+	ld (rl_dend),a
+	inc a				; else its picture in rl_buf, the row over it
+	ld (rl_deco),a
+	ld de,rl_buf
 	push de
 	call rl_draw
 	pop hl
-	xor a
-	ld (pd_on),a
 ; The decoration's row into the line's picture (rl_buf): its byte j's 4 clocks c = byte + j - 5
 ; of the line's 40 (6 dots each, from dot 6 c: 4 c's in 3 bytes; those off the river left
 ; out), each dot black or the line's pattern of the bank, the edge or the water (pd_init's
 ; tables: which; drot: the patterns by c's last 2 bits): per c's last 2 bits, rd_c0-rd_c3,
 ; their constants set for the line (KW: the water's, KB, KE, KK: what the bank's, the edge's,
 ; black change in it). IY spent (render_line keeps it)
+rd_over:
 	ld a,(pd_byte)			; C: c, HL: the byte, B: the bytes
 	sub 5
 	ld c,a
@@ -445,7 +466,7 @@ cl_line:
 	ex de,hl
 	push hl
 	ld bc,$FFFF			; BC: the word in DE ($FFFF: none yet, DE never loaded so)
-	ld a,(rl_deco)			; from its plan or its runs (rl_make), else rl_buf's
+	ld a,(rl_deco)			; by its shores or from its runs (rl_make), else rl_buf's
 	or a
 	jr nz,2F
 	ld a,(cq_on)
@@ -729,25 +750,26 @@ rr_add:	ld e,a
 	inc ix
 	ret
 
-; A simple line's plan (cl_line: cq_body; as the original's line, $AA8C: runs of whole bytes,
-; the edges' pieces from a table by their place in the byte): its shores, each its edge's 6
-; dots (4 clocks) with the bank on one side, the water on the other, in words of their own;
-; from the right: the whole words of a run up to the next shore's words (cq_plan: their count,
-; the run's pattern), that shore's words' code (cq_pieces by the patterns, the side the bank
-; is on and the edge's dot in its word; its length). Z: made; NZ: not simple (flashing, the
-; bridge's road, a small island, an edge at the river's end, two shores in a word: rr_make)
+; A simple line (cl_line: cq_body; as the original's line, $AA8C: runs of whole bytes, the
+; edges' pieces from a table by their place in the byte): its shores, each its edge's 6 dots
+; (4 clocks) with the bank on one side, the water on the other, in words of their own: their
+; first dots (cq_x), 2 or 4 (cq_k), the patterns' pieces (cq_hi). cq_on: 0 if not simple
+; (flashing, the bridge's road, a small island, an edge at the river's end, two shores in a
+; word: rr_make)
 cq_make:
+	xor a
+	ld (cq_on),a
 	ld a,(rl_n + 5)
 	cp 224
-	jp z,.no
+	ret z
 	ld a,(rl_pat)
 	ld l,a
 	ld h,high drot
 	ld a,(rl_bank)
 	cp (hl)
-	jp nz,.no
-	ld a,l				; the patterns' table: drot's 0 and 2 (and the road's
-	sub low drot			; colours) the same
+	ret nz
+	ld a,l				; the patterns' pieces: drot's 0 and 2 the same
+	sub low drot
 	ld b,high cq_pieces
 	cp 12
 	jr nz,1F
@@ -757,162 +779,352 @@ cq_make:
 	ld b,high cq_pieces + 2
 1:	ld a,b
 	ld (cq_hi),a
-	ld hl,cq_c			; the shores' clocks: the edges' first
+	ld h,high rl_dots		; C, B, E, D: the edges' first dots
 	ld a,(rl_n)
 	sub 4
 	cp RL_CLOCK0
-	jp c,.no
-	ld (hl),a
-	inc l
-	ld a,(rl_n + 1)
-	ld (hl),a
-	ld b,2
+	ret c
+	ld l,a
+	ld c,(hl)
 	ld a,(rl_n + 2)
 	cp $FF
-	jr z,2F
+	jr z,.two
 	ld a,(rl_n + 6)
 	cp $FF
-	jp z,.no
-	inc l
+	ret z
+	ld a,(rl_n + 3)
+	cp RL_CLOCK0 + 160 - 4 + 1
+	ret nc
+	ld l,a
+	ld d,(hl)
 	ld a,(rl_n + 2)
 	sub 4
-	ld (hl),a
-	inc l
-	ld a,(rl_n + 3)
-	ld (hl),a
-	ld b,4
-2:	ld a,(hl)			; (the last one's 4 clocks in the river)
+	ld l,a
+	ld e,(hl)
+	ld a,(rl_n + 1)
+	ld l,a
+	ld b,(hl)
+	ld a,b				; each in words after the one before's
+	and $F0
+	ld h,a
+	ld a,c
+	add a,5
+	and $F0
+	cp h
+	ret nc
+	ld a,e
+	and $F0
+	ld h,a
+	ld a,b
+	add a,5
+	and $F0
+	cp h
+	ret nc
+	ld a,d
+	and $F0
+	ld h,a
+	ld a,e
+	add a,5
+	and $F0
+	cp h
+	ret nc
+	ld (cq_x),bc
+	ld (cq_x + 2),de
+	ld a,4
+	jr 2F
+.two	ld a,(rl_n + 1)
 	cp RL_CLOCK0 + 160 - 4 + 1
-	jp nc,.no
-	ld ix,cq_plan
-	ld c,ROW_BYTES / 2		; C: the words not yet planned
-.s	ld e,(hl)
-	ld d,high rl_dots
-	ld a,(de)
-	ld e,a				; E: its edge's first dot
+	ret nc
+	ld l,a
+	ld b,(hl)
+	ld a,b
+	and $F0
+	ld h,a
+	ld a,c
+	add a,5
+	and $F0
+	cp h
+	ret nc
+	ld (cq_x),bc
+	ld a,2
+2:	ld (cq_k),a
+	ld a,1
+	ld (cq_on),a
+	ret
+
+; A run's A whole words (from IXL down) of the pattern at P: PUSH BC each ($FFFF), else
+; LD DE,nn, PUSH DE each
+	macro CQ_RUN P
+	or a
+	jr z,.e
+	ld b,a
+	ld a,(P)
+	cp $FF
+	ld a,$C5
+	jr z,.w
+	ld (hl),$11
+	inc hl
+	ld a,(P)
+	ld (hl),a
+	inc hl
+	ld (hl),a
+	inc hl
+	ld a,$D5
+.w	ld (hl),a
+	inc hl
+	djnz .w
+.e
+	endm
+; Shore I (BANK: the bank on its right, SIDE 128, else the water): the run's whole words up
+; to its words (the bank's: cq_bank), its piece (cq_pieces: 1 word, the edge's first dot o
+; 0-10; else 2)
+	macro CQ_SHORE I, BANK, SIDE
+	ld a,(cq_x + I)
+	ld e,a
 	add a,5
 	rrca
 	rrca
 	rrca
 	rrca
 	and $0F
-	cp c				; its last word before the ones planned
-	jp nc,.no
 	cpl
-	add a,c
-	ld (ix + 0),a			; the whole words on its right
-	ld a,l				; the run on its right: the bank (a gap's right shore) or the
-	sub low cq_c			; water
+	add a,ixl
+	if BANK
+	push de
+	call cq_bank
+	pop de
+	else
+	CQ_RUN rl_water
+	endif
+	ld a,e
 	rrca
-	ld a,(rl_bank)
-	jr c,3F
-	ld a,(rl_water)
-3:	ld (ix + 1),a
-	ld a,l				; its piece: 128 the bank on the right, 8 the edge's dot
-	sub low cq_c
 	rrca
-	and $80
-	ld d,a
+	rrca
+	rrca
+	and $0F
+	ld ixl,a
 	ld a,e
 	and $0F
-	cp 11				; (from dot 11 on: in two words)
-	ld (ix + 4),4
-	jr c,3F
-	ld (ix + 4),8
-3:	add a,a
+	ld b,a
 	add a,a
 	add a,a
-	or d
-	ld (ix + 2),a
+	add a,a
+	or SIDE
+	ld e,a
 	ld a,(cq_hi)
-	ld (ix + 3),a
-	ld a,e				; its first word: the ones before not yet planned
+	ld d,a
+	ld a,b
+	cp 11
+	ex de,hl
+	ldi
+	ldi
+	ldi
+	ldi
+	jr c,.one
+	ldi
+	ldi
+	ldi
+	ldi
+.one	ex de,hl
+	endm
+
+; A decoration's row on a simple line (cq_make's): its words (its 4-clock groups from
+; pd_byte - 5: dots 6 c on) in one of the bank's runs (left of the first shore, between the
+; second and the third, right of the last): rl_buf's words there the bank, the row over them
+; (rd_over), their place (cq_w0, cq_w1: cq_bank; rl_dlo, rl_dend: pncheck). Else cq_on 0
+cq_deco:
+	ld a,(pd_byte)
+	sub 5
+	ld c,a
+	ld a,(pd_width)
+	ld b,a
+1:	bit 7,c				; (c below 0, 40 on: left out; none left: nothing to put)
+	jr z,2F
+	inc c
+	djnz 1B
+	ret
+2:	ld a,40
+	sub c
+	ret c
+	ret z
+	cp b
+	jr nc,3F
+	ld b,a
+3:	ld a,c				; E, D: its first and last word
+	add a,a
+	add a,c
+	add a,a
 	rrca
 	rrca
 	rrca
 	rrca
 	and $0F
-	ld c,a
-	ld de,5
-	add ix,de
-	dec l
-	djnz .s
-	ld (ix + 0),c			; the bank to the line's start
-	ld a,(rl_bank)
-	ld (ix + 1),a
-	ld (ix + 3),0
-	xor a
-	ret
-.no	ld a,1
-	or a
-	ret
-	assert high cq_c == high (cq_c + 3)
-
-; The simple line's code by its plan (cq_make; cl_line's HL, BC)
-cq_body:
-	ld ix,cq_plan
-.b	ld a,(ix + 0)			; the run's whole words: PUSH BC each ($FFFF), else
-	or a				; LD DE,nn (unless DE has it) and PUSH DE each
-	jr z,.p
 	ld e,a
-	ld a,(ix + 1)
-	cp $FF
-	jr nz,1F
-2:	ld (hl),$C5
-	inc hl
-	dec e
-	jr nz,2B
-	jr .p
-1:	cp c
-	jr nz,3F
-	cp b
-	jr z,4F
-3:	ld (hl),$11
-	inc hl
-	ld (hl),a
-	inc hl
-	ld (hl),a
-	inc hl
-	ld b,a
-	ld c,a
-4:	ld (hl),$D5
-	inc hl
-	dec e
-	jr nz,4B
-.p	ld a,(ix + 3)			; the shore's piece (none: the end)
-	or a
-	jp z,cl_line.end
+	ld a,c
+	add a,b
 	ld d,a
-	ld e,(ix + 2)
-	ex de,hl
-	ldi
-	ldi
-	ldi
-	ldi
-	ld a,(ix + 4)
-	cp 8
-	jr nz,5F
-	ldi
-	ldi
-	ldi
-	ldi
-5:	dec hl				; BC: its last word (DE's)
-	dec hl
-	ld b,(hl)
-	dec hl
-	ld c,(hl)
-	ex de,hl
-	ld de,5
-	add ix,de
-	jr .b
+	add a,a
+	add a,d
+	add a,a
+	dec a
+	rrca
+	rrca
+	rrca
+	rrca
+	and $0F
+	ld d,a
+	ld a,(cq_x)			; left of the first shore's words
+	rrca
+	rrca
+	rrca
+	rrca
+	and $0F
+	ld h,a
+	ld a,d
+	cp h
+	jr c,.in
+	ld a,(cq_k)			; right of the last's
+	add a,low cq_x - 1
+	ld l,a
+	ld h,high cq_x
+	ld a,(hl)
+	add a,5
+	rrca
+	rrca
+	rrca
+	rrca
+	and $0F
+	cp e
+	jr c,.in
+	ld a,(cq_k)			; between the second's and the third's
+	cp 4
+	jr nz,.no
+	ld a,(cq_x + 1)
+	add a,5
+	rrca
+	rrca
+	rrca
+	rrca
+	and $0F
+	cp e
+	jr nc,.no
+	ld a,(cq_x + 2)
+	rrca
+	rrca
+	rrca
+	rrca
+	and $0F
+	ld h,a
+	ld a,d
+	cp h
+	jr c,.in
+.no	xor a
+	ld (cq_on),a
+	ret
+.in	ld (cq_w0),de
+	ld a,e
+	add a,a
+	add a,low rl_buf
+	ld l,a
+	ld h,high rl_buf
+	ld a,d
+	sub e
+	inc a
+	add a,a
+	ld b,a
+	ld a,(rl_bank)
+1:	ld (hl),a
+	inc l
+	djnz 1B
+	ld a,e				; (their dots: pncheck)
+	add a,a
+	add a,a
+	add a,a
+	add a,a
+	ld (rl_dlo),a
+	ld a,d
+	inc a
+	add a,a
+	add a,a
+	add a,a
+	add a,a
+	ld (rl_dend),a
+	jp rd_over
 
-; A line with no decoration: by its plan (cq_make) if it is simple, else from its runs
+; A bank's run's A whole words (from IXL down; cl_line's HL): a decoration's words in it
+; (cq_w0 to cq_w1) from rl_buf (LD DE,nn and PUSH DE each), the run's on each side of them
+cq_bank:
+	ld c,a
+	ld a,(cq_w1)
+	cp ixl
+	jr nc,.plain
+	ld a,ixl
+	sub c
+	ld c,a				; C: the run's first word
+	ld a,(cq_w0)
+	cp c
+	jr c,1F
+	push bc
+	ld a,(cq_w1)			; the run right of them
+	cpl
+	add a,ixl
+	call .run
+	ld a,(cq_w0)			; theirs, from the right
+	ld b,a
+	ld a,(cq_w1)
+	sub b
+	inc a
+	ld b,a
+	ld a,(cq_w1)
+	add a,a
+	add a,low rl_buf
+	ld e,a
+	ld d,high rl_buf
+2:	ld (hl),$11
+	inc hl
+	ld a,(de)
+	ld (hl),a
+	inc hl
+	inc e
+	ld a,(de)
+	ld (hl),a
+	inc hl
+	ld (hl),$D5
+	inc hl
+	dec e
+	dec e
+	dec e
+	djnz 2B
+	pop bc				; the run left of them
+	ld a,(cq_w0)
+	sub c
+	jr .run
+1:	ld a,ixl
+	sub c
+	jr .run
+.plain	ld a,c
+.run	CQ_RUN rl_bank
+	ret
+
+; The simple line's code (cq_make's; cl_line's HL): from the right its shores' runs and pieces,
+; then the bank to the line's start
+cq_body:
+	ld ixl,ROW_BYTES / 2		; IXL: the words left
+	ld a,(cq_k)
+	cp 4
+	jp nz,.two
+	CQ_SHORE 3, 1, 128
+	CQ_SHORE 2, 0, 0
+.two	CQ_SHORE 1, 1, 128
+	CQ_SHORE 0, 0, 0
+	ld a,ixl
+	call cq_bank
+	jp cl_line.end
+
+; A line with no decoration: by its shores (cq_make) if it is simple, else from its runs
 rl_lines:
 	call cq_make
-	ld a,0
-	jr nz,1F
-	inc a
-1:	ld (cq_on),a
+	ld a,(cq_on)
 	or a
 	ret nz
 	jp rr_make
@@ -1445,7 +1657,7 @@ cr_masks:				; cr_body's: a word's dots before b (E; D at + 32)
 	db $00, $80, $C0, $E0, $F0, $F8, $FC, $FE, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
 	ds 15
 	db $00, $00, $00, $00, $00, $00, $00, $00, $00, $80, $C0, $E0, $F0, $F8, $FC, $FE, $FF
-; The shores' pieces (cq_make, cq_body): for the patterns (drot's 0 and 2, 1, 3), the bank on
+; The shores' pieces (cq_body): for the patterns (drot's 0 and 2, 1, 3), the bank on
 ; the left then on the right, the edge's first dot o in its word: its word's code (o 0-10;
 ; LD DE,nn and PUSH DE), or its next word's then its word's (o 11-15)
 	align 256
@@ -1482,10 +1694,14 @@ cq_pieces:
 		end
 	end
 	endlua
-cq_c:		ds 4			; cq_make: the shores' clocks,
+cq_x:		ds 4			; cq_make: the shores' edges' first dots,
+cq_k:		ds 1			; how many (2, 4),
 cq_hi:		ds 1			; the patterns' pieces,
-cq_on:		ds 1			; the line by its plan (cl_line: cq_body)
-cq_plan:	ds 5 * 5		; the runs' words and patterns, the shores' pieces, their lengths
+cq_on:		ds 1			; the line by them (cl_line: cq_body)
+cq_w0:		ds 1			; a decoration's words on it (cq_deco): its first, its last
+cq_w1:		ds 1			; (255: none)
+rl_dlo:		ds 1			; a decoration's words from rl_buf (pncheck): the first's dot,
+rl_dend:	ds 1			; past the last's
 	align 32
 		ds 1
 rr_pat:		ds RR_END - 1		; the line's runs (rr_make): their patterns,
