@@ -106,7 +106,7 @@ at_pic:
 	ret z
 	ld (hl),a
 	or a
-	ld hl,pp_rows + 8 * 6 + 5	; (row 7's block's LD IY operand)
+	ld hl,pp_rows + 8 * 7 + 5	; (row 7's block's LD IY operand)
 	ld b,RIVER_LINES / 8
 	ld de,at_stubs
 	jr z,5F

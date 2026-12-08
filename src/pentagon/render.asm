@@ -22,11 +22,11 @@ LN_MAX		equ 15 * 4 + 3 + 2	; a line's code at most
 RING_BANK	equ 3
 ln_ring		equ $C000
 ln_ring_end	equ AT_SLOTS		; (colour.asm's blocks' rows' code past it)
-; Rows 1-159's blocks (pic_draw's; made at the start, render_init.asm: pp_make), 8 bytes each:
+; Rows 0-159's blocks (pic_draw's; made at the start, render_init.asm: pp_make), 8 bytes each:
 ; LD SP with the row's end (screen A at $4000), LD IY with the next block (the last row's:
 ; pp_end), JP (HL) (the row's line's code); in the Atari's RAM's free $0B00-$0FFF
 pp_rows		equ ATARI + $0B00
-	assert pp_rows + 8 * (RIVER_LINES - 1) <= ATARI + $1000
+	assert pp_rows + 8 * RIVER_LINES <= ATARI + $1000
 ; (a picture's lines, the 162 newest at most, always in the ring: their code at most LN_MAX
 ; each, and the ring's end left where the longest would not fit)
 	assert ln_ring_end - ln_ring >= 162 * LN_MAX + LN_MAX - 1
@@ -1354,8 +1354,7 @@ pic_start:
 	jr 3F
 2:	ld a,1				; (all from black_code)
 3:	ld (pc_black),a
-	ld a,(rd_top)			; the second line's code (the top row black)
-	inc a
+	ld a,(rd_top)			; the top line's code
 	ld l,a
 	ld h,high ln_lo
 	ld a,(hl)
@@ -1424,18 +1423,12 @@ pic_sort:
 
 
 ; The picture into screen A (main_frame: behind the beam, the interrupts off), RING_BANK in:
-; the top row black (its line not drawn), then rows 1-159 from the top down, a block each
+; rows 0-159 from the top down, a block each
 ; (pp_rows): the stack at its end, back there at the next block (IY; past the last, pp_end),
 ; its line's code (HL: each line's code puts the next's there). Then the sprites
 pic_draw:
 	TM_COLOUR TM_APPLY
 	BANK RING_BANK			; (the lines' code at $C000)
-	ld hl,$4000 + SCREEN_COL	; the top row
-	ld a,$FF
-	ld b,ROW_BYTES
-1:	ld (hl),a
-	inc l
-	djnz 1B
 	ld (pc_sp),sp
 	call at_pic			; (the cells' rows' colours: their stubs in, or out; colour_a.asm)
 	ld hl,(pc_code)

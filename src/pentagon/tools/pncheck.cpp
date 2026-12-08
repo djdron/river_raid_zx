@@ -587,7 +587,7 @@ int main(int argc, char **argv) {
 			for (int r = 0; r < end; r++) {
 				const uint16_t row = uint16_t((0x4000 | (r & 0xC0) << 5 | (r & 7) << 8 | (r & 0x38) << 2) + 1);
 				for (int i = 0; i < 30; i++) {
-					const uint8_t want = black || r == 0 ? 0xFF : lineBytes[uint8_t(rdTop + r)][i];
+					const uint8_t want = black ? 0xFF : lineBytes[uint8_t(rdTop + r)][i];
 					const uint16_t a = uint16_t(row + i);
 					const uint8_t have = ram[5 * 0x4000 + (a & 0x3FFF)];   // (screen A)
 					if (have != want) {
@@ -642,7 +642,7 @@ int main(int argc, char **argv) {
 				if (pc == 0x5C5C && beamT0 < 0) beamIntT = t;   // (INT_AT: the INT's JP)
 				if (pc == waitAt) beamPadT = t;
 				if (pc == picDrawAt) { beamPad = int(t - beamPadT); beamW.clear(); beamT0 = t; beamS = int(t - beamIntT); beamW.push_back({0, 1, 0, 0, false}); }
-				else if (beamT0 >= 0 && pc >= ppRowsAt && pc < ppRowsAt + 8 * 159 && (pc - ppRowsAt) % 8 == 0) { rowEnd(); beamRow = (pc - ppRowsAt) / 8 + 1; beamRowT = t; }
+				else if (beamT0 >= 0 && pc >= ppRowsAt && pc < ppRowsAt + 8 * 160 && (pc - ppRowsAt) % 8 == 0) { rowEnd(); beamRow = (pc - ppRowsAt) / 8; beamRowT = t; }
 				else if (beamT0 >= 0 && pc == ppEndAt) rowEnd();
 				else if (beamT0 >= 0 && pc == sdEntryAt) {
 					sprEnd();

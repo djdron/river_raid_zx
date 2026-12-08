@@ -169,10 +169,10 @@ at_install:
 
 ; ------------------------------------------------------------------------------------------
 ; The start's, run here (render_init.asm's place full: river_raid.asm, B4_CALL)
-; pic_draw's blocks (render.asm: pp_rows), rows 1-159
+; pic_draw's blocks (render.asm: pp_rows), rows 0-159
 pp_make:
 	ld hl,pp_rows
-	ld c,1
+	ld c,0
 1:	ld b,c				; (row_addr: DE its first byte in screen A)
 	call row_addr
 	ld (hl),$31			; LD SP,nn: its end
@@ -353,8 +353,8 @@ at_make_stubs:
 	ld (ix + 0),e
 	ld (ix + 1),d
 	push hl
-	ld a,c				; the next block: pp_rows + 8 (8 cy + 7)
-	add a,7
+	ld a,c				; the next block: pp_rows + 8 (8 cy + 8)
+	add a,8
 	ld l,a
 	ld h,0
 	add hl,hl
