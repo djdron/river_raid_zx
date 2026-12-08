@@ -338,7 +338,9 @@ start:
 	call ay_tables			; the AY's tones (sound_ay.asm), quiet
 	call ay_off
 	call spr_install		; (the start's code's end: over it, at $A000 on)
+	B4_CALL at_install		; (colour.asm: the river's colours)
 	B4_CALL at_make_stubs
+	B4_CALL at_clear
 	ld hl,(rnd_init)
 	ld (rnd_state),hl
 	ld a,(rnd_init + 2)
@@ -355,9 +357,9 @@ start:
 	include "render_init.asm"
 code_end:				; (unpack.asm: RIVERRAI.C from there)
 	display "page $8000 end: ",$
-	assert $ <= at_gv && $ <= $A000	; (the cartridge from $A000; spr_draw from SPR_DRAW_AT, put
-					; at the start's end; ay_fntsc, at_gv, dk_tab past it)
-ay_fntsc	equ at_gv		; (NTSC's, made by ay_tables but not used: at_gv's later)
+	assert $ <= AT_BLK && $ <= $A000	; (the cartridge from $A000; spr_draw from SPR_DRAW_AT, put
+					; at the start's end; ay_fntsc, AT_BLK, dk_tab past it)
+ay_fntsc	equ AT_BLK		; (NTSC's, made by ay_tables but not used: at_clear's later)
 
 ; ------------------------------------------------------------------------------------------
 ; The game (bank 0 at $C000)
@@ -601,7 +603,18 @@ b4_image:
 	disp B4_AT
 	include "colour.asm"
 	ent
+ca_image:
+	disp AT_CODE
+	include "colour_a.asm"
+	ent
+ca_end:
 b4_end:
+AT_CODE		equ spr_draw_end	; (colour_a.asm's place, past spr_draw)
+AT_CA_FROM	equ B4_AT + ca_image - b4_image
+AT_STUB		equ 7
+at_stubs	equ AT_CODE + ca_end - ca_image
+at_tab		equ at_stubs + AT_STUB * RIVER_LINES / 8	; (at_copy's: 4 bytes a cells' row)
+	assert at_tab + 4 * RIVER_LINES / 8 <= AT_BLK
 	display "bank 4 code: ",b4_end - b4_image
 	assert b4_end - b4_image <= $1000
 

@@ -564,14 +564,6 @@ spr_install:
 	ld bc,spr_draw_end - spr_draw
 	ldir
 	endif
-	ld hl,at_zero			; (at_make's: the lines none yet, at_gv's all bank: at_clear)
-	ld b,ROW_BYTES
-1:	ld (hl),0
-	inc hl
-	djnz 1B
-	BANK B4_BANK
-	call at_clear
-	BANK GAME_BANK
 	ret
 
 spr_image:
@@ -842,65 +834,8 @@ spr_draw:
 .n = .n + 1
 	edup
 
-; ------------------------------------------------------------------------------------------
-; The river's colours (attributes, 8 by 8 dots): a cell all bank (land: AT_LAND, its dots
-; green; the bridge's road's AT_ROAD, black on white), all water (AT_WATER: paper blue, ink
-; black for the sprites), or both (AT_MIXED: paper blue, the bank's dots green; with the
-; road AT_WATER). The cells of a row of them by its 8 lines' gaps: each line's (at_make,
-; when it is made: at_gv, by its last 3 bits) its gaps' columns with water (wf to wlx) and all
-; water (ff to flx), the bank's elsewhere; the 8 lines' (this one and the 7 below it, made
-; before it) the row's attributes (at_buf: cl_line puts them before the line's code in the
-; ring). Each picture, past the cells' rows' last rows (pp_make's blocks: their next the
-; stubs, at_stubs), their line's (rd_top + 8 cy) into the screen's (at_copy)
-AT_LAND		equ $04
-AT_MIXED	equ $4C
-AT_WATER	equ $48
-AT_ROAD		equ $38
-
-; The cells' row's attributes (a stub's: A 8 cy, DE' its place, IY the next block; AF, the
-; registers kept: EX AF,AF', EXX) from its first line's (rd_top + 8 cy: before its code; a
-; black picture, or the line none: at_zero's)
-at_copy:
-	ld c,a
-	ld a,(pc_black)
-	or a
-	jr nz,.zero
-	ld a,(rd_top)
-	add a,c
-	ld l,a
-	ld h,high ln_lo
-	ld a,(hl)
-	inc h
-	ld h,(hl)
-	ld l,a
-	ld a,h
-	cp high ln_ring
-	jr c,.zero
-	ld bc,-ROW_BYTES
-	add hl,bc
-.copy	rept ROW_BYTES
-	ldi
-	endr
-	exx
-	ex af,af'
-	jp (iy)
-.zero	ld hl,at_zero
-	jr .copy
-; the stubs (at_make_stubs, at the start: AT_STUB bytes each): the cells' row cy's after its
-; last row's line (pp_make's blocks), then the next block: EX AF,AF', EXX, LD DE with its
-; place, LD A,8 cy, LD IY with the next block, JP at_copy
-AT_STUB		equ 14
 spr_draw_end:
 	ent
-at_stubs	equ spr_draw_end
-at_gv		equ $A500		; at_make's: 8 lines' gaps (16 bytes each)
-at_agg		equ at_gv + 128		; their 2 gaps'
-at_buf		equ at_agg + 8		; the row's (ROW_BYTES)
-at_zero		equ at_buf + ROW_BYTES	; a black row's (0s)
-at_top		equ at_zero + ROW_BYTES	; at_make's: the line's number, the road's row
-at_road		equ at_top + 1
-	assert at_road < dk_tab && at_stubs + AT_STUB * RIVER_LINES / 8 <= at_gv && high at_buf == high (at_buf + ROW_BYTES - 1)
-
 ; ------------------------------------------------------------------------------------------
 ; The decorations made moved (after pd_init; cq_deco puts them on a line): per width W
 ; (dk_list: in bank 1) and shift k (its first group c's last 3 bits: its first dot s = 6 k

@@ -21,7 +21,7 @@ LN_MAX		equ 15 * 4 + 3 + 2	; a line's code at most
 ; while pic_draw runs them: the screen at $4000)
 RING_BANK	equ 3
 ln_ring		equ $C000
-ln_ring_end	equ $FF00
+ln_ring_end	equ AT_SLOTS		; (colour.asm's blocks' rows' code past it)
 ; Rows 1-159's blocks (pic_draw's; made at the start, render_init.asm: pp_make), 8 bytes each:
 ; LD SP with the row's end (screen A at $4000), LD IY with the next block (the last row's:
 ; pp_end), JP (HL) (the row's line's code); in the Atari's RAM's free $0B00-$0FFF
@@ -29,7 +29,7 @@ pp_rows		equ ATARI + $0B00
 	assert pp_rows + 8 * (RIVER_LINES - 1) <= ATARI + $1000
 ; (a picture's lines, the 162 newest at most, always in the ring: their code at most LN_MAX
 ; each, and the ring's end left where the longest would not fit)
-	assert ln_ring_end - ln_ring >= 162 * (LN_MAX + ROW_BYTES) + LN_MAX + ROW_BYTES - 1
+	assert ln_ring_end - ln_ring >= 162 * LN_MAX + LN_MAX - 1
 ln_lo		equ ATARI + $0100	; each line's code's place (by its number; black_code: none)
 ln_hi		equ ATARI + $0200
 rl_dots		equ ATARI + $0300	; rl_run: clock A's dot (render_init.asm: rl_masks)
@@ -107,7 +107,16 @@ render_line:
 	BANK RING_BANK
 	ld a,e
 	call cl_line
-	BANK GAME_BANK
+	ld a,(at_done)			; a block's first line: the block below's cells' rows' code,
+	cp $FF				; then this one's (colour_a.asm)
+	jr z,1F
+	push af
+	inc a
+	and 31
+	call at_build
+	pop af
+	call at_build
+1:	BANK GAME_BANK
 	pop iy
 	pop ix
 cl_done:				; (the checks: a line's code made)
@@ -319,20 +328,13 @@ drot:	db $FF, $FF, $FF, $FF, $AA, $AA, $AA, $AA, $00, $00, $00, $00
 ; before's place, JP (IY) (IX spent)
 cl_line:
 	ld c,a				; (A: its number)
-	ld hl,(cl_ptr)			; HL: its place (where the longest fits, its cells' row's
-	ld de,-(ln_ring_end - LN_MAX - ROW_BYTES + 1)	; colours before it: at_make's)
+	ld hl,(cl_ptr)			; HL: its place (where the longest fits)
+	ld de,-(ln_ring_end - LN_MAX + 1)
 	add hl,de
 	ld hl,(cl_ptr)
 	jr nc,1F
 	ld hl,ln_ring
-1:	ex de,hl
-	ld hl,at_buf
-	push bc
-	ld bc,ROW_BYTES
-	ldir
-	pop bc
-	ex de,hl
-	ld e,c
+1:	ld e,c
 	ld d,high ln_lo
 	ex de,hl
 	ld (hl),e
@@ -1441,6 +1443,7 @@ pic_draw:
 	inc l
 	djnz 1B
 	ld (pc_sp),sp
+	call at_pic			; (the cells' rows' colours: their stubs in, or out; colour_a.asm)
 	ld hl,(pc_code)
 	ld bc,$FFFF			; (the lines' PUSH BC: black; PUSH AF: $AAAA, the light bank's)
 	ld de,$AAAA
