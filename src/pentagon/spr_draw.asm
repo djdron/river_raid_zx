@@ -76,22 +76,24 @@
 	or d
 	ld (hl),a
 	endm
-; Each entry that is on (in sd_order's order) into the screen by OR (SE_W 1: a single one
+; Each entry that is on (in spr_tab's order) into the screen by OR (SE_W 1: a single one
 ; by XOR: white on black), the screen's addresses' high bytes + A ($80: B): its rows' bytes
 ; one after another (3, 4, 7 a row, made moved), each with its bank in (an object's: SPR_BANK, its place by its map; a player's:
 ; PL_BANK). IX, IY spent
 spr_draw:
 	ld (sd_sp),sp			; (.w3, .w4, .m3: their data by POP, the interrupts off)
-	ld hl,sd_order
-	ld (sd_next),hl
-.entry	ld hl,(sd_next)			; the next by its rows (sd_order: render.asm's pic_sort)
-	ld a,(hl)
-	inc l
-	ld (sd_next),hl
-	cp $FF
+	xor a
+	ld (sd_next),a
+.entry	ld a,(sd_next)			; the next (spr_tab's order), those on
+	cp low (spr_tab + SPR_N * SE_SIZE)
 	ret z
 	ld l,a
+	add a,SE_SIZE
+	ld (sd_next),a
 	ld h,high spr_tab
+	ld a,(hl)
+	inc a
+	jr z,.entry
 .on	ld e,(hl)			; SE_ROW: DE its row's first byte (sd_rlo, sd_rhi) + SE_COL
 	ld d,high sd_rlo
 	inc l

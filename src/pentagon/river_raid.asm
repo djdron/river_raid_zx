@@ -159,7 +159,7 @@ restart:
 ; between not taken; the frame's rest, then the next picture's frame (its sprites' entries, the
 ; display's top line rd_top) but its rest, the picture ready (pic_start)
 ; (the picture from PIC_AT: what comes before it about PIC_BASE + PIC_SPRITE ticks a sprite,
-; the picture's, pic_sort's in it: a wait for the rest; tools/beam.py)
+; the picture's, the sprites' count in it: a wait for the rest; tools/beam.py)
 PIC_AT		equ 24000
 PIC_BASE	equ 9500
 PIC_SPRITE	equ 1750
@@ -176,9 +176,18 @@ main_frame:
 	call gf_a
 	ld a,(pic_phase)
 	cp PIC_READY
-	jr nz,1F
-	call pic_sort			; (render.asm: the sprites' order)
-.wait	ld hl,(PIC_AT - PIC_BASE) / 26	; (26 ticks a wait: less PIC_SPRITE a sprite; an all black
+	jp nz,1F
+.wait	ld c,0				; C: the sprites on
+K = 0
+	dup SLOTS + 5			; (SPR_N)
+	ld a,(spr_tab + K * 8)
+	inc a
+	jr z,$ + 3
+	inc c
+K = K + 1
+	edup
+	assert SLOTS + 5 == SPR_N && SE_SIZE == 8
+	ld hl,(PIC_AT - PIC_BASE) / 26	; (26 ticks a wait: less PIC_SPRITE a sprite; an all black
 	ld a,(pc_black)			; picture's rows quicker: PIC_BLACK more)
 	or a
 	jr z,5F
@@ -187,7 +196,7 @@ main_frame:
 	ld a,(gf_busy)			; (a reset's frame: its display none of the sprites' work,
 	or a				; the players' entries left as they were)
 	jr nz,3F
-	ld a,(sd_order + 31)		; (pic_sort: the sprites)
+	ld a,c				; (the sprites)
 	or a
 	jr z,3F
 	ld b,a
@@ -592,14 +601,18 @@ ay_fpal:	ds 256			; the AY's tones: N's fraction by AUDF (ay_tables)
 pl_trim:	ds 25 * 4		; the players' frames: their first row's picture, the rows
 	assert high pl_trim == high (pl_trim + 25 * 4 - 1)	; above it, the rows (render_init.asm)
 	align 256
-spr_tab:	ds SPR_N * SE_SIZE	; the sprites' entries (sprites.asm; render.asm's spr_draw: in
-	assert low spr_tab == 0 && SPR_N * SE_SIZE < 256	; a page)
+spr_tab:	ds SPR_N * SE_SIZE	; the sprites' entries (sprites.asm; spr_draw: in a page, in the
+	assert low spr_tab == 0 && SPR_N * SE_SIZE < 256	; order they are drawn in)
+se_bullet	equ spr_tab		; the bullet's, the missile's, the shell's first (small: any
+se_missile	equ se_bullet + SE_SIZE	; row), then the objects' slots (the display's bands: from the
+se_shell	equ se_missile + SE_SIZE	; top down), the tank's (after the bridge it is on), the
+se_objs		equ se_shell + SE_SIZE	; plane's last (always at the bottom)
+se_tank		equ se_objs + SLOTS * SE_SIZE
+se_plane	equ se_tank + SE_SIZE
+	assert se_plane + SE_SIZE == spr_tab + SPR_N * SE_SIZE
 bl_tab:		ds 16 * 3		; the bullet's row moved right 0-7 dots, even, odd (render_init.asm)
 	assert high bl_tab == high (bl_tab + 16 * 3 - 1)
 	align 64
-sd_order:	ds 17			; the sprites' entries on (their low bytes) in the order drawn,
-	ds 14				; then $FF (render.asm: pic_sort; spr_draw),
-	ds 1				; how many
 	display "low variables end: ",$
 	assert $ <= STACK_TOP - 256
 

@@ -30,7 +30,7 @@ obj_off:
 	ld a,(spr_on)
 	or a
 	ret z
-	ld hl,spr_tab
+	ld hl,se_objs
 	ld de,SE_SIZE
 	ld b,SLOTS
 1:	ld (hl),$FF
@@ -50,8 +50,9 @@ ds_obj:
 	add a,a
 	add a,a
 	add a,a
+	add a,low se_objs
 	ld ixl,a
-	ld ixh,high spr_tab
+	ld ixh,high se_objs
 	ld a,(ds_rows)
 	or a
 	ret z
@@ -100,13 +101,13 @@ spr_players:
 	ld a,(busy)
 	or a
 	ret nz
-	ld hl,spr_tab + SLOTS * SE_SIZE	; none shown, then those that are
-	ld de,SE_SIZE
-	ld b,5
-1:	ld (hl),$FF
-	add hl,de
-	djnz 1B
-	ld ix,spr_tab + SLOTS * SE_SIZE
+	ld a,$FF			; none shown, then those that are
+	ld (se_plane),a
+	ld (se_bullet),a
+	ld (se_tank),a
+	ld (se_missile),a
+	ld (se_shell),a
+	ld ix,se_plane
 	ld a,(PLANE_FRAME)		; the plane: its frame (0-9) at $AA
 	call .frame
 	jr z,1F
@@ -116,7 +117,7 @@ spr_players:
 	ld e,a
 	call sp_set
 1:
-	ld ix,spr_tab + (SLOTS + 1) * SE_SIZE
+	ld ix,se_bullet
 	ld a,(BULLET_Y)			; its bullet: 8 rows from bulletY (none at 1; not above $1C)
 	dec a
 	jr z,1F
@@ -158,13 +159,13 @@ spr_players:
 	ld a,(hl)
 	ld (ix + SE_PTR),a
 	ld (ix + SE_W),2
-1:	ld ix,spr_tab + (SLOTS + 2) * SE_SIZE
+1:	ld ix,se_tank
 	ld a,(TANK_KIND)		; the tank: its kind's frame (0-7; bit 7 destroyed) at tankY
 	and $7F
 	cp 8
 	jr nc,1F
 	call sp_tank			; (render.asm: by its mask, seen on any pattern)
-1:	ld ix,spr_tab + (SLOTS + 3) * SE_SIZE
+1:	ld ix,se_missile
 	ld a,(MISSILE_Y)		; the helicopter's missile: its row (from $1C), while it has
 	cp $1C				; a position
 	jr c,1F
@@ -176,7 +177,7 @@ spr_players:
 	ld hl,$8100
 	ld bc,1 << 8 | 4
 	call sp_set
-1:	ld ix,spr_tab + (SLOTS + 4) * SE_SIZE
+1:	ld ix,se_shell
 	ld a,(SHELL_FRAME)		; the shell: its frame (0-6) at shellY
 	cp 7
 	ret nc

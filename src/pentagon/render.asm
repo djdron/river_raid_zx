@@ -1157,8 +1157,8 @@ sp_tank:
 	ld a,(ix + SE_ROW)		; (off: $FF)
 	inc a
 	ret z
-	ld (ix + SE_ROW),a		; (its row its picture's, a row below its mask's: pic_sort puts
-	ld (ix + SE_W),5		; it after the bridge it is on, as by XOR; spr_draw a row up)
+	ld (ix + SE_ROW),a		; (its row its picture's, a row below its mask's; spr_draw a row
+	ld (ix + SE_W),5		; up)
 	ret
 ; sp_set's for the tank (A its H: + 4 the odd clock's, L its first row's t): TK_AT +
 ; (8 p + s) TK_N 6 + 6 t
@@ -1392,39 +1392,6 @@ pic_start:
 	ld (pic_phase),a
 	ret
 
-; The sprites' entries on (their low bytes) in sd_order, the order they are drawn in (from the
-; top down, as the beam's next picture comes: spr_draw), then $FF: the bullet's, the tank's,
-; the missile's, the shell's first, the objects' slots (the display's bands: from the top
-; down), the plane's last (always at the bottom)
-pic_sort:
-	ld de,sd_order			; E: the list's end
-	ld hl,spr_tab + (SLOTS + 1) * SE_SIZE
-	ld b,SPR_N - SLOTS - 1
-	call .add
-	ld l,low spr_tab
-	ld b,SLOTS
-	call .add
-	ld b,1
-	call .add
-	ld a,$FF
-	ld (de),a
-	ld a,e				; (and how many: main_frame's wait)
-	sub low sd_order
-	ld (sd_order + 31),a
-	ret
-; B entries from HL's, those on
-.add	ld a,(hl)			; (SE_ROW: $FF off)
-	inc a
-	jr z,1F
-	ld a,l
-	ld (de),a
-	inc e
-1:	ld a,l
-	add a,SE_SIZE
-	ld l,a
-	djnz .add
-	ret
-	assert high sd_order == high (sd_order + 31) && low spr_tab == 0
 
 
 ; The picture into screen A (main_frame: behind the beam, the interrupts off), RING_BANK in:
@@ -1782,7 +1749,7 @@ pd_width:	ds 1			; its width,
 pd_bitmap:	ds 2			; its bytes
 pd_row:		ds 1			; its row (255: not known)
 sd_w:		ds 1			; spr_draw: the entry's width,
-sd_next:	ds 2			; the next entry
+sd_next:	ds 1			; the next entry
 sd_sp:		ds 2			; the stack (the tank's rows by POP)
 pc_code:	ds 2			; pic_draw: the first row's code,
 pc_black:	ds 1			; all black,
