@@ -778,20 +778,32 @@ scroll_objects:
 	jr nc,.shifted			; nothing below to move
 	ld c,a
 	ld a,SLOTS - 1
-	sub c
-	ld c,a				; slots firstSlot..9 move to firstSlot+1..10
+	sub c				; slots firstSlot..9 move to firstSlot+1..10
+	ld b,0				; (0 after each LDDR too)
+	ld c,a
 	ld hl,SLOT_Y + SLOTS - 2
-	call .shift
+	ld de,SLOT_Y + SLOTS - 1
+	lddr
+	ld c,a
 	ld hl,SLOT_X + SLOTS - 2
-	call .shift
+	ld de,SLOT_X + SLOTS - 1
+	lddr
+	ld c,a
 	ld hl,SLOT_FLAGS + SLOTS - 2
-	call .shift
+	ld de,SLOT_FLAGS + SLOTS - 1
+	lddr
+	ld c,a
 	ld hl,SLOT_KIND + SLOTS - 2
-	call .shift
+	ld de,SLOT_KIND + SLOTS - 1
+	lddr
+	ld c,a
 	ld hl,SLOT_TYPE + SLOTS - 2
-	call .shift
+	ld de,SLOT_TYPE + SLOTS - 1
+	lddr
+	ld c,a
 	ld hl,SLOT_SIZE + SLOTS - 2
-	call .shift
+	ld de,SLOT_SIZE + SLOTS - 1
+	lddr
 .shifted
 	ld hl,SLOT_PARITY
 	ld a,(hl)
@@ -809,14 +821,6 @@ scroll_objects:
 	cp NO_SLOT
 	ret nc
 	inc (hl)
-	ret
-.shift	ld d,h
-	ld e,l
-	inc de
-	ld b,0
-	push bc
-	lddr
-	pop bc
 	ret
 
 ; ------------------------------------------------------------------------------------------
@@ -1047,8 +1051,10 @@ place_object:
 	ld (po_place),a
 	ld a,1				; nothing
 	ld (po_type),a
-	call .slot_hl
-	ld de,SLOT_FLAGS
+	ld a,(po_slot)
+	ld e,a
+	ld d,0
+	ld hl,SLOT_FLAGS
 	add hl,de
 	ld a,(BLOCK_FLAGS)
 	ld (hl),a
@@ -1126,8 +1132,10 @@ place_object:
 	ld a,(po_type)
 	cp $0F
 	jr z,.store
-	call .slot_hl
-	ld de,SLOT_FLAGS
+	ld a,(po_slot)
+	ld e,a
+	ld d,0
+	ld hl,SLOT_FLAGS
 	add hl,de
 	set 3,(hl)
 .store					; $AD37
@@ -1148,8 +1156,10 @@ place_object:
 	add a,$20
 	add a,b
 	ld b,a
-	call .slot_hl
-	ld de,SLOT_X
+	ld a,(po_slot)			; DE: the slot
+	ld e,a
+	ld d,0
+	ld hl,SLOT_X
 	add hl,de
 	ld (hl),b
 	ld a,(po_type)
@@ -1173,50 +1183,37 @@ place_object:
 	ld (MISSILE_X),a
 	ld a,(po_slot)
 	ld (SHOOTER_SLOT),a
-.kind	call .slot_hl
-	ld de,SLOT_KIND
+.kind	ld hl,SLOT_KIND
 	add hl,de
 	ld (hl),c
-	call .slot_hl
-	ld de,SLOT_TYPE
+	ld hl,SLOT_TYPE
 	add hl,de
 	ld (hl),c
 	ld a,(po_type)			; height and size of the type as chosen (8 for a shooter too)
 	ld c,a
-	ld l,a
-	ld h,0
-	ld de,ROM_OBJECT_HEIGHT
+	ld b,0
+	ld hl,ROM_OBJECT_SIZE
+	add hl,bc
+	ld a,(hl)
+	ld hl,SLOT_SIZE
 	add hl,de
+	ld (hl),a
+	ld hl,ROM_OBJECT_HEIGHT
+	add hl,bc
 	ld a,(hl)
 	add a,4
 	ld (ENTERING_LINES),a
 	ld b,a
-	ld l,c
-	ld h,0
-	ld de,ROM_OBJECT_SIZE
-	add hl,de
-	ld c,(hl)
-	call .slot_hl
-	ld de,SLOT_SIZE
-	add hl,de
-	ld (hl),c
 	ld a,$61
 	sub b
-	ld b,a
-	call .slot_hl
-	ld de,SLOT_Y
+	ld hl,SLOT_Y
 	add hl,de
-	ld (hl),b
+	ld (hl),a
 	ld a,(LINE_IN_BLOCK)
 	ld hl,TANK_KIND
 	or (hl)
 	ret nz
 	jp place_tank
-.slot_hl
-	ld a,(po_slot)
-	ld l,a
-	ld h,0
-	ret
 
 ; ------------------------------------------------------------------------------------------
 ; $AD8E-$AE93: at a block start, maybe a tank on a road.
