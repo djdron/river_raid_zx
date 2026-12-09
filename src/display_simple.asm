@@ -39,6 +39,7 @@ display:
 .slot	ld a,(ds_current)
 	cp SLOTS
 	jp nc,.end
+.in
 	ifdef PNBUILD
 	ld c,(iy + SLOT_Y - SLOT_KIND)	; C: Y (by the kind's: the Pentagon's tables moved)
 	ld a,(iy + 0)			; an empty slot (kinds 0, 1: the empty shape): none of it
@@ -106,29 +107,39 @@ display:
 	ld (ds_rowp),de
 	assert low ROM_SHAPES == 0
 	call ds_obj			; (its sprite(s))
-	ld a,(iy + 0)			; P3PF: the edge, only for the kinds that turn at it (8-$0D;
-	sub 8				; the others 0)
-	cp 6
-	sbc a,a
-	call nz,ds_edge_test
-	rrca				; into the slot's flags (bit 0: $02 or 0)
-	ld b,a
-	ifdef PNBUILD
-	ld a,(iy + SLOT_FLAGS - SLOT_KIND)
-	and $FE
-	or b
-	ld (iy + SLOT_FLAGS - SLOT_KIND),a
-	assert SLOT_FLAGS - SLOT_KIND + SLOTS <= 127 && SLOT_Y - SLOT_KIND + SLOTS <= 127
-	else
-	ld a,(ds_current)
+	ifndef PNBUILD
+	ld a,(ds_current)		; HL: its flags
 	add a,low SLOT_FLAGS
 	ld l,a
 	ld h,high SLOT_FLAGS
-	ld a,(hl)
-	and $FE
-	or b
-	ld (hl),a
 	endif
+	ld a,(iy + 0)			; P3PF: the edge, only for the kinds that turn at it (8-$0D;
+	sub 8				; the others none), into the slot's flags' bit 0
+	cp 6
+	jr nc,.off
+	ifndef PNBUILD
+	push hl
+	endif
+	call ds_edge_test		; ($02 or 0)
+	ifndef PNBUILD
+	pop hl
+	endif
+	or a
+	jr z,.off
+	ifdef PNBUILD
+	set 0,(iy + SLOT_FLAGS - SLOT_KIND)
+	else
+	set 0,(hl)
+	endif
+	jr .flagged
+.off
+	ifdef PNBUILD
+	res 0,(iy + SLOT_FLAGS - SLOT_KIND)
+	assert SLOT_FLAGS - SLOT_KIND + SLOTS <= 127 && SLOT_Y - SLOT_KIND + SLOTS <= 127
+	else
+	res 0,(hl)
+	endif
+.flagged
 	ld a,(ds_counter)		; the object's lines, for the three (dh_obj): its first,
 	sub $44				; past its last
 	ld e,a
@@ -160,10 +171,12 @@ display:
 	jr z,.next
 	ld a,(ds_current)
 	ld (HIT_PLANE_OBJECT),a
-.next	ld hl,ds_current
+.next	inc iy
+	ld hl,ds_current
 	inc (hl)
-	inc iy
-	jp .slot
+	ld a,(hl)
+	cp SLOTS
+	jp c,.in
 .end
 	ifdef TEST
 	call test_ghost
