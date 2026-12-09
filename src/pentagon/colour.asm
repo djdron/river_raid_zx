@@ -49,10 +49,10 @@ at_make:
 	ld c,AT_ROAD
 	ld d,AT_WATER
 1:	ld hl,at_buf
-	ld b,ROW_BYTES
-2:	ld (hl),c
+	rept ROW_BYTES
+	ld (hl),c
 	inc l
-	djnz 2B
+	endr
 	ld h,high rl_dots		; the first gap: from rl_n's clock to rl_n + 1's (an island's
 	ld a,(rl_n)			; left edge first, rl_n + 2 - 4)
 	ld l,a
