@@ -875,9 +875,7 @@ pn_deco:
 	ld (pd_width),a
 	ld a,d
 	ld (pd_byte),a
-	push hl
-	push de
-	push bc
+	exx				; (HL, DE, BC kept: the shadow ones spent)
 	ld a,(pd_width)			; its row (pd_row): 0 at its first bytes, the last one's next
 	add a,a				; after the last one's, else not known (255)
 	ld l,a
@@ -911,9 +909,7 @@ pn_deco:
 	inc a
 2:	ld (pd_row),a
 	ld (pd_bitmap),de
-	pop bc
-	pop de
-	pop hl
+	exx
 	ld a,1
 	ld (pd_on),a
 	ret
