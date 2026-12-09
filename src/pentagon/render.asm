@@ -190,8 +190,8 @@ rl_make:
 
 ; A decoration's row on the line being made (pn_deco's: its 4-clock groups c from pd_byte - 5,
 ; 6 dots each from dot 6 c), by its block (dk_gen's: made moved; its row's, its first group's
-; last 3 bits'): its words on the river (cq_w0 to cq_w1), their mask's place (dk_m; their
-; picture's dk_o on), bytes (dk_n), bank (dk_bank). Z: none (its row not known: pd_row 255)
+; last 3 bits'): its words on the river (cq_w0 to cq_w1), their mask's place (dk_m: each
+; byte its picture's after it), bytes (dk_n), bank (dk_bank). Z: none (its row not known: pd_row 255)
 dk_find:
 	ld a,(pd_row)
 	inc a
@@ -221,10 +221,7 @@ dk_find:
 	inc hl
 	ld d,(hl)
 	inc hl
-	ld a,(hl)			; its words (nw): its picture 2 nw bytes on
-	ld b,a
-	add a,a
-	ld (dk_o),a
+	ld b,(hl)			; its words (nw)
 	ld a,(pd_row)			; DE: its row's block: its first + row * nw * 4
 	ld l,a
 	ld h,0
@@ -259,6 +256,7 @@ dk_find:
 	sub 3
 	jr nc,3F
 	neg
+	add a,a				; (4 bytes a word: its mask's and picture's, by pairs)
 	add a,a
 	add a,e
 	ld e,a
@@ -299,21 +297,16 @@ dk_put:
 	ld e,a
 	ld d,high rl_buf
 	ld hl,(dk_m)
-	ld a,(dk_o)
-	ld c,a
-	ld b,0
 	ld a,(dk_n)
-	ld ixl,a
-1:	ld a,(de)
+	ld b,a
+1:	ld a,(de)			; (its mask's byte, then its picture's)
 	and (hl)
-	add hl,bc
-	or (hl)
-	ld (de),a
-	sbc hl,bc
 	inc hl
+	or (hl)
+	inc hl
+	ld (de),a
 	inc e
-	dec ixl
-	jr nz,1B
+	djnz 1B
 	BANK GAME_BANK
 	ret
 
@@ -1710,8 +1703,7 @@ cq_hi:		ds 1			; the patterns' pieces,
 cq_on:		ds 1			; the line by them (cl_line: cq_body)
 cq_w0:		ds 1			; a decoration's words on it (dk_find): its first, its last
 cq_w1:		ds 1			; (255: none)
-dk_m:		ds 2			; dk_find: its mask's place,
-dk_o:		ds 1			; its picture's from it,
+dk_m:		ds 2			; dk_find: its mask's place (its picture's bytes after each),
 dk_n:		ds 1			; its bytes,
 dk_bank:	ds 1			; their bank ($7FFD's)
 rl_pd:		ds 1			; a decoration's row on the line (pncheck)
