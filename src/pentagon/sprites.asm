@@ -30,12 +30,12 @@ obj_off:
 	ld a,(spr_on)
 	or a
 	ret z
-	ld hl,se_objs
-	ld de,SE_SIZE
-	ld b,SLOTS
-1:	ld (hl),$FF
-	add hl,de
-	djnz 1B
+	ld a,$FF
+.k = 0
+	dup SLOTS
+	ld (se_objs + .k * SE_SIZE),a
+.k = .k + 1
+	edup
 	ret
 
 ; The object of slot ds_current (display_simple's: ds_rowp its first row, going down in
