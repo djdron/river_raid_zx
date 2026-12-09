@@ -114,20 +114,25 @@ spr_draw:
 	ld a,(hl)
 	ld ixh,a
 	inc l
-	ld a,(hl)			; SE_W
-	ld (sd_w),a
-	inc l
-	ld c,(hl)			; SE_PTR
-	inc l
-	ld b,(hl)
+	ld a,(hl)			; SE_W (IYH)
+	ld iyh,a
+	inc l				; (SE_PTR)
 	cp 2				; (the bullet: its row in IX, C)
-	jr z,.go
+	jr z,.bl
 	cp 5				; (the tank: TK_BANK's)
+	ld a,TK_BANK | ROM_48
 	jr z,.tk
-	ld a,b				; BC: an object's place by its map (SPR_BANK in); a player's
-	cp high $C000			; (PL_BANK in)
+	inc l				; BC: an object's place by its map (SPR_BANK in); a player's
+	ld a,(hl)			; (PL_BANK in)
+	cp high $C000
+	ld a,PL_BANK | ROM_48
 	jr nc,.pl
-	BANK_BC SPR_BANK
+	ld a,SPR_BANK | ROM_48
+	ld bc,P7FFD
+	out (c),a
+	ld b,(hl)
+	dec l
+	ld c,(hl)
 	ld a,b				; (sd_base's: its word's)
 	and 7
 	add a,a
@@ -158,9 +163,21 @@ spr_draw:
 	ld b,h
 	ld c,l
 	jr .go
-.pl	BANK_BC PL_BANK
+.bl	ld c,(hl)			; (the bullet's SE_PTR)
+	inc l
+	ld b,(hl)
 	jr .go
-.tk	BANK_BC TK_BANK
+.pl	ld bc,P7FFD			; (A: the bank)
+	out (c),a
+	ld b,(hl)
+	dec l
+	ld c,(hl)
+	jr .go
+.tk	ld bc,P7FFD
+	out (c),a
+	ld c,(hl)
+	inc l
+	ld b,(hl)
 	ld a,d				; (its mask's first row a line up: SE_ROW its picture's)
 	dec d
 	and 7
@@ -174,7 +191,7 @@ spr_draw:
 	ld d,a
 .go	ld h,d				; HL: its first byte on the screen
 	ld l,e
-	ld a,(sd_w)
+	ld a,iyh
 	cp 3
 	jp z,.w3
 	cp 5

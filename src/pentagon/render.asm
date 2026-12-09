@@ -1748,7 +1748,6 @@ pd_byte:	ds 1			; its byte,
 pd_width:	ds 1			; its width,
 pd_bitmap:	ds 2			; its bytes
 pd_row:		ds 1			; its row (255: not known)
-sd_w:		ds 1			; spr_draw: the entry's width,
 sd_next:	ds 1			; the next entry
 sd_sp:		ds 2			; the stack (the tank's rows by POP)
 pc_code:	ds 2			; pic_draw: the first row's code,
