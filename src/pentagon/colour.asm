@@ -151,6 +151,20 @@ at_install:
 	ld de,spr_draw
 	ld bc,spr_draw_end - spr_draw
 	ldir
+	ld hl,AN_FROM			; ay_noise (sound_ay_noise.asm)
+	ld de,AY_NOISE_AT
+	ld bc,an_end - AY_NOISE_AT
+	ldir
+	ld a,$FF			; (no envelope to start; the noise through a tone)
+	ld (ay_shape),a
+	ld a,1
+	ld (snd_mode),a
+	ld bc,$FFFD			; the noise's period: 31 (its slowest) always
+	ld a,6
+	out (c),a
+	ld b,$BF
+	ld a,31
+	out (c),a
 	ld hl,ay_regs			; ay_shown: none of ay_regs (ay_out: all of them first)
 	ld de,ay_shown
 	ld b,AYR

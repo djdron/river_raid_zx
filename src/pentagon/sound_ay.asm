@@ -8,20 +8,22 @@
 AY_LAST		equ $FF			; the chip: $FF (ay_off)
 AY_KEEP		equ 2			; (ay_tones.asm: POKEY's channel 2 (1) not a tone: B kept)
 
-; ay_regs, in ay_out's order: 0-5, 7-10
-AYR		equ 10
+; ay_regs, in ay_out's order: 0-12 (the envelope's shape apart: ay_shape)
+AYR		equ 13
 AY_P1		equ ay_regs + 0		; 1: A
 AY_P2		equ ay_regs + 2		; 2: B
 AY_P3		equ ay_regs + 4		; 3: C
 AY_P4		equ ay_regs + 2		; 4: B
-AY_X1		equ ay_regs + 6
-AY_X2		equ ay_regs + 6
-AY_X3		equ ay_regs + 6
-AY_X4		equ ay_regs + 6
-AY_V1		equ ay_regs + 7
-AY_V2		equ ay_regs + 8
-AY_V3		equ ay_regs + 9
-AY_V4		equ ay_regs + 8
+AY_N		equ ay_regs + 6		; the noise's period
+AY_X1		equ ay_regs + 7
+AY_X2		equ ay_regs + 7
+AY_X3		equ ay_regs + 7
+AY_X4		equ ay_regs + 7
+AY_V1		equ ay_regs + 8
+AY_V2		equ ay_regs + 9
+AY_V3		equ ay_regs + 10
+AY_V4		equ ay_regs + 9
+AY_E		equ ay_regs + 11	; the envelope's period (2)
 AY_B1		equ 0
 AY_B2		equ 1
 AY_B3		equ 2
@@ -29,7 +31,7 @@ AY_B4		equ 1
 
 	macro AY_MIXERS
 	ld a,$3F
-	ld (ay_regs + 6),a
+	ld (AY_X1),a
 	endm
 
 	if high $ != high ($ + 15)		; (ay_tones.asm's ay_vol first: in one page)
@@ -37,7 +39,7 @@ AY_B4		equ 1
 	endif
 	include "ay_tones.asm"
 
-ay_done	equ ay_out
+ay_done:	jp ay_noise		; (sound_ay_noise.asm: with spr_draw, bank 0 full)
 
 ; ay_out's register r from (HL) if not (DE) (BC $FFFD on entry and after)
 	macro AY_PUT r
@@ -58,10 +60,25 @@ ay_out:	ld bc,$FFFD
 	AY_PUT 3
 	AY_PUT 4
 	AY_PUT 5
+	inc hl				; (6, the noise's period: 31 always, at_install's)
+	inc e
 	AY_PUT 7
 	AY_PUT 8
 	AY_PUT 9
 	AY_PUT 10
+	ld a,(ay_shape)			; the envelope started again ($FF: not): its period, its shape
+	inc a
+	ret z
+	ld hl,AY_E
+	ld a,11
+	call ay_put
+	inc hl
+	ld a,12
+	call ay_put
+	ld hl,ay_shape
+	ld a,13
+	call ay_put
+	ld (hl),b			; ($FF)
 	ret
 	assert high ay_shown == high (ay_shown + AYR - 1)
 ay_put:	out (c),a
@@ -71,4 +88,5 @@ ay_put:	out (c),a
 	out (c),a
 	ld b,$FF
 	ret
+
 

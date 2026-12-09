@@ -593,6 +593,10 @@ shown_scr:	ds 1			; screen A's attributes still black (pic_draw)
 pic_phase:	ds 1			; the picture: PIC_NEED, PIC_READY
 ay_regs:	ds AYR			; ay_frame: the AY's tones (ay_out's order; sound_ay.asm)
 ay_mask:	ds 1			; (ay_tones.asm's: the channels on the AY)
+snd_mode:	ds 1			; the noise on the AY (sound_ay.asm: S the next one)
+snd_keys:	ds 1			; (S last frame)
+ay_shape:	ds 1			; the envelope's shape to start ($FF: none)
+ay_bvol:	ds 1			; B's noise's volume last frame (mode 2's envelope)
 ay_ftab:	ds 2			; (ay_tones.asm: PAL's or NTSC's)
 ay_fpal:	ds 256			; the AY's tones: N's fraction by AUDF (ay_tables)
 pl_trim:	ds 25 * 4		; the players' frames: their first row's picture, the rows
@@ -629,7 +633,15 @@ sd_image:
 	disp SPR_DRAW_AT
 	include "spr_draw.asm"
 	ent
+AY_NOISE_AT	equ ay_fntsc + 256	; (over the cartridge's 6502 code, not used: dk_tab after it)
+an_image:
+	disp AY_NOISE_AT
+	include "sound_ay_noise.asm"	; (there: bank 0 and page $8000 full)
+an_end:
+	ent
 b4_end:
+	assert an_end <= dk_tab
+AN_FROM		equ B4_AT + an_image - b4_image
 AT_CODE		equ spr_draw_end	; (colour_a.asm's place, past spr_draw)
 AT_CA_FROM	equ B4_AT + ca_image - b4_image
 SD_FROM		equ B4_AT + sd_image - b4_image
