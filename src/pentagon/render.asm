@@ -190,6 +190,40 @@ dk_find:
 	ld a,(pd_row)
 	inc a
 	ret z
+	dec a				; the row after the last one's, the same byte and width (most
+	ld b,a				; lines: dkc_*): its block a row on, the words the same
+	ld a,(dkc_row)
+	inc a
+	cp b
+	jr nz,.new
+	ld a,(pd_byte)
+	ld hl,dkc_byte
+	cp (hl)
+	jr nz,.new
+	ld a,(pd_width)
+	inc hl
+	cp (hl)
+	jr nz,.new
+	ld a,b
+	ld (dkc_row),a
+	ld hl,(dkc_w0)
+	ld (cq_w0),hl
+	ld a,l
+	inc a
+	ret z				; (none: Z)
+	ld hl,(dk_m)
+	ld de,(dkc_step)
+	add hl,de
+	ld (dk_m),hl
+	ret				; (NZ)
+.new	ld a,b
+	ld (dkc_row),a
+	ld a,(pd_byte)
+	ld (dkc_byte),a
+	ld a,(pd_width)
+	ld (dkc_width),a
+	ld hl,$FFFF			; (none yet)
+	ld (dkc_w0),hl
 	ld a,(pd_byte)			; C: its first group + 8
 	add a,8 - 5
 	ld c,a
@@ -277,6 +311,12 @@ dk_find:
 	ld a,h
 	sub 3
 	ld (cq_w1),a
+	ld hl,(cq_w0)
+	ld (dkc_w0),hl
+	ld a,c				; its rows' blocks: 4 nw bytes apart
+	add a,a
+	add a,a
+	ld (dkc_step),a
 	or 1				; (NZ)
 	ret
 
@@ -1700,6 +1740,11 @@ cq_w1:		ds 1			; (255: none)
 dk_m:		ds 2			; dk_find: its mask's place (its picture's bytes after each),
 dk_n:		ds 1			; its bytes,
 dk_bank:	ds 1			; their bank ($7FFD's)
+dkc_row:	db 0			; dk_find's last: its row,
+dkc_byte:	db 0			; byte,
+dkc_width:	db 0			; width,
+dkc_w0:		dw $FFFF		; words (cq_w0, cq_w1; $FF: none),
+dkc_step:	dw 0			; its blocks' distance (4 nw)
 rl_pd:		ds 1			; a decoration's row on the line (pncheck)
 rl_col:		ds 1			; the line's colour (rl_banks: the Atari's)
 rl_ph:		ds 1			; its place's last 2 bits (its patterns: rl_banks)
