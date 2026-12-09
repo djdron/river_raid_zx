@@ -108,48 +108,52 @@ print_bcd:
 	ld a,(ATTRACT_FLAGS)
 	rla
 	ret c
-	ld a,e				; the same digits as printed there last: nothing to do
-	ld ix,pb_cache			; (pb_cache: per place, the digits' base and the BCD bytes)
+	push de				; the same digits as printed there last: nothing to do
+	ld a,e				; (pb_cache: per place, the digits' base and the BCD bytes)
+	ld de,pb_cache
 	cp low (PANEL + PANEL_SCORE)
 	jr z,.slot
-	ld ix,pb_cache + 4
+	ld de,pb_cache + 4
 	cp low (PANEL + PANEL_HIGH_SCORE)
 	jr z,.slot
-	ld ix,pb_cache + 8
+	ld de,pb_cache + 8
 	cp low (PANEL + PANEL_BRIDGES)
 	jr z,.slot
-	ld ix,pb_cache + 12		; the other bridges: over the lives (show_lives prints them
+	ld de,pb_cache + 12		; the other bridges: over the lives (show_lives prints them
 	ld a,$FF			; again)
 	ld (sl_last),a
-.slot	ld a,c
-	cp (ix + 0)
+.slot	ld a,(de)
+	cp c
 	jr nz,.new
-	push ix
+	push de
 	push hl
 	push bc
-.cmp	ld a,(hl)
-	cp (ix + 1)
+.cmp	inc de
+	ld a,(de)
+	cp (hl)
 	jr nz,.diff
 	inc hl
-	inc ix
 	djnz .cmp
 	pop bc
 	pop hl
-	pop ix
+	pop de
+	pop de
 	ret
 .diff	pop bc
 	pop hl
-	pop ix
-.new	ld (ix + 0),c
+	pop de
+.new	ld a,c
+	ld (de),a
 	push hl
 	push bc
-.keep	ld a,(hl)
-	ld (ix + 1),a
+.keep	inc de
+	ld a,(hl)
+	ld (de),a
 	inc hl
-	inc ix
 	djnz .keep
 	pop bc
 	pop hl
+	pop de
 	ld a,1
 	ld (pb_leading),a
 .byte	ld a,(hl)
