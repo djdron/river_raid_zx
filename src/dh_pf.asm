@@ -24,6 +24,33 @@
 2:
 	endm
 
+; DH_GAP's, B lines from L on, then to `done` (the box inside gap 1 by a loop of its own: its
+; end's page kept in H, its end then its start)
+	macro DH_GAP1 g1, g2, fail, done
+	ld h,high g1 + 1
+.l1	ld a,(hl)
+	cp e
+	jr c,.g2
+	dec h
+	ld a,d
+	cp (hl)
+	inc h
+	jr c,.g2
+.nx	inc l
+	djnz .l1
+	jr done
+.g2	ld h,high g2
+	ld a,d
+	cp (hl)
+	jp c,fail
+	inc h
+	ld a,(hl)
+	cp e
+	jp c,fail
+	ld h,high g1 + 1
+	jr .nx
+	endm
+
 ; NZ: sprite IX's rows meet the playfield on a river line. DE: what is looked for, .tedge the
 ; edge (the tank), .tbank the bank (the plane), .tunder either (the missile, the bullet); B:
 ; the dots' table (edge_lo, or edge2_lo for size 1); A: the gaps a line's box is looked up in
@@ -105,13 +132,8 @@ dh_pf:
 	inc l
 	djnz .qeb
 	jr .qn
-.qe	DH_GAP eg_e1, eg_e3, .qf
-	inc l
-	djnz .qe
-	jr .qn
-.qb	DH_GAP bg_e1, bg_e3, .qf
-	inc l
-	djnz .qb
+.qe	DH_GAP1 eg_e1, eg_e3, .qf, .qn
+.qb	DH_GAP1 bg_e1, bg_e3, .qf, .qn
 .qn	pop de
 	pop bc
 	xor a
