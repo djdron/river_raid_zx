@@ -138,9 +138,8 @@ rl_make:
 	inc e
 	endr
 	assert bg_e1 == eg_s4 + 256 && bg_s4 == eg_e1 + 7 * 256 && high rl_n == high (rl_n + 7)
-	ld a,l
-	push af
-	and 3				; its patterns: the bank, the edge, the water (drot)
+	ld a,l				; its patterns (drot's): the edge's AA, 55 by its place, the
+	and 3				; water's none (the bank's: rl_banks)
 	ld (rl_ph),a
 	ld e,a
 	add a,a
@@ -149,18 +148,13 @@ rl_make:
 	add a,a
 	add a,low drot
 	ld (rl_pat),a
-	ld l,a
-	ld h,high drot
-	ld a,(hl)
-	ld (rl_bank),a
-	ld de,4
-	add hl,de
-	ld a,(hl)
-	ld (rl_edge),a
-	add hl,de
-	ld a,(hl)
+	ld a,$AA
+	bit 0,e
+	jr z,1F
+	ld a,$55
+1:	ld (rl_edge),a
+	xor a
 	ld (rl_water),a
-	pop af
 	call rl_banks
 	ld a,255			; (no decoration's words: cq_bank)
 	ld (cq_w1),a
