@@ -8,8 +8,8 @@
 AY_LAST		equ $FF			; the chip: $FF (ay_off)
 AY_KEEP		equ 2			; (ay_tones.asm: POKEY's channel 2 (1) not a tone: B kept)
 
-; ay_regs, in ay_out's order: 0-12 (the envelope's shape apart: ay_shape)
-AYR		equ 13
+; ay_regs, in ay_out's order: 0-10 (6 not put out: 31 always)
+AYR		equ 11
 AY_P1		equ ay_regs + 0		; 1: A
 AY_P2		equ ay_regs + 2		; 2: B
 AY_P3		equ ay_regs + 4		; 3: C
@@ -23,7 +23,6 @@ AY_V1		equ ay_regs + 8
 AY_V2		equ ay_regs + 9
 AY_V3		equ ay_regs + 10
 AY_V4		equ ay_regs + 9
-AY_E		equ ay_regs + 11	; the envelope's period (2)
 AY_B1		equ 0
 AY_B2		equ 1
 AY_B3		equ 2
@@ -66,19 +65,6 @@ ay_out:	ld bc,$FFFD
 	AY_PUT 8
 	AY_PUT 9
 	AY_PUT 10
-	ld a,(ay_shape)			; the envelope started again ($FF: not): its period, its shape
-	inc a
-	ret z
-	ld hl,AY_E
-	ld a,11
-	call ay_put
-	inc hl
-	ld a,12
-	call ay_put
-	ld hl,ay_shape
-	ld a,13
-	call ay_put
-	ld (hl),b			; ($FF)
 	ret
 	assert high ay_shown == high (ay_shown + AYR - 1)
 ay_put:	out (c),a

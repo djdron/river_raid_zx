@@ -155,9 +155,7 @@ at_install:
 	ld de,AY_NOISE_AT
 	ld bc,an_end - AY_NOISE_AT
 	ldir
-	ld a,$FF			; (no envelope to start; the noise through a tone)
-	ld (ay_shape),a
-	ld a,1
+	ld a,1				; (the noise on)
 	ld (snd_mode),a
 	ld bc,$FFFD			; the noise's period: 31 (its slowest) always
 	ld a,6
