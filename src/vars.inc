@@ -11,7 +11,11 @@ ATARI			equ ATARI_BASE
 	assert ATARI % 256 == 0
 
 SECTION_BANK_COLOUR	equ ATARI + $0B		; bank colour of the section ($D2/$D6)
+	ifndef PNBUILD
 SLOT_Y			equ ATARI + $0C		; 11 slots: vertical position, +1 per generated line
+	else
+SLOT_Y			equ ATARI + $0540	; (the Pentagon: by SLOT_KIND, display's IY + $40; its
+	endif					; checks take them from here to $0C, $42)
 BLOCK_FLAGS		equ ATARI + $23		; $80 run-up to a bridge, $10 new block, $04 bank shade
 PREV_SECTION_WIDTH	equ ATARI + $2C
 ISLAND_FLAGS		equ ATARI + $2D		; $80 island, $40 opening
@@ -30,7 +34,11 @@ SHELL_SPEED		equ ATARI + $3E
 SHELL_SPEED_FRAC	equ ATARI + $3F
 SHELL_Y			equ ATARI + $40
 TANK_FIRES		equ ATARI + $41
+	ifndef PNBUILD
 SLOT_FLAGS		equ ATARI + $42		; 11 slots: $80 bridge, $40 awake, $08 facing left
+	else
+SLOT_FLAGS		equ ATARI + $054B	; (the Pentagon: IY + $4B)
+	endif
 FIRST_SLOT		equ ATARI + $4D		; slots fill from 10 down
 ENTERING_SLOT		equ ATARI + $4E		; 11 = none
 FLASH_LINES		equ ATARI + $4F

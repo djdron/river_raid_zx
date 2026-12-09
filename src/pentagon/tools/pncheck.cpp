@@ -33,6 +33,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "spectrum.h"
@@ -623,6 +624,14 @@ int main(int argc, char **argv) {
 	static int beamRow = -1, beamSprRow = 0, beamSprRows = 0;
 	static FILE *beamFile = beamPath ? std::fopen(beamPath, "w") : nullptr;
 	const uint16_t cycleAt = symbol(dir, "main_frame.cycle");
+	// The Atari's variables a build may keep elsewhere than the Atari's RAM's place (the
+	// Pentagon: by SLOT_KIND, for display's IY): their symbols, their places in the Atari's RAM
+	struct Moved { uint16_t addr; int at, n; };
+	std::vector<Moved> moved;
+	for (const auto &m : std::initializer_list<std::tuple<const char *, int, int>>{{"SLOT_Y", 0x0C, 11}, {"SLOT_FLAGS", 0x42, 11}}) {
+		const uint16_t a = symbol(dir, std::get<0>(m));
+		if (a != atari + std::get<1>(m)) moved.push_back({a, std::get<1>(m), std::get<2>(m)});
+	}
 	// PNCYC=file: each cycle (a picture's): its number, its frames, its work's ticks (not the HALT's,
 	// not main_frame's wait): the same game, cycle by cycle, for two builds (tools/cycles.py)
 	FILE *cycFile = std::getenv("PNCYC") ? std::fopen(std::getenv("PNCYC"), "w") : nullptr;
@@ -764,6 +773,9 @@ int main(int argc, char **argv) {
 		}
 		std::memset(mine, 0, sizeof mine);
 		for (int a = 0; a < 0x2000; a++) mine[a] = readZ80(comp, uint16_t(atari + a));
+		// (the Atari's variables a build keeps elsewhere: by their symbols, back to the Atari's places)
+		for (const Moved &m : moved)
+			for (int i = 0; i < m.n; i++) { mine[m.at + i] = readZ80(comp, uint16_t(m.addr + i)); mine[m.addr - atari + i] = 0; }
 		mine[0x3FB3] = readZ80(comp, textLoAt);
 		std::memset(ref, 0, sizeof ref);
 		game.saveToRam(ref);

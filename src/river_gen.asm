@@ -782,7 +782,7 @@ scroll_objects:
 	inc (hl)
 	ld l,low MISSILE_Y
 	inc (hl)
-	ld l,low SLOT_Y
+	ld hl,SLOT_Y			; (the Pentagon's not in page 0)
 	rept SLOTS
 	inc (hl)
 	inc l

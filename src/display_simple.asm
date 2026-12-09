@@ -39,6 +39,14 @@ display:
 .slot	ld a,(ds_current)
 	cp SLOTS
 	jp nc,.end
+	ifdef PNBUILD
+	ld c,(iy + SLOT_Y - SLOT_KIND)	; C: Y (by the kind's: the Pentagon's tables moved)
+	ld a,(iy + 0)			; an empty slot (kinds 0, 1: the empty shape): none of it
+	cp 2
+	jp c,.next
+	ld e,a				; E: the kind
+	ld a,(iy + SLOT_FLAGS - SLOT_KIND)
+	else
 	assert low SLOT_Y + SLOTS <= $100 && low SLOT_FLAGS + SLOTS <= $100 && high SLOT_Y == high SLOT_FLAGS
 	add a,low SLOT_Y		; Y and the flags (page 0 of the Atari's RAM)
 	ld l,a
@@ -51,6 +59,7 @@ display:
 	jp c,.next
 	ld e,a				; E: the kind
 	ld a,(hl)
+	endif
 	ld (ds_flags),a
 	ld d,a				; D: the flags
 	ld a,c				; the start
@@ -104,6 +113,13 @@ display:
 	call nz,ds_edge_test
 	rrca				; into the slot's flags (bit 0: $02 or 0)
 	ld b,a
+	ifdef PNBUILD
+	ld a,(iy + SLOT_FLAGS - SLOT_KIND)
+	and $FE
+	or b
+	ld (iy + SLOT_FLAGS - SLOT_KIND),a
+	assert SLOT_FLAGS - SLOT_KIND + SLOTS <= 127 && SLOT_Y - SLOT_KIND + SLOTS <= 127
+	else
 	ld a,(ds_current)
 	add a,low SLOT_FLAGS
 	ld l,a
@@ -112,6 +128,7 @@ display:
 	and $FE
 	or b
 	ld (hl),a
+	endif
 	ld a,(ds_counter)		; the object's lines, for the three (dh_obj): its first,
 	sub $44				; past its last
 	ld e,a
