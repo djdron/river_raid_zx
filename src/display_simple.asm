@@ -177,14 +177,19 @@ ds_edge_test:
 	ld a,(ds_rows)
 	ld b,a
 	ld c,a
-.row	ld h,high eg_e1			; first the object's box (X to X + its width) against the
-	ld a,e				; line's water gaps (eg_*): inside one, no edge pixel near;
-	cp (hl)				; gap 1 first (.row2: gap 2 first)
-	jr c,.a2
+.row	ld h,high eg_s2			; first the object's box (X to X + its width) against the
+.r1	ld a,(hl)			; line's water gaps (eg_*): inside one, no edge pixel near;
+	cp d				; gap 1 first (.row2: gap 2 first): its end past the box,
+	jr c,.a2			; its start not after it
+	dec h
+	ld a,e
+	cp (hl)
 	inc h
-	ld a,(hl)
-	cp d
-	jr nc,.row_on
+	jr c,.a2
+	inc l
+	djnz .r1
+	xor a
+	ret
 .a2	ld h,high eg_e3
 	ld a,e
 	cp (hl)
@@ -248,14 +253,19 @@ ds_edge_test:
 	djnz .row
 .none	xor a
 	ret
-.row2	ld h,high eg_e3			; gap 2 first (an object stays in its channel: by an island,
-	ld a,e				; gap 1 is the other one)
-	cp (hl)
-	jr c,.b1
-	inc h
-	ld a,(hl)
+.row2	ld h,high eg_s4			; gap 2 first (an object stays in its channel: by an island,
+.r2	ld a,(hl)			; gap 1 is the other one)
 	cp d
-	jr nc,.on2
+	jr c,.b1
+	dec h
+	ld a,e
+	cp (hl)
+	inc h
+	jr c,.b1
+	inc l
+	djnz .r2
+	xor a
+	ret
 .b1	ld h,high eg_e1
 	ld a,e
 	cp (hl)
@@ -269,6 +279,7 @@ ds_edge_test:
 	djnz .row2
 	xor a
 	ret
+	align 4
 ds_clocks:	db 8, 16, 8, 32		; (a size's clocks, by its bits 1-0)
 	assert low ds_clocks <= $FC
 
