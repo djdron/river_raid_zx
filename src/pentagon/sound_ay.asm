@@ -39,17 +39,36 @@ AY_B4		equ 1
 
 ay_done	equ ay_out
 
-; ay_regs to the chip
+; ay_out's register r from (HL) if not (DE) (BC $FFFD on entry and after)
+	macro AY_PUT r
+	ld a,(de)
+	cp (hl)
+	ld a,r
+	call nz,ay_put
+	inc hl
+	inc e
+	endm
+; ay_regs to the chip: those not as there already (ay_shown)
 ay_out:	ld bc,$FFFD
 	ld hl,ay_regs
-	AY_OUT 0
-	AY_OUT 1
-	AY_OUT 2
-	AY_OUT 3
-	AY_OUT 4
-	AY_OUT 5
-	AY_OUT 7
-	AY_OUT 8
-	AY_OUT 9
-	AY_OUT 10
+	ld de,ay_shown
+	AY_PUT 0
+	AY_PUT 1
+	AY_PUT 2
+	AY_PUT 3
+	AY_PUT 4
+	AY_PUT 5
+	AY_PUT 7
+	AY_PUT 8
+	AY_PUT 9
+	AY_PUT 10
 	ret
+	assert high ay_shown == high (ay_shown + AYR - 1)
+ay_put:	out (c),a
+	ld b,$BF
+	ld a,(hl)
+	ld (de),a
+	out (c),a
+	ld b,$FF
+	ret
+
