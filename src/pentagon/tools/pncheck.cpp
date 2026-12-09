@@ -618,11 +618,15 @@ int main(int argc, char **argv) {
 	static std::vector<BeamW> beamW;
 	static long long beamT0 = -1, beamRowT = -1, beamSprT = -1, beamIntT = 0;
 	static int beamS = 0, beamPad = 0;
-	const uint16_t waitAt = beamPath ? symbol(dir, "main_frame.wait") : 0;
+	const uint16_t waitAt = beamPath || std::getenv("PNCYC") ? symbol(dir, "main_frame.wait") : 0;
 	static long long beamPadT = 0;
 	static int beamRow = -1, beamSprRow = 0, beamSprRows = 0;
 	static FILE *beamFile = beamPath ? std::fopen(beamPath, "w") : nullptr;
 	const uint16_t cycleAt = symbol(dir, "main_frame.cycle");
+	// PNCYC=file: each cycle (a picture's): its number, its frames, its work's ticks (not the HALT's,
+	// not main_frame's wait): the same game, cycle by cycle, for two builds (tools/cycles.py)
+	FILE *cycFile = std::getenv("PNCYC") ? std::fopen(std::getenv("PNCYC"), "w") : nullptr;
+	long cycN = 0; long long cycWork = 0, cycWaitT = -1;
 	auto runTo = [&](uint16_t hook) {
 		for (long n = 0; n < 50000000L; n++) {
 			const uint16_t pc0 = comp->cpu->regPC;
@@ -661,7 +665,11 @@ int main(int argc, char **argv) {
 					beamT0 = -1;
 				}
 			}
-			if (!comp->cpu->flgHALT) busyTicks += comp->tickTotal - t0;
+			if (!comp->cpu->flgHALT) { busyTicks += comp->tickTotal - t0; cycWork += comp->tickTotal - t0; }
+			if (cycFile) {   // (PNCYC) the wait before the picture is not work
+				if (pc == waitAt) cycWaitT = comp->tickTotal;
+				else if (pc == picDrawAt && cycWaitT >= 0) { cycWork -= comp->tickTotal - cycWaitT; cycWaitT = -1; }
+			}
 			if (pc == shownHook) {   // a picture drawn
 				if (firstShown < 0) firstShown = comp->tickTotal;
 				lastShown = comp->tickTotal;
@@ -682,6 +690,8 @@ int main(int argc, char **argv) {
 					for (int i : slowTouched) { slowSum[w][i] += slowCur[i]; slowCur[i] = 0; }
 					slowTouched.clear();
 				}
+				if (cycFile && lastCycle >= 0) std::fprintf(cycFile, "%ld %d %lld\n", cycN, k, cycWork);
+				cycN++; cycWork = 0; cycWaitT = -1;
 				lastCycle = t;
 			}
 			if (pc == lineHook) linesNow++;
