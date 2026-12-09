@@ -511,10 +511,6 @@ pd_black:	ds 256			; a decoration's byte: its black dots, the bank's, the
 pd_bank:	ds 256			; edge's (panel_pn.asm)
 pd_edge:	ds 256
 rnd_col16:	ds 3			; random_step's bit 16's column
-bh_obj_x:	ds 1			; (river_gen's)
-bh_obj_size:	ds 1
-bh_island:	ds 1
-bh_gap:		ds 1
 po_slot:	ds 1
 po_type:	ds 1
 po_x:		ds 1

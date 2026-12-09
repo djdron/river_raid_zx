@@ -254,8 +254,8 @@ change_island:
 ; ------------------------------------------------------------------------------------------
 ; $A8D2-$A95E: would one more bank step run into the object still being drawn in?
 ; Out: carry set = yes.
-bank_hit_setup:				; Z set: no object to keep clear of
-	ld a,(ENTERING_SLOT)
+bank_hit_setup:				; Z set: no object to keep clear of; else D its x, E its size,
+	ld a,(ENTERING_SLOT)		; B the island's width while it changes: the larger
 	cp NO_SLOT
 	jr nc,.none
 	ld e,a
@@ -268,24 +268,17 @@ bank_hit_setup:				; Z set: no object to keep clear of
 	ld hl,SLOT_X
 	add hl,de
 	ld a,(hl)
-	ld (bh_obj_x),a
 	ld hl,SLOT_SIZE
 	add hl,de
-	ld a,(hl)
-	ld (bh_obj_size),a
-	ld a,(ISLAND_WIDTH)		; the island's width while it changes: the larger
+	ld e,(hl)
+	ld d,a
+	ld a,(ISLAND_WIDTH)
 	ld b,a
 	ld a,(ISLAND_TARGET)
 	cp b
-	jr nc,.max
-	ld a,b
-.max	ld (bh_island),a
+	jr c,.max
 	ld b,a
-	ld a,$40
-	sub b
-	add a,a
-	ld (bh_gap),a
-	or 1				; NZ
+.max	or 1				; NZ
 	ret
 .none	xor a				; Z
 	ret
@@ -296,11 +289,9 @@ bank_hits_left:				; the object must stay left of the edge
 	ld a,(ISLAND_FLAGS)
 	and $80
 	jr nz,.island
-	ld a,(BANK)
-	ld hl,bh_gap
-	add a,(hl)
-	ld hl,bh_island
-	add a,(hl)
+	ld a,(BANK)			; bank + the gap ($40 - island, twice) + island
+	add a,$80
+	sub b
 	jr .edge
 .island	ld a,(ISLAND_OBJ_SIDE)
 	and $80
@@ -308,24 +299,22 @@ bank_hits_left:				; the object must stay left of the edge
 	ld a,(BANK)			; right of the island
 	add a,$80
 	jr nz,.edge
-.gap	ld a,(bh_gap)
-	srl a
-	ld hl,BANK
-	add a,(hl)
+.gap	ld a,$40			; half the gap
+	sub b
+	and $7F
+	ld c,a
+	ld a,(BANK)
+	add a,c
 	jr nz,.edge
-	ld hl,bh_gap
-	add a,(hl)
-	ld hl,bh_island
-	add a,(hl)
+	ld a,$80			; the gap + island
+	sub b
 .edge	ld c,a
-	ld a,(bh_obj_x)
+	ld a,d
 	sub $17
 	ld hl,BANK_MARGIN
 	add a,(hl)
-	ld b,a
-	ld a,(bh_obj_size)
-	or a
-	ld a,b
+	inc e
+	dec e
 	jr z,.cmp
 	add a,8
 .cmp	cp c
@@ -339,8 +328,7 @@ bank_hits_right:			; the object must stay right of the edge
 	and $80
 	jr nz,.island
 	ld a,(BANK)
-	ld hl,bh_island
-	add a,(hl)
+	add a,b
 	jr .edge
 .island	ld a,(ISLAND_OBJ_SIDE)
 	and $80
@@ -348,13 +336,12 @@ bank_hits_right:			; the object must stay right of the edge
 	jr z,.edge
 	scf				; bank + $40 ...
 	adc a,$3F
-	ld hl,bh_island
-	adc a,(hl)			; ... + island, with the carry of the first sum
+	adc a,b				; ... + island, with the carry of the first sum
 	jr nz,.edge
-	add a,(hl)
+	add a,b
 .edge	add a,2
 	ld c,a
-	ld a,(bh_obj_x)
+	ld a,d
 	sub $20
 	ld hl,BANK_MARGIN
 	sub (hl)
@@ -394,13 +381,11 @@ move_bank:
 	ld (BANK),a
 	ret
 .limits					; $A84F: walk limits by level
-	ld d,1
-	ld e,$40
+	ld de,$4001			; E the min, D the max
 	ld a,(LEVEL)
 	cp 3
 	jr nc,.l1
-	ld d,$1C
-	ld e,$24
+	ld de,$241C
 	jr .set
 .l1	ld b,a
 	and 1
@@ -413,23 +398,18 @@ move_bank:
 	jr c,.l19
 	cp $14
 	jr nc,.l2
-	ld d,$0D
-	ld e,$34
+	ld de,$340D
 .l2	ld a,(DECO_FLAGS)		; leave room for the decoration
 	or a
 	jr z,.set
 	and $80
 	jr z,.l3
-	ld d,$19
+	ld e,$19
 	jr .set
-.l3	ld e,$28
+.l3	ld d,$28
 	jr .set
-.l19	ld d,$19
-	ld e,$28
-.set	ld a,d
-	ld (BANK_MIN),a
-	ld a,e
-	ld (BANK_MAX),a
+.l19	ld de,$2819
+.set	ld (BANK_MIN),de		; (BANK_MAX next)
 	ld a,(RND_C)			; $A889: random walk by the low 4 bits of C
 	and $0F
 	ld c,a

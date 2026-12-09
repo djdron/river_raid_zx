@@ -991,10 +991,6 @@ rl_n:		ds 8			; the line's numbers (eg_*, bg_*)
 	align 2
 rl_word:	ds 2			; a run's value (twice) for the DMA's fill
 dma_zero:	dw 0			; clear_layer2_page's fill
-bh_obj_x:	ds 1
-bh_obj_size:	ds 1
-bh_island:	ds 1
-bh_gap:		ds 1
 po_slot:	ds 1
 po_type:	ds 1
 po_x:		ds 1

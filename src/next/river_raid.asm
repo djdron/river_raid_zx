@@ -532,10 +532,6 @@ P12_CODE:	ds P12_SIZE		; code with no room in page 6 (dh_pf.asm): copied here fr
 ; Buffers and variables (page 1)
 	mmu 7,1
 	org $E000
-bh_obj_x:	ds 1
-bh_obj_size:	ds 1
-bh_island:	ds 1
-bh_gap:		ds 1
 po_slot:	ds 1
 po_type:	ds 1
 po_x:		ds 1
