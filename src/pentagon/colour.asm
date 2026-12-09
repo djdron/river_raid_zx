@@ -155,8 +155,6 @@ at_install:
 	ld de,AY_NOISE_AT
 	ld bc,an_end - AY_NOISE_AT
 	ldir
-	ld a,1				; (the noise on)
-	ld (snd_mode),a
 	ld bc,$FFFD			; the noise's period: 31 (its slowest) always
 	ld a,6
 	out (c),a

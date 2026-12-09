@@ -1,33 +1,12 @@
 ; ------------------------------------------------------------------------------------------
 ; POKEY's noise (AUDC bits 7-4 1000: the 17-bit counter, a new bit every pulse, 1-4 kHz: a
-; rumble) on the AY, while snd_mode is on (S: off and on): the AY's noise (its slowest,
-; period 31: ~3.5 kHz) through a low tone, 16 (AUDF + 1) (both on in the mixer: the noise only
-; while the tone is high). POKEY's 1 on A (the engine, a crash, out of fuel); on B 2's (an
+; rumble) on the AY: its noise (its slowest, period 31: ~3.5 kHz) through a low tone,
+; 16 (AUDF + 1) (both on in the mixer: the noise only while the tone is high). POKEY's 1 on A (the engine, a crash, out of fuel); on B 2's (an
 ; explosion), else its 4-bit counter's (0100: the helicopter's missile, a buzz: the tone a
 ; 15-pulse period's, ~27 (AUDF + 1), the noise too), else 4's (the shell's burst; not while 2
 ; is a tone there)
 
 ay_noise:
-	ifndef TEST			; (the checks: the noise on, as the game starts)
-	ld a,$FD			; S (when pressed): the noise off, on
-	in a,($FE)
-	cpl
-	and 2
-	ld b,a
-	ld hl,snd_keys
-	ld a,(hl)
-	ld (hl),b
-	cpl
-	and b
-	jr z,1F
-	ld a,(snd_mode)
-	xor 1
-	ld (snd_mode),a
-1:
-	endif
-	ld a,(snd_mode)
-	or a
-	jp z,ay_out
 	ld a,(pokey_audc)		; POKEY's 1 on A
 	ld c,a
 	and $F0

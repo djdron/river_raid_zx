@@ -593,8 +593,6 @@ shown_scr:	ds 1			; screen A's attributes still black (pic_draw)
 pic_phase:	ds 1			; the picture: PIC_NEED, PIC_READY
 ay_regs:	ds AYR			; ay_frame: the AY's tones (ay_out's order; sound_ay.asm)
 ay_mask:	ds 1			; (ay_tones.asm's: the channels on the AY)
-snd_mode:	ds 1			; the noise on the AY (sound_ay.asm: S the next one)
-snd_keys:	ds 1			; (S last frame)
 ay_ftab:	ds 2			; (ay_tones.asm: PAL's or NTSC's)
 ay_fpal:	ds 256			; the AY's tones: N's fraction by AUDF (ay_tables)
 pl_trim:	ds 25 * 4		; the players' frames: their first row's picture, the rows
