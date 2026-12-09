@@ -54,8 +54,8 @@
 ; NZ: sprite IX's rows meet the playfield on a river line. DE: what is looked for, .tedge the
 ; edge (the tank), .tbank the bank (the plane), .tunder either (the missile, the bullet); B:
 ; the dots' table (edge_lo, or edge2_lo for size 1); A: the gaps a line's box is looked up in
-; first (bit 0 the edge's, eg_*; bit 1 the bank's, bg_*): inside them on every line, nothing
-; to look at. Else line by line: each row's first dot and past its
+; first (1, the tank's: the water's, eg_*, or off the bank's, bg_*; 2, the plane's: the bank's;
+; 3: the water's): inside them on every line, nothing to look at. Else line by line: each row's first dot and past its
 ; last (edge_lo, edge_hi: ready for each byte; edge2_*: a size 1 sprite's, doubled), at X,
 ; against the line's numbers (as ln_edge; the C++ port's rowTouches). Sizes 0 and 1 only (dh_template; dh_sprites).
 dh_pf:
@@ -69,8 +69,6 @@ dh_pf:
 	ld (.tab + 1),a
 	ld a,(ix + 3)			; the box: X to X + its clocks
 	ld (.bx0 + 1),a
-	ld (.xs + 1),a
-	ld (.xe + 1),a
 	add a,(ix + 8)			; (never past clock 255: the sprites stay on the playfield,
 	ld (.bx1 + 1),a			; the ghost's plane too)
 	ld b,(ix + 6)			; B: the line, DE: its row's byte (as dh_bits), C: the rows
@@ -80,8 +78,6 @@ dh_pf:
 	ld a,(ix + 9)
 	adc a,0
 	ld d,a
-	ld a,(ix + 1)
-	ld (.mask + 1),a
 	ld a,b
 	sub RIVER_FIRST
 	jr nc,.in
@@ -127,11 +123,8 @@ dh_pf:
 	jr z,.qe
 	dec c
 	jr z,.qb
-.qeb	DH_GAP eg_e1, eg_e3, .qf
-	DH_GAP bg_e1, bg_e3, .qf
-	inc l
-	djnz .qeb
-	jr .qn
+.qeb	DH_GAP1 eg_e1, eg_e3, .qf, .qn	; (the missile's, the bullet's) inside the water (.tunder's
+					; only test: the banks' gaps add nothing)
 .qe	DH_GAP eg_e1, eg_e3, .qeb2	; (the tank's) inside the water, or off the banks' gaps (on
 	jr .qen				; the bank: .tedge2 none on any of its rows)
 .qeb2	ld h,high bg_s2
@@ -175,6 +168,11 @@ dh_pf:
 	jr nc,.lines
 	inc d
 .lines
+	ld a,(ix + 3)			; (line by line only: X, the rows' mask)
+	ld (.xs + 1),a
+	ld (.xe + 1),a
+	ld a,(ix + 1)
+	ld (.mask + 1),a
 	ld a,b				; K: the line's span record (its gaps' index) less its row's
 	sub RIVER_FIRST			; low byte (both one on a line)
 	ld hl,span_top

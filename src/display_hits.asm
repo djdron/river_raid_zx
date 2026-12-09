@@ -142,12 +142,12 @@ dh_init:
 ; the plane and the bank, M0PF and M2PF the missile and the bullet and either, P2PL the plane
 ; and the shell, M0PL the missile and the plane.
 dh_sprites:
-	ld hl,HIT			; B510: none
-	ld b,9
-	ld a,$FF
-1:	ld (hl),a
-	inc hl
-	djnz 1B
+	ld hl,$FFFF			; B510: none
+	ld (HIT),hl
+	ld (HIT + 2),hl
+	ld (HIT + 4),hl
+	ld (HIT + 6),hl
+	ld (HIT + 7),hl
 	ld ix,dh_desc + DH_TANK		; (dh_pf: the test, the dots' table by the size, the gaps
 	ld hl,HIT_TANK_AT_EDGE		; for the box)
 	ld de,dh_pf.tedge
