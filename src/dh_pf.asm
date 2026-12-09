@@ -132,7 +132,27 @@ dh_pf:
 	inc l
 	djnz .qeb
 	jr .qn
-.qe	DH_GAP1 eg_e1, eg_e3, .qf, .qn
+.qe	DH_GAP eg_e1, eg_e3, .qeb2	; (the tank's) inside the water, or off the banks' gaps (on
+	jr .qen				; the bank: .tedge2 none on any of its rows)
+.qeb2	ld h,high bg_s2
+	ld a,d
+	cp (hl)
+	jr nc,1F
+	dec h
+	ld a,(hl)
+	cp e
+	jp c,.qf
+1:	ld h,high bg_s4
+	ld a,d
+	cp (hl)
+	jr nc,.qen
+	dec h
+	ld a,(hl)
+	cp e
+	jp c,.qf
+.qen	inc l
+	djnz .qe
+	jr .qn
 .qb	DH_GAP1 bg_e1, bg_e3, .qf, .qn
 .qn	pop de
 	pop bc
