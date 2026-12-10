@@ -112,6 +112,16 @@ shapes_make:
 	ld (sm_buf + 6),a
 	ld a,(S1_ODD + $180)
 	ld (sm_buf + 7),a
+	ld hl,(sm_buf + 6)		; (odd: its 1 dot and the next, 2 as an even one's)
+	ld a,l
+	ld b,h
+	srl a
+	rr b
+	or l
+	ld (sm_buf + 6),a
+	ld a,b
+	or h
+	ld (sm_buf + 7),a
 	ld de,bl_tab
 	ld hl,sm_buf + 4
 	call .bl8
