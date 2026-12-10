@@ -345,6 +345,7 @@ start:
 	call init_tables
 	call screens_init		; screen A: its bitmap clear (its attributes black)
 	call shapes_make		; the cartridge's shapes made wide (render_init.asm)
+	call bd_make			; (render_init.asm: the bridge's dithered)
 	B4_CALL pp_make			; pic_draw's blocks (colour.asm)
 	call rl_masks
 	call pn_init			; the panel's characters (panel_pn.asm)

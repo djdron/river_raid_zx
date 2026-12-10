@@ -986,6 +986,51 @@ dg_pl:		ds 3 * DG_PL + 1
 DG_SH		equ $A800		; (4 pages over the cartridge's 6502 code, not used: S1_EVEN's after)
 
 ; ------------------------------------------------------------------------------------------
+; The bridge's picture (kind 14's rows, o4's, every shift) dithered: its dots by turns $77,
+; $DD (darker than the road's), not all black; only its picture (the shapes the game reads
+; kept)
+BD_KIND		equ 14
+bd_make:
+	BANK SPR_BANK
+	ld a,(ROM_SHAPE_OFFSET + BD_KIND)
+	ld e,a				; E: its rows' i (r = 255 - i), D: its pattern
+	ld a,(ROM_OBJECT_HEIGHT + BD_KIND)
+	ld b,a
+	ld d,$77
+1:	push bc
+	ld a,e
+	cpl
+	ld l,a
+	ld h,high sm_map4
+	ld c,(hl)			; (its place: 7 j)
+	inc h
+	inc h
+	inc h
+	ld b,(hl)
+	ld hl,o4
+	add hl,bc
+	ld c,8				; each shift's
+2:	ld b,7
+3:	ld a,(hl)
+	and d
+	ld (hl),a
+	inc hl
+	djnz 3B
+	push de
+	ld de,O4_N * 7 - 7
+	add hl,de
+	pop de
+	dec c
+	jr nz,2B
+	ld a,d				; the next row's other pattern
+	xor $77 ^ $DD
+	ld d,a
+	inc e
+	pop bc
+	djnz 1B
+	BANK GAME_BANK
+	ret
+
 ; The sprites' pictures their rows by turns left to right and back (spr_draw's .x3, .w3, .w4):
 ; each odd row (by its place: + 3 j, 4 j from an even start, 8 for 4) the other way round;
 ; after tk_make (its tank's frames from pl's rows as made)
