@@ -245,20 +245,19 @@ sp_setb:
 	jr sp_set.even
 sp_set:
 	ld (ix + SE_W),c
-	push hl				; the screen's dot (sx_dot: colour.asm's at_install; $FF: off)
-	ld h,high sx_dot
-	ld l,e
-	ld a,(hl)
-	pop hl
+	ld a,c				; a single one: by the parity (X's, k's: X - RL_CLOCK0)
+	cp 3
+	jr nz,1F
+	bit 0,e
+	jr z,1F
+	set 2,h
+1:	ld c,d				; the screen's dot (sx_dot: colour.asm's at_install; $FF:
+	ld d,high sx_dot		; off): its byte, its shift
+	ld a,(de)
+	ld d,c
 	cp $FF
 	jp z,.off
-	bit 0,e				; a single one: by the parity (X's, k's: X - RL_CLOCK0)
-	ld e,a				; its byte, its shift
-	jr z,.even
-	ld a,c
-	cp 3
-	jr nz,.even
-	set 2,h
+	ld e,a
 .even	ld a,e
 	rrca
 	rrca
