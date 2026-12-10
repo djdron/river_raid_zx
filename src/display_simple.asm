@@ -25,6 +25,16 @@ display:
 	ld (ds_slip),a
 	call obj_off			; (the objects' sprites: ds_obj)
 	call dh_sprites			; HIT: the other sprites' collisions (bank, each other)
+	ld a,(dh_desc + DH_BULLET + 6)	; the three's (dh_obj's) least first line: an object above
+	ld hl,dh_desc + DH_SHELL + 6	; it meets none of them (TS_MEET's second test for all)
+	cp (hl)
+	jr c,1F
+	ld a,(hl)
+1:	ld hl,dh_desc + DH_PLANE + 6
+	cp (hl)
+	jr c,1F
+	ld a,(hl)
+1:	ld (ds_lmin),a
 	ld a,(FIRST_SLOT)
 	ld (ds_current),a
 	ld e,a				; IY: the slot's fields where the game keeps them: kind, type
@@ -148,6 +158,9 @@ display:
 	ld d,a
 	ld (ds_l1),de
 	assert ds_l2 == ds_l1 + 1
+	ld a,(ds_lmin)			; (above all three: none)
+	cp d
+	jr nc,.next
 	TS_MEET DH_BULLET, 1F		; the bullet, the shell (not a bridge) and the plane against
 	ld ix,dh_desc + DH_BULLET	; object's first, D: past its last; the sprite's first, +6,
 	call dh_obj			; and past its last, +2: dh_obj's own test, without the
@@ -171,10 +184,9 @@ display:
 	jr z,.next
 	ld a,(ds_current)
 	ld (HIT_PLANE_OBJECT),a
-.next	inc iy
-	ld hl,ds_current
-	inc (hl)
-	ld a,(hl)
+.next	inc iy				; (the slot's number: IY's low byte, SLOT_KIND starting a
+	ld a,iyl			; page)
+	ld (ds_current),a
 	cp SLOTS
 	jp c,.in
 .end
