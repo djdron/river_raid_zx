@@ -1,7 +1,7 @@
-; The river's colours (attributes, 8 by 8 dots, all BRIGHT, ink black as in black and white:
-; the paper the colour): a cell all bank yellow (AT_LAND; the bridge's road's AT_ROAD, white),
-; with water cyan (AT_WATER, AT_MIXED). By blocks of 8 lines (their numbers 8 k to 8 k + 7):
-; its middle line's (8 k + AT_LINE) cells' row by that line (at_make), its code as a river
+; The river's colours (attributes, 8 by 8 dots, ink black as in black and white: the paper
+; the colour): a cell all bank green (AT_LAND; the bridge's road's AT_ROAD, bright white), with
+; water cyan (AT_WATER, AT_MIXED), not BRIGHT. By blocks of 8 lines (their numbers 8 k to
+; 8 k + 7): its middle line's (8 k + AT_LINE) cells' row by that line (at_make), its code as a river
 ; line's (colour_a.asm's at_build: into AT_SLOTS + AT_SLOT k, bank RING_BANK; the next block's
 ; code in HL); each picture in colour, past the river's rows, the colours' rows 2-19 as the
 ; river's (at_rows: blocks rd_top / 8 + cy, from colour_a.asm's at_go), every picture.
@@ -13,9 +13,9 @@
 B4_BANK		equ 4
 B4_AT		equ $F000
 	assert TK_AT + 16 * TK_N * 6 <= B4_AT
-AT_LAND		equ $70
-AT_MIXED	equ $68
-AT_WATER	equ $68
+AT_LAND		equ $20
+AT_MIXED	equ $28
+AT_WATER	equ $28
 AT_ROAD		equ $78
 AT_END		equ $A500		; (colour_a.asm's code, at_rows before it)
 AT_SLOT		equ 80			; (15 LD DE,nn and PUSH DE, LD HL,nn, JP (IY) at most)
