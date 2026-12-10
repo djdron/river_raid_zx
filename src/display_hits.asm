@@ -148,13 +148,16 @@ dh_sprites:
 	ld (HIT + 4),hl
 	ld (HIT + 6),hl
 	ld (HIT + 7),hl
+	ld a,(TANK_FIRES)		; the tank on the bank road only (fires: drives to the edge,
+	rla				; stops there); the one on a bridge never reads it (C++ too)
+	jr nc,1F
 	ld ix,dh_desc + DH_TANK		; (dh_pf: the test, the dots' table by the size, the gaps
 	ld hl,HIT_TANK_AT_EDGE		; for the box)
 	ld de,dh_pf.tedge
 	ld b,high edge_lo
 	ld a,1
 	call .pf
-	ld ix,dh_desc + DH_PLANE
+1:	ld ix,dh_desc + DH_PLANE
 	ld hl,HIT_PLANE_BANK
 	ld de,dh_pf.tbank
 	ld b,high edge_lo
