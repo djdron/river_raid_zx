@@ -207,6 +207,58 @@ ds_edge_test:
 	ld a,(ds_rows)
 	ld b,a
 	ld c,a
+	ld a,(ds_current)		; IX: its slot's es_tab entry (its lines' narrowest water gap
+	add a,a				; 1: the object rides with the river, its lines the same)
+	add a,a
+	add a,low es_tab
+	ld ixl,a
+	ld ixh,high es_tab
+	ld a,l				; its last line's record: not the entry's, a new one (none of
+	add a,b				; its lines in it)
+	dec a
+	cp (ix + ES_LAST)
+	ld (ix + ES_LAST),a
+	jr z,1F
+	ld (ix + ES_N),0
+	ld (ix + ES_LO),0
+	ld (ix + ES_HI),$FF
+1:	ld a,b				; its lines not in it yet (its first ones: from L on)
+	sub (ix + ES_N)
+	jr z,.fast
+	jr c,.fast
+	push hl
+	push de
+	push bc
+	ld (ix + ES_N),c
+	ld b,a
+	ld e,(ix + ES_LO)
+	ld d,(ix + ES_HI)
+	ld h,high eg_s2
+2:	ld a,(hl)			; the gap's end: the least
+	cp d
+	jr nc,3F
+	ld d,a
+3:	dec h				; its start: the greatest
+	ld a,(hl)
+	cp e
+	jr c,4F
+	ld e,a
+4:	inc h
+	inc l
+	djnz 2B
+	ld (ix + ES_LO),e
+	ld (ix + ES_HI),d
+	pop bc
+	pop de
+	pop hl
+.fast	ld a,e				; the box inside it: no edge on any of its lines
+	cp (ix + ES_LO)
+	jr c,.row
+	ld a,(ix + ES_HI)
+	cp d
+	jr c,.row
+	xor a
+	ret
 .row	ld h,high eg_s2			; first the object's box (X to X + its width) against the
 .r1	ld a,(hl)			; line's water gaps (eg_*): inside one, no edge pixel near;
 	cp d				; gap 1 first (.row2: gap 2 first): its end past the box,
@@ -312,4 +364,14 @@ ds_edge_test:
 	align 4
 ds_clocks:	db 8, 16, 8, 32		; (a size's clocks, by its bits 1-0)
 	assert low ds_clocks <= $FC
+
+; ds_edge_test's: per slot its object's lines' (from its last up, ES_N of them) narrowest water
+; gap 1 (the greatest start, the least end); scroll_objects moves them with the slots,
+; place_object, restart_checkpoint empty them
+ES_LAST		equ 0			; its last line's span record
+ES_N		equ 1			; its lines in it
+ES_LO		equ 2
+ES_HI		equ 3
+es_tab:		ds 4 * SLOTS
+	assert high es_tab == high (es_tab + 4 * SLOTS - 1)
 
