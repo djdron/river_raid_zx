@@ -1058,6 +1058,7 @@ ds_rowp:	ds 2
 hit_size:	ds 1			; hit_setup (display_hits.asm): A's size; the window
 pm_empty:	ds 1			; a reset cleared player-missile memory, no prepare since
 dh_desc:	ds 5 * DH_SIZE		; the sprites
+tk_cache:	ds 6			; dh_pf's: the tank's lines' banks' gaps (TKC_*)
 ; the sprites (sprites.asm)
 	align 256
 obj_pic:	ds 2 * 256		; the objects' pictures (+ palette in bit 7; 0 none): page +

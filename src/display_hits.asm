@@ -33,6 +33,12 @@
 DH_SIZE		equ 10
 DH_SHELL	equ 0
 DH_TANK		equ DH_SIZE
+TKC_LAST	equ tk_cache		; dh_pf's, the tank on the bank road (it rides with the river,
+TKC_N		equ tk_cache + 1	; its lines the same): its last line's record, its lines in
+TKC_H2		equ tk_cache + 2	; it (from its last up; place_tank: none), the bank gaps'
+TKC_L2		equ tk_cache + 3	; extents there (gap 2's greatest end, least start; gap 4's)
+TKC_H4		equ tk_cache + 4
+TKC_L4		equ tk_cache + 5
 DH_PLANE	equ 2 * DH_SIZE
 DH_MISSILE	equ 3 * DH_SIZE
 DH_BULLET	equ 4 * DH_SIZE

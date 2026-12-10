@@ -1232,6 +1232,8 @@ place_object:
 ; ------------------------------------------------------------------------------------------
 ; $AD8E-$AE93: at a block start, maybe a tank on a road.
 place_tank:
+	xor a				; (dh_pf's: no tank's lines in its cache)
+	ld (TKC_N),a
 	ld a,(BLOCK_FLAGS)
 	and $80
 	jr z,.bank_road

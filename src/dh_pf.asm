@@ -120,7 +120,7 @@ dh_pf:
 .bx0	ld d,0				; D, E: the box
 .bx1	ld e,0
 	dec c
-	jr z,.qe
+	jp z,.qtk
 	dec c
 	jr z,.qb
 .qeb	DH_GAP1 eg_e1, eg_e3, .qf, .qn	; (the missile's, the bullet's) inside the water (.tunder's
@@ -150,6 +150,96 @@ dh_pf:
 .qn	pop de
 	pop bc
 	xor a
+	ret
+.qtk	ld a,l				; (the tank's) its last line's record: not the cache's, a new
+	add a,b				; one
+	dec a
+	push hl
+	ld hl,TKC_LAST
+	cp (hl)
+	ld (hl),a
+	jr z,1F
+	inc hl
+	ld (hl),0			; TKC_N
+	inc hl
+	ld (hl),0			; TKC_H2
+	inc hl
+	ld (hl),$FF			; TKC_L2
+	inc hl
+	ld (hl),0			; TKC_H4
+	inc hl
+	ld (hl),$FF			; TKC_L4
+1:	pop hl
+	ld a,(TKC_N)			; its lines not in it yet (its first ones: from L on)
+	ld c,a
+	ld a,b
+	sub c
+	jr z,.tkt
+	jr c,.tkt
+	push hl
+	push de
+	push bc
+	ld c,b
+	ld b,a
+	ld a,c
+	ld (TKC_N),a
+	push hl
+	push bc
+	ld h,high bg_s2
+	ld a,(TKC_H2)
+	ld c,a
+	ld a,(TKC_L2)
+	ld d,a
+	call .tkg
+	ld a,c
+	ld (TKC_H2),a
+	ld a,d
+	ld (TKC_L2),a
+	pop bc
+	pop hl
+	ld h,high bg_s4
+	ld a,(TKC_H4)
+	ld c,a
+	ld a,(TKC_L4)
+	ld d,a
+	call .tkg
+	ld a,c
+	ld (TKC_H4),a
+	ld a,d
+	ld (TKC_L4),a
+	pop bc
+	pop de
+	pop hl
+.tkt	ld a,(TKC_H2)			; the box off both gaps' extents: off them on every line, no
+	ld c,a				; row touches the edge (on the bank)
+	ld a,d
+	cp c
+	jr nc,2F
+	ld a,(TKC_L2)
+	cp e
+	jp c,.qe
+2:	ld a,(TKC_H4)
+	ld c,a
+	ld a,d
+	cp c
+	jp nc,.qn
+	ld a,(TKC_L4)
+	cp e
+	jp c,.qe
+	jp .qn
+; B lines from L: page H's greatest into C, the page before's least into D
+.tkg	ld a,(hl)
+	cp c
+	jr c,1F
+	ld c,a
+1:	dec h
+	ld a,(hl)
+	cp d
+	jr nc,2F
+	ld d,a
+2:	inc h
+	inc l
+	djnz .tkg
 	ret
 .qf	ld a,b				; the box not inside on this line: the lines before it are
 	pop de				; (their dots too), so line by line from this one: B the

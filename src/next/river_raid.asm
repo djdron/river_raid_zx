@@ -685,6 +685,7 @@ edge_hi:	ds 256			; its last dot + 1
 edge2_lo:	ds 256			; the same doubled (a size 1 sprite's: dh_pf)
 edge2_hi:	ds 256
 dh_desc:	ds 5 * DH_SIZE		; the sprites
+tk_cache:	ds 6			; dh_pf's: the tank's lines' banks' gaps (TKC_*)
 pm_empty:	ds 1			; a reset cleared player-missile memory, no prepare since
 	align 256
 obj_pic:	ds 2 * 256		; the objects' patterns (+ bank in bit 7; 0 none): page +
