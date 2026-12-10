@@ -207,9 +207,12 @@ ds_edge_test:
 	ld a,(ds_rows)
 	ld b,a
 	ld c,a
-	ld a,(ds_current)		; IX: its slot's es_tab entry (its lines' narrowest water gap
-	add a,a				; 1: the object rides with the river, its lines the same)
+	ld a,(ds_current)		; IX: its slot's es_tab entry (its lines' narrowest water gaps
+	ld h,a				; 1 and 2: the object rides with the river, its lines the
+	add a,a				; same)
 	add a,a
+	add a,a
+	sub h
 	add a,low es_tab
 	ld ixl,a
 	ld ixh,high es_tab
@@ -222,6 +225,9 @@ ds_edge_test:
 	ld (ix + ES_N),0
 	ld (ix + ES_LO),0
 	ld (ix + ES_HI),$FF
+	ld (ix + ES_N2),0
+	ld (ix + ES_LO2),0
+	ld (ix + ES_HI2),$FF
 1:	ld a,b				; its lines not in it yet (its first ones: from L on)
 	sub (ix + ES_N)
 	jr z,.fast
@@ -234,30 +240,59 @@ ds_edge_test:
 	ld e,(ix + ES_LO)
 	ld d,(ix + ES_HI)
 	ld h,high eg_s2
-2:	ld a,(hl)			; the gap's end: the least
-	cp d
-	jr nc,3F
-	ld d,a
-3:	dec h				; its start: the greatest
-	ld a,(hl)
-	cp e
-	jr c,4F
-	ld e,a
-4:	inc h
-	inc l
-	djnz 2B
+	call .ext
 	ld (ix + ES_LO),e
 	ld (ix + ES_HI),d
 	pop bc
 	pop de
 	pop hl
-.fast	ld a,e				; the box inside it: no edge on any of its lines
+.fast	ld a,e				; the box inside one of them: no edge on any of its lines
 	cp (ix + ES_LO)
-	jr c,.row
+	jr c,.f2
 	ld a,(ix + ES_HI)
+	cp d
+	jr c,.f2
+	xor a
+	ret
+.f2	ld a,b				; not inside gap 1's: gap 2's (its lines not in it yet: by
+	sub (ix + ES_N2)		; gap 1 alone, those of an object off any island never)
+	jr z,.f2t
+	jr c,.f2t
+	push hl
+	push de
+	push bc
+	ld (ix + ES_N2),c
+	ld b,a
+	ld e,(ix + ES_LO2)
+	ld d,(ix + ES_HI2)
+	ld h,high eg_s4
+	call .ext
+	ld (ix + ES_LO2),e
+	ld (ix + ES_HI2),d
+	pop bc
+	pop de
+	pop hl
+.f2t	ld a,e
+	cp (ix + ES_LO2)
+	jr c,.row
+	ld a,(ix + ES_HI2)
 	cp d
 	jr c,.row
 	xor a
+	ret
+; B lines from L: gap page H's ends' least into D, the page before's starts' greatest into E
+.ext	ld a,(hl)
+	cp d
+	jr nc,1F
+	ld d,a
+1:	dec h
+	ld a,(hl)
+	cp e
+	jr c,2F
+	ld e,a
+2:	inc h
+	inc l
+	djnz .ext
 	ret
 .row	ld h,high eg_s2			; first the object's box (X to X + its width) against the
 .r1	ld a,(hl)			; line's water gaps (eg_*): inside one, no edge pixel near;
@@ -366,12 +401,19 @@ ds_clocks:	db 8, 16, 8, 32		; (a size's clocks, by its bits 1-0)
 	assert low ds_clocks <= $FC
 
 ; ds_edge_test's: per slot its object's lines' (from its last up, ES_N of them) narrowest water
-; gap 1 (the greatest start, the least end); scroll_objects moves them with the slots,
+; gaps 1 and 2 (the greatest start, the least end); scroll_objects moves them with the slots,
 ; place_object, restart_checkpoint empty them
 ES_LAST		equ 0			; its last line's span record
 ES_N		equ 1			; its lines in it
 ES_LO		equ 2
 ES_HI		equ 3
-es_tab:		ds 4 * SLOTS
-	assert high es_tab == high (es_tab + 4 * SLOTS - 1)
+ES_N2		equ 4			; its lines in gap 2's
+ES_LO2		equ 5
+ES_HI2		equ 6
+ES_SIZE		equ 7
+	if high $ != high ($ + ES_SIZE * SLOTS - 1)	; (in one page)
+	align 256
+	endif
+es_tab:		ds ES_SIZE * SLOTS
+	assert high es_tab == high (es_tab + ES_SIZE * SLOTS - 1)
 

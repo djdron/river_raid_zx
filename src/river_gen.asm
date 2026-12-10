@@ -804,11 +804,14 @@ scroll_objects:
 	ld hl,SLOT_SIZE + SLOTS - 2
 	ld de,SLOT_SIZE + SLOTS - 1
 	lddr
-	add a,a				; (ds_edge_test's es_tab: 4 bytes a slot)
+	ld c,a				; (ds_edge_test's es_tab: 7 bytes a slot)
 	add a,a
+	add a,a
+	add a,a
+	sub c
 	ld c,a
-	ld hl,es_tab + 4 * SLOTS - 5
-	ld de,es_tab + 4 * SLOTS - 1
+	ld hl,es_tab + ES_SIZE * SLOTS - 1 - ES_SIZE
+	ld de,es_tab + ES_SIZE * SLOTS - 1
 	lddr
 .shifted
 	ld hl,SLOT_PARITY
@@ -1052,12 +1055,25 @@ place_object:
 	ld (po_slot),a
 	cp SLOTS			; (ds_edge_test's es_tab: its entry empty)
 	jr nc,1F
+	ld l,a
 	add a,a
 	add a,a
+	add a,a
+	sub l
 	add a,low es_tab + ES_N
 	ld l,a
 	ld h,high es_tab
+	ld (hl),0			; (ES_N; ES_LO, ES_HI, ES_N2, ES_LO2, ES_HI2 none)
+	inc l
 	ld (hl),0
+	inc l
+	ld (hl),$FF
+	inc l
+	ld (hl),0
+	inc l
+	ld (hl),0
+	inc l
+	ld (hl),$FF
 1:	xor a
 	ld (WIDE_OBJECT),a
 	ld (po_facing),a
@@ -1444,7 +1460,7 @@ restore_checkpoint:
 	ld b,SLOTS
 	call .clear
 	ld hl,es_tab			; (ds_edge_test's)
-	ld b,4 * SLOTS
+	ld b,ES_SIZE * SLOTS
 	call .clear
 	ld (CORRIDOR),a
 	ld a,$0E			; $B15E: the bridge we restart from, in the lowest slot
