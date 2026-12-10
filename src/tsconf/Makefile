@@ -40,7 +40,9 @@ build/ts_page2.bin: $(SOURCES)
 	@mkdir -p build
 	$(SJASMPLUS) --nologo --msg=war -i. -i.. -ibuild -DTEST --sym=build/test.sym river_raid.asm
 
-build/tools/tscheck build/tools/mkpalette_ts: tools/*.cpp tools/*.h tools/CMakeLists.txt
+# (the C++ port's sources too: the checks compare with it)
+build/tools/tscheck build/tools/mkpalette_ts: tools/*.cpp tools/*.h tools/CMakeLists.txt \
+		$(wildcard ../../deps/river_raid/port/src/*.cpp ../../deps/river_raid/port/src/*.h)
 	cmake -S tools -B build/tools -DCMAKE_BUILD_TYPE=Release
 	cmake --build build/tools -j8
 

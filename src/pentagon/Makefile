@@ -33,7 +33,9 @@ build/pn_page2.bin: $(SOURCES)
 	@mkdir -p build
 	$(SJASMPLUS) --nologo --msg=war -i. -i.. -DTEST --sym=build/test.sym river_raid.asm
 
-build/tools/pncheck: tools/*.cpp tools/CMakeLists.txt ../tsconf/tools/*.h
+# (the C++ port's sources too: the checks compare with it)
+build/tools/pncheck: tools/*.cpp tools/CMakeLists.txt ../tsconf/tools/*.h \
+		$(wildcard ../../deps/river_raid/port/src/*.cpp ../../deps/river_raid/port/src/*.h)
 	cmake -S tools -B build/tools -DCMAKE_BUILD_TYPE=Release
 	cmake --build build/tools -j8
 
