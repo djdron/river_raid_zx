@@ -293,9 +293,20 @@ deco_clear:
 
 
 	include "render.asm"
+; The start's end: render_late.asm's code (lt_image, in bank 4) over the start's (free once
+; it has run), then the game
+lt_install:
+	BANK B4_BANK
+	ld hl,LT_FROM
+	ld de,LATE_AT
+	ld bc,lt_end - lt_image
+	ldir
+	BANK GAME_BANK
+	jp restart
 resident_end:
 	display "page $8000 resident end: ",$
 	assert $ <= SPR_DRAW_AT	; (render.asm: spr_draw from there)
+LATE_AT		equ resident_end
 
 ; The start (entry's), its code: where the lines' ring will be
 start:
@@ -367,7 +378,7 @@ start:
 	inc a				; (in colour; screen A's attributes black until the first
 	ld (colour_on),a		; picture)
 	ld (shown_scr),a
-	jp restart
+	jp lt_install
 	include "render_init.asm"
 code_end:				; (unpack.asm: RIVERRAI.C from there)
 	display "page $8000 end: ",$
@@ -642,7 +653,16 @@ an_image:
 	include "sound_ay_noise.asm"	; (there: bank 0 and page $8000 full)
 an_end:
 	ent
+lt_image:
+	disp LATE_AT
+	include "render_late.asm"	; (render.asm's, the start not running it)
+lt_late_end:
+	ent
+lt_end:
 b4_end:
+LT_FROM		equ B4_AT + lt_image - b4_image
+	assert lt_late_end <= sd_rlo
+	display "late code end: ",lt_late_end
 	assert an_end <= dk_tab
 AN_FROM		equ B4_AT + an_image - b4_image
 AT_CODE		equ spr_draw_end	; (colour_a.asm's place, past spr_draw)
