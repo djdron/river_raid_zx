@@ -77,6 +77,9 @@ ds_obj:
 	sub $44
 	ld d,a
 	ld e,(iy + 22)
+	ld a,(iy + 0)			; (a fuel depot: always its thicker picture)
+	cp $0F
+	jp z,sp_seta
 	call sp_set
 	ld a,(ds_current)		; a jet's by XOR (seen on the bank)
 	add a,low SLOT_KIND
@@ -115,7 +118,7 @@ spr_players:
 	ld d,a
 	ld a,(PLANE_X)
 	ld e,a
-	call sp_set
+	call sp_seta			; (always its thicker picture)
 1:
 	ld ix,se_bullet
 	ld a,(BULLET_Y)			; its bullet: 8 rows from bulletY (none at 1; not above $1C)
@@ -215,6 +218,19 @@ spr_players:
 ; its map, 0 single, 1 double, 2 quadruple, + 4 the odd clock's, L its row; a player's: H $80,
 ; L its first row's k in pl, + 4 the odd clock's; the missile's: H $81), the first on line D
 ; (220-255: above the screen), at clock E; off if none on the river
+; sp_set's, a single one's dots 2, 1, 2, 1 wherever it is (its even clocks' picture: the fuel
+; depot's, the player's plane's: their thicker one)
+sp_seta:
+	ld (ix + SE_W),c
+	push hl
+	ld h,high sx_dot
+	ld l,e
+	ld a,(hl)
+	pop hl
+	cp $FF
+	jp z,sp_set.off
+	ld e,a
+	jr sp_set.even
 sp_set:
 	ld (ix + SE_W),c
 	push hl				; the screen's dot (sx_dot: colour.asm's at_install; $FF: off)
@@ -226,12 +242,12 @@ sp_set:
 	jp z,.off
 	bit 0,e				; a single one: by the parity (X's, k's: X - RL_CLOCK0)
 	ld e,a				; its byte, its shift
-	jr z,2F
+	jr z,.even
 	ld a,c
 	cp 3
-	jr nz,2F
+	jr nz,.even
 	set 2,h
-2:	ld a,e
+.even	ld a,e
 	rrca
 	rrca
 	rrca
