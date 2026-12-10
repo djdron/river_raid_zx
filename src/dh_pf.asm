@@ -125,16 +125,14 @@ dh_pf:
 	jr z,.qb
 .qeb	DH_GAP1 eg_e1, eg_e3, .qf, .qn	; (the missile's, the bullet's) inside the water (.tunder's
 					; only test: the banks' gaps add nothing)
-.qe	DH_GAP eg_e1, eg_e3, .qeb2	; (the tank's) inside the water, or off the banks' gaps (on
-	jr .qen				; the bank: .tedge2 none on any of its rows)
-.qeb2	ld h,high bg_s2
-	ld a,d
-	cp (hl)
+.qe	ld h,high bg_s2			; (the tank's) off the banks' gaps (on the bank: .tedge none
+	ld a,d				; on any of its rows; first, the tank mostly there), or inside
+	cp (hl)				; the water
 	jr nc,1F
 	dec h
 	ld a,(hl)
 	cp e
-	jp c,.qf
+	jr c,.qew
 1:	ld h,high bg_s4
 	ld a,d
 	cp (hl)
@@ -142,7 +140,8 @@ dh_pf:
 	dec h
 	ld a,(hl)
 	cp e
-	jp c,.qf
+	jr nc,.qen
+.qew	DH_GAP eg_e1, eg_e3, .qf
 .qen	inc l
 	djnz .qe
 	jr .qn
@@ -294,16 +293,14 @@ dh_pf:
 	ld e,a
 	ld l,c
 .test	jp 0
-.tedge	DH_GAP eg_e1, eg_e3, .tedge2	; the edge: not inside the water,
-	jr .none
-.tedge2	ld h,high bg_s2			; and on a bank's gap: its start before E, its end after D
-	ld a,d
-	cp (hl)
+.tedge	ld h,high bg_s2			; the edge: on a bank's gap (its start before E, its end
+	ld a,d				; after D; first: the tank mostly on the bank, off them),
+	cp (hl)				; and not inside the water
 	jr nc,1F
 	dec h
 	ld a,(hl)
 	cp e
-	jr c,.yes
+	jr c,.tedgew
 1:	ld h,high bg_s4
 	ld a,d
 	cp (hl)
@@ -311,7 +308,9 @@ dh_pf:
 	dec h
 	ld a,(hl)
 	cp e
-	jr c,.yes
+	jr nc,.none
+.tedgew	DH_GAP eg_e1, eg_e3, .yes
+	jr .none
 .none	pop de
 	pop bc
 	jp .n
