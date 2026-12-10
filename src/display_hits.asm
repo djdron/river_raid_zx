@@ -39,6 +39,9 @@ TKC_H2		equ tk_cache + 2	; it (from its last up; place_tank: none), the bank gap
 TKC_L2		equ tk_cache + 3	; extents there (gap 2's greatest end, least start; gap 4's)
 TKC_H4		equ tk_cache + 4
 TKC_L4		equ tk_cache + 5
+TKR_KEY		equ tk_result		; dh_sprites', the tank on the bank road's touch of the
+TKR_RES		equ tk_result + 4	; edge by its key (cut, its first line, its rows, X; place_tank
+					; $FF: none) and kind (0 it, 1 none, $FF not known)
 DH_PLANE	equ 2 * DH_SIZE
 DH_MISSILE	equ 3 * DH_SIZE
 DH_BULLET	equ 4 * DH_SIZE
@@ -156,14 +159,8 @@ dh_sprites:
 	ld (HIT + 7),hl
 	ld a,(TANK_FIRES)		; the tank on the bank road only (fires: drives to the edge,
 	rla				; stops there); the one on a bridge never reads it (C++ too)
-	jr nc,1F
-	ld ix,dh_desc + DH_TANK		; (dh_pf: the test, the dots' table by the size, the gaps
-	ld hl,HIT_TANK_AT_EDGE		; for the box)
-	ld de,dh_pf.tedge
-	ld b,high edge_lo
-	ld a,1
-	call .pf
-1:	ld ix,dh_desc + DH_PLANE
+	call c,tk_edge
+	ld ix,dh_desc + DH_PLANE
 	ld hl,HIT_PLANE_BANK
 	ld de,dh_pf.tbank
 	ld b,high edge_lo
@@ -200,6 +197,86 @@ dh_sprites:
 	ret z
 	ld (hl),0
 	ret
+
+; The tank's touch of the edge (dh_pf), kept by its key and kind: standing, on the same lines of
+; the river (it rides with it), the same picture, the same
+tk_edge:
+	ld ix,dh_desc + DH_TANK
+	ld a,(ix + 7)			; (an empty sprite: none, as dh_pf's)
+	or a
+	ret z
+	ld c,a				; C: its rows, B: its first line
+	ld b,(ix + 6)
+	ld a,b				; cut at the river's ends: its line in the key (D 1), else its
+	cp RIVER_FIRST			; first line's record (D 0: the same while it rides)
+	jr c,1F
+	add a,c
+	cp RIVER_FIRST + RIVER_LINES + 1
+	jr nc,1F
+	ld a,(span_top)
+	add a,b
+	ld e,a
+	ld d,0
+	jr 2F
+1:	ld e,b
+	ld d,1
+2:	ld hl,TKR_KEY
+	ld a,d
+	cp (hl)
+	jr nz,.new
+	inc hl
+	ld a,e
+	cp (hl)
+	jr nz,.new
+	inc hl
+	ld a,c
+	cp (hl)
+	jr nz,.new
+	inc hl
+	ld a,(ix + 3)
+	cp (hl)
+	jr nz,.new
+	call .res
+	ld a,(hl)
+	inc a
+	jr z,.test			; (not known)
+	dec a
+	ret nz				; (none)
+	ld (HIT_TANK_AT_EDGE),a
+	ret
+.new	ld hl,TKR_KEY			; another key: no kind's known
+	ld (hl),d
+	inc hl
+	ld (hl),e
+	inc hl
+	ld (hl),c
+	inc hl
+	ld a,(ix + 3)
+	ld (hl),a
+	ld b,8
+	ld a,$FF
+3:	inc hl
+	ld (hl),a
+	djnz 3B
+.test	ld de,dh_pf.tedge		; (dh_pf: the test, the dots' table by the size, the gaps for
+	ld b,high edge_lo		; the box)
+	ld a,1
+	call dh_pf
+	ld a,1
+	jr z,4F
+	xor a
+	ld (HIT_TANK_AT_EDGE),a
+4:	ld c,a
+	call .res
+	ld (hl),c
+	ret
+.res	ld a,(TANK_KIND)		; HL: its kind's
+	and 7
+	add a,low TKR_RES
+	ld l,a
+	ld h,high TKR_RES
+	ret
+	assert high tk_result == high (tk_result + 11)
 
 ; NZ: sprites IX and IY touch on a scanline both have (IX: A, any size: the missile's; IY:
 ; B, single). IX and IY spent: each row's pointer there, the masks patched in
