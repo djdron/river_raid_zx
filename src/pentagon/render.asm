@@ -1053,14 +1053,12 @@ pic_draw:
 	BANK RING_BANK			; (the lines' code at $C000)
 	ld (pc_sp),sp
 	call at_pic			; (the cells' rows' colours: their stubs in, or out; colour_a.asm)
-	ld a,(at_state)			; in colour: the colours' rows first (at_go: then pd_rows), so
-	cp 3				; the rows and the sprites over them are put sooner, further
-	jp z,at_go			; from the beam
-pd_rows	ld sp,(pc_sp)
-	ld hl,(pc_code)
+pd_go	jp pd_rows			; (at_kind's: in colour the colours' rows first, at_go, then
+					; pd_rows: the rows and the sprites over them put sooner,
+					; further from the beam)
+pd_rows	ld hl,(pc_code)
 	ld bc,$FFFF			; (the lines' PUSH BC: black; PUSH AF: $AAAA, the light bank's)
-	ld de,$AAAA
-	push de
+	ld sp,pd_af
 	pop af
 pd_jp	jp pp_rows			; (pic_start's: the first row's block)
 pp_end	ld sp,(pc_sp)
@@ -1087,6 +1085,8 @@ pp_end	ld sp,(pc_sp)
 	ld hl,$5800
 	jp screen_attrs
 	assert RIVER_TOP == 0
+
+pd_af:	dw $AAAA			; (pd_rows' AF)
 
 ; A black row's code (every row's while the picture is black; every line's at first)
 black_code:

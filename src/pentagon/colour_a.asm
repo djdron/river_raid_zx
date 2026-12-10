@@ -58,6 +58,11 @@ at_kind:
 	pop bc
 	djnz 2B
 	pop af
+	cp 3				; (pic_draw's first: in colour the colours' rows, then its
+	ld hl,at_go			; rows; else its rows)
+	jr z,4F
+	ld hl,pd_rows
+4:	ld (pd_go + 1),hl
 	ret
 	assert CL_END == RIVER_LINES	; (the river's last row's block's next: pp_end)
 
