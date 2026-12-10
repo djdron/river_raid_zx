@@ -189,15 +189,16 @@ display:
 ; edgeTouches). Its rows from ds_rowp (going down in memory), the first on the scanline of X =
 ; ds_counter, ds_rows of them; none past clock 255.
 ds_edge_test:
-	ld a,(iy + 33)			; its width: 8, 16 or 32 clocks (sizes 0 and 2, 1, 3)
-	and 3
-	add a,low ds_clocks
-	ld l,a
-	ld h,high ds_clocks
-	ld c,(hl)
+	ld a,(ds_current)		; IX: its slot's es_tab entry (its lines' narrowest water gaps
+	add a,a				; 1 and 2: the object rides with the river, its lines the
+	add a,a				; same; its width)
+	add a,a
+	add a,low es_tab
+	ld ixl,a
+	ld ixh,high es_tab
 	ld a,(iy + 22)			; E: X, D: past its box (never past clock 255: the kinds
 	ld e,a				; tested turn at the bank, so they stay on the river)
-	add a,c
+	add a,(ix + ES_W)
 	ld d,a
 	ld a,(ds_counter)		; L: the row's line's span record (the objects' rows are all
 	sub $44 + RIVER_FIRST		; on the river's lines, the next line's the next), B: the
@@ -207,21 +208,11 @@ ds_edge_test:
 	ld a,(ds_rows)
 	ld b,a
 	ld c,a
-	ld a,(ds_current)		; IX: its slot's es_tab entry (its lines' narrowest water gaps
-	ld h,a				; 1 and 2: the object rides with the river, its lines the
-	add a,a				; same)
-	add a,a
-	add a,a
-	sub h
-	add a,low es_tab
-	ld ixl,a
-	ld ixh,high es_tab
-	ld a,l				; its last line's record: not the entry's, a new one (none of
-	add a,b				; its lines in it)
-	dec a
+	add a,l				; its last line's record: not the entry's, a new one (none of
+	dec a				; its lines in it)
 	cp (ix + ES_LAST)
-	ld (ix + ES_LAST),a
 	jr z,1F
+	ld (ix + ES_LAST),a
 	ld (ix + ES_N),0
 	ld (ix + ES_LO),0
 	ld (ix + ES_HI),$FF
@@ -410,7 +401,8 @@ ES_HI		equ 3
 ES_N2		equ 4			; its lines in gap 2's
 ES_LO2		equ 5
 ES_HI2		equ 6
-ES_SIZE		equ 7
+ES_W		equ 7			; its width (place_object: by its size, ds_clocks)
+ES_SIZE		equ 8
 	if high $ != high ($ + ES_SIZE * SLOTS - 1)	; (in one page)
 	align 256
 	endif

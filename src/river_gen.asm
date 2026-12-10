@@ -804,11 +804,9 @@ scroll_objects:
 	ld hl,SLOT_SIZE + SLOTS - 2
 	ld de,SLOT_SIZE + SLOTS - 1
 	lddr
-	ld c,a				; (ds_edge_test's es_tab: 7 bytes a slot)
+	add a,a				; (ds_edge_test's es_tab: 8 bytes a slot)
 	add a,a
 	add a,a
-	add a,a
-	sub c
 	ld c,a
 	ld hl,es_tab + ES_SIZE * SLOTS - 1 - ES_SIZE
 	ld de,es_tab + ES_SIZE * SLOTS - 1
@@ -1055,11 +1053,9 @@ place_object:
 	ld (po_slot),a
 	cp SLOTS			; (ds_edge_test's es_tab: its entry empty)
 	jr nc,1F
-	ld l,a
 	add a,a
 	add a,a
 	add a,a
-	sub l
 	add a,low es_tab + ES_N
 	ld l,a
 	ld h,high es_tab
@@ -1228,6 +1224,26 @@ place_object:
 	ld hl,SLOT_SIZE
 	add hl,de
 	ld (hl),a
+	push bc				; (ds_edge_test's es_tab: its width by it, ds_clocks)
+	ld b,a
+	ld a,e
+	cp SLOTS
+	jr nc,2F
+	add a,a
+	add a,a
+	add a,a
+	add a,low es_tab + ES_W
+	ld c,a
+	ld a,b
+	and 3
+	add a,low ds_clocks
+	ld l,a
+	ld h,high ds_clocks
+	ld a,(hl)
+	ld l,c
+	ld h,high es_tab
+	ld (hl),a
+2:	pop bc
 	ld hl,ROM_OBJECT_HEIGHT
 	add hl,bc
 	ld a,(hl)
