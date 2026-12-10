@@ -164,8 +164,6 @@ dh_sprites:
 	call c,tk_edge
 	ld ix,dh_desc + DH_PLANE
 	ld hl,HIT_PLANE_BANK
-	ld de,dh_pf.tbank
-	ld b,high edge_lo
 	ld a,2
 	call .pf
 	ld ix,dh_desc + DH_MISSILE	; (size 1: the dots doubled)
@@ -233,9 +231,7 @@ tk_edge:
 3:	inc hl
 	ld (hl),a
 	djnz 3B
-.test	ld de,dh_pf.tedge		; (dh_pf: the test, the dots' table by the size, the gaps for
-	ld b,high edge_lo		; the box)
-	ld a,1
+.test	ld a,1				; (dh_pf: the tank's test)
 	call dh_pf
 	ld a,1
 	jr z,4F

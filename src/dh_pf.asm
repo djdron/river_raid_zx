@@ -24,6 +24,21 @@
 2:
 	endm
 
+; (dh_pf) Row A's first dot and past its last at X (C): D, E (as the C++ port's rowTouches: 8
+; bits, not cut to the playfield); L: the line's gaps (B)
+	macro DH_DOTS
+	ld l,a
+	ld h,high edge_lo
+	ld a,(hl)
+	add a,c
+	ld d,a
+	inc h
+	ld a,(hl)
+	add a,c
+	ld e,a
+	ld l,b
+	endm
+
 ; DH_GAP's, B lines from L on, then to `done` (the box inside gap 1 by a loop of its own: its
 ; end's page kept in H, its end then its start)
 	macro DH_GAP1 g1, g2, fail, done
@@ -51,22 +66,21 @@
 	jr .nx
 	endm
 
-; NZ: sprite IX's rows meet the playfield on a river line. DE: what is looked for, .tedge the
-; edge (the tank), .tbank the bank (the plane); the missile, the bullet (A 3): either; B:
-; the dots' table (edge_lo, or edge2_lo for size 1); A: the gaps a line's box is looked up in
-; first (1, the tank's: the water's, eg_*, or off the bank's, bg_*; 2, the plane's: the bank's;
-; 3: the water's): inside them on every line, nothing to look at. Else line by line: each row's first dot and past its
-; last (edge_lo, edge_hi: ready for each byte; edge2_*: a size 1 sprite's, doubled), at X,
-; against the line's numbers (as ln_edge; the C++ port's rowTouches). Sizes 0 and 1 only (dh_template; dh_sprites).
+; NZ: sprite IX's rows meet the playfield on a river line. A: what is looked for, and the
+; gaps a line's box is looked up in first: 1, the tank's: the edge (the water's gaps, eg_*, or
+; off the bank's, bg_*); 2, the plane's: the bank (the bank's); 3, the missile's, the bullet's:
+; either (the water's; B: their dots' table, edge_lo, or edge2_lo for size 1). Inside them on
+; every line, nothing to look at. Else line by line: each row's first dot and past its last
+; (edge_lo, edge_hi: ready for each byte), at X, against the line's numbers (as ln_edge; the
+; C++ port's rowTouches). Sizes 0 and 1 only (dh_template; dh_sprites).
 dh_pf:
 	ld c,(ix + 7)			; (an empty sprite: none)
 	inc c
 	dec c
 	ret z
 	ld (.q + 1),a
-	ld (.test + 1),de
 	ld a,b
-	ld (.tab + 1),a
+	ld (.tb3 + 1),a
 	ld a,(ix + 3)			; the box: X to X + its clocks
 	ld (.bx0 + 1),a
 	add a,(ix + 8)			; (never past clock 255: the sprites stay on the playfield,
@@ -124,7 +138,7 @@ dh_pf:
 	jr .qb
 .q3	ld a,(de)			; (the missile's, the bullet's: their rows all the same, so the
 	ld e,a				; box their row's dots, D to E, and inside the water on
-	ld a,(.tab + 1)			; every line, or not: no line by line)
+.tb3	ld a,0				; every line, or not: no line by line)
 	ld d,a
 	ld h,(ix + 3)
 	ld a,(de)
@@ -142,7 +156,8 @@ dh_pf:
 	ld l,a
 	ld b,c
 	DH_GAP1 eg_e1, eg_e3, .yes3, .no3
-.no3	xor a
+.no3
+.no	xor a
 	ret
 .yes3	ld a,1
 	or a
@@ -278,66 +293,55 @@ dh_pf:
 	ld e,a
 	jr nc,.lines
 	inc d
-.lines
-	ld a,(ix + 3)			; (line by line only: X)
-	ld (.xs + 1),a
-	ld (.xe + 1),a
-	ld a,b				; K: the line's span record (its gaps' index) less its row's
-	sub RIVER_FIRST			; low byte (both one on a line)
-	ld hl,span_top
+.lines	ld a,b				; B: the line's span record (its gaps' index), C: X; the rows
+	sub RIVER_FIRST			; (B') from HL' on: each one's first dot and past its last, at
+	ld hl,span_top			; X (D, E), against the line's gaps
 	add a,(hl)
-	sub e
-	ld (.k + 1),a
-.l	ld a,(de)
-	or a				; (no dots: nothing)
-	jr nz,.dots
-.n	inc de
-	dec c
-	jp nz,.l
-.no	xor a
-	ret
-.dots	push bc
+	ld b,a
+	ld a,c
 	push de
-	ld b,a				; B: the dots
-	ld a,e
-.k	add a,0
-	ld c,a				; C: the line's span record
-	ld l,b
-.tab	ld h,high edge_lo		; D: the first dot's clock, E: past the last's (X plus the
-	ld a,(hl)			; dots', 8 bits: not cut to the playfield, as the C++ port's
-.xs	add a,0				; rowTouches)
-	ld d,a
-	inc h
-	ld a,(hl)
-.xe	add a,0
-	ld e,a
-	ld l,c
-.test	jp 0
-.tedge	ld h,high bg_s2			; the edge: on a bank's gap (its start before E, its end
-	ld a,d				; after D; first: the tank mostly on the bank, off them),
-	cp (hl)				; and not inside the water
+	ld c,(ix + 3)
+	exx
+	pop hl
+	ld b,a
+	ld a,(.q + 1)
+	dec a
+	jr z,.lt
+.lp	ld a,(hl)			; (the plane's) the bank: not inside its gaps
+	inc hl
+	exx
+	or a				; (no dots: nothing)
+	jr z,.pn
+	DH_DOTS
+	DH_GAP bg_e1, bg_e3, .yes3
+.pn	inc b
+	exx
+	djnz .lp
+	jp .no3
+.lt	ld a,(hl)			; (the tank's) the edge: on a bank's gap (its start before E,
+	inc hl				; its end after D; first: the tank mostly on the bank, off
+	exx				; them), and not inside the water
+	or a
+	jr z,.tn
+	DH_DOTS
+	ld h,high bg_s2
+	ld a,d
+	cp (hl)
 	jr nc,1F
 	dec h
 	ld a,(hl)
 	cp e
-	jr c,.tedgew
+	jr c,.tw
 1:	ld h,high bg_s4
 	ld a,d
 	cp (hl)
-	jr nc,.none
+	jr nc,.tn
 	dec h
 	ld a,(hl)
 	cp e
-	jr nc,.none
-.tedgew	DH_GAP eg_e1, eg_e3, .yes
-	jr .none
-.none	pop de
-	pop bc
-	jp .n
-.tbank	DH_GAP bg_e1, bg_e3, .yes	; the bank: not inside its gaps
-	jr .none
-.yes	pop de
-	pop bc
-	ld a,1
-	or a
-	ret
+	jr nc,.tn
+.tw	DH_GAP eg_e1, eg_e3, .yes3
+.tn	inc b
+	exx
+	djnz .lt
+	jp .no3
