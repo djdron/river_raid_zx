@@ -75,7 +75,7 @@ dh_pf:
 	ld a,b				; left, cut to the river's lines
 	add a,(ix + 0)
 	ld e,a
-	ld a,(ix + 9)
+	ld a,(ix + 1)
 	adc a,0
 	ld d,a
 	ld a,b
@@ -257,11 +257,9 @@ dh_pf:
 	jr nc,.lines
 	inc d
 .lines
-	ld a,(ix + 3)			; (line by line only: X, the rows' mask)
+	ld a,(ix + 3)			; (line by line only: X)
 	ld (.xs + 1),a
 	ld (.xe + 1),a
-	ld a,(ix + 1)
-	ld (.mask + 1),a
 	ld a,b				; K: the line's span record (its gaps' index) less its row's
 	sub RIVER_FIRST			; low byte (both one on a line)
 	ld hl,span_top
@@ -269,7 +267,7 @@ dh_pf:
 	sub e
 	ld (.k + 1),a
 .l	ld a,(de)
-.mask	and 0				; (no dots: nothing)
+	or a				; (no dots: nothing)
 	jr nz,.dots
 .n	inc de
 	dec c

@@ -26,11 +26,11 @@
 2:
 	endm
 
-; The sprites (10 bytes each): their rows' base (low byte; a row of line L at base + L: the
-; ROM's shape, as prepare puts it into player-missile memory, from the first line), mask
-; (turned to the dots' places at the top already: the missiles' rows are all set), the
-; end of its rows (dh_lists: the line after the last, past 255 255), X, size, sprite (collide's), first line, rows, clocks wide, the base's high byte
-DH_SIZE		equ 10
+; The sprites (9 bytes each): their rows' base (a row of line L at base + L: the ROM's shape
+; from the first line; the missiles' rows their dots, dh_mrow, dh_brow), its high byte, the
+; end of its rows (dh_lists: the line after the last, past 255 255), X, size, sprite
+; (collide's), first line, rows, clocks wide
+DH_SIZE		equ 9
 DH_SHELL	equ 0
 DH_TANK		equ DH_SIZE
 TKC_LAST	equ tk_cache		; dh_pf's, the tank on the bank road (it rides with the river,
@@ -47,13 +47,14 @@ DH_PLANE	equ 2 * DH_SIZE
 DH_MISSILE	equ 3 * DH_SIZE
 DH_BULLET	equ 4 * DH_SIZE
 dh_template:
-	db 0, $FF, 0, 0, 0, 0, 0, 16, 8, 0	; the shell 16 rows from shellY,
-	db 0, $FF, 0, 0, 0, 1, 0, 11, 8, 0	; the tank 11 from tankY,
-	db 0, $FF, 0, 0, 0, 2, $AA, 14, 8, 0	; the plane 14 from $AA,
-	db 0, $C0, 0, 0, 1, 4, 0, 1, 4, 0	; the missile (M0, double: $03 turned 6) its row,
-	db 0, $80, 0, 0, 0, 6, 0, 8, 2, 0	; the bullet (M2's bit 5 turned 2) 8 below bulletY
+	db 0, 0, 0, 0, 0, 0, 0, 16, 8	; the shell 16 rows from shellY,
+	db 0, 0, 0, 0, 0, 1, 0, 11, 8	; the tank 11 from tankY,
+	db 0, 0, 0, 0, 0, 2, $AA, 14, 8	; the plane 14 from $AA,
+	db 0, 0, 0, 0, 1, 4, 0, 1, 4	; the missile (double: 2 dots, at the top) its row,
+	db 0, 0, 0, 0, 0, 6, 0, 8, 2	; the bullet (1 dot, at the top) 8 below bulletY
 dh_template_end:
-dh_ones:	db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF	; the missiles' rows: all set
+dh_mrow:	db $C0				; the missile's row: its dots
+dh_brow:	db $80, $80, $80, $80, $80, $80, $80, $80	; the bullet's
 
 ; At the frame's start: the other sprites' descriptors (their rows, boxes, positions)
 dh_lists:
@@ -116,10 +117,10 @@ dh_lists:
 	ld hl,ROM_PLANE_SHAPE
 	call dh_shape
 	ld ix,dh_desc + DH_MISSILE
-	ld de,dh_ones
+	ld de,dh_mrow
 	call dh_base
 	ld ix,dh_desc + DH_BULLET
-	ld de,dh_ones
+	ld de,dh_brow
 	call dh_base
 	ld a,(pm_empty)			; a reset cleared them, no prepare since: none
 	or a
@@ -255,7 +256,7 @@ tk_edge:
 	assert high tk_result == high (tk_result + 8)
 
 ; NZ: sprites IX and IY touch on a scanline both have (IX: A, any size: the missile's; IY:
-; B, single). IX and IY spent: each row's pointer there, the masks patched in
+; B, single). IX and IY spent: each row's pointer there
 dh_pair:
 	ld a,(ix + 7)			; (an empty sprite: none)
 	or a
@@ -283,32 +284,28 @@ dh_pair:
 	jr c,.no
 	jr z,.no
 	ld e,a				; E: the lines both have
-	ld a,(ix + 1)			; the masks
-	ld (.m1 + 1),a
-	ld a,(iy + 1)
-	ld (.m2 + 1),a
 	ld a,d				; IY: the second's row on line D, IX: the first's
 	add a,(iy + 0)
 	ld l,a
-	ld a,(iy + 9)
+	ld a,(iy + 1)
 	adc a,0
 	ld h,a
 	push hl
 	ld a,d
 	add a,(ix + 0)
 	ld l,a
-	ld a,(ix + 9)
+	ld a,(ix + 1)
 	adc a,0
 	ld h,a
 	push hl
 	pop ix
 	pop iy
 .l	ld a,(ix + 0)			; the first's dots
-.m1	and 0
+	or a
 	jr z,.n
 	ld l,a
 	ld a,(iy + 0)			; the second's
-.m2	and 0
+	or a
 	jr z,.n
 	ld c,a
 	call hit_test
@@ -347,7 +344,7 @@ dh_base:
 	or a
 	sbc hl,de
 	ld (ix + 0),l
-	ld (ix + 9),h
+	ld (ix + 1),h
 	ret
 
 ; The end of sprite IX's rows (the line after the last; past 255: 255)
@@ -362,11 +359,11 @@ dh_end:
 dh_bits:
 	add a,(ix + 0)
 	ld l,a
-	ld a,(ix + 9)
+	ld a,(ix + 1)
 	adc a,0
 	ld h,a
 	ld a,(hl)
-	and (ix + 1)
+	or a
 	ret
 
 	ifndef DH_PF_APART		; dh_pf (dh_pf.asm): here, or apart (the Next: page 12,
