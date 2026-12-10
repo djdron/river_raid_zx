@@ -1,8 +1,7 @@
 ; ------------------------------------------------------------------------------------------
 ; POKEY's noise (AUDC bits 7-4 1000: the 17-bit counter, a new bit every pulse, 1-4 kHz: a
-; rumble) on the AY: its noise (its slowest, period 31: ~3.5 kHz) through a low tone (both
-; on in the mixer: the noise only while the tone is high), 32 (AUDF + 1) on A, 16 on B.
-; POKEY's 1 on A (the engine, a crash, out of fuel); on B 2's (an
+; rumble) on the AY: its noise (its slowest, period 31: ~3.5 kHz) through a low tone,
+; 16 (AUDF + 1) (both on in the mixer: the noise only while the tone is high). POKEY's 1 on A (the engine, a crash, out of fuel); on B 2's (an
 ; explosion), else its 4-bit counter's (0100: the helicopter's missile, a buzz: the tone a
 ; 15-pulse period's, ~27 (AUDF + 1), the noise too), else 4's (the shell's burst; not while 2
 ; is a tone there)
@@ -93,11 +92,10 @@ ay_noise:
 	ld a,(hl)
 	and $F6
 	ld (hl),a
-	ld a,(pokey_audf)		; through a low tone: 32 (AUDF + 1) (a rattle, lower than B's)
+	ld a,(pokey_audf)		; through a low tone: 16 (AUDF + 1)
 	ld l,a
 	ld h,0
 	inc hl
-	add hl,hl
 	add hl,hl
 	add hl,hl
 	add hl,hl
