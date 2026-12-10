@@ -83,11 +83,7 @@ ds_obj:
 	cp $0C
 	jp z,sp_setb
 	call sp_set
-	ld a,(ds_current)		; a jet's by XOR (seen on the bank)
-	add a,low SLOT_KIND
-	ld l,a
-	ld h,high SLOT_KIND
-	ld a,(hl)
+	ld a,(iy + 0)			; a jet's by XOR (seen on the bank; IY: its kind, display's)
 	cp 7				; (kJet)
 	ret nz
 ; Entry IX a single one by XOR (SE_W 1), if it is single
