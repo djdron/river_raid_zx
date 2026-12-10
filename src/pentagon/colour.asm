@@ -385,7 +385,7 @@ at_make_rows:
 	ld a,b
 	dec a
 	jr nz,2F
-	ld de,pp_end
+	ld de,pd_rows			; (the last's: then the river's rows)
 2:	ld (hl),e
 	inc hl
 	ld (hl),d

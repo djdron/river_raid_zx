@@ -26,8 +26,8 @@ at_pic:
 	ld (at_first),hl
 	ret
 
-; Past the river's last row in colour (its block's next, at_kind's): the colours' rows as the
-; river's (at_rows), BC AT_LAND's, AF AT_WATER's
+; In colour, before the river's rows (pic_draw's; at_rows' last: then pic_draw's pd_rows): the
+; colours' rows as the river's (at_rows), BC AT_LAND's, AF AT_WATER's
 at_go:
 	ld hl,(at_first)
 	ld bc,AT_LAND * $101
@@ -36,8 +36,7 @@ at_go:
 	jp at_rows
 
 ; The river's attributes once: all 0 (a black picture's, colour's), white paper (black and
-; white's); the river's last row's block's next the colours' rows (colour) or not (A: at_state's
-; new)
+; white's) (A: at_state's new)
 at_kind:
 	ld (hl),a
 	ld c,0
@@ -59,16 +58,8 @@ at_kind:
 	pop bc
 	djnz 2B
 	pop af
-	if CL_END < RIVER_LINES
-	ld hl,pp_rows + 8 * CL_END	; (row CL_END's block)
-	else
-	ld hl,pp_end
-	endif
-	cp 3
-	jr nz,4F
-	ld hl,at_go
-4:	ld (pp_rows + 8 * (CL_END - 1) + 5),hl
 	ret
+	assert CL_END == RIVER_LINES	; (the river's last row's block's next: pp_end)
 
 ; Block A's cells' rows' code (render_line's, RING_BANK in: AT_SLOTS + 64 k) from at_buf (at_make's)
 ; from the right as a river line's: PUSH BC (AT_LAND's), PUSH AF (AT_WATER's), LD DE,nn and
