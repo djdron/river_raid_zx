@@ -40,8 +40,9 @@ TKC_L2		equ tk_cache + 3	; extents there (gap 2's greatest end, least start; gap
 TKC_H4		equ tk_cache + 4
 TKC_L4		equ tk_cache + 5
 TKR_KEY		equ tk_result		; dh_sprites', the tank on the bank road's touch of the
-TKR_RES		equ tk_result + 4	; edge by its key (cut, its first line, its rows, X; place_tank
-					; $FF: none) and kind (0 it, 1 none, $FF not known)
+TKR_RES		equ tk_result + 1	; edge by its X (while it is all on the river: its lines the
+					; same, it rides with it; $FF: none, place_tank's) and kind
+					; (0 it, 1 none, $FF not known)
 DH_PLANE	equ 2 * DH_SIZE
 DH_MISSILE	equ 3 * DH_SIZE
 DH_BULLET	equ 4 * DH_SIZE
@@ -205,35 +206,15 @@ tk_edge:
 	ld a,(ix + 7)			; (an empty sprite: none, as dh_pf's)
 	or a
 	ret z
-	ld c,a				; C: its rows, B: its first line
-	ld b,(ix + 6)
-	ld a,b				; cut at the river's ends: its line in the key (D 1), else its
-	cp RIVER_FIRST			; first line's record (D 0: the same while it rides)
-	jr c,1F
+	ld c,a				; cut at the river's ends (its rows seen change): not kept
+	ld a,(ix + 6)
+	cp RIVER_FIRST
+	jr c,.cut
 	add a,c
 	cp RIVER_FIRST + RIVER_LINES + 1
-	jr nc,1F
-	ld a,(span_top)
-	add a,b
-	ld e,a
-	ld d,0
-	jr 2F
-1:	ld e,b
-	ld d,1
-2:	ld hl,TKR_KEY
-	ld a,d
-	cp (hl)
-	jr nz,.new
-	inc hl
-	ld a,e
-	cp (hl)
-	jr nz,.new
-	inc hl
-	ld a,c
-	cp (hl)
-	jr nz,.new
-	inc hl
-	ld a,(ix + 3)
+	jr nc,.cut
+	ld a,(TANK_X)			; another X: no kind's known
+	ld hl,TKR_KEY
 	cp (hl)
 	jr nz,.new
 	call .res
@@ -244,15 +225,10 @@ tk_edge:
 	ret nz				; (none)
 	ld (HIT_TANK_AT_EDGE),a
 	ret
-.new	ld hl,TKR_KEY			; another key: no kind's known
-	ld (hl),d
-	inc hl
-	ld (hl),e
-	inc hl
-	ld (hl),c
-	inc hl
-	ld a,(ix + 3)
-	ld (hl),a
+.cut	ld a,$FF
+	ld (TKR_KEY),a
+	jr .test
+.new	ld (hl),a
 	ld b,8
 	ld a,$FF
 3:	inc hl
@@ -276,7 +252,7 @@ tk_edge:
 	ld l,a
 	ld h,high TKR_RES
 	ret
-	assert high tk_result == high (tk_result + 11)
+	assert high tk_result == high (tk_result + 8)
 
 ; NZ: sprites IX and IY touch on a scanline both have (IX: A, any size: the missile's; IY:
 ; B, single). IX and IY spent: each row's pointer there, the masks patched in
