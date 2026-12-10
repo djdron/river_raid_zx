@@ -77,9 +77,11 @@ ds_obj:
 	sub $44
 	ld d,a
 	ld e,(iy + 22)
-	ld a,(iy + 0)			; (a fuel depot: always its thicker picture)
-	cp $0F
+	ld a,(iy + 0)			; (a fuel depot: always its thicker picture; a balloon its
+	cp $0F				; mixed one)
 	jp z,sp_seta
+	cp $0C
+	jp z,sp_setb
 	call sp_set
 	ld a,(ds_current)		; a jet's by XOR (seen on the bank)
 	add a,low SLOT_KIND
@@ -230,6 +232,20 @@ sp_seta:
 	cp $FF
 	jp z,sp_set.off
 	ld e,a
+	jr sp_set.even
+; sp_set's, a single one's odd clocks' picture wherever it is (a balloon's: shapes_make's
+; mixed, its ropes thin)
+sp_setb:
+	ld (ix + SE_W),c
+	push hl
+	ld h,high sx_dot
+	ld l,e
+	ld a,(hl)
+	pop hl
+	cp $FF
+	jp z,sp_set.off
+	ld e,a
+	set 2,h
 	jr sp_set.even
 sp_set:
 	ld (ix + SE_W),c

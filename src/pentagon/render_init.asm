@@ -55,7 +55,11 @@ shapes_make:
 	ld d,(hl)
 	inc d				; (display_simple's: its first row's from 0 to the height)
 	ld a,c
-	call .kind
+	cp 12				; (a balloon's rows marked 2: its odd clocks' picture mixed,
+	jr nz,4F			; sp_setb's)
+	inc e
+4:	call .kind
+	ld e,1
 	ld a,c
 	sub 8
 	cp 4
@@ -176,6 +180,8 @@ shapes_make:
 1:	ld a,(hl)
 	cp $FF
 	jr z,2F
+	sub 2				; (a balloon's: 0)
+	ld (sm_mix),a
 	ld a,(sm_j)
 	ld (hl),a
 	inc a
@@ -239,8 +245,31 @@ shapes_make:
 	call .buf2
 	ld a,3
 	call .moved
+	ld a,(sm_mix)
+	or a
+	jr z,.mix
 	ld b,high S1_ODD
 	call .buf2
+	ld a,3
+	jp .moved
+.mix	push hl				; a balloon's: its left half's dots 1, 2, 1, 2 (the odd
+	ld l,c				; clock's), its right half's 2, 1, 2, 1 (the even's): its
+	ld h,high S1_ODD		; ropes thin on both sides
+	ld a,(hl)
+	and $FC
+	ld b,a
+	ld h,high S1_EVEN
+	ld a,(hl)
+	and $03
+	or b
+	ld (sm_buf),a
+	inc h
+	ld a,(hl)
+	and $F0
+	ld (sm_buf + 1),a
+	xor a
+	ld (sm_buf + 2),a
+	pop hl
 	ld a,3
 	jp .moved
 ; double j: o2 + 4 j
@@ -408,6 +437,7 @@ sm_types:	db 7, high sm_map1	; jets (by XOR)
 		db $FF
 sm_j:		ds 1
 sm_k:		ds 1
+sm_mix:		ds 1			; (.map's: 0 a balloon's row)
 sm_buf:		ds 8
 ; the widths: a single-size's by its first clock's parity, a double-size's
 st_even:	db 2, 1, 2, 1, 2, 1, 2, 1
