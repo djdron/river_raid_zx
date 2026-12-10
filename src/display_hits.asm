@@ -170,13 +170,11 @@ dh_sprites:
 	call .pf
 	ld ix,dh_desc + DH_MISSILE	; (size 1: the dots doubled)
 	ld hl,HIT_MISSILE_BANK
-	ld de,dh_pf.tunder
 	ld b,high edge2_lo
 	ld a,3
 	call .pf
 	ld ix,dh_desc + DH_BULLET
 	ld hl,HIT_BULLET_BANK
-	ld de,dh_pf.tunder
 	ld b,high edge_lo
 	ld a,3
 	call .pf

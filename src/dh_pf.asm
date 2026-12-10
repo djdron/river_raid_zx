@@ -52,7 +52,7 @@
 	endm
 
 ; NZ: sprite IX's rows meet the playfield on a river line. DE: what is looked for, .tedge the
-; edge (the tank), .tbank the bank (the plane), .tunder either (the missile, the bullet); B:
+; edge (the tank), .tbank the bank (the plane); the missile, the bullet (A 3): either; B:
 ; the dots' table (edge_lo, or edge2_lo for size 1); A: the gaps a line's box is looked up in
 ; first (1, the tank's: the water's, eg_*, or off the bank's, bg_*; 2, the plane's: the bank's;
 ; 3: the water's): inside them on every line, nothing to look at. Else line by line: each row's first dot and past its
@@ -105,8 +105,8 @@ dh_pf:
 	jr nc,.q
 	ld c,a
 .q	ld a,0				; first the box against the gaps on all its lines at once:
-	or a				; inside on every one, nothing to look at on any (the dots
-	jp z,.lines			; need not be looked for); else line by line, as before
+	cp 3				; inside on every one, nothing to look at on any (the dots
+	jr z,.q3			; need not be looked for); else line by line, as before
 	push bc
 	push de
 	ld a,b
@@ -121,10 +121,32 @@ dh_pf:
 .bx1	ld e,0
 	dec c
 	jp z,.qtk
-	dec c
-	jr z,.qb
-.qeb	DH_GAP1 eg_e1, eg_e3, .qf, .qn	; (the missile's, the bullet's) inside the water (.tunder's
-					; only test: the banks' gaps add nothing)
+	jr .qb
+.q3	ld a,(de)			; (the missile's, the bullet's: their rows all the same, so the
+	ld e,a				; box their row's dots, D to E, and inside the water on
+	ld a,(.tab + 1)			; every line, or not: no line by line)
+	ld d,a
+	ld h,(ix + 3)
+	ld a,(de)
+	add a,h
+	ld l,a
+	inc d
+	ld a,(de)
+	add a,h
+	ld e,a
+	ld d,l
+	ld a,b
+	sub RIVER_FIRST
+	ld hl,span_top
+	add a,(hl)
+	ld l,a
+	ld b,c
+	DH_GAP1 eg_e1, eg_e3, .yes3, .no3
+.no3	xor a
+	ret
+.yes3	ld a,1
+	or a
+	ret
 .qe	ld h,high bg_s2			; (the tank's) off the banks' gaps (on the bank: .tedge none
 	ld a,d				; on any of its rows; first, the tank mostly there), or inside
 	cp (hl)				; the water
@@ -313,8 +335,6 @@ dh_pf:
 	pop bc
 	jp .n
 .tbank	DH_GAP bg_e1, bg_e3, .yes	; the bank: not inside its gaps
-	jr .none
-.tunder	DH_GAP eg_e1, eg_e3, .yes	; either: not inside the water
 	jr .none
 .yes	pop de
 	pop bc
