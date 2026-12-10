@@ -976,6 +976,68 @@ dg_pl:		ds 3 * DG_PL + 1
 DG_SH		equ $A800		; (4 pages over the cartridge's 6502 code, not used: S1_EVEN's after)
 
 ; ------------------------------------------------------------------------------------------
+; The sprites' pictures their rows by turns left to right and back (spr_draw's .x3, .w3, .w4):
+; each odd row (by its place: + 3 j, 4 j from an even start, 8 for 4) the other way round;
+; after tk_make (its tank's frames from pl's rows as made)
+zz_make:
+	BANK SPR_BANK
+	ld hl,o1
+	ld bc,16 * O1_N / 2
+	ld a,3
+	call .z
+	ld bc,8 * O2_N / 2		; (o2 right after o1)
+	ld a,4
+	call .z
+	BANK PL_BANK
+	ld hl,pl
+	ld bc,16 * PL_N / 2
+	ld a,3
+	call .z
+	ld c,8 / 2			; (pl_missile right after pl; B 0)
+	ld a,4
+	call .z
+	BANK GAME_BANK
+	ret
+	assert o2 == o1 + 16 * O1_N * 3 && pl_missile == pl + 16 * PL_N * 3
+	assert (o1 & 1) == 0 && (pl & 1) == 0 && (o2 & 7) == 0 && (pl_missile & 7) == 0
+	assert (16 * O1_N) % 2 == 0 && (8 * O2_N) % 2 == 0 && (16 * PL_N) % 2 == 0
+; BC pairs of A-byte rows (3, 4) from HL: the second's first and last bytes swapped (4: and
+; the middle's)
+.z	ld (.w + 1),a
+1:
+.w	ld de,0
+	add hl,de
+	push hl
+	add hl,de
+	ex (sp),hl
+	ld d,h
+	ld e,l
+	ld a,(.w + 1)
+	add a,e
+	ld e,a
+	jr nc,2F
+	inc d
+2:	dec de
+	call .sw
+	ld a,(.w + 1)
+	cp 4
+	call z,.sw
+	pop hl
+	dec bc
+	ld a,b
+	or c
+	jr nz,1B
+	ret
+.sw	ld a,(de)
+	ldi
+	inc bc
+	dec hl
+	ld (hl),a
+	inc hl
+	dec de
+	dec de
+	ret
+
 ; The tank's frames (pl_trim's 10-17, pl's rows: after pl_make) with a mask, by AND then OR
 ; (spr_draw's SE_W 5: seen on any pattern): in TK_BANK by block b (8 p + s, as pl's: TK_N 6
 ; bytes each), a frame's rows from t (tk_t0) with a row more above it and below, each row its

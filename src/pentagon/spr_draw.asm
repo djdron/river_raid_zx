@@ -1,7 +1,9 @@
 ; spr_draw (assembled into bank 4's image, river_raid.asm; colour.asm's at_install puts it at
 ; SPR_DRAW_AT, over the cartridge's 6502 code, not used)
-; (spr_draw's) HL a line down on the screen, then the next row (lbl) while there are (IYL)
-	macro SD_ROW lbl
+; (spr_draw's) HL a line down on the screen, then the next row (lbl) while there are (IYL);
+; L K past the row's first byte (its rows by turns left to right and back: as from that one,
+; 8 bits)
+	macro SD_ROW lbl, K
 	inc h				; (past a character's last: SD_DOWN's rest)
 	ld a,h
 	and 7
@@ -10,8 +12,14 @@
 	jp nz,lbl
 	jp .entry
 1:	ld a,l
+	if K
+	sub K
+	endif
 	add a,32
 	ld l,a
+	rept K
+	inc l				; (the carry kept)
+	edup
 	jr c,2B
 	ld a,h
 	sub 8
@@ -42,14 +50,20 @@
 1:
 	endm
 ; (.w3's, .w4's) a character's rows done (B): the next's (C left; none: the next entry), then on
-; at lbl
-	macro SD_NX lbl
+; at lbl (L K past the row's first byte: SD_ROW's)
+	macro SD_NX lbl, K
 	ld a,c
 	or a
 	jp z,.end
 	ld a,l				; (SD_ROW's: the next character's)
+	if K
+	sub K
+	endif
 	add a,32
 	ld l,a
+	rept K
+	inc l
+	edup
 	jr c,1F
 	ld a,h
 	sub 8
@@ -202,14 +216,23 @@ spr_draw:
 	jp z,.w7
 	cp 2
 	jp z,.b1
-.x3	SD_PUT xor			; single by XOR: 3 bytes a row
+.x3	bit 0,c				; single by XOR: 3 bytes a row, its rows by turns left to
+	jr z,.x3f			; right and back (shapes_make's zz_make: its odd rows the
+	inc l				; other way round; the first row's by its place's bit 0)
+	inc l
+	jr .x3r
+.x3f	SD_PUT xor
 	inc l
 	SD_PUT xor
 	inc l
 	SD_PUT xor
+	SD_ROW .x3r, 2
+.x3r	SD_PUT xor
 	dec l
+	SD_PUT xor
 	dec l
-	SD_ROW .x3
+	SD_PUT xor
+	SD_ROW .x3f, 0
 .m3	ld (sd_sp),sp			; the tank: its mask by AND, its picture by OR (tk_make's: 3
 	ld ixl,c			; bytes a row, each its mask's then its picture's: POP DE,
 	ld ixh,b			; the interrupts off)
@@ -239,36 +262,64 @@ spr_draw:
 	jr 2B
 .w3	ld ixl,c			; single: 3 bytes a row, by POP (2 rows 3 words: .a3 the
 	ld ixh,b			; first's, .b3 the second's; the last row's word past them
-	SD_CNT				; read, not used)
-	ld sp,ix
-.a3	pop de
+	SD_CNT				; read, not used), by turns left to right (.a3f, .b3f) and
+	ld sp,ix			; back (.a3r, .b3r): its first row's way by its place's bit 0
+	ld a,ixl
+	rra
+	jr nc,.a3f
+	inc l
+	inc l
+	jp .a3r
+.a3f	pop de
 	SD_OR e
 	inc l
 	SD_OR d
 	inc l
 	pop de
 	SD_OR e
-	dec l
-	dec l
 	inc h
-	djnz .b3
-	SD_NX .b3
-.b3	SD_OR d
+	djnz .b3r
+	SD_NX .b3r, 2
+.b3r	SD_OR d
+	dec l
+	pop de
+	SD_OR e
+	dec l
+	SD_OR d
+	inc h
+	djnz .a3f
+	SD_NX .a3f, 0
+.a3r	pop de
+	SD_OR e
+	dec l
+	SD_OR d
+	dec l
+	pop de
+	SD_OR e
+	inc h
+	djnz .b3f
+	SD_NX .b3f, 0
+.b3f	SD_OR d
 	inc l
 	pop de
 	SD_OR e
 	inc l
 	SD_OR d
-	dec l
-	dec l
 	inc h
-	djnz .a3
-	SD_NX .a3
-.w4	ld ixl,c			; double: 4, by POP
+	djnz .a3r
+	SD_NX .a3r, 2
+.w4	ld ixl,c			; double: 4, by POP, by turns too (its place's bit 2)
 	ld ixh,b
 	SD_CNT
 	ld sp,ix
-.a4	pop de
+	ld a,ixl
+	and 4
+	jr z,.a4f
+	inc l
+	inc l
+	inc l
+	jr .a4r
+.a4f	pop de
 	SD_OR e
 	inc l
 	SD_OR d
@@ -277,12 +328,21 @@ spr_draw:
 	SD_OR e
 	inc l
 	SD_OR d
-	dec l
-	dec l
-	dec l
 	inc h
-	djnz .a4
-	SD_NX .a4
+	djnz .a4r
+	SD_NX .a4r, 3
+.a4r	pop de
+	SD_OR e
+	dec l
+	SD_OR d
+	dec l
+	pop de
+	SD_OR e
+	dec l
+	SD_OR d
+	inc h
+	djnz .a4f
+	SD_NX .a4f, 0
 .end	ld sp,(sd_sp)
 	jp .entry
 .w7	SD_PUT or			; quadruple: 7
@@ -293,7 +353,7 @@ spr_draw:
 	ld a,l
 	sub 6
 	ld l,a
-	SD_ROW .w7
+	SD_ROW .w7, 0
 .b1	ld d,ixl			; the bullet (SE_W 2): its row's 3 bytes made (bl_tab's: SE_LO,
 	ld e,ixh			; SE_HI, SE_PTR), every row's
 .rb	ld a,d
@@ -309,24 +369,5 @@ spr_draw:
 	ld (hl),a
 	dec l
 	dec l
-	SD_ROW .rb
-; (.on's) an object's picture's place: its map's (B: + 4 the odd clock's, C: its row) the row's
-; offset (sm_map1, 2, 4 and their high bytes + 3 pages: 3 j, 4 j, 7 j), + sd_base's by the size,
-; the parity and the shift (IXL: SE_LO): (B mod 8) 8 + s
-sd_base:
-.n = 0
-	dup 64
-	if (.n >> 3) == 0 || (.n >> 3) == 4
-	dw o1 + ((.n >> 5) * 8 + (.n & 7)) * O1_N * 3
-	elseif (.n >> 3) == 1 || (.n >> 3) == 5
-	dw o2 + (.n & 7) * O2_N * 4
-	elseif (.n >> 3) == 2 || (.n >> 3) == 6
-	dw o4 + (.n & 7) * O4_N * 7
-	else
-	dw 0
-	endif
-.n = .n + 1
-	edup
-	assert low sd_base <= $80
-
+	SD_ROW .rb, 0
 spr_draw_end:

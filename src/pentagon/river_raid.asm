@@ -353,6 +353,7 @@ start:
 	call dk_gen			; the decorations made moved (render_init.asm)
 	B4_CALL cq_roads
 	call tk_make			; the tank's frames with a mask (render_init.asm)
+	call zz_make			; (render_init.asm: the rows by turns left to right and back)
 	xor a				; (the lines' colour's patterns: rl_banks)
 	call rl_cache
 	call ay_tables			; the AY's tones (sound_ay.asm), quiet

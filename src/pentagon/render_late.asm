@@ -377,3 +377,35 @@ cq_body:
 	call cq_bank
 	jp cl_line.end
 
+
+; (spr_draw's .on) an object's picture's place: its map's (B: + 4 the odd clock's, C: its row)
+; the row's offset (sm_map1, 2, 4 and their high bytes + 3 pages: 3 j, 4 j, 7 j), + sd_base's
+; by the size, the parity and the shift (IXL: SE_LO): (B mod 8) 8 + s (here: no room by
+; spr_draw; in a page)
+	if low $ > $80
+	ds $100 - low $
+	endif
+sd_base:
+.n = 0
+	dup 64
+	if (.n >> 3) == 0 || (.n >> 3) == 4
+	dw o1 + ((.n >> 5) * 8 + (.n & 7)) * O1_N * 3
+	elseif (.n >> 3) == 1 || (.n >> 3) == 5
+	dw o2 + (.n & 7) * O2_N * 4
+	elseif (.n >> 3) == 2 || (.n >> 3) == 6
+	dw o4 + (.n & 7) * O4_N * 7
+	else
+	dw 0
+	endif
+.n = .n + 1
+	edup
+	assert low sd_base <= $80
+
+; (sprites.asm's sp_set) a player's frames' block 8 p + s (render.asm: pl; here: no room by
+; spr_draw)
+pl_base:
+.n = 0
+	dup 16
+	dw pl + .n * PL_N * 3
+.n = .n + 1
+	edup

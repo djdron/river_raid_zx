@@ -175,10 +175,3 @@ K = 0
 K = K + 1
 	edup
 at_af:	dw AT_WATER * $101		; (at_go's AF)
-; (sprites.asm's sp_set) a player's frames' block 8 p + s (render.asm: pl)
-pl_base:
-.n = 0
-	dup 16
-	dw pl + .n * PL_N * 3
-.n = .n + 1
-	edup
