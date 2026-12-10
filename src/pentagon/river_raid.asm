@@ -396,7 +396,6 @@ random_columns:
 	ifndef TEST
 	include "load_rom.asm"		; (from BASIC: bank 0 at $C000 already)
 	endif
-	include "font.inc"
 
 ; The standard's settings: PAL only
 tv_setup:
@@ -498,6 +497,11 @@ eg_e1:		ds 256			; per span record (line), the water's gaps between its
 eg_s2:		ds 256			; runs of edge pixels
 eg_e3:		ds 256
 eg_s4:		ds 256
+eg_tables_end:
+	org eg_e1			; the OS font (load_rom's, pn_init's: only at the start, before
+	include "font.inc"		; the river's first line fills these) over eg_*
+	assert $ <= eg_tables_end
+	org eg_tables_end
 bg_e1:		ds 256			; per span record (line), its two widest gaps between runs
 bg_s2:		ds 256			; of bank pixels (dh_pf; spans.asm)
 bg_e3:		ds 256
