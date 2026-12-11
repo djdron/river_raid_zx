@@ -369,8 +369,8 @@ dk_putb:
 	djnz 1B
 	BANK GAME_BANK
 	ret
-; ... and a shore's piece's word under it too (cq_deco's cq_on 2): the row over that word in
-; cq_pieces' (cq_ovp; cq_fix: back for the next line), its words in the bank's run without it
+; ... and a shore's piece's word under it too (cq_deco's cq_on 2): the row over that word
+; (cq_ovm: cq_bodyx puts it in cq_pieces'), its words in the bank's run without it
 dk_putbx:
 	call dk_putb
 	ld a,(dk_bank)
@@ -397,10 +397,8 @@ dk_putbx:
 	and (hl)
 	inc hl
 	or (hl)
-	ld hl,(cq_ovp)
-	ld (hl),e
-	inc l
-	ld (hl),a
+	ld d,a
+	ld (cq_ovm),de
 	ld hl,cq_w1
 	ld a,(cq_ovt)
 	dec a
@@ -1487,7 +1485,9 @@ cq_w1:		ds 1			; (255: none)
 cq_ovk:		ds 1			; cq_deco's: a shore's piece's word under its row: its place,
 cq_ovt:		ds 1			; which (1 the shore after the run, 2 before),
 cq_ovw:		ds 2			; the word (cq_fix: back),
-cq_ovp:		ds 2			; its place in cq_pieces' (dk_putbx: the row over it there)
+cq_ovp:		ds 2			; its place in cq_pieces',
+cq_ovm:		ds 2			; the row over it (dk_putbx),
+cq_ova:		ds 1			; when it goes there (cq_deco)
 dk_m:		ds 2			; dk_find: its mask's place (its picture's bytes after each),
 dk_n:		ds 1			; its bytes,
 dk_bank:	ds 1			; their bank ($7FFD's)

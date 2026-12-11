@@ -121,6 +121,7 @@ cq_make:
 ; Shore I (BANK: the bank on its right, SIDE 128, else the water): the run's whole words up
 ; to its words (the bank's: cq_bank), its piece (cq_pieces: 1 word, the edge's first dot o
 ; 0-10; else 2)
+CQ_CB1		equ 16			; (the middle run's call cq_bank's place in cq_body)
 	macro CQ_SHORE I, BANK, SIDE
 	ld a,(cq_x + I)
 	ld e,a
@@ -134,6 +135,9 @@ cq_make:
 	add a,ixl
 	if BANK
 	push de
+	if I == 1
+	assert $ == cq_body.two + CQ_CB1	; (cq_bodyx's: cq_bankb on a line with 4 shores)
+	endif
 	call cq_bank
 	pop de
 	else
@@ -192,10 +196,12 @@ pn_deco:
 ; (left of the first shore, between the second and the third, right of the last): its words
 ; over the bank's (dk_putb: in rl_buf; cq_bank: they in the run). Its last word may be the
 ; next shore's piece's first one, or its first the shore before's last (by the water, its
-; others in the run): cq_on 2, the piece's word in cq_pieces' (cq_ovp: dk_putbx puts the row
-; over it there for this line, cq_fix puts it back: cq_ovw), its place (cq_ovk), which (cq_ovt:
-; 1 the shore after it, 2 the one before; the other shore that side not the same piece). Else
-; cq_on 0
+; others in the run): cq_on 2, the piece's word in cq_pieces' (cq_ovp: the row over it there,
+; cq_ovm, while cq_body makes this shore's piece, cq_ovw back after: cq_bodyx, cq_bankb,
+; cq_fix), its place (cq_ovk), which (cq_ovt: 1 the shore after it, 2 the one before), when
+; (cq_ova: the other shore that side may have the same piece: with 4 shores, the third's and
+; the fourth's before the middle run, cq_ova 2: put back there; the first's and the second's
+; after it, 1: put there; else 0). Else cq_on 0
 	macro CQ_WORD			; A: a dot's word (A / 16)
 	rrca
 	rrca
@@ -296,24 +302,18 @@ cq_deco:
 	ld a,2
 	ld (cq_on),a
 	ret
-.pc	ld a,(cq_k)			; the other shore that side (C xor 2) its piece the same: no
-	cp 4				; (Z, cq_on 0)
+.pc
+	ld a,(cq_k)			; when (cq_ova)
+	cp 4
+	ld a,0
 	jr nz,1F
 	ld a,c
-	xor 2
-	add a,low cq_x
-	ld l,a
-	ld h,high cq_x
-	ld a,(hl)
-	ld b,a
-	ld a,c
-	add a,low cq_x
-	ld l,a
-	ld a,(hl)
-	xor b
-	and $0F
-	jr z,.no
-1:	ld a,c				; HL: the shore C's piece's code (cq_pieces' 8 o), B: o (NZ)
+	and 2
+	ld a,1
+	jr z,1F
+	inc a
+1:	ld (cq_ova),a
+	ld a,c				; HL: the shore C's piece's code (cq_pieces' 8 o), B: o (NZ)
 	assert high cq_x == high (cq_x + 3)
 	add a,low cq_x
 	ld l,a
@@ -330,12 +330,44 @@ cq_deco:
 	or a				; (NZ: cq_hi's never 0)
 	ret
 
-; A piece's word under a decoration's row (cq_deco's cq_on 2): cq_body as cq_on 1, its end
-; at cq_fix (its last jump changed for this line)
+; A piece's word under a decoration's row (cq_deco's cq_on 2): cq_body as cq_on 1, the
+; row over it in cq_pieces' (now, or at the middle run: cq_bankb), its last jump to cq_fix
+; (back after)
 cq_bodyx:
 	ld de,cq_fix
 	ld (cq_body.end + 1),de
+	ld a,(cq_ova)
+	or a
+	jr z,1F
+	ld de,cq_bankb
+	ld (cq_body.two + CQ_CB1 + 1),de
+	dec a
+	jp z,cq_body
+1:	ld de,(cq_ovp)
+	ld a,(cq_ovm)
+	ld (de),a
+	inc e
+	ld a,(cq_ovm + 1)
+	ld (de),a
 	jp cq_body
+cq_bankb:				; the middle run's (cq_ova 1: the row over the word now,
+	push hl				; 2: the word back), then cq_bank
+	ld hl,cq_bank
+	ld (cq_body.two + CQ_CB1 + 1),hl
+	ld hl,cq_ovm
+	ld e,a
+	ld a,(cq_ova)
+	dec a
+	jr z,1F
+	ld hl,cq_ovw
+1:	ld a,e
+	push de
+	ld de,(cq_ovp)
+	ldi
+	ldi
+	pop de
+	pop hl
+	jp cq_bank
 cq_fix:
 	ld de,cl_line.end
 	ld (cq_body.end + 1),de
