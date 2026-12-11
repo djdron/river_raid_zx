@@ -241,8 +241,15 @@ ds_edge_test:
 	jr nz,2F
 	ld a,c
 	cp (ix + ES_N)
-	jr z,.fast
-	jr c,.fast
+	jr z,3F
+	jr nc,2F
+3:	ld a,(ix + ES_N2)		; gap 2's: its lines from the last up as gap 1's, else (not
+	cp (ix + ES_N)			; its lines seen) made again from them when needed
+	jr z,1F
+	ld (ix + ES_N2),0
+	ld (ix + ES_LO2),0
+	ld (ix + ES_HI2),$FF
+	jr 1F
 2:	ld (ix + ES_LAST),h
 	ld (ix + ES_N),0
 	ld (ix + ES_LO),0
