@@ -135,22 +135,13 @@ rl_make:
 	endr
 	assert bg_e1 == eg_s4 + 256 && bg_s4 == eg_e1 + 7 * 256 && high rl_n == high (rl_n + 7)
 	ld a,l				; its patterns (drot's): the edge's AA, 55 by its place, the
-	and 3				; water's none (the bank's: rl_banks)
+	and 3				; water's none (rl_cache's; the bank's: rl_banks)
 	ld (rl_ph),a
-	ld e,a
-	add a,a
-	add a,e
-	add a,a
-	add a,a
-	add a,low drot
-	ld (rl_pat),a
+	rra
 	ld a,$AA
-	bit 0,e
-	jr z,1F
+	jr nc,1F
 	ld a,$55
 1:	ld (rl_edge),a
-	xor a
-	ld (rl_water),a
 	call rl_banks
 	ld a,255			; (no decoration's words: cq_bank)
 	ld (cq_w1),a
@@ -835,6 +826,8 @@ rl_banks:
 ; pieces (rd_slot's: rl_road)
 rl_cache:
 	ld (rl_col),a
+	ld hl,rl_water			; (the water's no dots)
+	ld (hl),0
 	and $0E
 	ld c,a
 	rrca
@@ -1522,7 +1515,6 @@ rl_n:		ds 8			; the line being made: its numbers (eg_*, bg_*)
 rl_bank:	ds 1			; its patterns: the bank's,
 rl_water:	ds 1			; the water's (LD HL,(rl_water - 1) the same),
 rl_edge:	ds 1			; the edge's
-rl_pat:		ds 1			; drot's for the line (its low byte)
 rd_top:		ds 1			; the display's span_top
 cp_row:		ds 1			; char_put, needle_put: the first row,
 cp_col:		ds 1			; the byte (from the river's),
