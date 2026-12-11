@@ -404,6 +404,7 @@ int main(int argc, char **argv) {
 	compReset(comp, RES_DEFAULT);
 	const bool gsOn = setupGs(comp);
 	const bool covox = !gsOn;   // no card: the program plays on the Covox (sound_covox.asm)
+	const uint16_t cpuSpdAt = symbol(dir, "cpu_spd");
 	bytesPerLine = comp->vid->full.x * 8;
 	bufSize = bytesPerLine * comp->vid->full.y;
 	uint8_t *ram = comp->mem->ramData;
@@ -787,11 +788,22 @@ int main(int argc, char **argv) {
 			static const int vol[16] = {0, 8, 10, 12, 13, 13, 14, 14, 15, 15, 15, 15, 15, 15, 15, 15};
 			// each POKEY channel's AY channel: 1 the second chip's A, 2 its B, 3 the first's B, 4 its
 			// C (the first: selected by #FF, Xpeccy+'s chipB; the second by #FE, its chipA)
+			// At 3.5 MHz on the Covox (sound_ay_pn.asm) the Pentagon's on the first chip: 1 its A, 3
+			// its C, 2 and 4 its B (2's tone first, else 4's); a channel of POKEY's noise there
+			// (AUDC bits 7-4 1000, 2's 0100: the missile) not checked (ay_noise's)
+			const bool pn35 = covox && ram[kHighPage * 0x4000 + (cpuSpdAt - 0xC000)] == 0;
 			aymChip *chips[4] = {comp->ts->chipA, comp->ts->chipA, comp->ts->chipB, comp->ts->chipB};
-			const int slot[4] = {0, 1, 1, 2};
+			int slot[4] = {0, 1, 1, 2};
+			if (pn35) { chips[0] = chips[1] = chips[3] = comp->ts->chipB; slot[0] = 0; slot[1] = 1; slot[2] = 2; slot[3] = 1; }
+			auto isTone = [&](int c) { return ((prevAudc[c] & 0xF0) == 0xA0 || (prevAudc[c] & 0xF0) == 0xE0) && (prevAudc[c] & 15); };
+			auto isNoise = [&](int c) { return (prevAudc[c] & 0xF0) == 0x80 || (c == 1 && (prevAudc[c] & 0xF0) == 0x40); };
 			for (int c = 0; havePrev && c < 4; c++) {
 				int n = 0, v = 0;
-				const bool tone = ((prevAudc[c] & 0xF0) == 0xA0 || (prevAudc[c] & 0xF0) == 0xE0) && (prevAudc[c] & 15);
+				const bool tone = isTone(c);
+				if (pn35) {
+					if (c == 3 && isTone(1)) continue;   // (B 2's)
+					if (isNoise(c) || (c == 1 && !tone && (isTone(3) || isNoise(3))) || (c == 3 && isNoise(1))) continue;
+				}
 				if (tone) {
 					const int a = prevAudf[c] + 1;
 					n = a == 256 ? 884 : 3 * a + ((a * 116 + 128) >> 8);

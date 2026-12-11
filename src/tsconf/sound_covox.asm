@@ -66,21 +66,22 @@ line_int:
 	ret
 
 ; the frame's samples (snd_frame, on the Covox, right after apply: a frame's INT just come);
-; at 3.5 MHz none (the line INT off), the AYs' tones still
+; at 3.5 MHz none (the line INT off): the Pentagon's sound on the first AY (ay_frame35)
 cvx_frame:
 	ld a,(cpu_spd)
 	or a
 	jr nz,.on
 	ld a,(cv_live)
 	or a
-	jp z,ay_frame
+	jp z,ay_frame35			; (sound_ay_pn.asm: the Pentagon's on the first AY)
 	xor a
 	ld (cv_live),a
 	inc a				; the frame INT only
 	ld bc,INTMASK
 	out (c),a
-	jp ay_frame
-.on	ld a,(cv_live)			; back from 3.5 MHz: from the start again
+	jp ay_frame35
+.on	call ay_leave35
+	ld a,(cv_live)			; back from 3.5 MHz: from the start again
 	or a
 	call z,cvx_start
 	ld bc,PAGE0			; (the AYs' tones while the DMA clears the ring: SND_WHILE)
