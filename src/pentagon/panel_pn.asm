@@ -79,13 +79,13 @@ pn_frame:
 	ld (pn_rest),a
 	ld (pf_dirty_n),a
 	jr .needle
-.list	ld b,a
+.list	ld b,a				; (none under the needle: the gauge's, drawn with all of
+					; them only, the needle again then)
 	ld de,pf_dirty
 1:	ld a,(de)
 	inc de
 	push de
 	push bc
-	call .over
 	call pn_char
 	pop bc
 	pop de
@@ -108,30 +108,6 @@ pn_frame:
 	call nz,.under
 	ld a,(pn_needle)
 	jp needle_put			; (bank 2)
-; Character A over the needle (rows 1 and 2, its column the needle's or the next): the
-; needle again (pn_needle $FF). A kept, BC spent
-.over	cp 20
-	ret c
-	push af
-	sub 20
-	cp 20
-	jr c,1F
-	sub 20
-1:	ld c,a
-	ld a,(pn_needle)
-	sub PN_DOT0
-	rrca
-	rrca
-	rrca
-	and 31
-	sub c
-	jr z,2F
-	inc a
-	jr nz,3F
-2:	ld a,$FF
-	ld (pn_needle),a
-3:	pop af
-	ret
 ; the characters of rows 1 and 2 under the needle at clock A (its 2 dots)
 .under	sub PN_DOT0
 	push af
