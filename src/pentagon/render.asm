@@ -95,8 +95,6 @@ img_clear:
 ; The newest line's picture (push_line's; HL spent): drawn from its numbers (span_top) into
 ; rl_buf, dithered by its place (its last 2 bits), then made its code in the ring
 render_line:
-	push ix
-	push iy
 	call rl_make
 	ld a,(span_top)			; a block's middle line: its cells' row's colours (colour.asm:
 	ld (at_top),a			; bank 4)
@@ -121,8 +119,6 @@ render_line:
 	ld (at_done),a
 1:
 	BANK GAME_BANK
-	pop iy
-	pop ix
 cl_done:				; (the checks: a line's code made)
 	ret
 
@@ -471,16 +467,14 @@ cl_line:
 	ld (hl),d
 	ex de,hl
 	push hl
-	ld bc,$FFFF			; BC: the word in DE ($FFFF: none yet, DE never loaded so)
-	ld a,(rl_deco)			; by its shores or from its runs (rl_make), else rl_buf's
-	or a
-	jr nz,2F
-	ld a,(cq_on)
+	ld a,(cq_on)			; by its shores (rl_make), else from its runs, or rl_buf's
 	dec a
 	jp z,cq_body
 	jp p,cq_bodyx			; (2: a piece's word under a decoration's row)
-	jp cr_body
-2:
+	ld bc,$FFFF			; BC: the word in DE ($FFFF: none yet, DE never loaded so)
+	ld a,(rl_deco)
+	or a
+	jp z,cr_body
 	ld de,rl_buf + ROW_BYTES - 1	; DE: the word's D (its E before it)
 	ld ixl,ROW_BYTES / 2
 .w	ld a,(de)
