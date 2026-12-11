@@ -1360,8 +1360,33 @@ char_put:
 	ret
 	assert (low pn_wfont & 15) == 0 && (low pn_wofont & 15) == 0
 
+	macro NP_ROW			; needle_put's row: the bytes kept, the needle's dots over them
+	ld a,(de)
+	ld (hl),a
+	inc l
+	or b
+	ld (de),a
+	inc e
+	ld a,(de)
+	ld (hl),a
+	inc l
+	or c
+	ld (de),a
+	dec e
+	endm
+	macro NO_ROW			; needle_off's: the bytes back
+	ld a,(hl)
+	ld (de),a
+	inc l
+	inc e
+	ld a,(hl)
+	ld (de),a
+	inc l
+	dec e
+	endm
 ; The needle (2 clocks: 3 dots, 10 rows) at clock A over the panel, screen A: its dot as
-; the river's (sprites.asm: 8 + k + (k + 1) / 2, k = A - RL_CLOCK0)
+; the river's (sprites.asm: 8 + k + (k + 1) / 2, k = A - RL_CLOCK0); the bytes under it kept
+; (pn_under, from pn_uaddr) for needle_off
 needle_put:
 	sub RL_CLOCK0
 	ld c,a
@@ -1370,13 +1395,6 @@ needle_put:
 	add a,c
 	add a,8
 	ld c,a				; its byte (from the river's) and the dots
-	rrca
-	rrca
-	rrca
-	and 31
-	sub SCREEN_COL
-	ld (cp_col),a
-	ld a,c
 	and 7
 	ld b,a
 	ld hl,$E000
@@ -1384,29 +1402,35 @@ needle_put:
 1:	srl h
 	rr l
 	djnz 1B
-2:	ld (cp_mask),hl
-	xor a
-	call .screen
-	ret
-.screen	ld (cp_hi),a
+2:	push hl
+	ld a,c
+	rrca
+	rrca
+	rrca
+	and 31
+	sub SCREEN_COL
+	ld c,a
 	ld b,PN_NEEDLE			; DE: its first row's byte
 	call row_addr
-	ld a,(cp_col)
+	ld a,c
 	add a,e
 	ld e,a
-	ld a,(cp_hi)
-	or d
-	ld d,a
-	ld hl,(cp_mask)
+	ld (pn_uaddr),de
+	pop bc				; B, C: its dots
+	ld hl,pn_under
+	ld ixl,10
+.row	NP_ROW
+	PN_DOWN
+	dec ixl
+	jr nz,.row
+	ret
+	assert high pn_under == high (pn_under + 19)
+; The needle off: the bytes it was over back
+needle_off:
+	ld de,(pn_uaddr)
+	ld hl,pn_under
 	ld b,10
-.row	ld a,(de)
-	or h
-	ld (de),a
-	inc e
-	ld a,(de)
-	or l
-	ld (de),a
-	dec e
+.row	NO_ROW
 	PN_DOWN
 	djnz .row
 	ret
@@ -1513,9 +1537,8 @@ rl_bank:	ds 1			; its patterns: the bank's,
 rl_water:	ds 1			; the water's (LD HL,(rl_water - 1) the same),
 rl_edge:	ds 1			; the edge's
 rd_top:		ds 1			; the display's span_top
-cp_col:		ds 1			; needle_put: the byte (from the river's),
-cp_hi:		ds 1			; the screen's high bytes' addition,
-cp_mask:	ds 2			; the needle's dots (big-endian: the first byte's high)
+pn_uaddr:	ds 2			; needle_put: its first row's byte,
+pn_under:	ds 20			; the bytes under it (2 a row)
 pd_on:		ds 1			; a decoration's row on the line being made (pn_deco),
 pd_byte:	ds 1			; its byte,
 pd_width:	ds 1			; its width,

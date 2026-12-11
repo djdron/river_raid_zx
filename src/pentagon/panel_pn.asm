@@ -54,6 +54,12 @@ pn_frame:
 	ld a,(pn_rest)			; all of them: PN_STEP a frame (from pn_rest)
 	cp 60
 	jr nc,.dirty
+	ld a,(pn_needle)		; (the needle off first: the bytes kept under it, its
+	cp $FF				; characters' then)
+	call nz,needle_off
+	ld a,$FF
+	ld (pn_needle),a
+	ld a,(pn_rest)
 	ld e,a
 	ld b,PN_STEP
 1:	push de
@@ -103,32 +109,12 @@ pn_frame:
 	ret z
 	ld c,(hl)
 	ld (hl),a
-	ld a,c				; the old one off: its characters again
+	ld a,c				; the old one off: the bytes it was over back
 	cp $FF
-	call nz,.under
+	call nz,needle_off		; (bank 2)
 	ld a,(pn_needle)
 	jp needle_put			; (bank 2)
-; the characters of rows 1 and 2 under the needle at clock A (its 2 dots)
-.under	sub PN_DOT0
-	push af
-	call .two
-	pop af
-	ld c,a				; (its second dot in the next character)
-	and 7
-	cp 7
-	ret nz
-	ld a,c
-	inc a
-.two	rrca
-	rrca
-	rrca
-	and 31
-	push af
-	add a,20
-	call pn_char
-	pop af
-	add a,40
-	; (falls through)
+
 ; Panel position A's character into screen A
 pn_char:
 	ld l,a
