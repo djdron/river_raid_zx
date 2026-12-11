@@ -32,7 +32,6 @@
 ; (collide's), first line, rows, clocks wide
 DH_SIZE		equ 9
 KIND_JET	equ 7			; the first live kind (hit_put; explosions 2-6)
-KIND_FUEL	equ $0F			; a fuel depot
 DH_SHELL	equ 0
 DH_TANK		equ DH_SIZE
 TKC_LAST	equ tk_cache		; dh_pf's, the tank on the bank road (it rides with the river,
@@ -369,47 +368,29 @@ dh_base:
 	ret
 
 ; The current object's slot (ds_current) into hit byte HL (the bullet's, the shell's, the
-; plane's), the later over the earlier, but never one ranked lower over a higher (the C++
-; port's, not the original's): an explosion (kinds 2-6) under a live object, for the plane
-; (HL = HIT_PLANE_OBJECT) a fuel depot under an enemy. IY: the slot's kind. DE, BC kept
+; plane's), the later over the earlier, but an explosion (kinds 2-6) not over a live object
+; (the C++ port's, not the original's). IY: the slot's kind. DE, BC kept
 hit_put:
 	ld a,(hl)
 	or a
 	jp m,.put			; (none yet)
-	push bc
-	push de
-	ld e,a				; B: the kept one's rank
+	ld a,(iy + 0)
+	cp KIND_JET
+	jr nc,.put			; (a live one: over any)
+	push de				; an explosion: over an explosion only
+	ld e,(hl)
 	ld d,0
 	push hl
 	ld hl,SLOT_KIND
 	add hl,de
 	ld a,(hl)
 	pop hl
-	call .rank
-	ld b,a
-	ld a,(iy + 0)
-	call .rank
 	pop de
-	cp b
-	pop bc
-	ret c
+	cp KIND_JET
+	ret nc
 .put	ld a,(ds_current)
 	ld (hl),a
 	ret
-.rank	cp KIND_JET			; A: kind A's rank: 0 an explosion, 1 the plane's fuel depot,
-	jr c,.r0			; 2 a live object
-	cp KIND_FUEL
-	ld a,2
-	ret nz
-	ld a,l
-	cp low HIT_PLANE_OBJECT
-	ld a,2
-	ret nz
-	dec a
-	ret
-.r0	xor a
-	ret
-	assert high HIT_BULLET_OBJECT == high HIT_PLANE_OBJECT && high HIT_SHELL_OBJECT == high HIT_PLANE_OBJECT
 
 ; The end of sprite IX's rows (the line after the last; past 255: 255)
 dh_end:
