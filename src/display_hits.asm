@@ -42,7 +42,7 @@ TKC_L4		equ tk_cache + 5
 TKR_KEY		equ tk_result		; dh_sprites', the tank on the bank road's touch of the
 TKR_RES		equ tk_result + 1	; edge by its X (while it is all on the river: its lines the
 					; same, it rides with it; $FF: none, place_tank's) and kind
-					; (0 it, 1 none, $FF not known)
+					; (its first row that touches + 1, $FE none, $FF not known)
 DH_PLANE	equ 2 * DH_SIZE
 DH_MISSILE	equ 3 * DH_SIZE
 DH_BULLET	equ 4 * DH_SIZE
@@ -197,20 +197,31 @@ dh_sprites:
 	ret
 
 ; The tank's touch of the edge (dh_pf), kept by its key and kind: standing, on the same lines of
-; the river (it rides with it), the same picture, the same
+; the river (it rides with it), the same picture, the same rows; kept as its first row that
+; touches (from its top, + 1; none: $FE), so that cut at the river's end (its top rows seen, the
+; rest on no line: none there, as the C++ port's) it touches if that row is seen. Cut at the
+; river's start (its bottom rows seen) not kept
 tk_edge:
 	ld ix,dh_desc + DH_TANK
 	ld a,(ix + 7)			; (an empty sprite: none, as dh_pf's)
 	or a
 	ret z
-	ld c,a				; cut at the river's ends (its rows seen change): not kept
+	ld c,a				; C: its rows seen, E: 1 cut at the river's end
+	ld e,0
 	ld a,(ix + 6)
 	cp RIVER_FIRST
-	jr c,.cut
+	jr c,.top
+	cp RIVER_FIRST + RIVER_LINES
+	ret nc				; (none seen)
+	ld b,a
 	add a,c
 	cp RIVER_FIRST + RIVER_LINES + 1
-	jr nc,.cut
-	ld a,(TANK_X)			; another X: no kind's known
+	jr c,1F
+	ld a,RIVER_FIRST + RIVER_LINES
+	sub b
+	ld c,a
+	inc e
+1:	ld a,(TANK_X)			; another X: no kind's known
 	ld hl,TKR_KEY
 	cp (hl)
 	jr nz,.new
@@ -218,11 +229,15 @@ tk_edge:
 	ld a,(hl)
 	inc a
 	jr z,.test			; (not known)
-	dec a
-	ret nz				; (none)
+	dec a				; its row seen: it touches
+	cp c
+	jr z,2F
+	ret nc
+2:	xor a
 	ld (HIT_TANK_AT_EDGE),a
 	ret
-.cut	ld a,$FF
+.top	inc e
+	ld a,$FF
 	ld (TKR_KEY),a
 	jr .test
 .new	ld (hl),a
@@ -231,13 +246,23 @@ tk_edge:
 3:	inc hl
 	ld (hl),a
 	djnz 3B
-.test	ld a,1				; (dh_pf: the tank's test)
+.test	push de
+	ld a,1				; (dh_pf: the tank's test)
 	call dh_pf
-	ld a,1
+	pop de
+	ld a,$FE
 	jr z,4F
 	xor a
 	ld (HIT_TANK_AT_EDGE),a
-4:	ld c,a
+	exx				; (dh_pf's B': the rows left at the one that touches, its own
+	ld a,b				; with them)
+	exx
+	neg
+	add a,(ix + 7)
+	inc a
+4:	dec e				; (cut: not kept)
+	ret z
+	ld c,a
 	call .res
 	ld (hl),c
 	ret
