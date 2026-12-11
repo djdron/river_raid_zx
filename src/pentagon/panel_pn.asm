@@ -85,14 +85,13 @@ pn_frame:
 	inc de
 	push de
 	push bc
+	call .over
 	call pn_char
 	pop bc
 	pop de
 	djnz 1B
 .drawn	xor a
 	ld (pf_dirty_n),a
-	ld a,$FF			; (the needle again: it may be under them)
-	ld (pn_needle),a
 .needle	ld a,(FUEL)
 	rrca
 	rrca
@@ -109,6 +108,30 @@ pn_frame:
 	call nz,.under
 	ld a,(pn_needle)
 	jp needle_put			; (bank 2)
+; Character A over the needle (rows 1 and 2, its column the needle's or the next): the
+; needle again (pn_needle $FF). A kept, BC spent
+.over	cp 20
+	ret c
+	push af
+	sub 20
+	cp 20
+	jr c,1F
+	sub 20
+1:	ld c,a
+	ld a,(pn_needle)
+	sub PN_DOT0
+	rrca
+	rrca
+	rrca
+	and 31
+	sub c
+	jr z,2F
+	inc a
+	jr nz,3F
+2:	ld a,$FF
+	ld (pn_needle),a
+3:	pop af
+	ret
 ; the characters of rows 1 and 2 under the needle at clock A (its 2 dots)
 .under	sub PN_DOT0
 	push af
