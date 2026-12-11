@@ -871,6 +871,35 @@ rl_cache:
 	inc hl
 	inc de
 	djnz 1B
+	ld a,(rl_road)			; its pieces by the line's place (cq_make's): cq_pieces', cq_road's
+	ld c,high cq_pieces		; 1-4 (3 pages each), none (0); drot's 0 and 2 the same, 1 the
+	or a				; next page, 3 the one after
+	jr z,1F
+	inc a
+	ld c,0
+	jr z,1F
+	sub 2
+	ld c,a
+	add a,a
+	add a,c
+	add a,high cq_road
+	ld c,a
+1:	ld hl,cq_hi4
+	assert high cq_hi4 == high (cq_hi4 + 3)
+	ld (hl),c
+	inc l
+	ld a,c
+	or a
+	jr z,2F
+	inc a
+2:	ld (hl),a
+	inc l
+	ld (hl),c
+	inc l
+	or a
+	jr z,3F
+	inc a
+3:	ld (hl),a
 	ret
 ; The tank's entry (sprites.asm's spr_players, bank 0; A its kind's frame 0-7): its frame
 ; with its mask (tk_make's in TK_BANK: a row more above and below), drawn by it (SE_W 5)
@@ -1454,6 +1483,7 @@ cq_road		equ $A800		; cq_pieces with the bank rd_pats' brightness 2, 3, 4, 6 (3
 cq_x:		ds 4			; cq_make: the shores' edges' first dots,
 cq_k:		ds 1			; how many (2, 4),
 cq_hi:		ds 1			; the patterns' pieces,
+cq_hi4:		ds 4			; theirs by the line's place (rl_cache)
 cq_on:		ds 1			; the line by them (cl_line: cq_body)
 cq_w0:		ds 1			; a decoration's words on it (dk_find): its first, its last
 cq_w1:		ds 1			; (255: none)

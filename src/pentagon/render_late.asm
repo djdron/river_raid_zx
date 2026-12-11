@@ -13,32 +13,13 @@ cq_make:
 	ld a,(rl_n + 5)
 	cp 224
 	ret z
-	ld a,(rl_pat)
+	ld a,(rl_ph)			; the patterns' pieces by its place (rl_cache's cq_hi4; 0: none)
+	add a,low cq_hi4
 	ld l,a
-	ld h,high drot
-	ld a,(rl_road)			; the bank's pattern's pieces (rl_banks): cq_pieces, cq_road's
-	ld c,high cq_pieces		; 1-4 (3 pages each), none
+	ld h,high cq_hi4
+	ld a,(hl)
 	or a
-	jr z,1F
-	inc a
 	ret z
-	sub 2
-	ld c,a
-	add a,a
-	add a,c
-	add a,high cq_road
-	ld c,a
-1:	ld a,l				; the patterns' pieces: drot's 0 and 2 the same
-	sub low drot
-	ld b,c
-	cp 12
-	jr nz,1F
-	inc b
-1:	cp 36
-	jr nz,1F
-	inc b
-	inc b
-1:	ld a,b
 	ld (cq_hi),a
 	ld h,high rl_dots		; C, B, E, D: the edges' first dots
 	ld a,(rl_n)
