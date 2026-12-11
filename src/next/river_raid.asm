@@ -130,9 +130,9 @@ start:
 	endif
 	di
 	ld sp,0
-	nextreg $07,3			; 28 MHz (CAPS + 3: 14 MHz and back, read_input)
+	nextreg $07,3			; 28 MHz (CAPS + 3: 14, 7, 3.5 and back, read_input)
 	xor a
-	ld (cpu_14),a
+	ld (cpu_down),a
 	ld (spd_keys),a
 	nextreg $53,INIT_PAGE		; POKEY's 17-bit counter for the sound (sound_ay.asm)
 	nextreg $50,POLY_PAGE
@@ -505,6 +505,16 @@ P12_SIZE	equ $ - p12_code
 	include "sound_handlers.asm"
 	include "sound_pulses.asm"
 	include "sound_ay_run.asm"
+	module pn			; (at 3.5 MHz: the Pentagon's sound on the first AY,
+	include "ay_one.asm"		; sound_frame.asm's pn_frame)
+	include "sound_ay_noise.asm"
+ay_regs:	ds AYR
+	if high $ != high ($ + AYR - 1)
+	align 16
+	endif
+ay_shown:	ds AYR
+	endmodule
+pn_live:	ds 1			; (pn_frame: on at 3.5 MHz)
 	display "page 13 end: ",$
 	assert $ <= $6000
 
@@ -651,7 +661,7 @@ pk_kh:		ds 1
 snd_off:	ds 1			; CAPS + 2: the sound off,
 snd_clear:	ds 1			; the ring to be made quiet,
 snd_keys:	ds 1			; the keys last frame
-cpu_14:		ds 1			; CAPS + 3: 14 MHz (else 28),
+cpu_down:	ds 1			; CAPS + 3: the CPU, 0 28 MHz, 1 14, 2 7, 3 3.5 (3 - NR $07),
 spd_keys:	ds 1			; the keys last frame
 tm_show:	ds 1			; T: the frame's work shown on the border (red, then green)
 tm_keys:	ds 1			; T last frame

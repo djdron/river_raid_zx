@@ -24,7 +24,13 @@ pokey_frame:
 	ld (hl),a
 	ldir
 	ret
-.on	call ay_frame			; the pure tones on the AY, or all of it
+.on	ld a,(cpu_down)			; at 3.5 MHz all of it on the first AY (pn_frame)
+	cp 3
+	jp z,pn_frame
+	ld a,(pn_live)
+	or a
+	call nz,pn_leave
+	call ay_frame			; the pure tones on the AY, or all of it
 	ld a,(ay_mask)
 	cp $0F
 	jr nz,.dac
@@ -149,6 +155,35 @@ pokey_frame:
 	ld h,a
 	ld (snd_w),hl
 	ret
+
+; At 3.5 MHz (too slow for the samples): the Pentagon's sound on the first AY (ay_one.asm,
+; sound_ay_noise.asm: module pn); on the way in the ring quiet, the AYs quiet, the noise's
+; period 31, every register put out; on the way out (pn_leave) the AYs quiet again
+pn_frame:
+	ld a,(pn_live)
+	or a
+	jp nz,pn.ay_frame
+	inc a
+	ld (pn_live),a
+	ld hl,SND_RING
+	ld de,SND_RING + 1
+	ld bc,1023
+	ld (hl),0
+	ldir
+	call ay_off			; (the first left selected)
+	ld bc,$FFFD
+	ld a,6
+	out (c),a
+	ld b,$BF
+	ld a,31
+	out (c),a
+	call pn.ay_resend
+	jp pn.ay_frame
+pn_leave:
+	xor a
+	ld (pn_live),a
+	ld (snd_idle),a
+	jp ay_off
 
 ; DE bytes (1-1023) of A from HL on in the ring: two stretches at most, each pushed from its
 ; end down (the stack pointer kept)

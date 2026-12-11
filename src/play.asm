@@ -1151,10 +1151,11 @@ read_input:
 	and h
 	jr z,.spd
 	ifdef NEXTBUILD
-	ld a,(cpu_14)
-	xor 1
-	ld (cpu_14),a
-	ld b,a				; NR $07: 3 28 MHz, 2 14 MHz
+	ld a,(cpu_down)			; 28, 14, 7, 3.5 MHz in turn (at 3.5 all the sound on the
+	inc a				; AY: sound_frame.asm)
+	and 3
+	ld (cpu_down),a
+	ld b,a				; NR $07: 3 28 MHz, 2 14, 1 7, 0 3.5
 	ld a,3
 	sub b
 	nextreg $07,a

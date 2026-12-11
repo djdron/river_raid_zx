@@ -615,7 +615,10 @@ int main(int argc, char **argv) {
 			}
 		return 0;
 	};
+	const uint16_t cpuDownAt = symbol(argv[2], "cpu_down");
 	for (int f = 1; f <= frames; f++) {
+		if (getenv("NXSPEED"))   // (the start's nextreg $07 patched: cpu_down as CAPS + 3 would leave it; the start sets it 0)
+			writeZ80(comp, cpuDownAt, uint8_t(3 - (std::atoi(getenv("NXSPEED")) & 3)));
 		if (f == switchAt) {
 			// CAPS + 1: the program starts again with the other standard; so does the C++ port,
 			// a new machine (POKEY's counter from another seed for both)
@@ -790,14 +793,26 @@ int main(int argc, char **argv) {
 				for (int c = 0; c < 4; c++) { hist[0][c] = p.audf[c]; hist[0][4 + c] = p.audc[c]; }
 				static const int vol[16] = {0, 8, 10, 12, 13, 13, 14, 14, 15, 15, 15, 15, 15, 15, 15, 15};
 				const uint8_t *h = hist[1];
-				// each POKEY channel's AY channel: 1 the second chip's A, 3 the first's B, 4 its C
+				// each POKEY channel's AY channel: 1 the second chip's A, 3 the first's B, 4 its C; at
+				// 3.5 MHz (sound_frame.asm's pn_frame) the Pentagon's on the first chip: 1 its A, 3
+				// its C, 2 and 4 its B (2's tone first, else 4's), a channel of POKEY's noise there
+				// (AUDC bits 7-4 1000, 2's 0100: the missile) not checked (ay_noise's)
+				const bool pn35 = readZ80(comp, cpuDownAt) == 3;
 				aymChip *chips[4] = {comp->ts->chipB, comp->ts->chipC, comp->ts->chipA, comp->ts->chipA};
-				const int slot[4] = {0, 0, 1, 2};
-				for (int c : {0, 2, 3}) {
+				int slot[4] = {0, 0, 1, 2};
+				if (pn35) { chips[0] = chips[1] = comp->ts->chipA; slot[0] = 0; slot[1] = 1; slot[2] = 2; slot[3] = 1; }
+				auto isTone = [&](int c) { return ((h[4 + c] & 0xF0) == 0xA0 || (h[4 + c] & 0xF0) == 0xE0) && (h[4 + c] & 15); };
+				auto isNoise = [&](int c) { return (h[4 + c] & 0xF0) == 0x80 || (c == 1 && (h[4 + c] & 0xF0) == 0x40); };
+				for (int c : {0, 1, 2, 3}) {
+					if (c == 1 && !pn35) continue;   // (2: the DAC's)
+					const bool tone = isTone(c);
+					if (pn35) {
+						if (c == 3 && isTone(1)) continue;   // (B 2's)
+						if (isNoise(c) || (c == 1 && !tone && (isTone(3) || isNoise(3))) || (c == 3 && isNoise(1))) continue;
+					}
 					aymChip *ay = chips[c];
 					const int k = slot[c];
 					int n = 0, v = 0;
-					const bool tone = ((h[4 + c] & 0xF0) == 0xA0 || (h[4 + c] & 0xF0) == 0xE0) && (h[4 + c] & 15);
 					if (f > 1 && tone) {
 						const int a = h[c] + 1;
 						n = a == 256 ? (pal ? 884 : 876) : 3 * a + ((a * (pal ? 116 : 108) + 128) >> 8);
