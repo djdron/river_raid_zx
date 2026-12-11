@@ -931,7 +931,6 @@ random_columns:
 	org $C000
 	include "game.asm"
 	include "display.asm"
-	include "spans.asm"
 	include "display_hits.asm"
 	include "sprites.asm"
 	include "panel_ts.asm"
@@ -1043,6 +1042,7 @@ DS_EVENTS	equ 32
 ds_counter:	ds 1
 ds_current:	ds 1
 ds_slip:	ds 1
+ds_cut:		ds 1			; display: the object cut at the river's end (its rows seen past X's wrap; 0 none)
 ds_rows:	ds 1
 deco_new:	ds 1			; a decoration begun, its first row not yet drawn (deco_add),
 deco_n:		ds 1			; the decorations shown,
@@ -1184,6 +1184,8 @@ LR_STATE	equ $ - lr_state
 lr_saved:	ds LR_STATE * LR_DEPTH	; the walks put aside, by depth
 	endif
 	display "buffers end: ",$
+	include "spans.asm"		; (from page $C000's code: room here)
+	display "spans end: ",$
 	assert $ <= SND_RING
 	org SND_RING			; the Covox's ring (sound_covox.asm), the stack above it
 	ds 1024

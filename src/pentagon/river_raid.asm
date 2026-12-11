@@ -571,6 +571,7 @@ DS_EVENTS	equ 32
 ds_counter:	ds 1
 ds_current:	ds 1
 ds_slip:	ds 1
+ds_cut:		ds 1			; display: the object cut at the river's end (its rows seen past X's wrap; 0 none)
 ds_rows:	ds 1
 deco_new:	ds 1			; a decoration begun (river_gen's; none drawn here)
 DS_BANKS	equ 48

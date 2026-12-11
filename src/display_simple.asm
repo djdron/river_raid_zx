@@ -23,6 +23,7 @@ display:
 	call dh_lists			; the other sprites' rows, and their collisions
 	xor a
 	ld (ds_slip),a
+	ld (ds_cut),a
 	call obj_off			; (the objects' sprites: ds_obj)
 	call dh_sprites			; HIT: the other sprites' collisions (bank, each other)
 	ld a,(dh_desc + DH_BULLET + 6)	; the three's (dh_obj's) least first line: an object above
@@ -99,7 +100,9 @@ display:
 	inc a
 	cp b
 	jr c,1F
-	ld a,b
+	jr z,1F
+	ld a,b				; (cut there: the last drawn, ds_cut)
+	ld (ds_cut),a
 1:	ld (ds_rows),a
 	ld a,d				; DE: the first row's byte (the shape: mirrored frames + 16)
 	and $08
@@ -124,9 +127,28 @@ display:
 	ld h,high SLOT_FLAGS
 	endif
 	ld a,(iy + 0)			; P3PF: the edge, only for the kinds that turn at it (8-$0D;
-	sub 8				; the others none), into the slot's flags' bit 0
-	cp 6
-	jr nc,.off
+	sub 8				; the others none), into the slot's flags' bit 0; only where
+	cp 6				; moveObjects reads it in this frame (its alternate frames:
+	jr nc,.off			; slot, frame count and SLOT_PARITY; awake, or every 16 frames
+	ld a,(ds_cut)			; woken), and while cut at the river's end (read as its last
+	or a				; drawn frame left it); else the bit as it was (the C++
+	jr nz,2F			; port's)
+	ld a,(FRAME_COUNT)
+	ld b,a
+	ld a,(SLOT_PARITY)
+	xor b
+	ld c,a
+	ld a,(ds_current)
+	xor c
+	rra
+	jr c,.flagged
+	ld a,(ds_flags)
+	and $40
+	jr nz,2F
+	ld a,b
+	and $0F
+	jr nz,.flagged
+2:
 	ifndef PNBUILD
 	push hl
 	endif
