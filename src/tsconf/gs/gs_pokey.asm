@@ -26,8 +26,7 @@
 GS_ORG		equ $8400
 SND_RING	equ $8000		; 1024 bytes (1K-aligned)
 POLY17		equ $C000		; 16K (poly_make)
-SND_RP		equ rp			; (pokey_ring.asm: the INT's next sample)
-rp		equ gs_int.p + 1	; (its LD's operand)
+SND_RP		equ gs_int.p + 1	; (pokey_ring.asm: the INT's next sample: its LD's operand)
 SND_LEAD	equ 640			; samples ahead of the INT: 2 frames (a frame's samples take up to
 					; ~180 of the INT's while they are made: ~140 to spare)
 SND_CAP		equ 700			; samples a frame at most
@@ -146,7 +145,7 @@ gs_start:
 	ld (hl),0
 	ldir
 	ld hl,SND_RING
-	ld (rp),hl
+	ld (SND_RP),hl
 	ld hl,SND_RING + SND_LEAD
 	ld (snd_w),hl
 	ld ix,snd_ch			; the 17-bit counters at its start
@@ -196,7 +195,7 @@ main:	in a,(P_STAT)
 	jp 0
 
 ; The INT: a sample (DDA_STEP / 256 of the INTs) into the four DACs. The DDA's fraction and
-; the ring's place are its LDs' operands (rp); once in 256 samples the place's page steps and
+; the ring's place are its LDs' operands (SND_RP); once in 256 samples the place's page steps and
 ; the lease is counted down (none left: the DACs 0, no samples until the next frame)
 int_code:
 	phase INT_AT
