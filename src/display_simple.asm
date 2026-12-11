@@ -230,10 +230,20 @@ ds_edge_test:
 	ld b,a
 	ld c,a
 	add a,l				; its last line's record: not the entry's, a new one (none of
-	dec a				; its lines in it)
-	cp (ix + ES_LAST)
-	jr z,1F
-	ld (ix + ES_LAST),a
+	dec a				; its lines in it), but for one cut at the river's end (its
+	cp (ix + ES_LAST)		; first line the entry's first, its rows no more: its lines
+	jr z,1F				; among the entry's, their narrowest gaps no wider)
+	ld h,a
+	ld a,(ix + ES_LAST)
+	sub (ix + ES_N)
+	inc a
+	cp l
+	jr nz,2F
+	ld a,c
+	cp (ix + ES_N)
+	jr z,.fast
+	jr c,.fast
+2:	ld (ix + ES_LAST),h
 	ld (ix + ES_N),0
 	ld (ix + ES_LO),0
 	ld (ix + ES_HI),$FF
