@@ -11,7 +11,7 @@ Nur 50 Hz (PAL): das Bild der Platine.
 Ein Programm, `river_raid.spg`, für Wild Commander (SPG 1.0). Die reinen Töne auf den AYs des
 TurboSound; die Geräusche auf einer General Sound (der Originalkarte oder einer NeoGS), wenn der
 Start eine findet: 14, 7 oder 3,5 MHz (CAPS + 3). Ohne sie die Geräusche auf dem Covox (Port
-$FB), die Samples macht die Haupt-CPU: 14 oder 7 MHz (bei 3,5 nur die Töne).
+$FB), die Samples macht die Haupt-CPU: 14 oder 7 MHz (bei 3,5 der ganze Ton auf dem ersten AY, wie beim Pentagon).
 
 Wie es auf beiden Maschinen funktioniert, für alle: [docs/HOW_IT_WORKS.de.md](../docs/HOW_IT_WORKS.de.md).
 
@@ -40,7 +40,7 @@ Der Quelltext Routine für Routine, was am gemeinsamen Code des Next geändert i
   das der Bild-INT an ihrer Zeile setzt; Tile-Ebene 0 das Grau unter den Zeichen (sie verdeckt
   dort die Sprites des Flusses); Nadel und Logo als Sprites darüber.
 - Tile-Ebene 0 auch schwarz über dem Fluss.
-- Steuerung: Q A O P, Leertaste oder M feuern, Enter START, G SELECT, H Pause, T die Arbeit des Frames am Rand (eine Farbe je Teil, wie auf dem Next), CAPS + 3 der Takt der CPU: 14, 7, 3,5 MHz im Wechsel (auf dem Covox bei 3,5 nur die Töne der AYs); Kempston.
+- Steuerung: Q A O P, Leertaste oder M feuern, Enter START, G SELECT, H Pause, T die Arbeit des Frames am Rand (eine Farbe je Teil, wie auf dem Next), CAPS + 3 der Takt der CPU: 14, 7, 3,5 MHz im Wechsel (auf dem Covox bei 3,5 der ganze Ton auf dem ersten AY); Kempston.
 - Der Ton: die reinen Töne auf den zwei AYs des TurboSound, wie auf dem Next (`sound_ay.asm`;
   der mit dem Next geteilte AY-Code, `src/ay_tones.asm`); der Rest (Rauschen, Explosionen, die
   Rakete) auf einer General Sound (der Originalkarte oder einer NeoGS), wenn eine da ist: Der
@@ -59,7 +59,8 @@ Der Quelltext Routine für Routine, was am gemeinsamen Code des Next geändert i
   gibt an jeder Zeile (320 pro Bild) das nächste Sample auf Port $FB aus: 15 812 pro Sekunde. Der
   INT braucht ~16% eines 14-MHz-Bildes und ~31% eines 7-MHz-Bildes: beide passen, keins zu spät,
   auch nicht mit voller Geschwindigkeit ab Brücke 80; bei 3,5 MHz bräuchte er ~60%, also hören dort
-  die Samples auf und nur die Töne der AYs spielen (`sound_covox.asm`). Den Ring füllt der DMA der
+  die Samples auf und der ganze Ton spielt auf dem ersten AY, wie beim Pentagon: die Geräusche über
+  einen tiefen Ton (`ay_frame35` in `sound_covox.asm`, `src/ay_one.asm`, `src/sound_ay_noise.asm`). Den Ring füllt der DMA der
   Platine. In Xpeccy: den Covox einschalten (der Covox von Xpeccy+ war neben den AYs ein Viertel so
   laut, wie er sein sollte: sein Issue 24, behoben). Die Pulse eines Kanals pro Bild kommen aus einer Tabelle von Quotienten (Seiten 48-79, beim Start erstellt: ~0,3 s), ohne Division.
 

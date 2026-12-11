@@ -82,7 +82,7 @@ B 中最重的一帧（约 165 000，在最近对显示和物体的修改之前�
 2. 平时：`prepare` → `display` → `build_sprites` → `main_loop` → `vbi`。重置期间（`busy`，原版清内存的那些帧：NTSC 13 帧，PAL 8 帧）：`display` → `build_sprites` → `clear_layer2_page` →（最后一帧 `finish_reset`）→ `vbi`。
 3. `wait_frame`：轮询当前视频行（NR $1E/$1F）直到 `wait_line`（NTSC 208，PAL 220），在滚动字幕下方，那里屏幕上不会有变化。
 4. `apply`：构建好的所有东西一起生效（Layer 2 的滚动和颜色、精灵属性、面板的 tile、Copper 列表）。
-5. `pokey_frame`（第 13 页在 $4000），紧接 `apply` 之后（与 TS-Conf 相同）：现在显示的这一帧的采样写入 DAC 的环，它的音调交给 AY。
+5. `pokey_frame`（第 13 页在 $4000），紧接 `apply` 之后（与 TS-Conf 相同）：现在显示的这一帧的采样写入 DAC 的环，它的音调交给 AY（3.5 MHz 下改为全部声音在第一个 AY 上）。
 
 打开 T（`tm_show`）时，每一部分会先设置边框颜色（`TM_COLOUR`：只有 T 打开时才调用 `tm_colour`；关闭时每部分约 30 个周期）：橙色 `apply`，灰色 `prepare`（重置期间还有 `clear_layer2_page`），红色 `display`，黄色 `build_sprites`，蓝色 `main_loop`，品红 `push_line`（河流的一行新行，在 `main_loop` 之内），白色 `vbi`，青色 `pokey_frame`，黑色为剩余时间。`push_line` 先设品红，再改回蓝色。
 
@@ -152,6 +152,7 @@ B 中最重的一帧（约 165 000，在最近对显示和物体的修改之前�
 | `ay_frame` | `pokey_frame` | `src/ay_tones.asm`（[../CODE.zh.md](../CODE.zh.md)）：POKEY 的通道 1 是第二片 AY 的 A，2 是第三片的 A，3 是第一片的 B，4 是第一片的 C；`ay_mask` 告诉 `pokey_frame` 跳过它们；立即输出（`ay_done`：`ay_out`）。 | 600 / 600 |
 | `ay_out` | `ay_frame` | 从 `ay_regs` 写四个通道用到的 15 个寄存器：第一片 AY 的 2–5、7、9、10，第二片和第三片的 0、1、7、8（最后选中第一片）。 | 1 200 / 1 200 |
 | `ay_quiet` | `pokey_frame`（声音关闭）、`ay_init` | `ay_regs` 清零，混音器 $3F，`ay_off`（三片芯片全部静音）。 | |
+| `pn_frame`、`pn_leave` | 3.5 MHz 下的 `pokey_frame`（`cpu_down` 3） | 全部声音在第一个 AY 上，没有采样：模块 `pn` 中的 `src/ay_one.asm` 和 `src/sound_ay_noise.asm`（第 13 页；[../CODE.zh.md](../CODE.zh.md)）；进入时环静音，`ay_off`，噪声周期 31，`pn.ay_resend`；离开时（`pn_leave`）`ay_off`。 | |
 
 `sound_ay_run.asm` 在第 13 页（$4000）而不是第 7 页，这样 `pokey_frame` 就永远不会把第 7 页映射到环形缓冲上（见
 NOTES：咔嗒声）。

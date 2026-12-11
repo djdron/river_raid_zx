@@ -93,7 +93,7 @@ durch den Copper.
 2. Normalerweise: `prepare` → `display` → `build_sprites` → `main_loop` → `vbi`. Während eines Resets (`busy`, die Frames, in denen das Original den Speicher löscht: 13 NTSC, 8 PAL): `display` → `build_sprites` → `clear_layer2_page` → (`finish_reset` im letzten) → `vbi`.
 3. `wait_frame`: fragt die aktive Videozeile ab (NR $1E/$1F) bis `wait_line` (208 NTSC, 220 PAL), unter der Laufschrift, wo sich auf dem Bildschirm nichts ändert.
 4. `apply`: Alles Gebaute wird auf einmal wirksam (Scroll und Farben von Layer 2, die Attribute der Sprites, die Kacheln des Panels, die Liste des Coppers).
-5. `pokey_frame` (Seite 13 bei $4000), gleich nach `apply` (wie bei TS-Conf): die Samples des jetzt gezeigten Frames in den Ring des DAC und seine Töne zum AY.
+5. `pokey_frame` (Seite 13 bei $4000), gleich nach `apply` (wie bei TS-Conf): die Samples des jetzt gezeigten Frames in den Ring des DAC und seine Töne zum AY (bei 3,5 MHz stattdessen der ganze Ton auf dem ersten AY).
 
 Mit eingeschaltetem T (`tm_show`) setzt jeder dieser Teile zuerst die Farbe des Rands (`TM_COLOUR`: es ruft `tm_colour` nur bei eingeschaltetem T; aus kostet es ~30 Takte pro Teil): orange `apply`, grau `prepare` (und `clear_layer2_page` während eines Resets), rot `display`, gelb `build_sprites`, blau `main_loop`, magenta `push_line` (eine neue Flusszeile, innerhalb von `main_loop`), weiß `vbi`, cyan `pokey_frame`, schwarz die übrige Zeit. `push_line` setzt magenta und zurück auf blau.
 
@@ -166,6 +166,7 @@ Daten: `copper_start` (Index 1 der Palette von Layer 2, ein NOP, wo NR $4A war (
 | `ay_frame` | `pokey_frame` | `src/ay_tones.asm` ([../CODE.de.md](../CODE.de.md)): POKEYs Kanal 1 das A des zweiten AY, 2 das A des dritten, 3 das B des ersten, 4 das C des ersten; `ay_mask` sagt `pokey_frame`, sie auszulassen; sofort ausgegeben (`ay_done`: `ay_out`). | 600 / 600 |
 | `ay_out` | `ay_frame` | Die 15 Register, die die vier Kanäle benutzen, aus `ay_regs`: des ersten AY 2–5, 7, 9, 10, des zweiten und dritten 0, 1, 7, 8 (der erste bleibt ausgewählt). | 1 200 / 1 200 |
 | `ay_quiet` | `pokey_frame` (Ton aus), `ay_init` | `ay_regs` genullt, die Mixer $3F, `ay_off` (alle drei Chips still). | |
+| `pn_frame`, `pn_leave` | `pokey_frame` bei 3,5 MHz (`cpu_down` 3) | Der ganze Ton auf dem ersten AY, keine Samples: `src/ay_one.asm` und `src/sound_ay_noise.asm` im Modul `pn` (Seite 13; [../CODE.de.md](../CODE.de.md)); beim Hinein der Ring still, `ay_off`, die Periode des Rauschens 31, `pn.ay_resend`; beim Hinaus (`pn_leave`) `ay_off`. | |
 
 `sound_ay_run.asm` liegt in Seite 13 ($4000), nicht 7, damit `pokey_frame` nie Seite 7 über den Ring
 mappt (siehe NOTES: das Knistern).

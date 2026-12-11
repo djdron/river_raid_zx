@@ -83,7 +83,7 @@ B で最も重いフレーム（約 165 000、表示と物体の最近の変更�
 2. 通常：`prepare` → `display` → `build_sprites` → `main_loop` → `vbi`。リセット中（`busy`、元のゲームがメモリを消すフレーム：NTSC 13、PAL 8）：`display` → `build_sprites` → `clear_layer2_page` →（最後のフレームで `finish_reset`）→ `vbi`。
 3. `wait_frame`：現在のビデオ行（NR $1E/$1F）を `wait_line`（NTSC 208、PAL 220）になるまでポーリング。スクロールテキストの下で、画面上は何も変わらない場所です。
 4. `apply`：作ったものをまとめて有効にする（Layer 2 のスクロールと色、スプライト属性、パネルのタイル、Copper リスト）。
-5. `pokey_frame`（ページ 13 を $4000 に）、`apply` の直後（TS-Conf と同じ）：いま表示しているフレームのサンプルを DAC のリングへ、その音を AY へ。
+5. `pokey_frame`（ページ 13 を $4000 に）、`apply` の直後（TS-Conf と同じ）：いま表示しているフレームのサンプルを DAC のリングへ、その音を AY へ（3.5 MHz では代わりにすべての音を最初の AY へ）。
 
 T をオン（`tm_show`）にすると、各部分はまずボーダーの色を設定します（`TM_COLOUR`：T がオンのときだけ `tm_colour` を呼ぶ。オフならパートごとに約 30 クロック）：オレンジ `apply`、灰 `prepare`（リセット中は `clear_layer2_page` も）、赤 `display`、黄 `build_sprites`、青 `main_loop`、マゼンタ `push_line`（川の新しい 1 行、`main_loop` の中）、白 `vbi`、シアン `pokey_frame`、黒が残り時間。`push_line` はマゼンタにしてから青に戻します。
 
@@ -154,6 +154,7 @@ T をオン（`tm_show`）にすると、各部分はまずボーダーの色を
 | `ay_frame` | `pokey_frame` | `src/ay_tones.asm`（[../CODE.ja.md](../CODE.ja.md)）：POKEY のチャンネル 1 は 2 番目の AY の A、2 は 3 番目の A、3 は 1 番目の B、4 は 1 番目の C；`ay_mask` で `pokey_frame` にそれらを飛ばさせる；すぐ出力（`ay_done`：`ay_out`）。 | 600 / 600 |
 | `ay_out` | `ay_frame` | 4 チャンネルが使う 15 個のレジスターを `ay_regs` から：1 番目の AY の 2–5、7、9、10、2 番目と 3 番目の 0、1、7、8（最後に 1 番目を選択）。 | 1 200 / 1 200 |
 | `ay_quiet` | `pokey_frame`（サウンドオフ）、`ay_init` | `ay_regs` をゼロに、ミキサー $3F、`ay_off`（3 つのチップをすべて無音に）。 | |
+| `pn_frame`、`pn_leave` | 3.5 MHz の `pokey_frame`（`cpu_down` 3） | すべての音を最初の AY で、サンプルなし：モジュール `pn` の `src/ay_one.asm` と `src/sound_ay_noise.asm`（ページ 13；[../CODE.ja.md](../CODE.ja.md)）；入るときはリングを無音、`ay_off`、ノイズの周期 31、`pn.ay_resend`；出るとき（`pn_leave`）は `ay_off`。 | |
 
 `sound_ay_run.asm` がページ 7 ではなく 13（$4000）にあるのは、`pokey_frame` がページ 7 をリングの上にマップしないためです
 （NOTES のクリック音を参照）。

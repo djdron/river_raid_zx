@@ -123,7 +123,7 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 - `river_gen.asm`、`panel.asm`、`display.asm`、`display_simple.asm`、`display_hits.asm`、`dh_pf.asm`、`vars.inc`、`font.inc`、`random.inc`、`poly.inc`：両方で同じ。
 - `spans.asm`：`rl_next`（Next の `render_line` の補助）は Next だけ。
 - `game.asm`：`tm_colour` はここでは BORDER に書く（CRAM のエントリ：`TM_*` はグループ 11 の 2 以降の空きエントリで、色は `tm_cram` が設定）、`TM_COLOUR` は T がオンの間だけそれを呼ぶ；`push_line` は `scroll` を 512 ライン（9 ビット）のリングで進め、画面の `scroll + RIVER_TOP` 行に描く。
-- `play.asm`：`clear_layer2_page` は機種ごとに独自（ここでは river_raid.asm、DMA）；ここの `read_input` には CAPS + 1（60 Hz なし）、CAPS + 2（サウンドオフ）、2 つ目の Kempston、メガドライブのパッドがない；その CAPS + 3 は 3 つの速さ（14、7、3.5 MHz）を順に切り替え、Covox のときも同じ（`cpu_spd`：3.5 では `cvx_frame` がサンプルを作らない）。
+- `play.asm`：`clear_layer2_page` は機種ごとに独自（ここでは river_raid.asm、DMA）；ここの `read_input` には CAPS + 1（60 Hz なし）、CAPS + 2（サウンドオフ）、2 つ目の Kempston、メガドライブのパッドがない；その CAPS + 3 は 3 つの速さ（14、7、3.5 MHz）を順に切り替え、Covox のときも同じ（`cpu_spd`：3.5 では `cvx_frame` がサンプルを作らず、すべての音を最初の AY で）。
 - `sound.asm`：ここでは `sound_driver` と `sound_random` だけ；Next の `pokey_frame` と DMA は `ifdef NEXTBUILD` の下。
 - `sound_pulses.asm`、`sound_handlers.asm`、`pokey_ring.asm`：別のプロセッサでの POKEY のサンプル：General Sound のプログラム（`src/tsconf/gs/gs_pokey.asm`、`-DGSBUILD`）と Covox のサウンド（`sound_covox.asm`）がどちらも `pokey_ring.asm` を取り込む；`mul` なし（加算）、17 ビットカウンタのポインタはカード上では $C0 で（その 16K は $C000）、それ以外では $0000 で折り返す。
 - `display_objs.asm`、`render.asm`、`sprites.asm`、`load_rom.asm`、`unpack.asm`、`river_raid.asm`：機種ごとに独自（ここでは `src/tsconf/`、下記）、同じ仕事をするところは Next の名前；`ds_obj` はスロットの SFILE エントリ 1 つ（`spr_obj`）を `obj_pic` から書く（Next のものはスロットの 2 つのスプライト）。
@@ -244,11 +244,12 @@ Next の `pokey_frame`（サンプル、パルス、17 ビットカウンタ）�
 | `covox_init` | `start`、`gs_load` がカードを見つけなかったとき | ページ 4 を $0000 に：`poly_make`（17 ビットカウンタの 16K）、`tables_make`（`snd_tables`、`snd_mod15/31`、`g4_tab` はページ 5）；リング（$F800–$FBFF）とチャンネルを無音に；`snd_w` と割り込みの位置をリングの先頭に；`cv_on` を 1 に。 |
 | `div_make` | `covox_init` | `pk_channel` の商 D / P を、すべての被除数 0–1919（最大 4 × `SND_SKIP` サンプルから最初のパルスのクロック 0–255 を引いたもの）とすべての周期 6–255（AUDF 5–254）について：ページ 48 + P / 8（`DIV_PAGE`）をウィンドウ 1 に、$4000 + (P & 7) × $800 + D に商の下位バイト（ビット 8 は D の上位バイトが P 以上かで、読むときに求める）。INT を止めて PUSH で上から下へ書く：各商の P バイトの並びを PUSH 1 回に 2 バイトずつ（14 MHz で約 0.34 秒）。 | |
 | `line_int` | ライン INT（ベクタ $FD）、毎ライン | リングのサンプルをポート $FB へ（`ld a,(nn)`：そのオペランドが `SND_RP`）；DDA（`DDA_STEP` 256 回中 253 回）のキャリーで位置を進める（`adc a,0`、ジャンプなし）：オペランドの下位バイト、上位は 256 回に 1 回、`and $FB` で 1K のリングを回る。約 145 クロック、1 フレーム 320 回。 |
-| `cvx_frame` | `snd_frame`（`cv_on` のとき） | 3.5 MHz（`cpu_spd` が 0）では `ay_frame` だけ、最初の 1 回でライン INT を止める（INTMASK 1、`cv_live` 0）；そこから戻るときはまず `cvx_start`。それ以外はページ 4 を $0000 に、`pokey_frame`（`snd_w` から、INT より `SND_LEAD`（640）先まで；純音は除く）、Atari のページを戻す。 |
+| `cvx_frame` | `snd_frame`（`cv_on` のとき） | 3.5 MHz（`cpu_spd` が 0）では `ay_frame35`、最初の 1 回でライン INT を止める（INTMASK 1、`cv_live` 0）；そこから戻るときはまず `ay_leave35`、`cvx_start`。それ以外はページ 4 を $0000 に、`pokey_frame`（`snd_w` から、INT より `SND_LEAD`（640）先まで；純音は除く）、Atari のページを戻す。 |
+| `ay_frame35`、`ay_leave35` | `cvx_frame` | 3.5 MHz で Pentagon の音を最初の AY で（モジュール `pn` の `src/ay_one.asm`、`src/sound_ay_noise.asm`：[../CODE.ja.md](../CODE.ja.md)）：入るとき `ay_off`、ノイズの周期 31、`pn.ay_resend`；次に `pn.ay_frame`。出るとき `ay_off`。 |
 | `cvx_start` | `restart`、`cvx_frame` | フレーム INT の直後に：リング、`snd_w`、`SND_RP`、DDA を最初からにし、`cv_live` 1、INTMASK 3（ライン INT も）：起動の長さにかかわらずサンプルとフレームの位置関係は同じ。 | |
 | `snd_dma_fill` | `pokey_frame`（その `fill_ring`、`SND_DMA`） | DMA のフィル（モード $04、そのワード `cv_word`）でリングの HL（偶数）から DE バイトを A で埋める：1 回のバースト、リングの端をまたぐときは 2 回（最大 256 ワード：`SND_SKIP` で 1 フレームをその下に保つ）；DMA は前に待ち、後には待たない：その間に `pokey_frame` が AY の純音を作り（`SND_WHILE`）、それから待つ。各フレームの区間を 0 に：`snd_fill` のループ（1 バイト約 49）より 1 フレーム約 17 000 クロック少ない。 |
 
-`restart` は INTMASK 1（フレーム INT）を設定する；`cv_on` なら次のフレーム INT の後（`wait_frame`）に`cvx_start`；ベクタテーブルの $FD には常に `line_int`。`read_input` の CAPS + 3 は Covox でも 14、7、3.5 MHz を順に切り替える：3.5 ではライン INT だけでフレームの約 60% を取るので、そこでは `cvx_frame` がそれを止める。メモリ：ページ 4 は 17 ビットカウンタ（`pokey_frame` の間だけ $0000）、ページ 5 はテーブル（`g4_tab` は $6200 で終わり、`snd_tables`、`snd_mod15/31` は `rnd_tab` の後）、ページ 6 は $F800 のリングとその上のスタック（最低 400 バイト、assert で確認）。`make check` のカードなしの実行（`TSGS=0`）で照合。
+`restart` は INTMASK 1（フレーム INT）を設定する；`cv_on` なら次のフレーム INT の後（`wait_frame`）に`cvx_start`；ベクタテーブルの $FD には常に `line_int`。`read_input` の CAPS + 3 は Covox でも 14、7、3.5 MHz を順に切り替える：3.5 ではライン INT だけでフレームの約 60% を取るので、そこでは `cvx_frame` がそれを止め、代わりにすべての音を最初の AY で鳴らす。メモリ：ページ 4 は 17 ビットカウンタ（`pokey_frame` の間だけ $0000）、ページ 5 はテーブル（`g4_tab` は $6200 で終わり、`snd_tables`、`snd_mod15/31` は `rnd_tab` の後）、ページ 6 は $F800 のリングとその上のスタック（最低 400 バイト、assert で確認）。`make check` のカードなしの実行（`TSGS=0`）で照合。
 
 ## load_rom.asm（INIT_PAGE、SPG ビルド）：SD カードからカートリッジ
 

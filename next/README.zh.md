@@ -33,7 +33,7 @@ PAL 或 NTSC：程序以 PAL 版 Atari 启动（Next 为 50 Hz），CAPS + 1 切
 | 暂停 | H（按下并松开；再按一次继续） | |
 | PAL / NTSC | CAPS + 1（重新开始） | |
 | 声音关 / 开 | CAPS + 2 | |
-| 28 MHz / 14 MHz（游戏速度不变：只改变一帧中剩余的时间） | CAPS + 3 | |
+| 28、14、7、3.5 MHz 轮换（只要跟得上，游戏速度不变：7 MHz 下大约每 100 帧有 1 帧迟到；3.5 MHz 下 DAC 的采样停止，全部声音在第一个 AY 上播放，与 Pentagon 相同） | CAPS + 3 | |
 | 在边框上显示一帧的工作，每部分一种颜色：橙色 apply，灰色 prepare（以及复位期间的 clear_layer2_page），红色 display，黄色 build_sprites，蓝色 main_loop，品红 push_line（一行新的河流，在 main_loop 内），白色 vbi，青色 pokey_frame，黑色为剩余时间 | T（开 / 关） | |
 
 游戏 1-8 与 Atari 上相同：从第 1、5、20 或 50 座桥开始，奇数为单人，偶数为双人（轮流进行；键盘为两人操控）。

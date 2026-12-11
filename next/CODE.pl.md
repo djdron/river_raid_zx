@@ -91,7 +91,7 @@ Przerwania są cały czas wyłączone (`di` przy starcie): klatkę odmierza odpy
 2. Zwykle: `prepare` → `display` → `build_sprites` → `main_loop` → `vbi`. Podczas resetu (`busy`, klatki, w których oryginał czyści pamięć: 13 NTSC, 8 PAL): `display` → `build_sprites` → `clear_layer2_page` → (`finish_reset` w ostatniej) → `vbi`.
 3. `wait_frame`: odpytuje aktywną linię obrazu (NR $1E/$1F) do `wait_line` (208 NTSC, 220 PAL), pod przewijanym napisem, gdzie na ekranie nic się nie zmienia.
 4. `apply`: wszystko zbudowane zaczyna działać naraz (przewijanie i kolory Layer 2, atrybuty sprite'ów, kafelki panelu, lista Coppera).
-5. `pokey_frame` (strona 13 pod $4000) zaraz po `apply` (jak na TS-Conf): próbki klatki teraz pokazanej do pierścienia DAC i jej tony na AY.
+5. `pokey_frame` (strona 13 pod $4000) zaraz po `apply` (jak na TS-Conf): próbki klatki teraz pokazanej do pierścienia DAC i jej tony na AY (przy 3,5 MHz zamiast tego cały dźwięk na pierwszym AY).
 
 Z włączonym T (`tm_show`) każda z tych części najpierw ustawia kolor ramki (`TM_COLOUR`: wywołuje `tm_colour` tylko przy włączonym T; wyłączone kosztuje ~30 taktów na część): pomarańczowy `apply`, szary `prepare` (i `clear_layer2_page` podczas resetu), czerwony `display`, żółty `build_sprites`, niebieski `main_loop`, purpurowy `push_line` (nowa linia rzeki, wewnątrz `main_loop`), biały `vbi`, błękitny `pokey_frame`, czarny pozostały czas. `push_line` ustawia purpurowy i z powrotem niebieski.
 
@@ -164,6 +164,7 @@ Dane: `copper_start` (indeks 1 palety Layer 2, NOP tam, gdzie był NR $4A (kolor
 | `ay_frame` | `pokey_frame` | `src/ay_tones.asm` ([../CODE.pl.md](../CODE.pl.md)): kanał POKEY 1 to A drugiego AY, 2 A trzeciego, 3 B pierwszego, 4 C pierwszego; `ay_mask` mówi `pokey_frame`, by je pominął; wysyłane od razu (`ay_done`: `ay_out`). | 600 / 600 |
 | `ay_out` | `ay_frame` | 15 rejestrów, których używają cztery kanały, z `ay_regs`: pierwszego AY 2–5, 7, 9, 10, drugiego i trzeciego 0, 1, 7, 8 (na końcu wybrany pierwszy). | 1 200 / 1 200 |
 | `ay_quiet` | `pokey_frame` (dźwięk wyłączony), `ay_init` | `ay_regs` wyzerowane, miksery $3F, `ay_off` (wszystkie trzy układy cicho). | |
+| `pn_frame`, `pn_leave` | `pokey_frame` przy 3,5 MHz (`cpu_down` 3) | Cały dźwięk na pierwszym AY, bez próbek: `src/ay_one.asm` i `src/sound_ay_noise.asm` w module `pn` (strona 13; [../CODE.pl.md](../CODE.pl.md)); przy wejściu pierścień cichy, `ay_off`, okres szumu 31, `pn.ay_resend`; przy wyjściu (`pn_leave`) `ay_off`. | |
 
 `sound_ay_run.asm` jest w stronie 13 ($4000), nie 7, żeby `pokey_frame` nigdy nie mapował strony 7 na
 pierścień (zob. NOTES: trzaski).

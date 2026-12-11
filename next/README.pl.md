@@ -57,7 +57,7 @@ szukany po długiej nazwie, potem po krótkiej `RIVER_~1.ROM`.
 | pauza | H (naciśnij i puść; jeszcze raz, żeby grać dalej) | |
 | PAL / NTSC | CAPS + 1 (zaczyna od nowa) | |
 | dźwięk wył. / wł. | CAPS + 2 | |
-| 28 MHz / 14 MHz (szybkość gry jest ta sama: zmienia się tylko czas, jaki zostaje w klatce) | CAPS + 3 | |
+| 28, 14, 7, 3,5 MHz po kolei (szybkość gry jest ta sama, póki nadąża: przy 7 MHz spóźnia się mniej więcej 1 klatka na 100; przy 3,5 próbki DAC ustają i cały dźwięk gra na pierwszym AY, jak na Pentagonie) | CAPS + 3 | |
 | praca klatki na ramce, kolor na każdą część: pomarańczowy apply, szary prepare (i clear_layer2_page podczas resetu), czerwony display, żółty build_sprites, niebieski main_loop, purpurowy push_line (nowa linia rzeki, wewnątrz main_loop), biały vbi, cyjan pokey_frame, czarny pozostały czas | T (wł. / wył.) | |
 
 Gry 1-8 jak na Atari: start od mostu 1, 5, 20 lub 50, nieparzyste jeden gracz, parzyste dwóch

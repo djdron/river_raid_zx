@@ -3,79 +3,88 @@
 [English](CODE.md) | [Русский](CODE.ru.md) | [Українська](CODE.uk.md) | [Deutsch](CODE.de.md) | [Polski](CODE.pl.md) | [Italiano](CODE.it.md) | [Español](CODE.es.md) | [中文](CODE.zh.md) | 日本語
 
 Pentagon 移植版のコードを読みたい、あるいは速くしたい Z80 プログラマ向け。ゲーム本体（ロジック、
-川の生成器、物体の配置と衝突、サウンドドライバ）は全移植版が `src/` で共有するコードで、
+川の生成器、物体の配置と衝突、サウンドドライバ、AY の音）は全移植版が `src/` で共有するコードで、
 [../CODE.ja.md](../CODE.ja.md) がそのルーチンを説明しています。この文書はここで変わる点だけを
-述べます。Pentagon 固有の部分は `src/pentagon/`（ビームの後ろの画像、川のラインのコード、
-スプライト、パネル、AY の音、TR-DOS ディスクからの起動）にあり、ここでルーチンごとにコスト付きで
-説明します。概要は [README.ja.md](README.ja.md)、理由は [NOTES.ja.md](NOTES.ja.md) にあります。
+述べます。Pentagon 固有の部分は `src/pentagon/`（ビームの後ろの画像、川のラインのコード、色、
+スプライト、パネル、TR-DOS ディスクからの起動）にあり、ここでルーチンごとにコスト付きで説明します。
+概要は [README.ja.md](README.ja.md)、理由は [NOTES.ja.md](NOTES.ja.md) にあります。
 
-## Pentagon と Next、TS-Conf の比較
+## Next、TS-Conf と並べた Pentagon
 
 | | ZX Spectrum Next / TS-Conf | Pentagon 128 |
 |---|---|---|
-| CPU | 28 / 14 MHz | 3.5 MHz の Z80、1 フレーム 71 680 サイクル、コンテンションなし |
-| フレーム | 1 フレームに 1 ゲームフレーム、アクティブな画像を一度に（`apply`） | 1 画像に 2 ゲームフレーム：HALT、処理、割り込みオフでビームの後ろに画像（`main_frame`） |
-| メモリ | 任意の位置に 8K / 16K の窓 | $4000 bank 5 と $8000 bank 2 は固定；切り替わるのは $C000 のみ（`BANK n`：$7FFD の値をその場で書く） |
-| 川 | ハードウェアスクロールのカラーレイヤー、新しいラインはその行に書く | Spectrum の画面、白黒：各ラインを 1 度だけ 30 バイトを push するコードに（bank 3）；1 画像で 160 本実行 |
-| ラインごとの岸の色 | 色ごとにパレットエントリ 1 つ | なし：黒、1 ドットおきの縁、白い水 |
-| スプライト | ハードウェアスプライト | 川の上に OR / XOR で、画像は起動時に広げてずらしたもの（bank 7、6） |
-| パネル | タイルマップ / タイルレイヤー 1、スクロールテキスト、ロゴ | 画面ライン 160-191 の 3 行の文字、変化時に書く；スクロールテキストとロゴなし |
-| サウンド | POKEY のエミュレーション（DAC、General Sound、Covox）、AY の音 | AY の純音のみ |
-| カートリッジ | esxDOS / SD カード | TR-DOS：ドライブ A または B の RIVERRAI.D |
-| ツール | `nxcheck`、`tscheck` | `pncheck`（Xpeccy+ の Pentagon コア）、`tools/over.py`、`tools/slow.py`、`tools/beam.py` |
+| CPU | 28 / 14 MHz | 3.5 MHz の Z80、1 フレーム 71 680 クロック、ウェイトなし |
+| フレーム | 毎フレーム 1 ゲームフレーム、画像はすぐ有効（`apply`） | 1 画像に 2 ゲームフレーム：HALT、処理、割り込みオフでビームの後ろに画像（`main_frame`） |
+| メモリ | どこでも 8K か 16K の窓 | $4000 バンク 5 と $8000 バンク 2 は固定；切り替わるのは $C000 だけ（`BANK n`：$7FFD の値をその場で出力） |
+| 川 | ハードウェアでスクロールするカラーレイヤー、新しいラインは自分のラインに書く | Spectrum の画面：各ラインを一度だけ、その 30 バイトを書くコードにする（バンク 3）；画像はそれを 160 個実行 |
+| ラインごとの岸の色 | 色ごとにパレット項目 1 つ | アトリビュート、8 ラインに 1 行、ラインと同様にコード化（カラー時；C：白黒） |
+| スプライト | ハードウェアスプライト | 川の上に OR / XOR / マスクで重ねる、画像は起動時に広げてずらす（バンク 7、6、4） |
+| パネル | タイルマップ / タイルレイヤー 1、スクロール文字、ロゴ | 画面ライン 160-191 に文字 3 行、変化時に書く；スクロール文字とロゴなし |
+| 音 | POKEY をエミュレート（DAC、General Sound、Covox）、純音は AY | すべて AY 1 個：純音、ノイズは低い音を通して（`src/ay_one.asm`、`src/sound_ay_noise.asm`） |
+| カートリッジ | esxDOS / SD カード | TR-DOS：ドライブ A か B の RIVERRAI.D |
+| ツール | `nxcheck`、`tscheck` | `pncheck`（Xpeccy+ の Pentagon コア）、`tools/over.py`、`tools/slow.py`、`tools/cycles.py`、`tools/beam.py` |
 
 ## 数値
 
-3.5 MHz でのサイクル；1 画像は 2 フレーム、143 360 サイクル。`pncheck` の `the work` は HALT を
-除いた 1 フレームのサイクル：アトラクトモードで約 56 900、仮想プレイヤー橋 80 からで約 58 600、
-`-stress` 橋 80 からで約 59 400。仮想プレイヤー橋 5 から、墜落なしの遅い画像（3 フレームかかる
-もの）（`PNOVER=ファイル`、続いて `tools/over.py ファイル build/test.sym`）：1 画像約 151 700
-サイクル。
+3.5 MHz のクロック；画像 1 枚は 2 フレーム、143 360 クロック。`pncheck` の `the work` は HALT 以外の
+1 フレームのクロック：デモモードで約 53 200、橋 80 からの仮想プレイヤーで約 55 300、橋 80 からの
+`-stress` で約 55 500（カラー）。橋 5 からの墜落しない仮想プレイヤーの遅い画像（3 フレームのもの）、
+カラー（`PNOVER=file`、次に `tools/over.py file build/test.sym`）：画像 1 枚あたり約 149 200 クロック。
 
-| ルーチン | サイクル | ファイル |
+| ルーチン | クロック | ファイル |
 |---|---|---|
-| ラインのコード（川のライン） | 38 100 | （bank 3） |
-| `spr_draw` | 18 000 | render_init |
-| `dh_pf` | 9 500 | dh_pf（共通） |
-| `display` | 9 900 | display_simple（共通） |
-| `cl_line` | 6 900 | render |
-| `rl_run` | 6 800 | render |
-| `ds_edge_test` | 5 800 | display_simple（共通） |
-| ライン間のブロック（`pp_rows`） | 4 500 | （bank 5） |
-| `sp_set` | 4 300 | sprites |
-| `move_objects` | 3 000 | game（共通） |
-| `pic_sort` | 2 700 | render |
-| `rl_make` | 2 400 | render |
+| ラインのコード（川のライン） | 37 600 | （バンク 3） |
+| `spr_draw` | 13 200 | spr_draw |
+| `display` | 9 400 | display_simple（共通） |
+| `dh_pf` | 4 900 | dh_pf（共通） |
+| `ds_edge_test` | 4 400 | display_simple（共通） |
+| ライン間のブロック（`pp_rows`） | 4 000 | （バンク 5） |
+| `cq_body` | 3 800 | render_late |
+| `move_objects` | 3 200 | game（共通） |
+| 画像の前の待ち（`main_frame`） | 3 000 | river_raid |
+| `sp_set` | 2 900 | sprites |
+| `cl_line` | 2 500 | render |
+| `cq_bank` | 2 400 | render_late |
+| 色のライン（`at_go`、`at_rows`） | 2 400 | colour_a |
 | `dh_lists` | 2 200 | display_hits（共通） |
-| 画像前の待ち（`main_frame`） | 2 200 | river_raid |
-| `ds_obj` | 1 800 | sprites |
-| `rl_draw` | 1 600 | render |
+| `cq_make` | 2 000 | render_late |
+| `draw_line` | 2 000 | river_gen（共通） |
+| `rl_make` | 2 000 | render |
+| `ds_obj` | 1 900 | sprites |
+| `at_build` | 1 500 | colour_a |
 | `sound_driver` | 1 500 | sound（共通） |
-| `ay_out` | 1 200 | sound_ay |
 
-（`over.py` はアドレスの下で最も近いグローバルラベルでルーチンを名付けます；bank 3 のコードは
-"the lines' code"、ブロックのコードは "(pic_draw blocks)"。起動時の処理は最初の画像に数えられる
-ので除外してください。）
+（`over.py` はアドレスの下で最も近いグローバルラベルでルーチンに名前を付けます；バンク 3 のコードは
+「the lines' code」、ブロック内は「(pic_draw blocks)」。後期コードは起動コードがあった場所にあるので、
+`over.py` には render_init.asm のラベルを除いたシンボルファイルを渡してください。起動の処理は最初の
+画像に入るので数えないこと。）`PNCYC=file` は各サイクルのフレーム数と処理量を記録し、
+`tools/cycles.py old new` は同じゲームで 2 つのビルドをサイクルごとに比較します：遅いサイクル、その
+処理量、各変更でどれだけ減ったか。
 
-## コード実行中のメモリ
+## 実行中のメモリ
 
-| アドレス | bank | 内容 |
+| アドレス | バンク | 内容 |
 |---|---|---|
 | $4000-$5AFF | 5 | 画面 A |
-| $5B00-$5C00 | 5 | IM 2 テーブル（$5C が 257 バイト）、INT の JP は $5C5C |
-| $5C01-$5EEF | 5 | `rl_mask2`、`rl_mask`（`rl_buf` と同じページ）、`rl_buf`、変数、`ay_fpal`、`pl_trim`、`spr_tab`（$5E00）、`bl_tab`、`sd_order`、`sd_rows` |
+| $5B00-$5C00 | 5 | IM 2 テーブル（$5C が 257 バイト）、割り込みの JP は $5C5C |
+| $5C01-$5EBF | 5 | `rl_mask2`、`rl_mask`（`rl_buf` のページ上）、`rl_buf`、変数、`ay_regs`、`ay_fpal`、`pl_trim`、`spr_tab`（$5E00）、`bl_tab` |
 | $5F00-$5FFF | 5 | スタック |
-| $6000-$7FFF | 5 | Atari の RAM（その $0000-$1FFF）；隙間に `ln_lo`、`ln_hi`（$0100、$0200）、`rl_dots`（$0300）、`ov_exp4`（$0600）、衝突用テーブル（HT、$0A00、$1000-$1FFF）、`pp_rows`（$0B00-$0FFF） |
-| $8000-$8A2B | 2 | プログラム：フレーム、画像、変数；`ov_exp2` は $8800 |
-| $8A2C-$9DFF | 2 | 起動用のコードとテーブル（`S1_ODD`、`D3`、`S1_EVEN`）：実行後は空き |
-| $9E00-$9FF1 | 2 | `spr_draw`、起動時にここへコピー |
-| $A000-$BFFF | 2 | カートリッジ；そのデータは $B48D から使用 |
-| $C000-$FFFF | 0 | ゲーム（$ECF6 まで）、ラインのテーブル（`eg_*`、`bg_*`、`edge_*` など）、変数、`pn_font`（起動時のみ） |
-| $C000-$FEFF | 3 | 川のラインのコード（リング） |
-| $C000-$F8FF | 7 | `sm_map1/2/4`、物体の画像 `o1`、`o2`、`o4` |
+| $6000-$7FFF | 5 | Atari の RAM（$0000-$1FFF）；その隙間に `ln_lo`、`ln_hi`（$0100、$0200）、`rl_dots`（$0300）、`ov_exp4`（$0600）、衝突テーブル（HT、$0A00、$1000-$1FFF）、`pp_rows`（$0B00-$0FFF） |
+| $8000-$91C6 | 2 | プログラム：フレーム、画像、ライン、変数；`ov_exp2` |
+| $91C7-$959F | 2 | 後期コード（`render_late.asm`、起動の最後にバンク 4 からコピー） |
+| $91C7-$9B91 | 2 | 起動のコードとテーブル（後期コードが上に置かれるまで） |
+| $9E00-$9FFF | 2 | `sd_rlo`、`sd_rhi`：画面の各ラインの最初のバイト |
+| $A000-$A32E | 2 | `spr_draw`、次に色のコード（`colour_a.asm`）と $A4FF までの `at_rows` |
+| $A500-$A7FF | 2 | `sx_dot`（クロックの点）、`ay_noise`（$A600）、`dk_tab`（$A700） |
+| $A800-$B3FF | 2 | `cq_road`：岸の色合いごとの岸の断片（その前は起動のテーブル） |
+| $B400-$B48C | 2 | 色の変数とそのスタック、`ay_shown` |
+| $B48D-$BFFF | 2 | カートリッジのデータ |
+| $C000-$FCD2 | 0 | ゲーム（$E989 まで）、ラインのテーブル（`eg_*`、起動時はその下に OS のフォント、`bg_*`、`edge_*`、...）、変数、`pn_font` |
+| $C000-$FEFF | 3 | 川のラインのコード（リング、$F4FF まで）、色のラインのコード（`AT_SLOTS`、$F500） |
+| $C000-$FBFF | 7 | `sm_map1/2/4`、物体の画像 `o1`、`o2`、`o4` |
 | $C000-$EAEF | 6 | `pn_wfont`（広げたパネルの文字）、プレイヤーの画像 `pl`、`pl_missile` |
-
-bank 1 と 4 は空き、bank 7 の $F900-$FFFF と bank 6 の $EAF0-$FFFF も空きです。
+| $C000-$E6FF、$F000-$FB2D | 4 | マスク付きの戦車のフレーム；起動時に所定の場所に置くコード（`colour.asm`、そして `spr_draw`、色のコード、`ay_noise`、後期コードのイメージ） |
+| $C000- | 1 | ずらした装飾（`dk_gen`） |
 
 ## サイクル
 
@@ -83,115 +92,170 @@ bank 1 と 4 は空き、bank 7 の $F900-$FFFF と bank 6 の $EAF0-$FFFF も�
 
 1. `EI`、`HALT`：サイクルは INT で始まる；INT は HALT を終わらせるだけ（`irq`：`RET`、割り込みは
    オフのまま）。
-2. 前の画像のフレームの `gf_c`（最初の周回の後、`gf_due`）：`vbi`、`pn_frame`、`ay_frame`、
-   `step_done`（チェックはここでゲームを比較）。
+2. 前の画像のフレームの `gf_c`（最初のサイクルの後、`gf_due`）：`vbi`、`pn_frame`、`ay_frame`、
+   `step_done`（ここでチェックがゲームを比較）。
 3. 次のフレームの `gf_a`（`spr_on` 0）：`read_input`、`prepare`、`display`、`display_done`。
-4. 画像の準備ができていれば（`pic_phase`）：`pic_sort`、待ち、`pic_draw`。待ち：（24 000 − 9 500 −
-   1 750 × スプライト数）サイクル、全黒の画像は 2 500 追加、0 未満にはしない；1 ステップ 26 サイクル。リセットのフレーム（`gf_busy`）ではスプライトを数えない。
-5. `gf_b`（`main_loop`、リスタート中は `clear_layer2_page` と `finish_reset`）と `gf_c`。
-6. 次の画像のフレーム（`spr_on` 1）：`gf_a`（その `display` がスプライトのエントリを、
-   `display_done` が一番上のライン `rd_top` とプレイヤーのエントリを設定）、`gf_b`；`pic_start`。
+4. 画像の準備完了（`pic_phase`）：オンのスプライトを数え、待ち、`pic_draw`。待ち：
+   (24 000 − 9 500 − 1 750 × スプライト数) クロック、全部黒の画像は 2 500 多く、0 未満にはしない；
+   1 ステップ 26 クロック。リセットのフレーム（`gf_busy`）ではスプライトを数えない。
+5. `gf_b`（`main_loop`、リセット中は `clear_layer2_page` と `finish_reset`）と `gf_c`。
+6. 次の画像のフレーム（`spr_on` 1）：`gf_a`（その `display` がスプライト項目を、`display_done` が
+   最上ライン `rd_top` とプレイヤーの項目を埋める）、`gf_b`；`pic_start`。
 
 ## 共通ファイル（`src/`）
 
-`PNBUILD` で示す箇所以外は全マシン共通：
+すべてのマシンで同じで、`PNBUILD` の下の箇所だけが違います：
 
 - `river_gen.asm`：`dl_deco` が `pn_deco` を呼ぶ（装飾のラインをラインの画像へ）。
-- `spans.asm`：`spans_clear` が `img_clear` を呼ぶ（各ラインのコードを黒に）。
-- `play.asm`：`read_input` は TS-Conf と同じ（CAPS + 1、CAPS + 2、2 つ目の Kempston、メガドライブ
-  パッドなし）；その CAPS + 3 はここでは何もしない。
-- `game.asm`：`tm_colour` がボーダー（ポート $FE）を書く。
-- `vars.inc`：Atari の RAM は $6000（`ATARI_BASE`）、`TEXT_LO` はその中で上へ移動。
+- `spans.asm`：`spans_clear` が `img_clear` を呼ぶ（全ラインのコードを黒に）。
+- `play.asm`：`read_input` は TS-Conf と同じ（CAPS + 1、CAPS + 2、2 つ目の Kempston、Mega Drive
+  パッドなし）、そして C：カラーか白黒（`colour_on`）；その CAPS + 3 はここでは何もしない。
+- `game.asm`：`tm_colour` はボーダーに書く（ポート $FE）。
+- `vars.inc`：Atari の RAM は $6000（`ATARI_BASE`）、`TEXT_LO` をその中へ移動、`SLOT_Y` と
+  `SLOT_FLAGS` は `SLOT_KIND` 基準（`display` で IY + d）。
+- `ay_one.asm`、`sound_ay_noise.asm`：Pentagon の音、TS-Conf と Next の 3.5 MHz の音と共通。
 
 ## river_raid.asm：起動、サイクル、INT
 
-| ルーチン | 呼び出し元 | 内容と方法 |
+| ルーチン | 呼び出し元 | 何をどうするか |
 |---|---|---|
-| `start` | RIVERRAI.C、`unpack` の後 | `load_rom`（ディスクビルド）、DI、画面 A の属性を黒、INT でボーダーを黒、スタック、IM 2；`init_tables`、`screens_init`、`shapes_make`、`spr_install`、`pp_make`、`rl_masks`、`pn_init`、`pn_widen`、`pd_init`、`ay_tables`、`ay_off`、RANDOM のシード、そして `restart`。 |
-| `restart` | `start`、リスタート | `tv_setup`、`img_clear`、変数、`start_attract`；`main_frame` へ落ちる。 |
-| `main_frame` | — | 上記のサイクル。 |
-| `gf_a`、`gf_b`、`gf_c` | `main_frame` | 1 ゲームフレームを 3 つに分けたもの（Next と TS-Conf の `main_frame` から画像部分を除いたもの）：開始から display まで、メインループ、残り。`gf_busy`：フレームのリスタート経路、`gf_a` で選び `gf_b` のために保存。 |
+| `start` | RIVERRAI.C、`unpack` の後 | `load_rom`（ディスク用ビルド）、DI、画面 A のアトリビュートを黒、INT でボーダーを黒、スタック、IM 2；`init_tables`、`screens_init`、`shapes_make`、`bd_make`、`pp_make`、`rl_masks`、`pn_init`、`pn_widen`、`pd_init`、`dk_gen`、`cq_roads`、`tk_make`、`zz_make`、`rl_cache`、`ay_tables`、`ay_off`、`at_install`、`ay_resend`、`at_init_slots`、`at_make_rows`、`at_clear`、RANDOM の種、次に `lt_install`。 |
+| `lt_install` | `start` の最後 | 後期コード（`render_late.asm`、バンク 4 に保持）を起動自身のコードの上へ、次に `restart`。 |
+| `restart` | `lt_install`、リセット | `tv_setup`、`img_clear`、変数、`start_attract`；`main_frame` へ落ちる。 |
+| `main_frame` | — | 上のサイクル。 |
+| `gf_a`、`gf_b`、`gf_c` | `main_frame` | 3 つに分けたゲームフレーム（Next と TS-Conf の `main_frame` から画像を除いたもの）：最初から表示まで、メインループ、残り。`gf_busy`：このフレームのリセット経路、`gf_a` で取って `gf_b` のために保持。 |
 | `irq` | INT | `RET`（`irq_copy` も同じ：チェック用）。 |
-| `clear_layer2_page` | `busy` 中の `gf_b` | TS-Conf の黒い画像の 2 フレームをカウントダウン（`l2_clear`、`l2_wait`）：`pic_start` がそれを黒で描く。 |
-| `BANK n`、`BANK_BC n`（マクロ） | あちこち | bank n を $C000 へ：`LD A,n | ROM_48` / `LD BC,$7FFD` / `OUT (C),A`（BANK_BC は BC を保存）。 |
+| `clear_layer2_page` | `busy` 中の `gf_b` | TS-Conf の黒画像 2 フレームを数える（`l2_clear`、`l2_wait`）：`pic_start` がそれを黒く描く。 |
+| `BANK n`、`BANK_BC n`、`B4_CALL l`（マクロ） | どこでも | $C000 にバンク n：`LD A,n | ROM_48` / `LD BC,$7FFD` / `OUT (C),A`（BANK_BC は BC を保存）；B4_CALL：バンク 4、呼び出し、バンク 0 に戻す。 |
 
 ## render.asm：川のライン、画像、パネル
 
-| ルーチン | 呼び出し元 | 内容と方法 | サイクル |
+| ルーチン | 呼び出し元 | 何をどうするか | クロック |
 |---|---|---|---|
 | `display_done` | `gf_a` | 画像のフレームで：`rd_top` = `span_top`、`spr_players`。 | |
-| `img_clear` | `spans_clear` | 各ラインのコードを `black_code` に、リングを先頭から。 | |
-| `render_line` | `push_line` | `rl_make`（bank 0：ラインの数値）、続いて bank 3 で `cl_line`、また bank 0。 | |
-| `rl_make` | `render_line` | ラインの 8 つの数値（水と岸の隙間：`span_top` の `eg_*`、`bg_*`）を `rl_n` へ；位置の下位 2 ビットによる模様（`drot`：岸、縁、水）；`rl_draw` で `rl_buf` へ；装飾のライン（`pd_on`：`pn_deco` が設定）を `rd_c0`-`rd_c3` で上に重ねる（そのライン用に設定した定数：岸、縁、黒が水の模様で変える部分）。 | 1 ライン 1 200 |
-| `rl_draw` | `rl_make` | ラインの 30 バイトを左から 1 回で：岸、各水の隙間の両側に 4 クロックずつの縁、水、各区間をその末尾まで（`rl_run`）。 | |
-| `rl_run` | `rl_draw` | 1 つの模様の区間を前の区間の末尾からクロック A（`rl_dots`：そのドット）まで：最初のバイトはマスク付き（`rl_mask`、`rl_mask2`）、間の完全なバイトは展開した塗りつぶし（`.fill`、1 バイトにつきコード 2 バイト）へジャンプ、最後のバイトのドットは次の区間のために保存。 | |
-| `cl_line` | `render_line` | ラインのコードをリングの次の位置へ（最長のものが入らないところでは先頭から）、ライン番号ごとの位置を `ln_lo` / `ln_hi` へ。右から：DE と同じワード：`PUSH DE`；$FFFF：`PUSH BC`；それ以外は `LD DE,nn` / `PUSH DE`；続いて `LD HL` に前のラインのコード、`JP (IY)`。 | 1 ライン 3 500 |
-| `row_addr` | パネル、`pp_make` | ライン B の川の最初のバイトの画面 A でのアドレス。 | |
-| `pic_start` | `main_frame` | 全黒（`pc_black`：リスタートの 2 フレーム、色オフ）かどうか；`pc_code` に 2 行目のラインのコード（`rd_top + 1` の `ln_lo`、または `black_code`）；`PIC_READY`。 | |
-| `pic_sort` | `main_frame`、待ちの前 | オンのスプライトエントリを最初のラインで（挿入、安定）`sd_order` へ、続いて $FF；そのライン数を `sd_rows`（32 先）、個数を `sd_order + 31`（待ち用）。 | 2 700 |
-| `pic_draw` | `main_frame` | bank 3；一番上のラインは黒；BC $FFFF；スタックを保存；`JP pp_rows`（ライン 1 のブロック）；`pp_end` でスタックを戻し、`spr_draw`、bank 0。最初の画像で画面 A の属性を設定（`screen_attrs`）。全黒の画像の上にはスプライトを描かない；その後 1 フレームを越えるまでのループ（`PIC_BLACK_PAD`）で、これも次の INT を越える。 | 43 000 |
-| `black_code` | `pic_draw` | `PUSH BC` 15 個、`JP (IY)`：黒いライン 1 本。 | |
-| `char_put` | `pn_char` | パネルの位置 A の文字、グリフ L：各ラインの 12 ドット（`pn_wfont`、bank 6）を画面 A のそのバイトへ（奇数の位置はバイトの途中から）、8 ライン。 | |
-| `needle_put` | `pn_frame` | 燃料の針（3 ドット、10 ライン）をクロック A に OR で。 | |
-| `screen_attrs` | `pic_draw` | 属性：川とパネルの列は白い紙と黒いインク、残りは黒。 | |
+| `img_clear` | `spans_clear` | 各ラインのコードを `black_code` に、リングは先頭から。 | |
+| `render_line` | `push_line` | `rl_make`（バンク 0：ラインの数値、作り方）；ブロックの中央ラインで `at_make`（バンク 4）；バンク 3：`cl_line`、ブロックの色が新しければ `at_build`；再びバンク 0。 | |
+| `rl_make` | `render_line` | ラインの 8 個の数値（水と岸の隙間：`span_top` の `eg_*`、`bg_*`）を `rl_n` へ；その模様（`rl_banks`：岸は色合いと場所、縁は場所のビット 0；水は空白）。川に装飾がない：`rl_lines`。そうでなければ（`dk_find`）装飾が岸の上にある単純なライン（`cq_make`、`cq_deco`）、または `rl_draw` で `rl_buf` へ描き、その上に装飾のライン（`dk_put`）。 | 2 000 |
+| `rl_lines` | `rl_make` | 装飾のないライン：`cq_make`（単純）、でなければ `rr_make`（その区間）。 | |
+| `rr_make`、`rr_add` | `rl_lines` | ラインの区間（岸、縁、水）を順に：それぞれの模様（`rr_pat`）と終わる点（`rr_end`）。 | |
+| `cr_body`、`cw_emit` | `cl_line` | 区間からラインのコードを右から：ワード単位は `LD DE,nn` 1 個（DE がすでに同じでなければ）と `PUSH DE` を 1 個ずつ（`PUSH BC` $FFFF）；区間の終わりを含むワード：`cr_masks` で模様をはめ込む。 | |
+| `rl_banks`、`rl_cache` | `rl_make` | ラインの色の明るさによる岸の模様（Atari と同じ：緑、橋の道路：`rd_pats`、暗いほど点が多い）、その `PUSH`（`PUSH BC` $FFFF、`PUSH AF` $AAAA）、岸の断片（`cq_pieces`、`cq_road` 4 組）；色が変わったときだけ計算し直す。 | |
+| `rl_draw` | `rl_make` | ラインの 30 バイトを左から 1 回で：岸、各水の隙間の両側に 4 クロックの縁、水、各区間をその終わりまで（`rl_run`）。 | |
+| `rl_run` | `rl_draw` | 1 つの模様の区間、前の区間の終わりからクロック A まで（`rl_dots`：その点）：最初のバイトはマスク付き（`rl_mask`、`rl_mask2`）、間のバイトは展開した塗りつぶしへのジャンプで、最後のバイトの点は次の区間のために保持。 | |
+| `dk_find`、`dk_put` | `rl_make` | ライン上の装飾のライン（バンク 1 でずらしたそのブロック経由、`dk_gen`；最後のものを保持：`dkc_*`）、次に `rl_buf` のワードに：それぞれマスクと AND、画像と OR（2 バイトを 1 回で読む）。 | |
+| `cl_line` | `render_line` | ラインのコードをリングの次の場所へ（最長のものが入らない所では先頭から）、その場所を番号で `ln_lo` / `ln_hi` へ。作るのは `cq_body`（単純なライン）、`cr_body`（区間から）、または `rl_buf` のワードから（装飾あり）：右から、DE と同じワードは `PUSH DE`；$FFFF は `PUSH BC`；$AAAA は `PUSH AF`；それ以外は `LD DE,nn` / `PUSH DE`；続いて前のラインのコードを入れた `LD HL`、`JP (IY)`。 | 2 500 |
+| `sp_tank`、`sp_tk` | `spr_players`、`sp_set` | 戦車の項目：マスク付きのフレーム（バンク 4）、マスクを通して描く（SE_W 5）。 | |
+| `row_addr` | パネル、`pp_make` | 画面 A でのライン B の川の最初のバイト。 | |
+| `pic_start` | `main_frame` | 全部黒か（`pc_black`：リセットの 2 フレーム）、カラーか（`pc_colour`）；`pc_code` は最上ラインのコード（`rd_top` の `ln_lo` または `black_code`）；`PIC_READY`。 | |
+| `pic_draw` | `main_frame` | バンク 3；`at_pic`；最初のジャンプ（`pd_go`、`at_kind` が設定）：カラーなら `at_go`（色のライン、次に `pd_rows`）、でなければ `pd_rows`：HL に最上ラインのコード、BC $FFFF、AF $AAAA（`pd_af` を POP）、`JP pp_rows`；`pp_end` でスタックを戻し、`spr_draw`（全部黒の画像の上には描かない）、バンク 0。最初の画像で画面 A のアトリビュートを設定（`screen_attrs`）。全部黒の画像の後はフレームの終わりまでループ（`PIC_BLACK_PAD`）、それも次の INT を越えるように。 | 43 000 |
+| `black_code` | `pic_draw` | `PUSH BC` 15 個、`JP (IY)`：黒いライン。 | |
+| `char_put` | `pn_char` | パネル位置 A の文字、グリフ L：12 点の各ライン（`pn_wfont`、バンク 6）を画面 A のそのバイトへ（奇数位置はバイトの途中から）、8 ライン。 | |
+| `needle_put` | `pn_frame` | 燃料の針（3 点、10 ライン）をクロック A に OR で。 | |
+| `screen_attrs` | `pic_draw` | アトリビュート：川とパネルの列は白い紙に黒いインク、残りは黒。 | |
 
-スプライト画像の位置（`SHAPES_FROM`、`O1_N`、`O2_N`、`O4_N`、`PL_N`、`SPR_BANK`、`PL_BANK`、
-`sm_map*`、`o1`、`o2`、`o4`、`pn_wfont`、`pl`、`pl_missile`）と `sd_list` の位置もここにあります。
+スプライトの画像の場所（`SHAPES_FROM`、`O1_N`、`O2_N`、`O4_N`、`PL_N`、`SPR_BANK`、`PL_BANK`、
+`TK_BANK`、`sm_map*`、`o1`、`o2`、`o4`、`pn_wfont`、`pl`、`pl_missile`）もここにあります。
 
-## render_init.asm：起動時の処理と spr_draw
+## render_late.asm：起動に不要なコード
 
-| ルーチン | 呼び出し元 | 内容と方法 |
+$91C7 向けにアセンブル（固定コードの後）、バンク 4 のイメージに保持し、`lt_install` が起動コードの
+上へコピーします。
+
+| ルーチン | 呼び出し元 | 何をどうするか |
 |---|---|---|
-| `screens_init` | `start` | 画面 A のビットマップを消去（属性は最初の画像まで黒）。 |
-| `shapes_make` | `start` | bank 7。テーブル：`S1_EVEN`、`S1_ODD`（1 バイトの 8 ドットを 12 に、最初のクロックの偶奇により）、`D3`（各ドット 3 倍）。物体のラインを種類ごとに `sm_map1/2/4` に印付け（そのクラス、両方向、爆発のもの）；`.map` が印付きの各ラインに j を割り当てて作成：`.s1`（`.single`：両方の偶奇、8 シフト：`o1 + 3 j`、`O1_N` × 3 の 16 ブロック）、`.s2`（`o2 + 4 j`）、`.s4`（`o4 + 7 j`：`ov_exp2` の 2 バイト、それぞれ D3）、いずれも `.moved` 経由（バイト、続いて 7 回 1 ドットずつ右へ）。bank 6：`pl_make`、ミサイル（`pl_missile`、8 × 4 バイト）、弾のライン（`bl_tab`、`.bl8`）。 |
-| `stretch` | `shapes_make` | 1 バイトの 8 ドットを、リストの幅で各々広げて 24 ビットに。 |
-| `pl_make` | `shapes_make` | 飛行機の 10 フレーム、戦車の 8、砲弾の 7（カートリッジの形のポインタ）：各フレームの最初の空でないラインから最後までをずらして `pl` へ（順に、k は 0 から、`.single`）；`pl_trim` に最初の k、上の空ライン数、ライン数。 |
-| `pp_make` | `start` | `pp_rows`：ライン 1-159、各 8 バイト：`LD SP` に画面 A でのラインの末尾、`LD IY` に次のブロック（最後のものは `pp_end`）、`JP (HL)`。 |
-| `rl_masks` | `start` | `rl_dots`（クロックのドット）、`rl_mask`、`rl_mask2`。 |
-| `pn_widen` | `start` | パネルの 64 文字（`pn_font`）を 12 ドット幅にして `pn_wfont`（bank 6）へ。 |
-| `spr_install` | `start` | `spr_draw` を $9E00 へ（起動用テーブルの後）。 |
-| `spr_draw` | `pic_draw` | `sd_order` の各エントリについて：画面 A でのラインのアドレスをその場で計算；そのフィールド（`spr_tab`、1 ページ）；物体の画像：bank 7、`.place`（マップの j、続いて偶奇とシフトで `o1 + 3 j`、シフトで `o2 + 4 j`、`o4 + 7 j`：テーブル `.t1`、`.t2`、`.t4`）；プレイヤーの：bank 6、エントリの画像。続いて幅により：`.w3`（3 バイト OR）、`.x3`（3 バイト XOR）、`.w4`、`.w7`、`.b1`（弾：エントリの 3 バイトを各ラインに）；1 ライン下へ（`SD_ROW`）。 |
+| `cq_make` | `rl_lines`、`rl_make` | 単純なライン（オリジナルのラインと同じ、$AA8C：バイト単位の区間、縁の断片はバイト内の位置でテーブルから）：岸の最初の点（`cq_x`）、2 本か 4 本（`cq_k`）、模様の断片（`cq_hi`）；単純でなければ `cq_on` は 0（点滅するライン、小さな島、川の端の縁、1 ワードに 2 本の岸）。 |
+| `cq_body` | `cl_line` | 単純なラインのコードを右から：各岸のワード単位の区間（`CQ_RUN`：`LD DE,nn` と `PUSH DE` を 1 個ずつ）、その断片（`cq_pieces` の 1 か 2 ワード）、ラインの先頭までの岸（`cq_bank`）。 |
+| `cq_bank` | `cq_body` | ワード単位の岸の区間、その中に `rl_buf` からの装飾のワード（`cq_w0`–`cq_w1`）。 |
+| `pn_deco` | `dl_deco` | 作成中のライン上の装飾のライン（バイト、幅、ビットマップ）を `rl_make` 用に（レジスタは EXX 経由）。 |
+| `cq_deco` | `rl_make` | 装飾のワードが単純なラインの岸の上にあるか（あれば `cq_bank` がはめ込む）。 |
+| `sd_base` | `spr_draw` | サイズ、偶奇、ずれごとの物体の画像のブロック（64 ワード、1 ページ内）。 |
+| `pl_base` | `sp_set` | 偶奇とずれごとのプレイヤーのフレームのブロック（16 ワード）。 |
 
-## sprites.asm：スプライトのエントリ
+## colour.asm（バンク 4）、colour_a.asm（$A32F）：色
 
-エントリ（8 バイト、`SE_*`）：川の上での最初のライン（$FF：オフ）、ライン数、バイト、シフト
-（0-7）、弾のシフト、幅（3、4、7；1：等倍 XOR；2：弾）、画像（物体：そのラインとサイズ；プレイ
-ヤー：bank 6 のアドレス）。`SPR_N` = 16：スロット 11、プレイヤー 5。
-
-| ルーチン | 呼び出し元 | 内容と方法 |
+| ルーチン | 呼び出し元 | 何をどうするか |
 |---|---|---|
-| `obj_off` | `display` | 画像のフレームで：スロットのエントリをオフに。 |
-| `ds_obj` | `display`、物体ごと | そのエントリ：ライン（`ds_rowp`）、サイズのマップ（0、1、2）、幅（3、4、7）、`sp_set`；ジェット機は XOR（`sp_xor`）。 |
-| `spr_players` | `display_done` | プレイヤーのエントリ：飛行機（`pl_trim` によるフレーム）、弾（8 ライン；`bl_tab` のラインをエントリへ）、戦車（XOR）、ヘリコプターのミサイル、戦車の砲弾。 |
-| `sp_set` | `ds_obj`、`spr_players` | 画面上のドット（川の：8 + k + (k + 1) / 2、k = X − 48）、そのバイトとシフト；等倍の偶奇（+4）；川より上のラインは除き、下を越えるものは描かない；プレイヤーの画像：`pl + (8 p + s) PL_N 3 + 3 k`；ミサイルは `pl_missile + 4 s`。 |
+| `at_make` | `render_line`（ブロックの中央ライン） | ブロックのアトリビュート行（`at_buf`）：岸のセルは `AT_LAND`（緑）、水があれば `AT_MIXED`、全部水は `AT_WATER`（シアン）、道路は `AT_ROAD`（白）；展開したコード。 |
+| `at_build` | `render_line` | ブロック k の行を川のラインと同様にコードへ（`AT_SLOTS + 80 k`、バンク 3）：`PUSH BC` 緑、`PUSH AF` シアン、`LD DE,nn` / `PUSH DE`、続いて次のブロックを入れた `LD HL`、`JP (IY)`。 |
+| `at_pic` | `pic_draw` | 画像の種類（黒、白黒、カラー：`at_state`）が変わった：`at_kind`；カラーなら最初のブロックのコード（`at_first`、`rd_top` から）。 |
+| `at_kind` | `at_pic` | 川のアトリビュートを一度（0 か白い紙）と `pic_draw` の最初のジャンプ（`pd_go`：カラーなら `at_go`、でなければ `pd_rows`）。 |
+| `at_go` | `pic_draw` | BC 緑、AF シアン、`JP at_rows`：18 ブロック（`LD SP`、`LD IY`、`JP (HL)`、`at_make_rows` が作る）、最後は `pd_rows` へジャンプ。 |
+| `at_install` | `start` | 色のコードを `AT_CODE` へ、`spr_draw` を $A000 へ、`ay_noise` を $A600 へ；ノイズの周期 31；`sd_rlo`、`sd_rhi`。 |
+| `pp_make` | `start` | `pp_rows`：ライン 0-159、各 8 バイト：画面 A のラインの終わりを入れた `LD SP`、次のブロックを入れた `LD IY`（最後は `pp_end`）、`JP (HL)`。 |
+| `cq_roads` | `start` | `cq_road`：明るい 4 つの岸の色合いで作った `cq_pieces`。 |
+| `at_init_slots`、`at_make_rows`、`at_clear` | `start` | ブロックのコードは黒、`at_rows`、まだ何も作っていない状態。 |
+
+## render_init.asm：起動の処理
+
+| ルーチン | 呼び出し元 | 何をどうするか |
+|---|---|---|
+| `screens_init` | `start` | 画面 A のビットマップを消去（アトリビュートは最初の画像まで黒）。 |
+| `shapes_make` | `start` | バンク 7。テーブル：`S1_EVEN`、`S1_ODD`（バイトの 8 点を 12 点に、最初のクロックの偶奇で）、`D3`（各点を 3 倍）。物体のラインを型ごとに `sm_map1/2/4` に印を付け（その種類、両方向、爆発）；`.map` が印の付いた各ラインに j を割り当てて作る：`.s1`（両方の偶奇、8 つのずれ：`o1 + 3 j`、`O1_N` × 3 のブロック 16 個；気球は混合、`.mix`）、`.s2`（`o2 + 4 j`）、`.s4`（`o4 + 7 j`）、それぞれ `.moved` 経由（バイト、次に 7 回 1 点ずつ右へ）；`.words` はマップのオフセット（3 j、4 j、7 j）。バンク 6：`pl_make`、ミサイル（`pl_missile`、8 × 4 バイト）、弾のライン（`bl_tab`、`.bl8`；奇数クロックではその点と次の点）。 |
+| `stretch` | `shapes_make` | バイトの 8 点を、リストで決まる幅でそれぞれ 24 ビットへ。 |
+| `pl_make` | `shapes_make` | 飛行機の 10 フレーム、戦車の 8 フレーム、砲弾の 7 フレーム（カートリッジの形へのポインタ）：各フレームの最初の空でないラインから最後まで、ずらして `pl` へ（`.single`）；`pl_trim` に最初のものの k、上の空ライン数、ライン数。 |
+| `bd_make` | `start` | 橋のライン（種類 14、`o4`、各ずれ）を交互に $77 と $DD で AND。 |
+| `rl_masks` | `start` | `rl_dots`（クロックの点）、`rl_mask`、`rl_mask2`。 |
+| `pn_widen` | `start` | パネルの 64 文字（`pn_font`）を幅 12 点にして `pn_wfont`（バンク 6）へ。 |
+| `dk_gen` | `start` | 装飾のラインを、ずらしてマスク付きでバンク 1 へ（`dk_tab`：幅と最初の点の場所で）。 |
+| `tk_make` | `start` | `pl` のラインからマスク付きの戦車のフレーム（その点と隣の点、上下に 1 ラインずつ多く）、ずらしてバンク 4 へ。 |
+| `zz_make` | `start`、`tk_make` の後 | 画像の奇数ラインを逆向きに（`o1`、`o2`、`pl`、`pl_missile`：ラインのアドレスで）、`spr_draw` がラインを交互に描けるように。 |
+
+## spr_draw.asm：画像の上のスプライト
+
+`spr_draw`（イメージはバンク 4、`at_install` が $A000 に置く）は `spr_tab` をその順に、オンの項目に
+ついてたどります：`sd_rlo` / `sd_rhi` でそのラインの最初のバイト；物体の画像（バンク 7：マップによる
+オフセット + サイズ、偶奇、ずれによる `sd_base`）；プレイヤーの画像（バンク 6、戦車は 4）。次に幅
+（IYH の `SE_W`）に応じて：`.w3`（1 ライン 3 バイトを `POP`、OR）、`.w4`（4 バイトを `POP`）、`.x3`
+（3 バイトを XOR：ジェット機）、`.m3`（戦車：`POP DE` でマスクと画像、AND、次に OR）、`.w7`（7 バイト、
+OR）、`.b1`（弾：項目の 3 バイト、各ライン）。`.x3`、`.w3`、`.w4` はラインを左から右、右から左と交互に
+描きます（`.a3f`、`.b3r`、`.a3r`、`.b3f`；`.a4f`、`.a4r`：最初のラインの向きは画像アドレスのビット 0、
+4 バイトではビット 2）；`SD_CNT` は文字セルの終わりまでのライン数、`SD_NX` は次の文字セル（ラインの
+最初のバイトからのように：`SD_ROW`、`SD_NX` の K）、`SD_ROW` は 1 ライン下。割り込みはオフ：`POP` が
+画像を読みます（`sd_sp` がスタック）。
+
+## sprites.asm：スプライト項目
+
+項目（8 バイト、`SE_*`）：川の上の最初のライン（$FF：オフ）、ライン数、バイト、ずれ（0-7、弾は弾の
+もの）、幅（3、4、7；1：XOR のシングル；2：弾；5：マスク）、画像（物体はそのラインとサイズ；プレイヤー
+はアドレス）。`SPR_N` = 16、描く順：弾、ミサイル、砲弾、スロット 11 個、戦車、飛行機。
+
+| ルーチン | 呼び出し元 | 何をどうするか |
+|---|---|---|
+| `obj_off` | `display` | 画像のフレームで：スロットの項目をオフ（展開したコード）。 |
+| `ds_obj` | `display`、物体ごと | その項目（IXL、IXH 経由）：ライン（`ds_rowp`）、サイズのマップ（0、1、2）、幅（3、4、7）、`sp_set`；ジェット機は XOR（`sp_xor`）；燃料基地は `sp_seta`、気球は `sp_setb` 経由。 |
+| `spr_players` | `display_done` | プレイヤーの項目：飛行機（`pl_trim` によるフレーム、`sp_seta`）、弾（8 ライン；そのラインは `bl_tab` から）、戦車（`sp_tank`）、ヘリコプターのミサイル、砲弾。 |
+| `sp_set` | `ds_obj`、`spr_players` | 画面上の点（DE 経由の `sx_dot`：そのバイトとずれ）、シングルの偶奇（+4）；川より上のラインは捨て、下にはない；プレイヤーの画像は `pl_base` + 3 k；ミサイルは `pl_missile + 4 s`；戦車は `sp_tk`。 |
+| `sp_seta`、`sp_setb` | `ds_obj`、`spr_players` | 常に偶数クロックの画像（太いほう）で、気球は混合の画像で `sp_set`。 |
 
 ## panel_pn.asm：パネル、装飾
 
-| ルーチン | 呼び出し元 | 内容と方法 |
+| ルーチン | 呼び出し元 | 何をどうするか |
 |---|---|---|
-| `pn_init` | `start` | パネルの文字セットを、ゲームが $0800 に作るとおり（OS のフォントとカートリッジの記号）`pn_font` へ；パネル全体を描画対象に。 |
-| `pn_frame` | `gf_c` | 変わった位置（`pf_dirty`）、またはすべてを 1 フレーム 10 個ずつ（`pn_rest`）；針は現在の燃料の位置に。 |
-| `pn_char` | `pn_frame` | 位置の文字コードをグリフへ、`char_put`。 |
-| `pn_deco` | `dl_deco` | 作成中のラインにある装飾のライン（そのバイト、幅、ビットマップ）を `rl_make` のために。 |
-| `pd_init` | `start` | 装飾の 4 クロックの各バイトについて：その 6 ドットの黒、岸、縁のマスク（`pd_black`、`pd_bank`、`pd_edge`）。 |
+| `pn_init` | `start` | パネルの文字セットを、ゲームが $0800 に作るのと同じように（OS のフォントとカートリッジの文字）`pn_font` へ；すべて描く。 |
+| `pn_frame` | `gf_c` | 変わった位置（`pf_dirty`）、またはすべてを 1 フレーム 10 個ずつ（`pn_rest`）；針は今の燃料の位置に。 |
+| `pn_char` | `pn_frame` | 位置の文字コードをグリフに、`char_put`。 |
+| `pd_init` | `start` | 装飾の 4 クロックの各バイトについて：その 6 点のマスク、黒、岸、縁（`pd_black`、`pd_bank`、`pd_edge`）。 |
 
 ## sound_ay.asm、load_rom.asm、unpack.asm
 
-- `sound_ay.asm`：`ay_tones.asm` 用の AY レジスタ（チップ 1 個：POKEY 1 を A、3 を C、2 と 4 を
-  B、2 が 4 より優先）；`ay_out`（使う 10 レジスタ）、`ay_off`；`ay_fpal`、音のテーブル。
-- `load_rom.asm`：TR-DOS（#3D13）でカートリッジを読む：ドライブ A、次に B；カタログを Atari RAM の
-  場所に読み、RIVERRAI.D（大文字小文字どちらでも）を見つけて $A000 へ；ディスクエラーは `lr_derr`
-  で戻る（TR-DOS の BASIC への経路を横取り：`lr_hook`）；ない場合は `lr_msg` とキー待ち。
-- `unpack.asm`：RIVERRAI.C の展開器（$6000 へコピー）と、アセンブル時に `lz_pack.lua` で圧縮した
-  ストリーム：bank 0、続いてプログラム。
+- `sound_ay.asm`：`src/ay_tones.asm` と `src/ay_one.asm`（AY 1 個：POKEY 1 を A、3 を C、2 と 4 を B、
+  2 が 4 より優先；`ay_out` は変わったレジスタだけ、`ay_shown`；`ay_resend` はすべて）；`ay_noise`
+  （`src/sound_ay_noise.asm`）はバンク 4 のイメージにあり、$A600 へ。
+- `load_rom.asm`：TR-DOS（#3D13）経由のカートリッジ：ドライブ A、次に B；カタログを Atari の RAM の
+  場所へ読み、RIVERRAI.D（大文字小文字どちらでも）を見つけて $A000 へ読む；ディスクのエラーは
+  `lr_derr` 経由で戻る（TR-DOS の BASIC への出口を横取り：`lr_hook`）；ファイルがなければ `lr_msg` と
+  キー入力。
+- `unpack.asm`：RIVERRAI.C の展開ルーチン（$6000 へコピー）と、ビルド時に `lz_pack.lua` で圧縮した
+  ストリーム：バンク 0、プログラム、バンク 4 のコード。
 
 ## ツール（`src/pentagon/tools/`）
 
-- `pncheck.cpp`：テストビルド（`-DTEST`）を Xpeccy+ の Pentagon コアで C++ 移植版と並べて実行：
-  毎フレーム後にゲームの状態、川の生成器、パネルを比較；川の各ラインのコードをデコードして作成元
-  のラインと比較、各画像のラインをそのラインと比較；リングは画像がまだ必要とするラインを決して
-  使わない。オプションはファイルの先頭にあります。
-- `mktrd.py`：ディスク（TRD または SCL）、RIVERRAI.B、RIVERRAI.C、ROM があれば RIVERRAI.D。
-- `over.py`、`slow.py`、`symmap.py`：`PNOVER` / `PNSLOW` をルーチンごとに（`symmap.py`：アドレスと
-  $C000 の bank からルーチン名へ）。
-- `beam.py`：`PNBEAM` の画像とビームの比較：各画像の窓と実際の開始時刻。
+- `pncheck.cpp`：Xpeccy+ の Pentagon でテストビルド（`-DTEST`）を C++ 版と並べて動かす：各フレームの
+  後にゲームの状態、川の生成器、パネル；川の各ラインのコードを解読して元のラインと比較し、各画像の
+  ラインをそのラインと比較；リングは画像がまだ必要とするラインを決して使わない。オプションはファイル
+  の冒頭にあります。
+- `mktrd.py`：RIVERRAI.B、RIVERRAI.C、ROM があれば RIVERRAI.D を入れたディスク（TRD か SCL）。
+- `over.py`、`slow.py`、`symmap.py`：ルーチンごとの `PNOVER` / `PNSLOW`（`symmap.py`：アドレスと
+  $C000 のバンクからルーチン名へ）。
+- `cycles.py`：2 つの `PNCYC` ファイルを比較：サイクルのフレーム数と処理量、遅いもの。
+- `beam.py`：ビームに対する `PNBEAM` の画像：各画像の窓とそれ自身の開始時刻。

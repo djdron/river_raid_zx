@@ -20,19 +20,19 @@ della cartuccia.
 |---|---|---|---|
 | File | `river_raid.nex` (aperto dal Browser) | `river_raid.spg` (avviato da Wild Commander) | `river_raid.scl`, un disco TR-DOS (`RUN "RIVERRAI"`) |
 | La ROM | `River_Raid.rom` nella stessa cartella del .nex | `River_Raid.rom` ovunque sulla scheda SD (FAT16/32) | `RIVERRAI.D` sul disco nell'unità A o B |
-| Il fiume | Layer 2, i punti della riva di ogni riga disegnati con la voce del loro colore (una palette) | la modalità a 16 colori con scorrimento hardware, i punti della riva di ogni riga disegnati con la voce del loro colore (una palette) | lo schermo dello Spectrum, in bianco e nero: ogni riga trasformata una volta in codice che la scrive; un'immagine ogni 2 fotogrammi, disegnata dietro il raggio |
+| Il fiume | Layer 2, i punti della riva di ogni riga disegnati con la voce del loro colore (una palette) | la modalità a 16 colori con scorrimento hardware, i punti della riva di ogni riga disegnati con la voce del loro colore (una palette) | lo schermo dello Spectrum, a colori con gli attributi (o in bianco e nero, C): ogni riga trasformata una volta in codice che la scrive; un'immagine ogni 2 fotogrammi, disegnata dietro il raggio |
 | Nemici, aereo, missili | sprite | sprite | disegnati sopra il fiume (le loro immagini fatte all'avvio, già spostate) |
 | Pannello, scritta scorrevole | la tilemap | il livello di tile 1 (come la tilemap del Next), sprite | i caratteri del pannello; niente scritta scorrevole né logo |
-| Il suono | POKEY emulato dal programma nel DAC (zxnDMA), i toni puri sull'AY | i toni puri sugli AY, il resto (rumore, esplosioni, il missile) su una General Sound, se c'è (POKEY emulato dallo Z80 della scheda), altrimenti sul Covox (dalla CPU principale, come sulla scheda); mono | i toni puri sull'AY; niente rumore |
-| CPU | 28 MHz (basta anche 14) | 14 MHz (sul Covox basta anche 7, con la General Sound anche 3,5; sul Covox a 3,5 solo i toni degli AY) | 3,5 MHz: 25 immagini al secondo, 17–18 nei punti più affollati (dal ponte 80) |
+| Il suono | POKEY emulato dal programma nel DAC (zxnDMA), i toni puri sull'AY | i toni puri sugli AY, il resto (rumore, esplosioni, il missile) su una General Sound, se c'è (POKEY emulato dallo Z80 della scheda), altrimenti sul Covox (dalla CPU principale, come sulla scheda); mono | tutto sull'AY: i toni puri, i rumori con il rumore dell'AY attraverso un tono basso |
+| CPU | 28 MHz (basta anche 14, quasi 7; a 3,5 tutto il suono sul primo AY, come quello del Pentagon) | 14 MHz (sul Covox basta anche 7, con una General Sound 3,5; sul Covox a 3,5 tutto il suono sul primo AY, come quello del Pentagon) | 3,5 MHz: 25 immagini al secondo, 19–24 nei punti più carichi (dal ponte 80) |
 | TV | PAL 50 Hz o NTSC 60 Hz (CAPS + 1) | PAL 50 Hz | PAL 50 Hz |
 | Dettagli | [next/README.it.md](next/README.it.md) | [tsconf/README.it.md](tsconf/README.it.md) | [pentagon/README.it.md](pentagon/README.it.md) |
 
 Il gioco è completo su tutti e tre: la modalità attract, le partite 1-8 (partenza dal ponte 1,
 5, 20 o 50; un giocatore o due a turno), l'aereo, il carburante e i depositi, i nemici, i carri
 armati, i missili degli elicotteri, i ponti, il punteggio, le vite, il record, la pausa, il
-pannello; sul Next e su TS-Conf anche la scritta scorrevole con il logo arcobaleno, il colore e
-tutti i suoni. Nessuno è ancora stato provato su hardware reale: tutti sono verificati
+pannello; sul Next e su TS-Conf anche la scritta scorrevole con il logo arcobaleno. Tutti e tre
+sono a colori e suonano tutti i suoni. Nessuno è ancora stato provato su hardware reale: tutti sono verificati
 sull'emulatore [Xpeccy+](https://github.com/dotkoval/xpeccy-plus) (i suoi core Next, TSConf e
 Pentagon).
 
@@ -56,7 +56,8 @@ la chiede, e dopo un tasto il programma la cerca di nuovo.
 
 Il Next ha qualche tasto in più (PAL/NTSC, il suono, la velocità della CPU, il tempo del
 fotogramma sul bordo): [next/README.it.md](next/README.it.md). Su TS-Conf e sul Pentagon T
-mostra il lavoro del fotogramma sul bordo.
+mostra il lavoro del fotogramma sul bordo; su TS-Conf CAPS + 3 la velocità della CPU; sul Pentagon C
+colore o bianco e nero.
 
 ## Come viene verificato
 

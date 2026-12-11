@@ -122,7 +122,7 @@
 - `river_gen.asm`、`panel.asm`、`display.asm`、`display_simple.asm`、`display_hits.asm`、`dh_pf.asm`、`vars.inc`、`font.inc`、`random.inc`、`poly.inc`：两者相同。
 - `spans.asm`：`rl_next`（Next 的 `render_line` 的辅助）只在 Next 上。
 - `game.asm`：`tm_colour` 在这里写 BORDER（一个 CRAM 条目：`TM_*` 是第 11 组从 2 开始的空闲条目，颜色由 `tm_cram` 设置），`TM_COLOUR` 只在 T 打开时调用它；`push_line` 在 512 行（9 位）的环中移动 `scroll`，并画进画面的 `scroll + RIVER_TOP` 行。
-- `play.asm`：`clear_layer2_page` 每台机器各有自己的（这里在 river_raid.asm 中，用 DMA）；这里的 `read_input` 没有 CAPS + 1（没有 60 Hz）、CAPS + 2（关闭声音）、第二个 Kempston 和 Mega Drive 手柄；它的 CAPS + 3 轮流切换三种速度（14、7、3.5 MHz），用 Covox 时也一样（`cpu_spd`：在 3.5 时 `cvx_frame` 不生成采样）。
+- `play.asm`：`clear_layer2_page` 每台机器各有自己的（这里在 river_raid.asm 中，用 DMA）；这里的 `read_input` 没有 CAPS + 1（没有 60 Hz）、CAPS + 2（关闭声音）、第二个 Kempston 和 Mega Drive 手柄；它的 CAPS + 3 轮流切换三种速度（14、7、3.5 MHz），用 Covox 时也一样（`cpu_spd`：在 3.5 时 `cvx_frame` 不生成采样，全部声音在第一个 AY 上）。
 - `sound.asm`：这里只有 `sound_driver` 和 `sound_random`；Next 的 `pokey_frame` 和 DMA 在 `ifdef NEXTBUILD` 下。
 - `sound_pulses.asm`、`sound_handlers.asm`、`pokey_ring.asm`：在另一个处理器上生成 POKEY 的采样：General Sound 的程序（`src/tsconf/gs/gs_pokey.asm`，`-DGSBUILD`）和 Covox 的声音（`sound_covox.asm`）都包含 `pokey_ring.asm`；没有 `mul`（用加法），17 位计数器的指针在声卡上于 $C0 回绕（它的 16K 在 $C000），其他情况下于 $0000 回绕。
 - `display_objs.asm`、`render.asm`、`sprites.asm`、`load_rom.asm`、`unpack.asm`、`river_raid.asm`：每台机器有自己的（这里在 `src/tsconf/` 中，见下文），做同样工作的地方沿用 Next 的名字；`ds_obj` 从 `obj_pic` 写它槽位的一个 SFILE 条目（`spr_obj`）（Next 的写槽位的两个精灵）。
@@ -242,11 +242,12 @@ $8400 起；$C000 是 17 位计数器的位。
 | `covox_init` | `start`，`gs_load` 没有找到声卡时 | 第 4 页映射到 $0000：`poly_make`（17 位计数器的 16K），`tables_make`（`snd_tables`、`snd_mod15/31`、`g4_tab` 在第 5 页）；环（$F800–$FBFF）和通道静音；`snd_w` 和中断的位置放到环的开头；`cv_on` 为 1。 |
 | `div_make` | `covox_init` | `pk_channel` 的商 D / P，覆盖所有被除数 0–1919（最多 4 × `SND_SKIP` 个采样，减去第一个脉冲的时钟 0–255）和所有周期 6–255（AUDF 5–254）：第 48 + P / 8 页（`DIV_PAGE`）经窗口 1，$4000 + (P & 7) × $800 + D 为商的低字节（第 8 位：D 的高字节不小于 P，读取时算出）。关中断后用 PUSH 自上而下写入：每个商的 P 个字节一段，每次 PUSH 写两个（14 MHz 下约 0.34 秒）。 | |
 | `line_int` | 行 INT（向量 $FD），每一行 | 环中的采样送到端口 $FB（`ld a,(nn)`：它的操作数是 `SND_RP`）；DDA（`DDA_STEP`，256 次中 253 次）用它的进位推进位置（`adc a,0`，不跳转）：操作数的低字节，高字节每 256 次一次，用 `and $FB` 在 1K 的环中回绕。约 145 个时钟，每帧 320 次。 |
-| `cvx_frame` | `snd_frame`（`cv_on` 时） | 在 3.5 MHz 下（`cpu_spd` 为 0）只调用 `ay_frame`，第一次时关掉行中断（INTMASK 1，`cv_live` 为 0）；从那里回来时先调用 `cvx_start`。否则第 4 页映射到 $0000，`pokey_frame`（从 `snd_w` 起的采样，领先 INT 到 `SND_LEAD`（640）；跳过纯音），再换回 Atari 的页。 |
+| `cvx_frame` | `snd_frame`（`cv_on` 时） | 在 3.5 MHz 下（`cpu_spd` 为 0）调用 `ay_frame35`，第一次时关掉行中断（INTMASK 1，`cv_live` 为 0）；从那里回来时先调用 `ay_leave35`、`cvx_start`。否则第 4 页映射到 $0000，`pokey_frame`（从 `snd_w` 起的采样，领先 INT 到 `SND_LEAD`（640）；跳过纯音），再换回 Atari 的页。 |
+| `ay_frame35`、`ay_leave35` | `cvx_frame` | 3.5 MHz 下 Pentagon 的声音在第一个 AY 上（模块 `pn` 中的 `src/ay_one.asm`、`src/sound_ay_noise.asm`：[../CODE.zh.md](../CODE.zh.md)）：进入时 `ay_off`，噪声周期 31，`pn.ay_resend`；然后 `pn.ay_frame`。离开时 `ay_off`。 |
 | `cvx_start` | `restart`、`cvx_frame` | 紧接一次帧中断之后：环、`snd_w`、`SND_RP` 和 DDA 从头开始，`cv_live` 为 1，INTMASK 3（加上行中断）：无论启动用了多久，采样与帧的相对位置都一样。 | |
 | `snd_dma_fill` | `pokey_frame`（它的 `fill_ring`，`SND_DMA`） | 用 DMA 的填充（模式 $04，它的字 `cv_word`）把 A 写入环中从 HL（偶数）起的 DE 个字节：一次突发，跨过环尾时两次（最多 256 个字：`SND_SKIP` 让一帧不超过它）；之前等待 DMA，之后不等：`pokey_frame` 在这期间计算 AY 的纯音（`SND_WHILE`），然后再等。每帧的那一段清零：每帧比 `snd_fill` 的循环（每字节约 49）少约 17 000 个时钟。 |
 
-`restart` 设置 INTMASK 1（帧 INT）；`cv_on` 时在下一次帧 INT 之后（`wait_frame`）调用 `cvx_start`；向量表在 $FD 处始终放着 `line_int`。`read_input` 的 CAPS + 3 在用 Covox 时也轮流切换 14、7、3.5 MHz：在 3.5 下单是行中断就会占一帧的约 60%，所以那时 `cvx_frame` 把它关掉。内存：第 4 页是 17 位计数器（只在 `pokey_frame` 期间映射到 $0000），第 5 页是表（`g4_tab` 结束于 $6200，`snd_tables`、`snd_mod15/31` 在 `rnd_tab` 之后），第 6 页是 $F800 处的环，栈在它上面（至少 400 字节，用 assert 检查）。由 `make check` 中没有声卡的那次运行（`TSGS=0`）核对。
+`restart` 设置 INTMASK 1（帧 INT）；`cv_on` 时在下一次帧 INT 之后（`wait_frame`）调用 `cvx_start`；向量表在 $FD 处始终放着 `line_int`。`read_input` 的 CAPS + 3 在用 Covox 时也轮流切换 14、7、3.5 MHz：在 3.5 下单是行中断就会占一帧的约 60%，所以那时 `cvx_frame` 把它关掉，改为把全部声音放到第一个 AY 上。内存：第 4 页是 17 位计数器（只在 `pokey_frame` 期间映射到 $0000），第 5 页是表（`g4_tab` 结束于 $6200，`snd_tables`、`snd_mod15/31` 在 `rnd_tab` 之后），第 6 页是 $F800 处的环，栈在它上面（至少 400 字节，用 assert 检查）。由 `make check` 中没有声卡的那次运行（`TSGS=0`）核对。
 
 ## load_rom.asm（INIT_PAGE，SPG 构建）：从 SD 卡读取卡带
 

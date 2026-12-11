@@ -11,7 +11,7 @@ the sound driver) the code it shares with the ZX Spectrum Next's port in `src/`
 One program, `river_raid.spg`, for Wild Commander (SPG 1.0). The pure tones on TurboSound's AYs;
 the noises on a General Sound (the original card or a NeoGS), when the start finds one: 14, 7 or
 3.5 MHz (CAPS + 3). Without one, the noises on the Covox (port $FB), the main CPU making the
-samples: 14 or 7 MHz (at 3.5 only the tones).
+samples: 14 or 7 MHz (at 3.5 all the sound on the first AY, as on the Pentagon).
 
 How it works on both machines, for everyone: [docs/HOW_IT_WORKS.md](../docs/HOW_IT_WORKS.md).
 
@@ -40,7 +40,7 @@ The source routine by routine, what changed in the Next's shared code, and a tab
   frame INT sets at its row; tile layer 0 the grey under the characters (it hides the river's
   sprites there); the needle and the logo sprites over it.
 - Tile layer 0 also black above the river.
-- The controls: Q A O P, Space or M to fire, Enter START, G SELECT, H pause, T the frame's work on the border (a colour per part, as on the Next), CAPS + 3 the CPU's speed: 14, 7, 3.5 MHz in turn (on the Covox at 3.5 only the AYs' tones); Kempston.
+- The controls: Q A O P, Space or M to fire, Enter START, G SELECT, H pause, T the frame's work on the border (a colour per part, as on the Next), CAPS + 3 the CPU's speed: 14, 7, 3.5 MHz in turn (on the Covox at 3.5 all the sound on the first AY); Kempston.
 - The sound: the pure tones on TurboSound's two AYs, as on the Next (`sound_ay.asm`; the AY code
   shared with the Next, `src/ay_tones.asm`); the rest (noise, explosions, the missile) on a General
   Sound (the original card or a NeoGS), when there is one: the card's own Z80 plays it as the
@@ -57,8 +57,9 @@ The source routine by routine, what changed in the Next's shared code, and a tab
   $F800, 2 frames ahead, the tones on the AYs as with the card; the board's line INT, at every
   line (320 a frame), puts the next sample out to port $FB: 15 812 a second. The INT takes ~16%
   of a 14 MHz frame and ~31% of a 7 MHz one: both fit, none late even at full speed from bridge
-  80; at 3.5 MHz it would take ~60%, so there the samples stop and only the AYs' tones play
-  (`sound_covox.asm`). Its ring is filled by the board's DMA. On Xpeccy: turn the Covox on (Xpeccy+'s Covox was a
+  80; at 3.5 MHz it would take ~60%, so there the samples stop and all the sound plays on the first
+  AY, as on the Pentagon: the noises through a low tone (`sound_covox.asm`'s `ay_frame35`,
+  `src/ay_one.asm`, `src/sound_ay_noise.asm`). Its ring is filled by the board's DMA. On Xpeccy: turn the Covox on (Xpeccy+'s Covox was a
   quarter as loud as it should be next to the AYs: its issue 24, fixed). A channel's pulses a frame come from a table of quotients (pages 48-79, made at the start: ~0.3 s), not a division.
 
 At 14 MHz a frame's work (from the apply to the next frame built, all but the wait) takes ~36 500

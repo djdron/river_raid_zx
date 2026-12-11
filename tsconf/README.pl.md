@@ -9,7 +9,7 @@ oba: [strona główna](../README.pl.md)), pokazany po TS-Confowemu. Tylko 50 Hz 
 
 Jeden program, `river_raid.spg`, dla Wild Commander (SPG 1.0). Czyste tony na AY TurboSound;
 szumy na General Sound (oryginalnej karcie albo NeoGS), jeśli start ją znajdzie: 14, 7 lub 3,5
-MHz (CAPS + 3). Bez niej szumy na Covox (port $FB), próbki robi główny procesor: 14 lub 7 MHz (przy 3,5 tylko tony).
+MHz (CAPS + 3). Bez niej szumy na Covox (port $FB), próbki robi główny procesor: 14 lub 7 MHz (przy 3,5 cały dźwięk na pierwszym AY, jak na Pentagonie).
 
 Jak to działa na obu maszynach, dla wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md).
 
@@ -38,7 +38,7 @@ Kod źródłowy procedura po procedurze, co zmieniono we wspólnym kodzie Next, 
   jego wierszu; warstwa kafelków 0 to szarość pod znakami (zakrywa tam sprite'y rzeki);
   wskazówka i logo to sprite'y nad nią.
 - Warstwa kafelków 0 jest też czarna nad rzeką.
-- Sterowanie: Q A O P, Spacja lub M ogień, Enter START, G SELECT, H pauza, T praca klatki na ramce (każda część w swoim kolorze, jak na Next), CAPS + 3 taktowanie procesora: 14, 7, 3,5 MHz po kolei (na Covox przy 3,5 tylko tony AY); Kempston.
+- Sterowanie: Q A O P, Spacja lub M ogień, Enter START, G SELECT, H pauza, T praca klatki na ramce (każda część w swoim kolorze, jak na Next), CAPS + 3 taktowanie procesora: 14, 7, 3,5 MHz po kolei (na Covox przy 3,5 cały dźwięk na pierwszym AY); Kempston.
 - Dźwięk: czyste tony na dwóch AY TurboSound, jak na Next (`sound_ay.asm`; kod AY wspólny z
   Next, `src/ay_tones.asm`); reszta (szum, wybuchy, rakieta) na General Sound (oryginalnej karcie
   albo NeoGS), jeśli jest: własny Z80 karty gra ją tak, jak DAC Next (`src/tsconf/gs/`,
@@ -54,7 +54,8 @@ Kod źródłowy procedura po procedurze, co zmieniono we wspólnym kodzie Next, 
   klatki naprzód, tony na AY jak z kartą; liniowe INT płyty, w każdej linii (320 na klatkę), wysyła
   następną próbkę do portu $FB: 15 812 na sekundę. INT zajmuje ~16% klatki przy 14 MHz i ~31% przy
   7: obie się mieszczą, bez spóźnień nawet na pełnej prędkości od mostu 80; przy 3,5 MHz zająłby
-  ~60%, więc tam próbki stają i grają tylko tony AY (`sound_covox.asm`). Pierścień wypełnia DMA
+  ~60%, więc tam próbki stają i cały dźwięk gra na pierwszym AY, jak na Pentagonie: szumy przez
+  niski ton (`ay_frame35` w `sound_covox.asm`, `src/ay_one.asm`, `src/sound_ay_noise.asm`). Pierścień wypełnia DMA
   płyty. W Xpeccy: włączyć Covox (Covox w Xpeccy+ był obok AY cztery razy cichszy, niż powinien:
   jego issue 24, naprawione). Liczba impulsów kanału na klatkę pochodzi z tablicy ilorazów (strony 48-79, budowanej przy starcie: ~0,3 s), bez dzielenia.
 

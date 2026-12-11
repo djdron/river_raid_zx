@@ -19,19 +19,19 @@ Spiel ist nicht enthalten: Das Programm liest zur Laufzeit dein eigenes Cartridg
 |---|---|---|---|
 | Datei | `river_raid.nex` (im Browser geöffnet) | `river_raid.spg` (aus Wild Commander gestartet) | `river_raid.scl`, eine TR-DOS-Diskette (`RUN "RIVERRAI"`) |
 | Das ROM | `River_Raid.rom` im selben Ordner wie die .nex | `River_Raid.rom` irgendwo auf der SD-Karte (FAT16/32) | `RIVERRAI.D` auf der Diskette in Laufwerk A oder B |
-| Der Fluss | Layer 2, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) | der 16-Farben-Modus, per Hardware gescrollt, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) | der Spectrum-Bildschirm, schwarzweiß: jede Zeile einmal in Code verwandelt, der sie ausgibt; alle 2 Bilder ein Bild, hinter dem Strahl gezeichnet |
+| Der Fluss | Layer 2, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) | der 16-Farben-Modus, per Hardware gescrollt, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) | der Spectrum-Bildschirm, in Farbe durch die Attribute (oder schwarzweiß, C): jede Zeile einmal in Code verwandelt, der sie ausgibt; alle 2 Bilder ein Bild, hinter dem Strahl gezeichnet |
 | Gegner, Flugzeug, Raketen | Sprites | Sprites | über den Fluss gezeichnet (ihre Bilder beim Start gemacht, schon verschoben) |
 | Anzeige, Laufschrift | die Tilemap | Tile-Ebene 1 (wie die Tilemap des Next), Sprites | die Zeichen der Anzeige; keine Laufschrift, kein Logo |
-| Ton | POKEY vom Programm emuliert in den DAC (zxnDMA), die reinen Töne auf dem AY | die reinen Töne auf den AYs, der Rest (Rauschen, Explosionen, die Rakete) auf einer General Sound, wenn eine da ist (POKEY vom eigenen Z80 der Karte emuliert), sonst auf dem Covox (von der Haupt-CPU, wie auf der Karte); mono | die reinen Töne auf dem AY; kein Rauschen |
-| CPU | 28 MHz (reicht auch mit 14) | 14 MHz (auf dem Covox reicht auch 7, mit General Sound auch 3,5; auf dem Covox bei 3,5 nur die Töne der AYs) | 3,5 MHz: 25 Bilder pro Sekunde, 17–18 an den vollsten Stellen (ab Brücke 80) |
+| Ton | POKEY vom Programm emuliert in den DAC (zxnDMA), die reinen Töne auf dem AY | die reinen Töne auf den AYs, der Rest (Rauschen, Explosionen, die Rakete) auf einer General Sound, wenn eine da ist (POKEY vom eigenen Z80 der Karte emuliert), sonst auf dem Covox (von der Haupt-CPU, wie auf der Karte); mono | alles auf dem AY: die reinen Töne, die Geräusche durch das Rauschen des AY über einen tiefen Ton |
+| CPU | 28 MHz (reicht auch mit 14, fast mit 7; bei 3,5 der ganze Ton auf dem ersten AY, wie beim Pentagon) | 14 MHz (reicht auf dem Covox auch mit 7, mit einer General Sound mit 3,5; auf dem Covox bei 3,5 der ganze Ton auf dem ersten AY, wie beim Pentagon) | 3,5 MHz: 25 Bilder in der Sekunde, 19–24 an den vollsten Stellen (ab Brücke 80) |
 | TV | PAL 50 Hz oder NTSC 60 Hz (CAPS + 1) | PAL 50 Hz | PAL 50 Hz |
 | Einzelheiten | [next/README.de.md](next/README.de.md) | [tsconf/README.de.md](tsconf/README.de.md) | [pentagon/README.de.md](pentagon/README.de.md) |
 
 Das Spiel ist auf allen dreien vollständig: der Attract-Modus, die Spiele 1-8 (Start an Brücke
 1, 5, 20 oder 50; ein Spieler oder zwei abwechselnd), das Flugzeug, Treibstoff und Depots,
 Gegner, Panzer, die Raketen der Hubschrauber, Brücken, Punkte, Leben, Rekord, Pause, die
-Anzeige; auf dem Next und TS-Conf auch die Laufschrift mit dem Regenbogenlogo, in Farbe und mit
-allen Tönen. Auf echter Hardware lief noch keiner: Alle werden auf dem Emulator
+Anzeige; auf dem Next und TS-Conf auch die Laufschrift mit dem Regenbogenlogo. Alle drei sind
+in Farbe und spielen alle Töne. Auf echter Hardware lief noch keiner: Alle werden auf dem Emulator
 [Xpeccy+](https://github.com/dotkoval/xpeccy-plus) geprüft (seinen Next-, TSConf- und
 Pentagon-Kernen).
 
@@ -55,7 +55,7 @@ Meldung darum, und nach einem Tastendruck sucht das Programm erneut.
 
 Der Next hat noch ein paar Tasten mehr (PAL/NTSC, Ton, CPU-Takt, die Zeit des Bildes am
 Rand): [next/README.de.md](next/README.de.md). Auf TS-Conf und dem Pentagon zeigt T die Arbeit
-des Bildes am Rand.
+des Bildes am Rand; auf TS-Conf CAPS + 3 die Geschwindigkeit der CPU; auf dem Pentagon C Farbe oder schwarzweiß.
 
 ## Wie geprüft wird
 

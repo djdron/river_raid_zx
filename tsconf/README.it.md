@@ -11,7 +11,7 @@ alla maniera di TS-Conf. Solo 50 Hz (PAL): il fotogramma della scheda.
 Un solo programma, `river_raid.spg`, per Wild Commander (SPG 1.0). I toni puri sugli AY del
 TurboSound; i rumori su una General Sound (la scheda originale o una NeoGS), se l'avvio ne trova
 una: 14, 7 o 3,5 MHz (CAPS + 3). Senza, i rumori sul Covox (porta $FB), i campioni li fa la CPU
-principale: 14 o 7 MHz (a 3,5 solo i toni).
+principale: 14 o 7 MHz (a 3,5 tutto il suono sul primo AY, come sul Pentagon).
 
 Come funziona su entrambe le macchine, per tutti: [docs/HOW_IT_WORKS.it.md](../docs/HOW_IT_WORKS.it.md).
 
@@ -41,7 +41,7 @@ Il sorgente routine per routine, cosa è cambiato nel codice in comune con il Ne
   grigio sotto i caratteri (lì nasconde gli sprite del fiume); l'ago e il logo sprite sopra di
   esso.
 - Il livello di tile 0 è anche il nero sopra il fiume.
-- I comandi: Q A O P, Spazio o M per sparare, Invio START, G SELECT, H pausa, T il lavoro del fotogramma sul bordo (un colore per parte, come sul Next), CAPS + 3 la velocità della CPU: 14, 7, 3,5 MHz a turno (sul Covox a 3,5 solo i toni degli AY); Kempston.
+- I comandi: Q A O P, Spazio o M per sparare, Invio START, G SELECT, H pausa, T il lavoro del fotogramma sul bordo (un colore per parte, come sul Next), CAPS + 3 la velocità della CPU: 14, 7, 3,5 MHz a turno (sul Covox a 3,5 tutto il suono sul primo AY); Kempston.
 - Il suono: i toni puri sui due AY del TurboSound, come sul Next (`sound_ay.asm`; il codice AY
   condiviso con il Next, `src/ay_tones.asm`); il resto (rumore, esplosioni, il missile) su una
   General Sound (la scheda originale o una NeoGS), se c'è: lo Z80 della scheda lo suona come fa il
@@ -60,7 +60,8 @@ Il sorgente routine per routine, cosa è cambiato nel codice in comune con il Ne
   a ogni riga (320 a fotogramma), manda il campione successivo alla porta $FB: 15 812 al secondo.
   L'INT prende ~16% di un fotogramma a 14 MHz e ~31% a 7: entrambi ci stanno, nessuno in ritardo
   nemmeno a piena velocità dal ponte 80; a 3,5 MHz prenderebbe ~60%, quindi lì i campioni si fermano
-  e suonano solo i toni degli AY (`sound_covox.asm`). L'anello lo riempie il DMA della scheda madre.
+  e tutto il suono va sul primo AY, come sul Pentagon: i rumori attraverso un tono basso
+  (`ay_frame35` in `sound_covox.asm`, `src/ay_one.asm`, `src/sound_ay_noise.asm`). L'anello lo riempie il DMA della scheda madre.
   In Xpeccy: accendere il Covox (il Covox di Xpeccy+ era un quarto di quanto dovrebbe accanto agli
   AY: la sua issue 24, corretta). Gli impulsi di un canale a fotogramma vengono da una tabella di quozienti (pagine 48-79, fatta all'avvio: ~0,3 s), senza divisione.
 

@@ -4,7 +4,7 @@
 
 移植到 TS-Conf（ZX Evolution / Pentevo）：它自己的文件、Makefile 和构建在 `src/tsconf/` 中，游戏本身（逻辑、显示、河流生成器、面板的字符、声音驱动）是与 ZX Spectrum Next 移植共用的代码，在 `src/` 中（[next/README.zh.md](../next/README.zh.md)；两者见[主页](../README.zh.md)），按 TS-Conf 的方式显示。只有 50 Hz（PAL）：主板的帧。
 
-一个程序 `river_raid.spg`，给 Wild Commander 用（SPG 1.0）。纯音在 TurboSound 的 AY 上；噪声在 General Sound（原版卡或 NeoGS）上，如果启动时找到了它：14、7 或 3.5 MHz（CAPS + 3）。没有它时噪声在 Covox（端口 $FB）上，由主 CPU 生成采样：14 或 7 MHz（3.5 MHz 时只有纯音）。
+一个程序 `river_raid.spg`，给 Wild Commander 用（SPG 1.0）。纯音在 TurboSound 的 AY 上；噪声在 General Sound（原版卡或 NeoGS）上，如果启动时找到了它：14、7 或 3.5 MHz（CAPS + 3）。没有它时噪声在 Covox（端口 $FB）上，由主 CPU 生成采样：14 或 7 MHz（3.5 MHz 时全部声音在第一个 AY 上，与 Pentagon 相同）。
 
 它在两台机器上如何工作（面向所有人）：[docs/HOW_IT_WORKS.zh.md](../docs/HOW_IT_WORKS.zh.md)。
 
@@ -17,9 +17,9 @@
 - 物体、飞机、它的子弹、坦克、导弹和装饰（河岸上的房子、道路、山）：精灵（`sprites.asm`），每个在 SFILE 中有自己的条目，每帧写入并由 DMA 复制；它们的画面在启动时由卡带的形状做成，每个物体有 16、32 和 64 点宽三种（精灵不能缩放），每个装饰是两个精灵（64 点和其余部分）。
 - 面板和滚动字幕（`panel_ts.asm`）：第 184-239 行是图块层 1，与 Next 的 tilemap 一样：每个字符两个图块，启动时画一次（第一行和滚动字幕还各有下移 4 点和 1 点画的图块，所以图块层的 Y 偏移永不改变）；游戏只写地图，颜色位作为图块的调色板。滚动字幕是一个横跨地图 512 点的 32 个字符的环，从 T1XOFFS 开始显示，由帧 INT 在它那一行设置；图块层 0 是字符下面的灰色（在那里遮住河流的精灵）；指针和标志是叠在上面的精灵。
 - 图块层 0 也是河流上方的黑色。
-- 操作：Q A O P，空格或 M 开火，Enter 为 START，G 为 SELECT，H 暂停，T 在边框上显示一帧的工作（每部分一种颜色，与 Next 相同），CAPS + 3 切换处理器频率：14、7、3.5 MHz 轮流（用 Covox 时在 3.5 只有 AY 的纯音）；Kempston。
+- 操作：Q A O P，空格或 M 开火，Enter 为 START，G 为 SELECT，H 暂停，T 在边框上显示一帧的工作（每部分一种颜色，与 Next 相同），CAPS + 3 切换处理器频率：14、7、3.5 MHz 轮流（用 Covox 时在 3.5 全部声音在第一个 AY 上）；Kempston。
 - 声音：纯音像 Next 一样在 TurboSound 的两个 AY 上（`sound_ay.asm`；与 Next 共用的 AY 代码，`src/ay_tones.asm`）；其余（噪声、爆炸、导弹）有 General Sound（原版卡或 NeoGS）时在它上面：卡自己的 Z80 像 Next 的 DAC 那样播放（`src/tsconf/gs/`，Next 的 `pokey_frame` 及其脉冲，17 位计数器的位由卡按递推式生成），单声道（同样的采样送到全部四个通道：1 和 2 在左，3 和 4 在右），每秒 15 820 个采样（卡的 INT 每秒 37 500 次，每 256 次取 108 次）。启动时通过卡的固件把程序放进卡里（`gs_load.asm`；再次运行时程序还在）；之后 apply 每帧发送一次 POKEY 的寄存器（`sound_gs.asm`），卡随即生成这一帧的采样，比它的 INT 提前 2 帧；apply 之后立即把这一帧的纯音交给 AY。没有卡：Covox（见下）；卡不再应答：没有声音。在 Xpeccy 中：打开 General Sound。
-- 没有 General Sound 时（启动时 `covox_init`）：主 CPU 在 apply 之后立即运行卡的代码（`src/pokey_ring.asm`，与卡的程序相同），写入 $F800 处的环，提前 2 帧，纯音像有卡时一样在 AY 上；主板的行中断在每一行（每帧 320 次）把下一个采样送到端口 $FB：每秒 15 812 个。行中断占 14 MHz 一帧的约 16%，7 MHz 一帧的约 31%：两者都来得及，即使从第 80 座桥起全速也没有迟到；在 3.5 MHz 下它会占约 60%，所以那时采样停止，只有 AY 的纯音在响（`sound_covox.asm`）。环由主板的 DMA 填充。在 Xpeccy 中：打开 Covox（Xpeccy+ 的 Covox 在 AY 旁边只有应有响度的四分之一：它的 issue 24，已修复）。各声道每帧的脉冲数取自商表（第 48-79 页，启动时生成：约 0.3 秒），不做除法。
+- 没有 General Sound 时（启动时 `covox_init`）：主 CPU 在 apply 之后立即运行卡的代码（`src/pokey_ring.asm`，与卡的程序相同），写入 $F800 处的环，提前 2 帧，纯音像有卡时一样在 AY 上；主板的行中断在每一行（每帧 320 次）把下一个采样送到端口 $FB：每秒 15 812 个。行中断占 14 MHz 一帧的约 16%，7 MHz 一帧的约 31%：两者都来得及，即使从第 80 座桥起全速也没有迟到；在 3.5 MHz 下它会占约 60%，所以那时采样停止，全部声音在第一个 AY 上播放，与 Pentagon 相同：噪声通过低音（`sound_covox.asm` 的 `ay_frame35`、`src/ay_one.asm`、`src/sound_ay_noise.asm`）。环由主板的 DMA 填充。在 Xpeccy 中：打开 Covox（Xpeccy+ 的 Covox 在 AY 旁边只有应有响度的四分之一：它的 issue 24，已修复）。各声道每帧的脉冲数取自商表（第 48-79 页，启动时生成：约 0.3 秒），不做除法。
 
 在 14 MHz 下，一帧的工作（从 apply 到下一帧做好，除了等待都算）在演示模式中平均约 36 500 个时钟（最多约 50 300），从第 80 座桥起全速一直开火（-stress）约 58 800，最多约 77 900，一帧共约 287 000；7 MHz 下从第 80 座桥的 -stress 约 47 600 / 约 66 400，共约 143 400；3.5 MHz（CAPS + 3）下约 47 200 / 约 65 800，共约 71 700。任何速度下都没有迟到的帧，即使从第 80 座桥起全速、所有位置都占满。用 Covox 时，含它的中断：14 MHz 下演示模式约 53 500 / 约 69 800，从第 80 座桥起全速约 101 000 / 约 131 500；7 MHz 下约 101 700 / 约 135 400，共约 143 400；3.5 MHz 下（没有采样）约 46 400 / 约 60 200。没有迟到。
 

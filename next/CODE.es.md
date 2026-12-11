@@ -93,7 +93,7 @@ del panel con el Copper.
 2. Normalmente: `prepare` → `display` → `build_sprites` → `main_loop` → `vbi`. Durante un reinicio (`busy`, los fotogramas en que el original limpia la memoria: 13 NTSC, 8 PAL): `display` → `build_sprites` → `clear_layer2_page` → (`finish_reset` en el último) → `vbi`.
 3. `wait_frame`: consulta la línea de vídeo activa (NR $1E/$1F) hasta `wait_line` (208 NTSC, 220 PAL), debajo del rótulo desplazable, donde en pantalla no cambia nada.
 4. `apply`: todo lo construido se activa a la vez (desplazamiento y colores del Layer 2, los atributos de los sprites, los tiles del panel, la lista del Copper).
-5. `pokey_frame` (página 13 en $4000), justo después de `apply` (como en TS-Conf): las muestras del fotograma ahora mostrado en el anillo del DAC y sus tonos al AY.
+5. `pokey_frame` (página 13 en $4000), justo después de `apply` (como en TS-Conf): las muestras del fotograma ahora mostrado en el anillo del DAC y sus tonos al AY (a 3,5 MHz en su lugar todo el sonido en el primer AY).
 
 Con T activado (`tm_show`), cada una de estas partes pone primero el color del borde (`TM_COLOUR`: llama a `tm_colour` solo con T activado; apagado cuesta ~30 ciclos por parte): naranja `apply`, gris `prepare` (y `clear_layer2_page` durante un reinicio), rojo `display`, amarillo `build_sprites`, azul `main_loop`, magenta `push_line` (una línea nueva del río, dentro de `main_loop`), blanco `vbi`, cian `pokey_frame`, negro el tiempo que sobra. `push_line` pone magenta y luego de nuevo azul.
 
@@ -167,6 +167,7 @@ Datos: `copper_start` (índice 1 de la paleta del Layer 2, un NOP donde estaba N
 | `ay_frame` | `pokey_frame` | `src/ay_tones.asm` ([../CODE.es.md](../CODE.es.md)): el canal 1 de POKEY el A del segundo AY, 2 el A del tercero, 3 el B del primero, 4 el C del primero; `ay_mask` le dice a `pokey_frame` que los salte; enviados enseguida (`ay_done`: `ay_out`). | 600 / 600 |
 | `ay_out` | `ay_frame` | Los 15 registros que usan los cuatro canales, desde `ay_regs`: del primer AY 2–5, 7, 9, 10, del segundo y del tercero 0, 1, 7, 8 (el primero queda seleccionado). | 1 200 / 1 200 |
 | `ay_quiet` | `pokey_frame` (sonido apagado), `ay_init` | `ay_regs` a cero, los mezcladores $3F, `ay_off` (los tres chips en silencio). | |
+| `pn_frame`, `pn_leave` | `pokey_frame` a 3,5 MHz (`cpu_down` 3) | Todo el sonido en el primer AY, sin muestras: `src/ay_one.asm` y `src/sound_ay_noise.asm` en el módulo `pn` (página 13; [../CODE.es.md](../CODE.es.md)); a la entrada el anillo callado, `ay_off`, el periodo del ruido 31, `pn.ay_resend`; a la salida (`pn_leave`) `ay_off`. | |
 
 `sound_ay_run.asm` está en la página 13 ($4000), no en la 7, para que `pokey_frame` nunca mapee la página
 7 sobre el anillo (ver NOTES: el chasquido).

@@ -11,7 +11,7 @@ manera de TS-Conf. Solo 50 Hz (PAL): el fotograma de la placa.
 Un solo programa, `river_raid.spg`, para Wild Commander (SPG 1.0). Los tonos puros en los AY del
 TurboSound; los ruidos en una General Sound (la tarjeta original o una NeoGS), si el arranque
 encuentra una: 14, 7 o 3,5 MHz (CAPS + 3). Sin ella, los ruidos en el Covox (puerto $FB), las
-muestras las hace la CPU principal: 14 o 7 MHz (a 3,5 solo los tonos).
+muestras las hace la CPU principal: 14 o 7 MHz (a 3,5 todo el sonido en el primer AY, como en el Pentagon).
 
 Cómo funciona en las dos máquinas, para todos: [docs/HOW_IT_WORKS.es.md](../docs/HOW_IT_WORKS.es.md).
 
@@ -41,7 +41,7 @@ El código fuente rutina a rutina, qué cambió en el código compartido con el 
   en su fila; la capa de tiles 0 el gris bajo los caracteres (allí tapa los sprites del río);
   la aguja y el logo sprites encima.
 - La capa de tiles 0 también es el negro por encima del río.
-- Los controles: Q A O P, Espacio o M para disparar, Enter START, G SELECT, H pausa, T el trabajo del fotograma en el borde (un color por parte, como en la Next), CAPS + 3 la velocidad de la CPU: 14, 7, 3,5 MHz por turno (en el Covox a 3,5 solo los tonos de los AY); Kempston.
+- Los controles: Q A O P, Espacio o M para disparar, Enter START, G SELECT, H pausa, T el trabajo del fotograma en el borde (un color por parte, como en la Next), CAPS + 3 la velocidad de la CPU: 14, 7, 3,5 MHz por turno (en el Covox a 3,5 todo el sonido en el primer AY); Kempston.
 - El sonido: los tonos puros en los dos AY del TurboSound, como en el Next (`sound_ay.asm`; el
   código AY compartido con el Next, `src/ay_tones.asm`); el resto (ruido, explosiones, el misil) en
   una General Sound (la tarjeta original o una NeoGS), si la hay: el propio Z80 de la tarjeta lo
@@ -60,7 +60,8 @@ El código fuente rutina a rutina, qué cambió en el código compartido con el 
   línea de la placa, en cada línea (320 por fotograma), saca la muestra siguiente al puerto $FB: 15
   812 por segundo. La INT ocupa ~16% de un fotograma a 14 MHz y ~31% a 7: ambos caben, ninguno tarde
   ni siquiera a toda velocidad desde el puente 80; a 3,5 MHz ocuparía ~60%, así que ahí las muestras
-  se detienen y solo suenan los tonos de los AY (`sound_covox.asm`). El anillo lo llena el DMA de la
+  se detienen y todo el sonido suena en el primer AY, como en el Pentagon: los ruidos a través de
+  un tono grave (`ay_frame35` en `sound_covox.asm`, `src/ay_one.asm`, `src/sound_ay_noise.asm`). El anillo lo llena el DMA de la
   placa. En Xpeccy: encender el Covox (el Covox de Xpeccy+ sonaba a un cuarto de lo debido junto a
   los AY: su issue 24, corregida). Los impulsos de un canal por fotograma salen de una tabla de cocientes (páginas 48-79, hecha al arrancar: ~0,3 s), sin división.
 

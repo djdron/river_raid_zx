@@ -89,7 +89,7 @@ line (`wait_frame`), the sound by the DMA, the panel's colours and rows by the C
 2. Normally: `prepare` → `display` → `build_sprites` → `main_loop` → `vbi`. During a reset (`busy`, the frames in which the original clears memory: 13 NTSC, 8 PAL): `display` → `build_sprites` → `clear_layer2_page` → (`finish_reset` in the last) → `vbi`.
 3. `wait_frame`: polls the active video line (NR $1E/$1F) until `wait_line` (208 NTSC, 220 PAL), below the scrolling line, where nothing on screen changes.
 4. `apply`: everything built goes live at once (Layer 2's scroll and colours, the sprites' attributes, the panel's tiles, the Copper's list).
-5. `pokey_frame` (page 13 at $4000), right after `apply` (as TS-Conf's): the samples of the frame now shown into the DAC's ring and its tones to the AY.
+5. `pokey_frame` (page 13 at $4000), right after `apply` (as TS-Conf's): the samples of the frame now shown into the DAC's ring and its tones to the AY (at 3.5 MHz all the sound on the first AY instead).
 
 With T on (`tm_show`), each of these parts sets the border's colour first (`TM_COLOUR`: it calls `tm_colour` only while T is on; off, ~30 ticks a part): orange `apply`, grey `prepare` (and `clear_layer2_page` during a reset), red `display`, yellow `build_sprites`, blue `main_loop`, magenta `push_line` (a new river line, inside `main_loop`), white `vbi`, cyan `pokey_frame`, black the time left. `push_line` sets magenta and back to blue.
 
@@ -161,6 +161,7 @@ Data: `copper_start` (Layer 2's palette index 1, a NOP where NR $4A was (T's col
 | `ay_frame` | `pokey_frame` | `src/ay_tones.asm` ([../CODE.md](../CODE.md)): POKEY's channel 1 the second AY's A, 2 the third's A, 3 the first's B, 4 the first's C; `ay_mask` tells `pokey_frame` to skip them; out at once (`ay_done`: `ay_out`). | 600 / 600 |
 | `ay_out` | `ay_frame` | The 15 registers the four channels use, from `ay_regs`: the first AY's 2–5, 7, 9, 10, the second's and the third's 0, 1, 7, 8 (the first left selected). | 1 200 / 1 200 |
 | `ay_quiet` | `pokey_frame` (sound off), `ay_init` | `ay_regs` zeroed, the mixers $3F, `ay_off` (all three chips quiet). | |
+| `pn_frame`, `pn_leave` | `pokey_frame` at 3.5 MHz (`cpu_down` 3) | All the sound on the first AY, no samples: `src/ay_one.asm` and `src/sound_ay_noise.asm` in module `pn` (page 13; [../CODE.md](../CODE.md)); on the way in the ring quiet, `ay_off`, the noise's period 31, `pn.ay_resend`; on the way out (`pn_leave`) `ay_off`. | |
 
 `sound_ay_run.asm` is in page 13 ($4000), not 7, so that `pokey_frame` never maps page 7 over the
 ring (see NOTES: the crackle).

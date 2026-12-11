@@ -5,8 +5,8 @@
 Port na Pentagona 128: Z80 z zegarem 3,5 MHz, 128K, jeden AY, TR-DOS. Jego własne pliki, Makefile
 i budowanie są w `src/pentagon/`. Sama gra (jej logika, wyświetlanie, generator rzeki, znaki
 panelu, sterownik dźwięku) to kod wspólny z portami na ZX Spectrum Next i TS-Conf w `src/`
-([strona główna](../README.pl.md)), pokazany po pentagonowemu: czarno-biało, na zwykłym ekranie
-Spectrum. 50 Hz: klatka maszyny.
+([strona główna](../README.pl.md)), pokazany po pentagonowemu: na zwykłym ekranie Spectrum, w
+kolorze (atrybutami) albo czarno-biało. 50 Hz: klatka maszyny.
 
 Jedna dyskietka, `river_raid.scl` (TR-DOS): `RUN "RIVERRAI"`. Program sam znajduje twój
 kartridż: plik `RIVERRAI.D` w stacji A lub B (niżej).
@@ -15,64 +15,80 @@ Jak to zrobiono i co wyszło po drodze, z liczbami: [NOTES.pl.md](NOTES.pl.md). 
 procedura po procedurze: [CODE.pl.md](CODE.pl.md). Jak gra działa na wszystkich maszynach, dla
 wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md).
 
-- Obraz: jeden ekran (A), czarno-biały: brzeg czarny, krawędź co drugi punkt, woda biała. Rzeka
-  ma 240 punktów szerokości (160 taktów koloru Atari 1,5 raza szerszych: takt to 2 punkty, potem
-  1) i 160 linii wysokości; pod nią 32 linie panelu. Obraz co 2 klatki gry: 25 na sekundę.
-- Nie ma drugiego ekranu: każdy obraz jest rysowany prosto w pokazywany ekran, za promieniem
-  (linia dopiero po tym, jak promień ją przeczytał, i gotowa, zanim przeczyta ją klatkę później),
-  z wyłączonymi przerwaniami. Bez rozdarć i bez migotania.
-- Rzeka: każda linia jest raz, gdy gra ją tworzy, zamieniana w kod, który wypisuje jej 30 bajtów
-  (`LD DE,nn` / `PUSH DE`, czerń przez `PUSH BC`), trzymany w pierścieniu w banku 3. Obraz
-  wykonuje kod 160 linii, po jednym na linię ekranu.
-- Obiekty, samolot, jego pocisk, czołg i rakiety idą na rzekę przez OR (odrzutowce i czołg przez
-  XOR: białe na czarnym brzegu). Ich obrazy są robione przy starcie, już poszerzone i przesunięte
-  w prawo o 0-7 punktów (banki 7 i 6), i rysowane z góry na dół według ich linii.
-- Dekoracje (domy, drogi, góry) są w samym obrazie linii rzeki.
-- Panel: punkty, wskaźnik paliwa i jego igła, życia i most, 3 wiersze znaków, pisane, gdy się
+- Obraz: jeden ekran (A). Punkty są te same w kolorze i czarno-biało: na brzegu niewiele punktów
+  (według jego odcienia), krawędź co drugi punkt, woda pusta. W kolorze (przełącza C; program
+  startuje w kolorze) atrybuty dają papier: pola brzegu zielone, pola z wodą błękitne, droga
+  mostu biała, atrament czarny; bez BRIGHT; górne 16 linii rzeki zostaje czarne. Rzeka ma 240
+  punktów szerokości (160 taktów koloru Atari 1,5 raza szersze: takt to 2 punkty, następny 1) i
+  160 linii wysokości; pod nią 32 linie panelu. Obraz co 2 klatki gry: 25 na sekundę.
+- Bez drugiego ekranu: każdy obraz jest rysowany prosto w pokazywany ekran za promieniem (linia
+  dopiero gdy promień ją przeczytał, i zanim przeczyta ją klatkę później), z wyłączonymi
+  przerwaniami: najpierw linie koloru, potem linie rzeki, potem sprite'y. Bez rwania, bez
+  migotania.
+- Rzeka: każda linia raz, gdy gra ją robi, zamienia się w kod, który wypisuje jej 30 bajtów
+  (`LD DE,nn` / `PUSH DE`, czarne `PUSH BC`); leży w pierścieniu w banku 3. Obraz to 160 takich
+  kodów, jeden na linię ekranu. Linie koloru (jedna na 8 linii) to kod tego samego rodzaju.
+- Obiekty, samolot, jego pocisk, czołg i rakiety nakładane są na rzekę przez OR (odrzutowce
+  przez XOR, czołg przez maskę: widoczny na każdym wzorze). Ich obrazki robione są przy starcie,
+  już rozciągnięte i przesunięte w prawo o 0-7 punktów (banki 7, 6 i 4), i rysowane linia po
+  linii, na zmianę od lewej do prawej i z powrotem. Skład paliwa i samolot zawsze w grubszej
+  wersji, balon z cienkimi linkami po obu stronach, pocisk zawsze 2 punkty szerokości, most z
+  ditheringiem (ciemniejszy niż droga) zamiast czarnego.
+- Dekoracje (domy, drogi, góry) są po prostu w obrazie linii rzeki.
+- Panel: punkty, wskaźnik paliwa i jego igła, życia i most, 3 linie znaków, pisane, gdy się
   zmieniają. Bez przewijanego napisu i tęczowego logo.
-- Dźwięk: czyste tony na AY (sygnał startu, silnik, strzały, rakiety: jeden układ, trzy kanały).
-  Szumów (wybuchy, szum rzeki) nie ma.
-- Sterowanie: Q A O P, Space lub M strzał, Enter START, G SELECT, H pauza, T praca klatki na
-  ramce; joystick Kempston (port $1F).
+- Dźwięk: wszystko na AY. Czyste tony (sygnał startu, silnik, strzały, rakiety) jak na innych
+  maszynach; szumy POKEY (dudnienie silnika, katastrofa, wybuchy, rozerwanie pocisku) szumem AY
+  przez niski ton, rakieta helikoptera brzęczy (ton i szum). Ten sam kod gra dźwięk TS-Conf i
+  Nexta przy 3,5 MHz.
+- Sterowanie: Q A O P, spacja lub M ogień, Enter START, G SELECT, H pauza, C kolor albo
+  czarno-biało, T praca klatki na ramce; joystick Kempston (port $1F).
 
-Szybkość, na Pentagonie z Xpeccy+ (klatki gry na sekundę, z 50 Atari; obrazy na sekundę, z 25):
+Szybkość na Pentagonie w Xpeccy+, w kolorze (klatki gry na sekundę z 50 Atari; obrazy na sekundę
+z 25; w pierwszych trzech przebiegach liczy się też czas startu):
 
 | przebieg | gra | obrazy |
 |---|---|---|
-| tryb attract, 3 000 klatek | 48,7 | 25,0 |
-| wymyślony gracz, od początku | 48,3 | 24,8 |
-| pełna prędkość, ciągle strzelając, od początku (`-stress`) | 47,8 | 24,6 |
-| wymyślony gracz od mostu 5, nie może się rozbić, 15 000 klatek | 44,9 | 22,6 |
-| wymyślony gracz od mostu 80, 15 000 klatek | 44,5 | 22,4 |
-| `-stress` od mostu 80, 15 000 klatek | 43,6 | 21,9 |
-| wymyślony gracz od mostu 80, nie może się rozbić, 30 000 klatek (do mostu 106) | 36,8 | 18,4 |
-| `-stress` od mostu 80, nie może się rozbić, 30 000 klatek (do mostu 125) | 33,7 | 16,9 |
+| tryb demo, 3 000 klatek | 47,1 | 25,0 |
+| wymyślony gracz, od początku | 47,1 | 25,0 |
+| pełna prędkość, ciągły ogień, od początku (`-stress`) | 47,1 | 25,0 |
+| wymyślony gracz od mostu 5, niezniszczalny, 15 000 klatek | 49,1 | 24,8 |
+| wymyślony gracz od mostu 80, 15 000 klatek | 47,2 | 23,9 |
+| `-stress` od mostu 80, 15 000 klatek | 46,3 | 23,4 |
+| wymyślony gracz od mostu 80, niezniszczalny, 30 000 klatek | 44,9 | 22,6 |
+| `-stress` od mostu 80, niezniszczalny, 30 000 klatek | 38,5 | 19,3 |
 
-Gdy praca jednego obrazu zajmuje więcej niż 2 klatki, zajmuje 3, i gra idzie odpowiednio wolniej. Od mostu 80 wymyślony gracz często się rozbija (około 45 razy w 15 000 klatek), a obrazy resetu są lekkie; bez rozbić, przy wszystkich slotach zajętych, to dwa ostatnie wiersze.
+Gdy praca obrazu nie mieści się w 2 klatkach, zajmuje 3, i gra idzie o tyle wolniej. Od mostu 5
+tak jest mniej więcej z 1 obrazem na 80; w wolnym obrazie linie rzeki to ~25% pracy, sprite'y
+~9%, robienie nowych linii ~11%.
 
-Pamięć: $4000 ekran A, zmienne i stos; $6000 RAM Atari (jego $0000-$1FFF) z tabelami portu w jego
-dziurach; $8000 program (bank 2; rysowanie sprite'ów od $9E00, kartridż od $A000, jego dane
-używane od $B48D); pod $C000 gra (bank 0), kod linii rzeki (bank 3), obrazy sprite'ów (banki 7 i
-6). Banki 1 i 4 są wolne.
+Pamięć: $4000 ekran A, zmienne i stos; $6000 RAM Atari ($0000-$1FFF) z tablicami portu w jego
+dziurach; $8000 program (bank 2; kod niepotrzebny startowi jest na końcu startu kopiowany na
+kod startu, rysowanie sprite'ów od $A000, kartridż na $A000-$BFFF, jego dane używane od $B48D);
+od $C000 gra (bank 0), kod linii rzeki i linii koloru (bank 3), obrazki sprite'ów (banki 7 i 6),
+klatki czołgu i kod kopiowany przy starcie (bank 4), dekoracje (bank 1).
 
-Te polecenia działają w `src/pentagon/` (z góry: `make -C src/pentagon …`; `make deps` na górze):
+Te polecenia działają w `src/pentagon/` (z góry: `make -C src/pentagon …`; `make deps` w
+katalogu głównym):
 
     make            build/river_raid.scl: gra na obrazie dyskietki TR-DOS (RUN "RIVERRAI"),
                     bez kartridża
-    make trd-rom    build/river_raid_rom.trd: to samo z twoim ROM-em (RIVERRAI.D): tylko twoje,
-                    zachowaj dla siebie
-    make check      uruchamia testowe budowanie na Pentagonie z Xpeccy+ i porównuje je z portem
+    make trd-rom    build/river_raid_rom.trd: to samo z twoim ROM-em na dyskietce
+                    (RIVERRAI.D): tylko twoje, nie rozdawaj
+    make check      uruchamia testową wersję na Pentagonie w Xpeccy+ i porównuje ją z portem w
                     C++ po każdej klatce (FRAMES=... ile, domyślnie 3000), potem bootuje
-                    dyskietkę z twoim ROM-em (ROM-y Pentagona z Xpeccy+ i TR-DOS 5.04T)
+                    dyskietkę z twoim ROM-em (ROM Pentagona z Xpeccy+ i TR-DOS 5.04T)
 
-.scl jest też budowany na GitHubie (workflow `build`: jego artefakt). Kartridż: połóż
-River_Raid.rom (8192 bajty) na dyskietce w stacji A lub B jako plik `RIVERRAI.D` (nazwa i typ w
-dowolnej wielkości liter; robi to `make trd-rom`). Bez niego: komunikat ("Put the cartridge file
-River_Raid.rom onto disk A or B as RIVERRAI.D"), a po klawiszu stacje są przeglądane od nowa. Do
-pierwszego obrazu ekran jest czarny.
+.scl jest budowany też na GitHubie (workflow `build`: jego artefakt). Kartridż: połóż
+River_Raid.rom (8192 bajty) na dyskietce w stacji A lub B jako plik `RIVERRAI.D` (nazwa i typ
+dowolną wielkością liter; robi to `make trd-rom`). Bez niego komunikat ("Put the cartridge file
+River_Raid.rom onto disk A or B as RIVERRAI.D"), a po klawiszu stacje są przeszukiwane znowu.
+Do pierwszego obrazu ekran jest czarny.
 
 `build/tools/pncheck` też gra: `-bot N` (wymyślony gracz), `-stress`, `-start N`; PNBRIDGE=n
-(każda gra od mostu n), PNGHOST=1 (samolot nie może się rozbić), NXGAME=n; PNPROF, PNSLOW,
-PNOVER=plik (gdzie idzie czas: `tools/slow.py`, `tools/over.py`), PNBEAM=plik (zapisy każdego
-obrazu wobec promienia: `tools/beam.py`), PNLINES=plik, PNWAV/PNWAVCPP=plik (tony AY i portu C++,
-do posłuchania). `pncheck -trd dyskietka build klatki out.ppm` bootuje dyskietkę.
+(każda gra od mostu n), PNGHOST=1 (samolot się nie rozbija), NXGAME=n; PNPROF, PNSLOW,
+PNOVER=file (dokąd idzie czas: `tools/slow.py`, `tools/over.py`), PNCYC=file (klatki i praca
+każdego cyklu: `tools/cycles.py` porównuje dwie wersje cykl po cyklu), PNBEAM=file (zapisy
+każdego obrazu względem promienia: `tools/beam.py`), PNCOLOUR=n (kolor i czarno-białe na zmianę
+co n klatek), PNLINES=file, PNWAV/PNWAVCPP=file (dźwięk AY i portu w C++, do odsłuchania), PNSPR
+(wpisy sprite'ów na końcu). `pncheck -trd disk build frames out.ppm` bootuje dyskietkę.

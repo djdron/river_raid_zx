@@ -61,7 +61,7 @@ name, then by its short name `RIVER_~1.ROM`.
 | pause | H (press and release; again to go on) | |
 | PAL / NTSC | CAPS + 1 (starts again) | |
 | sound off / on | CAPS + 2 | |
-| 28 MHz / 14 MHz (the game's speed is the same: only the time left in a frame changes) | CAPS + 3 | |
+| 28, 14, 7, 3.5 MHz in turn (the game's speed is the same while it keeps up: at 7 MHz about 1 frame in 100 is late; at 3.5 the DAC's samples stop and all the sound plays on the first AY, as on the Pentagon) | CAPS + 3 | |
 | the frame's work on the border, a colour per part: orange apply, grey prepare (and clear_layer2_page during a reset), red display, yellow build_sprites, blue main_loop, magenta push_line (a new river line, inside main_loop), white vbi, cyan pokey_frame, black the time left | T (on / off) | |
 
 Games 1-8 as on the Atari: starting at bridge 1, 5, 20 or 50, odd numbers one player, even

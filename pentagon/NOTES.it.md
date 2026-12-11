@@ -4,161 +4,208 @@
 
 Come è fatto il port per il Pentagon e cosa si è scoperto strada facendo, con i numeri. Il gioco
 (la logica, il generatore del fiume, il posizionamento degli oggetti e le collisioni, il driver
-audio) è il codice che tutti i port condividono in `src/`: ciò che si è imparato su di esso è in
-[next/NOTES.it.md](../next/NOTES.it.md) del Next. Qui: ciò che è proprio del Pentagon
-(`src/pentagon/`). Le routine una per una sono in [CODE.it.md](CODE.it.md).
+audio) è codice comune a tutti i port, in `src/`: ciò che se ne è imparato è in
+[next/NOTES.it.md](../next/NOTES.it.md) per il Next. Qui ciò che è proprio del Pentagon
+(`src/pentagon/`). Le routine una per una: [CODE.it.md](CODE.it.md).
 
 ## La macchina come è usata
-- **Processore**: uno Z80 a 3,5 MHz, 71 680 tick per fotogramma (320 righe da 224). Nessuna
-  contesa sul Pentagon: ogni banco è veloce come gli altri. Nessuna istruzione Z80N.
-- **Memoria**: $4000-$7FFF è sempre il banco 5 (lo schermo A, poi le variabili, lo stack e la RAM
+- **CPU**: Z80 a 3,5 MHz, 71 680 cicli per fotogramma (320 righe da 224). Il Pentagon non ha
+  rallentamenti: ogni banco è veloce quanto gli altri. Niente istruzioni Z80N.
+- **Memoria**: $4000-$7FFF sempre il banco 5 (lo schermo A, poi variabili, stack e la RAM
   dell'Atari a $6000), $8000-$BFFF sempre il banco 2 (il programma, la cartuccia a $A000); cambia
-  solo $C000-$FFFF: banco 0 (il gioco), 3 (il codice delle righe del fiume), 7 (le immagini degli
-  oggetti e le loro mappe), 6 (le immagini dei giocatori, i caratteri del pannello). Un banco si
-  inserisce scrivendo sul posto l'intero valore di $7FFD (`BANK n`: la ROM 48K, lo schermo A, il
-  banco n): niente ricorda quale banco è inserito.
-- **Lo schermo**: solo lo schermo A. Lo schermo B (banco 7) non è mai mostrato: la sua memoria
-  contiene sprite.
-- **Interrupt**: IM 2 (la tabella a $5B00, un JP a $5C5C). Sono spenti tutto il tempo tranne
-  all'`EI` / `HALT` da cui parte il ciclo di ogni immagine; l'INT termina solo quell'HALT (`irq` è
-  un `RET`).
+  solo $C000-$FFFF: banco 0 (il gioco), 3 (il codice delle righe del fiume e di colore), 7 (le
+  immagini degli oggetti e le loro mappe), 6 (le immagini dei giocatori, i caratteri del
+  pannello), 4 (i fotogrammi del carro, codice copiato all'avvio), 1 (le decorazioni). Un banco si
+  accende scrivendo sul posto tutto il valore di $7FFD (`BANK n`: ROM 48K, schermo A, banco n):
+  quale banco è acceso non è salvato da nessuna parte.
+- **Schermo**: solo lo schermo A. Lo schermo B (banco 7) non è mai mostrato: nella sua memoria ci
+  sono gli sprite.
+- **Interrupt**: IM 2 (tabella a $5B00, JP a $5C5C). Sono spenti sempre, tranne l'`EI` / `HALT`
+  con cui comincia il ciclo di ogni immagine; l'INT termina solo quell'HALT (`irq` è `RET`).
 
 ## Il ciclo (`main_frame`)
-Un'immagine ogni 2 fotogrammi del gioco:
+Un'immagine ogni 2 fotogrammi di gioco:
 
-1. `EI`, `HALT`: l'INT da cui parte il ciclo.
+1. `EI`, `HALT`: l'INT con cui comincia il ciclo.
 2. Il resto del fotogramma dell'immagine precedente (`gf_c`: `vbi`, `pn_frame` il pannello,
-   `ay_frame` i toni).
+   `ay_frame` il suono).
 3. L'inizio del fotogramma successivo (`gf_a`: `read_input`, `prepare`, `display`).
-4. `pic_sort` (gli sprite per righe), un'attesa (sotto), poi `pic_draw`: l'immagine del fotogramma
-   prima, nello schermo A, con gli interrupt spenti. Finisce dopo l'INT successivo, che non viene
-   accettato.
-5. Il resto di quel fotogramma (`gf_b`: `main_loop`; `gf_c`).
-6. Il fotogramma dell'immagine successiva (`gf_a`: il suo `display` imposta le voci degli sprite,
-   `spr_on`; `gf_b`), poi `pic_start`: l'immagine è pronta.
+4. L'attesa (sotto), poi `pic_draw`: l'immagine del fotogramma precedente nello schermo A,
+   interrupt spenti. Finisce dopo l'INT successivo, che non è accettato.
+5. Il resto di questo fotogramma (`gf_b`: `main_loop`; `gf_c`).
+6. Il fotogramma dell'immagine successiva (`gf_a`: il suo `display` riempie le voci degli
+   sprite, `spr_on`; `gf_b`), poi `pic_start`: l'immagine è pronta.
 
-Quando il lavoro supera 2 fotogrammi, l'HALT aspetta l'INT dopo: l'immagine ha preso 3 fotogrammi
-e il gioco va tanto più piano.
+Quando il lavoro non sta in 2 fotogrammi, l'HALT aspetta l'INT successivo: l'immagine ha preso 3
+fotogrammi, e il gioco va altrettanto più lento.
 
 ## Disegnare dietro il raggio
-Sul Pentagon di Xpeccy+ il raggio legge la riga di schermo r da 17 990 + 224 r tick dopo l'INT,
-per 128 tick. Una riga si può scrivere quando il raggio l'ha letta, e va finita prima che la
-rilegga un fotogramma dopo: ogni riga ha una finestra di un fotogramma. Il fiume è disegnato
-dall'alto in basso (~290 tick per riga: più lento dei 224 del raggio, quindi non lo raggiunge
-mai), poi gli sprite, ordinati per prima riga (senza ordine uno sprite in alto disegnato per
-ultimo può mancare la scadenza della sua riga). `PNBEAM` registra le scritture di ogni immagine
-per riga e `tools/beam.py` calcola quali istanti di partenza vanno bene: ogni immagine delle prove
-va bene con una partenza da ~21 100 a ~37 600 tick dopo l'INT.
+Sul Pentagon in Xpeccy+ il raggio legge la riga r dello schermo a partire da 17 990 + 224 r cicli
+dopo l'INT, per 128 cicli. Una riga si può scrivere quando il raggio l'ha già letta, e bisogna
+finire prima che la legga un fotogramma dopo: ogni riga ha una finestra di un fotogramma. A
+colori vengono prima le righe di colore (il loro codice, 18 righe da 30 attributi), poi il fiume
+dall'alto in basso (~290 cicli per riga: più lento del raggio con i suoi 224, quindi non lo
+raggiunge mai), poi gli sprite in ordine fisso, prima quelli in alto (proiettile, missile,
+granata, gli slot degli oggetti dall'alto in basso, carro, aereo in basso): gli sprite sono
+disegnati prima, più lontano dal raggio. `PNBEAM` scrive le scritture di ogni immagine per riga, e
+`tools/beam.py` calcola quali momenti d'inizio vanno bene: con l'ordine del fiume e degli sprite
+di ora, ogni immagine della modalità demo va bene per un inizio da ~20 500 a ~31 100 cicli dopo
+l'INT, quelle del giocatore inventato dal ponte 80, indistruttibile, da ~21 500 a ~22 600.
 
-Su uno Spectrum nulla dice l'ora, quindi l'attesa prima di disegnare è calcolata da ciò che è
-venuto prima: `display` costa circa 9 500 + 1 750 tick per sprite dell'immagine (i suoi
-sprite), e l'attesa completa il resto fino a `PIC_AT` (24 000 tick; un'immagine tutta nera 2
-500 in più: le sue righe sono più veloci del fascio, quindi decide l'ultima riga). In un
-fotogramma di riavvio gli sprite non sono contati: la sua visualizzazione non fa il loro lavoro
-(le voci dei giocatori restano com'erano). Un'immagine tutta nera non ha sprite, e dopo di essa
-un ciclo la rende più lunga di un fotogramma (`PIC_BLACK_PAD`), così supera l'INT successivo
-come le altre: anche i cicli di un riavvio durano 2 fotogrammi, non 1 (il gioco non accelera
-mentre lo schermo è nero). Fuori dalla sua finestra: 0 su 1 499 immagini nel modo attract, 0 su
-7 499 dal ponte 5 e su 14 999 dal ponte 80 senza schianti, 1 su 7 499 dal ponte 80 con schianti
-frequenti (un fotogramma pesante: la sua immagine 141 tick in ritardo). Nelle immagini lente
-l'attesa è in media ~2 200 tick; in quelle pesanti nessuna.
+Sullo Spectrum niente dice che ora è, quindi l'attesa prima del disegno si calcola da ciò che è
+venuto prima: `display` costa circa 9 500 + 1 750 cicli per sprite dell'immagine (i suoi sprite),
+e l'attesa completa il resto fino a `PIC_AT` (24 000 cicli; un'immagine tutta nera 2 500 in più:
+le sue righe sono più veloci del raggio, quindi decide l'ultima riga). Nel fotogramma di un reset
+gli sprite non si contano: il suo display non fa il loro lavoro (le voci dei giocatori restano
+com'erano). Un'immagine tutta nera non ha sprite, e dopo il ciclo la rende più lunga di un
+fotogramma (`PIC_BLACK_PAD`), perché passi l'INT successivo come le altre: anche i cicli di un
+reset durano 2 fotogrammi, non 1 (finché lo schermo è nero, il gioco non è più veloce).
 
 ## Il fiume
-- **L'immagine di una riga** (`render_line`, a `push_line`): `rl_make` prende i numeri della riga
-  (i suoi varchi d'acqua e di riva, spans.asm, come su TS-Conf) e i suoi motivi secondo il suo
-  posto (`drot`: la riva, il bordo, l'acqua); `rl_draw` ne disegna i 30 byte in `rl_buf` in una
-  passata da sinistra, tratto per tratto (`rl_run`: i byte interi di un tratto e le sue estremità
-  con maschera); la riga di una decorazione va sopra (`pn_deco`, `rd_c0`-`rd_c3`).
-- **Il suo codice** (`cl_line`): da destra, una parola come quella in DE: `PUSH DE`; $FFFF (nero):
-  `PUSH BC` (BC vale $FFFF mentre si disegna l'immagine); altrimenti `LD DE,nn` / `PUSH DE`. Poi
-  `LD HL` con il codice della riga prima (la riga di schermo successiva) e `JP (IY)`. Al massimo
-  65 byte.
-- **L'anello**: banco 3, $C000-$FEFF (16 128 byte); il codice di ogni riga dopo quello prima (di
-  nuovo dall'inizio dove il più lungo non ci starebbe), il suo posto in `ln_lo` / `ln_hi` secondo
-  il suo numero. Un'immagine ha bisogno delle 161 più recenti; una riga nuova prende il posto di
-  una di ~256 prima.
-- **L'immagine** (`pic_draw`): banco 3 inserito, BC $FFFF; la riga in alto nera; le righe 1-159 un
-  blocco ciascuna (`pp_rows`, fatti all'avvio: `LD SP` con la fine della riga nello schermo A,
-  `LD IY` con il blocco seguente, `JP (HL)`), il codice della riga la spinge e torna indietro.
-  Poi `spr_draw`.
-- **Costo**: in un'immagine lenta il codice delle righe ~38 600 tick e i blocchi ~4 500; i soli
-  15 `PUSH` per riga sarebbero ~26 400. `PUSH BC` per il nero ha portato giù il codice delle righe
-  da ~40 200.
+- **L'immagine di una riga** (`render_line`, in `push_line`): `rl_make` prende i numeri della riga
+  (gli intervalli d'acqua e di riva, spans.asm, come TS-Conf), i suoi motivi secondo tonalità e
+  posto (pochi punti per la riva, il bordo un punto sì e uno no, l'acqua vuota); una riga
+  semplice (due o quattro rive, nessuna decorazione: `cq_make`) diventa subito codice dalle sue
+  rive (`cq_body`: tratti di parole intere, il bordo di ogni riva un pezzo pronto, `cq_pieces`,
+  `cq_road` secondo la tonalità della riva); altrimenti `rl_draw` ne disegna i 30 byte in
+  `rl_buf` tratto per tratto (`rl_run`), sopra la riga della decorazione (`pn_deco`, `dk_put` dalle
+  decorazioni spostate all'avvio nel banco 1).
+- **Il suo codice** (`cl_line`): da destra a sinistra, una parola come quella in DE: `PUSH DE`;
+  $FFFF (nero): `PUSH BC` (BC = $FFFF mentre si disegna un'immagine); $AAAA (riva chiara):
+  `PUSH AF`; altrimenti `LD DE,nn` / `PUSH DE`. Poi `LD HL` con il codice della riga precedente
+  (la riga successiva dello schermo) e `JP (IY)`. Al massimo 65 byte.
+- **L'anello**: banco 3, $C000-$F4FF; il codice di ogni riga dopo il precedente (di nuovo
+  dall'inizio dove la più lunga non ci starebbe), il suo posto in `ln_lo` / `ln_hi` secondo il
+  numero di riga. Un'immagine ha bisogno delle 161 più nuove; una riga nuova prende il posto di
+  una di ~256 righe prima.
+- **Il colore** (a colori: `colour_on`, tasto C): un blocco di 8 righe ha una riga di attributi,
+  calcolata alla sua riga di mezzo (`at_make`: celle di riva verdi, celle con acqua ciano, la
+  strada bianca) e trasformata in codice come una riga (`at_build`: `PUSH BC` verde, `PUSH AF`
+  ciano, `LD DE,nn` / `PUSH DE`), 32 posti a $F500 nel banco 3. Un'immagine li esegue per primi
+  (`at_go`, `at_rows`: blocchi propri); le prime 16 righe del fiume sono nere.
+- **Un'immagine** (`pic_draw`): banco 3 acceso; il suo primo salto si imposta quando cambia il
+  tipo d'immagine (`at_kind`: a colori le righe di colore, altrimenti subito il fiume); BC $FFFF,
+  AF $AAAA; le righe 0-159 tramite un blocco (`pp_rows`, fatti all'avvio: `LD SP` con la fine
+  della riga nello schermo A, `LD IY` con il blocco successivo, `JP (HL)`), il codice della riga la
+  scrive e salta indietro. Poi `spr_draw`.
+- **Costo**: in un'immagine lenta il codice delle righe ~37 600 cicli e i blocchi ~4 000; solo i
+  15 `PUSH` per riga ~26 400. Fare una riga nuova ~3 300 cicli; la maggior parte delle immagini ha
+  2-3 righe nuove, quelle lente fino a 6.
 
 ## Sprite
-- **Voci** (`sprites.asm`): una per slot di oggetto (`ds_obj`, da `display`), una per giocatore
-  (`spr_players`: l'aereo, il suo proiettile, il carro armato, il missile dell'elicottero, il
-  proiettile del carro), impostate solo nel fotogramma dell'immagine (`spr_on`): la prima riga, le
-  righe, il byte, lo spostamento (0-7), la larghezza e l'immagine.
+- **Voci** (`sprites.asm`): una per slot d'oggetto (`ds_obj`, da `display`), una per giocatore
+  (`spr_players`: aereo, il suo proiettile, carro, missile dell'elicottero, granata), riempite
+  solo nel fotogramma di un'immagine (`spr_on`), nell'ordine del disegno: prima riga, numero di
+  righe, byte, spostamento (0-7), larghezza e immagine.
 - **Le loro immagini** (`shapes_make`, all'avvio): ogni riga 1,5 volte più larga e spostata a
-  destra di 0-7 punti, un byte in più per riga. Dimensione singola: 12 punti, secondo la parità
-  del primo clock (2, 1, 2, 1… o 1, 2, 1, 2…), 3 byte; doppia 4 byte; quadrupla 7. Le righe degli
-  oggetti per dimensione (sm_map1, sm_map2, sm_map4: riga r delle forme della cartuccia → j) nel
-  banco 7: 168 righe singole × 16 blocchi × 3 byte, 40 doppie × 8 × 4, 80 quadruple × 8 × 7. I
-  fotogrammi dei giocatori senza le righe vuote sopra e sotto (`pl_make`, `pl_trim`) nel banco 6:
-  207 righe × 16 × 3, il missile × 8 × 4. L'unica riga del proiettile in 16 modi in `bl_tab`.
-- **Disegno** (`spr_draw`, banco 2 a $9E00): sprite per sprite secondo le righe (`sd_order`): il
-  suo banco inserito (di un oggetto il 7: la sua immagine secondo la sua mappa, `.place`; di un
-  giocatore il 6), poi 3, 4 o 7 byte per riga in OR, o 3 in XOR; i 3 byte del proiettile dai
-  registri. ~155 tick per riga singola.
-- **Prima**: i singoli erano spostati con i registri (~225 tick per riga), i doppi e i quadrupli
-  con le tabelle delle collisioni (HT); con due schermi nel banco 7 restavano solo 52 byte per le
-  immagini. Uno schermo ha liberato il banco 7, e spostare prima tutte le immagini ha portato
-  spr_draw da ~21 400 a ~18 300 tick in un'immagine lenta.
+  destra di 0-7 punti, un byte in più per riga. Singole: 12 punti, secondo la parità del primo
+  clock (2, 1, 2, 1… o 1, 2, 1, 2…), 3 byte; doppie 4 byte; quadruple 7. Le righe degli oggetti per
+  dimensione (sm_map1, sm_map2, sm_map4: riga r delle forme della cartuccia su j) nel banco 7: 168
+  righe singole × 16 blocchi × 3 byte, 40 doppie × 8 × 4, 80 quadruple × 8 × 7. I fotogrammi dei
+  giocatori senza righe vuote sopra e sotto (`pl_make`, `pl_trim`) nel banco 6: 207 righe × 16 ×
+  3, il missile × 8 × 4. I fotogrammi del carro con maschera (i suoi punti e i vicini) nel banco 4
+  (`tk_make`). La riga del proiettile in 16 modi in `bl_tab`, larga 2 punti con qualsiasi parità.
+- **Per immagine**: il deposito di carburante e l'aereo del giocatore sempre con l'immagine dei
+  clock pari (la più spessa), la mongolfiera con una mista (le funi sottili da entrambi i lati:
+  `sp_seta`, `sp_setb`); le righe del ponte retinate con $77 / $DD (`bd_make`), più scure della
+  strada.
+- **Disegno** (`spr_draw`, a $A000, copiato dal banco 4 all'avvio): ogni voce l'indirizzo della
+  sua riga nello schermo A tramite `sd_rlo` / `sd_rhi`, il suo banco acceso (un oggetto 7:
+  l'immagine tramite la mappa e `sd_base`; un giocatore 6), poi secondo la larghezza: 3 o 4 byte
+  per riga tramite `POP` e OR, 7 in OR, i jet 3 in XOR, il carro con la maschera (AND, poi OR), i
+  3 byte del proiettile dai registri. Le righe alternano da sinistra a destra e ritorno (le righe
+  dispari delle immagini salvate al contrario all'avvio, `zz_make`; la direzione della prima riga
+  secondo un bit del suo indirizzo): nessun `DEC L` indietro all'inizio della riga.
+- **Prima**: le singole si spostavano con i registri (~225 cicli per riga), doppie e quadruple con
+  le tabelle delle collisioni; poi tutte le immagini sono diventate già spostate (~18 300 cicli in
+  un'immagine lenta), `POP` e indirizzi delle righe da una tabella, nessun ordinamento (l'ordine è
+  fisso), e le righe alternate: ora ~13 200.
 
 ## Il pannello
-`pn_frame` (dopo ogni fotogramma del gioco): le posizioni cambiate dal gioco (`pf_dirty`), e dopo
-un reset tutte, 10 per fotogramma; `char_put` mette un carattere largo 12 punti (il suo glifo
-allargato all'avvio nel banco 6, `pn_widen`) al suo posto nello schermo A, uno dispari dalla metà
-di un byte; `needle_put` la lancetta del carburante. Nelle righe 160-191; niente scritta
-scorrevole, niente logo.
+`pn_frame` (dopo ogni fotogramma di gioco): le posizioni che il gioco ha cambiato (`pf_dirty`), e
+dopo un reset tutte, 10 per fotogramma; `char_put` mette un carattere largo 12 punti (il suo glifo
+allargato all'avvio nel banco 6, `pn_widen`) al suo posto nello schermo A, uno dispari da metà
+byte; `needle_put` la lancetta del carburante. Nelle righe 160-191; senza la scritta scorrevole e
+il logo.
 
-## Suono
-I toni puri sull'AY (`sound_ay.asm`, il codice condiviso con il Next e TS-Conf in
-`src/ay_tones.asm`): il canale 1 di POKEY (il bip dell'avvio, gli eventi, il bip del carburante
-basso, il motore) su A, il 3 (lo sparo, una vita bonus) su C, il 2 (il missile dell'elicottero) e
-il 4 (il proiettile del carro) su B. Dopo ogni fotogramma del gioco, subito fuori. Niente rumore:
-le esplosioni, il fruscio del fiume.
+## Il suono
+Tutto sull'AY (`src/ay_one.asm`, `src/sound_ay_noise.asm`, comuni con il suono di TS-Conf e del
+Next a 3,5 MHz; i toni puri tramite `src/ay_tones.asm`, come su tutte le macchine): il canale
+POKEY 1 (segnale di partenza, eventi, avviso carburante basso, motore) su A, 3 (colpi, vita bonus)
+su C, 2 (missile dell'elicottero, esplosioni) e 4 (granata del carro) su B, 2 prima di 4. Il
+rumore del POKEY (il contatore a 17 bit: il rombo del motore, uno schianto, le esplosioni, lo
+scoppio di una granata) è il rumore dell'AY (il più lento, periodo 31) attraverso un tono basso di
+16 × (AUDF + 1): rumore solo finché il tono è alto, così rimbomba più o meno alla stessa altezza
+dell'Atari. Il missile (il contatore a 4 bit del POKEY) è un tono di 27 × (AUDF + 1) con il
+rumore: un ronzio. Dopo ogni fotogramma di gioco escono solo i registri cambiati (`ay_out`,
+`ay_shown`).
 
-## L'avvio e il disco
-- **Il disco** (`tools/mktrd.py`): `RIVERRAI.B` (BASIC: carica il file seguente e lo avvia),
-  `RIVERRAI.C` (il programma e il banco 0 compressi da `lz_pack.lua`: ~12 000 byte), e con la tua
-  ROM `RIVERRAI.D`. `.scl` o `.trd`.
-- **Decompressione** (`unpack.asm`): RIVERRAI.C è caricato 4K prima della fine del programma; il
+## Avvio e disco
+- **Il disco** (`tools/mktrd.py`): `RIVERRAI.B` (BASIC: carica il file successivo e lo avvia),
+  `RIVERRAI.C` (il programma, il banco 0 e il codice del banco 4, compressi da `lz_pack.lua`), e con
+  la tua ROM `RIVERRAI.D`. `.scl` o `.trd`.
+- **Decompressione** (`unpack.asm`): RIVERRAI.C si carica sotto la fine del programma; il
   decompressore si copia a $6000 e decomprime prima il banco 0, poi il programma sopra il file.
-- **La cartuccia** (`load_rom.asm`): tramite TR-DOS (#3D13): unità A, poi B, il catalogo letto,
-  RIVERRAI.D (in qualunque maiuscolo/minuscolo) a $A000. Un errore di disco (nessun disco, non
-  formattato) torna senza la domanda di TR-DOS (la sua via verso il BASIC intercettata). Senza: un
-  messaggio, poi di nuovo dopo un tasto.
-- **Lo schermo**: gli attributi dello schermo A neri dall'avvio fino alla prima immagine
-  (`pic_draw`); nel frattempo si fanno le immagini degli sprite.
+- **La cartuccia** (`load_rom.asm`): tramite TR-DOS (#3D13): unità A, poi B, lettura del catalogo,
+  RIVERRAI.D (in qualsiasi maiuscolo/minuscolo) a $A000. Un errore del disco (nessun disco, non
+  formattato) torna senza la domanda del TR-DOS (la sua uscita al BASIC è intercettata). Senza il
+  file un messaggio, poi di nuovo dopo un tasto. Il font del sistema che le serve si carica sopra
+  tabelle che si riempiono solo quando il fiume scorre.
+- **Il lavoro dell'avvio**: le immagini degli sprite, i caratteri del pannello, le decorazioni
+  spostate, i fotogrammi del carro, le righe dispari delle immagini rovesciate, il ponte retinato;
+  poi il codice del banco 4 va al suo posto (`at_install`: `spr_draw`, il codice del colore, il
+  rumore dell'AY), e per ultimo `lt_install` copia il codice che all'avvio non serve
+  (`render_late.asm`: il codice delle righe semplici, le decorazioni su una riga, `sd_base`,
+  `pl_base`) sopra il codice proprio dell'avvio. Gli attributi dello schermo A sono neri fino alla
+  prima immagine.
 
 ## Velocità
-Tick delle immagini lente (che prendono 3 fotogrammi), il giocatore inventato dal ponte 5, che non
-può schiantarsi (`PNOVER`, `tools/over.py`): ~151 700 per immagine contro 143 360 in 2 fotogrammi.
+A colori, il giocatore inventato dal ponte 5, indistruttibile, 15 000 fotogrammi: 97 immagini su 7
+499 prendono 3 fotogrammi; il loro lavoro (`PNOVER`, `tools/over.py`) ~149 200 cicli per immagine
+contro 143 360 in 2 fotogrammi.
 
-| parte | tick |
+| parte | cicli |
 |---|---|
-| il codice delle righe (il fiume) | 38 100 |
-| `spr_draw` | 18 000 |
-| `dh_pf` (i giocatori contro il fiume) | 9 500 |
-| `display` | 9 900 |
-| `cl_line` + `rl_run` + `rl_make` + `rl_draw` (righe nuove) | 17 700 |
-| `ds_edge_test` | 5 800 |
-| i blocchi tra le righe | 4 500 |
-| `sp_set` | 4 300 |
-| `pic_sort` | 2 700 |
-| l'attesa prima dell'immagine | 2 200 |
+| codice delle righe (il fiume) | 37 600 |
+| `spr_draw` | 13 200 |
+| `display` | 9 400 |
+| fare le righe nuove (`cq_body`, `cq_bank`, `cq_make`, `cl_line`, `rl_make`, `rl_run`, `draw_line`) | 16 000 |
+| `dh_pf` (i giocatori contro il fiume) | 4 900 |
+| `ds_edge_test` | 4 400 |
+| i blocchi tra le righe | 4 000 |
+| `sp_set` | 2 900 |
+| il colore (`at_go` e le sue righe, `at_build`) | 3 900 |
+| l'attesa prima di un'immagine | 3 000 |
+
+`PNCYC` (fotogrammi e lavoro di ogni ciclo) e `tools/cycles.py` confrontano due build ciclo per
+ciclo sulla stessa partita; così è stata misurata ogni modifica qui sotto.
+
+Cosa ha reso il lavoro più veloce dalla prima versione (le parti del codice comune in
+[../CODE.it.md](../CODE.it.md)): il controllo del bordo di un oggetto tiene per slot l'acqua più
+stretta sulle sue righe (`es_tab`: entrambi gli intervalli, la sua larghezza), il carro sulla
+strada di riva tiene gli intervalli di riva sulle sue righe e il suo risultato finché sta fermo,
+le righe dell'aereo e del carro contro il fiume in un ciclo breve proprio, missili e proiettili
+come un unico rettangolo, gli oggetti sopra tutti e tre gli sprite saltano i loro test di
+collisione (`ds_lmin`), le righe degli sprite alternate (sopra), le righe di colore prima delle
+righe del fiume.
 
 ## Provato e scartato
-- **Due schermi** (disegnato in B mentre è mostrato A, scambiati a un INT): ciò che il port aveva
-  prima. Dal ponte 5: 23,1 immagini e 45,9 fotogrammi di gioco al secondo; uno schermo con tutto
-  quanto sopra: 23,2 e 46,1.
-- **Disegnare nell'INT** dopo un'attesa fissa di ~25 000 tick: 21,8 e 43,4.
-- **Fare il codice delle righe nuove nell'attesa**: una riga prende 4 000-9 500 tick, e niente
-  dice quanti ne sono passati, quindi ci stanno al massimo 2 righe e ~10 000 restano di attesa.
-- **La preparazione di spr_draw nell'attesa** (indirizzo, immagine e banco di ogni sprite in una
-  lista): 6 100 tick per 3 100 in meno di disegno, e le immagini pesanti partivano troppo tardi:
-  1 617 su 14 999 fuori dalla finestra.
-- **Ordinare gli sprite dall'ultima voce**: più caro (4 000 contro 2 600): gli slot sono per lo più
-  già in ordine dalla prima.
+- **Due schermi** (disegnare in B mentre si mostra A, scambio all'INT): così era il port prima.
+  Dal ponte 5: 23,1 immagini e 45,9 fotogrammi di gioco al secondo; uno schermo allora: 23,2 e 46,1.
+- **Disegnare nell'INT** dopo un'attesa fissa di ~25 000 cicli: 21,8 e 43,4.
+- **Fare il codice delle righe nuove durante l'attesa**: una riga prende 4 000-9 500 cicli, e
+  niente dice quanto è passato, quindi ci stanno al massimo 2 righe, e ~10 000 si aspettano lo
+  stesso.
+- **Preparare spr_draw durante l'attesa** (indirizzo, immagine e banco di ogni sprite in una
+  lista): 6 100 cicli per 3 100 di disegno in meno, e le immagini pesanti cominciavano troppo tardi.
+- **Ordinare gli sprite per riga**: l'ordine fisso (prima quelli in alto) sta altrettanto bene nel
+  raggio e non costa nulla.
+- **Spalmare il lavoro sui fotogrammi successivi** (parte dell'immagine disegnata dopo): non serve;
+  è il lavoro stesso che deve essere meno.
+- **Riusare il codice di una riga già fatta prima**: righe vicine differiscono nel motivo della
+  riva; uguali a 2-4 righe prima solo nel 13-20% dei casi.
+- **`PUSH` srotolati dei tratti** (ingresso con un `JR` calcolato): la maggior parte dei tratti è
+  di 1-3 parole, quindi è risultato più lento.
+- **Tagliare le righe vuote degli sprite** per le collisioni, per fotogramma o secondo il
+  fotogramma più grande: più lento che controllarle.
+- **Acqua blu** (carta 1): i gradini degli attributi lungo la riva si notano troppo.

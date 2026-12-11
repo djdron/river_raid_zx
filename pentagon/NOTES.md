@@ -13,10 +13,11 @@ routines one by one are in [CODE.md](CODE.md).
   the Pentagon: every bank is as fast as any other. No Z80N instructions.
 - **Memory**: $4000-$7FFF is always bank 5 (screen A, then the variables, the stack and the
   Atari's RAM at $6000), $8000-$BFFF always bank 2 (the program, the cartridge at $A000);
-  only $C000-$FFFF changes: bank 0 (the game), 3 (the river lines' code), 7 (the objects'
-  pictures and their maps), 6 (the players' pictures, the panel's characters). A bank is put in
-  by writing its whole $7FFD value in place (`BANK n`: the 48K ROM, screen A, bank n): nothing
-  remembers which bank is in.
+  only $C000-$FFFF changes: bank 0 (the game), 3 (the river lines' code, the colours' rows'
+  code), 7 (the objects' pictures and their maps), 6 (the players' pictures, the panel's
+  characters), 4 (the tank's frames, the code copied at the start), 1 (the decorations). A bank
+  is put in by writing its whole $7FFD value in place (`BANK n`: the 48K ROM, screen A, bank n):
+  nothing remembers which bank is in.
 - **The screen**: only screen A. Screen B (bank 7) is never shown: its memory holds sprites.
 - **Interrupts**: IM 2 (the table at $5B00, a JP at $5C5C). They are off all the time but at
   the `EI` / `HALT` that starts each picture's cycle; the INT only ends that HALT (`irq` is a
@@ -26,11 +27,10 @@ routines one by one are in [CODE.md](CODE.md).
 A picture each 2 of the game's frames:
 
 1. `EI`, `HALT`: the INT that starts the cycle.
-2. The last picture's frame's rest (`gf_c`: `vbi`, `pn_frame` the panel, `ay_frame` the tones).
+2. The last picture's frame's rest (`gf_c`: `vbi`, `pn_frame` the panel, `ay_frame` the sound).
 3. The next frame's start (`gf_a`: `read_input`, `prepare`, `display`).
-4. `pic_sort` (the sprites by their rows), a wait (below), then `pic_draw`: the picture of the
-   frame before, into screen A, the interrupts off. It ends past the next INT, which is not
-   taken.
+4. A wait (below), then `pic_draw`: the picture of the frame before, into screen A, the
+   interrupts off. It ends past the next INT, which is not taken.
 5. That frame's rest (`gf_b`: `main_loop`; `gf_c`).
 6. The next picture's frame (`gf_a`: its `display` sets the sprites' entries, `spr_on`; `gf_b`),
    then `pic_start`: the picture is ready.
@@ -41,12 +41,15 @@ frames and the game goes that much slower.
 ## Drawing behind the beam
 On Xpeccy+'s Pentagon the beam reads screen row r from 17 990 + 224 r ticks after the INT, for
 128 ticks. A row can be written once the beam has read it, and must be done before the beam
-reads it a frame later: each row has a window of one frame. The river is drawn from the top
-down (~290 ticks a row: slower than the beam's 224, so it never catches up), then the sprites,
-sorted by their first rows (unsorted, a sprite high up drawn last can miss its row's
-deadline). `PNBEAM` writes each picture's writes by row and `tools/beam.py` works out which
-start times fit: every picture of the runs fits a start from ~21 100 to ~37 600 ticks after
-the INT.
+reads it a frame later: each row has a window of one frame. In colour the colours' rows are put
+first (their code, 18 rows of 30 attributes), then the river from the top down (~290 ticks a
+row: slower than the beam's 224, so it never catches up), then the sprites in a fixed order,
+the top ones first (the bullet, the missile, the shell, the objects' slots from the top down,
+the tank, the plane at the bottom): the sprites are drawn sooner, further from the beam.
+`PNBEAM` writes each picture's writes by row and `tools/beam.py` works out which start times
+fit: with the river's order and the sprites' as drawn, every picture of the attract mode fits a
+start from ~20 500 to ~31 100 ticks after the INT, of the made-up player from bridge 80 unable
+to crash from ~21 500 to ~22 600.
 
 Nothing tells the time on a Spectrum, so the wait before drawing is worked out from what came
 before it: `display` costs about 9 500 + 1 750 ticks per sprite of the picture (its sprites),
@@ -55,48 +58,64 @@ rows are quicker than the beam, so the last row decides). In a reset's frame no 
 counted: its display does none of their work (the players' entries are left as they were). An
 all-black picture has no sprites, and after it a loop makes it longer than a frame
 (`PIC_BLACK_PAD`), so it passes the next INT as the others do: a reset's cycles take 2 frames
-too, not 1 (the game no quicker while the screen is black). Outside its window: 0 of 1 499
-pictures in the attract mode, 0 of 7 499 from bridge 5 and of 14 999 from bridge 80 unable to
-crash, 1 of 7 499 from bridge 80 crashing often (a heavy frame: its picture 141 ticks late). In
-the slow pictures the wait is ~2 200 ticks on average; in the heavy ones none.
+too, not 1 (the game no quicker while the screen is black).
 
 ## The river
 - **A line's picture** (`render_line`, at `push_line`): `rl_make` takes the line's numbers (its
-  water and bank gaps, spans.asm, as TS-Conf's) and its patterns by its place (`drot`: the bank,
-  the edge, the water); `rl_draw` draws its 30 bytes into `rl_buf` in one pass from the left,
-  run by run (`rl_run`: a run's whole bytes and its masked ends); a decoration's row goes over it
-  (`pn_deco`, `rd_c0`-`rd_c3`).
+  water and bank gaps, spans.asm, as TS-Conf's), its patterns by its shade and its place (the
+  bank's few dots, the edge every other dot, the water clear); a simple line (two or four shores,
+  no decoration: `cq_make`) is made straight into code from its shores (`cq_body`: the runs of
+  whole words, each shore's edge a ready piece, `cq_pieces`, `cq_road` by the bank's shade);
+  else `rl_draw` draws its 30 bytes into `rl_buf` run by run (`rl_run`), a decoration's row over
+  it (`pn_deco`, `dk_put` from the decorations made moved at the start in bank 1).
 - **Its code** (`cl_line`): from the right, a word as the one in DE: `PUSH DE`; $FFFF (black):
-  `PUSH BC` (BC is $FFFF while the picture is drawn); else `LD DE,nn` / `PUSH DE`. Then
-  `LD HL` with the line before's code (the next row's) and `JP (IY)`. At most 65 bytes.
-- **The ring**: bank 3, $C000-$FEFF (16 128 bytes); each line's code after the one before
-  (from the start again where the longest would not fit), its place in `ln_lo` / `ln_hi` by its
-  number. A picture needs the 161 newest; a new line takes the place of one ~256 old.
-- **The picture** (`pic_draw`): bank 3 in, BC $FFFF; the top row black; rows 1-159 a block
-  each (`pp_rows`, made at the start: `LD SP` with the row's end in screen A, `LD IY` with the
-  next block, `JP (HL)`), the line's code pushes the row and jumps back. Then `spr_draw`.
-- **Cost**: in a slow picture the lines' code ~38 600 ticks and the blocks ~4 500; 15 `PUSH` a
-  row alone would be ~26 400. `PUSH BC` for black took the lines' code from ~40 200 down.
+  `PUSH BC` (BC is $FFFF while the picture is drawn); $AAAA (the light bank): `PUSH AF`; else
+  `LD DE,nn` / `PUSH DE`. Then `LD HL` with the line before's code (the next row's) and
+  `JP (IY)`. At most 65 bytes.
+- **The ring**: bank 3, $C000-$F4FF; each line's code after the one before (from the start
+  again where the longest would not fit), its place in `ln_lo` / `ln_hi` by its number. A
+  picture needs the 161 newest; a new line takes the place of one ~256 old.
+- **The colours** (in colour: `colour_on`, the C key): a block of 8 lines has one row of
+  attributes, worked out at its middle line (`at_make`: the bank's cells green, those with water
+  cyan, the road's white) and made into code as a line's (`at_build`: `PUSH BC` green, `PUSH AF`
+  cyan, `LD DE,nn` / `PUSH DE`), 32 places at $F500 of bank 3. A picture runs them first
+  (`at_go`, `at_rows`: their own blocks), the river's top 16 rows black.
+- **The picture** (`pic_draw`): bank 3 in; its first jump set when the picture's kind changes
+  (`at_kind`: in colour the colours' rows, else straight to the river's); BC $FFFF, AF $AAAA;
+  rows 0-159 a block each (`pp_rows`, made at the start: `LD SP` with the row's end in screen A,
+  `LD IY` with the next block, `JP (HL)`), the line's code pushes the row and jumps back. Then
+  `spr_draw`.
+- **Cost**: in a slow picture the lines' code ~37 600 ticks and the blocks ~4 000; 15 `PUSH` a
+  row alone would be ~26 400. Making a new line ~3 300 ticks; most pictures have 2-3 new lines,
+  the slow ones up to 6.
 
 ## Sprites
 - **Entries** (`sprites.asm`): one per object slot (`ds_obj`, from `display`), one per player
   (`spr_players`: the plane, its bullet, the tank, the helicopter's missile, the shell), set
-  only in the picture's frame (`spr_on`): the first row, the rows, the byte, the shift (0-7),
-  the width and the picture.
+  only in the picture's frame (`spr_on`), in the order they are drawn: the first row, the rows,
+  the byte, the shift (0-7), the width and the picture.
 - **Their pictures** (`shapes_make`, at the start): every row 1.5 times as wide and moved right
   0-7 dots, a byte more a row. Single-size: 12 dots, by the parity of the first clock (2, 1, 2,
   1… or 1, 2, 1, 2…), 3 bytes; double-size 4 bytes; quadruple 7. The objects' rows by size
   (sm_map1, sm_map2, sm_map4: row r of the cartridge's shapes to j) in bank 7: 168 single rows
   × 16 blocks × 3 bytes, 40 double × 8 × 4, 80 quadruple × 8 × 7. The players' frames, but
   their empty rows above and below (`pl_make`, `pl_trim`), in bank 6: 207 rows × 16 × 3, the
-  missile × 8 × 4. The bullet's single row 16 ways in `bl_tab`.
-- **Drawing** (`spr_draw`, bank 2 at $9E00): per sprite by its rows (`sd_order`): its bank in
-  (an object's 7: its picture by its map, `.place`; a player's 6), then 3, 4 or 7 bytes a row
-  by OR, or 3 by XOR; the bullet's 3 bytes from registers. ~155 ticks a single row.
+  missile × 8 × 4. The tank's frames with a mask (its dots and those next to them) in bank 4
+  (`tk_make`). The bullet's row 16 ways in `bl_tab`, 2 dots wide at either parity.
+- **By the picture**: the fuel depot and the player's plane always by their even clocks'
+  picture (the thicker one), the balloon by a mixed one (its ropes thin on both sides:
+  `sp_seta`, `sp_setb`); the bridge's rows dithered $77 / $DD (`bd_make`), darker than the road.
+- **Drawing** (`spr_draw`, at $A000, copied from bank 4 at the start): per entry its row's
+  address in screen A by `sd_rlo` / `sd_rhi`, its bank in (an object's 7: its picture by its map
+  and `sd_base`; a player's 6), then by its width: 3 or 4 bytes a row by `POP` and OR, 7 by OR,
+  the jets 3 by XOR, the tank by its mask (AND, then OR), the bullet's 3 bytes from registers.
+  The rows go left to right and back in turn (the odd rows of the pictures stored the other way
+  round at the start, `zz_make`; the first row's way by its address's bit): no `DEC L` back to
+  a row's start.
 - **Before**: the singles were shifted by registers (~225 ticks a row), the doubles and the
-  quadruples by the collisions' tables (HT); with two screens only 52 bytes of bank 7 were left
-  for pictures. One screen freed bank 7, and moving every picture took spr_draw from ~21 400 to
-  ~18 300 ticks in a slow picture.
+  quadruples by the collisions' tables; then all pictures made moved (~18 300 ticks in a slow
+  picture), `POP` and the rows' addresses by table, no sorting (the order fixed), and the rows
+  in turn: ~13 200 now.
 
 ## The panel
 `pn_frame` (after each of the game's frames): the positions the game changed (`pf_dirty`), and
@@ -105,50 +124,78 @@ wide at the start in bank 6, `pn_widen`) at its place in screen A, an odd one fr
 middle; `needle_put` the fuel's needle. In rows 160-191; no scrolling line, no logo.
 
 ## Sound
-The pure tones on the AY (`sound_ay.asm`, the code shared with the Next and TS-Conf in
-`src/ay_tones.asm`): POKEY's channel 1 (the start's beep, the events, the low-fuel beep, the
-engine) on A, 3 (firing, a bonus life) on C, 2 (the helicopter's missile) and 4 (the tank's
-shell) on B. After each of the game's frames, out at once. Noise is left out: the explosions,
-the river's hiss.
+Everything on the AY (`src/ay_one.asm`, `src/sound_ay_noise.asm`, shared with TS-Conf's and the
+Next's sound at 3.5 MHz; the pure tones by `src/ay_tones.asm` as on every machine): POKEY's
+channel 1 (the start's beep, the events, the low-fuel beep, the engine) on A, 3 (firing, a bonus
+life) on C, 2 (the helicopter's missile, explosions) and 4 (the tank's shell) on B, 2 before 4.
+POKEY's noise (the 17-bit counter: the engine's rumble, a crash, explosions, the shell's burst)
+is the AY's noise (its slowest, period 31) through a low tone of 16 × (AUDF + 1): the noise
+only while the tone is high, so it rumbles at about the pitch the Atari's does. The missile
+(POKEY's 4-bit counter) is a tone of 27 × (AUDF + 1) with the noise: a buzz. After each of the
+game's frames, only the registers that changed are put out (`ay_out`, `ay_shown`).
 
 ## The start and the disk
 - **The disk** (`tools/mktrd.py`): `RIVERRAI.B` (BASIC: loads the next file and starts it),
-  `RIVERRAI.C` (the program and bank 0 packed by `lz_pack.lua`: ~12 000 bytes), and with your
+  `RIVERRAI.C` (the program, bank 0 and bank 4's code packed by `lz_pack.lua`), and with your
   ROM `RIVERRAI.D`. `.scl` or `.trd`.
-- **Unpacking** (`unpack.asm`): RIVERRAI.C is loaded 4K before the program's end; the unpacker
+- **Unpacking** (`unpack.asm`): RIVERRAI.C is loaded below the program's end; the unpacker
   copies itself to $6000 and unpacks bank 0 first, then the program over the file.
 - **The cartridge** (`load_rom.asm`): through TR-DOS (#3D13): drive A, then B, the catalog read,
   RIVERRAI.D (in any case) to $A000. A disk error (no disk, not formatted) comes back without
   TR-DOS's question (its way to BASIC hooked). Without it: a message, then again after a key.
-- **The screen**: screen A's attributes black from the start until the first picture
-  (`pic_draw`); meanwhile the sprites' pictures are made.
+  The OS font it needs is loaded over tables filled only once the river runs.
+- **The start's work**: the sprites' pictures, the panel's characters, the decorations made
+  moved, the tank's frames, the pictures' odd rows turned, the bridge dithered; then bank 4's
+  code is put in place (`at_install`: `spr_draw`, the colours' code, the AY's noise), and last
+  `lt_install` copies the code the start does not need (`render_late.asm`: the simple lines'
+  code, the decorations on a line, `sd_base`, `pl_base`) over the start's own code. Screen A's
+  attributes are black until the first picture.
 
 ## Speed
-Ticks of the slow pictures (taking 3 frames), the made-up player from bridge 5, unable to crash
-(`PNOVER`, `tools/over.py`): ~151 700 a picture against 143 360 in 2 frames.
+In colour, the made-up player from bridge 5, unable to crash, 15 000 frames: 97 pictures of
+7 499 take 3 frames; their work (`PNOVER`, `tools/over.py`) ~149 200 ticks a picture against
+143 360 in 2 frames.
 
 | part | ticks |
 |---|---|
-| the lines' code (the river) | 38 100 |
-| `spr_draw` | 18 000 |
-| `dh_pf` (the players against the river) | 9 500 |
-| `display` | 9 900 |
-| `cl_line` + `rl_run` + `rl_make` + `rl_draw` (making new lines) | 17 700 |
-| `ds_edge_test` | 5 800 |
-| the blocks between rows | 4 500 |
-| `sp_set` | 4 300 |
-| `pic_sort` | 2 700 |
-| the wait before the picture | 2 200 |
+| the lines' code (the river) | 37 600 |
+| `spr_draw` | 13 200 |
+| `display` | 9 400 |
+| making new lines (`cq_body`, `cq_bank`, `cq_make`, `cl_line`, `rl_make`, `rl_run`, `draw_line`) | 16 000 |
+| `dh_pf` (the players against the river) | 4 900 |
+| `ds_edge_test` | 4 400 |
+| the blocks between rows | 4 000 |
+| `sp_set` | 2 900 |
+| the colours (`at_go` and its rows, `at_build`) | 3 900 |
+| the wait before the picture | 3 000 |
+
+`PNCYC` (each cycle's frames and work) and `tools/cycles.py` compare two builds cycle by cycle
+on the same game; that is how each change below was measured.
+
+What made it quicker since the first version (the shared code's parts in [../CODE.md](../CODE.md)):
+an object's edge test keeps its lines' narrowest water per slot (`es_tab`: both gaps, its width),
+the tank on the bank road keeps its lines' bank gaps and its result while it stands, the plane's
+and the tank's rows against the river by a short loop of their own, the missile's and the bullet's
+by their box alone, objects above all three sprites skip their collision tests (`ds_lmin`), the
+sprites' rows in turn (above), the colours' rows before the river's.
 
 ## Tried and dropped
 - **Two screens** (drawn into B while A is shown, swapped at an INT): what the port had
-  before. From bridge 5: 23.1 pictures and 45.9 game frames a second; one screen with all the
-  above: 23.2 and 46.1.
+  before. From bridge 5: 23.1 pictures and 45.9 game frames a second; one screen then: 23.2 and
+  46.1.
 - **Drawing in the INT** after a fixed wait of ~25 000 ticks: 21.8 and 43.4.
 - **Making the new lines' code in the wait**: a line takes 4 000-9 500 ticks, and nothing tells
   how many have passed, so at most 2 lines fit with ~10 000 still waited.
 - **spr_draw's preparation in the wait** (each sprite's address, picture and bank into a list):
-  6 100 ticks for 3 100 less drawing, and the heavy pictures started too late: 1 617 of 14 999
-  outside their windows.
-- **Sorting the sprites from the last entry**: dearer (4 000 against 2 600): the slots are
-  mostly in order from the first.
+  6 100 ticks for 3 100 less drawing, and the heavy pictures started too late.
+- **Sorting the sprites by their rows**: the fixed order (the top ones first) fits the beam as
+  well and costs nothing.
+- **Smearing the work over the next frames** (drawing a part of a picture later): not wanted;
+  the work itself must be less.
+- **A line's code reused** from a line made before: lines in a row differ by the bank's
+  pattern, the same as 2-4 lines before only 13-20% of the time.
+- **The runs' `PUSH`es unrolled** (entered by a computed `JR`): most runs are 1-3 words, so it
+  was slower.
+- **Trimming the sprites' empty rows** for the collisions, per frame or by their biggest
+  frame: slower than testing them.
+- **The water blue** (paper 1): the attributes' steps along the shore showed too much.

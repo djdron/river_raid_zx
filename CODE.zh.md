@@ -21,7 +21,7 @@
 
 - **Next**（[next/CODE.zh.md](next/CODE.zh.md) 的“一帧”）：`wait_frame` 轮询电子束所在行（NTSC 208，PAL 220）；`apply` 一次性生效（Layer 2 的滚动和颜色、精灵属性、面板图块、Copper 列表）；`pokey_frame` 把本帧采样放进 DAC 的环形缓冲区，音调送到 AY。
 - **TS-Conf**（[tsconf/CODE.zh.md](tsconf/CODE.zh.md) 的“一帧”）：`wait_frame` 用 HALT 等待面板下方的帧 INT；然后 `apply`、`panel_draw`、`snd_frame`。使用 General Sound 时 `apply` 把寄存器发给声卡，`snd_frame` 只输出 AY 音调。使用 Covox 时采样由 `snd_frame` 自己生成，行 INT 每帧约 320 次输出它们。
-- **Pentagon**（[pentagon/CODE.zh.md](pentagon/CODE.zh.md) 中的「循环」）：每 2 帧一张画面。`main_frame` 执行 HALT，完成上一帧（`gf_c`：`vbi`、面板、AY 音调），开始下一帧（`gf_a`：`read_input`、`prepare`、`display`），在关闭中断的情况下于光束之后画出上一张画面（`pic_draw`），然后是该帧的剩余部分和整个下一帧（`gf_b`、`gf_c`、`gf_a`、`gf_b`）。
+- **Pentagon**（[pentagon/CODE.zh.md](pentagon/CODE.zh.md) 中的「循环」）：每 2 帧一张画面。`main_frame` 执行 HALT，完成上一帧（`gf_c`：`vbi`、面板、AY 的声音），开始下一帧（`gf_a`：`read_input`、`prepare`、`display`），在关中断的情况下紧跟光束画出上一张画面（`pic_draw`），然后是那一帧的其余部分和整个下一帧（`gf_b`、`gf_c`、`gf_a`、`gf_b`）。
 
 ## play.asm：主循环（A197–A6EA）
 
@@ -43,7 +43,7 @@
 | `swap_players`、`update_high_score`、`set_up_game`、`select_game` | | 双人、带校验字节的最高分、游戏编号。 | |
 | `show_lives`、`show_score`、`show_bridges`…… | 循环、VBI | 面板字符写入 Atari 内存（$1000）。 | 620 / 720 |
 | `print_bcd` | 各 `show_*` | B086：BCD 字节显示为数字，前导零留空。 | 1 200 / 1 400 |
-| `read_input` | `main_frame`（测试构建中没有） | 键盘（Q A O P、空格/M、回车、G、H、CAPS + 1/2）、Kempston 1 和 2 以及 Mega Drive 手柄，写入 Atari 的摇杆、扳机和控制台字节。T（按下时）切换 `tm_show`，关闭时：备用色为黑色。TS-Conf 和 Pentagon 上：没有 CAPS + 1/2，一个 Kempston 给两个玩家，没有 Mega Drive 手柄；CAPS + 3 是 TS-Conf 的 CPU 速度。 | — |
+| `read_input` | `main_frame`（测试构建中不调用） | 键盘（Q A O P、Space/M、Enter、G、H、CAPS + 1/2）、Kempston 1 和 2 以及 Mega Drive 手柄，转成 Atari 的摇杆、扳机和控制台字节。T（按下时）切换 `tm_show`，关闭时后备颜色为黑。在 TS-Conf 和 Pentagon 上：没有 CAPS + 1/2，两个玩家共用一个 Kempston，没有 Mega Drive 手柄。CAPS + 3 轮流切换 CPU 速度：Next 为 28、14、7、3.5 MHz（`cpu_down`），TS-Conf 为 14、7、3.5（`cpu_spd`）。Pentagon 上的 C：彩色或黑白（`colour_on`）。 | — |
 
 ## game.asm：每帧的游戏部分和 VBI
 
@@ -99,31 +99,30 @@
 `display`（自身约 4 500 / 8 700）：
 
 1. `dh_lists`（其他精灵的描述符），`dh_sprites`（HIT = $FF，然后其他精灵与河岸及彼此之间的检测）。
-2. `.slot`，从 FIRST_SLOT 起的每个槽位：IY 指向槽位的外观类型（第 5 页：类型、X、尺寸分别在 IY + 11、+ 22、+ 33，就地读取，不复制），保存 Y、标志和外观类型（C、D、E；`ds_flags`）；起点 = max(y, $5D)；第一行 = y + height[type] − 起点（≥ $80：已从顶部消失，下一个）；X = 起点 + 3（超过 255：结束）；行数 = min(行 + 1, 256 − X)；`ds_rowp` 为第一行的字节；`ds_obj`（它的精灵）。形状的首行就地计算（`ds_rowp`；颜色的行用不到：精灵的图里已带着颜色）。ROM 的表（高度、形状）用 8 位加法读取（`ROM_SHAPES` 从页首开始）。空槽位（类型 0 和 1：ROM 的空形状）整个跳过：没有精灵，也不做检测。
+2. `.slot`，从 FIRST_SLOT 起的每个槽位：IY 指向槽位的种类（第 5 页：类型、X、尺寸在 IY + 11、+ 22、+ 33，就地读取，不复制；它的低字节就是槽位号，`SLOT_KIND` 位于页首），Y、标志和种类保存下来（C、D、E；`ds_flags`）；起点 = max(y, $5D)；第一行 = y + height[类型] − 起点（≥ $80：已移出上方，下一个）；X = 起点 + 3（超过 255：结束）；行数 = min(row + 1, 256 − X)；`ds_rowp` 为第一行的字节；`ds_obj`（它的精灵）。形状的第一行就地计算（`ds_rowp`；不需要颜色行：精灵的图像自带颜色）。ROM 的表（高度、形状）用 8 位加法读取（`ROM_SHAPES` 位于页首）。空槽位（种类 0 和 1：ROM 的空形状）整个跳过：没有精灵，没有检测。
 3. 对类型 8–$0D 检测边缘（P3PF）（IY + 0：直升机、气球、船会在那里掉头）：`ds_edge_test`，然后 槽位的标志（位 0）。
-4. 与子弹、坦克炮弹（桥除外）和飞机检测：`dh_obj`；碰到时记录槽位（HIT_BULLET_OBJECT、HIT_SHELL_OBJECT、HIT_PLANE_OBJECT），因此保留的是沿屏幕向下的最后一个。
+4. 与子弹、坦克炮弹（桥除外）和飞机检测：`dh_obj`；接触会记录槽位（HIT_BULLET_OBJECT、HIT_SHELL_OBJECT、HIT_PLANE_OBJECT），所以保留屏幕上最下面的那个。最后一行在三者第一行之上的物体（`ds_lmin`，每帧在 `dh_sprites` 之后计算一次）不会碰到它们中的任何一个：完全不检测。
 5. `.end`：`test_ghost`（测试构建）。
 
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
-| `ds_edge_test` | `display`，对类型 8–$0D 的每个物体 | 若某一行的跨度（从第一个点到最后一个点）碰到所在河流行的岸边，A = $02（C++ 移植的 `rowTouches`）。物体的矩形框（X 到 X + 8、16 或 32 个色钟，放在 E 和 D 中；超过色钟 255 则没有）逐行与该行的水域空隙（`eg_*`，行的索引每次加一）比较；落在空隙内就看下一行；某一行落在第二个空隙内之后，后面的行先比较这个空隙（循环的第二份拷贝 `.row2`：在岛旁物体位于另一条河道）。否则用该行的第一个和最后一个点（该行的字节为 `ds_rowp` 减去已走过的行数，只在这里计算；`edge_lo`/`edge_hi` 按尺寸放大，加上 X）与该行的数字比较（`ln_edge`），不逐点比较。 | 2 000 / 6 300 |
+| `ds_edge_test` | `display`，种类 8–$0D 的每个物体 | 若一行的跨度（从第一个点到最后一个点）碰到它所在河流行上的边缘，则 A = $02（C++ 移植版的 `rowTouches`）。物体随河流移动，所以它的行不变：每个槽位的 `es_tab`（8 字节，由 `scroll_objects` 随槽位移动，由 `place_object` 和重新开始时清空）保存它最后一行的记录、它各行上间隔 1 最窄的水面（最大的起点、最小的终点），以及仅当矩形不在其中时才查找的间隔 2 的水面，各附带它有几行在其中（只加入从上方进入的新行），还有它的宽度（由 `place_object` 按尺寸设置）。矩形（X 到 X + 宽度；超过时钟 255 则没有）在其中任一个内：所有行都没有边缘，立即返回。否则逐行与该行的水间隔比较（`eg_*`，行索引每次加一）；在某个间隔内则下一行；某行在第二个间隔内之后，后续行先试它（`.row2`）。否则用行的第一个点和最后一个点（行的字节：`ds_rowp` 减去已过去的行）（`edge_lo`/`edge_hi` 按尺寸缩放，加上 X）与该行的数字比较（`ln_edge`），不逐点比较。 | 2 000 / 6 300 |
 
 ## display_hits.asm：把碰撞当作几何
 
-没有碰撞寄存器，也不读取它们：只要在精灵的行上任何位置发生碰撞就算数。另外五个精灵由 `dh_desc` 中
-10 字节的描述符描述（不变的部分在开始时从 `dh_template` 复制一次，`dh_init`；其余由 `dh_lists` 每帧填写）：行的基址（低）、掩码（已经转到点的位置上）、行的结束（最后一行之后的那一行；超过 255 为 255）、x、尺寸、精灵号、
-第一行、行数、色钟宽度、基址（高）（`DH_SIZE` = 10；`DH_SHELL`、`DH_TANK`、`DH_PLANE`、`DH_MISSILE`、
+没有碰撞寄存器，也不读取它们：只要在精灵的行上任何位置发生碰撞就算数。另外五个精灵由 `dh_desc` 中 9 字节的描述符描述（不变的部分在开始时从 `dh_template` 复制一次，`dh_init`；其余由 `dh_lists` 每帧填写）：行的基址（低、高字节）、行的结束（最后一行之后的那一行；超过 255 为 255）、x、尺寸、精灵号、第一行、行数、色钟宽度（`DH_SIZE` = 9；`DH_SHELL`、`DH_TANK`、`DH_PLANE`、`DH_MISSILE`、
 `DH_BULLET`）。第 L 行上的一行就是基址 + L 处的字节：本帧形状直接来自 ROM（基址 = 其地址 − 第一行，
-`dh_shape`、`dh_base`）；导弹和子弹的行是 `dh_ones`（全为 1），套上各自的掩码，掩码在模板里就已转到点的位置上（$03 转 6 位：$C0；子弹的第 5 位转 2 位：$80），所以不必转动任何一行。重置
+`dh_shape`、`dh_base`）；导弹和子弹的行是 直接就是它们的点（`dh_mrow` $C0、`dh_brow` $80：Atari 玩家-导弹内存中用来分隔同一字节里各导弹的掩码不需要），所以不必对任何一行加掩码或转动。重置
 之后（`pm_empty`，直到下一次 `prepare`）没有行。空帧（$B900 处 ROM 的空形状：演示中的飞机、没有坦克时）没有行（`dh_shape`），什么也碰不到：`dh_pf` 和 `dh_pair` 立即返回。
 
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
 | `dh_lists` | `display` 开头 | 各描述符的行数、位置和基址；然后各自的结束（字段 2）。 | 1 300 / 1 300 |
-| `dh_sprites` | `display` | HIT = $FF，然后在以下情况置 HIT 0：坦克碰到边缘（P1PF），飞机碰到河岸（P2PF），导弹和子弹碰到河岸或边缘（M0PF、M2PF）：`dh_pf`；飞机与坦克炮弹（P2PL 第 0 位）、导弹与飞机（M0PL）：`dh_pair`。 | |
-| `dh_pf` | `dh_sprites` | 在第 12 页（`dh_pf.asm`，与 TS-Conf 的相同）。空精灵（没有行）：什么也没有。先一次性用矩形框与精灵所有行的空隙比较（`DH_GAP`；A：位 0 用水的 `eg_*`，位 1 用河岸的 `bg_*`）：每一行都在空隙内，则什么也没有；否则从框离开空隙的那一行起逐行（之前的行没有接触）：掩码下该行的字节（没有：下一行），从现成的表里取它第一个点的色钟和最后一个点之后的色钟（B：`edge_lo`，导弹的加倍点用 `edge2_lo`；加上 X，8 位，不按 playfield 裁剪），送入 DE 指向的检测：`.tedge`（坦克：不在水内且在河岸的空隙上）、`.tbank`（飞机：不在河岸的空隙内）、`.tunder`（导弹、子弹：不在水内）；即 C++ 移植的 `rowTouches`。第一次接触时返回 NZ。 | 2 300 / 4 900 |
-| `dh_pair` | `dh_sprites` | NZ：两个精灵的行相遇：先用 `hit_setup` 比较两者的矩形框（IX：任意尺寸，导弹是双倍；IY：单倍），然后在两者共有的行上把它们的位交给 `hit_test`：IX 和 IY 直接指向两者的行，掩码填进代码（`.m1`、`.m2`；IX、IY 被改掉）。 | |
-| `dh_bits`、`dh_end` | `dh_obj`、`dh_lists` | 精灵 IX 在第 A 行上的位：掩码下该行的字节，已在高位（Z：没有）；其最后一行之后的那一行（由 `dh_lists` 每帧一次写入字段 2）。 | 70 / 60 |
+| `dh_sprites` | `display` | HIT = $FF（按字），然后在以下情况 HIT 为 0：坦克碰到边缘（P1PF；只有岸边道路上的坦克，`TANK_FIRES` 第 7 位：桥上的坦克从不读它），飞机碰到河岸（P2PF），导弹和子弹碰到河岸或边缘（M0PF、M2PF）：`dh_pf`；飞机和炮弹（P2PL 第 0 位）、导弹和飞机（M0PL）：`dh_pair`。 | |
+| `tk_edge` | `dh_sprites` | 坦克静止时保存它碰到边缘的结果：按它的 X（`tk_result`：每种类型各一个结果），在河流的相同行上（它随河流移动），相同的图像；在河流两端被裁切时不保存。否则 `dh_pf`。 | |
+| `dh_pf` | `dh_sprites`、`tk_edge` | 在 Next 上位于第 12 页（`dh_pf.asm`）。空精灵（没有行）：什么也不做。A：1 坦克（边缘：在河岸间隔上且不在水中），2 飞机（河岸：不在河岸间隔内），3 导弹或子弹（两者之一：不在水中；B 为它们的点的表）。导弹和子弹的各行都相同：把它们行的点作为矩形，在每一行上与水比较（`DH_GAP1`），这就是答案。飞机和坦克的：先把矩形一次性与精灵所有行上的间隔比较（坦克随河流移动时保存它的河岸间隔，`tk_cache`；先比较河岸，因为坦克大多在岸上），在每一行都在内：什么也不做；否则从离开间隔的那一行起逐行，用各自的短循环（`.lp`、`.lt`：行在 HL'、B'，该行的记录在 B，X 在 C）：行的第一个点和最后一个点之后（`edge_lo`、`edge_hi`，加上 X，8 位，不裁切到游戏区）与该行的间隔比较；C++ 移植版的 `rowTouches`。第一次接触时 NZ。 | 2 300 / 4 900 |
+| `dh_pair` | `dh_sprites` | NZ：两个精灵的行相遇：用它们的矩形做 `hit_setup`（IX：任意尺寸，导弹为双倍；IY：单倍），然后在两者都有的行上把它们的位交给 `hit_test`：IX 和 IY 指向两者的行（IX、IY 被用掉）。 | |
+| `dh_bits`、`dh_end` | `dh_obj`、`dh_lists` | 精灵 IX 在第 A 行上的位：该行的字节，已经在最高位（Z：没有）；它最后一行之后的那一行（`dh_lists` 每帧把它放进字段 2 一次）。 | 70 / 60 |
 | `dh_obj` | `display`，对每个物体（子弹、炮弹、飞机） | NZ：精灵 IX 碰到当前物体的行（`ds_rowp`，从 X = `ds_counter` 的那一行起，共 `ds_rows` 行，位于槽位的 X 和尺寸处：IY + 22、+ 33）。先看两者共有的行（`ds_l1`、`ds_l2` 来自 `display`，以及精灵的结束行：大多数物体与它没有共同的行），再用 `hit_setup` 比较物体的矩形框（8、16 或 32 个色钟）和精灵的；每一行把物体该行的字节（为零：下一行）和精灵的位交给 `hit_test`。 | 300 / 800 |
 | `hit_setup` | `dh_obj`、`dh_pair` | Z：两个矩形框（A 从 B 起、宽 C、尺寸 A；B 从 D 起、宽 E）不相遇；否则为它们设好 `hit_test`：B 的字节右移 D = (B 的 X − A 的 X) & 7（页 `HT_LO` + D 和 `HT_HI` + D；D = 0 时为 `HT_IDENT`、`HT_ZERO`），A 的第 K 和 K + 1 个字节（K = 该差值 >> 3：字节本身、`ov_exp2` 或 `ov_exp4` 的页，超出则为 `HT_ZERO`）。不按 playfield 裁剪：精灵不会离开它（幽灵模式的飞机被限制在色钟 33–215）。 | 100 / 300 |
 | `hit_test` | `dh_obj`、`dh_pair` | NZ：A 的字节 L 与 B 的字节 C 相遇：四次查表和 AND，不做任何计算（约 100 个周期）。 | |
@@ -151,7 +150,7 @@
 |---|---|---|---|
 | `sound_driver` | `vbi` | B2A5–B3D8：原版的驱动：通道 1 起飞提示音、事件音效、低燃油提示音或引擎；2 爆炸或导弹；3 射击或奖命；4 坦克炮弹。写 POKEY 的 AUDF/AUDC（`pokey_audf`、`pokey_audc`）。 | 770 / 930 |
 | `sound_init` | `restart` | 打开 DAC（NR $08），环和各声道静音，`sound_init7`（第 7 页：AY、POKEY 的表、编好 DMA 的程序），然后在第 12 页映射回来后，于帧的那一行（`wait_frame`）启用 DMA（$87）：无论启动用了多久，它的采样与帧的相对位置都一样。 | |
-| `pokey_frame` | `main_frame`，紧接 `apply` 之后 | 现在显示的这一帧的采样（与 TS-Conf 相同）。`ay_frame`（纯音交给 AY，立即输出；四个声道都在 AY 上时：环静音一次，`snd_idle`，结束），然后决定采样数：DMA 在哪里（读回它的地址），领先到 `SND_LEAD`（640，2 帧），最多 `SND_CAP`（700）；DMA 已经越过它们时，从它所在处开始。接着：`snd_fill`（这一段清 0），每个不在 AY 上的声道：音量 × 这一帧的增益（`snd_gain_set`：8，音量之和超过 31 时 7–4，`mul d,e`），作为恒定电平（仅音量，或 AUDF ≤ 4：一半）或 `pk_channel`（它的翻转以 + 和 − 写入环），然后 `snd_sum`（累加和得到电平）。这期间第 14–15 页在 $0000（17 位计数器）。 | 1 400 / 1 500 |
+| `pokey_frame` | `main_frame`，紧接 `apply` 之后 | 当前显示的那一帧的采样（与 TS-Conf 的相同）。在 3.5 MHz（`cpu_down` 3）下不做采样：`pn_frame`，全部声音在第一个 AY 上（`ay_one.asm`；环形缓冲静音一次，进入和离开时 AY 静音：`pn_leave`）。否则 `ay_frame`（纯音送到 AY，立即输出；若四个都在那里：环形缓冲静音一次，`snd_idle`，结束），然后决定多少个：DMA 在哪里（读回它的地址），领先到 `SND_LEAD`（640，2 帧），最多 `SND_CAP`（700）；若 DMA 已超过它们，则从它所在处开始。然后：`snd_fill`（这一段清零），每个不在 AY 上的通道：音量 × 本帧增益（`snd_gain_set`：8，音量总和超过 31 时为 7–4，`mul d,e`）作为恒定电平（仅音量，或 AUDF ≤ 4：一半），或 `pk_channel`（它的翻转作为 + 和 − 写进环形缓冲），然后 `snd_sum`（累加和得到电平）。其间第 14–15 页映射在 $0000（17 位计数器）。 | 1 400 / 1 500 |
 | `snd_gain_set` | `pokey_frame` | `snd_gain`：每级音量 8，或当 DAC 上各通道音量和超过 31 时取能让电平保持在 255 以内的最大值（到 36 为 7，到 42 为 6，到 51 为 5，否则为 4）。 | 约 150 |
 | `snd_fill` | `pokey_frame` | 把 DE 个值为 A 的字节从 HL 写入环形缓冲（回绕时分两段），每段用 PUSH 从末尾向下写（保存 SP）。 | 2 800 / 2 400 |
 | `snd_sum` | `pokey_frame` | 对 DE 个采样求累加和：`add a,(hl) / ld (hl),a / inc l`，展开 8 次，余数从合适位置进入（自修改的 `jp`），在环形缓冲中逐页进行。约 270 个采样约 8 400 周期：每个采样约 31。 | 8 600 / 7 300 |
@@ -177,11 +176,23 @@
 | 例程 | 调用 | 做什么、怎么做 | A / B |
 |---|---|---|---|
 | `ay_tables` | 启动时 | 按 AUDF 把 N 的小数部分写入移植的 `ay_fpal`、`ay_fntsc`（各 256 字节）：round((AUDF + 1) × f / 256)，PAL 的 f 为 116，NTSC 为 108；N = 3 (AUDF + 1) + 它（= (AUDF + 1) × 3.454 / 3.422）。 | 一次 |
-| `ay_frame` | `pokey_frame`（Next）、`snd_frame`（TS-Conf）、`gf_c`（Pentagon） | 每个播放纯音的 POKEY 声道（AUDC 第 7-4 位 1010 或 1110），展开写（`ay_c1`–`ay_c4`，宏 `AY_CH`）：从表得到它的 AY 声道的周期，音量经 `ay_vol`，混音器的音调位，它在 `ay_mask` 中的位（DAC 或卡跳过它）；否则音量 0。然后 `ay_done`：移植的 `ay_out`，只写四个声道用到的寄存器（Next 上 15 个，TS-Conf 上 14 个，Pentagon 上 10 个）。 | 600 / 600 |
+| `ay_frame`（宏 `AY_FRAME KEEP`） | `pokey_frame`（Next）、`snd_frame`（TS-Conf）、`gf_c`（Pentagon） | 每个移植版在定义好自己通道的位置之后生成它（KEEP 1：一个芯片，POKEY 的 2 和 4 在同一个 AY 通道上，2 优先）。混音器 $3F（`AY_X1`–`AY_X4` 每个一次），然后每个播放纯音的 POKEY 通道（AUDC 第 7-4 位为 1010 或 1110），展开的代码（`ay_c1`–`ay_c4`，宏 `AY_CH`）：从表中取它的 AY 通道的周期，通过 `ay_vol` 取音量，混音器的音调位，它在 `ay_mask` 中的位（DAC 或声卡跳过它）；否则音量为 0。然后 `ay_done`：移植版的 `ay_out`，只输出四个通道用到的寄存器（Next 15 个，TS-Conf 14 个，一个 AY 10 个）。 | 600 / 600 |
 | `ay_off` | 关闭声音、启动时 | 所有芯片（从 $FF 往下到 `AY_LAST`）静音：混音器 $3F，音量 0。 | |
 | `ay_vol` | `ay_frame` | 把 POKEY 的线性音量换成 AY 最接近的音量（Next 的 YM 表；从游戏常用的 8 起就是最大）。 | |
 
-每个移植说明每个 POKEY 声道对应哪个 AY 声道，以及它的寄存器在 `ay_regs` 中的位置（`AY_Pn`、`AY_Vn`、`AY_Xn`、`AY_Bn`、`AY_MIXERS`）：`src/next/sound_ay_run.asm`、`src/tsconf/sound_ay.asm`。Pentagon 的：`src/pentagon/sound_ay.asm`（一个 AY）。
+每个移植版说明每个 POKEY 通道对应哪个 AY 声道，以及它的寄存器在 `ay_regs` 中的位置（`AY_Pn`、`AY_Vn`、`AY_Xn`、`AY_Bn`）：`src/next/sound_ay_run.asm`、`src/tsconf/sound_ay.asm`，一个 AY 的则是 `src/ay_one.asm`。
+
+## ay_one.asm、sound_ay_noise.asm：全部声音在一个 AY 上
+
+Pentagon 的声音，以及 TS-Conf（使用 Covox 时）和 Next 在 3.5 MHz 下没有时间做采样时的声音（那里位于
+模块 `pn` 中，在移植版自己的 AY 代码旁边；用它的第一个芯片）。
+
+| 例程 | 调用 | 做什么、怎么做 |
+|---|---|---|
+| `ay_frame` | 同上 | `AY_FRAME 1`：POKEY 1 在 A，3 在 C，2 和 4 在 B（2 优先）；然后 `ay_noise`。 |
+| `ay_noise` | `ay_done` | POKEY 的噪声（AUDC 第 7-4 位为 1000：它的 17 位计数器）作为 AY 的噪声（周期 31），经过 16 × (AUDF + 1) 的低音，两者都在混音器中打开（只在音为高电平时有噪声）：1 的在 A（引擎、坠毁），2 的在 B（爆炸），否则 2 的 4 位计数器（0100：导弹）作为 27 × (AUDF + 1) 的音加噪声，否则当 2 在那里不是音时用 4 的（炮弹爆裂）。然后 `ay_out`。 |
+| `ay_out` | `ay_noise` | 用到的 10 个寄存器，每个只在与芯片上不同时输出（`ay_shown`）。 |
+| `ay_resend` | 启动、进入 3.5 MHz 时 | 视为什么都没显示：输出每个寄存器。 |
 
 ## 包含文件
 
@@ -193,7 +204,7 @@
 
 ## 修改代码前要知道的事
 
-- **自修改代码**在热循环中很常见：填入的立即数和跳转目标（`ds_edge_test` 的 `.ex1/.ex2/.s1/.s2`；`dh_pair` 的 `.m1/.m2`；`dh_pf` 的 `.q/.bx0/.bx1/.mask/.k/.tab/.xs/.xe/.test`；`snd_sum` 的 `.jp`；各 `pk_*` 的 `.pf/.pq`）。任何变体都要逐字节核对（曾经有一个遗留的 `add a,a` 让声音翻了倍）。
+- **自修改代码**在热循环中很常见：填入的立即数和跳转目标（`ds_edge_test` 的 `.ex1/.ex2`；`dh_pf` 的 `.q/.bx0/.bx1/.tb3`；`snd_sum` 的 `.jp`；各 `pk_*` 的 `.pf/.pq`）。任何变体都要逐字节核对（曾经有一个遗留的 `add a,a` 让声音翻了倍）。
 - **展开代码的入口点**：`snd_sum` 为处理余数会跳进 `rept` 块的中间。
 - **表按页对齐**，这样查表就是 `ld h,high table / ld l,index`：`edge_lo/edge_hi`、`edge2_lo/edge2_hi`、`obj_head`、`ov_exp2`/`ov_exp4`、`eg_*`、`bg_*`、调色板。
 - **校验**：每次修改后，`nxcheck` 每帧都与 C++ 移植比较状态、Layer 2 中每个河流行与移植中该行的河岸、逐行的河岸颜色、Copper 的列表和内存，以及每一帧的完整画面。完整一套在 2 个核心上约 25 分钟（HANDOFF.zh.md，*方法*）。汇编失败会留下旧的页：先看构建的输出。

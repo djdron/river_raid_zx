@@ -62,7 +62,7 @@ ROM si cerca per nome lungo, poi per nome corto `RIVER_~1.ROM`.
 | pausa | H (premi e rilascia; di nuovo per continuare) | |
 | PAL / NTSC | CAPS + 1 (riparte) | |
 | suono spento / acceso | CAPS + 2 | |
-| 28 MHz / 14 MHz (la velocità del gioco è la stessa: cambia solo il tempo che resta nel fotogramma) | CAPS + 3 | |
+| 28, 14, 7, 3,5 MHz a turno (la velocità del gioco è la stessa finché regge: a 7 MHz circa 1 fotogramma su 100 è in ritardo; a 3,5 i campioni del DAC si fermano e tutto il suono va sul primo AY, come sul Pentagon) | CAPS + 3 | |
 | il lavoro del fotogramma sul bordo, un colore per parte: arancione apply, grigio prepare (e clear_layer2_page durante un reset), rosso display, giallo build_sprites, blu main_loop, magenta push_line (una nuova riga del fiume, dentro main_loop), bianco vbi, ciano pokey_frame, nero il tempo che resta | T (acceso / spento) | |
 
 Le partite 1-8 come sull'Atari: partenza dal ponte 1, 5, 20 o 50, i numeri dispari un

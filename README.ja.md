@@ -12,15 +12,15 @@ River Raid（Activision、Atari 8 ビット、1983、作者 Carol Shaw）を今�
 |---|---|---|---|
 | ファイル | `river_raid.nex`（Browser で開く） | `river_raid.spg`（Wild Commander から起動） | `river_raid.scl`、TR-DOS ディスク（`RUN "RIVERRAI"`） |
 | ROM | `River_Raid.rom` を .nex と同じフォルダーに | `River_Raid.rom` を SD カードのどこにでも（FAT16/32） | ドライブ A または B のディスク上の `RIVERRAI.D` |
-| 川 | Layer 2、各ラインの岸の点をその色のパレット項目で描く（パレット 1 つ） | 16 色モード、ハードウェアスクロール、各ラインの岸の点をその色のパレット項目で描く（パレット 1 つ） | Spectrum 本来の画面、白黒：各行を一度だけそれを出力するコードに変換；2 フレームに 1 枚の画面をビームの後ろから描く |
+| 川 | Layer 2、各ラインの岸の点をその色のパレット項目で描く（パレット 1 つ） | 16 色モード、ハードウェアスクロール、各ラインの岸の点をその色のパレット項目で描く（パレット 1 つ） | Spectrum 本来の画面、アトリビュートでカラー（または白黒、C）：各行を一度だけそれを出力するコードに変換；2 フレームに 1 枚の画面をビームの後ろから描く |
 | 敵、飛行機、ミサイル | スプライト | スプライト | 川の上に描く（画像は起動時に作り、あらかじめずらしてある） |
 | パネル、スクロール文字 | タイルマップ | タイル層 1（Next のタイルマップと同じ）、スプライト | パネルの文字；スクロール文字とロゴはなし |
-| サウンド | プログラムが POKEY をエミュレートして DAC へ（zxnDMA）、純音は AY | 純音は AY、残り（ノイズ、爆発、ミサイル）は General Sound があればそれで（カード自身の Z80 が POKEY をエミュレート）、なければ Covox で（メイン CPU がカードと同じように）；モノラル | AY の純音；ノイズはなし |
-| CPU | 28 MHz（14 MHz でも間に合う） | 14 MHz（Covox でも 7 MHz で間に合い、General Sound なら 3.5 MHz でも間に合う；Covox の 3.5 MHz では AY の純音だけ） | 3.5 MHz：毎秒 25 枚、最も混む場面（橋 80 から）では 17–18 枚 |
+| サウンド | プログラムが POKEY をエミュレートして DAC へ（zxnDMA）、純音は AY | 純音は AY、残り（ノイズ、爆発、ミサイル）は General Sound があればそれで（カード自身の Z80 が POKEY をエミュレート）、なければ Covox で（メイン CPU がカードと同じように）；モノラル | すべて AY：純音、ノイズは低い音を通した AY のノイズ |
+| CPU | 28 MHz（14 MHz でも間に合い、7 MHz でもほぼ間に合う；3.5 MHz ではすべての音を最初の AY で、Pentagon と同じ） | 14 MHz（Covox でも 7 MHz で間に合い、General Sound なら 3.5 MHz でも間に合う；Covox の 3.5 MHz ではすべての音を最初の AY で、Pentagon と同じ） | 3.5 MHz：毎秒 25 枚、最も混む場面（橋 80 から）では 19–24 枚 |
 | テレビ方式 | PAL 50 Hz または NTSC 60 Hz（CAPS + 1） | PAL 50 Hz | PAL 50 Hz |
 | 詳細 | [next/README.ja.md](next/README.ja.md) | [tsconf/README.ja.md](tsconf/README.ja.md) | [pentagon/README.ja.md](pentagon/README.ja.md) |
 
-3 機種すべてでゲームは完成しています：アトラクトモード、ゲーム 1-8（橋 1、5、20、50 から開始、1 人または 2 人交代）、飛行機、燃料と補給基地、敵、戦車、ヘリコプターのミサイル、橋、得点、残機、ハイスコア、ポーズ、パネル。Next と TS-Conf ではさらに虹色のロゴ付きのスクロール文字、カラー、すべてのサウンド。実機ではまだ動かしていません。どれもエミュレーター [Xpeccy+](https://github.com/dotkoval/xpeccy-plus)（その Next、TSConf、Pentagon コア）で照合しています。
+3 機種すべてでゲームは完成しています：アトラクトモード、ゲーム 1-8（橋 1、5、20、50 から開始、1 人または 2 人交代）、飛行機、燃料と補給基地、敵、戦車、ヘリコプターのミサイル、橋、得点、残機、ハイスコア、ポーズ、パネル。Next と TS-Conf ではさらに虹色のロゴ付きのスクロール文字。3 つともカラーで、すべてのサウンドを鳴らします。実機ではまだ動かしていません。どれもエミュレーター [Xpeccy+](https://github.com/dotkoval/xpeccy-plus)（その Next、TSConf、Pentagon コア）で照合しています。
 
 ## 入手方法
 
@@ -39,7 +39,7 @@ River Raid（Activision、Atari 8 ビット、1983、作者 Carol Shaw）を今�
 | SELECT（ゲーム 1-8） | G | （Next：メガドライブパッドの A） |
 | ポーズ | H | |
 
-Next にはさらにいくつかのキーがあります（PAL/NTSC、サウンド、CPU 速度、フレームの処理時間のボーダー表示）：[next/README.ja.md](next/README.ja.md)。TS-Conf と Pentagon では T でフレームの処理をボーダーに表示します。
+Next にはさらにいくつかのキーがあります（PAL/NTSC、サウンド、CPU 速度、フレームの処理時間のボーダー表示）：[next/README.ja.md](next/README.ja.md)。TS-Conf と Pentagon では T でフレームの処理をボーダーに表示します。TS-Conf では CAPS + 3 で CPU の速度、Pentagon では C でカラーか白黒を切り替えます。
 
 ## 照合の方法
 

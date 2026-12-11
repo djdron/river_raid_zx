@@ -20,11 +20,11 @@ del cartucho.
 |---|---|---|---|
 | Archivo | `river_raid.nex` (se abre en el Browser) | `river_raid.spg` (se arranca desde Wild Commander) | `river_raid.scl`, un disco TR-DOS (`RUN "RIVERRAI"`) |
 | La ROM | `River_Raid.rom` en la misma carpeta que el .nex | `River_Raid.rom` en cualquier lugar de la tarjeta SD (FAT16/32) | `RIVERRAI.D` en el disco de la unidad A o B |
-| El río | Layer 2, los puntos de la orilla de cada línea dibujados con la entrada de su color (una paleta) | el modo de 16 colores con desplazamiento por hardware, los puntos de la orilla de cada línea dibujados con la entrada de su color (una paleta) | la pantalla del Spectrum, en blanco y negro: cada línea convertida una vez en código que la escribe; una imagen cada 2 fotogramas, dibujada detrás del haz |
+| El río | Layer 2, los puntos de la orilla de cada línea dibujados con la entrada de su color (una paleta) | el modo de 16 colores con desplazamiento por hardware, los puntos de la orilla de cada línea dibujados con la entrada de su color (una paleta) | la pantalla del Spectrum, en color con los atributos (o en blanco y negro, C): cada línea convertida una vez en código que la escribe; una imagen cada 2 fotogramas, dibujada detrás del haz |
 | Enemigos, avión, misiles | sprites | sprites | dibujados sobre el río (sus imágenes hechas al arrancar, ya desplazadas) |
 | Panel, texto desplazable | el tilemap | la capa de tiles 1 (como el tilemap del Next), sprites | los caracteres del panel; sin texto desplazable ni logotipo |
-| El sonido | POKEY emulado por el programa hacia el DAC (zxnDMA), los tonos puros en el AY | los tonos puros en los AY, el resto (ruido, explosiones, el misil) en una General Sound, si la hay (POKEY emulado por el propio Z80 de la tarjeta), si no, en el Covox (por la CPU principal, como en la tarjeta); mono | los tonos puros en el AY; sin ruido |
-| CPU | 28 MHz (cabe también en 14) | 14 MHz (en el Covox cabe también en 7, con General Sound también en 3,5; en el Covox a 3,5 solo los tonos de los AY) | 3,5 MHz: 25 imágenes por segundo, 17–18 en los sitios más cargados (desde el puente 80) |
+| El sonido | POKEY emulado por el programa hacia el DAC (zxnDMA), los tonos puros en el AY | los tonos puros en los AY, el resto (ruido, explosiones, el misil) en una General Sound, si la hay (POKEY emulado por el propio Z80 de la tarjeta), si no, en el Covox (por la CPU principal, como en la tarjeta); mono | todo en el AY: los tonos puros, los ruidos con el ruido del AY a través de un tono grave |
+| CPU | 28 MHz (cabe también en 14, casi en 7; a 3,5 todo el sonido en el primer AY, como el del Pentagon) | 14 MHz (en el Covox cabe también en 7, con una General Sound en 3,5; en el Covox a 3,5 todo el sonido en el primer AY, como el del Pentagon) | 3,5 MHz: 25 imágenes por segundo, 19–24 en los sitios más cargados (desde el puente 80) |
 | TV | PAL 50 Hz o NTSC 60 Hz (CAPS + 1) | PAL 50 Hz | PAL 50 Hz |
 | Detalles | [next/README.es.md](next/README.es.md) | [tsconf/README.es.md](tsconf/README.es.md) | [pentagon/README.es.md](pentagon/README.es.md) |
 
@@ -32,7 +32,7 @@ El juego está completo en los tres: el modo attract, las partidas 1-8 (salida e
 5, 20 o 50; un jugador o dos por turnos), el avión, el combustible y los depósitos, los
 enemigos, los tanques, los misiles de los helicópteros, los puentes, la puntuación, las vidas,
 el récord, la pausa, el panel; en el Next y TS-Conf también el texto desplazable con el
-logotipo arcoíris, el color y todos los sonidos. Ninguno se ha ejecutado aún en hardware real:
+logotipo arcoíris. Los tres están en color y tocan todos los sonidos. Ninguno se ha ejecutado aún en hardware real:
 todos se comprueban en el emulador [Xpeccy+](https://github.com/dotkoval/xpeccy-plus) (sus
 núcleos Next, TSConf y Pentagon).
 
@@ -56,7 +56,8 @@ pide, y tras una tecla el programa la busca de nuevo.
 
 El Next tiene algunas teclas más (PAL/NTSC, el sonido, la velocidad de la CPU, el tiempo del
 fotograma en el borde): [next/README.es.md](next/README.es.md). En TS-Conf y en el Pentagon la T
-muestra el trabajo del fotograma en el borde.
+muestra el trabajo del fotograma en el borde; en TS-Conf CAPS + 3 la velocidad de la CPU; en el
+Pentagon C color o blanco y negro.
 
 ## Cómo se comprueba
 

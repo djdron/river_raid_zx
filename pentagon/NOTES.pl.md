@@ -2,152 +2,194 @@
 
 [English](NOTES.md) | [Русский](NOTES.ru.md) | [Українська](NOTES.uk.md) | [Deutsch](NOTES.de.md) | Polski | [Italiano](NOTES.it.md) | [Español](NOTES.es.md) | [中文](NOTES.zh.md) | [日本語](NOTES.ja.md)
 
-Jak zrobiony jest port na Pentagona i co wyszło po drodze, z liczbami. Gra (jej logika, generator
-rzeki, rozmieszczanie obiektów i kolizje, sterownik dźwięku) to kod wspólny dla wszystkich portów
-w `src/`: czego się o nim dowiedziano, jest w [next/NOTES.pl.md](../next/NOTES.pl.md) Nexta. Tu:
-co jest własne Pentagona (`src/pentagon/`). Procedury po kolei są w [CODE.pl.md](CODE.pl.md).
+Jak zrobiono port na Pentagona i co wyszło po drodze, z liczbami. Gra (jej logika, generator
+rzeki, rozstawianie obiektów i kolizje, sterownik dźwięku) to kod wspólny dla wszystkich portów,
+w `src/`: co o nim wiadomo, jest w [next/NOTES.pl.md](../next/NOTES.pl.md) przy Nexcie. Tu to, co
+własne Pentagona (`src/pentagon/`). Procedury po kolei: [CODE.pl.md](CODE.pl.md).
 
 ## Maszyna, tak jak jest używana
 - **Procesor**: Z80 3,5 MHz, 71 680 taktów na klatkę (320 linii po 224). Na Pentagonie nie ma
   spowalniania: każdy bank jest tak samo szybki. Brak instrukcji Z80N.
 - **Pamięć**: $4000-$7FFF to zawsze bank 5 (ekran A, potem zmienne, stos i RAM Atari od $6000),
   $8000-$BFFF zawsze bank 2 (program, kartridż od $A000); zmienia się tylko $C000-$FFFF: bank 0
-  (gra), 3 (kod linii rzeki), 7 (obrazy obiektów i ich mapy), 6 (obrazy graczy, znaki panelu).
-  Bank włącza się, wpisując na miejscu całą wartość $7FFD (`BANK n`: 48K ROM, ekran A, bank n):
-  nic nie pamięta, który bank jest włączony.
+  (gra), 3 (kod linii rzeki i linii koloru), 7 (obrazki obiektów i ich mapy), 6 (obrazki graczy,
+  znaki panelu), 4 (klatki czołgu, kod kopiowany przy starcie), 1 (dekoracje). Bank włącza się
+  zapisem całej wartości $7FFD na miejscu (`BANK n`: ROM 48K, ekran A, bank n): który bank jest
+  włączony, nigdzie nie jest zapisane.
 - **Ekran**: tylko ekran A. Ekran B (bank 7) nigdy nie jest pokazywany: w jego pamięci są
   sprite'y.
-- **Przerwania**: IM 2 (tabela od $5B00, JP pod $5C5C). Są cały czas wyłączone, poza `EI` /
+- **Przerwania**: IM 2 (tablica od $5B00, JP od $5C5C). Są wyłączone cały czas poza `EI` /
   `HALT`, od których zaczyna się cykl każdego obrazu; INT tylko kończy ten HALT (`irq` to `RET`).
 
 ## Cykl (`main_frame`)
 Obraz co 2 klatki gry:
 
 1. `EI`, `HALT`: INT, od którego zaczyna się cykl.
-2. Reszta klatki poprzedniego obrazu (`gf_c`: `vbi`, `pn_frame` panel, `ay_frame` tony).
+2. Reszta klatki poprzedniego obrazu (`gf_c`: `vbi`, `pn_frame` panel, `ay_frame` dźwięk).
 3. Początek następnej klatki (`gf_a`: `read_input`, `prepare`, `display`).
-4. `pic_sort` (sprite'y według linii), czekanie (niżej), potem `pic_draw`: obraz klatki wcześniej,
-   do ekranu A, z wyłączonymi przerwaniami. Kończy się po następnym INT, który nie jest
-   przyjmowany.
+4. Czekanie (niżej), potem `pic_draw`: obraz poprzedniej klatki w ekran A, przerwania
+   wyłączone. Kończy się po następnym INT, który nie jest przyjmowany.
 5. Reszta tej klatki (`gf_b`: `main_loop`; `gf_c`).
-6. Klatka następnego obrazu (`gf_a`: jej `display` ustawia wpisy sprite'ów, `spr_on`; `gf_b`),
+6. Klatka następnego obrazu (`gf_a`: jego `display` wypełnia wpisy sprite'ów, `spr_on`; `gf_b`),
    potem `pic_start`: obraz gotowy.
 
-Gdy praca trwa dłużej niż 2 klatki, HALT czeka na kolejny INT: obraz zajął 3 klatki i gra idzie
-odpowiednio wolniej.
+Gdy praca nie mieści się w 2 klatkach, HALT czeka na następny INT: obraz zajął 3 klatki, a gra
+idzie o tyle wolniej.
 
 ## Rysowanie za promieniem
-Na Pentagonie z Xpeccy+ promień czyta linię ekranu r od 17 990 + 224 r taktów po INT, przez 128
+Na Pentagonie w Xpeccy+ promień czyta linię ekranu r od 17 990 + 224 r taktów po INT, przez 128
 taktów. Linię można pisać, gdy promień już ją przeczytał, i trzeba skończyć, zanim przeczyta ją
-klatkę później: każda linia ma okno jednej klatki. Rzeka jest rysowana z góry na dół (~290 taktów
-na linię: wolniej niż 224 promienia, więc go nie dogania), potem sprite'y posortowane według
-pierwszej linii (bez sortowania sprite wysoko, narysowany na końcu, może nie zdążyć przed swoją
-linią). `PNBEAM` zapisuje zapisy każdego obrazu według linii, a `tools/beam.py` liczy, jakie
-momenty startu pasują: każdy obraz przebiegów pasuje do startu od ~21 100 do ~37 600 taktów po
-INT.
+klatkę później: każda linia ma okno jednej klatki. W kolorze najpierw idą linie koloru (ich kod,
+18 linii po 30 atrybutów), potem rzeka z góry na dół (~290 taktów na linię: wolniej niż promień
+z jego 224, więc nigdy jej nie dogania), potem sprite'y w stałej kolejności, górne pierwsze
+(pocisk, rakieta, pocisk czołgu, sloty obiektów z góry na dół, czołg, samolot na dole): sprite'y
+są rysowane wcześniej, dalej od promienia. `PNBEAM` zapisuje zapisy każdego obrazu po liniach, a
+`tools/beam.py` liczy, które momenty startu pasują: z kolejnością rzeki i sprite'ów jak teraz
+każdy obraz trybu demo pasuje do startu od ~20 500 do ~31 100 taktów po INT, wymyślonego gracza
+od mostu 80, niezniszczalnego, od ~21 500 do ~22 600.
 
-Na Spectrum nic nie podaje czasu, więc czekanie przed rysowaniem jest wyliczane z tego, co było
-przed nim: `display` kosztuje około 9 500 + 1 750 taktów na sprite obrazu (jego sprite'y), a
+Na Spectrum nic nie mówi, która jest godzina, więc czekanie przed rysowaniem liczy się z tego, co
+było przed nim: `display` kosztuje około 9 500 + 1 750 taktów na sprite obrazu (jego sprite'y), a
 czekanie dopełnia resztę do `PIC_AT` (24 000 taktów; całkiem czarny obraz 2 500 więcej: jego
-linie są szybsze od wiązki, więc decyduje ostatnia linia). W klatce resetu sprite'y nie są
-liczone: jego wyświetlanie nie wykonuje ich pracy (wpisy graczy zostają, jak były). Całkiem
-czarny obraz nie ma sprite'ów, a po nim pętla robi go dłuższym niż klatka (`PIC_BLACK_PAD`),
-więc jak pozostałe mija następne INT: cykle resetu też trwają 2 klatki, nie 1 (gra nie
-przyspiesza, gdy ekran jest czarny). Poza swoim oknem: 0 z 1 499 obrazów w trybie attract, 0 z
-7 499 od mostu 5 i z 14 999 od mostu 80 bez rozbić, 1 z 7 499 od mostu 80 z częstymi rozbiciami
-(ciężka klatka: jej obraz o 141 taktów za późno). W wolnych obrazach czekanie wynosi średnio ~2
-200 taktów; w ciężkich go nie ma.
+linie są szybsze niż promień, więc decyduje ostatnia linia). W klatce resetu sprite'y nie są
+liczone: jej display nie robi ich pracy (wpisy graczy zostają, jak były). Całkiem czarny obraz
+nie ma sprite'ów, a po nim cykl robi go dłuższym niż klatka (`PIC_BLACK_PAD`), żeby mijał
+następny INT jak inne: cykle resetu też trwają 2 klatki, nie 1 (póki ekran jest czarny, gra nie
+jest szybsza).
 
 ## Rzeka
-- **Obraz linii** (`render_line`, przy `push_line`): `rl_make` bierze liczby linii (jej przerwy
-  wody i brzegu, spans.asm, jak na TS-Conf) i jej wzory według jej miejsca (`drot`: brzeg,
-  krawędź, woda); `rl_draw` rysuje jej 30 bajtów do `rl_buf` w jednym przejściu od lewej, odcinek
-  po odcinku (`rl_run`: całe bajty odcinka i jego końce pod maską); na to linia dekoracji
-  (`pn_deco`, `rd_c0`-`rd_c3`).
-- **Jej kod** (`cl_line`): od prawej, słowo jak to w DE: `PUSH DE`; $FFFF (czerń): `PUSH BC` (BC
-  to $FFFF, gdy rysowany jest obraz); inaczej `LD DE,nn` / `PUSH DE`. Potem `LD HL` z kodem linii
-  wcześniejszej (następnej linii ekranu) i `JP (IY)`. Najwyżej 65 bajtów.
-- **Pierścień**: bank 3, $C000-$FEFF (16 128 bajtów); kod każdej linii po poprzednim (od początku
-  tam, gdzie najdłuższy by się nie zmieścił), jego miejsce w `ln_lo` / `ln_hi` według numeru
-  linii. Obraz potrzebuje 161 najnowszych; nowa linia zajmuje miejsce linii sprzed ~256.
-- **Obraz** (`pic_draw`): bank 3 włączony, BC $FFFF; górna linia czarna; linie 1-159 po bloku
-  (`pp_rows`, zrobione przy starcie: `LD SP` z końcem linii w ekranie A, `LD IY` z następnym
-  blokiem, `JP (HL)`), kod linii wypycha linię i skacze z powrotem. Potem `spr_draw`.
-- **Koszt**: w wolnym obrazie kod linii ~38 600 taktów, a bloki ~4 500; samo 15 `PUSH` na linię
-  to byłoby ~26 400. `PUSH BC` dla czerni zbił kod linii z ~40 200.
+- **Obraz linii** (`render_line`, w `push_line`): `rl_make` bierze liczby linii (przerwy wody i
+  brzegu, spans.asm, jak w TS-Conf), jej wzory według odcienia i miejsca (niewiele punktów
+  brzegu, krawędź co drugi punkt, woda pusta); prosta linia (dwa lub cztery brzegi, bez
+  dekoracji: `cq_make`) od razu zamienia się w kod według swoich brzegów (`cq_body`: odcinki
+  całych słów, krawędź każdego brzegu to gotowy kawałek, `cq_pieces`, `cq_road` według odcienia
+  brzegu); inaczej `rl_draw` rysuje jej 30 bajtów w `rl_buf` odcinek po odcinku (`rl_run`), a na
+  wierzchu linię dekoracji (`pn_deco`, `dk_put` z dekoracji przesuniętych przy starcie w banku 1).
+- **Jej kod** (`cl_line`): od prawej do lewej, słowo takie jak w DE: `PUSH DE`; $FFFF (czarne):
+  `PUSH BC` (BC = $FFFF, póki rysowany jest obraz); $AAAA (jasny brzeg): `PUSH AF`; inaczej
+  `LD DE,nn` / `PUSH DE`. Potem `LD HL` z kodem poprzedniej linii (następnej linii ekranu) i
+  `JP (IY)`. Najwyżej 65 bajtów.
+- **Pierścień**: bank 3, $C000-$F4FF; kod każdej linii po poprzednim (od początku znowu, gdzie
+  najdłuższa by się nie zmieściła), jego miejsce w `ln_lo` / `ln_hi` według numeru linii. Obraz
+  potrzebuje 161 najnowszych; nowa linia zajmuje miejsce linii sprzed ~256.
+- **Kolor** (w kolorze: `colour_on`, klawisz C): blok 8 linii ma jedną linię atrybutów, liczoną
+  na jego środkowej linii (`at_make`: pola brzegu zielone, pola z wodą błękitne, droga biała) i
+  zamienianą w kod jak linia (`at_build`: `PUSH BC` zielony, `PUSH AF` błękitny, `LD DE,nn` /
+  `PUSH DE`), 32 miejsca od $F500 w banku 3. Obraz wykonuje je pierwsze (`at_go`, `at_rows`:
+  własne bloki); górne 16 linii rzeki jest czarnych.
+- **Obraz** (`pic_draw`): bank 3 włączony; jego pierwszy skok ustawia się, gdy zmienia się rodzaj
+  obrazu (`at_kind`: w kolorze linie koloru, inaczej od razu rzeka); BC $FFFF, AF $AAAA; linie
+  0-159 przez blok (`pp_rows`, zrobione przy starcie: `LD SP` z końcem linii w ekranie A, `LD IY`
+  z następnym blokiem, `JP (HL)`), kod linii wypisuje ją i skacze z powrotem. Potem `spr_draw`.
+- **Koszt**: w wolnym obrazie kod linii ~37 600 taktów i bloki ~4 000; samo 15 `PUSH` na linię to
+  ~26 400. Zrobienie nowej linii ~3 300 taktów; większość obrazów ma 2-3 nowe linie, wolne do 6.
 
 ## Sprite'y
-- **Wpisy** (`sprites.asm`): jeden na slot obiektu (`ds_obj`, z `display`), jeden na gracza
-  (`spr_players`: samolot, jego pocisk, czołg, rakieta helikoptera, pocisk czołgu), ustawiane
-  tylko w klatce obrazu (`spr_on`): pierwsza linia, linie, bajt, przesunięcie (0-7), szerokość i
-  obraz.
-- **Ich obrazy** (`shapes_make`, przy starcie): każda linia 1,5 raza szersza i przesunięta w
-  prawo o 0-7 punktów, bajt więcej na linię. Pojedynczy rozmiar: 12 punktów, według parzystości
-  pierwszego taktu (2, 1, 2, 1… albo 1, 2, 1, 2…), 3 bajty; podwójny 4 bajty; poczwórny 7. Linie
-  obiektów według rozmiaru (sm_map1, sm_map2, sm_map4: linia r kształtów kartridża → j) w banku 7:
-  168 pojedynczych linii × 16 bloków × 3 bajty, 40 podwójnych × 8 × 4, 80 poczwórnych × 8 × 7.
+- **Wpisy** (`sprites.asm`): po jednym na slot obiektu (`ds_obj`, z `display`), po jednym na
+  gracza (`spr_players`: samolot, jego pocisk, czołg, rakieta helikoptera, pocisk czołgu),
+  wypełniane tylko w klatce obrazu (`spr_on`), w kolejności rysowania: pierwsza linia, liczba
+  linii, bajt, przesunięcie (0-7), szerokość i obrazek.
+- **Ich obrazki** (`shapes_make`, przy starcie): każda linia 1,5 raza szersza i przesunięta w
+  prawo o 0-7 punktów, o bajt więcej na linię. Pojedyncze: 12 punktów, według parzystości
+  pierwszego taktu (2, 1, 2, 1… albo 1, 2, 1, 2…), 3 bajty; podwójne 4 bajty; poczwórne 7. Linie
+  obiektów według rozmiaru (sm_map1, sm_map2, sm_map4: linia r kształtów kartridża na j) w banku
+  7: 168 pojedynczych linii × 16 bloków × 3 bajty, 40 podwójnych × 8 × 4, 80 poczwórnych × 8 × 7.
   Klatki graczy bez pustych linii u góry i u dołu (`pl_make`, `pl_trim`) w banku 6: 207 linii ×
-  16 × 3, rakieta × 8 × 4. Jedna linia pocisku na 16 sposobów w `bl_tab`.
-- **Rysowanie** (`spr_draw`, bank 2 od $9E00): sprite po sprite'cie według linii (`sd_order`):
-  włączany jest jego bank (obiektu 7: jego obraz według mapy, `.place`; gracza 6), potem 3, 4 lub
-  7 bajtów na linię przez OR albo 3 przez XOR; 3 bajty pocisku z rejestrów. ~155 taktów na
-  pojedynczą linię.
-- **Wcześniej**: pojedyncze były przesuwane rejestrami (~225 taktów na linię), podwójne i
-  poczwórne tabelami kolizji (HT); przy dwóch ekranach w banku 7 zostawały na obrazy tylko 52
-  bajty. Jeden ekran zwolnił bank 7, a przesunięcie wszystkich obrazów zawczasu zbiło spr_draw z
-  ~21 400 do ~18 300 taktów w wolnym obrazie.
+  16 × 3, rakieta × 8 × 4. Klatki czołgu z maską (jego punkty i sąsiednie) w banku 4 (`tk_make`).
+  Linia pocisku na 16 sposobów w `bl_tab`, 2 punkty szerokości przy każdej parzystości.
+- **Według obrazka**: skład paliwa i samolot gracza zawsze według obrazka parzystych taktów
+  (grubszego), balon według mieszanego (linki cienkie z obu stron: `sp_seta`, `sp_setb`); linie
+  mostu z ditheringiem $77 / $DD (`bd_make`), ciemniejsze niż droga.
+- **Rysowanie** (`spr_draw`, od $A000, kopiowane z banku 4 przy starcie): każdy wpis adres swojej
+  linii w ekranie A przez `sd_rlo` / `sd_rhi`, jego bank włączony (obiekt 7: obrazek przez mapę i
+  `sd_base`; gracz 6), potem według szerokości: 3 lub 4 bajty na linię przez `POP` i OR, 7 przez
+  OR, odrzutowce 3 przez XOR, czołg przez maskę (AND, potem OR), 3 bajty pocisku z rejestrów.
+  Linie idą na zmianę od lewej do prawej i z powrotem (nieparzyste linie obrazków przy starcie
+  zapisane odwrotnie, `zz_make`; kierunek pierwszej linii według bitu jej adresu): żadnego
+  `DEC L` z powrotem do początku linii.
+- **Wcześniej**: pojedyncze przesuwano rejestrami (~225 taktów na linię), podwójne i poczwórne
+  tablicami kolizji; potem wszystkie obrazki stały się gotowe przesunięte (~18 300 taktów w
+  wolnym obrazie), `POP` i adresy linii z tablicy, bez sortowania (kolejność stała), i linie na
+  zmianę: teraz ~13 200.
 
 ## Panel
-`pn_frame` (po każdej klatce gry): pozycje zmienione przez grę (`pf_dirty`), a po resecie
-wszystkie, 10 na klatkę; `char_put` stawia znak szerokości 12 punktów (jego glif poszerzony przy
-starcie w banku 6, `pn_widen`) na jego miejscu w ekranie A, nieparzysty od środka bajtu;
+`pn_frame` (po każdej klatce gry): pozycje, które zmieniła gra (`pf_dirty`), a po resecie
+wszystkie, po 10 na klatkę; `char_put` stawia znak szerokości 12 punktów (jego glif rozciągnięty
+przy starcie w banku 6, `pn_widen`) na jego miejsce w ekranie A, nieparzysty od połowy bajtu;
 `needle_put` igłę paliwa. W liniach 160-191; bez przewijanego napisu i logo.
 
 ## Dźwięk
-Czyste tony na AY (`sound_ay.asm`, kod wspólny z Nextem i TS-Conf w `src/ay_tones.asm`): kanał 1
-POKEY (sygnał startu, zdarzenia, sygnał mało paliwa, silnik) na A, 3 (strzał, życie dodatkowe)
-na C, 2 (rakieta helikoptera) i 4 (pocisk czołgu) na B. Po każdej klatce gry, od razu do układu.
-Bez szumu: wybuchów ani szumu rzeki.
+Wszystko na AY (`src/ay_one.asm`, `src/sound_ay_noise.asm`, wspólne z dźwiękiem TS-Conf i Nexta
+przy 3,5 MHz; czyste tony przez `src/ay_tones.asm`, jak na wszystkich maszynach): kanał POKEY 1
+(sygnał startu, zdarzenia, sygnał małego paliwa, silnik) na A, 3 (strzały, dodatkowe życie) na
+C, 2 (rakieta helikoptera, wybuchy) i 4 (pocisk czołgu) na B, 2 przed 4. Szum POKEY (17-bitowy
+licznik: dudnienie silnika, katastrofa, wybuchy, rozerwanie pocisku) to szum AY (najwolniejszy,
+okres 31) przez niski ton 16 × (AUDF + 1): szum tylko póki ton jest wysoki, więc dudni mniej
+więcej na tej samej wysokości co na Atari. Rakieta (4-bitowy licznik POKEY) to ton 27 × (AUDF +
+1) z szumem: brzęczenie. Po każdej klatce gry wypisywane są tylko zmienione rejestry (`ay_out`,
+`ay_shown`).
 
 ## Start i dyskietka
 - **Dyskietka** (`tools/mktrd.py`): `RIVERRAI.B` (BASIC: ładuje następny plik i go uruchamia),
-  `RIVERRAI.C` (program i bank 0 spakowane `lz_pack.lua`: ~12 000 bajtów), a z twoim ROM-em
-  `RIVERRAI.D`. `.scl` lub `.trd`.
-- **Rozpakowywanie** (`unpack.asm`): RIVERRAI.C jest ładowany 4K przed końcem programu;
-  rozpakowywacz kopiuje się do $6000 i rozpakowuje najpierw bank 0, potem program na plik.
-- **Kartridż** (`load_rom.asm`): przez TR-DOS (#3D13): stacja A, potem B, odczyt katalogu,
-  RIVERRAI.D (dowolna wielkość liter) do $A000. Błąd dyskietki (brak dyskietki, niesformatowana)
-  wraca bez pytania TR-DOS (jego droga do BASIC przechwycona). Bez pliku: komunikat, potem znowu
-  po klawiszu.
-- **Ekran**: atrybuty ekranu A czarne od startu do pierwszego obrazu (`pic_draw`); w tym czasie
-  robione są obrazy sprite'ów.
+  `RIVERRAI.C` (program, bank 0 i kod banku 4, spakowane przez `lz_pack.lua`), a z twoim ROM-em
+  `RIVERRAI.D`. `.scl` albo `.trd`.
+- **Rozpakowanie** (`unpack.asm`): RIVERRAI.C ładuje się poniżej końca programu; rozpakowywacz
+  kopiuje się na $6000 i rozpakowuje najpierw bank 0, potem program na plik.
+- **Kartridż** (`load_rom.asm`): przez TR-DOS (#3D13): stacja A, potem B, czytanie katalogu,
+  RIVERRAI.D (dowolną wielkością liter) na $A000. Błąd dyskietki (brak dyskietki, niesformatowana)
+  wraca bez pytania TR-DOS (jego wyjście do BASIC-a jest przechwycone). Bez pliku komunikat,
+  potem znowu po klawiszu. Potrzebna mu czcionka systemu ładuje się na tablice, które są
+  wypełniane dopiero, gdy rzeka płynie.
+- **Praca startu**: obrazki sprite'ów, znaki panelu, przesunięte dekoracje, klatki czołgu,
+  odwrócone nieparzyste linie obrazków, most z ditheringiem; potem kod banku 4 trafia na swoje
+  miejsce (`at_install`: `spr_draw`, kod koloru, szum AY), a na końcu `lt_install` kopiuje kod
+  niepotrzebny startowi (`render_late.asm`: kod prostych linii, dekoracje na linii, `sd_base`,
+  `pl_base`) na własny kod startu. Atrybuty ekranu A są czarne do pierwszego obrazu.
 
 ## Szybkość
-Takty wolnych obrazów (zajmujących 3 klatki), wymyślony gracz od mostu 5, nie może się rozbić
-(`PNOVER`, `tools/over.py`): ~151 700 na obraz wobec 143 360 w 2 klatkach.
+W kolorze, wymyślony gracz od mostu 5, niezniszczalny, 15 000 klatek: 97 obrazów z 7 499 zajmuje
+3 klatki; ich praca (`PNOVER`, `tools/over.py`) ~149 200 taktów na obraz wobec 143 360 w 2
+klatkach.
 
 | część | takty |
 |---|---|
-| kod linii (rzeka) | 38 100 |
-| `spr_draw` | 18 000 |
-| `dh_pf` (gracze wobec rzeki) | 9 500 |
-| `display` | 9 900 |
-| `cl_line` + `rl_run` + `rl_make` + `rl_draw` (nowe linie) | 17 700 |
-| `ds_edge_test` | 5 800 |
-| bloki między liniami | 4 500 |
-| `sp_set` | 4 300 |
-| `pic_sort` | 2 700 |
-| czekanie przed obrazem | 2 200 |
+| kod linii (rzeka) | 37 600 |
+| `spr_draw` | 13 200 |
+| `display` | 9 400 |
+| robienie nowych linii (`cq_body`, `cq_bank`, `cq_make`, `cl_line`, `rl_make`, `rl_run`, `draw_line`) | 16 000 |
+| `dh_pf` (gracze przeciw rzece) | 4 900 |
+| `ds_edge_test` | 4 400 |
+| bloki między liniami | 4 000 |
+| `sp_set` | 2 900 |
+| kolor (`at_go` i jego linie, `at_build`) | 3 900 |
+| czekanie przed obrazem | 3 000 |
 
-## Próbowane i odrzucone
-- **Dwa ekrany** (rysowanie w B, gdy pokazany jest A, zamiana przy INT): to, co port miał
-  wcześniej. Od mostu 5: 23,1 obrazu i 45,9 klatki gry na sekundę; jeden ekran ze wszystkim
-  powyżej: 23,2 i 46,1.
+`PNCYC` (klatki i praca każdego cyklu) i `tools/cycles.py` porównują dwie wersje cykl po cyklu w
+tej samej grze; tak zmierzono każdą zmianę poniżej.
+
+Co przyspieszyło pracę od pierwszej wersji (części wspólnego kodu w [../CODE.pl.md](../CODE.pl.md)):
+sprawdzanie krawędzi obiektu trzyma na slot najwęższą wodę na jego liniach (`es_tab`: obie
+przerwy, jego szerokość), czołg na przybrzeżnej drodze trzyma przerwy brzegu na swoich liniach i
+swój wynik, póki stoi, linie samolotu i czołgu przeciw rzece własną krótką pętlą, rakiety i
+pociski jednym prostokątem, obiekty powyżej wszystkich trzech sprite'ów pomijają swoje testy
+kolizji (`ds_lmin`), linie sprite'ów na zmianę (wyżej), linie koloru przed liniami rzeki.
+
+## Wypróbowane i odrzucone
+- **Dwa ekrany** (rysowanie w B, póki pokazywany jest A, przełączanie przy INT): tak było w porcie
+  wcześniej. Od mostu 5: 23,1 obrazu i 45,9 klatki gry na sekundę; jeden ekran wtedy: 23,2 i 46,1.
 - **Rysowanie w INT** po stałym czekaniu ~25 000 taktów: 21,8 i 43,4.
-- **Robienie kodu nowych linii w czekaniu**: linia zajmuje 4 000-9 500 taktów, a nic nie mówi, ile
-  minęło, więc mieszczą się najwyżej 2 linie i ~10 000 nadal jest czekane.
-- **Przygotowanie spr_draw w czekaniu** (adres, obraz i bank każdego sprite'a do listy): 6 100
-  taktów za 3 100 mniej rysowania, a ciężkie obrazy startowały za późno: 1 617 z 14 999 poza
-  swoimi oknami.
-- **Sortowanie sprite'ów od ostatniego wpisu**: drożej (4 000 wobec 2 600): sloty są przeważnie
-  już w kolejności od pierwszego.
+- **Robienie kodu nowych linii w czasie czekania**: linia zajmuje 4 000-9 500 taktów, a nic nie
+  mówi, ile minęło, więc mieszczą się najwyżej 2 linie, a ~10 000 i tak się czeka.
+- **Przygotowanie spr_draw w czasie czekania** (adres, obrazek i bank każdego sprite'a do listy):
+  6 100 taktów za 3 100 mniej rysowania, a ciężkie obrazy zaczynały się za późno.
+- **Sortowanie sprite'ów według linii**: stała kolejność (górne pierwsze) tak samo mieści się w
+  promieniu i nic nie kosztuje.
+- **Rozkładanie pracy na następne klatki** (część obrazu rysowana później): niepotrzebne; samej
+  pracy ma być mniej.
+- **Ponowne użycie kodu linii** zrobionej już wcześniej: sąsiednie linie różnią się wzorem
+  brzegu; takie same jak 2-4 linie wcześniej tylko w 13-20% przypadków.
+- **Rozwinięte `PUSH` odcinków** (wejście przez obliczony `JR`): większość odcinków ma 1-3
+  słowa, więc wyszło wolniej.
+- **Obcinanie pustych linii sprite'ów** do kolizji, według klatki albo największej klatki:
+  wolniejsze niż ich sprawdzanie.
+- **Niebieska woda** (papier 1): schodki atrybutów wzdłuż brzegu są zbyt widoczne.
