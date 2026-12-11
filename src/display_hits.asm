@@ -31,7 +31,7 @@
 ; end of its rows (dh_lists: the line after the last, past 255 255), X, size, sprite
 ; (collide's), first line, rows, clocks wide
 DH_SIZE		equ 9
-KIND_JET	equ 7			; the first live kind (hit_put; explosions 2-6)
+KIND_JET	equ 7			; the first live kind (display: explosions 2-6, no collisions)
 DH_SHELL	equ 0
 DH_TANK		equ DH_SIZE
 TKC_LAST	equ tk_cache		; dh_pf's, the tank on the bank road (it rides with the river,
@@ -365,31 +365,6 @@ dh_base:
 	sbc hl,de
 	ld (ix + 0),l
 	ld (ix + 1),h
-	ret
-
-; The current object's slot (ds_current) into hit byte HL (the bullet's, the shell's, the
-; plane's), the later over the earlier, but an explosion (kinds 2-6) not over a live object
-; (the C++ port's, not the original's). IY: the slot's kind. DE, BC kept
-hit_put:
-	ld a,(hl)
-	or a
-	jp m,.put			; (none yet)
-	ld a,(iy + 0)
-	cp KIND_JET
-	jr nc,.put			; (a live one: over any)
-	push de				; an explosion: over an explosion only
-	ld e,(hl)
-	ld d,0
-	push hl
-	ld hl,SLOT_KIND
-	add hl,de
-	ld a,(hl)
-	pop hl
-	pop de
-	cp KIND_JET
-	ret nc
-.put	ld a,(ds_current)
-	ld (hl),a
 	ret
 
 ; The end of sprite IX's rows (the line after the last; past 255: 255)

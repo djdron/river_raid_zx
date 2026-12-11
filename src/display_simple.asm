@@ -162,28 +162,37 @@ display:
 	cp d
 	jr nc,.next
 	TS_MEET DH_BULLET, 1F		; the bullet, the shell (not a bridge) and the plane against
+	ld a,(iy + 0)			; an explosion (kinds 2-6): none (the C++ port's: the game acts on none)
+	cp KIND_JET
+	jr c,1F
 	ld ix,dh_desc + DH_BULLET	; object's first, D: past its last; the sprite's first, +6,
 	call dh_obj			; and past its last, +2: dh_obj's own test, without the
 	ld de,(ds_l1)			; call)
 	jr z,1F
-	ld hl,HIT_BULLET_OBJECT
-	call hit_put
+	ld a,(ds_current)
+	ld (HIT_BULLET_OBJECT),a
 1:	ld a,(ds_flags)
 	and $80
 	jr nz,1F
 	TS_MEET DH_SHELL, 1F
+	ld a,(iy + 0)			; (an explosion: none)
+	cp KIND_JET
+	jr c,1F
 	ld ix,dh_desc + DH_SHELL
 	call dh_obj
 	ld de,(ds_l1)
 	jr z,1F
-	ld hl,HIT_SHELL_OBJECT
-	call hit_put
+	ld a,(ds_current)
+	ld (HIT_SHELL_OBJECT),a
 1:	TS_MEET DH_PLANE, .next
+	ld a,(iy + 0)			; (an explosion: none)
+	cp KIND_JET
+	jr c,.next
 	ld ix,dh_desc + DH_PLANE
 	call dh_obj
 	jr z,.next
-	ld hl,HIT_PLANE_OBJECT
-	call hit_put
+	ld a,(ds_current)
+	ld (HIT_PLANE_OBJECT),a
 .next	inc iy				; (the slot's number: IY's low byte, SLOT_KIND starting a
 	ld a,iyl			; page)
 	ld (ds_current),a
