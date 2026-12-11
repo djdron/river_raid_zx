@@ -174,8 +174,9 @@ rl_make:
 	jr z,1F
 	call cq_deco
 	ld a,(cq_on)
-	or a
-	jp nz,dk_putb
+	dec a
+	jp z,dk_putb
+	jp p,dk_putbx			; (2: a shore's piece's word under it too)
 1:	ld a,1				; else its picture in rl_buf, the row over it
 	ld (rl_deco),a
 	ld de,rl_buf
@@ -373,6 +374,48 @@ dk_putb:
 	djnz 1B
 	BANK GAME_BANK
 	ret
+; ... and a shore's piece's word under it too (cq_deco's cq_on 2): the row over that word in
+; cq_pieces' (cq_ovp; cq_fix: back for the next line), its words in the bank's run without it
+dk_putbx:
+	call dk_putb
+	ld a,(dk_bank)
+	ld bc,P7FFD
+	out (c),a
+	ld a,(cq_w0)
+	ld b,a
+	ld a,(cq_ovk)
+	sub b
+	add a,a
+	add a,a
+	ld e,a
+	ld d,0
+	ld hl,(dk_m)
+	add hl,de
+	ld de,(cq_ovw)
+	ld a,e
+	and (hl)
+	inc hl
+	or (hl)
+	inc hl
+	ld e,a
+	ld a,d
+	and (hl)
+	inc hl
+	or (hl)
+	ld hl,(cq_ovp)
+	ld (hl),e
+	inc l
+	ld (hl),a
+	ld hl,cq_w1
+	ld a,(cq_ovt)
+	dec a
+	jr z,1F
+	dec hl
+	inc (hl)
+	jr 2F
+1:	dec (hl)
+2:	BANK GAME_BANK
+	ret
 
 ; The decoration's row (dk_find's) on rl_buf's words (rl_draw's line): each AND its mask, OR
 ; its picture
@@ -433,8 +476,9 @@ cl_line:
 	or a
 	jr nz,2F
 	ld a,(cq_on)
-	or a
-	jp nz,cq_body
+	dec a
+	jp z,cq_body
+	jp p,cq_bodyx			; (2: a piece's word under a decoration's row)
 	jp cr_body
 2:
 	ld de,rl_buf + ROW_BYTES - 1	; DE: the word's D (its E before it)
@@ -1419,6 +1463,10 @@ cq_hi:		ds 1			; the patterns' pieces,
 cq_on:		ds 1			; the line by them (cl_line: cq_body)
 cq_w0:		ds 1			; a decoration's words on it (dk_find): its first, its last
 cq_w1:		ds 1			; (255: none)
+cq_ovk:		ds 1			; cq_deco's: a shore's piece's word under its row: its place,
+cq_ovt:		ds 1			; which (1 the shore after the run, 2 before),
+cq_ovw:		ds 2			; the word (cq_fix: back),
+cq_ovp:		ds 2			; its place in cq_pieces' (dk_putbx: the row over it there)
 dk_m:		ds 2			; dk_find: its mask's place (its picture's bytes after each),
 dk_n:		ds 1			; its bytes,
 dk_bank:	ds 1			; their bank ($7FFD's)

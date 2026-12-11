@@ -209,58 +209,162 @@ pn_deco:
 
 ; A decoration's row on a simple line (cq_make's; dk_find's words) in one of the bank's runs
 ; (left of the first shore, between the second and the third, right of the last): its words
-; over the bank's (dk_putb: in rl_buf; cq_bank: they in the run). Else cq_on 0
-cq_deco:
-	ld de,(cq_w0)			; E, D: its first and last word
-	ld a,(cq_x)			; left of the first shore's words
+; over the bank's (dk_putb: in rl_buf; cq_bank: they in the run). Its last word may be the
+; next shore's piece's first one, or its first the shore before's last (by the water, its
+; others in the run): cq_on 2, the piece's word in cq_pieces' (cq_ovp: dk_putbx puts the row
+; over it there for this line, cq_fix puts it back: cq_ovw), its place (cq_ovk), which (cq_ovt:
+; 1 the shore after it, 2 the one before; the other shore that side not the same piece). Else
+; cq_on 0
+	macro CQ_WORD			; A: a dot's word (A / 16)
 	rrca
 	rrca
 	rrca
 	rrca
 	and $0F
+	endm
+cq_deco:
+	ld de,(cq_w0)			; E, D: its first and last word
+	ld a,(cq_x)			; left of the first shore's words
+	CQ_WORD
 	ld h,a
 	ld a,d
 	cp h
-	jr c,.in
-	ld a,(cq_k)			; right of the last's
+	ret c
+	jr nz,.r
+	ld a,e				; its last the first shore's piece's first (its first before)
+	cp h
+	jr nc,.no
+	ld c,0
+	jr .ovr
+.r	ld a,(cq_k)			; right of the last's
 	add a,low cq_x - 1
 	ld l,a
 	ld h,high cq_x
 	ld a,(hl)
 	add a,5
-	rrca
-	rrca
-	rrca
-	rrca
-	and $0F
+	CQ_WORD
 	cp e
-	jr c,.in
-	ld a,(cq_k)			; between the second's and the third's
+	ret c
+	jr nz,.m
+	cp d				; its first the last shore's piece's last (its last after)
+	jr nc,.no
+	ld a,(cq_k)
+	dec a
+	ld c,a
+	jr .ovl
+.m	ld a,(cq_k)			; between the second's and the third's
 	cp 4
 	jr nz,.no
 	ld a,(cq_x + 1)
 	add a,5
-	rrca
-	rrca
-	rrca
-	rrca
-	and $0F
-	cp e
-	jr nc,.no
+	CQ_WORD
+	ld b,a
 	ld a,(cq_x + 2)
-	rrca
-	rrca
-	rrca
-	rrca
-	and $0F
+	CQ_WORD
 	ld h,a
+	ld a,b
+	cp e
+	jr z,.m1
+	jr nc,.no
 	ld a,d
 	cp h
-	jr c,.in
+	ret c
+	jr nz,.no
+	ld a,e				; its last the third shore's piece's first
+	cp h
+	jr nc,.no
+	ld c,2
+	jr .ovr
+.m1	ld a,d				; its first the second shore's piece's last
+	cp h
+	jr nc,.no
+	cp e
+	jr z,.no
+	ld c,1
+	jr .ovl
 .no	xor a
 	ld (cq_on),a
 	ret
-.in	ret
+.ovr	ld a,d				; the shore C's piece's first word (its code's last: LD DE at
+	ld (cq_ovk),a			; 4 if 2 words, else 0)
+	call .pc
+	ret z
+	ld a,b
+	cp 11
+	ld a,1
+	jr c,1F
+	ld a,5
+1:	add a,l
+	ld l,a
+	ld a,1
+	jr .ov
+.ovl	ld a,e				; the shore C's piece's last word (its code's first)
+	ld (cq_ovk),a
+	call .pc
+	ret z
+	set 7,l
+	inc l
+	ld a,2
+.ov	ld (cq_ovt),a
+	ld (cq_ovp),hl
+	ld a,(hl)
+	ld (cq_ovw),a
+	inc l
+	ld a,(hl)
+	ld (cq_ovw + 1),a
+	ld a,2
+	ld (cq_on),a
+	ret
+.pc	ld a,(cq_k)			; the other shore that side (C xor 2) its piece the same: no
+	cp 4				; (Z, cq_on 0)
+	jr nz,1F
+	ld a,c
+	xor 2
+	add a,low cq_x
+	ld l,a
+	ld h,high cq_x
+	ld a,(hl)
+	ld b,a
+	ld a,c
+	add a,low cq_x
+	ld l,a
+	ld a,(hl)
+	xor b
+	and $0F
+	jr z,.no
+1:	ld a,c				; HL: the shore C's piece's code (cq_pieces' 8 o), B: o (NZ)
+	assert high cq_x == high (cq_x + 3)
+	add a,low cq_x
+	ld l,a
+	ld h,high cq_x
+	ld a,(hl)
+	and $0F
+	ld b,a
+	add a,a
+	add a,a
+	add a,a
+	ld l,a
+	ld a,(cq_hi)
+	ld h,a
+	or a				; (NZ: cq_hi's never 0)
+	ret
+
+; A piece's word under a decoration's row (cq_deco's cq_on 2): cq_body as cq_on 1, its end
+; at cq_fix (its last jump changed for this line)
+cq_bodyx:
+	ld de,cq_fix
+	ld (cq_body.end + 1),de
+	jp cq_body
+cq_fix:
+	ld de,cl_line.end
+	ld (cq_body.end + 1),de
+	ld de,(cq_ovp)			; the piece's word back
+	ld a,(cq_ovw)
+	ld (de),a
+	inc e
+	ld a,(cq_ovw + 1)
+	ld (de),a
+	jp cl_line.end
 
 ; A bank's run's A whole words (from IXL down; cl_line's HL): a decoration's words in it
 ; (cq_w0 to cq_w1) from rl_buf (LD DE,nn and PUSH DE each), the run's on each side of them
@@ -330,7 +434,7 @@ cq_body:
 	CQ_SHORE 0, 0, 0
 	ld a,ixl
 	call cq_bank
-	jp cl_line.end
+.end	jp cl_line.end			; (cq_bodyx's: cq_fix)
 
 
 ; (spr_draw's .on) an object's picture's place: its map's (B: + 4 the odd clock's, C: its row)
