@@ -349,9 +349,17 @@ dk_putb:
 	ld hl,(dk_m)
 	ld a,(dk_n)
 	ld b,a
+	srl b				; (its words: 2 bytes each)
 	ld a,(rl_bank)
 	ld c,a
 1:	ld a,c				; (its mask's byte, then its picture's)
+	and (hl)
+	inc hl
+	or (hl)
+	inc hl
+	ld (de),a
+	inc e
+	ld a,c
 	and (hl)
 	inc hl
 	or (hl)
@@ -808,16 +816,12 @@ rl_banks:
 	cp (hl)
 	call nz,rl_cache
 .col	ld a,(rl_ph)			; its place's: the bank's pattern, its PUSH
-	ld e,a
-	ld d,0
-	ld hl,rl_c4
-	add hl,de
+	add a,low rl_c4
+	ld l,a
+	ld h,high rl_c4
 	ld a,(hl)
 	ld (rl_bank),a
-	inc hl
-	inc hl
-	inc hl
-	inc hl
+	set 2,l
 	ld a,(hl)
 	ld (rl_bop),a
 	ret
@@ -1498,6 +1502,7 @@ rl_col:		ds 1			; the line's colour (rl_banks: the Atari's)
 rl_ph:		ds 1			; its place's last 2 bits (its patterns: rl_banks)
 tk_t0:		ds 8			; the tank's frames' first rows in TK_BANK (tk_make)
 rl_bop:		ds 1			; the bank's words: PUSH BC, PUSH AF (pic_draw's), else 0 (CQ_RUN)
+	align 8				; (rl_banks: + its place, then set 2: rl_o4's)
 rl_c4:		ds 4			; the lines' colour's patterns by their place (rl_cache),
 rl_o4:		ds 4			; their PUSH
 rl_road:	ds 1			; the bank's pattern's pieces (rl_banks)
