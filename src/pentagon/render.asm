@@ -175,7 +175,7 @@ rl_make:
 	call cq_deco
 	ld a,(cq_on)
 	or a
-	jp nz,dk_put
+	jp nz,dk_putb
 1:	ld a,1				; else its picture in rl_buf, the row over it
 	ld (rl_deco),a
 	ld de,rl_buf
@@ -185,27 +185,30 @@ rl_make:
 ; A decoration's row on the line being made (pn_deco's: its 4-clock groups c from pd_byte - 5,
 ; 6 dots each from dot 6 c), by its block (dk_gen's: made moved; its row's, its first group's
 ; last 3 bits'): its words on the river (cq_w0 to cq_w1), their mask's place (dk_m: each
-; byte its picture's after it), bytes (dk_n), bank (dk_bank). Z: none (its row not known: pd_row 255)
+; byte its picture's after it), bytes (dk_n), bank (dk_bank). Z: none on the river
 dk_find:
-	ld a,(pd_row)
-	inc a
-	ret z
-	dec a				; the row after the last one's, the same byte and width (most
-	ld b,a				; lines: dkc_*): its block a row on, the words the same
-	ld a,(dkc_row)
-	inc a
-	cp b
-	jr nz,.new
-	ld a,(pd_byte)
-	ld hl,dkc_byte
-	cp (hl)
-	jr nz,.new
+	ld hl,(pd_bitmap)		; the row after the last one's, the same byte and width (most
+	ex de,hl			; lines: dkc_*): its block a row on, the words the same
 	ld a,(pd_width)
-	inc hl
+	ld c,a
+	ld hl,dkc_width
 	cp (hl)
 	jr nz,.new
-	ld a,b
-	ld (dkc_row),a
+	dec hl
+	ld a,(pd_byte)
+	cp (hl)
+	jr nz,.new
+	ld hl,(dkc_bitmap)
+	ld a,c
+	add a,l
+	ld l,a
+	adc a,h
+	sub l
+	ld h,a
+	or a
+	sbc hl,de
+	jr nz,.new
+	ld (dkc_bitmap),de
 	ld hl,(dkc_w0)
 	ld (cq_w0),hl
 	ld a,l
@@ -216,12 +219,36 @@ dk_find:
 	add hl,de
 	ld (dk_m),hl
 	ret				; (NZ)
-.new	ld a,b
-	ld (dkc_row),a
+.new	ld (dkc_bitmap),de
 	ld a,(pd_byte)
 	ld (dkc_byte),a
-	ld a,(pd_width)
+	ld a,c
 	ld (dkc_width),a
+	ld l,a				; its row: its bytes' place from its first's, by W (DE - first)
+	ld h,0				; / W: its first rows the most
+	add hl,hl
+	ld a,low ROM_DECO_BITMAP
+	add a,l
+	ld l,a
+	adc a,high ROM_DECO_BITMAP
+	sub l
+	ld h,a
+	ld a,(hl)
+	inc hl
+	ld h,(hl)
+	ld l,a
+	ex de,hl
+	or a
+	sbc hl,de
+	ld b,0
+	ld e,c
+	ld d,b
+	jr 2F
+1:	inc b
+2:	sbc hl,de			; (no carry before: the first's)
+	jr nc,1B
+	ld a,b
+	ld (dk_row),a
 	ld hl,$FFFF			; (none yet)
 	ld (dkc_w0),hl
 	ld a,(pd_byte)			; C: its first group + 8
@@ -250,7 +277,7 @@ dk_find:
 	ld d,(hl)
 	inc hl
 	ld b,(hl)			; its words (nw)
-	ld a,(pd_row)			; DE: its row's block: its first + row * nw * 4
+	ld a,(dk_row)			; DE: its row's block: its first + row * nw * 4
 	ld l,a
 	ld h,0
 	push de
@@ -320,7 +347,35 @@ dk_find:
 	or 1				; (NZ)
 	ret
 
-; The decoration's row (dk_find's) on rl_buf's words: each AND its mask, OR its picture
+; The decoration's row (dk_find's) over the bank (cq_deco's: in its run) into rl_buf's words:
+; the bank's pattern each byte AND its mask, OR its picture
+dk_putb:
+	ld a,(dk_bank)
+	ld bc,P7FFD
+	out (c),a
+	ld a,(cq_w0)
+	add a,a
+	add a,low rl_buf
+	ld e,a
+	ld d,high rl_buf
+	ld hl,(dk_m)
+	ld a,(dk_n)
+	ld b,a
+	ld a,(rl_bank)
+	ld c,a
+1:	ld a,c				; (its mask's byte, then its picture's)
+	and (hl)
+	inc hl
+	or (hl)
+	inc hl
+	ld (de),a
+	inc e
+	djnz 1B
+	BANK GAME_BANK
+	ret
+
+; The decoration's row (dk_find's) on rl_buf's words (rl_draw's line): each AND its mask, OR
+; its picture
 dk_put:
 	ld a,(dk_bank)
 	ld bc,P7FFD
@@ -1367,11 +1422,12 @@ cq_w1:		ds 1			; (255: none)
 dk_m:		ds 2			; dk_find: its mask's place (its picture's bytes after each),
 dk_n:		ds 1			; its bytes,
 dk_bank:	ds 1			; their bank ($7FFD's)
-dkc_row:	db 0			; dk_find's last: its row,
+dkc_bitmap:	dw 0			; dk_find's last: its bytes,
 dkc_byte:	db 0			; byte,
 dkc_width:	db 0			; width,
 dkc_w0:		dw $FFFF		; words (cq_w0, cq_w1; $FF: none),
 dkc_step:	dw 0			; its blocks' distance (4 nw)
+dk_row:		ds 1			; dk_find's: a new one's row
 rl_pd:		ds 1			; a decoration's row on the line (pncheck)
 rl_col:		ds 1			; the line's colour (rl_banks: the Atari's)
 rl_ph:		ds 1			; its place's last 2 bits (its patterns: rl_banks)
@@ -1405,7 +1461,6 @@ pd_on:		ds 1			; a decoration's row on the line being made (pn_deco),
 pd_byte:	ds 1			; its byte,
 pd_width:	ds 1			; its width,
 pd_bitmap:	ds 2			; its bytes
-pd_row:		ds 1			; its row (255: not known)
 sd_next:	ds 1			; the next entry
 sd_sp:		ds 2			; the stack (the tank's rows by POP)
 pc_code:	ds 2			; pic_draw: the first row's code,

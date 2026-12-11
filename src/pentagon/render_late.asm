@@ -193,54 +193,23 @@ cq_make:
 ; ------------------------------------------------------------------------------------------
 ; A decoration on the bank (river_gen's dl_deco: its row on the line being made, D its byte,
 ; DECO_WIDTH bytes from DECO_BITMAP, 2 bits a dot: 0 black, 1 the bank, 2 the edge, 3 the
-; water) for render_line, which puts it into the line's picture (page $8000: bank 0's full). HL, DE,
-; BC kept
+; water) for render_line, which puts it into the line's picture (dk_find: its row from
+; its bytes' place). HL, DE, BC kept
 pn_deco:
 	ld (pd_width),a
 	ld a,d
 	ld (pd_byte),a
-	exx				; (HL, DE, BC kept: the shadow ones spent)
-	ld a,(pd_width)			; its row (pd_row): 0 at its first bytes, the last one's next
-	add a,a				; after the last one's, else not known (255)
-	ld l,a
-	ld h,0
-	ld bc,ROM_DECO_BITMAP
-	add hl,bc
-	ld c,(hl)
-	inc hl
-	ld b,(hl)
-	ld de,(DECO_BITMAP)
-	ld h,d
-	ld l,e
-	or a
-	sbc hl,bc
-	ld a,0
-	jr z,2F
-	ld hl,(pd_bitmap)
-	ld a,(pd_width)
-	add a,l
-	ld l,a
-	adc a,h
-	sub l
-	ld h,a
-	or a
-	sbc hl,de
-	ld a,255
-	jr nz,2F
-	ld a,(pd_row)
-	cp 255
-	jr z,2F
-	inc a
-2:	ld (pd_row),a
-	ld (pd_bitmap),de
-	exx
 	ld a,1
 	ld (pd_on),a
+	exx				; (HL kept: the shadow one spent)
+	ld hl,(DECO_BITMAP)
+	ld (pd_bitmap),hl
+	exx
 	ret
 
 ; A decoration's row on a simple line (cq_make's; dk_find's words) in one of the bank's runs
-; (left of the first shore, between the second and the third, right of the last): rl_buf's
-; words there the bank (dk_put: the row over them; cq_bank: they in the run). Else cq_on 0
+; (left of the first shore, between the second and the third, right of the last): its words
+; over the bank's (dk_putb: in rl_buf; cq_bank: they in the run). Else cq_on 0
 cq_deco:
 	ld de,(cq_w0)			; E, D: its first and last word
 	ld a,(cq_x)			; left of the first shore's words
@@ -291,21 +260,7 @@ cq_deco:
 .no	xor a
 	ld (cq_on),a
 	ret
-.in	ld a,e
-	add a,a
-	add a,low rl_buf
-	ld l,a
-	ld h,high rl_buf
-	ld a,d
-	sub e
-	inc a
-	add a,a
-	ld b,a
-	ld a,(rl_bank)
-1:	ld (hl),a
-	inc l
-	djnz 1B
-	ret
+.in	ret
 
 ; A bank's run's A whole words (from IXL down; cl_line's HL): a decoration's words in it
 ; (cq_w0 to cq_w1) from rl_buf (LD DE,nn and PUSH DE each), the run's on each side of them

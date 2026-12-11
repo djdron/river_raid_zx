@@ -496,7 +496,7 @@ int main(int argc, char **argv) {
 	// A line's 30 bytes from its numbers (rl_n) and patterns, as rl_draw draws them: runs of the
 	// bank, the edge, the water, each from the last one's end to clock A's dot (rl_dots)
 	const uint16_t rlPdAt = symbol(dir, "rl_pd"), rlNAt = symbol(dir, "rl_n"), rlDotsAt = symbol(dir, "rl_dots");
-	const uint16_t pdByteAt = symbol(dir, "pd_byte"), pdWidthAt = symbol(dir, "pd_width"), pdBitmapAt = symbol(dir, "pd_bitmap"), pdRowAt = symbol(dir, "pd_row");
+	const uint16_t pdByteAt = symbol(dir, "pd_byte"), pdWidthAt = symbol(dir, "pd_width"), pdBitmapAt = symbol(dir, "pd_bitmap");
 	const uint16_t rlBankAt = symbol(dir, "rl_bank"), rlEdgeAt = symbol(dir, "rl_edge"), rlWaterAt = symbol(dir, "rl_water");
 	auto lineFromNumbers = [&](uint8_t out[30]) {
 		uint8_t nn[8];
@@ -539,7 +539,6 @@ int main(int argc, char **argv) {
 				const uint16_t bm = uint16_t(memAt(pdBitmapAt) | memAt(uint16_t(pdBitmapAt + 1)) << 8);
 				const uint16_t first = uint16_t(memAt(uint16_t(0xBBF0 + 2 * w)) | memAt(uint16_t(0xBBF1 + 2 * w)) << 8);
 				const int row = (bm - first) / w;
-				if (memAt(pdRowAt) != row) slotError("a decoration's row not known");
 				const uint8_t pat[4] = {0, memAt(rlBankAt), uint8_t(row & 1 ? 0x55 : 0xAA), uint8_t((row & 3) == 1 ? 0x22 : (row & 3) == 3 ? 0x88 : 0x00)};   // (its water dotted: a shade of its own)
 				for (int j = 0; j < w; j++) {
 					const int c = c0 + j;
