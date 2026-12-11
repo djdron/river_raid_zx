@@ -6,7 +6,7 @@
 ; (4 clocks) with the bank on one side, the water on the other, in words of their own: their
 ; first dots (cq_x), 2 or 4 (cq_k), the patterns' pieces (cq_hi). cq_on: 0 if not simple
 ; (flashing, a small island, an edge at the river's end, two shores in a
-; word: rr_make)
+; word: rr_make; but the second's and the third's: cq_on 3)
 cq_make:
 	xor a
 	ld (cq_on),a
@@ -61,6 +61,11 @@ cq_make:
 	add a,5
 	and $F0
 	cp h
+	jr c,3F
+	ret nz
+	ld a,b				; the second's piece's last word the third's first (a narrow
+	add a,5				; island; the bank between them: cq_on 3, cq_bodyj)
+	cp e
 	ret nc
 	ld a,d
 	and $F0
@@ -70,7 +75,18 @@ cq_make:
 	and $F0
 	cp h
 	ret nc
-	ld (cq_x),bc
+	ld a,2
+	ld (cq_on),a
+	jr 4F
+3:	ld a,d
+	and $F0
+	ld h,a
+	ld a,e
+	add a,5
+	and $F0
+	cp h
+	ret nc
+4:	ld (cq_x),bc
 	ld (cq_x + 2),de
 	ld a,4
 	jr 2F
@@ -90,8 +106,8 @@ cq_make:
 	ld (cq_x),bc
 	ld a,2
 2:	ld (cq_k),a
-	ld a,1
-	ld (cq_on),a
+	ld hl,cq_on			; (1, or 3: cq_bodyj's)
+	inc (hl)
 	ret
 
 ; A run's A whole words (from IXL down) of the pattern at P: LD DE,nn, PUSH DE each; the bank's
@@ -328,6 +344,105 @@ cq_deco:
 	ld a,(cq_hi)
 	ld h,a
 	or a				; (NZ: cq_hi's never 0)
+	ret
+
+; A narrow island's line (cq_make's cq_on 3): the second shore's piece's last word the third's
+; first, both pieces in it (cq_join: the second's dots before the third's edge's, the
+; third's from it), no run between them
+cq_bodyj:
+	ld ixl,ROW_BYTES / 2
+	CQ_SHORE 3, 1, 128
+	call cq_join
+	CQ_SHORE 2, 0, 0
+	ld de,(cq_jp)			; (the third's piece's word back)
+	ld a,(cq_jw)
+	ld (de),a
+	inc e
+	ld a,(cq_jw + 1)
+	ld (de),a
+	ld a,(cq_x + 1)			; the second's: its word before the joined one, if 2
+	ld e,a
+	rrca
+	rrca
+	rrca
+	rrca
+	and $0F
+	ld ixl,a
+	ld a,e
+	and $0F
+	cp 11
+	jr c,1F
+	add a,a
+	add a,a
+	add a,a
+	add a,128 + 4
+	ld e,a
+	ld a,(cq_hi)
+	ld d,a
+	ex de,hl
+	ldi
+	ldi
+	ldi
+	ldi
+	ex de,hl
+1:	CQ_SHORE 0, 0, 0
+	ld a,ixl
+	call cq_bank
+	jp cl_line.end
+; The joined word in the third's piece's first word's place (cq_jp; cq_jw: its own; HL kept)
+cq_join:
+	push hl
+	ld a,(cq_x + 1)			; DE: the second's piece's last word (its code's first)
+	and $0F
+	add a,a
+	add a,a
+	add a,a
+	add a,128 + 1
+	ld l,a
+	ld a,(cq_hi)
+	ld h,a
+	ld e,(hl)
+	inc l
+	ld d,(hl)
+	ld a,(cq_x + 2)			; HL: the third's piece's first word (its code's last), C: o
+	and $0F
+	ld c,a
+	add a,a
+	add a,a
+	add a,a
+	ld b,a
+	ld a,c
+	cp 11
+	ld a,1
+	jr c,1F
+	ld a,5
+1:	add a,b
+	ld l,a
+	ld (cq_jp),hl
+	push hl
+	ld a,c				; B, C: the dots before o (cr_masks)
+	add a,low cr_masks
+	ld l,a
+	ld h,high cr_masks
+	ld b,(hl)
+	add a,32
+	ld l,a
+	ld c,(hl)
+	pop hl
+	ld a,(hl)			; the second's before them, the third's from them
+	ld (cq_jw),a
+	xor e
+	and b
+	xor (hl)
+	ld (hl),a
+	inc l
+	ld a,(hl)
+	ld (cq_jw + 1),a
+	xor d
+	and c
+	xor (hl)
+	ld (hl),a
+	pop hl
 	ret
 
 ; A piece's word under a decoration's row (cq_deco's cq_on 2): cq_body as cq_on 1, the

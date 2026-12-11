@@ -156,15 +156,17 @@ rl_make:
 	call dk_find			; a decoration's row on it: none on the river, by its shores or
 	jp z,rl_lines			; its runs
 	call cq_make			; a simple line, the row in a bank's run: by its shores, the row
-	ld a,(cq_on)			; over the bank's words
-	or a
-	jr z,1F
+	ld a,(cq_on)			; over the bank's words (not a narrow island's: cq_on 3)
+	dec a
+	jr nz,1F
 	call cq_deco
 	ld a,(cq_on)
 	dec a
 	jp z,dk_putb
 	jp p,dk_putbx			; (2: a shore's piece's word under it too)
-1:	ld a,1				; else its picture in rl_buf, the row over it
+1:	xor a				; else its picture in rl_buf, the row over it
+	ld (cq_on),a
+	inc a
 	ld (rl_deco),a
 	ld de,rl_buf
 	call rl_draw
@@ -467,7 +469,9 @@ cl_line:
 	ld a,(cq_on)			; by its shores (rl_make), else from its runs, or rl_buf's
 	dec a
 	jp z,cq_body
-	jp p,cq_bodyx			; (2: a piece's word under a decoration's row)
+	dec a
+	jp z,cq_bodyx			; (2: a piece's word under a decoration's row)
+	jp p,cq_bodyj			; (3: a narrow island's)
 	ld bc,$FFFF			; BC: the word in DE ($FFFF: none yet, DE never loaded so)
 	ld a,(rl_deco)
 	or a
@@ -1432,6 +1436,7 @@ ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:
 					; pages; ov_exp4: quadrupled, in the Atari's RAM's $0600-)
 	align 64
 cr_masks:				; cr_body's: a word's dots before b (E; D at + 32)
+	assert high cr_masks == high (cr_masks + 48)
 	db $00, $80, $C0, $E0, $F0, $F8, $FC, $FE, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
 	ds 15
 	db $00, $00, $00, $00, $00, $00, $00, $00, $00, $80, $C0, $E0, $F0, $F8, $FC, $FE, $FF
@@ -1488,6 +1493,8 @@ cq_ovw:		ds 2			; the word (cq_fix: back),
 cq_ovp:		ds 2			; its place in cq_pieces',
 cq_ovm:		ds 2			; the row over it (dk_putbx),
 cq_ova:		ds 1			; when it goes there (cq_deco)
+cq_jp:		dw 0			; cq_join's: the third shore's piece's first word's place,
+cq_jw:		dw 0			; its own
 dk_m:		ds 2			; dk_find: its mask's place (its picture's bytes after each),
 dk_n:		ds 1			; its bytes,
 dk_bank:	ds 1			; their bank ($7FFD's)
