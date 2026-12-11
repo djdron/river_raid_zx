@@ -632,9 +632,10 @@ int main(int argc, char **argv) {
 		if (a != atari + std::get<1>(m)) moved.push_back({a, std::get<1>(m), std::get<2>(m)});
 	}
 	// PNCYC=file: each cycle (a picture's): its number, its frames, its work's ticks (not the HALT's,
-	// not main_frame's wait): the same game, cycle by cycle, for two builds (tools/cycles.py)
+	// not main_frame's wait), the wait's (work + wait: past 2 frames' ticks, 3 frames): the same
+	// game, cycle by cycle, for two builds (tools/cycles.py)
 	FILE *cycFile = std::getenv("PNCYC") ? std::fopen(std::getenv("PNCYC"), "w") : nullptr;
-	long cycN = 0; long long cycWork = 0, cycWaitT = -1;
+	long cycN = 0; long long cycWork = 0, cycWaitT = -1, cycWait = 0;
 	auto runTo = [&](uint16_t hook) {
 		for (long n = 0; n < 50000000L; n++) {
 			const uint16_t pc0 = comp->cpu->regPC;
@@ -676,7 +677,7 @@ int main(int argc, char **argv) {
 			if (!comp->cpu->flgHALT) { busyTicks += comp->tickTotal - t0; cycWork += comp->tickTotal - t0; }
 			if (cycFile) {   // (PNCYC) the wait before the picture is not work
 				if (pc == waitAt) cycWaitT = comp->tickTotal;
-				else if (pc == picDrawAt && cycWaitT >= 0) { cycWork -= comp->tickTotal - cycWaitT; cycWaitT = -1; }
+				else if (pc == picDrawAt && cycWaitT >= 0) { cycWork -= comp->tickTotal - cycWaitT; cycWait += comp->tickTotal - cycWaitT; cycWaitT = -1; }
 			}
 			if (pc == shownHook) {   // a picture drawn
 				if (firstShown < 0) firstShown = comp->tickTotal;
@@ -698,8 +699,8 @@ int main(int argc, char **argv) {
 					for (int i : slowTouched) { slowSum[w][i] += slowCur[i]; slowCur[i] = 0; }
 					slowTouched.clear();
 				}
-				if (cycFile && lastCycle >= 0) std::fprintf(cycFile, "%ld %d %lld\n", cycN, k, cycWork);
-				cycN++; cycWork = 0; cycWaitT = -1;
+				if (cycFile && lastCycle >= 0) std::fprintf(cycFile, "%ld %d %lld %lld\n", cycN, k, cycWork, cycWait);
+				cycN++; cycWork = 0; cycWaitT = -1; cycWait = 0;
 				lastCycle = t;
 			}
 			if (pc == lineHook) linesNow++;
