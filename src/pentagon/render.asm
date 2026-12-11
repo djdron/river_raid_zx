@@ -1253,6 +1253,7 @@ o4		equ o2 + 8 * O2_N * 4	; (s: + s O4_N 7)
 pn_wfont	equ $C000		; (bank PL_BANK) the panel's characters made wide (pn_widen)
 pl		equ pn_wfont + 64 * 16	; (block b: + b PL_N 3)
 pl_missile	equ pl + 16 * PL_N * 3	; (s: + 4 s)
+pn_wofont	equ pl_missile + 8 * 4	; (bank PL_BANK) pn_wfont's, the dots 4 on (pn_widen)
 S1_ODD		equ $A800		; (the start's only, till pn_widen: over the cartridge's 6502
 D3		equ $AA00		; code, not used, where cq_road's go later)
 S1_EVEN		equ $AD00
@@ -1261,7 +1262,7 @@ dk_tab		equ $A700		; dk_gen: per decoration's width 3-10 and its first dot's pla
 					; ($7FFD's), the first's place, their words (nw); 256 bytes over
 					; the cartridge's 6502 code too
 	assert dk_tab + 256 <= cq_road
-	assert o4 + 8 * O4_N * 7 <= $10000 && pl_missile + 8 * 4 <= $10000 && (low pn_wfont & 15) == 0
+	assert o4 + 8 * O4_N * 7 <= $10000 && pn_wofont + 64 * 16 <= $10000 && (low pn_wfont & 15) == 0
 	assert S1_EVEN + 512 <= $B48D	; (the cartridge's data from there)
 ; ------------------------------------------------------------------------------------------
 ; The panel (panel_pn.asm): a character, the needle into screen A
@@ -1283,97 +1284,81 @@ dk_tab		equ $A700		; dk_gen: per decoration's width 3-10 and its first dot's pla
 	endm
 
 ; Panel position A's character, glyph L, 1.5 times as wide as the river: its 8 clocks (from an
-; even one) 12 dots (pn_wfont's, PL_BANK), character c from the river's dot 12 c: an even one
-; from a byte's start, an odd one from the middle of one; into screen A
+; even one) 12 dots, character c from the river's dot 12 c: an even one from a byte's start
+; (pn_wfont's: the byte, the next's left half), an odd one from the middle of one (pn_wofont's,
+; the same dots 4 on: the byte's right half, the next); into screen A (PL_BANK)
+	macro CP_EVEN			; a row: the byte, the next's left half (its right one kept)
+	ld a,(hl)
+	inc l
+	ld (de),a
+	inc e
+	ld a,(de)
+	and $0F
+	or (hl)
+	inc l
+	ld (de),a
+	dec e
+	endm
+	macro CP_ODD			; a row: the byte's right half (its left one kept), the next
+	ld a,(de)
+	and $F0
+	or (hl)
+	inc l
+	ld (de),a
+	inc e
+	ld a,(hl)
+	inc l
+	ld (de),a
+	dec e
+	endm
 char_put:
-	ld h,0				; HL: its rows' 12 dots (2 bytes each)
+	ld h,0				; HL: its rows (2 bytes each), from the glyph's
 	add hl,hl
 	add hl,hl
 	add hl,hl
 	add hl,hl
-	ld de,pn_wfont
-	add hl,de
-	ld c,PN_ROW0			; C: its first row, A: its place in the row
+	ld b,PN_ROW0			; B: its first row, A: its place in the row
 	cp 20
 	jr c,1F
 	sub 20
-	ld c,PN_ROW1
+	ld b,PN_ROW1
 	cp 20
 	jr c,1F
 	sub 20
-	ld c,PN_ROW2
-1:	ld b,a				; its byte (from the river's): c + c / 2; odd: the half
-	and 1
-	ld (cp_odd),a
-	ld a,b
+	ld b,PN_ROW2
+1:	ld c,a				; C: its byte (from the river's): c + c / 2; odd: the half
 	srl a
-	add a,b
-	ld (cp_col),a
-	ld a,c
-	ld (cp_row),a
+	push af
+	add a,c
+	ld c,a
+	push hl
+	call row_addr			; DE: its first row's byte
+	pop hl
+	ld a,e
+	add a,c
+	ld e,a
 	BANK PL_BANK			; (the characters)
-	xor a				; (screen A)
-	call .screen
+	pop af
+	jp c,.odd
+	ld bc,pn_wfont
+	add hl,bc
+	dup 7
+	CP_EVEN
+	PN_DOWN
+	edup
+	CP_EVEN
 	BANK GAME_BANK
 	ret
-.screen	push hl
-	ld (cp_hi),a
-	ld a,(cp_row)			; DE: its first row's byte
-	ld b,a
-	call row_addr
-	ld a,(cp_col)
-	add a,e
-	ld e,a
-	ld a,(cp_hi)
-	or d
-	ld d,a
-	ld ixl,8
-.row	ld c,(hl)			; C, B: the 12 dots
-	inc l
-	ld b,(hl)
-	inc l
-	ld a,(cp_odd)
-	or a
-	jr nz,.odd
-	ld a,c				; even: the byte, the next's left half
-	ld (de),a
-	inc e
-	ld a,(de)
-	xor b
-	and $0F
-	xor b
-	ld (de),a
-	jr .next
-.odd	ld a,c				; odd: the byte's right half, the next
-	rrca
-	rrca
-	rrca
-	rrca
-	ld c,a
-	ld a,(de)
-	xor c
-	and $F0
-	xor c
-	ld (de),a
-	inc e
-	ld a,c
-	and $F0
-	ld c,a
-	ld a,b
-	rrca
-	rrca
-	rrca
-	rrca
-	and $0F
-	or c
-	ld (de),a
-.next	dec e
+.odd	ld bc,pn_wofont
+	add hl,bc
+	dup 7
+	CP_ODD
 	PN_DOWN
-	dec ixl
-	jr nz,.row
-	pop hl
+	edup
+	CP_ODD
+	BANK GAME_BANK
 	ret
-	assert (low pn_wfont & 15) == 0
+	assert (low pn_wfont & 15) == 0 && (low pn_wofont & 15) == 0
 
 ; The needle (2 clocks: 3 dots, 10 rows) at clock A over the panel, screen A: its dot as
 ; the river's (sprites.asm: 8 + k + (k + 1) / 2, k = A - RL_CLOCK0)
@@ -1528,11 +1513,9 @@ rl_bank:	ds 1			; its patterns: the bank's,
 rl_water:	ds 1			; the water's (LD HL,(rl_water - 1) the same),
 rl_edge:	ds 1			; the edge's
 rd_top:		ds 1			; the display's span_top
-cp_row:		ds 1			; char_put, needle_put: the first row,
-cp_col:		ds 1			; the byte (from the river's),
+cp_col:		ds 1			; needle_put: the byte (from the river's),
 cp_hi:		ds 1			; the screen's high bytes' addition,
 cp_mask:	ds 2			; the needle's dots (big-endian: the first byte's high)
-cp_odd:		ds 1			; char_put: an odd character (from a byte's middle),
 pd_on:		ds 1			; a decoration's row on the line being made (pn_deco),
 pd_byte:	ds 1			; its byte,
 pd_width:	ds 1			; its width,

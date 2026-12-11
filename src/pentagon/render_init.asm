@@ -596,7 +596,8 @@ rl_masks:
 	djnz 1B
 	ret
 
-; The panel's characters (pn_init's pn_font, bank 0) made wide into pn_wfont (PL_BANK): each
+; The panel's characters (pn_init's pn_font, bank 0) made wide into pn_wfont (PL_BANK), and
+; moved 4 dots on into pn_wofont (char_put's odd ones): each
 ; row's 8 dots 12 (S1_EVEN's), through D3's place (render.asm: the start's, done with)
 pn_widen:
 	ld hl,pn_font
@@ -613,6 +614,7 @@ pn_widen:
 	inc bc
 	inc d
 	ld a,(de)
+	and $F0				; (the next byte's left half only)
 	ld (bc),a
 	inc bc
 	inc hl
@@ -621,6 +623,37 @@ pn_widen:
 	jr nz,1B
 	ld a,h
 	cp high (D3 + 64 * 8)
+	jr nz,1B
+	ld hl,pn_wfont			; the same dots 4 on (pn_wofont): the first byte's right
+	ld de,pn_wofont			; half, the next byte
+1:	ld a,(hl)
+	inc hl
+	rrca
+	rrca
+	rrca
+	rrca
+	ld c,a
+	and $0F
+	ld (de),a
+	inc de
+	ld a,c
+	and $F0
+	ld c,a
+	ld a,(hl)
+	inc hl
+	rrca
+	rrca
+	rrca
+	rrca
+	and $0F
+	or c
+	ld (de),a
+	inc de
+	ld a,l
+	or a
+	jr nz,1B
+	ld a,h
+	cp high (pn_wfont + 64 * 16)
 	jr nz,1B
 	BANK GAME_BANK
 	ret
