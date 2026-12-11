@@ -48,10 +48,9 @@ display_done:
 	ld (rd_top),a
 	jp spr_players			; (sprites.asm)
 
-; The attributes from HL: the river's and the panel's columns (1-30) white paper, black ink,
-; the rest black
+; B rows' attributes from HL: the river's and the panel's columns (1-30) white paper, black
+; ink, the rest black
 screen_attrs:
-	ld b,24
 .ar	ld c,32
 .ac	ld a,32				; (C: 32 - the column)
 	sub c
@@ -1202,8 +1201,9 @@ pp_end	ld sp,(pc_sp)
 	ret z
 	xor a
 	ld (shown_scr),a
-	ld (at_state),a			; (the river's again at the next picture: at_pic)
-	ld hl,$5800
+	ld (at_state),a			; (the river's again at the next picture: at_pic, at_kind)
+	ld hl,$5800 + 32 * (RIVER_LINES / 8)	; (the panel's rows: the river's by at_kind)
+	ld b,24 - RIVER_LINES / 8
 	jp screen_attrs
 	assert RIVER_TOP == 0
 
