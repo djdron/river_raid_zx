@@ -29,7 +29,7 @@ at_done		equ AT_V + 67		; a block just made: its rows' code to make (render_line
 					; at_build; $FF: none)
 at_state	equ AT_V + 69		; the attributes put for (at_pic): 1 black, 2 black and white,
 					; 3 colour (0: none yet)
-ay_shown	equ AT_V + 96		; sound_ay.asm's ay_out: the AY's registers on the chip (AYR)
+ay_shown	equ AT_V + 96		; ay_one.asm's ay_out: the AY's registers on the chip (AYR)
 at_first	equ AT_V + 72		; the colours' first row's code (at_pic's: at_go)
 at_stack	equ AT_V + $80
 	assert at_stack <= $B48D && high at_buf == high (at_buf + ROW_BYTES - 1)
@@ -161,15 +161,6 @@ at_install:
 	ld b,$BF
 	ld a,31
 	out (c),a
-	ld hl,ay_regs			; ay_shown: none of ay_regs (ay_out: all of them first)
-	ld de,ay_shown
-	ld b,AYR
-1:	ld a,(hl)
-	cpl
-	ld (de),a
-	inc hl
-	inc de
-	djnz 1B
 	ld hl,sd_rlo			; its rows' first bytes: (y5y4y3 000, 010y7y6 0y2y1y0)
 1:	ld a,l
 	and $38

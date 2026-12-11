@@ -38,6 +38,7 @@ AY_B4		equ 2
 	endm
 
 	include "ay_tones.asm"
+	AY_FRAME 0
 
 ay_done	equ ay_out			; (out at once)
 

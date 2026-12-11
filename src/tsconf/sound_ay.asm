@@ -29,13 +29,8 @@ AY_B2		equ 1
 AY_B3		equ 1
 AY_B4		equ 2
 
-	macro AY_MIXERS
-	ld a,$3F
-	ld (ay_regs + 4),a
-	ld (ay_regs + 11),a
-	endm
-
 	include "ay_tones.asm"
+	AY_FRAME 0
 
 ay_done	equ ay_out			; (out at once: right after apply, as the Covox's samples start)
 

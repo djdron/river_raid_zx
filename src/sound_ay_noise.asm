@@ -1,5 +1,4 @@
-; ------------------------------------------------------------------------------------------
-; POKEY's noise (AUDC bits 7-4 1000: the 17-bit counter, a new bit every pulse, 1-4 kHz: a
+; ay_one.asm's (the Pentagon's; TS-Conf's at 3.5 MHz): POKEY's noise (AUDC bits 7-4 1000: the 17-bit counter, a new bit every pulse, 1-4 kHz: a
 ; rumble) on the AY: its noise (its slowest, period 31: ~3.5 kHz) through a low tone,
 ; 16 (AUDF + 1) (both on in the mixer: the noise only while the tone is high). POKEY's 1 on A (the engine, a crash, out of fuel); on B 2's (an
 ; explosion), else its 4-bit counter's (0100: the helicopter's missile, a buzz: the tone a

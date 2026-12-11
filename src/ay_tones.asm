@@ -1,10 +1,10 @@
 ; POKEY's pure tones on the AYs, shared by the ports: a channel playing one (AUDC bits 7-4
 ; 1010 or 1110: a square wave, not volume only) goes to an AY channel of its own (the
 ; Pentagon's one chip: 2 and 4 share one, AY_KEEP). The port says which
-; (next/sound_ay_run.asm, tsconf/sound_ay.asm, pentagon/sound_ay.asm): for POKEY channel n (1-4) the
-; addresses of its AY channel's period (AY_Pn, 2 bytes), volume (AY_Vn) and mixer (AY_Xn,
-; its tone bit AY_Bn) among its ay_regs (AYR bytes: only the registers the four channels
-; use, in ay_out's order), the mixers set to $3F (macro AY_MIXERS), and what follows
+; (next/sound_ay_run.asm, tsconf/sound_ay.asm, ay_one.asm: the Pentagon's): for POKEY channel n
+; (1-4) the addresses of its AY channel's period (AY_Pn, 2 bytes), volume (AY_Vn) and mixer
+; (AY_Xn, its tone bit AY_Bn) among its ay_regs (AYR bytes: only the registers the four
+; channels use, in ay_out's order), then its ay_frame (AY_FRAME), and what follows
 ; (ay_done: both put them out at once, right after apply); ay_mask (bit
 ; n - 1: channel n is the AY's, the DAC leaves it out) and ay_ftab are its variables.
 ;
@@ -88,7 +88,11 @@ ay_tables:
 .n
 	endm
 
-; This frame's registers (after the VBI's sound driver), then the port's ay_done
+; ay_frame (each port's AY_FRAME, after its AY_* equs): this frame's registers (after the VBI's
+; sound driver), then the port's ay_done. KEEP 1: one chip, POKEY's 2 and 4 on one AY channel,
+; 2 first (4's kept when 2 is not a tone); the mixers $3F (no tone, no noise: bits cleared
+; below), each of AY_X1-4 once
+	macro AY_FRAME KEEP
 ay_frame:
 	ld hl,ay_fpal
 	ld a,(tv_pal)
@@ -98,10 +102,20 @@ ay_frame:
 .tv	ld (ay_ftab),hl
 	xor a
 	ld (ay_mask),a
-	AY_MIXERS			; (no tone, no noise: bits cleared below)
+	ld a,$3F
+	ld (AY_X1),a
+	if AY_X2 != AY_X1
+	ld (AY_X2),a
+	endif
+	if AY_X3 != AY_X1 && AY_X3 != AY_X2
+	ld (AY_X3),a
+	endif
+	if AY_X4 != AY_X1 && AY_X4 != AY_X2 && AY_X4 != AY_X3
+	ld (AY_X4),a
+	endif
 ay_c1:
 	AY_CH 0, AY_P1, AY_V1, AY_X1, AY_B1, 0
-	ifdef AY_KEEP			; (one chip: POKEY's 2 and 4 on one AY channel, 2 first)
+	if KEEP
 ay_c4:
 	AY_CH 3, AY_P4, AY_V4, AY_X4, AY_B4, 0
 ay_c3:
@@ -117,6 +131,7 @@ ay_c4:
 	AY_CH 3, AY_P4, AY_V4, AY_X4, AY_B4, 0
 	endif
 	jp ay_done
+	endm
 
 ; ay_out's register r from (HL) to the chip selected (BC $FFFD on entry and after)
 	macro AY_OUT r

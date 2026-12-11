@@ -917,7 +917,9 @@ init_video:
 	include "sound.asm"
 	include "sound_gs.asm"
 	include "sound_ay.asm"
-	include "sound_ay_pn.asm"	; (at 3.5 MHz: the Pentagon's sound on the first AY)
+	module pn			; (at 3.5 MHz on the Covox: the Pentagon's sound on the first
+	include "ay_one.asm"		; AY, sound_covox.asm's ay_frame35)
+	endmodule
 	include "panel.asm"
 random_columns:
 	include "random.inc"
@@ -936,8 +938,8 @@ random_columns:
 	include "render.asm"		; (render.asm, display_objs.asm: from page $8000, room there)
 	include "display_objs.asm"
 	include "sound_covox.asm"
-	module pn			; (sound_ay_pn.asm's: at 3.5 MHz; no room in page $8000)
-	include "sound_ay_pn_out.asm"
+	module pn			; (ay_one.asm's ay_noise: no room in page $8000)
+	include "sound_ay_noise.asm"
 	endmodule
 
 	display "page $C000 end: ",$
@@ -1133,13 +1135,11 @@ cv_live:	ds 1			; the Covox's line INT on (cvx_start; off at 3.5 MHz)
 ay_regs:	ds AYR			; ay_frame: the AYs' tones for apply (ay_out's order)
 ay_ftab:	ds 2			; (ay_tones.asm: PAL's or NTSC's)
 ay_mask:	ds 1			; (its tones: bit n - 1, channel n)
-	module pn			; (sound_ay_pn.asm's: at 3.5 MHz the Pentagon's sound)
+	module pn			; (ay_one.asm's: at 3.5 MHz the Pentagon's sound)
 ay_regs:	ds AYR
 ay_shown:	ds AYR
-	assert high ay_shown == high (ay_shown + AYR - 1)
 	endmodule
-pn_live:	ds 1			; (ay_frame35: on at 3.5 MHz)
-pn_all:		ds 1			; (every register put out next)
+pn_live:	ds 1			; (sound_covox.asm's ay_frame35: on at 3.5 MHz)
 cv_vars:				; the Covox's samples (pokey_ring.asm, as the General Sound's)
 snd_ch:		ds 4 * CH_SIZE		; the channels' state
 snd_w:		ds 2			; the ring: where this frame's samples go,

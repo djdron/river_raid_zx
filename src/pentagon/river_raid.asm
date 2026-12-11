@@ -359,8 +359,8 @@ start:
 	call rl_cache
 	call ay_tables			; the AY's tones (sound_ay.asm), quiet
 	call ay_off
-	B4_CALL at_install		; (colour.asm: spr_draw, the river's colours; ay_shown none)
-	call ay_out			; (all, then those changed alone: sound_ay.asm)
+	B4_CALL at_install		; (colour.asm: spr_draw, the river's colours)
+	call ay_resend			; (all, then those changed alone: ay_one.asm)
 	BANK RING_BANK
 	call at_init_slots
 	BANK GAME_BANK

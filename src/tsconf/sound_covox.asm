@@ -93,6 +93,32 @@ cvx_frame:
 	out (c),a
 	ret
 
+; At 3.5 MHz (cvx_frame's): the Pentagon's sound on the first AY instead of the pure tones
+; alone on the two (ay_one.asm, sound_ay_noise.asm: module pn, river_raid.asm); on the way in
+; the AYs quiet, the noise's period 31, every register put out
+ay_frame35:
+	ld a,(pn_live)
+	or a
+	jp nz,pn.ay_frame
+	inc a
+	ld (pn_live),a
+	call ay_off			; (the first left selected)
+	ld bc,$FFFD
+	ld a,6
+	out (c),a
+	ld b,$BF
+	ld a,31
+	out (c),a
+	call pn.ay_resend
+	jp pn.ay_frame
+; back from 3.5 MHz: the AYs quiet again for sound_ay.asm's
+ay_leave35:
+	ld a,(pn_live)
+	or a
+	ret z
+	xor a
+	ld (pn_live),a
+	jp ay_off
 
 ; The samples' line INT on, from a frame's INT on: the ring and the DDA from their start
 ; (restart, cvx_frame), so its samples stand to the frames the same way
