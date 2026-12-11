@@ -166,8 +166,8 @@ display:
 	call dh_obj			; and past its last, +2: dh_obj's own test, without the
 	ld de,(ds_l1)			; call)
 	jr z,1F
-	ld a,(ds_current)
-	ld (HIT_BULLET_OBJECT),a
+	ld hl,HIT_BULLET_OBJECT
+	call hit_put
 1:	ld a,(ds_flags)
 	and $80
 	jr nz,1F
@@ -176,14 +176,14 @@ display:
 	call dh_obj
 	ld de,(ds_l1)
 	jr z,1F
-	ld a,(ds_current)
-	ld (HIT_SHELL_OBJECT),a
+	ld hl,HIT_SHELL_OBJECT
+	call hit_put
 1:	TS_MEET DH_PLANE, .next
 	ld ix,dh_desc + DH_PLANE
 	call dh_obj
 	jr z,.next
-	ld a,(ds_current)
-	ld (HIT_PLANE_OBJECT),a
+	ld hl,HIT_PLANE_OBJECT
+	call hit_put
 .next	inc iy				; (the slot's number: IY's low byte, SLOT_KIND starting a
 	ld a,iyl			; page)
 	ld (ds_current),a
