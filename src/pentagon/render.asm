@@ -438,7 +438,7 @@ cl_line:
 	push hl
 	ld a,(cq_on)			; by its shores (rl_make), else from its runs, or rl_buf's
 	dec a
-	jp z,cq_body
+	jp z,cq_bodyp			; (cq_body if a decoration's row on it)
 	dec a
 	jp z,cq_bodyx			; (2: a piece's word under a decoration's row)
 	jp p,cq_bodyj			; (3: a narrow island's)

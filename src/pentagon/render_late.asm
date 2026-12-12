@@ -135,7 +135,7 @@ cq_make:
 .e
 	endm
 ; Shore I (BANK: the bank on its right, SIDE 128, else the water): the run's whole words up
-; to its words (the bank's: cq_bank), its piece (cq_pieces: 1 word, the edge's first dot o
+; to its words (the bank's: cq_bank; BANK 2: no decoration, the run here), its piece (cq_pieces: 1 word, the edge's first dot o
 ; 0-10; else 2)
 CQ_CB1		equ 16			; (the middle run's call cq_bank's place in cq_body)
 	macro CQ_SHORE I, BANK, SIDE
@@ -149,6 +149,9 @@ CQ_CB1		equ 16			; (the middle run's call cq_bank's place in cq_body)
 	and $0F
 	cpl
 	add a,ixl
+	if BANK == 2
+	CQ_RUN rl_bank, 1
+	else
 	if BANK
 	push de
 	if I == 1
@@ -158,6 +161,7 @@ CQ_CB1		equ 16			; (the middle run's call cq_bank's place in cq_body)
 	pop de
 	else
 	CQ_RUN rl_water, 0
+	endif
 	endif
 	ld a,e
 	rrca
@@ -550,7 +554,22 @@ cq_bank:
 	ret
 
 ; The simple line's code (cq_make's; cl_line's HL): from the right its shores' runs and pieces,
-; then the bank to the line's start
+; then the bank to the line's start (cq_bodyp: no decoration's row on it, the bank's runs here)
+cq_bodyp:
+	ld a,(cq_w1)
+	inc a
+	jp nz,cq_body
+	ld ixl,ROW_BYTES / 2
+	ld a,(cq_k)
+	cp 4
+	jp nz,.two
+	CQ_SHORE 3, 2, 128
+	CQ_SHORE 2, 0, 0
+.two	CQ_SHORE 1, 2, 128
+	CQ_SHORE 0, 0, 0
+	ld a,ixl
+	CQ_RUN rl_bank, 1
+	jp cl_line.end
 cq_body:
 	ld ixl,ROW_BYTES / 2		; IXL: the words left
 	ld a,(cq_k)
