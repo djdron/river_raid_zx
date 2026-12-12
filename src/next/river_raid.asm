@@ -439,71 +439,28 @@ P12_CODE:	ds P12_SIZE		; code with no room in page 6 (dh_pf.asm): copied here fr
 ; Buffers and variables (page 1)
 	mmu 7,1
 	org $E000
-po_slot:	ds 1
-po_type:	ds 1
-po_x:		ds 1
-po_facing:	ds 1
-po_place:	ds 1
-pt_width:	ds 1
 scroll:		ds 1
 show_scroll:	ds 1
 wr_row:		ds 1
 rom_handle:	ds 1
-rnd_state:	ds 3
-colour_bank:	ds 1			; the playfield's colours for the next frame (the VBI)
-colour_edge:	ds 1
-colour_water:	ds 1
 show_edge:	ds 1			; and as this frame shows them
 show_water:	ds 1
-show_bank:	ds 1			; (0: the colours off)
 show_player:	ds 1
 pf_s:		ds 1			; panel_frame: the scrolling line's X0 & 7,
 pf_h0:		ds 2			; its left edge's half character (X0 / 8),
 pf_ring_lo:	ds 2			; the first of the 40 halves in the tilemap's ring,
 pf_spr_h:	ds 2			; the sprite's half,
 pf_clip_y2:	ds 1			; the tilemap's last line (the clip window)
-pf_dirty_n:	ds 1			; the panel's positions changed (panel_put; 60: all)
-pf_dirty:	ds 60			; which
-logo_shown:	ds 1			; the logo's position this frame (before the VBI moves it)
-game_over_text:	ds 1			; A3B4: "Game over" scrolls past
-busy:		ds 1			; frames of sub $B0F1 still to come
-resume:		ds 1			; what the main loop does after them
-l2_clear:	ds 1			; pages of Layer 2 still to clear
-l2_wait:	ds 1			; the reset's first frame: the clearing waits a frame
 l2_hidden:	ds 1			; the river's rows hidden (Layer 2's clip window, apply)
 l2_clip_y2:	ds 1			; Layer 2's clip window's last row (tv_setup)
-rs_full:	ds 1
-tv_pal:		ds 1			; 1 PAL, 0 NTSC
 tv_toggle:	ds 1			; read_input: CAPS + 1 pressed
 tv_keys:	ds 1			; (it was down last frame)
 wait_line:	ds 1
-rnd_cols:	ds 2			; random_step's map for the standard
-vbi_before:	ds 1			; PAL: the VBI sees the state before sub $B21A (vbi)
-vbi_saved:	ds 3
-logo_y:		ds 1
 rl_page:	ds 1
 cs_sp:		ds 2
-pb_leading:	ds 1
-pb_cache:	ds 16			; print_bcd: per place, the digits' base and BCD bytes printed
-sl_last:	ds 1			; show_lives: the symbols printed
-fp_exploding:	ds 1
-shell_colour:	ds 1
-ms_right:	ds 1
-span_top:	ds 1			; the river's top line in the ring of the lines' numbers (spans.asm)
 ; the display without the DLI's cycles (display_simple.asm)
 DS_EVENTS	equ 32
-ds_counter:	ds 1
-ds_current:	ds 1
-ds_slip:	ds 1
-ds_cut:		ds 1			; display: the object cut at the river's end (its rows seen past X's wrap; 0 none)
-ds_rows:	ds 1
 DS_BANKS	equ 48
-ds_flags:	ds 1
-ds_l1:		ds 1
-ds_l2:		ds 1			; display: past the object's last line (dh_obj; 255 past the end)
-ds_lmin:	ds 1			; display: dh_obj's sprites' least first line
-ds_rowp:	ds 2			; display: the object's first row's byte (its rows down from it)
-hit_size:	ds 1			; hit_setup (display_hits.asm): A's size; the window
 ; the sprites (sprites.asm)
 ob_b2:		ds 1			; ds_obj: its sprites' byte 2 (bank, X's bit 8)
 op_t:		ds 1			; obj_pics (at the start): the type,
@@ -537,7 +494,6 @@ ap_bank_on:	ds 1			; apply: Layer 2's bank entries the same
 bank_cols:	ds BANK_COLS		; bank_init: the bank's Atari colours, in their entries' order
 bank_n:		ds 1			; how many
 rl_colour:	ds 1			; line_bank: the line's bank colour
-deco_new:	ds 1			; a decoration begun, its first row not yet drawn (deco_add),
 deco_next:	ds 1			; the next one's sprites (sprites.asm)
 deco_row:	ds DECO_MAX		; each one's top row in Layer 2
 dp_w:		ds 1			; deco_pics (at the start): the width,
@@ -547,7 +503,7 @@ dp_row:		ds 1			; the sprite's first row,
 dp_col:		ds 1			; and its column
 deco_pic:	ds 6 * 11		; the patterns by width (deco_pics)
 rl_sub:		ds 1			; line_bank: the bank's entry, for .table_k
-road_row:	ds 1			; the bridge's road row on the newest line (bit 7: none yet; $7E, $7F: past)
+	include "vars_shared.asm"	; (the shared code's variables)
 	align 256
 	align 256
 snd_tables:	ds 256			; the sound (sound.asm): POKEY's 5-bit counter at the ticks,
@@ -560,11 +516,8 @@ snd_off:	ds 1			; CAPS + 2: the sound off,
 snd_clear:	ds 1			; the ring to be made quiet,
 snd_keys:	ds 1			; the keys last frame
 cpu_down:	ds 1			; CAPS + 3: the CPU, 0 28 MHz, 1 14, 2 7, 3 3.5 (3 - NR $07),
-spd_keys:	ds 1			; the keys last frame
-tm_show:	ds 1			; T: the frame's work shown on the border (red, then green)
-tm_keys:	ds 1			; T last frame
 pokey_audf:	ds 4			; what the sound driver wrote: AUDF1-4,
-pokey_audc:	ds 4			; AUDC1-4
+pokey_audc:	ds 4			; AUDC1-4 (then snd_ch: sound_init clears them at once)
 snd_ch:		ds 4 * CH_SIZE		; the channels' state (pokey_frame)
 snd_w:		ds 2			; the ring: where this frame's samples go,
 snd_n:		ds 2			; how many
@@ -593,10 +546,6 @@ edge_lo:	ds 256			; a player's byte: its first dot (bit 7 dot 0; panel_init),
 edge_hi:	ds 256			; its last dot + 1
 edge2_lo:	ds 256			; the same doubled (a size 1 sprite's: dh_pf)
 edge2_hi:	ds 256
-dh_desc:	ds 5 * DH_SIZE		; the sprites
-tk_cache:	ds 6			; dh_pf's: the tank's lines' banks' gaps (TKC_*)
-tk_result:	ds 12			; dh_sprites': the tank's touch of the edge kept (TKR_*)
-pm_empty:	ds 1			; a reset cleared player-missile memory, no prepare since
 	align 256
 obj_pic:	ds 2 * 256		; the objects' patterns (+ bank in bit 7; 0 none): page +
 					; mirrored, kind x 16 + type (obj_pics; ds_obj)

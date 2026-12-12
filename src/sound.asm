@@ -312,7 +312,8 @@ sound_init:
 	ld bc,1023
 	ld (hl),0
 	ldir
-	ld hl,pokey_audf
+	assert pokey_audc == pokey_audf + 4 && snd_ch == pokey_audc + 4
+	ld hl,pokey_audf		; (the channels' copies and state at once)
 	ld de,pokey_audf + 1
 	ld bc,8 + 4 * CH_SIZE - 1
 	ld (hl),0

@@ -298,6 +298,8 @@ start:
 	xor a
 	out ($FE),a
 	ld sp,STACK_TOP
+	ld hl,vs_start			; (vars_shared.asm's page: not loaded, so zeros first)
+	call clear_page
 	ld hl,INT_TABLE			; IM 2: whatever the bus has, the INT at INT_AT
 	ld de,INT_TABLE + 1
 	ld bc,256
@@ -417,71 +419,17 @@ pd_black:	ds 256			; a decoration's byte: its black dots, the bank's, the
 pd_bank:	ds 256			; edge's (panel_pn.asm)
 pd_edge:	ds 256
 rnd_col16:	ds 3			; random_step's bit 16's column
-po_slot:	ds 1
-po_type:	ds 1
-po_x:		ds 1
-po_facing:	ds 1
-po_place:	ds 1
-pt_width:	ds 1
-road_row:	ds 1			; the bridge's road row on the newest line (river_gen's)
 scroll:		ds 2			; (push_line's: the lines' ring, unused here)
-rnd_state:	ds 3
-colour_bank:	ds 1			; the playfield's colours for the next frame (the VBI)
-colour_edge:	ds 1
-colour_water:	ds 1
-show_bank:	ds 1			; as this frame shows it (0: the colours off)
-pf_dirty_n:	ds 1			; the panel's positions changed (panel_put; 60: all)
-pf_dirty:	ds 60			; which
-logo_shown:	ds 1			; the logo's position this frame (before the VBI moves it)
-game_over_text:	ds 1			; A3B4: "Game over" scrolls past
-busy:		ds 1			; frames of sub $B0F1 still to come
-resume:		ds 1			; what the main loop does after them
-l2_clear:	ds 1			; frames of the reset's black picture still to come
-l2_wait:	ds 1			; the reset's first frame: the black waits a frame
-rs_full:	ds 1
-tv_pal:		ds 1			; 1 PAL
-rnd_cols:	ds 2			; random_step's map for the standard
-vbi_before:	ds 1			; PAL: the VBI sees the state before sub $B21A (vbi)
-vbi_saved:	ds 3
-logo_y:		ds 1
-pb_leading:	ds 1
-pb_cache:	ds 16			; print_bcd: per place, the digits' base and BCD bytes printed
-sl_last:	ds 1			; show_lives: the symbols printed
-fp_exploding:	ds 1
-shell_colour:	ds 1
-ms_right:	ds 1
-tm_show:	ds 1			; T: the frame's work shown on the border
-tm_keys:	ds 1			; T last frame
-spd_keys:	ds 1			; CAPS + 3 last frame (no use here)
 colour_on:	ds 1			; C: the river in colour (render.asm: pic_start)
 cm_keys:	ds 1			; C last frame
-span_top:	ds 1			; the river's top line in the ring of the lines' numbers (spans.asm)
 DS_EVENTS	equ 32
-ds_counter:	ds 1
-ds_current:	ds 1
-ds_slip:	ds 1
-ds_cut:		ds 1			; display: the object cut at the river's end (its rows seen past X's wrap; 0 none)
-ds_rows:	ds 1
-deco_new:	ds 1			; a decoration begun (river_gen's; none drawn here)
 DS_BANKS	equ 48
-ds_flags:	ds 1
-ds_l1:		ds 1
-ds_l2:		ds 1			; display: past the object's last line (dh_obj; 255 past the end)
-ds_lmin:	ds 1			; display: dh_obj's sprites' least first line
-ds_rowp:	ds 2
-hit_size:	ds 1			; hit_setup (display_hits.asm): A's size; the window
-pm_empty:	ds 1			; a reset cleared player-missile memory, no prepare since
-dh_desc:	ds 5 * DH_SIZE		; the sprites
-tk_cache:	ds 6			; dh_pf's: the tank's lines' banks' gaps (TKC_*)
-tk_result:	ds 12			; dh_sprites': the tank's touch of the edge kept (TKR_*)
 pn_needle:	ds 1			; the needle's clock drawn ($FF: none)
 pn_rest:	ds 1			; all the panel's characters to draw: the next (60: none)
 pn_font:	ds 512			; the panel's characters (64 x 8)
 gf_due:		ds 1			; a picture's frame's rest still to come (main_frame)
 gf_busy:	ds 1			; the frame's reset's (gf_a, gf_b)
 spr_on:		ds 1			; the sprites' entries set (the picture's frame: sprites.asm)
-pokey_audf:	ds 4			; what the sound driver wrote: AUDF1-4,
-pokey_audc:	ds 4			; AUDC1-4
 	display "bank 0 end: ",$
 	assert $ <= $10000
 
@@ -566,6 +514,14 @@ at_rows		equ AT_CODE + ca_end - ca_image
 	assert at_rows + 8 * (CL_END - CL_TOP) / 8 <= AT_END
 	display "bank 4 code: ",b4_end - b4_image
 	assert b4_end - b4_image <= $1000
+
+; The shared code's variables: in the Atari's RAM's page 4 (never used by the game: a scan
+; of $6000-$7FFF in the checks' runs), outside the window the banks are switched in
+	org ATARI + $0400
+	include "vars_shared.asm"
+pokey_audf:	ds 4			; what the sound driver wrote: AUDF1-4,
+pokey_audc:	ds 4			; AUDC1-4 (the Next's, TS-Conf's: before snd_ch, sound.asm)
+	assert $ <= ATARI + $0500 && low vs_start == 0
 
 	ifdef TEST
 	savebin "build/pn_page2.bin",$8000,$2000

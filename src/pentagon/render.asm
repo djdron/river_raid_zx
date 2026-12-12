@@ -95,18 +95,17 @@ img_clear:
 ; rl_buf, dithered by its place (its last 2 bits), then made its code in the ring
 render_line:
 	call rl_make			; (its bank: the game's, or dk_putb's 1)
-	ld a,(rl_top)			; a block's middle line: its cells' row's colours (colour.asm:
-	ld (at_top),a			; bank 4)
+	ld a,(span_top)			; a block's middle line: its cells' row's colours (colour.asm:
+	ld (at_top),a			; bank 4; span_top, road_row in vars_shared.asm: never out)
 	and 7
 	cp AT_LINE
 	jr nz,1F
-	BANK GAME_BANK
 	ld a,(road_row)
 	ld (at_road),a
 	BANK B4_BANK
 	call at_make
 	BANK GAME_BANK
-1:	ld a,(rl_top)			; (its number)
+1:	ld a,(span_top)			; (its number)
 	ld e,a
 	BANK RING_BANK
 	ld a,e
@@ -124,7 +123,6 @@ cl_done:				; (the checks: a line's code made)
 
 rl_make:
 	ld a,(span_top)
-	ld (rl_top),a
 	ld l,a
 	ld h,high eg_e1
 	ld de,rl_n
@@ -1483,7 +1481,6 @@ dk_row:		ds 1			; dk_find's: a new one's row
 rl_pd:		ds 1			; a decoration's row on the line (pncheck)
 rl_col:		ds 1			; the line's colour (rl_banks: the Atari's)
 rl_ph:		ds 1			; its place's last 2 bits (its patterns: rl_banks)
-rl_top:		ds 1			; its span_top (render_line's: the game's bank perhaps out)
 tk_t0:		ds 8			; the tank's frames' first rows in TK_BANK (tk_make)
 rl_bop:		ds 1			; the bank's words: PUSH BC, PUSH AF (pic_draw's), else 0 (CQ_RUN)
 	align 8				; (rl_banks: + its place, then set 2: rl_o4's)

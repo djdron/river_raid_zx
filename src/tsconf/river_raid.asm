@@ -833,7 +833,7 @@ bank_cols:	ds BANK_COLS		; bank_init: the bank's Atari colours, in their entries
 bank_n:		ds 1			; how many
 rl_colour:	ds 1			; line_bank: the line's bank colour
 rl_sub:		ds 1			; line_bank: the bank's entry (both nibbles)
-road_row:	ds 1			; the bridge's road row on the newest line (bit 7: none yet; $7E, $7F: past)
+	include "vars_shared.asm"	; (the shared code's variables)
 pf_gx:		ds 2			; panel_frame: the scrolling line's X (T1XOFFS)
 pf_ring:	ds 1			; its text's first character in the ring
 pf_pal:		ds 1			; .spr's palette (x 16)
@@ -849,59 +849,21 @@ ap_scroll:	ds 2
 frame_flag:	ds 1			; the frame INT came
 rl_page:	ds 1			; the picture's page of its line
 rl_hi:		ds 1			; its line's place in the page (x 256)
+	if high $ != high ($ + 7)	; (in one page: render.asm)
+	ds 256 - low $
+	endif
 rl_n:		ds 8			; the line's numbers (eg_*, bg_*)
 	align 2
 rl_word:	ds 2			; a run's value (twice) for the DMA's fill
 dma_zero:	dw 0			; clear_layer2_page's fill
-po_slot:	ds 1
-po_type:	ds 1
-po_x:		ds 1
-po_facing:	ds 1
-po_place:	ds 1
-pt_width:	ds 1
 scroll:		ds 2			; the picture's line at the screen's top (9 bits)
 show_scroll:	ds 2
-rnd_state:	ds 3
-colour_bank:	ds 1			; the playfield's colours for the next frame (the VBI)
-colour_edge:	ds 1
-colour_water:	ds 1
 show_edge:	ds 1			; and as this frame shows them
 show_water:	ds 1
-show_bank:	ds 1			; (0: the colours off)
 show_player:	ds 1
-pf_dirty_n:	ds 1			; the panel's positions changed (panel_put; 60: all)
-pf_dirty:	ds 60			; which
-logo_shown:	ds 1			; the logo's position this frame (before the VBI moves it)
-game_over_text:	ds 1			; A3B4: "Game over" scrolls past
-busy:		ds 1			; frames of sub $B0F1 still to come
-resume:		ds 1			; what the main loop does after them
-l2_clear:	ds 1			; halves of the picture still to clear
-l2_wait:	ds 1			; the reset's first frame: the clearing waits a frame
-rs_full:	ds 1
-tv_pal:		ds 1			; 1 PAL
-rnd_cols:	ds 2			; random_step's map for the standard
-vbi_before:	ds 1			; PAL: the VBI sees the state before sub $B21A (vbi)
-vbi_saved:	ds 3
-logo_y:		ds 1
-pb_leading:	ds 1
-pb_cache:	ds 16			; print_bcd: per place, the digits' base and BCD bytes printed
-sl_last:	ds 1			; show_lives: the symbols printed
-fp_exploding:	ds 1
-shell_colour:	ds 1
-ms_right:	ds 1
-tm_show:	ds 1			; T: the frame's work shown on the border
-tm_keys:	ds 1			; T last frame
 cpu_spd:	ds 1			; CAPS + 3: the CPU, 2 14 MHz, 1 7, 0 3.5 (SYSCONFIG's bits 0-1)
-spd_keys:	ds 1			; CAPS + 3 last frame
-span_top:	ds 1			; the river's top line in the ring of the lines' numbers (spans.asm)
 ; the display without the DLI's cycles (display_simple.asm)
 DS_EVENTS	equ 32
-ds_counter:	ds 1
-ds_current:	ds 1
-ds_slip:	ds 1
-ds_cut:		ds 1			; display: the object cut at the river's end (its rows seen past X's wrap; 0 none)
-ds_rows:	ds 1
-deco_new:	ds 1			; a decoration begun, its first row not yet drawn (deco_add),
 deco_n:		ds 1			; the decorations shown,
 deco_old:	ds 1			; the oldest's entries (sprites.asm)
 deco_scroll:	ds 2			; the scroll the last frame showed (deco_frame)
@@ -914,16 +876,6 @@ dp_row:		ds 1			; the row
 	align 32
 deco_pic:	ds 32			; the decorations' pictures by width (+ 16: the second)
 DS_BANKS	equ 48
-ds_flags:	ds 1
-ds_l1:		ds 1
-ds_l2:		ds 1			; display: past the object's last line (dh_obj; 255 past the end)
-ds_lmin:	ds 1			; display: dh_obj's sprites' least first line
-ds_rowp:	ds 2
-hit_size:	ds 1			; hit_setup (display_hits.asm): A's size; the window
-pm_empty:	ds 1			; a reset cleared player-missile memory, no prepare since
-dh_desc:	ds 5 * DH_SIZE		; the sprites
-tk_cache:	ds 6			; dh_pf's: the tank's lines' banks' gaps (TKC_*)
-tk_result:	ds 12			; dh_sprites': the tank's touch of the edge kept (TKR_*)
 ; the sprites (sprites.asm)
 	align 256
 obj_pic:	ds 2 * 256		; the objects' pictures (+ palette in bit 7; 0 none): page +
