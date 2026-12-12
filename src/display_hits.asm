@@ -117,12 +117,29 @@ dh_lists:
 	ld a,(PLANE_FRAME)
 	ld hl,ROM_PLANE_SHAPE
 	call dh_shape
+	ifdef TSBUILD			; (TS-Conf: page $C000 full)
 	ld ix,dh_desc + DH_MISSILE
 	ld de,dh_mrow
 	call dh_base
 	ld ix,dh_desc + DH_BULLET
 	ld de,dh_brow
 	call dh_base
+	else
+	dup 2, k			; (dh_base's, here: by their addresses)
+	ld a,(dh_desc + DH_MISSILE + k * DH_SIZE + 6)
+	ld e,a
+	ld d,0
+	if k
+	ld hl,dh_brow
+	else
+	ld hl,dh_mrow
+	endif
+	or a
+	sbc hl,de
+	ld (dh_desc + DH_MISSILE + k * DH_SIZE),hl
+	edup
+	assert DH_BULLET == DH_MISSILE + DH_SIZE
+	endif
 	ld a,(pm_empty)			; a reset cleared them, no prepare since: none
 	or a
 	jr z,1F
