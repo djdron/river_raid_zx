@@ -74,13 +74,37 @@ show_lives:
 	ret
 
 show_bridges:
-	ld hl,BRIDGES
+	ifndef TSBUILD			; (TS-Conf: page $8000 full)
+	ld hl,(BRIDGES)			; (as printed there last: pb_cache's, at once)
+	ld de,(pb_cache + 9)
+	or a
+	sbc hl,de
+	jr nz,1F
+	ld a,(pb_cache + 8)
+	cp DIGITS_BRIDGES
+	ret z
+	endif
+1:	ld hl,BRIDGES
 	ld b,2
 	ld de,PANEL + PANEL_BRIDGES
 	ld c,DIGITS_BRIDGES
 	jr print_bcd
 show_score:
-	ld hl,SCORE
+	ifndef TSBUILD			; (TS-Conf: page $8000 full)
+	ld hl,(SCORE)			; (the same)
+	ld de,(pb_cache + 1)
+	or a
+	sbc hl,de
+	jr nz,1F
+	ld a,(SCORE + 2)
+	ld hl,pb_cache + 3
+	cp (hl)
+	jr nz,1F
+	ld a,(pb_cache)
+	cp DIGITS_SCORE
+	ret z
+	endif
+1:	ld hl,SCORE
 	ld b,3
 	ld de,PANEL + PANEL_SCORE
 	ld c,DIGITS_SCORE
