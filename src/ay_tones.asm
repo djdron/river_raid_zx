@@ -14,6 +14,9 @@
 ; ay_vol takes the AY's nearest to it (a POKEY volume v is 32 v at the Next's DAC's scale, an
 ; AY volume V the table's 2V + 1; from v = 8, the game's usual, the AY's top).
 
+	if high $ != high ($ + 15)	; (in one page)
+	ds 256 - low $
+	endif
 ay_vol:	db 0, 8, 10, 12, 13, 13, 14, 14, 15, 15, 15, 15, 15, 15, 15, 15
 	assert high ay_vol == high (ay_vol + 15)
 
