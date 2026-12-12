@@ -1,5 +1,7 @@
 ; (page 4: display_simple.asm's page is full)
 
+	include "ds_obj.inc"
+
 ; The object's sprites: its slot's own two in sprite_list (spr_obj + 10 x slot: a pattern per
 ; 16 rows, the second only for a picture past 16 rows), written whole every frame: its
 ; picture from obj_pic (by kind, type and mirroring), the line of its first row, its position
@@ -8,22 +10,7 @@
 ; A sprite whose first row is below the river not shown (visible off, 5 bytes kept). IY
 ; kept.
 ds_obj:
-	ld a,(ds_counter)
-	sub $44
-	cp RIVER_FIRST + 1
-	jr nc,.in
-	ld b,a				; at the top: k = start - Y rows more (start: ds_counter - 3)
-	ld a,(ds_current)
-	add a,low SLOT_Y
-	ld l,a
-	ld h,high SLOT_Y
-	ld a,(ds_counter)
-	sub 3
-	sub (hl)
-	ld d,a
-	ld a,b
-	sub d
-.in	ld b,a				; B: the line
+	DS_LINE
 	ld a,(ds_current)		; HL: its sprites
 	add a,a
 	ld l,a
@@ -33,21 +20,7 @@ ds_obj:
 	add a,low spr_obj
 	ld l,a
 	ld h,high spr_obj
-	ld a,(iy + 0)			; its picture (obj_pic: obj_pics made them all): page +
-	add a,a				; mirrored, kind x 16 + type
-	add a,a
-	add a,a
-	add a,a
-	or (iy + 11)
-	ld e,a
-	ld a,(ds_flags)
-	and $08
-	rrca
-	rrca
-	rrca
-	add a,high obj_pic
-	ld d,a
-	ld a,(de)
+	DS_PIC
 	or a
 	jr nz,.found
 	ifdef TEST

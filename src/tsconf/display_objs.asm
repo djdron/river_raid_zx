@@ -1,5 +1,7 @@
 ; (page 4: display_simple.asm's page is full)
 
+	include "ds_obj.inc"
+
 ; The object's sprite: its slot's own SFILE entry (spr_obj + 6 x slot), from the line of its
 ; first row, its position and size. An object whose first line is at or above line 28 (the
 ; river's top) is moved up by k = start - y rows, so that its sprite is its whole shape and
@@ -7,22 +9,7 @@
 ; entry written whole every frame; a hidden one only its ACT off. None for an object whose
 ; first row is below the river. IY kept.
 ds_obj:
-	ld a,(ds_counter)
-	sub $44
-	cp RIVER_FIRST + 1
-	jr nc,.in
-	ld b,a				; at the top: k = start - Y rows more (start: ds_counter - 3)
-	ld a,(ds_current)
-	add a,low SLOT_Y
-	ld l,a
-	ld h,high SLOT_Y
-	ld a,(ds_counter)
-	sub 3
-	sub (hl)
-	ld d,a				; D: k
-	ld a,b
-	sub d
-.in	ld b,a				; B: the line
+	DS_LINE
 	ld a,(ds_current)		; HL: its entry
 	ld l,a
 	add a,a
@@ -35,21 +22,7 @@ ds_obj:
 	sub RIVER_FIRST + RIVER_LINES	; shows on the Atari; lines past 220: an object coming in
 	cp 32				; at the top, above 0)
 	jr c,.off
-	ld a,(iy + 0)			; its picture (obj_pic: obj_pics made them all): page +
-	add a,a				; mirrored, kind x 16 + type
-	add a,a
-	add a,a
-	add a,a
-	or (iy + 11)
-	ld e,a
-	ld a,(ds_flags)
-	and $08
-	rrca
-	rrca
-	rrca
-	add a,high obj_pic
-	ld d,a
-	ld a,(de)
+	DS_PIC
 	or a
 	jr z,.miss
 	ld c,a				; C: the picture and its palette (bit 7)
