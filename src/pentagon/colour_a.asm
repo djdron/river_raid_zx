@@ -79,47 +79,33 @@ at_build:
 	ex de,hl
 	ld hl,at_buf + ROW_BYTES - 1
 	ld bc,$FFFF			; (BC: the word in DE)
-	ld a,ROW_BYTES / 2
-1:	ex af,af'
-	ld a,(hl)			; its D
+	ld ixl,ROW_BYTES / 2
+1:	ld a,(hl)			; its D
 	dec l
 	cp (hl)
-	jr nz,4F
-	cp AT_LAND			; (a register's: BC, AF)
-	ld a,$C5			; PUSH BC
-	jr z,5F
-	ld a,(hl)
-	cp AT_WATER
-	ld a,$F5			; PUSH AF
-	jr z,5F
-	inc l
-	ld a,(hl)
-	dec l
+	jr z,6F
 4:	cp b
 	jr nz,2F
 	ld a,(hl)
 	cp c
 	jr z,3F
-2:	ld b,(hl)
-	inc l
-	ld a,(hl)
-	dec l
-	ld c,b
-	ld b,a
-	ex de,hl
-	ld (hl),$11
-	inc hl
-	ld (hl),c
-	inc hl
-	ld (hl),b
-	inc hl
-	ex de,hl
+	ld a,b
+2:	ld b,a				; LD DE,nn
+	ld c,(hl)
+	ld a,$11
+	ld (de),a
+	inc de
+	ld a,c
+	ld (de),a
+	inc de
+	ld a,b
+	ld (de),a
+	inc de
 3:	ld a,$D5			; PUSH DE
 5:	ld (de),a
 	inc de
 	dec l
-	ex af,af'
-	dec a
+	dec ixl
 	jr nz,1B
 	ex de,hl
 	ld (hl),$21			; LD HL,nn: the next block's
@@ -133,6 +119,14 @@ at_build:
 	inc hl
 	ld (hl),$E9
 	ret
+6:	cp AT_LAND			; (a register's: BC, AF)
+	ld a,$C5			; PUSH BC
+	jr z,5B
+	ld a,(hl)
+	cp AT_WATER
+	ld a,$F5			; PUSH AF
+	jr z,5B
+	jr 4B
 ; HL: block A's (mod 32) code's place
 .slot	and 31
 	add a,a
