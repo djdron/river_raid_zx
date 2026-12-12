@@ -78,35 +78,35 @@ at_build:
 	call .slot
 	ex de,hl
 	ld hl,at_buf + ROW_BYTES - 1
-	ld bc,$FFFF			; (BC: the word in DE)
-	ld ixl,ROW_BYTES / 2
+	ld ix,$FFFF			; (IX: the word in DE)
+	ld b,ROW_BYTES / 2
 1:	ld a,(hl)			; its D
 	dec l
 	cp (hl)
 	jr z,6F
-4:	cp b
+4:	cp ixh
 	jr nz,2F
 	ld a,(hl)
-	cp c
+	cp ixl
 	jr z,3F
-	ld a,b
-2:	ld b,a				; LD DE,nn
+	ld a,ixh
+2:	ld ixh,a			; LD DE,nn
 	ld c,(hl)
+	ld ixl,c
 	ld a,$11
 	ld (de),a
 	inc de
 	ld a,c
 	ld (de),a
 	inc de
-	ld a,b
+	ld a,ixh
 	ld (de),a
 	inc de
 3:	ld a,$D5			; PUSH DE
 5:	ld (de),a
 	inc de
 	dec l
-	dec ixl
-	jr nz,1B
+	djnz 1B
 	ex de,hl
 	ld (hl),$21			; LD HL,nn: the next block's
 	inc hl
