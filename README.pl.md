@@ -23,7 +23,7 @@ Gry w nim nie ma: program w czasie działania czyta twój własny obraz kartrid�
 | Wrogowie, samolot, pociski | sprite'y | sprite'y | rysowane na rzece (ich obrazy robione przy starcie, już przesunięte) |
 | Panel, przewijany napis | tilemap | warstwa kafelków 1 (jak tilemap Nexta), sprite'y | znaki panelu; bez przewijanego napisu i logo |
 | Dźwięk | POKEY emulowany przez program do DAC (zxnDMA), czyste tony na AY | czyste tony na AY, reszta (szum, wybuchy, rakieta) na General Sound, jeśli jest (POKEY emuluje własny Z80 karty), inaczej na Covox (główny procesor, jak na karcie); mono | wszystko na AY: czyste tony, szumy szumem AY przez niski ton |
-| Procesor | 28 MHz (mieści się i w 14, prawie w 7; przy 3,5 cały dźwięk na pierwszym AY, jak u Pentagona) | 14 MHz (na Covoxie mieści się i w 7, z General Sound i w 3,5; na Covoxie przy 3,5 cały dźwięk na pierwszym AY, jak u Pentagona) | 3,5 MHz: 25 obrazów na sekundę, 19–24 w najbardziej obciążonych miejscach (od mostu 80) |
+| Procesor | 28 MHz (mieści się i w 14, prawie w 7; przy 3,5 cały dźwięk na pierwszym AY, jak u Pentagona) | 14 MHz (na Covoxie mieści się i w 7, z General Sound i w 3,5; na Covoxie przy 3,5 cały dźwięk na pierwszym AY, jak u Pentagona) | 3,5 MHz: 25 obrazów na sekundę, 21–24 w najbardziej obciążonych miejscach (od mostu 80) |
 | TV | PAL 50 Hz lub NTSC 60 Hz (CAPS + 1) | PAL 50 Hz | PAL 50 Hz |
 | Szczegóły | [next/README.pl.md](next/README.pl.md) | [tsconf/README.pl.md](tsconf/README.pl.md) | [pentagon/README.pl.md](pentagon/README.pl.md) |
 

@@ -54,17 +54,17 @@ arranque):
 | prueba | juego | imágenes |
 |---|---|---|
 | modo demo, 3 000 fotogramas | 47,1 | 25,0 |
-| el jugador inventado, desde el principio | 47,1 | 25,0 |
-| velocidad máxima, disparo continuo, desde el principio (`-stress`) | 47,1 | 25,0 |
-| el jugador inventado desde el puente 5, indestructible, 15 000 fotogramas | 49,1 | 24,8 |
-| el jugador inventado desde el puente 80, 15 000 fotogramas | 47,2 | 23,9 |
-| `-stress` desde el puente 80, 15 000 fotogramas | 46,3 | 23,4 |
-| el jugador inventado desde el puente 80, indestructible, 30 000 fotogramas | 44,9 | 22,6 |
-| `-stress` desde el puente 80, indestructible, 30 000 fotogramas | 38,5 | 19,3 |
+| el jugador inventado, desde el principio | 49,4 | 25,0 |
+| velocidad máxima, disparo continuo, desde el principio (`-stress`) | 49,4 | 25,0 |
+| el jugador inventado desde el puente 5, indestructible, 15 000 fotogramas | 49,3 | 25,0 |
+| el jugador inventado desde el puente 80, 15 000 fotogramas | 47,9 | 24,2 |
+| `-stress` desde el puente 80, 15 000 fotogramas | 46,6 | 23,6 |
+| el jugador inventado desde el puente 80, indestructible, 30 000 fotogramas | 47,0 | 23,6 |
+| `-stress` desde el puente 80, indestructible, 30 000 fotogramas | 41,3 | 20,8 |
 
 Cuando el trabajo de una imagen no cabe en 2 fotogramas, toma 3, y el juego va otro tanto más
-lento. Desde el puente 5 pasa con aproximadamente 1 imagen de cada 80; en una imagen lenta las
-líneas del río son ~25% del trabajo, los sprites ~9%, hacer las líneas nuevas ~11%.
+lento. Desde el puente 5 pasa con aproximadamente 1 imagen de cada 260 (en los puentes 1–10, 7 de 4 500 en juego); en una imagen lenta las
+líneas del río son ~27% del trabajo, los sprites ~11%, hacer las líneas nuevas ~12%.
 
 Memoria: $4000 la pantalla A, las variables y la pila; $6000 la RAM del Atari ($0000-$1FFF) con
 las tablas del port en sus huecos; $8000 el programa (banco 2; el código que el arranque no

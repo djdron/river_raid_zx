@@ -23,7 +23,7 @@ Spiel ist nicht enthalten: Das Programm liest zur Laufzeit dein eigenes Cartridg
 | Gegner, Flugzeug, Raketen | Sprites | Sprites | über den Fluss gezeichnet (ihre Bilder beim Start gemacht, schon verschoben) |
 | Anzeige, Laufschrift | die Tilemap | Tile-Ebene 1 (wie die Tilemap des Next), Sprites | die Zeichen der Anzeige; keine Laufschrift, kein Logo |
 | Ton | POKEY vom Programm emuliert in den DAC (zxnDMA), die reinen Töne auf dem AY | die reinen Töne auf den AYs, der Rest (Rauschen, Explosionen, die Rakete) auf einer General Sound, wenn eine da ist (POKEY vom eigenen Z80 der Karte emuliert), sonst auf dem Covox (von der Haupt-CPU, wie auf der Karte); mono | alles auf dem AY: die reinen Töne, die Geräusche durch das Rauschen des AY über einen tiefen Ton |
-| CPU | 28 MHz (reicht auch mit 14, fast mit 7; bei 3,5 der ganze Ton auf dem ersten AY, wie beim Pentagon) | 14 MHz (reicht auf dem Covox auch mit 7, mit einer General Sound mit 3,5; auf dem Covox bei 3,5 der ganze Ton auf dem ersten AY, wie beim Pentagon) | 3,5 MHz: 25 Bilder in der Sekunde, 19–24 an den vollsten Stellen (ab Brücke 80) |
+| CPU | 28 MHz (reicht auch mit 14, fast mit 7; bei 3,5 der ganze Ton auf dem ersten AY, wie beim Pentagon) | 14 MHz (reicht auf dem Covox auch mit 7, mit einer General Sound mit 3,5; auf dem Covox bei 3,5 der ganze Ton auf dem ersten AY, wie beim Pentagon) | 3,5 MHz: 25 Bilder in der Sekunde, 21–24 an den vollsten Stellen (ab Brücke 80) |
 | TV | PAL 50 Hz oder NTSC 60 Hz (CAPS + 1) | PAL 50 Hz | PAL 50 Hz |
 | Einzelheiten | [next/README.de.md](next/README.de.md) | [tsconf/README.de.md](tsconf/README.de.md) | [pentagon/README.de.md](pentagon/README.de.md) |
 

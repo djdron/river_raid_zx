@@ -50,17 +50,17 @@ z 25; w pierwszych trzech przebiegach liczy się też czas startu):
 | przebieg | gra | obrazy |
 |---|---|---|
 | tryb demo, 3 000 klatek | 47,1 | 25,0 |
-| wymyślony gracz, od początku | 47,1 | 25,0 |
-| pełna prędkość, ciągły ogień, od początku (`-stress`) | 47,1 | 25,0 |
-| wymyślony gracz od mostu 5, niezniszczalny, 15 000 klatek | 49,1 | 24,8 |
-| wymyślony gracz od mostu 80, 15 000 klatek | 47,2 | 23,9 |
-| `-stress` od mostu 80, 15 000 klatek | 46,3 | 23,4 |
-| wymyślony gracz od mostu 80, niezniszczalny, 30 000 klatek | 44,9 | 22,6 |
-| `-stress` od mostu 80, niezniszczalny, 30 000 klatek | 38,5 | 19,3 |
+| wymyślony gracz, od początku | 49,4 | 25,0 |
+| pełna prędkość, ciągły ogień, od początku (`-stress`) | 49,4 | 25,0 |
+| wymyślony gracz od mostu 5, niezniszczalny, 15 000 klatek | 49,3 | 25,0 |
+| wymyślony gracz od mostu 80, 15 000 klatek | 47,9 | 24,2 |
+| `-stress` od mostu 80, 15 000 klatek | 46,6 | 23,6 |
+| wymyślony gracz od mostu 80, niezniszczalny, 30 000 klatek | 47,0 | 23,6 |
+| `-stress` od mostu 80, niezniszczalny, 30 000 klatek | 41,3 | 20,8 |
 
 Gdy praca obrazu nie mieści się w 2 klatkach, zajmuje 3, i gra idzie o tyle wolniej. Od mostu 5
-tak jest mniej więcej z 1 obrazem na 80; w wolnym obrazie linie rzeki to ~25% pracy, sprite'y
-~9%, robienie nowych linii ~11%.
+tak jest mniej więcej z 1 obrazem na 260 (na mostach 1–10 7 z 4 500 w grze); w wolnym obrazie linie rzeki to ~27% pracy, sprite'y
+~11%, robienie nowych linii ~12%.
 
 Pamięć: $4000 ekran A, zmienne i stos; $6000 RAM Atari ($0000-$1FFF) z tablicami portu w jego
 dziurach; $8000 program (bank 2; kod niepotrzebny startowi jest na końcu startu kopiowany na

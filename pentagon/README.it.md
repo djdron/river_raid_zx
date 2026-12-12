@@ -54,17 +54,17 @@ immagini al secondo su 25; nelle prime tre prove conta anche il tempo dell'avvio
 | prova | gioco | immagini |
 |---|---|---|
 | modalità demo, 3 000 fotogrammi | 47,1 | 25,0 |
-| il giocatore inventato, dall'inizio | 47,1 | 25,0 |
-| piena velocità, fuoco continuo, dall'inizio (`-stress`) | 47,1 | 25,0 |
-| il giocatore inventato dal ponte 5, indistruttibile, 15 000 fotogrammi | 49,1 | 24,8 |
-| il giocatore inventato dal ponte 80, 15 000 fotogrammi | 47,2 | 23,9 |
-| `-stress` dal ponte 80, 15 000 fotogrammi | 46,3 | 23,4 |
-| il giocatore inventato dal ponte 80, indistruttibile, 30 000 fotogrammi | 44,9 | 22,6 |
-| `-stress` dal ponte 80, indistruttibile, 30 000 fotogrammi | 38,5 | 19,3 |
+| il giocatore inventato, dall'inizio | 49,4 | 25,0 |
+| piena velocità, fuoco continuo, dall'inizio (`-stress`) | 49,4 | 25,0 |
+| il giocatore inventato dal ponte 5, indistruttibile, 15 000 fotogrammi | 49,3 | 25,0 |
+| il giocatore inventato dal ponte 80, 15 000 fotogrammi | 47,9 | 24,2 |
+| `-stress` dal ponte 80, 15 000 fotogrammi | 46,6 | 23,6 |
+| il giocatore inventato dal ponte 80, indistruttibile, 30 000 fotogrammi | 47,0 | 23,6 |
+| `-stress` dal ponte 80, indistruttibile, 30 000 fotogrammi | 41,3 | 20,8 |
 
 Quando il lavoro di un'immagine non sta in 2 fotogrammi, ne prende 3, e il gioco va altrettanto
-più lento. Dal ponte 5 succede a circa 1 immagine su 80; in un'immagine lenta le righe del fiume
-sono ~25% del lavoro, gli sprite ~9%, fare le righe nuove ~11%.
+più lento. Dal ponte 5 succede a circa 1 immagine su 260 (sui ponti 1–10, 7 su 4 500 in gioco); in un'immagine lenta le righe del fiume
+sono ~27% del lavoro, gli sprite ~11%, fare le righe nuove ~12%.
 
 Memoria: $4000 lo schermo A, le variabili e lo stack; $6000 la RAM dell'Atari ($0000-$1FFF) con
 le tabelle del port nei suoi buchi; $8000 il programma (banco 2; il codice che all'avvio non

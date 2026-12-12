@@ -24,7 +24,7 @@ della cartuccia.
 | Nemici, aereo, missili | sprite | sprite | disegnati sopra il fiume (le loro immagini fatte all'avvio, già spostate) |
 | Pannello, scritta scorrevole | la tilemap | il livello di tile 1 (come la tilemap del Next), sprite | i caratteri del pannello; niente scritta scorrevole né logo |
 | Il suono | POKEY emulato dal programma nel DAC (zxnDMA), i toni puri sull'AY | i toni puri sugli AY, il resto (rumore, esplosioni, il missile) su una General Sound, se c'è (POKEY emulato dallo Z80 della scheda), altrimenti sul Covox (dalla CPU principale, come sulla scheda); mono | tutto sull'AY: i toni puri, i rumori con il rumore dell'AY attraverso un tono basso |
-| CPU | 28 MHz (basta anche 14, quasi 7; a 3,5 tutto il suono sul primo AY, come quello del Pentagon) | 14 MHz (sul Covox basta anche 7, con una General Sound 3,5; sul Covox a 3,5 tutto il suono sul primo AY, come quello del Pentagon) | 3,5 MHz: 25 immagini al secondo, 19–24 nei punti più carichi (dal ponte 80) |
+| CPU | 28 MHz (basta anche 14, quasi 7; a 3,5 tutto il suono sul primo AY, come quello del Pentagon) | 14 MHz (sul Covox basta anche 7, con una General Sound 3,5; sul Covox a 3,5 tutto il suono sul primo AY, come quello del Pentagon) | 3,5 MHz: 25 immagini al secondo, 21–24 nei punti più carichi (dal ponte 80) |
 | TV | PAL 50 Hz o NTSC 60 Hz (CAPS + 1) | PAL 50 Hz | PAL 50 Hz |
 | Dettagli | [next/README.it.md](next/README.it.md) | [tsconf/README.it.md](tsconf/README.it.md) | [pentagon/README.it.md](pentagon/README.it.md) |
 

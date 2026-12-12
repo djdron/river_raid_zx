@@ -55,17 +55,17 @@ Die Geschwindigkeit auf dem Pentagon in Xpeccy+, in Farbe (Spiel-Frames in der S
 | Lauf | Spiel | Bilder |
 |---|---|---|
 | Attract-Modus, 3 000 Frames | 47,1 | 25,0 |
-| der erfundene Spieler, von Anfang an | 47,1 | 25,0 |
-| volle Fahrt, Dauerfeuer, von Anfang an (`-stress`) | 47,1 | 25,0 |
-| der erfundene Spieler ab Brücke 5, unzerstörbar, 15 000 Frames | 49,1 | 24,8 |
-| der erfundene Spieler ab Brücke 80, 15 000 Frames | 47,2 | 23,9 |
-| `-stress` ab Brücke 80, 15 000 Frames | 46,3 | 23,4 |
-| der erfundene Spieler ab Brücke 80, unzerstörbar, 30 000 Frames | 44,9 | 22,6 |
-| `-stress` ab Brücke 80, unzerstörbar, 30 000 Frames | 38,5 | 19,3 |
+| der erfundene Spieler, von Anfang an | 49,4 | 25,0 |
+| volle Fahrt, Dauerfeuer, von Anfang an (`-stress`) | 49,4 | 25,0 |
+| der erfundene Spieler ab Brücke 5, unzerstörbar, 15 000 Frames | 49,3 | 25,0 |
+| der erfundene Spieler ab Brücke 80, 15 000 Frames | 47,9 | 24,2 |
+| `-stress` ab Brücke 80, 15 000 Frames | 46,6 | 23,6 |
+| der erfundene Spieler ab Brücke 80, unzerstörbar, 30 000 Frames | 47,0 | 23,6 |
+| `-stress` ab Brücke 80, unzerstörbar, 30 000 Frames | 41,3 | 20,8 |
 
 Passt die Arbeit eines Bildes nicht in 2 Frames, braucht es 3, und das Spiel läuft entsprechend
-langsamer. Ab Brücke 5 ist das etwa bei 1 Bild von 80 so; in einem langsamen Bild sind die
-Flusszeilen ~25% der Arbeit, die Sprites ~9%, das Machen neuer Zeilen ~11%.
+langsamer. Ab Brücke 5 ist das etwa bei 1 Bild von 260 (auf den Brücken 1–10 7 von 4 500 im Spiel) so; in einem langsamen Bild sind die
+Flusszeilen ~27% der Arbeit, die Sprites ~11%, das Machen neuer Zeilen ~12%.
 
 Speicher: $4000 Bildschirm A, Variablen und Stack; $6000 der RAM des Atari ($0000-$1FFF) mit den
 Tabellen des Ports in seinen Lücken; $8000 das Programm (Bank 2; Code, den der Start nicht

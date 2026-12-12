@@ -49,13 +49,24 @@ the tank, the plane at the bottom): the sprites are drawn sooner, further from t
 `PNBEAM` writes each picture's writes by row and `tools/beam.py` works out which start times
 fit: with the river's order and the sprites' as drawn, every picture of the attract mode fits a
 start from ~20 500 to ~31 100 ticks after the INT, of the made-up player from bridge 80 unable
-to crash from ~21 500 to ~22 600.
+to crash from ~21 500 to ~22 600. The beam's start was checked against Xpeccy+'s layout of the
+Pentagon's frame (448 × 320 dots: the INT at line 287, dot 384; the screen from line 48, dot 74:
+17 989 ticks); `beam.py` counts from the INT's handler (`INT_AT`), 20-23 ticks later, so its
+windows are that much too careful.
 
 Nothing tells the time on a Spectrum, so the wait before drawing is worked out from what came
 before it: `display` costs about 9 500 + 1 750 ticks per sprite of the picture (its sprites),
 and the wait makes up the rest to `PIC_AT` (24 000 ticks; an all-black picture 2 500 more: its
 rows are quicker than the beam, so the last row decides). In a reset's frame no sprites are
-counted: its display does none of their work (the players' entries are left as they were). An
+counted: its display does none of their work (the players' entries are left as they were).
+Measured, the work before the picture is ~7 300 + 1 000-1 150 ticks a sprite, and with the same
+sprites it varies by ±5 000: the formula is too long for a few sprites (2 500-4 000 waited for
+nothing; those pictures are quick anyway) and gives no wait from 8 sprites on. A slow picture
+starts late by its work before it (`gf_c`, `gf_a`: `display` most of all), not by the wait,
+which is at its least (842 ticks: counting the sprites) in nearly all of them. The wait cannot
+know how long that work took: some pictures start too early, their top rows written before the
+beam has read them (from bridge 80 unable to crash 407 of 15 000, by ~470 ticks, at most ~2 400,
+10 rows; on bridges 1-10 133 of 4 500). `PNCYC`'s fourth column is each cycle's wait. An
 all-black picture has no sprites, and after it a loop makes it longer than a frame
 (`PIC_BLACK_PAD`), so it passes the next INT as the others do: a reset's cycles take 2 frames
 too, not 1 (the game no quicker while the screen is black).
@@ -85,9 +96,19 @@ too, not 1 (the game no quicker while the screen is black).
   rows 0-159 a block each (`pp_rows`, made at the start: `LD SP` with the row's end in screen A,
   `LD IY` with the next block, `JP (HL)`), the line's code pushes the row and jumps back. Then
   `spr_draw`.
-- **Cost**: in a slow picture the lines' code ~37 600 ticks and the blocks ~4 000; 15 `PUSH` a
-  row alone would be ~26 400. Making a new line ~3 300 ticks; most pictures have 2-3 new lines,
-  the slow ones up to 6.
+- **Simple lines** (`cq_make`, `cq_body`): two shores or four (an island), the decoration's
+  words in a bank's run (`cq_deco`, `dk_putb`: the bank's pattern AND its mask, OR its picture,
+  into `rl_buf`; `cq_bank` puts them in as `LD DE,nn` / `PUSH DE`), or over a shore's piece's
+  word (`dk_putbx`, `cq_bodyx`: that word patched in `cq_pieces` while the line's code is made,
+  `cq_fix` puts it back; an island's twin shores by `cq_bankb`), and a narrow island whose two
+  shores share a word (`cq_bodyj`, `cq_join`: the word made from both by `cr_masks`). The
+  pieces' page by the line's phase (`cq_hi4`, by `rl_cache`).
+- **Cost**: in a slow picture the lines' code ~39 100 ticks and the blocks ~4 000; 15 `PUSH` a
+  row alone would be ~26 400. Making a new line ~3 300 ticks (a simple one ~5 500 with the
+  game's part); a picture has at most 4 new lines. A line with a decoration ~2 500 more (~3 600
+  with a wide one, the island's mountain): its words through `rl_buf` (the decorations' bank and
+  the ring's are both at $C000), each word `LD DE,nn` / `PUSH DE` in the code, the colours' row
+  again.
 
 ## Sprites
 - **Entries** (`sprites.asm`): one per object slot (`ds_obj`, from `display`), one per player
@@ -115,13 +136,20 @@ too, not 1 (the game no quicker while the screen is black).
 - **Before**: the singles were shifted by registers (~225 ticks a row), the doubles and the
   quadruples by the collisions' tables; then all pictures made moved (~18 300 ticks in a slow
   picture), `POP` and the rows' addresses by table, no sorting (the order fixed), and the rows
-  in turn: ~13 200 now.
+  in turn: ~16 500 now in a slow picture (~13 200 counted before was the profile naming part
+  of it by the start's labels: `tools/symmap.py` now leaves those out).
 
 ## The panel
 `pn_frame` (after each of the game's frames): the positions the game changed (`pf_dirty`), and
-all of them 10 a frame after a reset; `char_put` puts a character 12 dots wide (its glyph made
-wide at the start in bank 6, `pn_widen`) at its place in screen A, an odd one from a byte's
-middle; `needle_put` the fuel's needle. In rows 160-191; no scrolling line, no logo.
+all of them 10 a frame after a reset; `char_put` puts a character 12 dots wide at its place in
+screen A, 8 rows without a loop: an even one from a byte (`pn_wfont`, made wide at the start in
+bank 6, `pn_widen`, each dot by 2, 1, 2, 1…), an odd one from a byte's middle (`pn_wofont`: the
+same moved 4 dots at the start): ~1 000 ticks, ~1 900 before. `needle_put` the fuel's needle by
+OR, keeping the 20 bytes under it (`pn_under`); when it moves `needle_off` puts them back (the
+gauge's characters were drawn again before: ~1 200 ticks a move less, ~3 400 at a character's
+edge). The needle is drawn again only when it moves and after all the panel is drawn (taken
+off first): the characters that change (the score, the bridge) are never under it. In rows
+160-191; no scrolling line, no logo.
 
 ## Sound
 Everything on the AY (`src/ay_one.asm`, `src/sound_ay_noise.asm`, shared with TS-Conf's and the
@@ -149,35 +177,49 @@ game's frames, only the registers that changed are put out (`ay_out`, `ay_shown`
   code is put in place (`at_install`: `spr_draw`, the colours' code, the AY's noise), and last
   `lt_install` copies the code the start does not need (`render_late.asm`: the simple lines'
   code, the decorations on a line, `sd_base`, `pl_base`) over the start's own code. Screen A's
-  attributes are black until the first picture.
+  attributes are black until the first picture, which sets the panel's rows (white paper); the
+  river's are `at_kind`'s from the next one (in colour the 16 rows above the river stay black).
 
 ## Speed
-In colour, the made-up player from bridge 5, unable to crash, 15 000 frames: 97 pictures of
-7 499 take 3 frames; their work (`PNOVER`, `tools/over.py`) ~149 200 ticks a picture against
-143 360 in 2 frames.
+In colour, the made-up player from bridge 5, unable to crash, 15 000 frames: 29 pictures of
+7 499 take 3 frames (26 in play); their work (`PNOVER`, `tools/over.py`) ~145 400 ticks a
+picture against 143 360 in 2 frames.
 
 | part | ticks |
 |---|---|
-| the lines' code (the river) | 37 600 |
-| `spr_draw` | 13 200 |
-| `display` | 9 400 |
-| making new lines (`cq_body`, `cq_bank`, `cq_make`, `cl_line`, `rl_make`, `rl_run`, `draw_line`) | 16 000 |
-| `dh_pf` (the players against the river) | 4 900 |
-| `ds_edge_test` | 4 400 |
+| the lines' code (the river) | 39 100 |
+| `spr_draw` | 16 500 |
+| `display` | 10 700 |
+| making new lines (`cq_body`, `cq_bank`, `cq_make`, `cl_line`, `rl_make`, `dk_putb`, `draw_line`) | 16 000 |
+| `dh_pf` (the players against the river) | 5 100 |
 | the blocks between rows | 4 000 |
-| `sp_set` | 2 900 |
-| the colours (`at_go` and its rows, `at_build`) | 3 900 |
-| the wait before the picture | 3 000 |
+| `move_objects` | 3 500 |
+| `sp_set` | 3 200 |
+| the wait before the picture | 2 200 |
+| `at_build` | 1 900 |
+| `ds_edge_test` | 1 600 |
+| `dh_obj` | 1 400 |
 
-`PNCYC` (each cycle's frames and work) and `tools/cycles.py` compare two builds cycle by cycle
-on the same game; that is how each change below was measured.
+On bridges 1-10 (the made-up player, unable to crash, 9 000 frames) 7 pictures of 4 500 in play
+are slow: one where a bridge is hit (+300 ticks) and six over the island with the mountain on
+bridge 10 (+600 to +5 600): its 4 new lines a picture all with the wide decoration (~3 600 each
+more), the slots moved for a new object (`scroll_objects`, ~2 700).
+
+`PNCYC` (each cycle's frames, work and wait) and `tools/cycles.py` compare two builds cycle by
+cycle on the same game; that is how each change below was measured.
 
 What made it quicker since the first version (the shared code's parts in [../CODE.md](../CODE.md)):
 an object's edge test keeps its lines' narrowest water per slot (`es_tab`: both gaps, its width),
-the tank on the bank road keeps its lines' bank gaps and its result while it stands, the plane's
-and the tank's rows against the river by a short loop of their own, the missile's and the bullet's
-by their box alone, objects above all three sprites skip their collision tests (`ds_lmin`), the
-sprites' rows in turn (above), the colours' rows before the river's.
+also while cut at the river's end, and is done only where the game reads it (`moveObjects`: an
+object's alternate frames, awake; the C++ port's too), the tank on the bank road keeps its lines'
+bank gaps and its result while it stands (as its first row that touches, so also while cut at
+the river's end), no collisions with explosions (the game acts on none; the C++ port's too),
+the plane's and the tank's rows against the river by a short loop of their own, the missile's
+and the bullet's by their box alone, objects above all three sprites skip their collision tests
+(`ds_lmin`), the sprites' rows in turn (above), the colours' rows before the river's; the
+decorations' rows found from the last one and put into a simple line's words (over a shore's
+piece's word too), narrow islands as simple lines, the panel's characters made moved and the
+needle off by the bytes under it.
 
 ## Tried and dropped
 - **Two screens** (drawn into B while A is shown, swapped at an INT): what the port had
@@ -198,4 +240,16 @@ sprites' rows in turn (above), the colours' rows before the river's.
   was slower.
 - **Trimming the sprites' empty rows** for the collisions, per frame or by their biggest
   frame: slower than testing them.
+- **The wait formula made tighter**: the slow pictures already have the least wait; it would
+  only make the early starts (above) fewer, and the quick pictures quicker.
+- **Lines made in the wait**, a part of one: the wait in a slow picture is ~3 500 on average
+  (840-1 360 in most), a line ~5 500.
+- **A decoration kept ready for each of the bank's 3 patterns** (its words, or its code): 18 000
+  or 36 000 bytes for the 12 000 of masks and pictures now (bank 1 has ~4 300 free).
+- **`cq_deco`'s answer kept for the next line**: ~230 ticks a line, and its key (the words of
+  the decoration and of the shores) the same for only 44% of them: the island's shores go
+  aslant.
+- **`ds_edge_test` trying first the gap the object was in last**, each gap's narrowest worked
+  out only when needed: gap 1's lines then fell behind, and the cut-at-the-end case (which
+  counts on them) was missed: slower.
 - **The water blue** (paper 1): the attributes' steps along the shore showed too much.

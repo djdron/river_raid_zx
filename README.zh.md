@@ -18,7 +18,7 @@ River Raid（Activision，Atari 8 位机，1983，作者 Carol Shaw）在今天�
 | 敌人、飞机、导弹 | 精灵 | 精灵 | 画在河流上（它们的图像在启动时做好，已经移位） |
 | 面板、滚动字幕 | tilemap | 图块层 1（与 Next 的 tilemap 一样）、精灵 | 面板的字符；没有滚动字幕和标志 |
 | 声音 | 程序模拟 POKEY 输出到 DAC（zxnDMA），纯音在 AY 上 | 纯音在 AY 上，其余（噪声、爆炸、导弹）有 General Sound 时在它上面（由卡自己的 Z80 模拟 POKEY），否则在 Covox 上（由主 CPU 像声卡那样模拟）；单声道 | 全部在 AY 上：纯音，噪声用 AY 的噪声通过低音发出 |
-| CPU | 28 MHz（14 MHz 也够，7 MHz 几乎够；3.5 MHz 时全部声音在第一个 AY 上，与 Pentagon 相同） | 14 MHz（用 Covox 时 7 MHz 也够，有 General Sound 时 3.5 MHz 也够；用 Covox 时在 3.5 MHz 全部声音在第一个 AY 上，与 Pentagon 相同） | 3.5 MHz：每秒 25 幅画面，最繁忙的地方 19–24 幅（第 80 座桥起） |
+| CPU | 28 MHz（14 MHz 也够，7 MHz 几乎够；3.5 MHz 时全部声音在第一个 AY 上，与 Pentagon 相同） | 14 MHz（用 Covox 时 7 MHz 也够，有 General Sound 时 3.5 MHz 也够；用 Covox 时在 3.5 MHz 全部声音在第一个 AY 上，与 Pentagon 相同） | 3.5 MHz：每秒 25 幅画面，最繁忙的地方 21–24 幅（第 80 座桥起） |
 | 电视制式 | PAL 50 Hz 或 NTSC 60 Hz（CAPS + 1） | PAL 50 Hz | PAL 50 Hz |
 | 详细说明 | [next/README.zh.md](next/README.zh.md) | [tsconf/README.zh.md](tsconf/README.zh.md) | [pentagon/README.zh.md](pentagon/README.zh.md) |
 

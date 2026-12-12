@@ -47,6 +47,9 @@ są rysowane wcześniej, dalej od promienia. `PNBEAM` zapisuje zapisy każdego o
 `tools/beam.py` liczy, które momenty startu pasują: z kolejnością rzeki i sprite'ów jak teraz
 każdy obraz trybu demo pasuje do startu od ~20 500 do ~31 100 taktów po INT, wymyślonego gracza
 od mostu 80, niezniszczalnego, od ~21 500 do ~22 600.
+Początek promienia sprawdzono z układem klatki Pentagona w Xpeccy+ (448 × 320 punktów: INT w
+linii 287, punkcie 384; ekran od linii 48, punktu 74: 17 989 taktów); `beam.py` liczy od obsługi
+INT (`INT_AT`), 20-23 takty później, więc jego okna są o tyle ostrożniejsze, niż trzeba.
 
 Na Spectrum nic nie mówi, która jest godzina, więc czekanie przed rysowaniem liczy się z tego, co
 było przed nim: `display` kosztuje około 9 500 + 1 750 taktów na sprite obrazu (jego sprite'y), a
@@ -56,6 +59,16 @@ liczone: jej display nie robi ich pracy (wpisy graczy zostają, jak były). Cał
 nie ma sprite'ów, a po nim cykl robi go dłuższym niż klatka (`PIC_BLACK_PAD`), żeby mijał
 następny INT jak inne: cykle resetu też trwają 2 klatki, nie 1 (póki ekran jest czarny, gra nie
 jest szybsza).
+
+Zmierzona praca przed obrazem to ~7 300 + 1 000-1 150 taktów na sprite, a przy tych samych
+sprite'ach waha się o ±5 000: wzór jest za długi dla kilku sprite'ów (2 500-4 000 czekane na
+darmo; takie obrazy i tak są szybkie) i od 8 sprite'ów nie daje czekania wcale. Wolny obraz zaczyna
+się późno przez swoją pracę przed nim (`gf_c`, `gf_a`: najbardziej `display`), nie przez czekanie,
+które prawie u wszystkich jest najmniejsze (842 takty: liczenie sprite'ów). Czekanie nie może
+wiedzieć, ile trwała ta praca: część obrazów zaczyna się za wcześnie, ich górne linie zapisane,
+zanim promień je przeczytał (od mostu 80, niezniszczalny, 407 z 15 000, o ~470 taktów, najwyżej
+~2 400, 10 linii; na mostach 1-10 133 z 4 500). Czwarta kolumna `PNCYC` to czekanie każdego
+cyklu.
 
 ## Rzeka
 - **Obraz linii** (`render_line`, w `push_line`): `rl_make` bierze liczby linii (przerwy wody i
@@ -81,8 +94,18 @@ jest szybsza).
   obrazu (`at_kind`: w kolorze linie koloru, inaczej od razu rzeka); BC $FFFF, AF $AAAA; linie
   0-159 przez blok (`pp_rows`, zrobione przy starcie: `LD SP` z końcem linii w ekranie A, `LD IY`
   z następnym blokiem, `JP (HL)`), kod linii wypisuje ją i skacze z powrotem. Potem `spr_draw`.
-- **Koszt**: w wolnym obrazie kod linii ~37 600 taktów i bloki ~4 000; samo 15 `PUSH` na linię to
-  ~26 400. Zrobienie nowej linii ~3 300 taktów; większość obrazów ma 2-3 nowe linie, wolne do 6.
+- **Proste linie** (`cq_make`, `cq_body`): dwa brzegi albo cztery (wyspa), słowa dekoracji w
+  odcinku brzegu (`cq_deco`, `dk_putb`: wzór brzegu AND jej maska, OR jej obraz, do `rl_buf`;
+  `cq_bank` wstawia je jako `LD DE,nn` / `PUSH DE`), albo na słowie kawałka brzegu (`dk_putbx`,
+  `cq_bodyx`: to słowo podmienione w `cq_pieces`, póki powstaje kod linii, `cq_fix` je oddaje;
+  bliźniacze brzegi wyspy `cq_bankb`), i wąska wyspa, której dwa brzegi są w jednym słowie
+  (`cq_bodyj`, `cq_join`: słowo z obu przez `cr_masks`). Strona kawałków wg fazy linii (`cq_hi4`,
+  z `rl_cache`).
+- **Koszt**: w wolnym obrazie kod linii ~39 100 taktów i bloki ~4 000; samo 15 `PUSH` na linię
+  byłoby ~26 400. Nowa linia ~3 300 taktów (prosta ~5 500 z częścią gry); obraz ma najwyżej 4 nowe
+  linie. Linia z dekoracją ~2 500 więcej (~3 600 z szeroką, górą na wyspie): jej słowa idą przez
+  `rl_buf` (bank dekoracji i bank pierścienia są oba pod $C000), każde słowo w kodzie
+  `LD DE,nn` / `PUSH DE`, linia koloru od nowa.
 
 ## Sprite'y
 - **Wpisy** (`sprites.asm`): po jednym na slot obiektu (`ds_obj`, z `display`), po jednym na
@@ -110,13 +133,20 @@ jest szybsza).
 - **Wcześniej**: pojedyncze przesuwano rejestrami (~225 taktów na linię), podwójne i poczwórne
   tablicami kolizji; potem wszystkie obrazki stały się gotowe przesunięte (~18 300 taktów w
   wolnym obrazie), `POP` i adresy linii z tablicy, bez sortowania (kolejność stała), i linie na
-  zmianę: teraz ~13 200.
+  zmianę: teraz ~16 500 w wolnym obrazie (liczone wcześniej ~13 200 to profil nazywający ich część etykietami
+  startu: `tools/symmap.py` teraz je pomija).
 
 ## Panel
-`pn_frame` (po każdej klatce gry): pozycje, które zmieniła gra (`pf_dirty`), a po resecie
-wszystkie, po 10 na klatkę; `char_put` stawia znak szerokości 12 punktów (jego glif rozciągnięty
-przy starcie w banku 6, `pn_widen`) na jego miejsce w ekranie A, nieparzysty od połowy bajtu;
-`needle_put` igłę paliwa. W liniach 160-191; bez przewijanego napisu i logo.
+`pn_frame` (po każdej klatce gry): pozycje, które gra zmieniła (`pf_dirty`), a po resecie
+wszystkie po 10 na klatkę; `char_put` stawia znak szerokości 12 punktów na jego miejscu w ekranie
+A, 8 linii bez pętli: parzysty od bajtu (`pn_wfont`, poszerzony przy starcie w banku 6,
+`pn_widen`, każdy punkt po 2, 1, 2, 1…), nieparzysty od środka bajtu (`pn_wofont`: to samo
+przesunięte o 4 punkty przy starcie): ~1 000 taktów, wcześniej ~1 900. `needle_put` stawia
+wskazówkę paliwa przez OR, zapamiętując 20 bajtów pod nią (`pn_under`); gdy się przesuwa,
+`needle_off` je oddaje (wcześniej rysowano od nowa znaki skali: ~1 200 taktów mniej na ruch,
+~3 400 na krawędzi znaku). Wskazówka jest rysowana od nowa tylko gdy się przesunęła i po
+narysowaniu całego panelu (najpierw zdjęta): zmieniające się znaki (wynik, most) nigdy nie są pod
+nią. W liniach 160-191; bez przewijanego napisu i logo.
 
 ## Dźwięk
 Wszystko na AY (`src/ay_one.asm`, `src/sound_ay_noise.asm`, wspólne z dźwiękiem TS-Conf i Nexta
@@ -145,34 +175,49 @@ więcej na tej samej wysokości co na Atari. Rakieta (4-bitowy licznik POKEY) to
   miejsce (`at_install`: `spr_draw`, kod koloru, szum AY), a na końcu `lt_install` kopiuje kod
   niepotrzebny startowi (`render_late.asm`: kod prostych linii, dekoracje na linii, `sd_base`,
   `pl_base`) na własny kod startu. Atrybuty ekranu A są czarne do pierwszego obrazu.
+  Pierwszy obraz ustawia linie panelu (biały papier); linie rzeki ustawia `at_kind` od
+  następnego (w kolorze 16 linii nad rzeką zostaje czarnych).
 
 ## Szybkość
-W kolorze, wymyślony gracz od mostu 5, niezniszczalny, 15 000 klatek: 97 obrazów z 7 499 zajmuje
-3 klatki; ich praca (`PNOVER`, `tools/over.py`) ~149 200 taktów na obraz wobec 143 360 w 2
-klatkach.
+W kolorze, wymyślony gracz od mostu 5, niezniszczalny, 15 000 klatek: 29 obrazów z 7 499 zajmuje
+3 klatki (26 w grze); ich praca (`PNOVER`, `tools/over.py`) ~145 400 taktów na obraz wobec 143 360
+w 2 klatkach.
 
 | część | takty |
 |---|---|
-| kod linii (rzeka) | 37 600 |
-| `spr_draw` | 13 200 |
-| `display` | 9 400 |
-| robienie nowych linii (`cq_body`, `cq_bank`, `cq_make`, `cl_line`, `rl_make`, `rl_run`, `draw_line`) | 16 000 |
-| `dh_pf` (gracze przeciw rzece) | 4 900 |
-| `ds_edge_test` | 4 400 |
+| kod linii (rzeka) | 39 100 |
+| `spr_draw` | 16 500 |
+| `display` | 10 700 |
+| robienie nowych linii (`cq_body`, `cq_bank`, `cq_make`, `cl_line`, `rl_make`, `dk_putb`, `draw_line`) | 16 000 |
+| `dh_pf` (gracze przeciw rzece) | 5 100 |
 | bloki między liniami | 4 000 |
-| `sp_set` | 2 900 |
-| kolor (`at_go` i jego linie, `at_build`) | 3 900 |
-| czekanie przed obrazem | 3 000 |
+| `move_objects` | 3 500 |
+| `sp_set` | 3 200 |
+| czekanie przed obrazem | 2 200 |
+| `at_build` | 1 900 |
+| `ds_edge_test` | 1 600 |
+| `dh_obj` | 1 400 |
 
-`PNCYC` (klatki i praca każdego cyklu) i `tools/cycles.py` porównują dwie wersje cykl po cyklu w
-tej samej grze; tak zmierzono każdą zmianę poniżej.
+Na mostach 1-10 (wymyślony gracz, niezniszczalny, 9 000 klatek) wolnych jest 7 obrazów z 4 500 w
+grze: jeden przy trafieniu w most (+300 taktów) i sześć nad wyspą z górą przy moście 10 (od +600
+do +5 600): wszystkie 4 nowe linie na obraz z szeroką dekoracją (każda ~3 600 więcej), sloty
+przesuwane dla nowego obiektu (`scroll_objects`, ~2 700).
+
+`PNCYC` (klatki, praca i czekanie każdego cyklu) i `tools/cycles.py` porównują dwie wersje cykl po
+cyklu w tej samej grze; tak zmierzono każdą zmianę poniżej.
 
 Co przyspieszyło pracę od pierwszej wersji (części wspólnego kodu w [../CODE.pl.md](../CODE.pl.md)):
 sprawdzanie krawędzi obiektu trzyma na slot najwęższą wodę na jego liniach (`es_tab`: obie
-przerwy, jego szerokość), czołg na przybrzeżnej drodze trzyma przerwy brzegu na swoich liniach i
-swój wynik, póki stoi, linie samolotu i czołgu przeciw rzece własną krótką pętlą, rakiety i
+przerwy, jego szerokość), także gdy jest ucięty końcem rzeki, i jest robione tylko tam, gdzie gra
+je czyta (`moveObjects`: co drugą klatkę obiektu, obudzonego; tak też port C++), czołg na
+przybrzeżnej drodze trzyma przerwy brzegu na swoich liniach i swój wynik, póki stoi (jako swoją
+pierwszą dotykającą linię, więc i ucięty końcem rzeki), brak kolizji z wybuchami (gra nie reaguje
+na żaden; tak też port C++), linie samolotu i czołgu przeciw rzece własną krótką pętlą, rakiety i
 pociski jednym prostokątem, obiekty powyżej wszystkich trzech sprite'ów pomijają swoje testy
-kolizji (`ds_lmin`), linie sprite'ów na zmianę (wyżej), linie koloru przed liniami rzeki.
+kolizji (`ds_lmin`), linie sprite'ów na zmianę (wyżej), linie koloru przed liniami rzeki; rzędy
+dekoracji znajdowane od poprzedniego i wstawiane w słowa prostej linii (także na słowo kawałka
+brzegu), wąskie wyspy jako proste linie, znaki panelu przesunięte z góry i wskazówka zdejmowana
+bajtami spod niej.
 
 ## Wypróbowane i odrzucone
 - **Dwa ekrany** (rysowanie w B, póki pokazywany jest A, przełączanie przy INT): tak było w porcie
@@ -193,3 +238,14 @@ kolizji (`ds_lmin`), linie sprite'ów na zmianę (wyżej), linie koloru przed li
 - **Obcinanie pustych linii sprite'ów** do kolizji, według klatki albo największej klatki:
   wolniejsze niż ich sprawdzanie.
 - **Niebieska woda** (papier 1): schodki atrybutów wzdłuż brzegu są zbyt widoczne.
+- **Ciaśniejszy wzór czekania**: wolne obrazy mają już najmniejsze czekanie; zmniejszyłby tylko
+  liczbę za wczesnych startów (wyżej) i przyspieszył szybkie obrazy.
+- **Linie (część linii) w czekaniu**: czekanie w wolnym obrazie to średnio ~3 500 (u większości
+  840-1 360), linia ~5 500.
+- **Dekoracja gotowa dla każdego z 3 wzorów brzegu** (jej słowa albo kod): 18 000 albo 36 000
+  bajtów zamiast obecnych 12 000 masek i obrazów (w banku 1 wolne ~4 300).
+- **Odpowiedź `cq_deco` zachowana dla następnej linii**: ~230 taktów na linię, a jej klucz (słowa
+  dekoracji i brzegów) taki sam tylko w 44%: brzegi wyspy biegną ukośnie.
+- **`ds_edge_test` próbuje najpierw przerwy, w której obiekt był ostatnio**, najwęższą wodę każdej
+  przerwy licząc tylko gdy trzeba: linie przerwy 1 zostawały w tyle, a przypadek uciętego końcem
+  rzeki (który na nich polega) się gubił: wolniej.

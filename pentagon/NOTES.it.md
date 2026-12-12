@@ -51,6 +51,10 @@ disegnati prima, più lontano dal raggio. `PNBEAM` scrive le scritture di ogni i
 `tools/beam.py` calcola quali momenti d'inizio vanno bene: con l'ordine del fiume e degli sprite
 di ora, ogni immagine della modalità demo va bene per un inizio da ~20 500 a ~31 100 cicli dopo
 l'INT, quelle del giocatore inventato dal ponte 80, indistruttibile, da ~21 500 a ~22 600.
+L'inizio del pennello è stato verificato con la disposizione del fotogramma del Pentagon in
+Xpeccy+ (448 × 320 punti: l'INT alla riga 287, punto 384; lo schermo dalla riga 48, punto 74:
+17 989 cicli); `beam.py` conta dal gestore dell'INT (`INT_AT`), 20-23 cicli dopo, quindi le sue
+finestre sono altrettanto più prudenti del necessario.
 
 Sullo Spectrum niente dice che ora è, quindi l'attesa prima del disegno si calcola da ciò che è
 venuto prima: `display` costa circa 9 500 + 1 750 cicli per sprite dell'immagine (i suoi sprite),
@@ -60,6 +64,16 @@ gli sprite non si contano: il suo display non fa il loro lavoro (le voci dei gio
 com'erano). Un'immagine tutta nera non ha sprite, e dopo il ciclo la rende più lunga di un
 fotogramma (`PIC_BLACK_PAD`), perché passi l'INT successivo come le altre: anche i cicli di un
 reset durano 2 fotogrammi, non 1 (finché lo schermo è nero, il gioco non è più veloce).
+
+Misurato, il lavoro prima dell'immagine è ~7 300 + 1 000-1 150 cicli per sprite, e con gli stessi
+sprite varia di ±5 000: la formula è troppo lunga per pochi sprite (2 500-4 000 attesi per niente;
+quelle immagini sono comunque veloci) e da 8 sprite non dà attesa. Un'immagine lenta comincia
+tardi per il lavoro prima di lei (`gf_c`, `gf_a`: soprattutto `display`), non per l'attesa, che in
+quasi tutte è la minima (842 cicli: contare gli sprite). L'attesa non può sapere quanto è durato
+quel lavoro: alcune immagini cominciano troppo presto, le righe in alto scritte prima che il
+pennello le legga (dal ponte 80 senza potersi schiantare 407 su 15 000, di ~470 cicli, al massimo
+~2 400, 10 righe; sui ponti 1-10 133 su 4 500). La quarta colonna di `PNCYC` è l'attesa di ogni
+ciclo.
 
 ## Il fiume
 - **L'immagine di una riga** (`render_line`, in `push_line`): `rl_make` prende i numeri della riga
@@ -88,9 +102,20 @@ reset durano 2 fotogrammi, non 1 (finché lo schermo è nero, il gioco non è pi
   AF $AAAA; le righe 0-159 tramite un blocco (`pp_rows`, fatti all'avvio: `LD SP` con la fine
   della riga nello schermo A, `LD IY` con il blocco successivo, `JP (HL)`), il codice della riga la
   scrive e salta indietro. Poi `spr_draw`.
-- **Costo**: in un'immagine lenta il codice delle righe ~37 600 cicli e i blocchi ~4 000; solo i
-  15 `PUSH` per riga ~26 400. Fare una riga nuova ~3 300 cicli; la maggior parte delle immagini ha
-  2-3 righe nuove, quelle lente fino a 6.
+- **Righe semplici** (`cq_make`, `cq_body`): due rive o quattro (un'isola), le parole della
+  decorazione in un tratto di riva (`cq_deco`, `dk_putb`: il motivo della riva AND la sua
+  maschera, OR il suo disegno, in `rl_buf`; `cq_bank` le mette come `LD DE,nn` / `PUSH DE`), o
+  sopra la parola di un pezzo di riva (`dk_putbx`, `cq_bodyx`: quella parola sostituita in
+  `cq_pieces` mentre si fa il codice della riga, `cq_fix` la rimette; le rive gemelle di un'isola,
+  `cq_bankb`), e un'isola stretta le cui due rive stanno in una parola (`cq_bodyj`, `cq_join`: la
+  parola da entrambe con `cr_masks`). La pagina dei pezzi secondo la fase della riga (`cq_hi4`, da
+  `rl_cache`).
+- **Costo**: in un'immagine lenta il codice delle righe ~39 100 cicli e i blocchi ~4 000; solo 15
+  `PUSH` per riga sarebbero ~26 400. Una riga nuova ~3 300 cicli (una semplice ~5 500 con la parte
+  del gioco); un'immagine ha al massimo 4 righe nuove. Una riga con decorazione ~2 500 in più
+  (~3 600 con una larga, la montagna dell'isola): le sue parole passano da `rl_buf` (il banco
+  delle decorazioni e quello dell'anello stanno entrambi a $C000), ogni parola nel codice
+  `LD DE,nn` / `PUSH DE`, la riga di colore di nuovo.
 
 ## Sprite
 - **Voci** (`sprites.asm`): una per slot d'oggetto (`ds_obj`, da `display`), una per giocatore
@@ -119,14 +144,20 @@ reset durano 2 fotogrammi, non 1 (finché lo schermo è nero, il gioco non è pi
 - **Prima**: le singole si spostavano con i registri (~225 cicli per riga), doppie e quadruple con
   le tabelle delle collisioni; poi tutte le immagini sono diventate già spostate (~18 300 cicli in
   un'immagine lenta), `POP` e indirizzi delle righe da una tabella, nessun ordinamento (l'ordine è
-  fisso), e le righe alternate: ora ~13 200.
+  fisso), e le righe alternate: ora ~16 500 in un'immagine lenta (i ~13 200 contati prima erano il profilo che chiamava una parte
+  di essi con le etichette dell'avvio: `tools/symmap.py` ora le lascia fuori).
 
 ## Il pannello
-`pn_frame` (dopo ogni fotogramma di gioco): le posizioni che il gioco ha cambiato (`pf_dirty`), e
-dopo un reset tutte, 10 per fotogramma; `char_put` mette un carattere largo 12 punti (il suo glifo
-allargato all'avvio nel banco 6, `pn_widen`) al suo posto nello schermo A, uno dispari da metà
-byte; `needle_put` la lancetta del carburante. Nelle righe 160-191; senza la scritta scorrevole e
-il logo.
+`pn_frame` (dopo ogni fotogramma del gioco): le posizioni che il gioco ha cambiato (`pf_dirty`),
+e dopo un reset tutte, 10 per fotogramma; `char_put` mette un carattere largo 12 punti al suo
+posto nello schermo A, 8 righe senza ciclo: uno pari da un byte (`pn_wfont`, allargato all'avvio
+nel banco 6, `pn_widen`, ogni punto per 2, 1, 2, 1…), uno dispari da metà byte (`pn_wofont`: lo
+stesso spostato di 4 punti all'avvio): ~1 000 cicli, prima ~1 900. `needle_put` mette la lancetta
+del carburante con OR, tenendo i 20 byte sotto (`pn_under`); quando si sposta, `needle_off` li
+rimette (prima si ridisegnavano i caratteri della scala: ~1 200 cicli in meno a spostamento,
+~3 400 al bordo di un carattere). La lancetta si ridisegna solo quando si è spostata e dopo che
+tutto il pannello è disegnato (tolta prima): i caratteri che cambiano (il punteggio, il ponte) non
+sono mai sotto. Nelle righe 160-191; niente riga che scorre, niente logo.
 
 ## Il suono
 Tutto sull'AY (`src/ay_one.asm`, `src/sound_ay_noise.asm`, comuni con il suono di TS-Conf e del
@@ -158,36 +189,52 @@ rumore: un ronzio. Dopo ogni fotogramma di gioco escono solo i registri cambiati
   (`render_late.asm`: il codice delle righe semplici, le decorazioni su una riga, `sd_base`,
   `pl_base`) sopra il codice proprio dell'avvio. Gli attributi dello schermo A sono neri fino alla
   prima immagine.
+  La prima immagine imposta le righe del pannello (carta bianca); quelle del fiume le imposta
+  `at_kind` dalla successiva (a colori le 16 righe sopra il fiume restano nere).
 
 ## Velocità
-A colori, il giocatore inventato dal ponte 5, indistruttibile, 15 000 fotogrammi: 97 immagini su 7
-499 prendono 3 fotogrammi; il loro lavoro (`PNOVER`, `tools/over.py`) ~149 200 cicli per immagine
-contro 143 360 in 2 fotogrammi.
+A colori, il giocatore inventato dal ponte 5, senza potersi schiantare, 15 000 fotogrammi: 29
+immagini su 7 499 prendono 3 fotogrammi (26 in gioco); il loro lavoro (`PNOVER`, `tools/over.py`)
+~145 400 cicli a immagine contro 143 360 in 2 fotogrammi.
 
 | parte | cicli |
 |---|---|
-| codice delle righe (il fiume) | 37 600 |
-| `spr_draw` | 13 200 |
-| `display` | 9 400 |
-| fare le righe nuove (`cq_body`, `cq_bank`, `cq_make`, `cl_line`, `rl_make`, `rl_run`, `draw_line`) | 16 000 |
-| `dh_pf` (i giocatori contro il fiume) | 4 900 |
-| `ds_edge_test` | 4 400 |
+| il codice delle righe (il fiume) | 39 100 |
+| `spr_draw` | 16 500 |
+| `display` | 10 700 |
+| fare le righe nuove (`cq_body`, `cq_bank`, `cq_make`, `cl_line`, `rl_make`, `dk_putb`, `draw_line`) | 16 000 |
+| `dh_pf` (i giocatori contro il fiume) | 5 100 |
 | i blocchi tra le righe | 4 000 |
-| `sp_set` | 2 900 |
-| il colore (`at_go` e le sue righe, `at_build`) | 3 900 |
-| l'attesa prima di un'immagine | 3 000 |
+| `move_objects` | 3 500 |
+| `sp_set` | 3 200 |
+| l'attesa prima dell'immagine | 2 200 |
+| `at_build` | 1 900 |
+| `ds_edge_test` | 1 600 |
+| `dh_obj` | 1 400 |
 
-`PNCYC` (fotogrammi e lavoro di ogni ciclo) e `tools/cycles.py` confrontano due build ciclo per
-ciclo sulla stessa partita; così è stata misurata ogni modifica qui sotto.
+Sui ponti 1-10 (il giocatore inventato, senza potersi schiantare, 9 000 fotogrammi) sono lente 7
+immagini su 4 500 in gioco: una quando si colpisce un ponte (+300 cicli) e sei sopra l'isola con
+la montagna del ponte 10 (da +600 a +5 600): le sue 4 righe nuove a immagine tutte con la
+decorazione larga (ognuna ~3 600 in più), gli slot spostati per un oggetto nuovo
+(`scroll_objects`, ~2 700).
 
-Cosa ha reso il lavoro più veloce dalla prima versione (le parti del codice comune in
+`PNCYC` (fotogrammi, lavoro e attesa di ogni ciclo) e `tools/cycles.py` confrontano due build ciclo
+per ciclo sulla stessa partita; così è stato misurato ogni cambiamento qui sotto.
+
+Cosa l'ha reso più veloce dalla prima versione (le parti del codice comune in
 [../CODE.it.md](../CODE.it.md)): il controllo del bordo di un oggetto tiene per slot l'acqua più
-stretta sulle sue righe (`es_tab`: entrambi gli intervalli, la sua larghezza), il carro sulla
-strada di riva tiene gli intervalli di riva sulle sue righe e il suo risultato finché sta fermo,
-le righe dell'aereo e del carro contro il fiume in un ciclo breve proprio, missili e proiettili
-come un unico rettangolo, gli oggetti sopra tutti e tre gli sprite saltano i loro test di
-collisione (`ds_lmin`), le righe degli sprite alternate (sopra), le righe di colore prima delle
-righe del fiume.
+stretta sulle sue righe (`es_tab`: entrambi gli intervalli, la sua larghezza), anche mentre è
+tagliato alla fine del fiume, e si fa solo dove il gioco lo legge (`moveObjects`: un fotogramma
+ogni due dell'oggetto, sveglio; così anche il port C++), il carro sulla strada di riva tiene gli
+intervalli di riva sulle sue righe e il suo risultato finché sta fermo (come la sua prima riga che
+tocca, quindi anche tagliato alla fine del fiume), nessuna collisione con le esplosioni (il gioco
+non reagisce a nessuna; così anche il port C++), le righe dell'aereo e del carro contro il fiume
+in un ciclo breve proprio, missili e proiettili come un unico rettangolo, gli oggetti sopra tutti
+e tre gli sprite saltano i loro test di collisione (`ds_lmin`), le righe degli sprite alternate
+(sopra), le righe di colore prima delle righe del fiume; le righe delle decorazioni trovate
+dall'ultima e messe nelle parole di una riga semplice (anche sopra la parola di un pezzo di riva),
+le isole strette come righe semplici, i caratteri del pannello spostati in anticipo e la
+lancetta tolta con i byte sotto.
 
 ## Provato e scartato
 - **Due schermi** (disegnare in B mentre si mostra A, scambio all'INT): così era il port prima.
@@ -209,3 +256,16 @@ righe del fiume.
 - **Tagliare le righe vuote degli sprite** per le collisioni, per fotogramma o secondo il
   fotogramma più grande: più lento che controllarle.
 - **Acqua blu** (carta 1): i gradini degli attributi lungo la riva si notano troppo.
+- **Una formula d'attesa più stretta**: le immagini lente hanno già l'attesa minima; renderebbe
+  solo meno frequenti le partenze anticipate (sopra) e più veloci le immagini veloci.
+- **Righe (parte di una) nell'attesa**: l'attesa in un'immagine lenta è in media ~3 500
+  (840-1 360 nella maggior parte), una riga ~5 500.
+- **Una decorazione pronta per ognuno dei 3 motivi della riva** (le sue parole o il suo codice):
+  18 000 o 36 000 byte invece dei 12 000 di maschere e disegni di ora (nel banco 1 ne restano
+  ~4 300 liberi).
+- **La risposta di `cq_deco` tenuta per la riga successiva**: ~230 cicli a riga, e la sua chiave
+  (le parole della decorazione e delle rive) uguale solo nel 44%: le rive dell'isola vanno di
+  sbieco.
+- **`ds_edge_test` che prova prima l'intervallo dove l'oggetto era l'ultima volta**, l'acqua più
+  stretta di ogni intervallo calcolata solo quando serve: le righe dell'intervallo 1 restavano
+  indietro, e il caso tagliato alla fine del fiume (che conta su di esse) si perdeva: più lento.

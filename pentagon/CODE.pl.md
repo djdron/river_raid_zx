@@ -27,41 +27,43 @@ tu procedura po procedurze, z kosztem. Przegląd jest w [README.pl.md](README.pl
 
 ## Liczby
 
-Takty przy 3,5 MHz; obraz ma 2 klatki, 143 360 taktów. `the work` w `pncheck` to takty klatki
-poza HALT: ~53 200 w trybie demo, ~55 300 u wymyślonego gracza od mostu 80, ~55 500 przy
-`-stress` od mostu 80 (w kolorze). Wolne obrazy (po 3 klatki) wymyślonego gracza od mostu 5,
-niezniszczalnego, w kolorze (`PNOVER=file`, potem `tools/over.py file build/test.sym`): ~149 200
+Takty przy 3,5 MHz; obraz ma 2 klatki, 143 360 taktów. `the work` z `pncheck` to takty klatki poza
+HALT: ~52 300 w trybie demonstracyjnym, ~54 700 u wymyślonego gracza od mostu 80, ~54 700 przy
+`-stress` od mostu 80 (w kolorze). Wolne obrazy (3 klatki) wymyślonego gracza od mostu 5,
+niezniszczalnego, w kolorze (`PNOVER=file`, potem `tools/over.py file build/test.sym`): ~145 400
 taktów na obraz.
 
 | procedura | takty | plik |
 |---|---|---|
-| kod linii (linie rzeki) | 37 600 | (bank 3) |
-| `spr_draw` | 13 200 | spr_draw |
-| `display` | 9 400 | display_simple (wspólny) |
-| `dh_pf` | 4 900 | dh_pf (wspólny) |
-| `ds_edge_test` | 4 400 | display_simple (wspólny) |
+| kod linii (linie rzeki) | 39 100 | (bank 3) |
+| `spr_draw` | 16 500 | spr_draw |
+| `display` | 10 700 | display_simple (wspólny) |
+| `dh_pf` | 5 100 | dh_pf (wspólny) |
+| `cq_body` | 4 800 | render_late |
 | bloki między liniami (`pp_rows`) | 4 000 | (bank 5) |
-| `cq_body` | 3 800 | render_late |
-| `move_objects` | 3 200 | game (wspólny) |
-| czekanie przed obrazem (`main_frame`) | 3 000 | river_raid |
-| `sp_set` | 2 900 | sprites |
-| `cl_line` | 2 500 | render |
-| `cq_bank` | 2 400 | render_late |
-| linie koloru (`at_go`, `at_rows`) | 2 400 | colour_a |
+| `move_objects` | 3 500 | game (wspólny) |
+| `sp_set` | 3 200 | sprites |
+| `cq_bank` | 3 000 | render_late |
+| czekanie przed obrazem (`main_frame`) | 2 200 | river_raid |
 | `dh_lists` | 2 200 | display_hits (wspólny) |
-| `cq_make` | 2 000 | render_late |
-| `draw_line` | 2 000 | river_gen (wspólny) |
-| `rl_make` | 2 000 | render |
-| `ds_obj` | 1 900 | sprites |
-| `at_build` | 1 500 | colour_a |
+| `draw_line` | 2 100 | river_gen (wspólny) |
+| `ds_obj` | 2 100 | sprites |
+| `at_build` | 1 900 | colour_a |
+| `rl_make` | 1 800 | render |
+| `cq_make` | 1 800 | render_late |
+| `scroll_objects` | 1 700 | game (wspólny) |
+| `ds_edge_test` | 1 600 | display_simple (wspólny) |
 | `sound_driver` | 1 500 | sound (wspólny) |
+| `dh_obj` | 1 400 | display_hits (wspólny) |
+| `dk_putb` | 1 200 | render |
+| `cl_line` | 1 200 | render |
 
-(`over.py` nazywa procedurę według najbliższej etykiety globalnej poniżej adresu; kod w banku 3
-to „the lines' code", w blokach „(pic_draw blocks)". Późny kod leży tam, gdzie był kod startu:
-daj `over.py` plik symboli bez etykiet render_init.asm. Praca startu wchodzi do pierwszego
-obrazu: nie licz go.) `PNCYC=file` zapisuje klatki i pracę każdego cyklu, a `tools/cycles.py old
-new` porównuje dwie wersje cykl po cyklu w tej samej grze: wolne cykle, ich pracę, ile
-oszczędziła każda zmiana.
+(`over.py` nazywa procedurę najbliższą globalną etykietą poniżej adresu; kod w banku 3 to „the
+lines' code”, w blokach „(pic_draw blocks)”. Późny kod leży tam, gdzie był kod startu:
+`symmap.py` pomija tam etykiety startu (poza etykietami render_late.asm) i nazywa obszary obrazów
+danymi. Praca startu liczy się w pierwszym obrazie: pomiń go.) `PNCYC=file` zapisuje klatki, pracę
+i czekanie każdego cyklu, a `tools/cycles.py old new` porównuje dwie wersje cykl po cyklu w tej
+samej grze: wolne cykle, ich pracę, ile zaoszczędziła każda zmiana.
 
 ## Pamięć w czasie działania
 
@@ -138,7 +140,7 @@ Takie same dla wszystkich maszyn, poza miejscami pod `PNBUILD`:
 | `display_done` | `gf_a` | W klatce obrazu: `rd_top` = `span_top`, `spr_players`. | |
 | `img_clear` | `spans_clear` | Kod każdej linii to `black_code`, pierścień od początku. | |
 | `render_line` | `push_line` | `rl_make` (bank 0: liczby linii, jak ją robić); na środkowej linii bloku `at_make` (bank 4); bank 3: `cl_line`, potem `at_build`, gdy kolory bloku są nowe; znowu bank 0. | |
-| `rl_make` | `render_line` | 8 liczb linii (jej przerwy wody i brzegu: `eg_*`, `bg_*` przy `span_top`) w `rl_n`; jej wzory (`rl_banks`: brzegi według odcienia i miejsca, krawędzie według bitu 0 miejsca; woda pusta). Brak dekoracji na rzece: `rl_lines`. Inaczej (`dk_find`) prosta linia, której dekoracja leży na jej brzegach (`cq_make`, `cq_deco`), albo `rl_draw` w `rl_buf`, a na wierzchu jej linia (`dk_put`). | 2 000 |
+| `rl_make` | `render_line` | 8 liczb linii (jej przerwy wody i brzegu: `eg_*`, `bg_*` przy `span_top`) w `rl_n`; jej wzory (`rl_banks`: brzegi według odcienia i miejsca, krawędzie według bitu 0 miejsca; woda pusta). Brak dekoracji na rzece: `rl_lines`. Inaczej (`dk_find`) prosta linia, której dekoracja leży na jej brzegach (`cq_make`, `cq_deco`, `dk_putb`, `dk_putbx`), albo `rl_draw` w `rl_buf`, a na wierzchu jej linia (`dk_put`). | 1 800 |
 | `rl_lines` | `rl_make` | Linia bez dekoracji: `cq_make` (prosta), inaczej `rr_make` (jej odcinki). | |
 | `rr_make`, `rr_add` | `rl_lines` | Odcinki linii (brzeg, krawędź, woda) po kolei: wzór każdego (`rr_pat`) i punkt, w którym się kończy (`rr_end`). | |
 | `cr_body`, `cw_emit` | `cl_line` | Kod linii według jej odcinków, od prawej: całe słowa jedno `LD DE,nn` (jeśli w DE nie ma tego samego) i po `PUSH DE` (`PUSH BC` $FFFF); słowo z końcami odcinków: wzory wstawiane według `cr_masks`. | |
@@ -146,18 +148,21 @@ Takie same dla wszystkich maszyn, poza miejscami pod `PNBUILD`:
 | `rl_draw` | `rl_make` | 30 bajtów linii w jednym przejściu od lewej: brzeg, krawędź po 4 takty z obu stron każdej przerwy wody, woda, każdy odcinek do jego końca (`rl_run`). | |
 | `rl_run` | `rl_draw` | Odcinek jednego wzoru od końca poprzedniego do taktu A (`rl_dots`: jego punkt): pierwszy bajt pod maską (`rl_mask`, `rl_mask2`), całe bajty pomiędzy skokiem w rozwinięte wypełnianie, punkty ostatniego trzymane dla następnego odcinka. | |
 | `dk_find`, `dk_put` | `rl_make` | Linia dekoracji na linii (przez jej blok przesunięty w banku 1, `dk_gen`; ostatni trzymany: `dkc_*`), potem na słowach `rl_buf`: każde AND z maską, OR z obrazkiem (pary bajtów jednym odczytem). | |
+| `dk_putb` | `rl_make` | Słowa dekoracji prostej linii (`cq_w0` do `cq_w1`) do `rl_buf`: wzór brzegu (`rl_bank`) AND jej maska, OR jej obraz, po 2 bajty na krok. | 1 200 |
+| `dk_putbx` | `rl_make` | `dk_putb`, potem tak samo słowo kawałka brzegu pod nią (`cq_ovw`) do `cq_ovm`, to słowo wyjęte z odcinka brzegu (przesunięte `cq_w0` albo `cq_w1`). | |
 | `cl_line` | `render_line` | Kod linii na następnym miejscu pierścienia (od początku, gdzie najdłuższa by się nie zmieściła), jego miejsce w `ln_lo` / `ln_hi` według numeru. Robi go `cq_body` (prosta linia), `cr_body` (według odcinków) albo ze słów `rl_buf` (z dekoracją): od prawej, słowo jak w DE `PUSH DE`; $FFFF `PUSH BC`; $AAAA `PUSH AF`; inaczej `LD DE,nn` / `PUSH DE`; potem `LD HL` z kodem poprzedniej linii, `JP (IY)`. | 2 500 |
 | `sp_tank`, `sp_tk` | `spr_players`, `sp_set` | Wpis czołgu: jego klatka z maską (bank 4), rysowana przez nią (SE_W 5). | |
 | `row_addr` | panel, `pp_make` | Pierwszy bajt rzeki linii B w ekranie A. | |
 | `pic_start` | `main_frame` | Wszystko czarne (`pc_black`: dwie klatki resetu) czy nie, w kolorze czy nie (`pc_colour`); `pc_code` kod górnej linii (`ln_lo` przy `rd_top` albo `black_code`); `PIC_READY`. | |
 | `pic_draw` | `main_frame` | Bank 3; `at_pic`; jego pierwszy skok (`pd_go`, ustawia `at_kind`): w kolorze `at_go` (linie koloru, potem `pd_rows`), inaczej `pd_rows`: HL kod górnej linii, BC $FFFF, AF $AAAA (`pd_af` przez POP), `JP pp_rows`; przy `pp_end` stos z powrotem, `spr_draw` (nie na całkiem czarny obraz), bank 0. Pierwszy obraz ustawia atrybuty ekranu A (`screen_attrs`). Po całkiem czarnym obrazie pętla do końca klatki (`PIC_BLACK_PAD`), żeby i on minął następny INT. | 43 000 |
 | `black_code` | `pic_draw` | 15 `PUSH BC`, `JP (IY)`: czarna linia. | |
-| `char_put` | `pn_char` | Znak pozycji panelu A, glif L: jego linie po 12 punktów (`pn_wfont`, bank 6) w jego bajt ekranu A (nieparzysty od połowy bajtu), 8 linii. | |
-| `needle_put` | `pn_frame` | Igła paliwa (3 punkty, 10 linii) przy takcie A przez OR. | |
-| `screen_attrs` | `pic_draw` | Atrybuty: kolumny rzeki i panelu biały papier, czarny atrament, reszta czarna. | |
+| `char_put` | `pn_char` | Znak pozycji panelu A, glif L: jego linie po 12 punktów na jego bajt ekranu A, 8 linii bez pętli (`CP_EVEN`: bajt i lewa połowa następnego z `pn_wfont`; `CP_ODD`: prawa połowa bajtu i następny z `pn_wofont`, glifów przesuniętych przy starcie o 4 punkty; bank 6). | |
+| `needle_put` | `pn_frame` | Wskazówka paliwa (3 punkty, 10 linii) na takcie A przez OR, 20 bajtów pod nią zapamiętane (`pn_under`, od `pn_uaddr`). | |
+| `needle_off` | `pn_frame` | Zdjęcie wskazówki: bajty, nad którymi była, z powrotem. | |
+| `screen_attrs` | `pic_draw` | Atrybuty B linii od HL: kolumny rzeki i panelu biały papier, czarny atrament, reszta czarna (pierwszy obraz: linie panelu; linie rzeki `at_kind`). | |
 
 Miejsca obrazków sprite'ów (`SHAPES_FROM`, `O1_N`, `O2_N`, `O4_N`, `PL_N`, `SPR_BANK`, `PL_BANK`,
-`TK_BANK`, `sm_map*`, `o1`, `o2`, `o4`, `pn_wfont`, `pl`, `pl_missile`) też są tutaj.
+`TK_BANK`, `sm_map*`, `o1`, `o2`, `o4`, `pn_wfont`, `pn_wofont`, `pl`, `pl_missile`) też są tutaj.
 
 ## render_late.asm: kod niepotrzebny startowi
 
@@ -166,11 +171,14 @@ przez `lt_install`.
 
 | procedura | skąd | co i jak |
 |---|---|---|
-| `cq_make` | `rl_lines`, `rl_make` | Prosta linia (jak linia oryginału, $AA8C: odcinki z całych bajtów, kawałki krawędzi z tablicy według ich miejsca w bajcie): pierwsze punkty jej brzegów (`cq_x`), 2 lub 4 (`cq_k`), kawałki wzorów (`cq_hi`); `cq_on` 0, jeśli nie prosta (migająca, mała wyspa, krawędź przy końcu rzeki, dwa brzegi w jednym słowie). |
+| `cq_make` | `rl_lines`, `rl_make` | Prosta linia (jak linia oryginału, $AA8C: odcinki z całych bajtów, kawałki krawędzi z tablicy według ich miejsca w bajcie): pierwsze punkty jej brzegów (`cq_x`), 2 lub 4 (`cq_k`), kawałki wzorów (`cq_hi4`); `cq_on` 0, jeśli nie prosta (migająca, mała wyspa, krawędź przy końcu rzeki, dwa brzegi w jednym słowie). `cq_on`: 0 nie prosta (dwie krawędzie w słowie, poza wąską wyspą), 1 prosta, 2 dekoracja na słowie kawałka brzegu (`cq_deco`), 3 wąska wyspa (jej dwa brzegi w jednym słowie). |
 | `cq_body` | `cl_line` | Kod prostej linii od prawej: odcinek całych słów każdego brzegu (`CQ_RUN`: `LD DE,nn` i po `PUSH DE`), jego kawałek (1 lub 2 słowa `cq_pieces`), brzeg do początku linii (`cq_bank`). |
-| `cq_bank` | `cq_body` | Odcinek brzegu z całych słów, w nim słowa dekoracji z `rl_buf` (`cq_w0`–`cq_w1`). |
+| `cq_bank` | `cq_body` | Odcinek brzegu z całych słów, w nim słowa dekoracji z `rl_buf` (`cq_w0`–`cq_w1`). (`LD DE,nn` / `PUSH DE`) |
+| `cq_bodyx`, `cq_fix` | `cl_line` (`cq_on` 2) | `cq_body` ze słowem kawałka brzegu pod dekoracją podmienionym w `cq_pieces` (`cq_ovp`, `cq_ovm`), oddanym potem (`cq_fix`, przez spatchowany koniec `cq_body`); bliźniacze brzegi wyspy: `cq_bankb`. |
+| `cq_bankb` | środkowy odcinek `cq_body` (`cq_ova`) | Kawałek podmieniony dla jednej pary brzegów wyspy, oddany dla drugiej, potem `cq_bank`. |
+| `cq_bodyj`, `cq_join` | `cl_line` (`cq_on` 3) | Wąska wyspa: brzeg 3, słowo brzegów 2 i 1 z `cq_join` (`cr_masks`: punkty wody między nimi), lewe słowo brzegu 1, jeśli jest, brzeg 0, brzeg do początku linii. |
 | `pn_deco` | `dl_deco` | Linia dekoracji na robionej linii (jej bajt, szerokość, bitmapa) dla `rl_make` (rejestry przez EXX). |
-| `cq_deco` | `rl_make` | Czy słowa dekoracji leżą na brzegach prostej linii (wtedy wstawia je `cq_bank`). |
+| `cq_deco` | `rl_make` | Czy słowa dekoracji leżą na brzegach prostej linii (wtedy wstawia je `cq_bank`). Jej ostatnie lub pierwsze słowo to słowo kawałka brzegu (`.ovr`, `.ovl`: `cq_on` 2, słowo kawałka w `cq_ovw`, jego miejsce w `cq_ovp`), inaczej nie prosta. |
 | `sd_base` | `spr_draw` | Blok obrazków obiektu według rozmiaru, parzystości i przesunięcia (64 słowa, w jednej stronie). |
 | `pl_base` | `sp_set` | Blok klatek gracza według parzystości i przesunięcia (16 słów). |
 
@@ -237,7 +245,7 @@ rysowania: pocisk, rakieta, pocisk czołgu, 11 slotów, czołg, samolot.
 | procedura | skąd | co i jak |
 |---|---|---|
 | `pn_init` | `start` | Zestaw znaków panelu, jak gra buduje go od $0800 (czcionka systemu i znaki kartridża), w `pn_font`; narysować wszystko. |
-| `pn_frame` | `gf_c` | Zmienione pozycje (`pf_dirty`) albo wszystkie po 10 na klatkę (`pn_rest`); igła tam, gdzie teraz jest paliwo. |
+| `pn_frame` | `gf_c` | Zmienione pozycje (`pf_dirty`) albo wszystkie po 10 na klatkę (`pn_rest`); igła tam, gdzie teraz jest paliwo. (przy rysowaniu całości wskazówka najpierw zdjęta; przesunięta: `needle_off`, `needle_put`) |
 | `pn_char` | `pn_frame` | Kod znaku pozycji w glif, `char_put`. |
 | `pd_init` | `start` | Dla każdego bajtu z 4 taktów dekoracji: maski jej 6 punktów, czarna, brzegu i krawędzi (`pd_black`, `pd_bank`, `pd_edge`). |
 
@@ -263,4 +271,4 @@ rysowania: pocisk, rakieta, pocisk czołgu, 11 slotów, czołg, samolot.
 - `over.py`, `slow.py`, `symmap.py`: `PNOVER` / `PNSLOW` według procedur (`symmap.py`: adres i
   bank od $C000 na nazwę procedury).
 - `cycles.py`: dwa pliki `PNCYC` w porównaniu: klatki i praca cykli, wolne.
-- `beam.py`: obrazy `PNBEAM` względem promienia: okno każdego i jego własny start.
+- `beam.py`: obrazy `PNBEAM` względem promienia: okno każdego i jego własny start. (liczone od obsługi INT, 20-23 takty po INT; 17 989 promienia to układ Pentagona w Xpeccy+).

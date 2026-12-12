@@ -52,17 +52,17 @@ a second, of 25; the start's time counts in the first three):
 | run | game | pictures |
 |---|---|---|
 | the attract mode, 3 000 frames | 47.1 | 25.0 |
-| the made-up player, from the start | 47.1 | 25.0 |
-| full speed, always firing, from the start (`-stress`) | 47.1 | 25.0 |
-| the made-up player from bridge 5, unable to crash, 15 000 frames | 49.1 | 24.8 |
-| the made-up player from bridge 80, 15 000 frames | 47.2 | 23.9 |
-| `-stress` from bridge 80, 15 000 frames | 46.3 | 23.4 |
-| the made-up player from bridge 80, unable to crash, 30 000 frames | 44.9 | 22.6 |
-| `-stress` from bridge 80, unable to crash, 30 000 frames | 38.5 | 19.3 |
+| the made-up player, from the start, 15 000 frames | 49.4 | 25.0 |
+| full speed, always firing, from the start (`-stress`), 15 000 frames | 49.4 | 25.0 |
+| the made-up player from bridge 5, unable to crash, 15 000 frames | 49.3 | 25.0 |
+| the made-up player from bridge 80, 15 000 frames | 47.9 | 24.2 |
+| `-stress` from bridge 80, 15 000 frames | 46.6 | 23.6 |
+| the made-up player from bridge 80, unable to crash, 30 000 frames | 47.0 | 23.6 |
+| `-stress` from bridge 80, unable to crash, 30 000 frames | 41.3 | 20.8 |
 
 When a picture's work takes longer than 2 frames, it takes 3, and the game goes that much
-slower. From bridge 5 about 1 picture in 80 does; of a slow picture's work the river's lines
-are ~25%, the sprites ~9%, making the new lines ~11%.
+slower. From bridge 5 about 1 picture in 260 does (on bridges 1-10, 7 in a game's 4 500); of a
+slow picture's work the river's lines are ~27%, the sprites ~11%, making the new lines ~12%.
 
 Memory: $4000 screen A, the variables and the stack; $6000 the Atari's RAM ($0000-$1FFF of
 it) with the port's tables in its holes; $8000 the program (bank 2; the code the start does

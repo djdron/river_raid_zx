@@ -87,7 +87,7 @@
 | 0 | $0000–$3FFF | 1（`ATARI_PAGE`）：位于原版地址的 Atari 内存 | 启动时：3（`INIT_PAGE`：`sprite_pics.asm`、`gs_load.asm`、`load_rom.asm` 在那里运行） |
 | 1 | $4000–$7FFF | 5（`WORK_PAGE`）：$4000 空闲（`SPANS`：启动时 load_rom 的扇区缓冲），$6000 起是缓冲区（`ov_exp2/4`、`eg_*`、`bg_*`、`edge_lo/hi`、`edge2_*`、`rnd_tab`），$7D00 起是系统字体 | `render_line`：河流图像的一页（32–47）；`panel_draw`：图块地图（7）；启动时还有图块（8）和精灵的图像（24–31）；总是换回 5 |
 | 2 | $8000–$BFFF | 2（`CODE_PAGE`）：代码到约 $9C35，卡带在 $A000 | — |
-| 3 | $C000–$FFFF | 6（`HIGH_PAGE`）：代码到约 $D43D，然后 $E000 起是 FM 窗口（`CRAM_SHADOW`：CRAM $E000–$E1FF，SFILE $E200–$E3FF；写入也会写到它下面的 RAM），表和变量到约 $F557，栈，$FE00 起是 IM 2 向量 | — |
+| 3 | $C000–$FFFF | 6（`HIGH_PAGE`）：代码到约 $DFF5，然后 $E000 起是 FM 窗口（`CRAM_SHADOW`：CRAM $E000–$E1FF，SFILE $E200–$E3FF；写入也会写到它下面的 RAM），表和变量到约 $F59A，之后是 `spans.asm`（$E000 以下已没有放代码的空间），栈，$FE00 起是 IM 2 向量 | — |
 
 图像：河流从第 32 页起（`VID_PAGE`，16 页：512 行，每行 512 字节，每行显示 320 点），图块地图（两层）在第 7 页，图块的点（第 0 层的和面板的字符）从第 8 页起，精灵的 512×512 点在第 24–31 页（`SGPAGE`）。，Covox 上 `pk_channel` 的商在第 48–79 页（`DIV_PAGE`）INIT_PAGE 的代码到约 $0D68 为止，工作页的缓冲区到 $7600。FM 窗口一直打开：别的东西都不能用 $E000–$E3FF，而 $E400–$E4FF 是它的寄存器（`palette_lo` 在那里，只读）。
 
@@ -223,10 +223,10 @@ POKEY 寄存器。纯音由 AY 播放（`sound_ay.asm`），有卡没卡都一�
 |---|---|
 | `gs_start` | IM 2（所有向量指向 `INT_AT` $4141，处理程序复制到那里），变量清零，$6000–$63FF 每个字节等于其自身的值（读 $6000 + 256 (n − 1) + v 会把 v 锁存到 DAC n），四个音量都设为 63；`poly_make`，`tables_make`，环形缓冲静音，输出 `GS_READY`。 |
 | `main` | 等待命令：$F4（`GS_RESET`）DI、IM 1、JP 0（回到固件）；$F0（`GS_STATE`）回应 `GS_READY`；其他命令则读入 8 个数据字节到 `pokey_audf`/`pokey_audc`，然后 `pokey_frame`。 |
-| `gs_int` | 卡的中断，每秒 37 500 次：一个 DDA（`DDA_STEP` 108/256）每秒 15 820 次从环中取一个采样，锁存到全部四个 DAC（从 $6000、$6100、$6200、$6300 + 电平处 `ld a,(hl)`）：1 和 2 在左，3 和 4 在右，每边是它的两个之和。与 Covox 的 `line_int` 一样：DDA 的小数（`.f`）和环中的位置（`.p`，`rp`）是它的 LD 的操作数，只用 AF 和 HL；每 256 个采样一次（`.page`）换到环的下一页并计租期（最后的寄存器之后 `LEASE_PAGES` 页，然后关掉它的 `jr`：静音）。 |
+| `gs_int` | 卡的中断，每秒 37 500 次：一个 DDA（`DDA_STEP` 108/256）每秒 15 820 次从环中取一个采样，锁存到全部四个 DAC（从 $6000、$6100、$6200、$6300 + 电平处 `ld a,(hl)`）：1 和 2 在左，3 和 4 在右，每边是它的两个之和。与 Covox 的 `line_int` 一样：DDA 的小数（`.f`）和环中的位置（`.p`，`SND_RP` = `gs_int.p` + 1）是它的 LD 的操作数，只用 AF 和 HL；每 256 个采样一次（`.page`）换到环的下一页并计租期（最后的寄存器之后 `LEASE_PAGES` 页，然后关掉它的 `jr`：静音）。 |
 | `poly_make` | 由递推 q(k) = q(k−9) ^ q(k−11) ^ q(k−12) ^ q(k−17) 及其初值生成 POKEY 17 位计数器的位，放在 $C000–$FFFF（16K）；Next 也这样生成（`poly_make`）。 |
 | `tables_make` | `snd_tables`、`snd_mod15/31`、`g4_tab`（与 Next 的 `sound_init7` 一样）。 |
-| `pokey_frame`、`snd_fill`、`snd_sum` | Next 的那些，去掉 AY 和 zxnDMA，每级音量为 4 而不是 8（最多 60 × 4 = 240：按 8 算时爆炸相遇会让四个声道超过 255 而回绕，发出嘶嘶声），每边两个 DAC 使响度相同；纯音总是跳过（由 ZX 的 AY 播放）。另外：采样领先 INT 的位置（`rp`）到 `SND_LEAD`（640，2 帧），最多 `SND_CAP`。有 `SND_SKIP`（Covox：480）时，想要更多采样的帧（迟到的帧）只做 `SND_FRAME`（320）个，前面填最后的电平；有 `SND_DMA`（Covox）时由包含它的文件的 `snd_dma_fill` 填充（`fill_ring`），不等它完成：这期间运行 `SND_WHILE`（AY 的纯音），然后 `dma_wait`；每帧采样数为偶数；在卡上两者都是 0。 |
+| `pokey_frame`、`snd_fill`、`snd_sum` | Next 的那些，去掉 AY 和 zxnDMA，每级音量为 4 而不是 8（最多 60 × 4 = 240：按 8 算时爆炸相遇会让四个声道超过 255 而回绕，发出嘶嘶声），每边两个 DAC 使响度相同；纯音总是跳过（由 ZX 的 AY 播放）。另外：采样领先 INT 的位置（`SND_RP`）到 `SND_LEAD`（640，2 帧），最多 `SND_CAP`。有 `SND_SKIP`（Covox：480）时，想要更多采样的帧（迟到的帧）只做 `SND_FRAME`（320）个，前面填最后的电平；有 `SND_DMA`（Covox）时由包含它的文件的 `snd_dma_fill` 填充（`fill_ring`），不等它完成：这期间运行 `SND_WHILE`（AY 的纯音），然后 `dma_wait`；每帧采样数为偶数；在卡上两者都是 0。 |
 | `src/sound_pulses.asm`、`src/sound_handlers.asm` | Next 的，通过 `pokey_ring.asm`：17 位计数器的指针在这里于 $C0 回绕（它的 16K 在 $C000，`GSBUILD`），没有 `mul`。 |
 
 它的内存：$4000 向量，$4141 处理程序，从 $4200 起变量，$4300 `snd_tables`，$4400/$4500
