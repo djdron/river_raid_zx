@@ -449,7 +449,7 @@ cl_line:
 	ld de,rl_buf + ROW_BYTES - 1	; DE: the word's D (its E before it)
 	ld ixl,ROW_BYTES / 2
 .w	ld a,(de)
-	cp $AA				; ($AAAA: PUSH AF, pic_draw's AF)
+	or a				; ($0000: PUSH AF, pic_draw's AF)
 	jr z,.aa
 .w1	dec e
 	cp b
@@ -516,8 +516,8 @@ cl_line:
 .aa	dec e
 	ld a,(de)
 	inc e
-	cp $AA
-	ld a,$AA
+	or a
+	ld a,0
 	jr nz,.w1
 	dec e
 	ld (hl),$F5
@@ -624,7 +624,7 @@ cr_body:
 .done	exx
 	jp cl_line.end
 
-; The word DE's code at HL: PUSH BC ($FFFF), else PUSH DE, after LD DE,nn unless DE has it
+; The word DE's code at HL: PUSH BC ($FFFF), PUSH AF (0), else PUSH DE, after LD DE,nn unless DE has it
 ; already (BC: the word in DE)
 cw_emit:
 	ld a,d
@@ -632,11 +632,9 @@ cw_emit:
 	inc a
 	jr z,.bc
 	ld a,d
-	cp $AA
-	jr nz,1F
-	cp e
+	or e
 	jr z,.af
-1:	ld a,e
+	ld a,e
 	cp c
 	jr nz,.ld
 	ld a,d
@@ -760,13 +758,10 @@ rl_banks:
 	ld a,(rl_n + 5)
 	cp 224
 	jr nz,1F
-	ld a,(rl_edge)			; (its PUSH: the edge's AA a PUSH AF)
+	ld a,(rl_edge)			; (its PUSH: none, the edge's AA, 55 not BC's, AF's)
 	ld (rl_bank),a
-	cp $AA
-	ld a,$F5
-	jr z,2F
 	xor a
-2:	ld (rl_bop),a
+	ld (rl_bop),a
 	ret
 1:	ld a,(road_row)			; the colour: the road's by its row; past it the frame's on its
 	cp $7F				; first line, then the line before's
@@ -831,7 +826,7 @@ rl_cache:
 	cp $FF
 	jr z,2F
 	ld c,$F5
-	cp $AA
+	or a				; (never: the banks' patterns all dotted)
 	jr z,2F
 	ld c,0
 2:	ld a,c
@@ -1148,7 +1143,7 @@ pd_go	jp pd_rows			; (at_kind's: in colour the colours' rows first, at_go, then
 					; pd_rows: the rows and the sprites over them put sooner,
 					; further from the beam)
 pd_rows	ld hl,(pc_code)
-	ld bc,$FFFF			; (the lines' PUSH BC: black; PUSH AF: $AAAA, the light bank's)
+	ld bc,$FFFF			; (the lines' PUSH BC: black; PUSH AF: 0, the water's)
 	ld sp,pd_af
 	pop af
 pd_jp	jp pp_rows			; (pic_start's: the first row's block)
@@ -1178,7 +1173,7 @@ pp_end	ld sp,(pc_sp)
 	jp screen_attrs
 	assert RIVER_TOP == 0
 
-pd_af:	dw $AAAA			; (pd_rows' AF)
+pd_af:	dw 0				; (pd_rows' AF)
 
 ; A black row's code (every row's while the picture is black; every line's at first)
 black_code:

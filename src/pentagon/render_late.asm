@@ -111,12 +111,17 @@ cq_make:
 	ret
 
 ; A run's A whole words (from IXL down) of the pattern at P: LD DE,nn, PUSH DE each; the bank's
-; (OP: rl_bop) PUSH BC each ($FFFF) or PUSH AF ($AAAA) if so (the water's never: 00, 22, 88)
+; (OP: rl_bop) PUSH BC each ($FFFF) or PUSH AF (0) if so; the water's (OP 2: rl_water, always 0)
+; PUSH AF each
 	macro CQ_RUN P, OP
 	or a
 	jr z,.e
 	ld b,a
-	if OP
+	if OP == 2
+	ld a,$F5
+	jr .w
+	endif
+	if OP == 1
 	ld a,(rl_bop)
 	or a
 	jr nz,.w
@@ -160,7 +165,7 @@ CQ_CB1		equ 16			; (the middle run's call cq_bank's place in cq_body)
 	call cq_bank
 	pop de
 	else
-	CQ_RUN rl_water, 0
+	CQ_RUN rl_water, 2
 	endif
 	endif
 	ld a,e
