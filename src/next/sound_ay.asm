@@ -25,116 +25,19 @@ ay_init:
 	call ay_tables
 	jp ay_quiet
 
-; POKEY's 17-bit counter at the 64 kHz ticks (pages POLY_PAGE, POLY_PAGE + 1, at $0000 while
-; it runs; the start): bit k is bit k mod 8 of byte k / 8, tick k seeing the counter's bit 28k
-; (the C++ port's PokeySound, polySequence). Its recurrence q(k) = q(k - 9) ^ q(k - 11) ^
-; q(k - 12) ^ q(k - 17) makes 8 at a time from the 3 bytes before (B, C, D): 16K, not kept in
-; the .nex (as TS-Conf's General Sound makes it, gs_pokey.asm)
-poly_make:
-	ld bc,$CF << 8 | $37		; its first 24
-	ld d,$33
-	ld ix,0
-	ld (ix + 0),b
-	ld (ix + 1),c
-	ld (ix + 2),d
-	ld ix,3
-.byte	ld h,d				; q(k - 9), q(k - 11), q(k - 12): from C, D
-	ld l,c
-	add hl,hl
-	ld a,h
-	add hl,hl
-	add hl,hl
-	xor h
-	add hl,hl
-	xor h
-	ld e,a
-	ld a,b				; q(k - 17): from B, C
-	rla
-	ld a,c
-	rla
-	xor e
-	ld (ix + 0),a
-	ld b,c
-	ld c,d
-	ld d,a
-	inc ix
-	ld a,ixh
-	cp $40
-	jr nz,.byte
-	ret
+POLY17		equ 0			; (pages 14, 15 at $0000)
+	include "pokey_make.asm"	; (poly_make, tables_make, snd_tables_init)
 
 ; sound_init's part in this page (nothing at $6000-$7FFF touched): the AY, POKEY's tables
 ; into page 1, the steps' tables, the DMA set up (sound_init starts it)
 sound_init7:
 	call ay_init
-	ld hl,snd_tables_init
-	ld de,snd_tables
-	ld bc,$88
-	ldir
-	ld hl,snd_mod15			; (AUDF + 1) mod 15 and mod 31 by AUDF
-	ld bc,15 << 8 | 31
-	ld de,1 << 8 | 1
-.mod	ld (hl),d
-	inc h
-	ld (hl),e
-	dec h
-	inc d
-	ld a,d
-	cp b
-	jr c,.m15
-	ld d,0
-.m15	inc e
-	ld a,e
-	cp c
-	jr c,.m31
-	ld e,0
-.m31	inc l
-	jr nz,.mod
-	ld hl,g4_tab			; pk_g4's table: B the 5-bit counter, C the 4-bit
-	ld bc,0
-.g4	ld a,b
-	ld (.p5 + 1),a
-.p5	ld a,(snd_tables)
-	or a
-	ld a,$FF
-	jr z,.g4s
-	ld a,c
-	add a,$40
-	ld (.p4 + 1),a
-.p4	ld a,(snd_tables + $40)
-	or a
-	jr z,.g4s
-	ld a,1
-.g4s	ld (hl),a
-	push hl
-	ld de,465
-	add hl,de
-	ld (hl),a
-	pop hl
-	inc hl
-	inc b
-	ld a,b
-	cp 31
-	jr c,.g45
-	ld b,0
-.g45	inc c
-	ld a,c
-	cp 15
-	jr c,.g44
-	ld c,0
-.g44	ld de,-(g4_tab + 465)
-	push hl
-	add hl,de
-	pop hl
-	jr nc,.g4
+	call tables_make
 	ld hl,dma_program
 	ld bc,(dma_program_end - dma_program) << 8 | $6B
 	otir
 	ret
 
-snd_tables_init:
-	include "poly.inc"
-	db 1,2,4,8,16,32,64,128
 
 dma_program:
 	db $83, $C3			; disable, reset
