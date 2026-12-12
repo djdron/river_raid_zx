@@ -516,11 +516,10 @@ cq_bank:
 	ld a,(cq_w0)
 	cp c
 	jr c,1F
-	push bc
-	ld a,(cq_w1)			; the run right of them
+	ld a,(cq_w1)			; the run right of them (C kept)
 	cpl
 	add a,ixl
-	call .run
+	CQ_RUN rl_bank, 1
 	ld a,(cq_w0)			; theirs, from the right
 	ld b,a
 	ld a,(cq_w1)
@@ -547,7 +546,7 @@ cq_bank:
 	dec e
 	dec e
 	djnz 2B
-	pop bc				; the run left of them
+					; the run left of them
 	ld a,(cq_w0)
 	sub c
 	jr .run
