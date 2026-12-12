@@ -596,3 +596,78 @@ pl_base:
 	dw pl + .n * PL_N * 3
 .n = .n + 1
 	edup
+
+; (render.asm's dk_putb's others: page $8000 full)
+; ... and a shore's piece's word under it too (cq_deco's cq_on 2): the row over that word
+; (cq_ovm: cq_bodyx puts it in cq_pieces'), its words in the bank's run without it
+dk_putbx:
+	call dk_putb
+	ld a,(dk_bank)
+	ld bc,P7FFD
+	out (c),a
+	ld a,(cq_w0)
+	ld b,a
+	ld a,(cq_ovk)
+	sub b
+	add a,a
+	ld e,a
+	ld d,0
+	ld hl,(dk_m)
+	add hl,de
+	push hl
+	pop ix
+	ld a,(dk_ps)
+	ld e,a
+	add hl,de
+	ld de,(cq_ovw)			; (it OR the picture) AND $FF's
+	ld a,e
+	or (hl)
+	and (ix + 0)
+	ld e,a
+	inc hl
+	ld a,d
+	or (hl)
+	and (ix + 1)
+	ld d,a
+	ld (cq_ovm),de
+	ld hl,cq_w1
+	ld a,(cq_ovt)
+	dec a
+	jr z,1F
+	dec hl
+	inc (hl)
+	jr 2F
+1:	dec (hl)
+2:	BANK GAME_BANK
+	ret
+
+; The decoration's row (dk_find's) on rl_buf's words (rl_draw's line): each (OR its picture)
+; AND its $FF's (its mask OR its picture)
+dk_put:
+	ld a,(dk_bank)
+	ld bc,P7FFD
+	out (c),a
+	ld a,(cq_w0)
+	add a,a
+	add a,low rl_buf
+	ld e,a
+	ld d,high rl_buf
+	ld hl,(dk_m)
+	push hl
+	pop ix
+	ld a,(dk_ps)
+	ld c,a
+	ld b,0
+	add hl,bc
+	ld a,(dk_n)
+	ld b,a
+1:	ld a,(de)
+	or (hl)
+	and (ix + 0)
+	ld (de),a
+	inc hl
+	inc ix
+	inc e
+	djnz 1B
+	BANK GAME_BANK
+	ret

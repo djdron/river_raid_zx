@@ -331,9 +331,20 @@ dk_find:
 	add a,a
 	ld (dk_n),a
 	ld (dk_m),de
+	add a,a				; (dk_putb's copy: its last bytes' LDIs)
+	neg
+	add a,low dk_putb.ldi_end
+	ld ixl,a
+	ld ixh,high dk_putb.ldi_end
+	ld (dk_jp),ix
 	ld a,l
 	sub 3
 	ld (cq_w0),a
+	add a,a				; (dk_putb's: its first word's place)
+	add a,low rl_buf
+	ld ixl,a
+	ld ixh,high rl_buf
+	ld (dk_de),ix
 	ld a,h
 	sub 3
 	ld (cq_w1),a
@@ -351,18 +362,12 @@ dk_find:
 ; The decoration's row (dk_find's) over the bank (cq_deco's: in its run) into rl_buf's words:
 ; the bank's pattern each byte AND its mask, OR its picture
 dk_putb:
-	ld a,(dk_bank)
+	ld a,1 | ROM_48			; (dk_gen's bank)
 	ld bc,P7FFD
 	out (c),a
-	ld a,(cq_w0)
-	add a,a
-	add a,low rl_buf
-	ld e,a
-	ld d,high rl_buf
+	ld de,(dk_de)
 	ld hl,(dk_m)			; its baked row by the bank's pattern (dk_gen's: $FF, 0, $DD,
-	ld a,(dk_ps)			; $77, $AA): a copy
-	ld c,a
-	ld b,0
+	ld bc,(dk_ps)			; $77, $AA): a copy
 	ld a,(rl_bank)
 	cp $FF
 	jr z,.cp
@@ -376,11 +381,15 @@ dk_putb:
 	add hl,bc
 	cp $AA
 	jr nz,.any
-.cp	ld a,(dk_n)
-	ld c,a
-	ldir
+.cp	ld ix,(dk_jp)			; (dk_n LDIs)
+	jp (ix)
+.ldi	rept 10
+	ldi
+	endr
+.ldi_end
 	BANK GAME_BANK
 	ret
+	assert high dk_putb.ldi == high dk_putb.ldi_end
 .any	ld hl,(dk_m)			; (another (a flashing line's $55): (it OR the picture) AND
 	push hl				; $FF's)
 	pop ix
@@ -398,80 +407,6 @@ dk_putb:
 	djnz 1B
 	BANK GAME_BANK
 	ret
-; ... and a shore's piece's word under it too (cq_deco's cq_on 2): the row over that word
-; (cq_ovm: cq_bodyx puts it in cq_pieces'), its words in the bank's run without it
-dk_putbx:
-	call dk_putb
-	ld a,(dk_bank)
-	ld bc,P7FFD
-	out (c),a
-	ld a,(cq_w0)
-	ld b,a
-	ld a,(cq_ovk)
-	sub b
-	add a,a
-	ld e,a
-	ld d,0
-	ld hl,(dk_m)
-	add hl,de
-	push hl
-	pop ix
-	ld a,(dk_ps)
-	ld e,a
-	add hl,de
-	ld de,(cq_ovw)			; (it OR the picture) AND $FF's
-	ld a,e
-	or (hl)
-	and (ix + 0)
-	ld e,a
-	inc hl
-	ld a,d
-	or (hl)
-	and (ix + 1)
-	ld d,a
-	ld (cq_ovm),de
-	ld hl,cq_w1
-	ld a,(cq_ovt)
-	dec a
-	jr z,1F
-	dec hl
-	inc (hl)
-	jr 2F
-1:	dec (hl)
-2:	BANK GAME_BANK
-	ret
-
-; The decoration's row (dk_find's) on rl_buf's words (rl_draw's line): each (OR its picture)
-; AND its $FF's (its mask OR its picture)
-dk_put:
-	ld a,(dk_bank)
-	ld bc,P7FFD
-	out (c),a
-	ld a,(cq_w0)
-	add a,a
-	add a,low rl_buf
-	ld e,a
-	ld d,high rl_buf
-	ld hl,(dk_m)
-	push hl
-	pop ix
-	ld a,(dk_ps)
-	ld c,a
-	ld b,0
-	add hl,bc
-	ld a,(dk_n)
-	ld b,a
-1:	ld a,(de)
-	or (hl)
-	and (ix + 0)
-	ld (de),a
-	inc hl
-	inc ix
-	inc e
-	djnz 1B
-	BANK GAME_BANK
-	ret
-
 ; The patterns by a line's place (its last 2 bits: 12 bytes each): the bank, the edge, the
 ; water (no dots: the fuel depots' letters clear over it), each turned left as a decoration's
 ; 6 dots from dot 6 c go right (c's last 2 bits: 0, 6, 4, 2 dots): rl_bank, rl_edge, rl_water
@@ -1542,7 +1477,9 @@ cq_jp:		dw 0			; cq_join's: the third shore's piece's first word's place,
 cq_jw:		dw 0			; its own
 dk_m:		ds 2			; dk_find: its baked $FF row's place (dk_gen's), the others dk_ps on,
 dk_n:		ds 1			; its bytes,
-dk_ps:		ds 1			; its baked rows' distance (2 nw),
+dk_ps:		dw 0			; its baked rows' distance (2 nw; its high byte 0),
+dk_de:		ds 2			; its first word's place in rl_buf (cq_w0's),
+dk_jp:		ds 2			; dk_putb's copy: its .ldi_end - 2 dk_n,
 dk_bank:	ds 1			; their bank ($7FFD's)
 dkc_bitmap:	dw 0			; dk_find's last: its bytes,
 dkc_byte:	db 0			; byte,
