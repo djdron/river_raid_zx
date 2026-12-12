@@ -126,6 +126,7 @@ at_build:
 	cp AT_WATER
 	ld a,$F5			; PUSH AF
 	jr z,5B
+	ld a,(hl)			; (its D: its E)
 	jr 4B
 ; HL: block A's (mod 32) code's place
 .slot	and 31
