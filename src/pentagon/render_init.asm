@@ -665,7 +665,9 @@ pn_widen:
 ; mod 16 in its first word; its words nw = (s + 6 W + 15) / 16), per row a block of 4 nw
 ; bytes, by pairs: a byte of its words' mask (0 at its dots but the bank's, which are the
 ; line's), then that of its picture (its black dots, the edge's and the water's (dotted: 00, 22, 00, 88 by its
-; row; the line's water no dots) the edge's AA, 55 by its row; the same each byte from dot 0); dk_tab. The
+; row; the line's water no dots) the edge's AA, 55 by its row; the same each byte from dot 0),
+; kept baked: per row 5 rows of 2 nw bytes, each a pattern (dg_pats: $FF, 0, the bank's $DD, $77,
+; $AA) AND the mask, OR the picture (dk_putb a copy; any other x: (x OR 0's) AND $FF's); dk_tab. The
 ; row's dots by kind made moved once for s and s + 8 (dk_pairs: the latter's a byte on). Only
 ; s 0, 4, 8, 12 (k even): dk_find takes an odd k's as k + 5's, its dots 2 to the left (the
 ; decorations not the game's: half the room)
@@ -861,9 +863,13 @@ dg_entry:
 	ld (hl),e
 	inc hl
 	ld (hl),d
-	ld b,0				; its room: rows * 4 nw
-	sla c
-	sla c
+	ld a,c				; its room: rows * 10 nw
+	add a,a
+	add a,a
+	add a,c
+	add a,a
+	ld c,a
+	ld b,0
 	ex de,hl
 	ld a,(dg_rows)
 1:	add hl,bc
@@ -923,18 +929,33 @@ dg_block:
 	or ROM_48
 	ld bc,P7FFD
 	out (c),a
-	ld a,(hl)
-	add a,a
-	add a,a
-	ld c,a
-	ld b,0
+	ld a,(hl)			; its 5 rows of 2 nw bytes (dg_pats'): each byte the
+	add a,a				; pattern AND its mask, OR its picture
+	ld (dg_c),a
 	inc hl
 	ld e,(hl)
 	inc hl
 	ld d,(hl)
 	push hl
+	ld hl,dg_pats
+.pat	ld c,(hl)
+	push hl
 	ld hl,dg_buf
-	ldir
+	ld a,(dg_c)
+	ld b,a
+1:	ld a,c
+	and (hl)
+	inc hl
+	or (hl)
+	inc hl
+	ld (de),a
+	inc de
+	djnz 1B
+	pop hl
+	inc hl
+	ld a,l
+	cp low (dg_pats + 5)
+	jr nz,.pat
 	pop hl
 	ld (hl),d
 	dec hl
@@ -1015,9 +1036,12 @@ dg_r:		ds 1
 dg_d:		ds 1
 dg_j:		ds 1
 dg_c:		ds 1
-dg_buf:		ds 4 * 5
-DG_PL		equ 12
-dg_pl:		ds 3 * DG_PL + 1
+dg_pats:	db $FF, $00, $DD, $77, $AA	; (dk_putb's: the bank's patterns; $FF's the mask OR the
+					; picture, $00's the picture: dk_put's)
+	assert high dg_pats == high (dg_pats + 5)
+dg_buf		equ $B000		; (5 words' mask and picture bytes; over the cartridge's 6502
+DG_PL		equ 12			; code, not used, where cq_road's go later)
+dg_pl		equ dg_buf + 4 * 5
 DG_SH		equ $A800		; (4 pages over the cartridge's 6502 code, not used: S1_EVEN's after)
 
 ; ------------------------------------------------------------------------------------------

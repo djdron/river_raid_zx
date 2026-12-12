@@ -173,8 +173,8 @@ rl_make:
 
 ; A decoration's row on the line being made (pn_deco's: its 4-clock groups c from pd_byte - 5,
 ; 6 dots each from dot 6 c), by its block (dk_gen's: made moved; its row's, its first group's
-; last 3 bits'): its words on the river (cq_w0 to cq_w1), their mask's place (dk_m: each
-; byte its picture's after it), bytes (dk_n), bank (dk_bank). Z: none on the river
+; last 3 bits'): its words on the river (cq_w0 to cq_w1), their baked row's place (dk_m: $FF's;
+; the others dk_ps on), bytes (dk_n), bank (dk_bank). Z: none on the river
 dk_find:
 	ld hl,(pd_bitmap)		; the row after the last one's, the same byte and width (most
 	ex de,hl			; lines: dkc_*): its block a row on, the words the same
@@ -270,7 +270,10 @@ dk_find:
 	ld d,(hl)
 	inc hl
 	ld b,(hl)			; its words (nw)
-	ld a,(dk_row)			; DE: its row's block: its first + row * nw * 4
+	ld a,b				; (its patterns' rows: 2 nw bytes apart)
+	add a,a
+	ld (dk_ps),a
+	ld a,(dk_row)			; DE: its row's block: its first + row * nw * 10
 	ld l,a
 	ld h,0
 	push de
@@ -282,7 +285,11 @@ dk_find:
 2:	dec a
 	jr nz,1B
 	add hl,hl
+	ld d,h
+	ld e,l
 	add hl,hl
+	add hl,hl
+	add hl,de
 	pop de
 	add hl,de
 	ex de,hl
@@ -304,8 +311,7 @@ dk_find:
 	sub 3
 	jr nc,3F
 	neg
-	add a,a				; (4 bytes a word: its mask's and picture's, by pairs)
-	add a,a
+	add a,a				; (2 bytes a word)
 	add a,e
 	ld e,a
 	adc a,d
@@ -333,8 +339,10 @@ dk_find:
 	ld (cq_w1),a
 	ld hl,(cq_w0)
 	ld (dkc_w0),hl
-	ld a,c				; its rows' blocks: 4 nw bytes apart
+	ld a,c				; its rows' blocks: 10 nw bytes apart
 	add a,a
+	add a,a
+	add a,c
 	add a,a
 	ld (dkc_step),a
 	or 1				; (NZ)
@@ -351,25 +359,41 @@ dk_putb:
 	add a,low rl_buf
 	ld e,a
 	ld d,high rl_buf
-	ld hl,(dk_m)
+	ld hl,(dk_m)			; its baked row by the bank's pattern (dk_gen's: $FF, 0, $DD,
+	ld a,(dk_ps)			; $77, $AA): a copy
+	ld c,a
+	ld b,0
+	ld a,(rl_bank)
+	cp $FF
+	jr z,.cp
+	add hl,bc
+	add hl,bc
+	cp $DD
+	jr z,.cp
+	add hl,bc
+	cp $77
+	jr z,.cp
+	add hl,bc
+	cp $AA
+	jr nz,.any
+.cp	ld a,(dk_n)
+	ld c,a
+	ldir
+	BANK GAME_BANK
+	ret
+.any	ld hl,(dk_m)			; (another (a flashing line's $55): (it OR the picture) AND
+	push hl				; $FF's)
+	pop ix
+	add hl,bc
+	ld c,a
 	ld a,(dk_n)
 	ld b,a
-	srl b				; (its words: 2 bytes each)
-	ld a,(rl_bank)
-	ld c,a
-1:	ld a,c				; (its mask's byte, then its picture's)
-	and (hl)
-	inc hl
+1:	ld a,c
 	or (hl)
-	inc hl
+	and (ix + 0)
 	ld (de),a
-	inc e
-	ld a,c
-	and (hl)
 	inc hl
-	or (hl)
-	inc hl
-	ld (de),a
+	inc ix
 	inc e
 	djnz 1B
 	BANK GAME_BANK
@@ -386,22 +410,24 @@ dk_putbx:
 	ld a,(cq_ovk)
 	sub b
 	add a,a
-	add a,a
 	ld e,a
 	ld d,0
 	ld hl,(dk_m)
 	add hl,de
-	ld de,(cq_ovw)
-	ld a,e
-	and (hl)
-	inc hl
-	or (hl)
-	inc hl
+	push hl
+	pop ix
+	ld a,(dk_ps)
 	ld e,a
-	ld a,d
-	and (hl)
-	inc hl
+	add hl,de
+	ld de,(cq_ovw)			; (it OR the picture) AND $FF's
+	ld a,e
 	or (hl)
+	and (ix + 0)
+	ld e,a
+	inc hl
+	ld a,d
+	or (hl)
+	and (ix + 1)
 	ld d,a
 	ld (cq_ovm),de
 	ld hl,cq_w1
@@ -415,8 +441,8 @@ dk_putbx:
 2:	BANK GAME_BANK
 	ret
 
-; The decoration's row (dk_find's) on rl_buf's words (rl_draw's line): each AND its mask, OR
-; its picture
+; The decoration's row (dk_find's) on rl_buf's words (rl_draw's line): each (OR its picture)
+; AND its $FF's (its mask OR its picture)
 dk_put:
 	ld a,(dk_bank)
 	ld bc,P7FFD
@@ -427,14 +453,20 @@ dk_put:
 	ld e,a
 	ld d,high rl_buf
 	ld hl,(dk_m)
+	push hl
+	pop ix
+	ld a,(dk_ps)
+	ld c,a
+	ld b,0
+	add hl,bc
 	ld a,(dk_n)
 	ld b,a
-1:	ld a,(de)			; (its mask's byte, then its picture's)
-	and (hl)
-	inc hl
+1:	ld a,(de)
 	or (hl)
-	inc hl
+	and (ix + 0)
 	ld (de),a
+	inc hl
+	inc ix
 	inc e
 	djnz 1B
 	BANK GAME_BANK
@@ -1508,14 +1540,15 @@ cq_ovm:		ds 2			; the row over it (dk_putbx),
 cq_ova:		ds 1			; when it goes there (cq_deco)
 cq_jp:		dw 0			; cq_join's: the third shore's piece's first word's place,
 cq_jw:		dw 0			; its own
-dk_m:		ds 2			; dk_find: its mask's place (its picture's bytes after each),
+dk_m:		ds 2			; dk_find: its baked $FF row's place (dk_gen's), the others dk_ps on,
 dk_n:		ds 1			; its bytes,
+dk_ps:		ds 1			; its baked rows' distance (2 nw),
 dk_bank:	ds 1			; their bank ($7FFD's)
 dkc_bitmap:	dw 0			; dk_find's last: its bytes,
 dkc_byte:	db 0			; byte,
 dkc_width:	db 0			; width,
 dkc_w0:		dw $FFFF		; words (cq_w0, cq_w1; $FF: none),
-dkc_step:	dw 0			; its blocks' distance (4 nw)
+dkc_step:	dw 0			; its blocks' distance (10 nw)
 dk_row:		ds 1			; dk_find's: a new one's row
 rl_pd:		ds 1			; a decoration's row on the line (pncheck)
 rl_col:		ds 1			; the line's colour (rl_banks: the Atari's)
