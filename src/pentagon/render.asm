@@ -243,7 +243,7 @@ dk_find:
 	ld a,(pd_byte)			; C: its first group + 8
 	add a,8 - 5
 	ld c,a
-	ld a,(pd_width)			; its dk_tab's entry: (W - 3) * 8 + c's last 3 bits
+	ld a,(pd_width)			; its dk_tab's entry: (W - 3) * 8 + k (c's last 3 bits)
 	ld b,a
 	add a,a
 	add a,a
@@ -251,7 +251,11 @@ dk_find:
 	ld l,a
 	ld a,c
 	and 7
-	or l
+	bit 0,a				; (odd k: k + 5's, its first dot 2 to the left, the same word:
+	jr z,1F				; dk_gen's 4 shifts)
+	add a,5
+	and 7
+1:	or l
 	ld l,a
 	ld h,0
 	add hl,hl
@@ -1261,7 +1265,7 @@ dk_tab		equ $A700		; dk_gen: per decoration's width 3-10 and its first dot's pla
 					; in its word (8: 6 k mod 16), its rows' blocks: their bank
 					; ($7FFD's), the first's place, their words (nw); 256 bytes over
 					; the cartridge's 6502 code too
-	assert dk_tab + 256 <= cq_road
+	assert dk_tab + 256 <= cq_road && low dk_tab == 0
 	assert o4 + 8 * O4_N * 7 <= $10000 && pn_wofont + 64 * 16 <= $10000 && (low pn_wfont & 15) == 0
 	assert S1_EVEN + 512 <= $B48D	; (the cartridge's data from there)
 ; ------------------------------------------------------------------------------------------

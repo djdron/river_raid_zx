@@ -533,7 +533,7 @@ int main(int argc, char **argv) {
 			const int n = decode(a, lineAt[uint8_t(top + 1)], got);
 			codeMax = std::max(codeMax, n);
 			uint8_t want[30];
-			lineFromNumbers(want);   // a decoration's row over it (its bytes' 4 clocks: 0 black, 1 the bank (the line's), 2 the edge, 3 the water (the patterns by its row, dk_gen's); 2, 1, 2, 1 dots from dot 6 c, those on the river)
+			lineFromNumbers(want);   // a decoration's row over it (its bytes' 4 clocks: 0 black, 1 the bank (the line's), 2 the edge, 3 the water (the patterns by its row, dk_gen's); 2, 1, 2, 1 dots from dot 6 c, by 4 dots: 2 to the left at odd c (dk_gen's 4 shifts), those on the river)
 			if (memAt(rlPdAt)) {
 				const int c0 = memAt(pdByteAt) - 5, w = memAt(pdWidthAt);
 				const uint16_t bm = uint16_t(memAt(pdBitmapAt) | memAt(uint16_t(pdBitmapAt + 1)) << 8);
@@ -541,14 +541,12 @@ int main(int argc, char **argv) {
 				const int row = (bm - first) / w;
 				const uint8_t pat[4] = {0, memAt(rlBankAt), uint8_t(row & 1 ? 0x55 : 0xAA), uint8_t((row & 3) == 1 ? 0x22 : (row & 3) == 3 ? 0x88 : 0x00)};   // (its water dotted: a shade of its own)
 				for (int j = 0; j < w; j++) {
-					const int c = c0 + j;
-					if (c < 0 || c >= 40) continue;
 					const uint8_t b = memAt(uint16_t(bm + j));
-					int x = 6 * c;
+					int x = 6 * (c0 + j) - (c0 & 1) * 2;
 					for (int q = 0; q < 4; q++) {
 						const int v = b >> (6 - 2 * q) & 3;
 						for (int k = 0; k < (q & 1 ? 1 : 2); k++, x++) {
-							if (v == 1) continue;   // the bank's: the line's
+							if (v == 1 || x < 0 || x >= 240) continue;   // (the bank's: the line's)
 							const int bit = v == 0 ? 1 : pat[v] >> (7 - (x & 7)) & 1;
 							want[x / 8] = uint8_t((want[x / 8] & ~(0x80 >> (x & 7))) | bit << (7 - (x & 7)));
 						}

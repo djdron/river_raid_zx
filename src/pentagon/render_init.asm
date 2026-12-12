@@ -666,11 +666,13 @@ pn_widen:
 ; bytes, by pairs: a byte of its words' mask (0 at its dots but the bank's, which are the
 ; line's), then that of its picture (its black dots, the edge's and the water's (dotted: 00, 22, 00, 88 by its
 ; row; the line's water no dots) the edge's AA, 55 by its row; the same each byte from dot 0); dk_tab. The
-; row's dots by kind made moved once for s and s + 8 (dk_pairs: the latter's a byte on)
+; row's dots by kind made moved once for s and s + 8 (dk_pairs: the latter's a byte on). Only
+; s 0, 4, 8, 12 (k even): dk_find takes an odd k's as k + 5's, its dots 2 to the left (the
+; decorations not the game's: half the room)
 dk_list:
 	db 10, 1, 6, 1, 4, 1, 3, 1, 8, 1, 5, 1, 0
-dk_pairs:
-	db 0, 4, 1, 5, 6, 2, 3, 7
+dk_pairs:				; (4 shifts: s 0, 8, 4, 12; dk_find takes the others' (k odd)
+	db 0, 4, 6, 2			; as k + 5's, 2 dots to the left in the same word)
 
 dk_gen:
 	ld hl,DG_SH			; the moving's tables: a dot's 6 (bits 7-2) moved right 0-7 dots,
@@ -804,7 +806,7 @@ dk_gen:
 	jr nz,.row
 	ld hl,(dg_q)
 	ld a,l
-	cp low (dk_pairs + 8)
+	cp low (dk_pairs + 4)
 	jp nz,.pair
 	jp .w
 
