@@ -99,16 +99,19 @@ spr_draw:
 	xor a
 	ld (sd_next),a
 .entry	ld a,(sd_next)			; the next (spr_tab's order), those on
-	cp low (spr_tab + SPR_N * SE_SIZE)
-	ret z
 	ld l,a
-	add a,SE_SIZE
-	ld (sd_next),a
 	ld h,high spr_tab
-	ld a,(hl)
-	inc a
-	jr z,.entry
-.on	ld e,(hl)			; SE_ROW: DE its row's first byte (sd_rlo, sd_rhi) + SE_COL
+1:	cp low (spr_tab + SPR_N * SE_SIZE)
+	ret z
+	ld c,(hl)			; (off: SE_ROW $FF)
+	inc c
+	jr nz,.on
+	add a,SE_SIZE
+	ld l,a
+	jr 1B
+.on	add a,SE_SIZE
+	ld (sd_next),a
+	ld e,(hl)			; SE_ROW: DE its row's first byte (sd_rlo, sd_rhi) + SE_COL
 	ld d,high sd_rlo
 	inc l
 	ld a,(hl)			; SE_ROWS
