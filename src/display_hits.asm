@@ -117,14 +117,6 @@ dh_lists:
 	ld a,(PLANE_FRAME)
 	ld hl,ROM_PLANE_SHAPE
 	call dh_shape
-	ifdef TSBUILD			; (TS-Conf: page $C000 full)
-	ld ix,dh_desc + DH_MISSILE
-	ld de,dh_mrow
-	call dh_base
-	ld ix,dh_desc + DH_BULLET
-	ld de,dh_brow
-	call dh_base
-	else
 	dup 2, k			; (dh_base's, here: by their addresses)
 	ld a,(dh_desc + DH_MISSILE + k * DH_SIZE + 6)
 	ld e,a
@@ -139,7 +131,6 @@ dh_lists:
 	ld (dh_desc + DH_MISSILE + k * DH_SIZE),hl
 	edup
 	assert DH_BULLET == DH_MISSILE + DH_SIZE
-	endif
 	ld a,(pm_empty)			; a reset cleared them, no prepare since: none
 	or a
 	jr z,1F
@@ -150,15 +141,6 @@ dh_lists:
 	ld (dh_desc + DH_MISSILE + 7),a
 	ld (dh_desc + DH_BULLET + 7),a
 1:
-	ifdef TSBUILD			; (TS-Conf: page $C000 full)
-	ld ix,dh_desc			; each one's end (dh_end)
-	ld b,5
-	ld de,DH_SIZE
-2:	call dh_end
-	ld (ix + 2),a
-	add ix,de
-	djnz 2B
-	else
 	dup 5, k			; each one's end (dh_end's, here)
 	ld hl,dh_desc + k * DH_SIZE + 7
 	ld a,(dh_desc + k * DH_SIZE + 6)
@@ -167,7 +149,6 @@ dh_lists:
 	ld a,255
 1:	ld (dh_desc + k * DH_SIZE + 2),a
 	edup
-	endif
 	ret
 
 ; At the start: the sprites' fields that stay (dh_lists sets the others every frame)
@@ -395,16 +376,6 @@ dh_base:
 	ld (ix + 0),l
 	ld (ix + 1),h
 	ret
-
-; The end of sprite IX's rows (the line after the last; past 255: 255; TS-Conf's)
-	ifdef TSBUILD
-dh_end:
-	ld a,(ix + 6)
-	add a,(ix + 7)
-	ret nc
-	ld a,255
-	ret
-	endif
 
 ; Sprite IX's bits on line A, at the top (Z: none). D kept.
 dh_bits:

@@ -922,8 +922,6 @@ init_video:
 	endmodule
 	include "panel.asm"
 random_columns:
-	include "random.inc"
-
 	display "page $8000 end: ",$
 	assert $ <= $A000		; the cartridge from there
 
@@ -937,9 +935,6 @@ random_columns:
 	include "render.asm"		; (render.asm, display_objs.asm: from page $8000, room there)
 	include "display_objs.asm"
 	include "sound_covox.asm"
-	module pn			; (ay_one.asm's ay_noise: no room in page $8000)
-	include "sound_ay_noise.asm"
-	endmodule
 
 	display "page $C000 end: ",$
 	assert $ <= CRAM_SHADOW
@@ -1185,6 +1180,10 @@ lr_saved:	ds LR_STATE * LR_DEPTH	; the walks put aside, by depth
 	endif
 	display "buffers end: ",$
 	include "spans.asm"		; (from page $C000's code: room here)
+	include "random.inc"		; (from page $8000: room here)
+	module pn			; (ay_one.asm's ay_noise: no room in pages $8000, $C000)
+	include "sound_ay_noise.asm"
+	endmodule
 	display "spans end: ",$
 	assert $ <= SND_RING
 	org SND_RING			; the Covox's ring (sound_covox.asm), the stack above it
