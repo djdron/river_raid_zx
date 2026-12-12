@@ -88,39 +88,7 @@ entry:	jp start
 	dw line_done			; for the checks: where a river line is ready,
 	dw step_done			; where one of the game's frames has been worked out,
 	dw pic_draw			; and where a picture is drawn
-rnd_init:
-	db $01,$00,$00			; POKEY's counter at the first read (the checks set it)
-in_stick:	db $0F,$0F		; the controls of the frame (the checks set them)
-in_trig:	db 0
-in_console:	db 0
-in_key:		db 0
-tv_init:	db 1			; 1 PAL (50 Hz): the Pentagon's frame
-rnd_feed_on:	db 0			; test builds: RANDOM as the checks give it (random_read)
-rnd_feed:	db 0
-rnd_feed_reads:	db 0
-	ifdef TEST
-start_bridges_hi: db 0			; the starting bridge's hundreds and thousands, BCD
-test_ghost_on:	db 0
-test_ghost:
-	ld a,(test_ghost_on)
-	or a
-	ret z
-	ld a,$FF
-	ld (HIT_PLANE_BANK),a
-	ld (HIT_PLANE_OBJECT),a
-	ld (HIT_PLANE_SHELL),a
-	ld (HIT_MISSILE_PLANE),a
-	ld (FUEL),a
-	ld a,(PLANE_X)			; and over the playfield (as TS-Conf's)
-	cp 33
-	jr nc,1F
-	ld a,33
-1:	cp 216
-	jr c,1F
-	ld a,215
-1:	ld (PLANE_X),a
-	ret
-	endif
+	include "checks.asm"
 
 restart:
 	ld sp,STACK_TOP
