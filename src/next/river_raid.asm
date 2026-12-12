@@ -265,39 +265,7 @@ wait_frame:
 
 init_tables:
 	call dh_init			; (display_hits.asm)
-	ld hl,ov_exp2			; dh_obj's: a byte's dots twice and 4 times as wide
-.ov	ld a,l
-	rrca
-	rrca
-	rrca
-	rrca
-	call .g16
-	ld (hl),a			; (bits 7-4)
-	inc h
-	ld a,l
-	call .g16
-	ld (hl),a			; (bits 3-0)
-	inc h
-	ld b,4				; 4 times: a pair of bits a byte, from bits 7-6
-	ld c,l
-.ov4	ld a,c
-	rlca
-	rlca
-	ld c,a
-	and 3
-	push hl
-	ld e,a
-	ld d,0
-	ld hl,.f4
-	add hl,de
-	ld a,(hl)
-	pop hl
-	ld (hl),a
-	inc h
-	djnz .ov4
-	ld h,high ov_exp2
-	inc l
-	jr nz,.ov
+	call dh_tables			; (dh_tables.asm)
 	call obj_off			; (no object's sprite yet: sprite_list)
 	call deco_clear			; no decoration
 	ld hl,spr_pl + 3
@@ -315,18 +283,8 @@ init_tables:
 	ld a,1				; (all of it to the Copper)
 	ld (cp_full),a
 	ret
-; A's bits 3-0 each twice (bit 3 first)
-.g16	and $0F
-	push hl
-	ld e,a
-	ld d,0
-	ld hl,.t16
-	add hl,de
-	ld a,(hl)
-	pop hl
-	ret
-.t16	db $00,$03,$0C,$0F,$30,$33,$3C,$3F,$C0,$C3,$CC,$CF,$F0,$F3,$FC,$FF
-.f4	db $00,$0F,$F0,$FF
+
+	include "dh_tables.asm"
 
 ; The standard's settings (tv_pal): 50 or 60 Hz, ANTIC's cycles at the panel's first line,
 ; when a frame starts, POKEY's counter per frame, where the panel and the scrolling line are.
