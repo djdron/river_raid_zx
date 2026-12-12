@@ -804,13 +804,12 @@ scroll_objects:
 	ld hl,SLOT_SIZE + SLOTS - 2
 	ld de,SLOT_SIZE + SLOTS - 1
 	lddr
-	add a,a				; (ds_edge_test's es_tab: 8 bytes a slot)
-	add a,a
-	add a,a
-	ld c,a
-	ld hl,es_tab + ES_SIZE * SLOTS - 1 - ES_SIZE
-	ld de,es_tab + ES_SIZE * SLOTS - 1
+	ld c,a				; (ds_edge_test's es_tab: its entries' places, es_idx; the
+	ld a,(es_idx + SLOTS - 1)	; last's to the first's)
+	ld hl,es_idx + SLOTS - 2
+	ld de,es_idx + SLOTS - 1
 	lddr
+	ld (de),a
 .shifted
 	ld hl,SLOT_PARITY
 	ld a,(hl)
@@ -1043,6 +1042,17 @@ position_object:
 	ld (po_facing),a
 	ret
 
+	if high $ != high ($ + SLOTS - 1)	; (in one page)
+	ds SLOTS
+	endif
+es_idx:					; each slot's es_tab entry's place (low byte; display_simple.asm's):
+					; scroll_objects moves
+	dup SLOTS, i			; these, not the entries (always all of them, in some order;
+					; place_object resets a slot's)
+	db low es_tab + ES_SIZE * i
+	edup
+	assert high es_idx == high (es_idx + SLOTS - 1)
+
 ; ------------------------------------------------------------------------------------------
 ; $ABF3-$AD8D: every 16 lines a new object goes into the next free slot at the top.
 place_object:
@@ -1053,10 +1063,11 @@ place_object:
 	ld (po_slot),a
 	cp SLOTS			; (ds_edge_test's es_tab: its entry empty)
 	jr nc,1F
-	add a,a
-	add a,a
-	add a,a
-	add a,low es_tab + ES_N
+	add a,low es_idx
+	ld l,a
+	ld h,high es_idx
+	ld a,(hl)
+	add a,ES_N
 	ld l,a
 	ld h,high es_tab
 	ld (hl),0			; (ES_N; ES_LO, ES_HI, ES_N2, ES_LO2, ES_HI2 none)
@@ -1229,10 +1240,11 @@ place_object:
 	ld a,e
 	cp SLOTS
 	jr nc,2F
-	add a,a
-	add a,a
-	add a,a
-	add a,low es_tab + ES_W
+	add a,low es_idx
+	ld l,a
+	ld h,high es_idx
+	ld a,(hl)
+	add a,ES_W
 	ld c,a
 	ld a,b
 	and 3

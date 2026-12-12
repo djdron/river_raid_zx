@@ -233,10 +233,10 @@ display:
 ; ds_counter, ds_rows of them; none past clock 255.
 ds_edge_test:
 	ld a,(ds_current)		; IX: its slot's es_tab entry (its lines' narrowest water gaps
-	add a,a				; 1 and 2: the object rides with the river, its lines the
-	add a,a				; same; its width)
-	add a,a
-	add a,low es_tab
+	add a,low es_idx		; 1 and 2: the object rides with the river, its lines the
+	ld l,a				; same; its width; es_idx's)
+	ld h,high es_idx
+	ld a,(hl)
 	ld ixl,a
 	ld ixh,high es_tab
 	ld a,(iy + 22)			; E: X, D: past its box (never past clock 255: the kinds
