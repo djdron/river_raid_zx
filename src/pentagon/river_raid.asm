@@ -60,14 +60,7 @@ TM_PANEL	equ 4			; green: the panel
 	pop bc
 	endm
 
-	macro TM_COLOUR c
-	ld a,(tm_show)			; (off: no call, the frame's time as without it)
-	or a
-	jr z,.tm_off
-	ld a,c
-	call tm_colour			; (game.asm)
-.tm_off
-	endm
+	include "macros.inc"
 
 BORDER		equ $00FE		; (tm_colour: OUT (C) with B 0)
 P7FFD		equ $7FFD
@@ -104,10 +97,7 @@ restart:
 	ld hl,0
 	ld (scroll),hl
 	xor a
-	ld (busy),a
-	ld (resume),a
-	ld (game_over_text),a
-	ld (vbi_before),a
+	RESTART_CLEAR
 	ld (l2_clear),a
 	ld (l2_wait),a
 	ld (ints),a
@@ -241,13 +231,8 @@ irq_copy:				; (the checks: an INT's code)
 ; The reset's black picture: the TS-Conf's two frames of clearing, counted down (none in the
 ; reset's first frame: its picture is still being shown)
 clear_layer2_page:
-	ld hl,l2_wait
-	ld a,(hl)
-	or a
-	jr z,1F
-	ld (hl),0
-	ret
-1:	ld a,(l2_clear)
+	L2_WAIT
+	ld a,(l2_clear)
 	or a
 	ret z
 	dec a
@@ -336,10 +321,7 @@ start:
 	BANK GAME_BANK
 	B4_CALL at_make_rows
 	B4_CALL at_clear
-	ld hl,(rnd_init)
-	ld (rnd_state),hl
-	ld a,(rnd_init + 2)
-	ld (rnd_state + 2),a
+	RND_START
 	ld a,1				; PAL: the Pentagon's frame is 50 Hz
 	ld (tv_pal),a
 	xor a

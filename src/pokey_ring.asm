@@ -19,17 +19,7 @@ pokey_frame:
 	inc hl
 	ld (snd_frames),hl
 	ld de,(SND_RP)			; where the INT is
-	ld hl,(snd_w)			; how far ahead the samples are
-	or a
-	sbc hl,de
-	ld a,h
-	and 3
-	ld h,a
-	push hl				; more than the lead ever is: the INT has passed them
-	ld bc,SND_LEAD + 1
-	sbc hl,bc
-	pop hl
-	jr c,.ahead
+	SND_AHEAD			; how far ahead the samples are
 	ld hl,(snd_passed)
 	inc hl
 	ld (snd_passed),hl
@@ -54,7 +44,7 @@ pokey_frame:
 	push hl				; take as long again: late again)
 	sbc hl,de
 	pop hl
-	jr c,.n
+	jr c,.cap
 	ld de,-SND_FRAME
 	add hl,de
 	ex de,hl			; DE: the ones skipped
@@ -68,19 +58,10 @@ pokey_frame:
 	ld hl,(snd_w)
 	call fill_ring			; (past them: HL)
 	ld (snd_w),hl
-	ld hl,SND_FRAME
-	jr .n
+	ld hl,SND_FRAME			; (on through SND_N: SND_CAP at most)
+	assert SND_FRAME <= SND_CAP
 	endif
-	ld de,SND_CAP + 1
-	push hl
-	sbc hl,de
-	pop hl
-	jr c,.n
-	ld hl,SND_CAP
-.n	ld (snd_n),hl
-	add hl,hl			; and its ticks
-	add hl,hl
-	ld (snd_ticks),hl
+.cap	SND_N
 	xor a				; no changes yet (and one more sample: where the part of a
 	ld (snd_level),a		; turn past the end goes; the next frame starts from the
 	ld hl,(snd_w)			; channels' outputs, the turn whole)
@@ -127,19 +108,8 @@ pokey_frame:
 	inc iy
 	pop bc
 	djnz .ch
-	ld a,(snd_level)		; the levels
-	ld c,a
-	ld hl,(snd_w)
-	ld de,(snd_n)
-	call snd_sum
-	ld hl,(snd_w)			; the next frame's from past them
-	ld de,(snd_n)
-	add hl,de
-	ld a,h
-	and 3
-	or high SND_RING
-	ld h,a
-	ld (snd_w),hl
+	SND_SUM				; the levels
+	SND_W_NEXT			; the next frame's from past them
 	ret
 	if SND_DMA			; no samples this frame: SND_WHILE all the same
 .none	jp SND_WHILE

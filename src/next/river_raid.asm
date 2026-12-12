@@ -39,14 +39,7 @@ TM_RIVER	equ $E7			; magenta: push_line (a new river line, inside main_loop)
 TM_VBI		equ $FF			; white: vbi
 TM_SOUND	equ $1F			; cyan: pokey_frame (the sound)
 TM_IDLE		equ $00			; black: the work done, waiting for the next frame
-	macro TM_COLOUR c
-	ld a,(tm_show)			; (off: no call, the frame's time as without it)
-	or a
-	jr z,.tm_off
-	ld a,c
-	call tm_colour			; (game.asm)
-.tm_off
-	endm
+	include "macros.inc"
 
 ATARI_RAM_PAGE	equ 30
 DATA_PAGE	equ 12
@@ -121,10 +114,7 @@ start:
 	ld bc,P12_SIZE
 	ldir
 	nextreg $53,DATA_PAGE
-	ld hl,(rnd_init)
-	ld (rnd_state),hl
-	ld a,(rnd_init + 2)
-	ld (rnd_state + 2),a
+	RND_START
 	ld a,(tv_init)
 	ld (tv_pal),a
 	xor a				; (T: the frame's work on the border, off)
@@ -145,26 +135,13 @@ restart:
 	jr nz,.cl2
 	xor a
 	ld (scroll),a
-	ld (busy),a
-	ld (resume),a
-	ld (game_over_text),a
-	ld (vbi_before),a
+	RESTART_CLEAR
 	call sound_init
 	call start_attract		; frame 0: the attract mode starts, its first line
 main_frame:
 	ld a,(scroll)			; the screen as this frame's display sees it
 	ld (show_scroll),a
-	ld a,(colour_edge)
-	ld (show_edge),a
-	ld a,(colour_water)
-	ld (show_water),a
-	ld a,(colour_bank)
-	ld (show_bank),a
-	ld a,(PLAYER)
-	ld (show_player),a
-	ifndef TEST
-	call read_input
-	endif
+	SHOW_FRAME
 	ld a,(tv_toggle)		; CAPS + 1: the other standard, from the start (the checks
 	or a				; set it too)
 	jr z,.go
@@ -463,29 +440,7 @@ DS_EVENTS	equ 32
 DS_BANKS	equ 48
 ; the sprites (sprites.asm)
 ob_b2:		ds 1			; ds_obj: its sprites' byte 2 (bank, X's bit 8)
-op_t:		ds 1			; obj_pics (at the start): the type,
-op_k:		ds 1			; the kind,
-op_s:		ds 1			; the top row's shape byte (low; $B9xx),
-op_c:		ds 1			; its colour (low; $B7xx),
-op_left:	ds 1			; the rows left,
-op_rows:	ds 1			; of the pattern,
-op_sp:		ds 2			; the next row's shape byte,
-op_cp:		ds 2			; and colour,
-op_p:		ds 1			; the next pattern,
-op_bank:	ds 1			; the bank (0 A, 1 B),
-op_km:		ds 1			; the kind (+ 16 mirrored)
-op_reach:	ds 16			; the kinds the type can have,
-op_bankn:	ds 2			; the colours in each bank,
-op_bankc:	ds 32			; and which (place 1-15 in each 16)
-obj_count:	ds 1			; obj_lookup's entries
-op_tab:		ds 2			; pl_pics: the shapes' pointers,
-op_out:		ds 2			; the patterns' table,
-op_buf:		ds 8			; rows of a missile
-pl_plane:	ds 10			; the plane's frames' patterns ($FF none)
-pl_tank:	ds 8			; the tank's
-pl_shell:	ds 7			; the shell's
-pl_bullet:	ds 1			; the bullet's
-pl_missile:	ds 1			; the helicopter missile's
+	include "vars_pics.asm"
 copper_bytes:	ds 2
 cp_full:	ds 1			; the list changed: all of it to the Copper (apply)
 cp_built:	ds 1			; build_copper: the list made (tv_setup: not),

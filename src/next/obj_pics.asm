@@ -17,14 +17,6 @@ op_start:
 ; (pics.asm's) a new object's patterns from op_p: its op_left rows from op_s, op_c down, a
 ; row's dots each 2 pixels
 op_draw:
-	ld a,(op_s)
-	ld l,a
-	ld h,high ROM_SHAPES
-	ld (op_sp),hl
-	ld a,(op_c)
-	ld l,a
-	ld h,high ROM_COLOURS
-	ld (op_cp),hl
 .chunk	ld a,(op_p)			; pattern / 2, the half (bit 7)
 	ld c,a
 	srl a
@@ -40,17 +32,7 @@ op_draw:
 	jr z,.blank
 	dec a
 	ld (op_left),a
-	ld hl,(op_cp)
-	ld a,(hl)
-	dec hl
-	ld (op_cp),hl
-	and $FE				; (GTIA has no bit 0)
-	ld e,a
-	ld hl,(op_sp)
-	ld a,(hl)
-	dec hl
-	ld (op_sp),hl
-	or a
+	call op_row
 	jr z,.blank
 	ld d,a
 	call op_index			; A: the colour's place in the bank
@@ -157,31 +139,8 @@ deco_pics:
 1:	ld (hl),$FF
 	inc hl
 	djnz 1B
-	ld hl,.widths
-.w	ld a,(hl)
-	or a
-	ret z
-	inc hl
-	push hl
-	call .one
-	pop hl
-	jr .w
-.widths	db 3, 4, 5, 6, 8, 10, 0
-.one	ld (dp_w),a
-	ld e,a
-	ld d,0
-	ld hl,ROM_DECO_ROWS
-	add hl,de
-	ld a,(hl)
-	ld (dp_rows),a
-	ld hl,ROM_DECO_BITMAP
-	add hl,de
-	add hl,de
-	ld a,(hl)
-	inc hl
-	ld h,(hl)
-	ld l,a
-	ld (dp_bitmap),hl
+	jp dp_widths
+dp_one:					; (dp_widths: a width's)
 	xor a				; the sprites: 16 rows down, 4 bytes across
 	ld (dp_row),a
 .rb	xor a

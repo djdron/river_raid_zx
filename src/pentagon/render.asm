@@ -122,17 +122,8 @@ cl_done:				; (the checks: a line's code made)
 	ret
 
 rl_make:
-	ld a,(span_top)
-	ld l,a
-	ld h,high eg_e1
-	ld de,rl_n
-	rept 8
-	ld a,(hl)
-	ld (de),a
-	inc h
-	inc e
-	endr
-	assert bg_e1 == eg_s4 + 256 && bg_s4 == eg_e1 + 7 * 256 && high rl_n == high (rl_n + 7)
+	RL_N
+	assert bg_s4 == eg_e1 + 7 * 256
 	ld a,l				; its patterns (drot's): the edge's AA, 55 by its place, the
 	and 3				; water's none (rl_cache's; the bank's: rl_banks)
 	ld (rl_ph),a

@@ -144,14 +144,6 @@ op_draw:
 	call gfx_alloc
 	pop af
 	call pic_set			; (its tiles at the three widths)
-	ld a,(op_s)			; its rows, the top first
-	ld l,a
-	ld h,high ROM_SHAPES
-	ld (op_sp),hl
-	ld a,(op_c)
-	ld l,a
-	ld h,high ROM_COLOURS
-	ld (op_cp),hl
 	ld c,0
 .row	ld a,(op_left)
 	or a
@@ -159,17 +151,7 @@ op_draw:
 	dec a
 	ld (op_left),a
 	push bc
-	ld hl,(op_cp)
-	ld a,(hl)
-	dec hl
-	ld (op_cp),hl
-	and $FE				; (GTIA has no bit 0)
-	ld e,a
-	ld hl,(op_sp)
-	ld a,(hl)
-	dec hl
-	ld (op_sp),hl
-	or a
+	call op_row
 	jr z,.rowe
 	ld d,a
 	push de
@@ -275,35 +257,12 @@ pl_write:
 ; background colour 1 (black), the edge's 2, the water's 3 (DECO_PAL); deco_pic: by the width
 ; its picture, + 16 its second (0 none)
 deco_pics:
-	ld hl,.widths
-.w	ld a,(hl)
-	or a
-	jr z,.done
-	inc hl
-	push hl
-	call .one
-	pop hl
-	jr .w
-.done	ld bc,PAGE1
+	call dp_widths
+	ld bc,PAGE1
 	ld a,WORK_PAGE
 	out (c),a
 	ret
-.widths	db 3, 4, 5, 6, 8, 10, 0
-.one	ld (dp_w),a
-	ld e,a
-	ld d,0
-	ld hl,ROM_DECO_ROWS
-	add hl,de
-	ld a,(hl)
-	ld (dp_rows),a
-	ld hl,ROM_DECO_BITMAP
-	add hl,de
-	add hl,de
-	ld a,(hl)
-	inc hl
-	ld h,(hl)
-	ld l,a
-	ld (dp_bitmap),hl
+dp_one:					; (dp_widths: a width's)
 	xor a				; the first: up to 8 bytes
 	ld (dp_first),a
 	ld a,(dp_w)

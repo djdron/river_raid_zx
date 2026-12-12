@@ -119,17 +119,7 @@ spr_players:
 	call sp_seta			; (always its thicker picture)
 1:
 	ld ix,se_bullet
-	ld a,(BULLET_Y)			; its bullet: 8 rows from bulletY (none at 1; not above $1C)
-	dec a
-	jr z,1F
-	cp $1B
-	jr nc,2F
-	ld a,$1B
-2:	inc a
-	ld d,a
-	ld a,(PLANE_X)
-	add a,4
-	ld e,a
+	BULLET_DE 1F			; its bullet
 	ld hl,$8000			; (as a player's: its place unused)
 	ld bc,8 << 8 | 3
 	call sp_set

@@ -27,9 +27,10 @@ DECO_BANK	equ 7			; the decorations' (deco_pics: 1 black, 2 the edge, 3 the wate
 OBJ_ENTRIES	equ 64			; obj_lookup's entries at most
 COPPER_WAIT_H	equ 40			; where in the line before a river line the Copper changes colours
 CP_COLOURS	equ 11			; Layer 2's entries the panel's rows make black, grey, and back
-SHELL_OFFSET	equ 1
-TANK_OFFSET	equ 2
-PLANE_OFFSET	equ 3
+PL_SIZE		equ 5			; a sprite's attributes (spr_pl)
+SHELL_PAL	equ 1			; the players' palette offsets: the shell, the missile,
+TANK_PAL	equ 2			; the tank,
+PLANE_PAL	equ 3			; the plane, its bullet
 
 ; deco_frame's decoration K (C: the frame's scroll)
 	macro DECO_Y k
@@ -66,74 +67,8 @@ build_sprites:
 	add hl,de
 	djnz 1B
 	; in the order drawRiver draws them, the last on top (the objects' first: ds_obj)
-	ld a,(PLANE_FRAME)		; the plane: its frame (pl_pics, 0-9) at $AA
-	ld hl,pl_plane
-	call pl_pattern
-	ld b,a
-	ld d,$AA
-	ld a,(PLANE_X)
-	ld e,a
-	ld c,PLANE_OFFSET
-	ld a,b
-	ld hl,spr_pl
-	call pl_sprite
-	ld a,(BULLET_Y)			; its bullet: 8 rows from bulletY (none at 1; not above $1C)
-	dec a
-	jr z,1F
-	cp $1B
-	jr nc,2F
-	ld a,$1B
-2:	inc a
-	ld d,a
-	ld a,(PLANE_X)
-	add a,4
-	ld e,a
-	ld c,PLANE_OFFSET
-	ld a,(pl_bullet)
-	ld hl,spr_pl + 5
-	call pl_sprite
-1:	ld a,(TANK_KIND)		; the tank: its kind's frame (0-7; bit 7 destroyed) at tankY
-	and $7F
-	cp 8
-	jr nc,1F
-	ld hl,pl_tank
-	call pl_pattern
-	ld b,a
-	ld a,(TANK_Y)
-	ld d,a
-	ld a,(TANK_X)
-	ld e,a
-	ld c,TANK_OFFSET
-	ld a,b
-	ld hl,spr_pl + 10
-	call pl_sprite
-1:	ld a,(MISSILE_Y)		; the helicopter's missile: its row (from $1C), while it has
-	cp $1C				; a position
-	jr c,1F
-	ld d,a
-	ld a,(MISSILE_X)
-	or a
-	jr z,1F
-	ld e,a
-	ld c,SHELL_OFFSET
-	ld a,(pl_missile)
-	ld hl,spr_pl + 15
-	call pl_sprite
-1:	ld a,(SHELL_FRAME)		; the shell: its frame (0-6) at shellY
-	cp 7
-	jr nc,1F
-	ld hl,pl_shell
-	call pl_pattern
-	ld b,a
-	ld a,(SHELL_Y)
-	ld d,a
-	ld a,(SHELL_X)
-	ld e,a
-	ld c,SHELL_OFFSET
-	ld a,b
-	ld hl,spr_pl + 20
-	call pl_sprite
-1:	jp build_copper
+	call pl_sprites			; (pl_sprites.asm)
+	jp build_copper
 
 ; ------------------------------------------------------------------------------------------
 ; The decorations: DECO_MAX at once, each its own 6 sprites (spr_deco), taken in turn: an
@@ -305,15 +240,7 @@ obj_off:
 	djnz 1B
 	ret
 
-; A = the pattern of frame A in the table at HL
-pl_pattern:
-	add a,l
-	ld l,a
-	adc a,h
-	sub l
-	ld h,a
-	ld a,(hl)
-	ret
+	include "pl_sprites.asm"
 
 ; A player's or a missile's sprite at HL: pattern A (made at the start: pl_pics; $FF none),
 ; its first row on line D (not below the river), position E, palette offset C, normal width.
@@ -418,15 +345,15 @@ apply:
 	ld b,SPRITE_BYTES - 256
 	otir
 	nextreg $43,$A0			; the colours of the shell, the tank and the plane
-	nextreg $40,SHELL_OFFSET * 16 + 1
+	nextreg $40,SHELL_PAL * 16 + 1
 	ld a,(shell_colour)
 	call .colour
 	nextreg $41,a
-	nextreg $40,TANK_OFFSET * 16 + 1
+	nextreg $40,TANK_PAL * 16 + 1
 	ld a,$00			; COLPM1
 	call .colour
 	nextreg $41,a
-	nextreg $40,PLANE_OFFSET * 16 + 1
+	nextreg $40,PLANE_PAL * 16 + 1
 	ld a,(show_player)		; COLPM2 (B542)
 	or a
 	ld a,$1E
@@ -551,35 +478,7 @@ panel_frame:
 	; the panel: 3 rows of 20 characters, each two tiles (2 x code + half, the colour bits as
 	; the palette offset); a row starts 8 dots left of the screen (its first tile is the first
 	; character's right half) and ends 8 dots short. Only the positions panel_put listed.
-	ld a,(pf_dirty_n)
-	or a
-	jr z,.panel_done
-	cp 60
-	jr c,.list
-	ld b,60				; all
-	ld e,0
-.all	ld a,e
-	push de
-	push bc
-	call .char
-	pop bc
-	pop de
-	inc e
-	djnz .all
-	jr .panel_end
-.list	ld b,a
-	ld de,pf_dirty
-.l	ld a,(de)
-	inc de
-	push de
-	push bc
-	call .char
-	pop bc
-	pop de
-	djnz .l
-.panel_end
-	xor a
-	ld (pf_dirty_n),a
+	PF_DIRTY .char, .panel_done
 .panel_done
 
 	; the scrolling line: half character h (the character at $B800 + h / 2, its right half if h
@@ -588,20 +487,7 @@ panel_frame:
 	; scroll X0 mod 320; only the halves new since the last frame are written. Column h0 mod 40
 	; (h0 = X0 / 8, the left edge's) wraps round to the right edge: its last S = X0 & 7 dots
 	; there are cut off by the tilemap's clip window, and a sprite shows half h0 + 40 there.
-	ld a,(TEXT_LO)
-	ld l,a
-	ld h,0
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	ld a,(FINE_SCROLL)
-	add a,a
-	neg
-	add a,38
-	ld e,a
-	ld d,0
-	add hl,de			; X0
+	TEXT_X0				; X0
 	ld a,l
 	and 7
 	ld (pf_s),a

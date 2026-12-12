@@ -27,6 +27,7 @@ TANK_PAL	equ 9			; the tank,
 PLANE_PAL	equ 10			; the plane and its bullet,
 DECO_PAL	equ 13			; the decorations (1 black, 2 the edge, 3 the water)
 SPR_SIZE	equ 6			; an SFILE entry
+PL_SIZE		equ SPR_SIZE
 
 ; The objects' entries at the display's start: none shown (ds_obj puts in those drawn)
 obj_off:
@@ -52,73 +53,7 @@ build_sprites:
 1:	ld (hl),0
 	add hl,de
 	djnz 1B
-	ld a,(PLANE_FRAME)		; the plane: its frame (0-9) at $AA
-	ld hl,pl_plane
-	call pl_pattern
-	ld b,a
-	ld d,$AA
-	ld a,(PLANE_X)
-	ld e,a
-	ld c,PLANE_PAL
-	ld a,b
-	ld hl,spr_pl
-	call pl_sprite
-	ld a,(BULLET_Y)			; its bullet: 8 rows from bulletY (none at 1; not above $1C)
-	dec a
-	jr z,1F
-	cp $1B
-	jr nc,2F
-	ld a,$1B
-2:	inc a
-	ld d,a
-	ld a,(PLANE_X)
-	add a,4
-	ld e,a
-	ld c,PLANE_PAL
-	ld a,(pl_bullet)
-	ld hl,spr_pl + SPR_SIZE
-	call pl_sprite
-1:	ld a,(TANK_KIND)		; the tank: its kind's frame (0-7; bit 7 destroyed) at tankY
-	and $7F
-	cp 8
-	jr nc,1F
-	ld hl,pl_tank
-	call pl_pattern
-	ld b,a
-	ld a,(TANK_Y)
-	ld d,a
-	ld a,(TANK_X)
-	ld e,a
-	ld c,TANK_PAL
-	ld a,b
-	ld hl,spr_pl + 2 * SPR_SIZE
-	call pl_sprite
-1:	ld a,(MISSILE_Y)		; the helicopter's missile: its row (from $1C), while it has
-	cp $1C				; a position
-	jr c,1F
-	ld d,a
-	ld a,(MISSILE_X)
-	or a
-	jr z,1F
-	ld e,a
-	ld c,SHELL_PAL
-	ld a,(pl_missile)
-	ld hl,spr_pl + 3 * SPR_SIZE
-	call pl_sprite
-1:	ld a,(SHELL_FRAME)		; the shell: its frame (0-6) at shellY
-	cp 7
-	ret nc
-	ld hl,pl_shell
-	call pl_pattern
-	ld b,a
-	ld a,(SHELL_Y)
-	ld d,a
-	ld a,(SHELL_X)
-	ld e,a
-	ld c,SHELL_PAL
-	ld a,b
-	ld hl,spr_pl + 4 * SPR_SIZE
-	jp pl_sprite
+	jp pl_sprites			; (pl_sprites.asm)
 
 ; ------------------------------------------------------------------------------------------
 ; The decorations: their entries (spr_deco, two each: the second only for a width past 8
@@ -340,15 +275,7 @@ deco_clear:
 	djnz 1B
 	ret
 
-; A = the picture of frame A in the table at HL
-pl_pattern:
-	add a,l
-	ld l,a
-	adc a,h
-	sub l
-	ld h,a
-	ld a,(hl)
-	ret
+	include "pl_sprites.asm"
 
 ; A player's or a missile's entry at HL: picture A ($FF none), its first row on line D (not
 ; below the river), position E, palette C, 16 dots wide. Y = RIVER_TOP + the line's place in

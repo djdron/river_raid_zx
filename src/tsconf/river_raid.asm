@@ -42,14 +42,7 @@ TM_RIVER	equ 11 * 16 + 7		; magenta: push_line (a new river line, inside main_lo
 TM_VBI		equ 11 * 16 + 8		; white: vbi
 TM_SOUND	equ 11 * 16 + 9		; cyan: snd_frame (the sound)
 TM_PANEL	equ 11 * 16 + 10	; green: panel_draw (the panel's characters, after apply)
-	macro TM_COLOUR c
-	ld a,(tm_show)			; (off: no call, the frame's time as without it)
-	or a
-	jr z,.tm_off
-	ld a,c
-	call tm_colour			; (game.asm)
-.tm_off
-	endm
+	include "macros.inc"
 
 ; The board's ports
 VCONFIG		equ $00AF
@@ -183,10 +176,7 @@ start:
 	out (c),a
 	call panel_init			; the panel: its character sets, colours
 	call ay_off
-	ld hl,(rnd_init)
-	ld (rnd_state),hl
-	ld a,(rnd_init + 2)
-	ld (rnd_state + 2),a
+	RND_START
 	ld a,(tv_init)
 	ld (tv_pal),a
 	xor a
@@ -216,10 +206,7 @@ restart:
 	ld hl,0
 	ld (scroll),hl
 	xor a
-	ld (busy),a
-	ld (resume),a
-	ld (game_over_text),a
-	ld (vbi_before),a
+	RESTART_CLEAR
 	ld (frame_flag),a
 	ld hl,ev_none
 	ld (ev_ptr),hl
@@ -245,17 +232,7 @@ restart:
 main_frame:
 	ld hl,(scroll)			; the screen as this frame's display sees it
 	ld (show_scroll),hl
-	ld a,(colour_edge)
-	ld (show_edge),a
-	ld a,(colour_water)
-	ld (show_water),a
-	ld a,(colour_bank)
-	ld (show_bank),a
-	ld a,(PLAYER)
-	ld (show_player),a
-	ifndef TEST
-	call read_input
-	endif
+	SHOW_FRAME
 	call game_frame			; (game_frame.asm)
 .done	TM_COLOUR TM_IDLE		; T: the work done (the border shows the parts in their
 frame_done:				; colours: TM_*)
@@ -534,13 +511,8 @@ dma_wait:
 ; Half of the picture cleared (256 lines of 160 bytes), while there are any left and the DMA is free
 ; (frames of the reset)
 clear_layer2_page:
-	ld hl,l2_wait			; (none in the reset's first frame: its picture is still
-	ld a,(hl)			; being shown)
-	or a
-	jr z,1F
-	ld (hl),0
-	ret
-1:	ld a,(l2_clear)
+	L2_WAIT
+	ld a,(l2_clear)
 	or a
 	ret z
 	ld bc,DMACTRL
@@ -907,35 +879,13 @@ spr_pl:		ds 5 * SPR_SIZE		; the plane, its bullet, the tank, the missile, the sh
 spr_s1:		ds 3 * SPR_SIZE		; the needle and the logo (S1: panel_frame),
 		db 0, $40, 0, 0, 0, 0	; its end
 spr_end:
-op_t:		ds 1			; obj_pics (at the start): the type,
-op_k:		ds 1			; the kind,
-op_s:		ds 1			; the top row's shape byte (low; $B9xx),
-op_c:		ds 1			; its colour (low; $B7xx),
-op_left:	ds 1			; the rows left,
-op_rows:	ds 1
-op_sp:		ds 2			; the next row's shape byte,
-op_cp:		ds 2			; and colour,
-op_p:		ds 1			; the next picture,
-op_bank:	ds 1			; the palette (0 A, 1 B),
-op_km:		ds 1			; the kind (+ 16 mirrored),
-op_reach:	ds 16			; the kinds the type can have,
-op_bankn:	ds 2			; the colours in each palette,
-op_bankc:	ds 32			; and which (place 1-15 in each 16)
-obj_count:	ds 1			; obj_lookup's entries
-op_tab:		ds 2			; pl_pics: the shapes' pointers,
-op_out:		ds 2			; the pictures' table,
-op_buf:		ds 8			; rows of a missile
 gfx_cx:		ds 2			; gfx_alloc: where the next picture goes,
 gfx_cy:		ds 2
 gfx_rh:		ds 1			; the lines' height so far,
 gfx_x:		ds 2			; the picture's place
 gfx_y:		ds 2
 gfx_once:	ds 1			; gfx_row: one width only
-pl_plane:	ds 10			; the plane's frames' pictures ($FF none)
-pl_tank:	ds 8			; the tank's
-pl_shell:	ds 7			; the shell's
-pl_bullet:	ds 1			; the bullet's
-pl_missile:	ds 1			; the helicopter missile's
+	include "vars_pics.asm"
 pokey_audf:	ds 4			; what the sound driver wrote: AUDF1-4,
 pokey_audc:	ds 4			; AUDC1-4
 gs_on:		ds 1			; the General Sound plays it all (gs_load)

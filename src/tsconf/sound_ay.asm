@@ -46,14 +46,6 @@ ay_out:	ld bc,$FFFD
 	AY_OUT 7
 	AY_OUT 8
 	AY_OUT 9
-	ld a,$FF			; the first
-	out (c),a
-	AY_OUT 2
-	AY_OUT 3
-	AY_OUT 4
-	AY_OUT 5
-	AY_OUT 7
-	AY_OUT 9
-	AY_OUT 10
+	AY_FIRST
 	ret
 

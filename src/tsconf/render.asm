@@ -20,17 +20,8 @@ RL_CLOCK0	equ 32 + WINDOW_FIRST	; the clock of the line's byte 0
 render_line:
 	push hl
 	call line_bank
-	ld a,(span_top)			; the line's numbers into rl_n (their pages in window 1,
-	ld l,a				; where the picture goes): eg_e1-eg_s4, bg_e1-bg_s4
-	ld h,high eg_e1
-	ld de,rl_n
-	rept 8
-	ld a,(hl)
-	ld (de),a
-	inc h
-	inc e
-	endr
-	assert bg_e1 == eg_s4 + 256 && high rl_n == high (rl_n + 7)
+	RL_N				; the line's numbers into rl_n (their pages in window 1,
+					; where the picture goes)
 	pop hl
 	ld a,h				; the page: VID_PAGE + line / 64
 	and 1

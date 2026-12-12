@@ -187,7 +187,31 @@ obj_pics:
 	ld a,c
 	inc a
 	ld (de),a
+	ld a,(op_s)			; its rows from the top (op_row)
+	ld l,a
+	ld h,high ROM_SHAPES
+	ld (op_sp),hl
+	ld a,(op_c)
+	ld l,a
+	ld h,high ROM_COLOURS
+	ld (op_cp),hl
 	jp op_draw			; (the port's: its op_left rows from op_s, op_c down)
+
+; A new picture's next row (op_draw's; op_left: the port counts them): E its colour, A its
+; shape (Z: none, a blank row)
+op_row:
+	ld hl,(op_cp)
+	ld a,(hl)
+	dec hl
+	ld (op_cp),hl
+	and $FE				; (GTIA has no bit 0)
+	ld e,a
+	ld hl,(op_sp)
+	ld a,(hl)
+	dec hl
+	ld (op_sp),hl
+	or a
+	ret
 
 ; Colour E in palette (bank) op_bank: its place (1-15) in A, the port's entry set when new
 ; (op_pal: C the place, E the colour; A C back)
@@ -372,3 +396,34 @@ obj_lookup:
 	ld l,a
 	ld a,(hl)
 	ret
+
+; deco_pics' widths (3, 4, 5, 6, 8, 10 bytes): for each its width (dp_w), rows (dp_rows,
+; ROM_DECO_ROWS + width) and bitmap (dp_bitmap, ROM_DECO_BITMAP's pointer), then the port's
+; dp_one
+dp_widths:
+	ld hl,.widths
+.w	ld a,(hl)
+	or a
+	ret z
+	inc hl
+	push hl
+	call .one
+	pop hl
+	jr .w
+.widths	db 3, 4, 5, 6, 8, 10, 0
+.one	ld (dp_w),a
+	ld e,a
+	ld d,0
+	ld hl,ROM_DECO_ROWS
+	add hl,de
+	ld a,(hl)
+	ld (dp_rows),a
+	ld hl,ROM_DECO_BITMAP
+	add hl,de
+	add hl,de
+	ld a,(hl)
+	inc hl
+	ld h,(hl)
+	ld l,a
+	ld (dp_bitmap),hl
+	jp dp_one

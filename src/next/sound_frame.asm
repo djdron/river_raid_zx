@@ -55,17 +55,7 @@ pokey_frame:
 	and 3
 	or high SND_RING
 	ld d,a
-	ld hl,(snd_w)			; how far ahead the samples are
-	or a
-	sbc hl,de
-	ld a,h
-	and 3
-	ld h,a
-	push hl				; more than the lead ever is: the DMA has passed them
-	ld bc,SND_LEAD + 1
-	sbc hl,bc
-	pop hl
-	jr c,.ahead
+	SND_AHEAD			; how far ahead the samples are
 	ifdef TEST
 	push hl
 	ld hl,(snd_passed)		; (test builds: how often, for nxcheck)
@@ -81,16 +71,7 @@ pokey_frame:
 	or a
 	sbc hl,de
 	ret z
-	ld de,SND_CAP + 1
-	push hl
-	sbc hl,de
-	pop hl
-	jr c,.n
-	ld hl,SND_CAP
-.n	ld (snd_n),hl
-	add hl,hl			; and its ticks
-	add hl,hl
-	ld (snd_ticks),hl
+	SND_N
 	nextreg $50,POLY_PAGE		; the 17-bit counter's bits at $0000
 	nextreg $51,POLY_PAGE + 1
 	xor a				; no changes yet (and one more sample: where the part of a
@@ -139,21 +120,10 @@ pokey_frame:
 	inc iy
 	pop bc
 	djnz .ch
-	ld a,(snd_level)		; the levels
-	ld c,a
-	ld hl,(snd_w)
-	ld de,(snd_n)
-	call snd_sum
+	SND_SUM				; the levels
 	nextreg $50,ATARI_RAM_PAGE
 	nextreg $51,ATARI_RAM_PAGE + 1
-	ld hl,(snd_w)			; the next frame's from past them
-	ld de,(snd_n)
-	add hl,de
-	ld a,h
-	and 3
-	or high SND_RING
-	ld h,a
-	ld (snd_w),hl
+	SND_W_NEXT			; the next frame's from past them
 	ret
 
 ; At 3.5 MHz (too slow for the samples): the Pentagon's sound on the first AY (ay_one.asm,
@@ -170,15 +140,7 @@ pn_frame:
 	ld bc,1023
 	ld (hl),0
 	ldir
-	call ay_off			; (the first left selected)
-	ld bc,$FFFD
-	ld a,6
-	out (c),a
-	ld b,$BF
-	ld a,31
-	out (c),a
-	call pn.ay_resend
-	jp pn.ay_frame
+	PN_ENTER
 pn_leave:
 	xor a
 	ld (pn_live),a

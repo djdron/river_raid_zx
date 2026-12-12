@@ -210,35 +210,7 @@ panel_draw:
 	ld bc,PAGE1			; the map
 	ld a,TMAP_PAGE
 	out (c),a
-	ld a,(pf_dirty_n)		; the panel: 3 rows of 20 characters
-	or a
-	jr z,.scroll
-	cp 60
-	jr c,.list
-	ld b,60				; all
-	ld e,0
-.all	push de
-	push bc
-	ld a,e
-	call panel_frame.char
-	pop bc
-	pop de
-	inc e
-	djnz .all
-	jr .panel_end
-.list	ld b,a
-	ld de,pf_dirty
-.l	ld a,(de)
-	inc de
-	push de
-	push bc
-	call panel_frame.char
-	pop bc
-	pop de
-	djnz .l
-.panel_end
-	xor a
-	ld (pf_dirty_n),a
+	PF_DIRTY panel_frame.char, .scroll	; the panel: 3 rows of 20 characters
 .scroll	; the scrolling line: character t (from $B800 + t) at the ring's column t mod 32; the 25
 	; shown from TEXT_LO on there (one more when TEXT_LO went on by one; all of them when it
 	; jumped); X: 16 TEXT_LO + 38 - 2 FINE_SCROLL
@@ -274,20 +246,7 @@ panel_draw:
 	ret
 
 panel_frame:
-	ld a,(TEXT_LO)
-	ld l,a
-	ld h,0
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	ld a,(FINE_SCROLL)
-	add a,a
-	neg
-	add a,38
-	ld e,a
-	ld d,0
-	add hl,de
+	TEXT_X0
 	ld a,h
 	and 1
 	ld h,a

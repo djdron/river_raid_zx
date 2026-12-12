@@ -45,15 +45,7 @@ ay_done	equ ay_out			; (out at once)
 ; ay_regs to the AYs (the first left selected)
 ay_out:	ld bc,$FFFD
 	ld hl,ay_regs
-	ld a,$FF			; the first chip
-	out (c),a
-	AY_OUT 2
-	AY_OUT 3
-	AY_OUT 4
-	AY_OUT 5
-	AY_OUT 7
-	AY_OUT 9
-	AY_OUT 10
+	AY_FIRST
 	ld a,$FE			; the second
 	out (c),a
 	AY_OUT 0

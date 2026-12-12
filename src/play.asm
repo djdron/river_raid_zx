@@ -687,14 +687,9 @@ reset:
 
 	ifdef NEXTBUILD
 ; One page of Layer 2 cleared, while there are any left (frames of the reset)
-clear_layer2_page:			; (two; none in the reset's first frame, l2_wait: its
-	ld hl,l2_wait			; picture is still being shown)
-	ld a,(hl)
-	or a
-	jr z,.two
-	ld (hl),0
-	ret
-.two	call .page
+clear_layer2_page:			; (two pages)
+	L2_WAIT
+	call .page
 .page	ld a,(l2_clear)
 	or a
 	ret z

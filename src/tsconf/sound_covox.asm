@@ -31,14 +31,7 @@ SND_WHILE	equ ay_frame		; meanwhile
 DDA_STEP	equ 253			; the ring's steps in 256 INTs
 CVX_PORT	equ $FB			; the Covox
 
-CH_D		equ 0			; a channel's state: samples to its next pulse,
-CH_F		equ 1			; the ticks past them (x 64),
-CH_OUT		equ 2			; its output (0, 1),
-CH_P31		equ 3			; where the 5-bit counter is, the 4-bit one,
-CH_P15		equ 4
-CH_Q		equ 5			; and the 17-bit one: its byte (2) and bit (a mask)
-CH_QM		equ 7
-CH_SIZE		equ 8
+	include "pokey_ch.inc"
 
 ; The line INT: the next sample to the Covox (~140 ticks). The sample's address is the LD's
 ; operand: its low byte steps, the high one a time in 256 (wrapped to the ring by AND)
@@ -102,15 +95,7 @@ ay_frame35:
 	jp nz,pn.ay_frame
 	inc a
 	ld (pn_live),a
-	call ay_off			; (the first left selected)
-	ld bc,$FFFD
-	ld a,6
-	out (c),a
-	ld b,$BF
-	ld a,31
-	out (c),a
-	call pn.ay_resend
-	jp pn.ay_frame
+	PN_ENTER
 ; back from 3.5 MHz: the AYs quiet again for sound_ay.asm's
 ay_leave35:
 	ld a,(pn_live)
