@@ -259,51 +259,14 @@ panel_init:
 	db $1E,$8E,$1E,$00		; the panel: PF0-PF3 (B66B)
 	db $0C				; the scrolling line
 
-; The bank's colours: the two greens ($D2, $D6), then the road's by the bridge (the
-; cartridge's table at $B4E5, its 20 rows), each once, into Layer 2's palette: entries 1, then
-; 4.. (2 and 3 are the edge's and the water's); bank_set puts them in (the start: from
+; (line_bank.asm's bank_init) the bank's colours into Layer 2's palette: entries 1, then 4..
+; (2 and 3 are the edge's and the water's) by bank_set when all are there (the start: from
 ; page 7)
-bank_init:
-	ld a,$FF			; (line_bank: no colour yet)
-	ld (rl_colour),a
-	ld a,$7E			; (no bridge yet: the green on the first line)
-	ld (road_row),a
-	xor a
-	ld (bank_n),a
-	ld a,$D2
-	call .add
-	ld a,$D6
-	call .add
-	ld hl,ROM_ROAD_COLOURS
-	ld b,20
-1:	ld a,(hl)
-	push hl
-	push bc
-	call .add
-	pop bc
-	pop hl
-	inc hl
-	djnz 1B
+bank_new:				; (a new one: nothing yet)
+	ret
+bank_done:
 	ld e,1
 	ld a,e
 	ld (ap_bank_on),a
 	jp bank_set
-.add	ld e,a				; already there: nothing
-	ld hl,bank_cols
-	ld a,(bank_n)
-	or a
-	jr z,.new
-	ld b,a
-	ld a,e
-2:	cp (hl)
-	ret z
-	inc hl
-	djnz 2B
-.new	ld a,(bank_n)
-	cp BANK_COLS
-	ret nc
-	ld (hl),e
-	inc a
-	ld (bank_n),a
-	ret
 

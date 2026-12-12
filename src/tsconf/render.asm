@@ -202,51 +202,15 @@ bank_sub:
 	ld (rl_sub),a
 	ret
 
-; The bank's colours into the river's palette (CRAM group 0): the two greens ($D2, $D6), then
-; the road's by the bridge (the cartridge's table at $B4E5, its 20 rows), each once: entries 1,
-; then 9.. (2 and 3 are the edge's and the water's, 4-8 the panel's)
-bank_init:
-	ld a,$FF			; (line_bank: no colour yet)
-	ld (rl_colour),a
-	ld a,$7E			; (no bridge yet: the green on the first line)
-	ld (road_row),a
-	xor a
-	ld (bank_n),a
-	ld a,$D2
-	call .add
-	ld a,$D6
-	call .add
-	ld hl,ROM_ROAD_COLOURS
-	ld b,20
-1:	ld a,(hl)
-	push hl
-	push bc
-	call .add
-	pop bc
-	pop hl
-	inc hl
-	djnz 1B
-	ret
-.add	ld e,a				; already there: nothing
-	ld hl,bank_cols
-	ld a,(bank_n)
-	or a
-	jr z,.new
-	ld b,a
-	ld a,e
-2:	cp (hl)
-	ret z
-	inc hl
-	djnz 2B
-.new	ld a,(bank_n)
-	cp BANK_COLS
-	ret nc
-	ld (hl),e
-	inc a
-	ld (bank_n),a
-	cp 2				; its entry: 1, then 9..
+; (line_bank.asm's bank_init) a new bank colour E (A: how many) into the river's palette
+; (CRAM group 0): entries 1, then 9.. (2 and 3 are the edge's and the water's, 4-8 the
+; panel's)
+bank_new:
+	cp 2
 	jr c,3F
 	add a,7
 3:	ld b,a
 	xor a				; (group 0)
 	jp cram_set
+bank_done:				; (then nothing)
+	ret

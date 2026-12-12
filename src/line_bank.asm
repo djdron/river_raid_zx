@@ -45,3 +45,47 @@ line_bank:
 	ld b,a
 1:	ld a,b
 	jp bank_sub
+
+; At the start: the bank's colours (bank_cols, bank_n): the two greens ($D2, $D6), then the
+; road's by the bridge (the cartridge's table at $B4E5, its 20 rows), each once; the port's
+; bank_new (a new one: A its number, E the colour) and bank_done (then)
+bank_init:
+	ld a,$FF			; (line_bank: no colour yet)
+	ld (rl_colour),a
+	ld a,$7E			; (no bridge yet: the green on the first line)
+	ld (road_row),a
+	xor a
+	ld (bank_n),a
+	ld a,$D2
+	call .add
+	ld a,$D6
+	call .add
+	ld hl,ROM_ROAD_COLOURS
+	ld b,20
+1:	ld a,(hl)
+	push hl
+	push bc
+	call .add
+	pop bc
+	pop hl
+	inc hl
+	djnz 1B
+	jp bank_done
+.add	ld e,a				; already there: nothing
+	ld hl,bank_cols
+	ld a,(bank_n)
+	or a
+	jr z,.new
+	ld b,a
+	ld a,e
+2:	cp (hl)
+	ret z
+	inc hl
+	djnz 2B
+.new	ld a,(bank_n)
+	cp BANK_COLS
+	ret nc
+	ld (hl),e
+	inc a
+	ld (bank_n),a
+	jp bank_new
