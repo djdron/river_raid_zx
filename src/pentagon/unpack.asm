@@ -24,20 +24,20 @@ UNPACKER	equ ATARI
 
 	org UNPACK_AT
 unpack:
-	ld hl,.copy
+	ld hl,up_copy
 	ld de,UNPACKER
-	ld bc,.copied - .copy
+	ld bc,up_copied - up_copy
 	ldir
 	jp UNPACKER
-.copy
+up_copy
 	disp UNPACKER
 	ld hl,packed
 	ld de,$C000
 	ld bc,0
-	call .stream
+	call lz_stream
 	ld de,$8000
 	ld bc,code_end
-	call .stream
+	call lz_stream
 	push hl				; bank 4's (colour.asm), then bank 0 back
 	ld a,B4_BANK | ROM_48
 	ld bc,P7FFD
@@ -45,84 +45,14 @@ unpack:
 	pop hl
 	ld de,B4_AT
 	ld bc,B4_AT + b4_end - b4_image
-	call .stream
+	call lz_stream
 	ld a,GAME_BANK | ROM_48
 	ld bc,P7FFD
 	out (c),a
 	jp start
-; one stream from HL into DE, up to BC
-.stream	ld a,c
-	ld (.endl + 1),a
-	ld a,b
-	ld (.end + 1),a
-	ld b,$80			; B: the flag bits (a set bit past them)
-.token	call .bit
-	jr c,.match
-	ld a,(hl)			; a literal
-	inc hl
-	ld (de),a
-	inc de
-	jr .next
-.match	ld c,0				; its length - 1: Elias gamma into IX (C the zeros)
-.zero	call .bit
-	jr c,.one
-	inc c
-	jr .zero
-.one	ld ix,1
-.gbit	ld a,c
-	or a
-	jr z,.glen
-	dec c
-	add ix,ix
-	call .bit
-	jr nc,.gbit
-	inc ix
-	jr .gbit
-.glen	inc ix				; IX: the length
-	ld a,(hl)			; C, A: the offset - 1
-	inc hl
-	cp $80
-	jr c,.off
-	and $7F
-	ld c,a
-	ld a,(hl)
-	inc hl
-	add a,$80
-	jr nc,.off
-	inc c
-.off	push hl
-	ld l,a				; HL = DE - offset
-	ld a,e
-	sub l
-	ld l,a
-	ld a,d
-	sbc a,c
-	ld h,a
-	dec hl
-	push bc
-	push ix
-	pop bc
-	ldir
-	pop bc
-	pop hl
-.next	ld a,e
-.endl	cp 0
-	jr nz,.token
-	ld a,d
-.end	cp 0
-	jr nz,.token
-	ret
-
-; Carry: the next bit (B: the bits left, a set bit past them)
-.bit	sla b
-	ret nz
-	ld b,(hl)
-	inc hl
-	scf
-	rl b
-	ret
+	include "lz_unpack.asm"
 	ent
-.copied
+up_copied
 
 packed:
 	lua pass3 ; luamc-ok

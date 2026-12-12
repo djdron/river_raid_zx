@@ -31,69 +31,11 @@ unpack:
 	out (c),a
 	ld hl,packed
 	ld de,$7C00
-	ld b,$80			; B: the flag bits (a set bit past them)
-.token	call .bit
-	jr c,.match
-	ld a,(hl)			; a literal
-	inc hl
-	ld (de),a
-	inc de
-	jr .next
-.match	ld c,0				; its length - 1: Elias gamma into IX (C the zeros)
-.zero	call .bit
-	jr c,.one
-	inc c
-	jr .zero
-.one	ld ix,1
-.gbit	ld a,c
-	or a
-	jr z,.glen
-	dec c
-	add ix,ix
-	call .bit
-	jr nc,.gbit
-	inc ix
-	jr .gbit
-.glen	inc ix				; IX: the length
-	ld a,(hl)			; C, A: the offset - 1
-	inc hl
-	cp $80
-	jr c,.off
-	and $7F
-	ld c,a
-	ld a,(hl)
-	inc hl
-	add a,$80
-	jr nc,.off
-	inc c
-.off	push hl
-	ld l,a				; HL = DE - offset
-	ld a,e
-	sub l
-	ld l,a
-	ld a,d
-	sbc a,c
-	ld h,a
-	dec hl
-	push bc
-	push ix
-	pop bc
-	ldir
-	pop bc
-	pop hl
-.next	ld a,d
-	or e
-	jr nz,.token
+	ld bc,0
+	call lz_stream
 	jp start
 
-; Carry: the next bit (B: the bits left, a set bit past them)
-.bit	sla b
-	ret nz
-	ld b,(hl)
-	inc hl
-	scf
-	rl b
-	ret
+	include "lz_unpack.asm"
 
 packed:
 	mmu 1,WORK_PAGE			; what is packed, where it is unpacked
