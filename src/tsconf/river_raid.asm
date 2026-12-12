@@ -981,26 +981,12 @@ G4_TAB		equ $6200 - 465		; pk_g4 (pokey_ring.asm): per state of the 5-bit and 4-
 	org G4_TAB			; counters, twice (from $6200 on: 465 back)
 g4_tab:		ds 2 * 465
 	align 256
-ov_exp2:	ds 2 * 256		; dh_obj: a byte's dots doubled (2 bytes: pages), and
-ov_exp4:	ds 4 * 256		; quadrupled (4)
-eg_e1:		ds 256			; per span record (line), the water's gaps between its
-eg_s2:		ds 256			; runs of edge pixels
-eg_e3:		ds 256
-eg_s4:		ds 256
-bg_e1:		ds 256			; per span record (line), its two widest gaps between runs
-bg_s2:		ds 256			; of bank pixels (dh_pf; spans.asm)
-bg_e3:		ds 256
-bg_s4:		ds 256
-edge_lo:	ds 256			; a player's byte: its first dot (bit 7 dot 0),
-edge_hi:	ds 256			; its last dot + 1
-edge2_lo:	ds 256			; the same doubled (a size 1 sprite's: dh_pf)
-edge2_hi:	ds 256
+	OV_TABLES			; (tables.inc)
+	EG_TABLES
+	BG_TABLES
+	EDGE_TABLES
 rnd_tab:	ds 256			; random_step: the columns' XORs, 4 bits at a time
-snd_tables:	ds 256			; the Covox's samples: POKEY's 5-bit counter at the ticks,
-					; its 4-bit one at +$40, a bit's mask at +$80, the volume x
-					; 0-3 at +$90 (pk_channel)
-snd_mod15:	ds 256			; (AUDF + 1) mod 15, mod 31
-snd_mod31:	ds 256
+	SND_TABLES
 ay_fpal:	ds 256			; the AYs' tones: N's fraction by AUDF (ay_tables)
 ay_fntsc:	ds 256
 	display "work page end: ",$

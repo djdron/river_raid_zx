@@ -379,23 +379,14 @@ init_tables:
 
 ; Tables (page-aligned) and variables
 	align 256
-eg_e1:		ds 256			; per span record (line), the water's gaps between its
-eg_s2:		ds 256			; runs of edge pixels
-eg_e3:		ds 256
-eg_s4:		ds 256
+	EG_TABLES
 eg_tables_end:
 	org eg_e1			; the OS font (load_rom's, pn_init's: only at the start, before
 	include "font.inc"		; the river's first line fills these) over eg_*
 	assert $ <= eg_tables_end
 	org eg_tables_end
-bg_e1:		ds 256			; per span record (line), its two widest gaps between runs
-bg_s2:		ds 256			; of bank pixels (dh_pf; spans.asm)
-bg_e3:		ds 256
-bg_s4:		ds 256
-edge_lo:	ds 256			; a player's byte: its first dot (bit 7 dot 0),
-edge_hi:	ds 256			; its last dot + 1
-edge2_lo:	ds 256			; the same doubled (a size 1 sprite's: dh_pf)
-edge2_hi:	ds 256
+	BG_TABLES
+	EDGE_TABLES
 rnd_tab:	ds 256			; random_step: the columns' XORs, 4 bits at a time
 pd_black:	ds 256			; a decoration's byte: its black dots, the bank's, the
 pd_bank:	ds 256			; edge's (panel_pn.asm)

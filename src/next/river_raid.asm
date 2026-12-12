@@ -404,12 +404,8 @@ SPRITE_BYTES	equ $ - sprite_list
 	assert high spr_obj == high ($ - 1) && SPRITE_BYTES > 256
 	align 256
 copper_list:	ds 256			; (the panel's part and copper_start: ~140 bytes)
-ov_exp2:	ds 2 * 256		; dh_obj: a byte's dots doubled (2 bytes: pages), and
-ov_exp4:	ds 4 * 256		; quadrupled (4)
-eg_e1:		ds 256			; per span record (line), the water's gaps between its
-eg_s2:		ds 256			; runs of edge pixels: from the 1st's end to the 2nd's start,
-eg_e3:		ds 256			; from the 3rd's end to the 4th's ($FF: none, see spans.asm)
-eg_s4:		ds 256
+	OV_TABLES			; (tables.inc)
+	EG_TABLES
 P12_CODE:	ds P12_SIZE		; code with no room in page 6 (dh_pf.asm): copied here from
 	assert $ <= $7C00		; page 7 at the start (p12_code; the DAC's ring after it)
 
@@ -460,12 +456,7 @@ deco_pic:	ds 6 * 11		; the patterns by width (deco_pics)
 rl_sub:		ds 1			; line_bank: the bank's entry, for .table_k
 	include "vars_shared.asm"	; (the shared code's variables)
 	align 256
-	align 256
-snd_tables:	ds 256			; the sound (sound.asm): POKEY's 5-bit counter at the ticks,
-					; its 4-bit one at +$40, a bit's mask at +$80 (sound_init),
-					; the volume x 0-3 at +$90 (pk_channel)
-snd_mod15:	ds 256			; (AUDF + 1) mod 15, mod 31
-snd_mod31:	ds 256
+	SND_TABLES
 pk_kh:		ds 1
 snd_off:	ds 1			; CAPS + 2: the sound off,
 snd_clear:	ds 1			; the ring to be made quiet,
@@ -497,10 +488,7 @@ g4c_n:		ds 2			; its calls
 ay_mask:	ds 1			; the POKEY channels on the AY (bits 0-3)
 ay_skip:	ds 1			; (pokey_frame's copy)
 	align 256
-edge_lo:	ds 256			; a player's byte: its first dot (bit 7 dot 0; panel_init),
-edge_hi:	ds 256			; its last dot + 1
-edge2_lo:	ds 256			; the same doubled (a size 1 sprite's: dh_pf)
-edge2_hi:	ds 256
+	EDGE_TABLES
 	align 256
 obj_pic:	ds 2 * 256		; the objects' patterns (+ bank in bit 7; 0 none): page +
 					; mirrored, kind x 16 + type (obj_pics; ds_obj)
@@ -511,10 +499,7 @@ obj_e:		ds 3 * OBJ_ENTRIES	; the entries: colour byte's address, pattern (+ bank
 rnd_tab:	ds 256			; random_step: the columns' XORs, 4 bits at a time
 rnd_col16:	ds 3			; and bit 16's column
 	align 256
-bg_e1:		ds 256			; per span record (line), its two widest gaps between runs
-bg_s2:		ds 256			; of bank pixels (dh_pf; spans.asm)
-bg_e3:		ds 256
-bg_s4:		ds 256
+	BG_TABLES
 G4_TAB		equ $FD00 - 465		; pk_g4: per state of the 5-bit and 4-bit counters (m: m mod 31,
 	assert $ <= G4_TAB		; m mod 15), $FF a pulse not let through, else the 4-bit
 	org G4_TAB			; counter's bit; twice, so that a step lands in the second

@@ -214,3 +214,4 @@
 	add a,4
 	ld e,a
 	endm
+	include "tables.inc"		; (the page-sized tables' groups)
