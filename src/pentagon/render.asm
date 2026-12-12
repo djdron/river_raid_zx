@@ -94,18 +94,19 @@ img_clear:
 ; The newest line's picture (push_line's; HL spent): drawn from its numbers (span_top) into
 ; rl_buf, dithered by its place (its last 2 bits), then made its code in the ring
 render_line:
-	call rl_make
-	ld a,(span_top)			; a block's middle line: its cells' row's colours (colour.asm:
+	call rl_make			; (its bank: the game's, or dk_putb's 1)
+	ld a,(rl_top)			; a block's middle line: its cells' row's colours (colour.asm:
 	ld (at_top),a			; bank 4)
 	and 7
 	cp AT_LINE
 	jr nz,1F
+	BANK GAME_BANK
 	ld a,(road_row)
 	ld (at_road),a
 	BANK B4_BANK
 	call at_make
 	BANK GAME_BANK
-1:	ld a,(span_top)			; (its number: the game's bank out)
+1:	ld a,(rl_top)			; (its number)
 	ld e,a
 	BANK RING_BANK
 	ld a,e
@@ -123,6 +124,7 @@ cl_done:				; (the checks: a line's code made)
 
 rl_make:
 	ld a,(span_top)
+	ld (rl_top),a
 	ld l,a
 	ld h,high eg_e1
 	ld de,rl_n
@@ -178,26 +180,19 @@ rl_make:
 dk_find:
 	ld hl,(pd_bitmap)		; the row after the last one's, the same byte and width (most
 	ex de,hl			; lines: dkc_*): its block a row on, the words the same
-	ld a,(pd_width)
-	ld c,a
-	ld hl,dkc_width
-	cp (hl)
-	jr nz,.new
-	dec hl
-	ld a,(pd_byte)
-	cp (hl)
-	jr nz,.new
-	ld hl,(dkc_bitmap)
-	ld a,c
-	add a,l
-	ld l,a
-	adc a,h
-	sub l
-	ld h,a
+	ld hl,(dkc_next)
 	or a
 	sbc hl,de
-	jr nz,.new
-	ld (dkc_bitmap),de
+	jr nz,.new0
+	ld hl,(pd_byte)			; (its byte and width)
+	ld bc,(dkc_byte)
+	sbc hl,bc
+	jr nz,.new0
+	assert pd_width == pd_byte + 1 && dkc_width == dkc_byte + 1
+	ld l,b				; (the next: a row on)
+	ld h,0
+	add hl,de
+	ld (dkc_next),hl
 	ld hl,(dkc_w0)
 	ld (cq_w0),hl
 	ld a,l
@@ -208,7 +203,12 @@ dk_find:
 	add hl,de
 	ld (dk_m),hl
 	ret				; (NZ)
-.new	ld (dkc_bitmap),de
+.new0	ld a,(pd_width)
+	ld c,a
+.new	ld l,c				; (the next row's)
+	ld h,0
+	add hl,de
+	ld (dkc_next),hl
 	ld a,(pd_byte)
 	ld (dkc_byte),a
 	ld a,c
@@ -381,13 +381,12 @@ dk_putb:
 	add hl,bc
 	cp $AA
 	jr nz,.any
-.cp	ld ix,(dk_jp)			; (dk_n LDIs)
+.cp	ld ix,(dk_jp)			; (dk_n LDIs; bank 1 left in: render_line's)
 	jp (ix)
 .ldi	rept 10
 	ldi
 	endr
 .ldi_end
-	BANK GAME_BANK
 	ret
 	assert high dk_putb.ldi == high dk_putb.ldi_end
 .any	ld hl,(dk_m)			; (another (a flashing line's $55): (it OR the picture) AND
@@ -405,7 +404,6 @@ dk_putb:
 	inc ix
 	inc e
 	djnz 1B
-	BANK GAME_BANK
 	ret
 ; The patterns by a line's place (its last 2 bits: 12 bytes each): the bank, the edge, the
 ; water (no dots: the fuel depots' letters clear over it), each turned left as a decoration's
@@ -1476,7 +1474,7 @@ dk_ps:		dw 0			; its baked rows' distance (2 nw; its high byte 0),
 dk_de:		ds 2			; its first word's place in rl_buf (cq_w0's),
 dk_jp:		ds 2			; dk_putb's copy: its .ldi_end - 2 dk_n,
 dk_bank:	ds 1			; their bank ($7FFD's)
-dkc_bitmap:	dw 0			; dk_find's last: its bytes,
+dkc_next:	dw 0			; dk_find's last: its next row's bytes,
 dkc_byte:	db 0			; byte,
 dkc_width:	db 0			; width,
 dkc_w0:		dw $FFFF		; words (cq_w0, cq_w1; $FF: none),
@@ -1485,6 +1483,7 @@ dk_row:		ds 1			; dk_find's: a new one's row
 rl_pd:		ds 1			; a decoration's row on the line (pncheck)
 rl_col:		ds 1			; the line's colour (rl_banks: the Atari's)
 rl_ph:		ds 1			; its place's last 2 bits (its patterns: rl_banks)
+rl_top:		ds 1			; its span_top (render_line's: the game's bank perhaps out)
 tk_t0:		ds 8			; the tank's frames' first rows in TK_BANK (tk_make)
 rl_bop:		ds 1			; the bank's words: PUSH BC, PUSH AF (pic_draw's), else 0 (CQ_RUN)
 	align 8				; (rl_banks: + its place, then set 2: rl_o4's)
