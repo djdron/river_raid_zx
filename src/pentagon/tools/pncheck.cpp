@@ -476,6 +476,35 @@ int main(int argc, char **argv) {
 	auto linesBlack = [&] { std::memset(lineBytes, 0xFF, sizeof lineBytes); for (int i = 0; i < 256; i++) { lineAt[i] = blackCodeAt; lineLen[i] = 0; } };
 	linesBlack();
 	int slotErrors = 0, oldestDrawn = 0, codeMax = 0, youngestTaken = 256;
+	// The cells' rows' code (colour_a.asm's at_build, at its return in render_line) against
+	// at_buf: from the right PUSH BC (AT_LAND's), PUSH AF (AT_WATER's), LD DE,nn and PUSH DE
+	const uint16_t atBuildAt = symbol(dir, "at_build"), atBufAt = symbol(dir, "at_buf"), atSlotAt = symbol(dir, "at_slot");
+	const uint8_t atLand = uint8_t(symbol(dir, "AT_LAND")), atWater = uint8_t(symbol(dir, "AT_WATER"));
+	uint16_t atAfter = 0;
+	for (uint16_t a = symbol(dir, "render_line"); a < clDoneAt; a++)
+		if (memAt(a) == 0xCD && memAt(uint16_t(a + 1)) == (atBuildAt & 255) && memAt(uint16_t(a + 2)) == atBuildAt >> 8) atAfter = uint16_t(a + 3);
+	int atBlock = -1, atErrors = 0;
+	long atChecked = 0;
+	auto checkAt = [&] {
+		const uint16_t slot = uint16_t(memAt(uint16_t(atSlotAt + 2 * (atBlock & 31))) | memAt(uint16_t(atSlotAt + 2 * (atBlock & 31) + 1)) << 8);
+		uint16_t p = slot, de = 0;
+		bool ok = true, loaded = false;
+		for (int w = 0; w < 15 && ok; w++) {
+			uint8_t d, e;
+			uint8_t op = codeAt(p++);
+			if (op == 0xC5) d = e = atLand;
+			else if (op == 0xF5) d = e = atWater;
+			else {
+				if (op == 0x11) { de = uint16_t(codeAt(p) | codeAt(uint16_t(p + 1)) << 8); p = uint16_t(p + 2); loaded = true; op = codeAt(p++); }
+				if (op != 0xD5 || !loaded) { ok = false; break; }
+				d = uint8_t(de >> 8); e = uint8_t(de);
+			}
+			ok = d == memAt(uint16_t(atBufAt + 29 - 2 * w)) && e == memAt(uint16_t(atBufAt + 28 - 2 * w));
+		}
+		ok = ok && codeAt(p) == 0x21;
+		atChecked++;
+		if (!ok && atErrors++ < 10) std::printf("frame %d: the cells' rows' code (block %d) not at_buf's\n", curFrame, atBlock);
+	};
 	// the code at a: its 30 bytes; its length (-1: not as cl_line makes it, its LD HL not before)
 	auto decode = [&](uint16_t a, uint16_t before, uint8_t *out) -> int {
 		uint16_t p = a;
@@ -703,6 +732,8 @@ int main(int argc, char **argv) {
 			}
 			if (pc == lineHook) linesNow++;
 			if (pc == clDoneAt || pc == imgClearAt || pc == ppEndAt) checkSlots(pc);
+			if (pc == atBuildAt) atBlock = comp->cpu->regA;
+			else if (pc == atAfter && atBlock >= 0) { checkAt(); atBlock = -1; }
 			if (pc == hook) return true;
 		}
 		return false;
@@ -812,6 +843,8 @@ int main(int argc, char **argv) {
 		"  took the place of: %d old (the ring: %d bytes)\n", slotErrors ? "ERRORS" : "right", codeMax, oldestDrawn, youngestTaken, ringSize);
 	if (youngestTaken <= oldestDrawn) std::printf("the lines' ring: too small (a line still needed taken over)\n"), errors++;
 	if (slotErrors) errors++;
+	std::printf("the cells' rows' code: %s (%ld made)\n", atErrors ? "ERRORS" : "right", atChecked);
+	if (atErrors || !atAfter) errors++;
 	if (overFile) {
 		std::fclose(overFile);
 		static const char *kn[16] = {"explosion", "jet", "helicopter", "helicopter", "shooter", "shooter", "balloon", "ship", "bridge", "fuel",
