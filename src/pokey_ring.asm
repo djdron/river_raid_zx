@@ -72,42 +72,7 @@ pokey_frame:
 	call SND_WHILE			; then the channels into the ring once it is done
 	call dma_wait
 	endif
-	ld ix,snd_ch			; the channels
-	ld iy,pokey_audf
-	ld b,4
-.ch	push bc
-	ld a,(iy+4)			; (a pure tone: the AYs')
-	and $F0
-	cp $A0
-	jr z,.next
-	cp $E0
-	jr z,.next
-	ld a,(iy+4)			; AUDC
-	and $0F
-	jr z,.next			; volume 0: nothing to hear
-	add a,a				; (x 2: half the level, pk_channel x 4)
-	ld c,a
-	bit 4,(iy+4)
-	jr nz,.full			; volume only: the volume all the time
-	ld a,(iy+0)
-	cp 5
-	jr nc,.pulses
-	ld a,c				; 5 ticks or less: too high to sample, half the volume
-	jr .level
-.full	ld a,c
-	add a,a
-.level	ld hl,snd_level
-	add a,(hl)
-	ld (hl),a
-	jr .next
-.pulses	push iy
-	call pk_channel
-	pop iy
-.next	ld de,CH_SIZE
-	add ix,de
-	inc iy
-	pop bc
-	djnz .ch
+	SND_CHANNELS			; the channels (macros.inc)
 	SND_SUM				; the levels
 	SND_W_NEXT			; the next frame's from past them
 	ret

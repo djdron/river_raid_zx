@@ -215,3 +215,67 @@
 	ld e,a
 	endm
 	include "tables.inc"		; (the page-sized tables' groups)
+
+; The samples' makers' channels (the Next's pokey_frame, pokey_ring.asm's): each one's changes
+; into the ring (pk_channel), or its level (C: the volume's; 5 ticks or less, too high to
+; sample: half of it) into snd_level. The Next's: those on the AY (ay_skip) not here, the
+; level the volume x the frame's gain (snd_gain); else the pure tones (the AYs') not here, the
+; level the volume x 2 (half pk_channel's x 4), x 2 again when volume only
+	macro SND_CHANNELS
+	ld ix,snd_ch
+	ld iy,pokey_audf
+	ld b,4
+.ch	push bc
+	ifdef NEXTBUILD
+	ld a,(ay_skip)
+	rrca
+	ld (ay_skip),a
+	jr c,.next
+	else
+	ld a,(iy+4)
+	and $F0
+	cp $A0
+	jr z,.next
+	cp $E0
+	jr z,.next
+	endif
+	ld a,(iy+4)			; AUDC
+	and $0F
+	jr z,.next			; volume 0: nothing to hear
+	ifdef NEXTBUILD
+	ld d,a
+	ld a,(snd_gain)
+	ld e,a
+	mul d,e
+	ld c,e
+	else
+	add a,a
+	ld c,a
+	endif
+	bit 4,(iy+4)
+	jr nz,.full			; volume only: the volume all the time
+	ld a,(iy+0)
+	cp 5
+	jr nc,.pulses
+	ld a,c
+	ifdef NEXTBUILD
+	srl a
+	endif
+	jr .level
+.full	ld a,c
+	ifndef NEXTBUILD
+	add a,a
+	endif
+.level	ld hl,snd_level
+	add a,(hl)
+	ld (hl),a
+	jr .next
+.pulses	push iy
+	call pk_channel
+	pop iy
+.next	ld de,CH_SIZE
+	add ix,de
+	inc iy
+	pop bc
+	djnz .ch
+	endm

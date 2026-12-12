@@ -83,43 +83,7 @@ pokey_frame:
 	ld a,(ay_mask)			; (those on the AY: not here)
 	ld (ay_skip),a
 	call snd_gain_set
-	ld ix,snd_ch			; the channels
-	ld iy,pokey_audf
-	ld b,4
-.ch	push bc
-	ld a,(ay_skip)
-	rrca
-	ld (ay_skip),a
-	jr c,.next
-	ld a,(iy+4)			; AUDC
-	and $0F
-	jr z,.next			; volume 0: nothing to hear
-	ld d,a				; C: its level, the volume x the frame's gain
-	ld a,(snd_gain)
-	ld e,a
-	mul d,e
-	ld c,e
-	bit 4,(iy+4)
-	jr nz,.full			; volume only: the volume all the time
-	ld a,(iy+0)
-	cp 5
-	jr nc,.pulses
-	ld a,c				; 5 ticks or less: too high to sample, half the volume
-	srl a
-	jr .level
-.full	ld a,c
-.level	ld hl,snd_level
-	add a,(hl)
-	ld (hl),a
-	jr .next
-.pulses	push iy
-	call pk_channel
-	pop iy
-.next	ld de,CH_SIZE
-	add ix,de
-	inc iy
-	pop bc
-	djnz .ch
+	SND_CHANNELS			; the channels (macros.inc)
 	SND_SUM				; the levels
 	nextreg $50,ATARI_RAM_PAGE
 	nextreg $51,ATARI_RAM_PAGE + 1
