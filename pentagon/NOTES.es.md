@@ -87,9 +87,9 @@ de `PNCYC` es la espera de cada ciclo.
   en `rl_buf` tramo a tramo (`rl_run`), encima la línea de la decoración (`pn_deco`, `dk_put` a
   partir de las decoraciones desplazadas al arrancar en el banco 1).
 - **Su código** (`cl_line`): de derecha a izquierda, una palabra como la de DE: `PUSH DE`; $FFFF
-  (negro): `PUSH BC` (BC = $FFFF mientras se dibuja una imagen); $AAAA (orilla clara): `PUSH AF`;
-  si no, `LD DE,nn` / `PUSH DE`. Luego `LD HL` con el código de la línea anterior (la siguiente
-  línea de la pantalla) y `JP (IY)`. Como mucho 65 bytes.
+  (negro): `PUSH BC` (BC = $FFFF mientras se dibuja la imagen); 0 (agua): `PUSH AF`; si no,
+  `LD DE,nn` / `PUSH DE`. Luego `LD HL` con el código de la línea anterior (la siguiente línea de
+  la pantalla) y `JP (IY)`. Como mucho 65 bytes.
 - **El anillo**: banco 3, $C000-$F4FF; el código de cada línea tras el anterior (de nuevo desde el
   principio donde la más larga no cabría), su sitio en `ln_lo` / `ln_hi` según el número de
   línea. Una imagen necesita las 161 más nuevas; una línea nueva ocupa el sitio de una de hace
@@ -100,24 +100,31 @@ de `PNCYC` es la espera de cada ciclo.
   `PUSH AF` cian, `LD DE,nn` / `PUSH DE`), 32 sitios en $F500 del banco 3. Una imagen las ejecuta
   primero (`at_go`, `at_rows`: bloques propios); las 16 primeras líneas del río son negras.
 - **Una imagen** (`pic_draw`): banco 3 encendido; su primer salto se fija cuando cambia el tipo de
-  imagen (`at_kind`: en color las líneas de color, si no directamente el río); BC $FFFF, AF $AAAA;
+  imagen (`at_kind`: en color las líneas de color, si no directamente el río); BC $FFFF, AF 0;
   las líneas 0-159 a través de un bloque (`pp_rows`, hechos al arrancar: `LD SP` con el final de
   la línea en la pantalla A, `LD IY` con el bloque siguiente, `JP (HL)`), el código de la línea la
   escribe y salta de vuelta. Luego `spr_draw`.
-- **Líneas simples** (`cq_make`, `cq_body`): dos orillas o cuatro (una isla), las palabras de la
-  decoración en un tramo de orilla (`cq_deco`, `dk_putb`: el patrón de la orilla AND su máscara,
-  OR su dibujo, a `rl_buf`; `cq_bank` las pone como `LD DE,nn` / `PUSH DE`), o sobre la palabra
-  de una pieza de orilla (`dk_putbx`, `cq_bodyx`: esa palabra cambiada en `cq_pieces` mientras se
-  hace el código de la línea, `cq_fix` la devuelve; las orillas gemelas de una isla, `cq_bankb`),
-  y una isla estrecha cuyas dos orillas comparten palabra (`cq_bodyj`, `cq_join`: la palabra de
-  ambas con `cr_masks`). La página de las piezas según la fase de la línea (`cq_hi4`, de
-  `rl_cache`).
-- **Coste**: en una imagen lenta el código de las líneas ~39 100 ciclos y los bloques ~4 000;
-  solo 15 `PUSH` por línea serían ~26 400. Una línea nueva ~3 300 ciclos (una simple ~5 500 con la
-  parte del juego); una imagen tiene como mucho 4 líneas nuevas. Una línea con decoración ~2 500
-  más (~3 600 con una ancha, la montaña de la isla): sus palabras pasan por `rl_buf` (el banco de
-  las decoraciones y el del anillo están ambos en $C000), cada palabra en el código `LD DE,nn` /
-  `PUSH DE`, la línea de color de nuevo.
+- **Decoraciones** (`dk_gen`, al arrancar, en el banco 1): para cada anchura (3, 4, 5, 6, 8, 10
+  bytes) y 4 desplazamientos (primer punto en 0, 4, 8, 12 de su palabra; un desplazamiento impar se
+  toma como el par siguiente, 2 puntos más a la izquierda: `dk_find`) cada fila se guarda como
+  palabras ya puestas sobre cada patrón de la orilla ($FF, 0, $DD, $77, $AA: el patrón AND la
+  máscara, OR la imagen), 14 620 bytes. La decoración de una línea simple es entonces una copia
+  LDI a `rl_buf` (`dk_putb`), otro patrón (el de la línea que parpadea, $55) se calcula de las
+  filas $FF y 0. `dk_find` recuerda la fila de la última decoración (`dkc_*`): la fila de la línea
+  siguiente es el bloque siguiente, encontrado por su sitio.
+- **Líneas simples** (`cq_make`, `cq_body`): dos orillas o cuatro (una isla), las palabras de una
+  decoración en un tramo de orilla (`cq_deco`, `dk_putb`; `cq_bank` las pone como
+  `LD DE,nn` / `PUSH DE`, las palabras del tramo a ambos lados en su sitio, sin llamada), o sobre
+  la palabra de un trozo de orilla (`dk_putbx`, `cq_bodyx`: esa palabra se sustituye en
+  `cq_pieces` mientras se hace el código de la línea, `cq_fix` la devuelve; las orillas pares de
+  una isla `cq_bankb`), y una isla estrecha cuyas dos orillas están en una palabra (`cq_bodyj`,
+  `cq_join`: la palabra de ambas según `cr_masks`, que debe empezar al principio de una página). La
+  página de los trozos según la fase de la línea (`cq_hi4`, según `rl_cache`).
+- **Coste**: en una imagen lenta el código de las líneas ~38 700 ciclos y los bloques ~4 000; solo
+  15 `PUSH` por línea serían ~26 400. Una línea nueva ~5 300 ciclos con su parte del juego en una
+  imagen lenta (~4 100 de media): allí 4 líneas nuevas, casi siempre todas con decoración (sus
+  palabras pasan por `rl_buf`: el banco de las decoraciones y el del anillo están ambos en $C000;
+  cada una es un `LD DE,nn` / `PUSH DE` en el código), y de nuevo una línea de color.
 
 ## Sprites
 - **Entradas** (`sprites.asm`): una por slot de objeto (`ds_obj`, desde `display`), una por
@@ -198,34 +205,55 @@ cambiaron (`ay_out`, `ay_shown`).
   desde la siguiente (en color las 16 líneas sobre el río quedan negras).
 
 ## Velocidad
-En color, el jugador inventado desde el puente 5, sin poder estrellarse, 15 000 fotogramas: 29
-imágenes de 7 499 toman 3 fotogramas (26 en juego); su trabajo (`PNOVER`, `tools/over.py`)
-~145 400 ciclos por imagen frente a 143 360 en 2 fotogramas.
+En color, en el Pentagon en Xpeccy+ (`pncheck`: imágenes por segundo de 25, fotogramas de juego de
+50; el jugador inventado no puede estrellarse; las 3 primeras imágenes de una prueba, antes del
+juego, también son lentas):
 
-| parte | ciclos |
-|---|---|
-| el código de las líneas (el río) | 39 100 |
-| `spr_draw` | 16 500 |
-| `display` | 10 700 |
-| hacer líneas nuevas (`cq_body`, `cq_bank`, `cq_make`, `cl_line`, `rl_make`, `dk_putb`, `draw_line`) | 16 000 |
-| `dh_pf` (los jugadores contra el río) | 5 100 |
-| los bloques entre líneas | 4 000 |
-| `move_objects` | 3 500 |
-| `sp_set` | 3 200 |
-| la espera antes de la imagen | 2 200 |
-| `at_build` | 1 900 |
-| `ds_edge_test` | 1 600 |
-| `dh_obj` | 1 400 |
+| prueba | imágenes | juego | imágenes lentas |
+|---|---|---|---|
+| modo demo, 3 000 fotogramas | 25,0 | 47,4 | 0 de 1 499 |
+| desde el puente 1, 9 000 fotogramas | 25,0 | 49,1 | 4 de 4 499 |
+| desde el puente 5, 15 000 fotogramas | 25,0 | 49,4 | 6 de 7 499 |
+| desde el puente 80, 30 000 fotogramas | 24,2 | 48,2 | 940 de 14 999 |
+| `-stress` desde el puente 80, 30 000 fotogramas | 22,3 | 44,3 | 3 706 de 14 999 |
 
-En los puentes 1-10 (el jugador inventado, sin poder estrellarse, 9 000 fotogramas) son lentas 7
-imágenes de 4 500 en juego: una al acertar a un puente (+300 ciclos) y seis sobre la isla con la
-montaña del puente 10 (de +600 a +5 600): sus 4 líneas nuevas por imagen todas con la decoración
-ancha (cada una ~3 600 más), los slots movidos por un objeto nuevo (`scroll_objects`, ~2 700).
+Un recorrido solo muestra sus propias imágenes lentas: están donde cayó el trabajo.
+`tools/routes.sh` juega las semillas 1-27 desde el puente 1 y las cuenta todas: un cambio se mide
+ahí. En 24 recorridos de 18 500 fotogramas (hasta los puentes 17-22): 148 imágenes lentas de
+221 976 (una de cada 1 500), 22 en los puentes 1-10 y 126 en los 11-20, el exceso suele ser
+~2 000 ciclos (1,4%), como mucho ~10 900.
 
-`PNCYC` (fotogramas, trabajo y espera de cada ciclo) y `tools/cycles.py` comparan dos versiones
-ciclo a ciclo en la misma partida; así se midió cada cambio de abajo.
+Una imagen lenta es el río a toda velocidad (4 líneas nuevas: 142 de 148), una decoración en todas
+(114) y muchos objetos (6,1 por fotograma frente a 4,2) a la vez: nada en ella es lento por sí
+solo. Sus ~145 600 ciclos por partes (`PNPHASE`): la imagen 63 000 (código de las líneas, bloques,
+`spr_draw`); display del primer fotograma 14 900 (solo colisiones), del segundo 22 000 (con las
+entradas de los sprites); la lógica de cada fotograma ~19 000 (con 2 líneas nuevas); el resto de
+cada uno 3 800. Por encima de la imagen media: creación de líneas +11 700 (la parte de las
+decoraciones +5 800), display +9 800, sprites +5 400, lógica del juego +3 400, líneas de color
++2 000.
 
-Lo que lo hizo más rápido desde la primera versión (las partes del código compartido en
+| rutina | lenta | media |
+|---|---|---|
+| el código de las líneas (el río) | 38 700 | 37 000 |
+| `spr_draw` | 17 500 | 13 400 |
+| `display` | 11 300 | 7 900 |
+| `dh_pf` (jugadores contra el río) | 5 200 | 4 400 |
+| bloques entre líneas | 4 000 | 4 000 |
+| `cq_body` | 3 500 | 500 |
+| `sp_set` | 3 400 | 2 400 |
+| `move_objects` | 3 400 | 2 800 |
+| `cq_bank` | 3 100 | 700 |
+| `dh_obj` | 2 400 | 700 |
+| `draw_line` | 2 100 | 1 100 |
+| `dk_find`, `dk_putb` | 2 100 | 300 |
+| `rl_make` | 1 900 | 900 |
+| `at_build` | 1 700 | 600 |
+| `ds_edge_test` | 1 700 | 500 |
+
+`test_ghost` de la compilación de prueba son ~340 ciclos por imagen que el juego no tiene. `PNCYC`
+(fotogramas, trabajo y espera de cada vuelta) y `tools/cycles.py` comparan dos compilaciones vuelta
+a vuelta en la misma partida.
+
 [../CODE.es.md](../CODE.es.md)): la prueba del borde de un objeto guarda por slot el agua más
 estrecha en sus líneas (`es_tab`: los dos huecos, su ancho), también mientras está cortado al
 final del río, y se hace solo donde el juego la lee (`moveObjects`: un fotograma de cada dos del
@@ -239,6 +267,12 @@ tres sprites se saltan sus pruebas de colisión (`ds_lmin`), las líneas de los 
 desde la anterior y puestas en las palabras de una línea simple (también sobre la palabra de una
 pieza de orilla), las islas estrechas como líneas simples, los caracteres del panel desplazados
 de antemano y la aguja quitada con los bytes de debajo.
+
+Desde entonces: las filas de las decoraciones se guardan puestas sobre los patrones de la orilla y
+se copian con LDI, la siguiente se encuentra por el sitio de la última, los tramos de orilla junto
+a ellas sin llamada; las palabras del agua son `PUSH AF` (0); los números del panel se comparan
+primero con lo que ya está en pantalla; el bucle de las líneas de color con DJNZ; los finales de
+los sprites en `dh_lists` desenrollados.
 
 ## Probado y descartado
 - **Dos pantallas** (dibujar en B mientras se muestra A, cambio en el INT): así era antes el port.
@@ -262,8 +296,13 @@ de antemano y la aguja quitada con los bytes de debajo.
 - **Agua azul** (papel 1): los escalones de los atributos a lo largo de la orilla se notan demasiado.
 - **Una fórmula de espera más ajustada**: las imágenes lentas ya tienen la espera mínima; solo
   haría menos los arranques tempranos (arriba) y más rápidas las imágenes rápidas.
-- **Líneas (parte de una) en la espera**: la espera en una imagen lenta es ~3 500 de media
-  (840-1 360 en la mayoría), una línea ~5 500.
+- **Las filas de las decoraciones como código** (`LD DE,nn` / `PUSH DE` hechos, copiados con LDI al
+  código de la línea en vez de construirlos): del banco 1 al anillo del banco 3 no se puede copiar
+  directamente, así que el anillo se movió a la página $8000 (abajo). Solo la anchura 10 (una
+  montaña): la imagen más lenta de un recorrido en los puentes 1-10 con exceso 2 012 → 1 718; todas
+  las anchuras (como datos solo las filas $FF y 0: 14 620 → 5 848 bytes): en el ruido. En las
+  imágenes lentas la decoración suele tener anchura 3, 2 palabras por línea: su copia costaba
+  poco.
 - **Una decoración lista para cada uno de los 3 patrones de la orilla** (sus palabras o su
   código): 18 000 o 36 000 bytes en lugar de los 12 000 de máscaras y dibujos de ahora (en el
   banco 1 quedan ~4 300 libres).
@@ -273,3 +312,40 @@ de antemano y la aguja quitada con los bytes de debajo.
 - **`ds_edge_test` probando primero el hueco donde estuvo el objeto la última vez**, el agua más
   estrecha de cada hueco calculada solo cuando hace falta: las líneas del hueco 1 se quedaban
   atrás, y el caso cortado al final del río (que cuenta con ellas) se perdía: más lento.
+- **El anillo de líneas en la página $8000** (la fábrica de líneas, sus tablas y el código del color
+  en el banco 3, el código del panel en el banco 6, `spr_draw` en los bancos 4, 6 y 7 en la misma
+  dirección): los cambios de banco y el camino a las tablas del banco 0 cuestan 200-300 ciclos por
+  línea nueva; en 27 recorridos de los puentes 1-10 33 imágenes lentas frente a 27, exceso total
+  100 100 ciclos frente a 83 400. Deshecho.
+- **La fila de una decoración directamente del banco 1** al código de la línea: la copia a
+  `rl_buf` cuesta 32 ciclos por palabra; los cambios de banco y el cálculo del sitio por línea
+  cuestan más.
+- **La respuesta de `cq_make` para la línea siguiente**: en las imágenes más pesadas de los puentes
+  1-10 ninguna de 71 líneas repitió los números de la anterior (las orillas van en diagonal).
+- **Acelerar `cq_body`** (desenrollar los tramos, escribir el patrón y la página de los trozos en el
+  código una vez por línea, tablas en vez de aritmética): en las imágenes lentas sus tramos tienen
+  0-1 palabras (la decoración ocupa la orilla), y lo que gana una línea lo cuesta la preparación.
+- **LDI en `cq_bank`** (el código de las palabras dispuesto de antemano): ~300-450 ciclos en la
+  imagen más pesada, y la palabra de un trozo de orilla bajo una decoración mueve los límites de
+  las palabras por línea.
+- **Escribir los bytes de los sprites sobre los vacíos en vez de OR**: son el 77%, pero del todo
+  sobre bytes vacíos solo hay 3,3 sprites de 8,3 en una imagen lenta: ~1 100 ciclos en el mejor
+  caso, sin la comprobación.
+- **Calcular los registros AY solo cuando cambia el POKEY**: cambia en el 96% de los fotogramas de
+  las imágenes lentas.
+- **Trabajo del primero de los dos fotogramas solo para la imagen**: no lo hay: las entradas de los
+  sprites se hacen solo en el segundo, display del primer fotograma son solo colisiones, la línea
+  de color se hace una vez por bloque.
+- **Colisiones** (`display`, `dh_pf`, `dh_obj`, `dh_lists`: un cuarto de una imagen lenta) y
+  **`ds_edge_test`**: código parejo, tiempo según el número de objetos y de sus líneas (+4 200 en
+  una imagen: un objeto junto a la orilla, sus huecos más estrechos se recalculan con las líneas
+  nuevas, luego cada línea según los números de la línea): nada que recortar.
+- **No sacar las palabras que ya están en pantalla** (un segundo código por línea: las palabras
+  distintas de la línea de 4 antes): el 67% de las palabras de una imagen lenta ya está en su sitio
+  (13 700 ciclos en el mejor caso), pero un salto cuesta 27 ciclos
+  (`LD HL,-n` / `ADD HL,SP` / `LD SP,HL`: el código de una línea no conoce su sitio), las líneas
+  que tocan los sprites (la mitad) van enteras (quedan 5 100), y el segundo código, marcar las
+  líneas de los sprites y la elección cuestan ~4 600-6 600: no queda nada, y para sus 4-7K no hay
+  sitio.
+- **Una imagen cada 3 fotogramas donde no llega, el juego no espera**: el juego se adelantaría a la
+  imagen, y esta no lo alcanzaría.

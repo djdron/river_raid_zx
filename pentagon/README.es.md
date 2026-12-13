@@ -48,23 +48,22 @@ todos: [docs/HOW_IT_WORKS.es.md](../docs/HOW_IT_WORKS.es.md).
   negro, T el trabajo del fotograma en el borde; joystick Kempston (puerto $1F).
 
 La velocidad en el Pentagon en Xpeccy+, en color (fotogramas de juego por segundo de los 50 del
-Atari; imágenes por segundo de 25; en las tres primeras pruebas cuenta también el tiempo de
-arranque):
+Atari; imágenes por segundo de 25; en las dos primeras cuenta también el tiempo de arranque; el
+jugador inventado no se estrella):
 
 | prueba | juego | imágenes |
 |---|---|---|
-| modo demo, 3 000 fotogramas | 47,1 | 25,0 |
-| el jugador inventado, desde el principio | 49,4 | 25,0 |
-| velocidad máxima, disparo continuo, desde el principio (`-stress`) | 49,4 | 25,0 |
-| el jugador inventado desde el puente 5, indestructible, 15 000 fotogramas | 49,3 | 25,0 |
-| el jugador inventado desde el puente 80, 15 000 fotogramas | 47,9 | 24,2 |
-| `-stress` desde el puente 80, 15 000 fotogramas | 46,6 | 23,6 |
-| el jugador inventado desde el puente 80, indestructible, 30 000 fotogramas | 47,0 | 23,6 |
-| `-stress` desde el puente 80, indestructible, 30 000 fotogramas | 41,3 | 20,8 |
+| modo demo, 3 000 fotogramas | 47,4 | 25,0 |
+| a toda velocidad, disparando siempre, desde el principio (`-stress`), 3 000 fotogramas | 47,4 | 25,0 |
+| jugador inventado desde el puente 1, 9 000 fotogramas | 49,1 | 25,0 |
+| jugador inventado desde el puente 5, 15 000 fotogramas | 49,4 | 25,0 |
+| jugador inventado desde el puente 80, 30 000 fotogramas | 48,2 | 24,2 |
+| `-stress` desde el puente 80, 30 000 fotogramas | 44,3 | 22,3 |
 
-Cuando el trabajo de una imagen no cabe en 2 fotogramas, toma 3, y el juego va otro tanto más
-lento. Desde el puente 5 pasa con aproximadamente 1 imagen de cada 260 (en los puentes 1–10, 7 de 4 500 en juego); en una imagen lenta las
-líneas del río son ~27% del trabajo, los sprites ~11%, hacer las líneas nuevas ~12%.
+Cuando el trabajo de una imagen dura más de 2 fotogramas, toma 3, y el juego va así de más lento.
+En los puentes 1-20 pasa más o menos con 1 imagen de cada 1 500 (24 partidas del jugador
+inventado), normalmente por ~2 000 ciclos; en el trabajo de una imagen lenta las líneas del río son
+~27%, los sprites ~12%, la construcción de líneas nuevas ~14%.
 
 Memoria: $4000 la pantalla A, las variables y la pila; $6000 la RAM del Atari ($0000-$1FFF) con
 las tablas del port en sus huecos; $8000 el programa (banco 2; el código que el arranque no
@@ -99,3 +98,9 @@ PNBEAM=file (las escrituras de cada imagen respecto al haz: `tools/beam.py`), PN
 y blanco y negro alternados cada n fotogramas), PNLINES=file, PNWAV/PNWAVCPP=file (el sonido del
 AY y del port en C++, para escucharlo), PNSPR (las entradas de los sprites al final).
 `pncheck -trd disk build frames out.ppm` arranca un disco.
+
+PNOVLO/PNOVHI (más imágenes en PNOVER), PNPHASE=1 (los ciclos de PNOVER también por partes de la
+vuelta), PNSPRB=1, PNSND=1, PNSKIP=1 (cuánto daría como mucho saltarse trabajo: bytes de los
+sprites sobre los vacíos, AY con el POKEY sin cambios, palabras que ya están en pantalla);
+`tools/routes.sh` (FRAMES=n) juega las semillas 1-27 del jugador inventado desde el puente 1 y
+cuenta las imágenes lentas en todas.

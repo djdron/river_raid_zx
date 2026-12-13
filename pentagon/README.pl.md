@@ -44,23 +44,21 @@ wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md).
 - Sterowanie: Q A O P, spacja lub M ogień, Enter START, G SELECT, H pauza, C kolor albo
   czarno-biało, T praca klatki na ramce; joystick Kempston (port $1F).
 
-Szybkość na Pentagonie w Xpeccy+, w kolorze (klatki gry na sekundę z 50 Atari; obrazy na sekundę
-z 25; w pierwszych trzech przebiegach liczy się też czas startu):
+Szybkość na Pentagonie w Xpeccy+, w kolorze (klatek gry na sekundę z 50 w Atari; obrazów na
+sekundę z 25; czas startu liczy się w pierwszych dwóch; wymyślony gracz się nie rozbija):
 
 | przebieg | gra | obrazy |
 |---|---|---|
-| tryb demo, 3 000 klatek | 47,1 | 25,0 |
-| wymyślony gracz, od początku | 49,4 | 25,0 |
-| pełna prędkość, ciągły ogień, od początku (`-stress`) | 49,4 | 25,0 |
-| wymyślony gracz od mostu 5, niezniszczalny, 15 000 klatek | 49,3 | 25,0 |
-| wymyślony gracz od mostu 80, 15 000 klatek | 47,9 | 24,2 |
-| `-stress` od mostu 80, 15 000 klatek | 46,6 | 23,6 |
-| wymyślony gracz od mostu 80, niezniszczalny, 30 000 klatek | 47,0 | 23,6 |
-| `-stress` od mostu 80, niezniszczalny, 30 000 klatek | 41,3 | 20,8 |
+| tryb demo, 3 000 klatek | 47,4 | 25,0 |
+| pełna prędkość, cały czas strzelając, od początku (`-stress`), 3 000 klatek | 47,4 | 25,0 |
+| wymyślony gracz od mostu 1, 9 000 klatek | 49,1 | 25,0 |
+| wymyślony gracz od mostu 5, 15 000 klatek | 49,4 | 25,0 |
+| wymyślony gracz od mostu 80, 30 000 klatek | 48,2 | 24,2 |
+| `-stress` od mostu 80, 30 000 klatek | 44,3 | 22,3 |
 
-Gdy praca obrazu nie mieści się w 2 klatkach, zajmuje 3, i gra idzie o tyle wolniej. Od mostu 5
-tak jest mniej więcej z 1 obrazem na 260 (na mostach 1–10 7 z 4 500 w grze); w wolnym obrazie linie rzeki to ~27% pracy, sprite'y
-~11%, robienie nowych linii ~12%.
+Gdy praca obrazu jest dłuższa niż 2 klatki, zajmuje 3, a gra idzie o tyle wolniej. Na mostach 1-20
+tak jest mniej więcej z 1 obrazem na 1 500 (24 gry wymyślonego gracza), zwykle o ~2 000 taktów; w
+pracy wolnego obrazu linie rzeki to ~27%, sprite'y ~12%, tworzenie nowych linii ~14%.
 
 Pamięć: $4000 ekran A, zmienne i stos; $6000 RAM Atari ($0000-$1FFF) z tablicami portu w jego
 dziurach; $8000 program (bank 2; kod niepotrzebny startowi jest na końcu startu kopiowany na
@@ -92,3 +90,8 @@ każdego cyklu: `tools/cycles.py` porównuje dwie wersje cykl po cyklu), PNBEAM=
 każdego obrazu względem promienia: `tools/beam.py`), PNCOLOUR=n (kolor i czarno-białe na zmianę
 co n klatek), PNLINES=file, PNWAV/PNWAVCPP=file (dźwięk AY i portu w C++, do odsłuchania), PNSPR
 (wpisy sprite'ów na końcu). `pncheck -trd disk build frames out.ppm` bootuje dyskietkę.
+
+PNOVLO/PNOVHI (więcej obrazów w PNOVER), PNPHASE=1 (takty PNOVER także według części cyklu),
+PNSPRB=1, PNSND=1, PNSKIP=1 (ile w najlepszym razie dałoby pominięcie pracy: bajty sprite'ów nad
+pustymi, AY przy niezmienionym POKEY, słowa, które już są na ekranie); `tools/routes.sh`
+(FRAMES=n) gra ziarnami 1-27 wymyślonego gracza od mostu 1 i liczy wolne obrazy na wszystkich.

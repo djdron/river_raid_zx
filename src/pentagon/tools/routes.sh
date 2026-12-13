@@ -1,15 +1,16 @@
 #!/bin/sh
-# The slow pictures over many routes: bridges 1-10 (8600 frames, the plane a ghost), the bot's
-# seeds 1 to N (27), two at a time; per seed its game's pictures longer than two frames (their
-# frame and ticks over), then their count, sum and worst. One route alone shows one route's
-# slow pictures: measure a change's gain over all of them.
-#   tools/routes.sh [N] [the rom]
+# The slow pictures over many routes: from bridge 1 (FRAMES of the game's, 8600: to about
+# bridge 10; 18500: to about 20), the plane a ghost, the bot's seeds 1 to N (27), two at a
+# time; per seed its game's pictures longer than two frames (their frame and ticks over), then
+# their count, sum and worst. One route alone shows one route's slow pictures: measure a
+# change's gain over all of them.
+#   [FRAMES=n] tools/routes.sh [N] [the rom]
 cd "$(dirname "$0")/.."
-N=${1:-27}; ROM=${2:-../../rom/River_Raid.rom}; T=${TMPDIR:-/tmp}/routes.$$
+N=${1:-27}; ROM=${2:-../../rom/River_Raid.rom}; F=${FRAMES:-8600}; T=${TMPDIR:-/tmp}/routes.$$
 mkdir -p $T
 s=1
 while [ $s -le $N ]; do
-	PNOVER=$T/$s.txt PNBRIDGE=1 PNGHOST=1 NXGAME=1 build/tools/pncheck $ROM build 8600 -bot $s > $T/$s.log 2>&1 &
+	PNOVER=$T/$s.txt PNBRIDGE=1 PNGHOST=1 NXGAME=1 build/tools/pncheck $ROM build $F -bot $s > $T/$s.log 2>&1 &
 	[ $((s % 2)) = 0 ] && wait
 	s=$((s + 1))
 done

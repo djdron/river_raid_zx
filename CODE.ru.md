@@ -213,6 +213,32 @@ $DF в burst-режиме с прескейлером 55 (15 909 Гц), начи
 | `ay_out` | `ay_noise` | 10 используемых регистров, каждый только если не такой, как на чипе (`ay_shown`). |
 | `ay_resend` | старт, вход в 3,5 МГц | Ничего не показано: каждый регистр выводится. |
 
+## Машинный код, общий для портов
+
+То, что порты делали каждый по-своему, но одинаково, теперь в одном файле; каждый порт включает
+его в ту страницу, где есть место (общий код может стоять в любой странице); то, что порт делает
+по-своему, он даёт процедурой с тем же именем (хуком), а не через `ifdef`:
+
+| файл | порты | что |
+|---|---|---|
+| `vars_shared.asm` | все | переменные общего кода одним блоком (у Pentagon — в 4-й странице ОЗУ Атари, $6400: игра её не трогает, и банк там не переключается) |
+| `macros.inc`, `tables.inc` | все | мелкие повторы как макросы: `TM_COLOUR`, `RL_N` (8 чисел строки), `RND_START`, `RESTART_CLEAR`, `L2_WAIT`, `SHOW_FRAME`, `PF_DIRTY`, `TEXT_X0`, `PN_ENTER`, `AY_FIRST`, `BULLET_DE`, части создания сэмплов `SND_AHEAD`, `SND_N`, `SND_SUM`, `SND_W_NEXT`, `SND_CHANNELS` (уровень Next — по `NEXTBUILD`); группы таблиц по странице (`OV_TABLES`, `EG_TABLES`, `BG_TABLES`, `EDGE_TABLES`, `SND_TABLES`), каждую порт ставит туда, где есть место |
+| `checks.asm` | все | что ставят и читают проверки (`rnd_init` … `test_ghost`) |
+| `lz_unpack.asm` | все | `lz_stream`: поток `lz_pack.lua` из HL в DE, до BC |
+| `lr_msg.asm` | все | сообщение без картриджа (`lr_lines`; `lr_msg` каждого порта готовит свой экран и проваливается в него) |
+| `dh_tables.asm` | все | таблицы столкновений (`ov_exp2`, `ov_exp4`, `edge_lo`/`edge_hi`, `edge2_*`) |
+| `game_frame.asm` | Next, TS-Conf | кадр игры (`gf_a`, `gf_b`, `gf_c` у Pentagon — его части) |
+| `pics.asm`, `vars_pics.asm` | Next, TS-Conf | картинки объектов и игроков из форм ПЗУ (`obj_pics`, `op_index`, `pl_frames`, `obj_lookup`, `op_row`, `dp_widths`; порта — `op_start`, `op_draw`, `op_pal`, `pl_write`, `dp_one`) |
+| `pl_sprites.asm` | Next, TS-Conf | спрайты игроков в порядке `drawRiver` (`pl_sprites`, `pl_pattern`; порта — `pl_sprite`) |
+| `line_bank.asm` | Next, TS-Conf | цвет берега по строке (`line_bank`, `bank_init`; порта — `bank_new`, `bank_done`) |
+| `char_sets.asm`, `ds_obj.inc` | Next, TS-Conf | копия наборов символов при старте; строка и картинка `ds_obj` (`DS_LINE`, `DS_PIC`) |
+| `pokey_make.asm`, `snd_sum.asm`, `pokey_ch.inc` | Next, TS-Conf, программа General Sound | счётчик и таблицы POKEY (`poly_make`, `tables_make`, `snd_tables_init`), сумма уровней, поля канала (`CH_*`) |
+
+Прежде чем двигать таблицу, посмотрите, как её читают: часть кода берёт только её страницу
+(`ld h,high cr_masks / ld l,d` в `cr_body` требует, чтобы она начиналась со страницы) или
+рассчитывает на две таблицы подряд (`sound_init` на Next очищает `pokey_audf`, `pokey_audc` и
+`snd_ch` разом); теперь оба случая проверены assert.
+
 ## Включаемые файлы
 
 - `vars.inc`: адреса переменных игры в ОЗУ Atari (имена оригинала).

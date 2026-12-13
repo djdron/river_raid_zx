@@ -127,6 +127,7 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 - `sound.asm`：ここでは `sound_driver` と `sound_random` だけ；Next の `pokey_frame` と DMA は `ifdef NEXTBUILD` の下。
 - `sound_pulses.asm`、`sound_handlers.asm`、`pokey_ring.asm`：別のプロセッサでの POKEY のサンプル：General Sound のプログラム（`src/tsconf/gs/gs_pokey.asm`、`-DGSBUILD`）と Covox のサウンド（`sound_covox.asm`）がどちらも `pokey_ring.asm` を取り込む；`mul` なし（加算）、17 ビットカウンタのポインタはカード上では $C0 で（その 16K は $C000）、それ以外では $0000 で折り返す。
 - `display_objs.asm`、`render.asm`、`sprites.asm`、`load_rom.asm`、`unpack.asm`、`river_raid.asm`：機種ごとに独自（ここでは `src/tsconf/`、下記）、同じ仕事をするところは Next の名前；`ds_obj` はスロットの SFILE エントリ 1 つ（`spr_obj`）を `obj_pic` から書く（Next のものはスロットの 2 つのスプライト）。
+- `vars_shared.asm`、`macros.inc`、`tables.inc`、`checks.asm`、`lz_unpack.asm`、`lr_msg.asm`、`dh_tables.asm`、`game_frame.asm`、`pics.asm`、`vars_pics.asm`、`pl_sprites.asm`、`line_bank.asm`、`char_sets.asm`、`ds_obj.inc`、`pokey_make.asm`、`snd_sum.asm`、`pokey_ch.inc`：Next と TS-Conf（一部は Pentagon も）が同じように書いていた部分、1 つのことに 1 ファイル、ここでは空きのあるどのページにでも（[../CODE.ja.md](../CODE.ja.md)、*移植版が共有するマシン側のコード*）。
 
 共有ルーチンは [../CODE.ja.md](../CODE.ja.md) で説明している；ここでのコストは上の表にある。
 

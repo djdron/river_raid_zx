@@ -193,6 +193,27 @@ Pentagon の音、そしてサンプルを作る時間がない 3.5 MHz の TS-C
 | `ay_out` | `ay_noise` | 使う 10 個のレジスタ、それぞれチップ上と違うときだけ（`ay_shown`）。 |
 | `ay_resend` | 起動、3.5 MHz に入るとき | 何も表示していないとみなす：すべてのレジスタを出力。 |
 
+## 移植版が共有するマシン側のコード
+
+各移植版がそれぞれ書いていたが中身は同じだった部分は、いまは 1 つのファイルにあります。各移植版はそれを空きのあるページに include します（共通コードはどのページに置いてもかまいません）。移植版ごとに違う部分は、`ifdef` ではなく同じ名前のルーチン（フック）で与えます：
+
+| ファイル | 移植版 | 内容 |
+|---|---|---|
+| `vars_shared.asm` | すべて | 共通コードの変数を 1 ブロックで（Pentagon では Atari の RAM の 4 ページ目、$6400：ゲームは触らず、そこではバンクを切り替えない） |
+| `macros.inc`、`tables.inc` | すべて | 小さな繰り返しをマクロに：`TM_COLOUR`、`RL_N`（ラインの 8 つの数）、`RND_START`、`RESTART_CLEAR`、`L2_WAIT`、`SHOW_FRAME`、`PF_DIRTY`、`TEXT_X0`、`PN_ENTER`、`AY_FIRST`、`BULLET_DE`、サンプル生成の部品 `SND_AHEAD`、`SND_N`、`SND_SUM`、`SND_W_NEXT`、`SND_CHANNELS`（Next のレベルは `NEXTBUILD` で）；ページごとにまとめた表（`OV_TABLES`、`EG_TABLES`、`BG_TABLES`、`EDGE_TABLES`、`SND_TABLES`）、どれも移植版が空きのある場所に置く |
+| `checks.asm` | すべて | チェックが設定して読むもの（`rnd_init` … `test_ghost`） |
+| `lz_unpack.asm` | すべて | `lz_stream`：`lz_pack.lua` のストリームを HL から DE へ、BC まで |
+| `lr_msg.asm` | すべて | カートリッジがないときのメッセージ（`lr_lines`；各移植版の `lr_msg` が自分の画面を準備してそこへ落ちる） |
+| `dh_tables.asm` | すべて | 衝突の表（`ov_exp2`、`ov_exp4`、`edge_lo`/`edge_hi`、`edge2_*`） |
+| `game_frame.asm` | Next、TS-Conf | ゲームフレーム（Pentagon の `gf_a`、`gf_b`、`gf_c` はその部品） |
+| `pics.asm`、`vars_pics.asm` | Next、TS-Conf | ROM の形からオブジェクトとプレイヤーの絵を作る（`obj_pics`、`op_index`、`pl_frames`、`obj_lookup`、`op_row`、`dp_widths`；移植版から `op_start`、`op_draw`、`op_pal`、`pl_write`、`dp_one`） |
+| `pl_sprites.asm` | Next、TS-Conf | `drawRiver` の順に並べたプレイヤーのスプライト（`pl_sprites`、`pl_pattern`；移植版から `pl_sprite`） |
+| `line_bank.asm` | Next、TS-Conf | ラインごとの岸の色（`line_bank`、`bank_init`；移植版から `bank_new`、`bank_done`） |
+| `char_sets.asm`、`ds_obj.inc` | Next、TS-Conf | 起動時の文字セットのコピー；`ds_obj` のラインと絵（`DS_LINE`、`DS_PIC`） |
+| `pokey_make.asm`、`snd_sum.asm`、`pokey_ch.inc` | Next、TS-Conf、General Sound のプログラム | POKEY のカウンタと表（`poly_make`、`tables_make`、`snd_tables_init`）、レベルの和、チャンネルのフィールド（`CH_*`） |
+
+表を動かす前に、それがどう読まれるかを確認してください：そのページしか取らないコードがあり（`cr_body` の `ld h,high cr_masks / ld l,d` はページ先頭から始まることを要求）、2 つの表が並んでいることを当てにするコードもあります（Next の `sound_init` は `pokey_audf`、`pokey_audc`、`snd_ch` をまとめてクリア）；どちらもいまは assert で確認しています。
+
 ## インクルードファイル
 
 - `vars.inc`：ゲーム変数の Atari の RAM アドレス（元の名前）。

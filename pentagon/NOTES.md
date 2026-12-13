@@ -80,7 +80,7 @@ too, not 1 (the game no quicker while the screen is black).
   else `rl_draw` draws its 30 bytes into `rl_buf` run by run (`rl_run`), a decoration's row over
   it (`pn_deco`, `dk_put` from the decorations made moved at the start in bank 1).
 - **Its code** (`cl_line`): from the right, a word as the one in DE: `PUSH DE`; $FFFF (black):
-  `PUSH BC` (BC is $FFFF while the picture is drawn); $AAAA (the light bank): `PUSH AF`; else
+  `PUSH BC` (BC is $FFFF while the picture is drawn); 0 (the water): `PUSH AF`; else
   `LD DE,nn` / `PUSH DE`. Then `LD HL` with the line before's code (the next row's) and
   `JP (IY)`. At most 65 bytes.
 - **The ring**: bank 3, $C000-$F4FF; each line's code after the one before (from the start
@@ -92,23 +92,29 @@ too, not 1 (the game no quicker while the screen is black).
   cyan, `LD DE,nn` / `PUSH DE`), 32 places at $F500 of bank 3. A picture runs them first
   (`at_go`, `at_rows`: their own blocks), the river's top 16 rows black.
 - **The picture** (`pic_draw`): bank 3 in; its first jump set when the picture's kind changes
-  (`at_kind`: in colour the colours' rows, else straight to the river's); BC $FFFF, AF $AAAA;
+  (`at_kind`: in colour the colours' rows, else straight to the river's); BC $FFFF, AF 0;
   rows 0-159 a block each (`pp_rows`, made at the start: `LD SP` with the row's end in screen A,
   `LD IY` with the next block, `JP (HL)`), the line's code pushes the row and jumps back. Then
   `spr_draw`.
+- **The decorations** (`dk_gen`, at the start, in bank 1): per width (3, 4, 5, 6, 8, 10 bytes)
+  and 4 shifts (its first dot 0, 4, 8, 12 in its word; an odd shift is the next even one's, 2 dots
+  to the left: `dk_find`), per row its words already put over each of the bank's patterns ($FF, 0,
+  $DD, $77, $AA: the pattern AND its mask, OR its picture), 14 620 bytes. A simple line's
+  decoration is then a copy by LDIs into `rl_buf` (`dk_putb`), another pattern (a flashing line's
+  $55) worked out from the $FF and 0 rows. `dk_find` keeps the last decoration's row (`dkc_*`):
+  the next line's is the next block, found by its place.
 - **Simple lines** (`cq_make`, `cq_body`): two shores or four (an island), the decoration's
-  words in a bank's run (`cq_deco`, `dk_putb`: the bank's pattern AND its mask, OR its picture,
-  into `rl_buf`; `cq_bank` puts them in as `LD DE,nn` / `PUSH DE`), or over a shore's piece's
-  word (`dk_putbx`, `cq_bodyx`: that word patched in `cq_pieces` while the line's code is made,
+  words in a bank's run (`cq_deco`, `dk_putb`; `cq_bank` puts them in as `LD DE,nn` / `PUSH DE`,
+  the run's words either side of them in place, no call), or over a shore's piece's word
+  (`dk_putbx`, `cq_bodyx`: that word patched in `cq_pieces` while the line's code is made,
   `cq_fix` puts it back; an island's twin shores by `cq_bankb`), and a narrow island whose two
-  shores share a word (`cq_bodyj`, `cq_join`: the word made from both by `cr_masks`). The
-  pieces' page by the line's phase (`cq_hi4`, by `rl_cache`).
-- **Cost**: in a slow picture the lines' code ~39 100 ticks and the blocks ~4 000; 15 `PUSH` a
-  row alone would be ~26 400. Making a new line ~3 300 ticks (a simple one ~5 500 with the
-  game's part); a picture has at most 4 new lines. A line with a decoration ~2 500 more (~3 600
-  with a wide one, the island's mountain): its words through `rl_buf` (the decorations' bank and
-  the ring's are both at $C000), each word `LD DE,nn` / `PUSH DE` in the code, the colours' row
-  again.
+  shores share a word (`cq_bodyj`, `cq_join`: the word made from both by `cr_masks`, which must
+  start a page). The pieces' page by the line's phase (`cq_hi4`, by `rl_cache`).
+- **Cost**: in a slow picture the lines' code ~38 700 ticks and the blocks ~4 000; 15 `PUSH` a
+  row alone would be ~26 400. Making a new line ~5 300 ticks with the game's part in a slow
+  picture (~4 100 on average): those have 4 new lines, nearly always all with a decoration (its
+  words through `rl_buf`: the decorations' bank and the ring's are both at $C000; each
+  `LD DE,nn` / `PUSH DE` in the code), and the colours' row again.
 
 ## Sprites
 - **Entries** (`sprites.asm`): one per object slot (`ds_obj`, from `display`), one per player
@@ -181,32 +187,50 @@ game's frames, only the registers that changed are put out (`ay_out`, `ay_shown`
   river's are `at_kind`'s from the next one (in colour the 16 rows above the river stay black).
 
 ## Speed
-In colour, the made-up player from bridge 5, unable to crash, 15 000 frames: 29 pictures of
-7 499 take 3 frames (26 in play); their work (`PNOVER`, `tools/over.py`) ~145 400 ticks a
-picture against 143 360 in 2 frames.
+In colour, on Xpeccy+'s Pentagon (`pncheck`: pictures a second of 25, the game's frames of 50;
+the made-up player unable to crash; a run's first 3 pictures, before the game, are slow too):
 
-| part | ticks |
-|---|---|
-| the lines' code (the river) | 39 100 |
-| `spr_draw` | 16 500 |
-| `display` | 10 700 |
-| making new lines (`cq_body`, `cq_bank`, `cq_make`, `cl_line`, `rl_make`, `dk_putb`, `draw_line`) | 16 000 |
-| `dh_pf` (the players against the river) | 5 100 |
-| the blocks between rows | 4 000 |
-| `move_objects` | 3 500 |
-| `sp_set` | 3 200 |
-| the wait before the picture | 2 200 |
-| `at_build` | 1 900 |
-| `ds_edge_test` | 1 600 |
-| `dh_obj` | 1 400 |
+| run | pictures | game | slow pictures |
+|---|---|---|---|
+| the attract mode, 3 000 frames | 25.0 | 47.4 | 0 of 1 499 |
+| from bridge 1, 9 000 frames | 25.0 | 49.1 | 4 of 4 499 |
+| from bridge 5, 15 000 frames | 25.0 | 49.4 | 6 of 7 499 |
+| from bridge 80, 30 000 frames | 24.2 | 48.2 | 940 of 14 999 |
+| `-stress` from bridge 80, 30 000 frames | 22.3 | 44.3 | 3 706 of 14 999 |
 
-On bridges 1-10 (the made-up player, unable to crash, 9 000 frames) 7 pictures of 4 500 in play
-are slow: one where a bridge is hit (+300 ticks) and six over the island with the mountain on
-bridge 10 (+600 to +5 600): its 4 new lines a picture all with the wide decoration (~3 600 each
-more), the slots moved for a new object (`scroll_objects`, ~2 700).
+One route shows only its own slow pictures: they come where the work does. `tools/routes.sh`
+plays seeds 1-27 from bridge 1 and counts them all: a change is measured there. Over 24 routes of
+18 500 frames (to bridges 17-22): 148 slow pictures of 221 976 (one in 1 500), 22 on bridges
+1-10 and 126 on 11-20, over by ~2 000 ticks as a rule (1.4%), at most ~10 900.
 
-`PNCYC` (each cycle's frames, work and wait) and `tools/cycles.py` compare two builds cycle by
-cycle on the same game; that is how each change below was measured.
+A slow picture is the river at full speed (4 new lines: 142 of the 148), a decoration on all of
+them (114) and many objects (6.1 a frame against 4.2) at once: nothing in it is slow by itself.
+Its ~145 600 ticks by part (`PNPHASE`): the picture 63 000 (the lines' code, the blocks,
+`spr_draw`); the first frame's display 14 900 (the collisions alone), the second's 22 000 (with
+the sprites' entries); each frame's logic ~19 000 (with 2 new lines); each one's rest 3 800.
+Above the average picture: making the lines +11 700 (the decorations' part +5 800), the display
++9 800, the sprites +5 400, the game's logic +3 400, the colours' rows +2 000.
+
+| routine | slow | average |
+|---|---|---|
+| the lines' code (the river) | 38 700 | 37 000 |
+| `spr_draw` | 17 500 | 13 400 |
+| `display` | 11 300 | 7 900 |
+| `dh_pf` (the players against the river) | 5 200 | 4 400 |
+| the blocks between rows | 4 000 | 4 000 |
+| `cq_body` | 3 500 | 500 |
+| `sp_set` | 3 400 | 2 400 |
+| `move_objects` | 3 400 | 2 800 |
+| `cq_bank` | 3 100 | 700 |
+| `dh_obj` | 2 400 | 700 |
+| `draw_line` | 2 100 | 1 100 |
+| `dk_find`, `dk_putb` | 2 100 | 300 |
+| `rl_make` | 1 900 | 900 |
+| `at_build` | 1 700 | 600 |
+| `ds_edge_test` | 1 700 | 500 |
+
+The test build's `test_ghost` is ~340 ticks a picture the game has not. `PNCYC` (each cycle's
+frames, work and wait) and `tools/cycles.py` compare two builds cycle by cycle on the same game.
 
 What made it quicker since the first version (the shared code's parts in [../CODE.md](../CODE.md)):
 an object's edge test keeps its lines' narrowest water per slot (`es_tab`: both gaps, its width),
@@ -220,6 +244,11 @@ and the bullet's by their box alone, objects above all three sprites skip their 
 decorations' rows found from the last one and put into a simple line's words (over a shore's
 piece's word too), narrow islands as simple lines, the panel's characters made moved and the
 needle off by the bytes under it.
+
+Since then: the decorations' rows kept over the bank's patterns and copied by LDIs, the next
+one found from the last one's place, the bank's runs beside them without a call; the water's
+words by `PUSH AF` (0); the panel's numbers checked against what is shown before anything else;
+the colours' rows' loop by DJNZ; `dh_lists`' sprites' ends unrolled.
 
 ## Tried and dropped
 - **Two screens** (drawn into B while A is shown, swapped at an INT): what the port had
@@ -244,8 +273,12 @@ needle off by the bytes under it.
   only make the early starts (above) fewer, and the quick pictures quicker.
 - **Lines made in the wait**, a part of one: the wait in a slow picture is ~3 500 on average
   (840-1 360 in most), a line ~5 500.
-- **A decoration kept ready for each of the bank's 3 patterns** (its words, or its code): 18 000
-  or 36 000 bytes for the 12 000 of masks and pictures now (bank 1 has ~4 300 free).
+- **The decorations' rows as code** (`LD DE,nn` / `PUSH DE` ready, copied by LDIs into the
+  line's code, not built): from bank 1 into the ring in bank 3 it cannot go straight, so the ring
+  was moved to the page $8000 (below). Width 10's alone (the mountain's): the slowest picture of
+  one route on bridges 1-10 2 012 → 1 718 over; all the widths (only the $FF and 0 rows kept as
+  data: 14 620 → 5 848 bytes): within the noise. In the slow pictures the decoration is mostly
+  width 3, 2 words a line: its copy cost little.
 - **`cq_deco`'s answer kept for the next line**: ~230 ticks a line, and its key (the words of
   the decoration and of the shores) the same for only 44% of them: the island's shores go
   aslant.
@@ -253,3 +286,35 @@ needle off by the bytes under it.
   out only when needed: gap 1's lines then fell behind, and the cut-at-the-end case (which
   counts on them) was missed: slower.
 - **The water blue** (paper 1): the attributes' steps along the shore showed too much.
+- **The lines' ring in the page $8000** (the lines' factory, its tables and the colours' code in
+  bank 3, the panel's code in bank 6, `spr_draw` in banks 4, 6 and 7 at the same place): the bank
+  switches and the way to bank 0's tables cost 200-300 ticks a new line; over 27 routes of bridges
+  1-10 33 slow pictures against 27, over by 100 100 ticks in all against 83 400. Undone.
+- **A decoration's row read from bank 1 straight** into the line's code: the copy into `rl_buf`
+  is 32 ticks a word; the bank switches and the place worked out cost more a line.
+- **`cq_make`'s answer kept for the next line**: in bridges 1-10's heaviest pictures not one line
+  of 71 had the last one's numbers (the shores go aslant).
+- **`cq_body` quicker** (the runs unrolled, the pattern and the pieces' page put into its code once
+  a line, tables for its arithmetic): in the slow pictures its runs are 0-1 words (the decoration
+  fills the bank), and what a line saves, setting it up costs.
+- **LDIs in `cq_bank`** (the words' code laid out ahead): ~300-450 ticks in the heaviest picture,
+  and a shore piece's word under the decoration moves the words' bounds a line.
+- **The sprites' bytes over empty ones stored, not ORed**: 77% of them are, but only 3.3 sprites
+  of 8.3 in a slow picture lie all over empty bytes: ~1 100 ticks at best, less the test.
+- **The AY's registers worked out only when POKEY's change**: they change in 96% of the slow
+  pictures' frames.
+- **Work the first of the two frames does for the picture alone**: none: the sprites' entries are
+  made only in the second, the first frame's display is the collisions alone, a colours' row is
+  made once a block.
+- **The collisions** (`display`, `dh_pf`, `dh_obj`, `dh_lists`: a quarter of a slow picture) and
+  **`ds_edge_test`**: even code, its time by the objects and their rows (+4 200 in one picture:
+  an object against the bank, its narrowest gaps worked out for its new rows, then each row by
+  the line's numbers): nothing to cut.
+- **Not putting the words already on the screen** (a second code for each line: the words that
+  differ from the line 4 before): 67% of a slow picture's words are there already (13 700 ticks at
+  best), but a skip costs 27 ticks (`LD HL,-n` / `ADD HL,SP` / `LD SP,HL`: a line's code does not
+  know its place), the rows the sprites touch (half of them) go whole (5 100 left), and making the
+  second code, marking the sprites' rows and choosing ~4 600-6 600: nothing left, and no room for
+  its 4-7K.
+- **A picture every 3 frames where it does not fit, the game not waiting**: the game would run
+  ahead of the picture, and it could not catch up.

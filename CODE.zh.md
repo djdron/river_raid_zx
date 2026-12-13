@@ -194,6 +194,27 @@ Pentagon 的声音，以及 TS-Conf（使用 Covox 时）和 Next 在 3.5 MHz �
 | `ay_out` | `ay_noise` | 用到的 10 个寄存器，每个只在与芯片上不同时输出（`ay_shown`）。 |
 | `ay_resend` | 启动、进入 3.5 MHz 时 | 视为什么都没显示：输出每个寄存器。 |
 
+## 各移植版共用的机器端代码
+
+各移植版各自写、但写法相同的部分，现在放在一个文件里；每个移植版把它包含在有空间的那一页（共用代码可以放在任何页）；移植版自己的做法，用同名的过程（钩子）提供，而不是用 `ifdef`：
+
+| 文件 | 移植版 | 内容 |
+|---|---|---|
+| `vars_shared.asm` | 全部 | 共用代码的变量，一个块（Pentagon 上在 Atari RAM 的第 4 页，$6400：游戏不碰它，那里也不切换 bank） |
+| `macros.inc`、`tables.inc` | 全部 | 小的重复写成宏：`TM_COLOUR`、`RL_N`（一行的 8 个数）、`RND_START`、`RESTART_CLEAR`、`L2_WAIT`、`SHOW_FRAME`、`PF_DIRTY`、`TEXT_X0`、`PN_ENTER`、`AY_FIRST`、`BULLET_DE`，生成采样的各部分 `SND_AHEAD`、`SND_N`、`SND_SUM`、`SND_W_NEXT`、`SND_CHANNELS`（Next 的电平按 `NEXTBUILD`）；按页分组的表（`OV_TABLES`、`EG_TABLES`、`BG_TABLES`、`EDGE_TABLES`、`SND_TABLES`），每组由移植版放到有空间的地方 |
+| `checks.asm` | 全部 | 检查设置和读取的内容（`rnd_init` … `test_ghost`） |
+| `lz_unpack.asm` | 全部 | `lz_stream`：`lz_pack.lua` 的流，从 HL 到 DE，直到 BC |
+| `lr_msg.asm` | 全部 | 没有卡带时的提示（`lr_lines`；每个移植版的 `lr_msg` 准备自己的屏幕后落入其中） |
+| `dh_tables.asm` | 全部 | 碰撞表（`ov_exp2`、`ov_exp4`、`edge_lo`/`edge_hi`、`edge2_*`） |
+| `game_frame.asm` | Next、TS-Conf | 游戏帧（Pentagon 上的 `gf_a`、`gf_b`、`gf_c` 是它的各部分） |
+| `pics.asm`、`vars_pics.asm` | Next、TS-Conf | 由 ROM 的形状生成物体和玩家的图像（`obj_pics`、`op_index`、`pl_frames`、`obj_lookup`、`op_row`、`dp_widths`；由移植版提供 `op_start`、`op_draw`、`op_pal`、`pl_write`、`dp_one`） |
+| `pl_sprites.asm` | Next、TS-Conf | 按 `drawRiver` 的顺序排列玩家的精灵（`pl_sprites`、`pl_pattern`；由移植版提供 `pl_sprite`） |
+| `line_bank.asm` | Next、TS-Conf | 按行的河岸颜色（`line_bank`、`bank_init`；由移植版提供 `bank_new`、`bank_done`） |
+| `char_sets.asm`、`ds_obj.inc` | Next、TS-Conf | 启动时复制字符集；`ds_obj` 的行和图像（`DS_LINE`、`DS_PIC`） |
+| `pokey_make.asm`、`snd_sum.asm`、`pokey_ch.inc` | Next、TS-Conf、General Sound 程序 | POKEY 的计数器和表（`poly_make`、`tables_make`、`snd_tables_init`），电平之和，一个声道的字段（`CH_*`） |
+
+移动一张表之前，先看它是怎么读的：有些代码只取它的页（`cr_body` 中的 `ld h,high cr_masks / ld l,d` 要求它从页首开始），或依赖两张表紧挨着（Next 上的 `sound_init` 一起清零 `pokey_audf`、`pokey_audc` 和 `snd_ch`）；这两种情况现在都由 assert 检查。
+
 ## 包含文件
 
 - `vars.inc`：游戏变量的 Atari 内存地址（原版的名字）。

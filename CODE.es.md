@@ -214,6 +214,32 @@ para muestras (allí en el módulo `pn`, junto al código AY propio del port; su
 | `ay_out` | `ay_noise` | Los 10 registros usados, cada uno solo cuando no está como en el chip (`ay_shown`). |
 | `ay_resend` | el arranque, la entrada en 3,5 MHz | Nada mostrado: cada registro enviado. |
 
+## El código de máquina que comparten los ports
+
+Lo que los ports hacían cada uno por su cuenta pero igual está ahora en un solo archivo; cada port
+lo incluye en la página donde hay sitio (el código común puede estar en cualquier página); lo que
+un port hace a su manera lo da como una rutina con el mismo nombre (un hook), no con `ifdef`:
+
+| archivo | ports | qué |
+|---|---|---|
+| `vars_shared.asm` | todos | las variables del código común en un bloque (en el Pentagon en la página 4 de la RAM del Atari, $6400: el juego no la toca, y allí el banco no se cambia) |
+| `macros.inc`, `tables.inc` | todos | repeticiones pequeñas como macros: `TM_COLOUR`, `RL_N` (los 8 números de una línea), `RND_START`, `RESTART_CLEAR`, `L2_WAIT`, `SHOW_FRAME`, `PF_DIRTY`, `TEXT_X0`, `PN_ENTER`, `AY_FIRST`, `BULLET_DE`, las partes de la creación de muestras `SND_AHEAD`, `SND_N`, `SND_SUM`, `SND_W_NEXT`, `SND_CHANNELS` (el nivel del Next según `NEXTBUILD`); las tablas en grupos por página (`OV_TABLES`, `EG_TABLES`, `BG_TABLES`, `EDGE_TABLES`, `SND_TABLES`), cada una la pone el port donde hay sitio |
+| `checks.asm` | todos | lo que las pruebas ponen y leen (`rnd_init` … `test_ghost`) |
+| `lz_unpack.asm` | todos | `lz_stream`: el flujo de `lz_pack.lua` de HL a DE, hasta BC |
+| `lr_msg.asm` | todos | el mensaje sin cartucho (`lr_lines`; `lr_msg` de cada port prepara su pantalla y cae en él) |
+| `dh_tables.asm` | todos | las tablas de colisiones (`ov_exp2`, `ov_exp4`, `edge_lo`/`edge_hi`, `edge2_*`) |
+| `game_frame.asm` | Next, TS-Conf | el fotograma de juego (`gf_a`, `gf_b`, `gf_c` en el Pentagon son sus partes) |
+| `pics.asm`, `vars_pics.asm` | Next, TS-Conf | las imágenes de los objetos y jugadores a partir de las formas de la ROM (`obj_pics`, `op_index`, `pl_frames`, `obj_lookup`, `op_row`, `dp_widths`; del port `op_start`, `op_draw`, `op_pal`, `pl_write`, `dp_one`) |
+| `pl_sprites.asm` | Next, TS-Conf | los sprites de los jugadores en el orden de `drawRiver` (`pl_sprites`, `pl_pattern`; del port `pl_sprite`) |
+| `line_bank.asm` | Next, TS-Conf | el color de la orilla por línea (`line_bank`, `bank_init`; del port `bank_new`, `bank_done`) |
+| `char_sets.asm`, `ds_obj.inc` | Next, TS-Conf | la copia de los juegos de caracteres al arrancar; línea e imagen de `ds_obj` (`DS_LINE`, `DS_PIC`) |
+| `pokey_make.asm`, `snd_sum.asm`, `pokey_ch.inc` | Next, TS-Conf, el programa del General Sound | contador y tablas del POKEY (`poly_make`, `tables_make`, `snd_tables_init`), la suma de niveles, los campos de un canal (`CH_*`) |
+
+Antes de mover una tabla, mirar cómo se lee: parte del código toma solo su página
+(`ld h,high cr_masks / ld l,d` en `cr_body` exige que empiece al principio de una página) o cuenta
+con dos tablas seguidas (`sound_init` en el Next borra juntas `pokey_audf`, `pokey_audc` y
+`snd_ch`); ahora ambos casos los comprueba un assert.
+
 ## Includes
 
 - `vars.inc`: las direcciones de RAM del Atari de las variables del juego (los nombres del original).

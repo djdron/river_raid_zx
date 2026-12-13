@@ -148,6 +148,7 @@ T1XOFFS берётся со строки через одну, так что ст
 - `sound.asm`: здесь только `sound_driver` и `sound_random`; `pokey_frame` и DMA у Next — под `ifdef NEXTBUILD`.
 - `sound_pulses.asm`, `sound_handlers.asm`, `pokey_ring.asm`: сэмплы POKEY на другом процессоре: программа для General Sound (`src/tsconf/gs/gs_pokey.asm`, `-DGSBUILD`) и звук на Covox (`sound_covox.asm`) обе включают `pokey_ring.asm`; без `mul` (сложения), указатель 17-битного счётчика заворачивается на $C0 на карте (его 16K на $C000) и на $0000 в остальных случаях.
 - `display_objs.asm`, `render.asm`, `sprites.asm`, `load_rom.asm`, `unpack.asm`, `river_raid.asm`: у каждой машины свои (здесь в `src/tsconf/`, ниже), с именами Next там, где они делают ту же работу; `ds_obj` пишет одну запись SFILE своего слота (`spr_obj`) из `obj_pic` (у Next — два спрайта слота).
+- `vars_shared.asm`, `macros.inc`, `tables.inc`, `checks.asm`, `lz_unpack.asm`, `lr_msg.asm`, `dh_tables.asm`, `game_frame.asm`, `pics.asm`, `vars_pics.asm`, `pl_sprites.asm`, `line_bank.asm`, `char_sets.asm`, `ds_obj.inc`, `pokey_make.asm`, `snd_sum.asm`, `pokey_ch.inc`: то, что Next и TS-Conf (часть и Pentagon) делали одинаково, по файлу на каждое, здесь в любой странице, где есть место ([../CODE.ru.md](../CODE.ru.md), *Машинный код, общий для портов*).
 
 Общие процедуры описаны в [../CODE.ru.md](../CODE.ru.md); их стоимость здесь — в таблице выше.
 

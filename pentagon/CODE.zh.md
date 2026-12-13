@@ -25,41 +25,40 @@
 
 ## 数据
 
-3.5 MHz 下的周期；一幅画面 2 帧，143 360 个周期。`pncheck` 的 `the work` 是一帧中不在 HALT 的周期：
-演示模式约 52 300，虚拟玩家从第 80 座桥起约 54 700，从第 80 座桥起 `-stress` 约 54 700（彩色）。虚拟
-玩家从第 5 座桥开始、不会坠毁、彩色时的慢画面（3 帧）（`PNOVER=file`，然后 `tools/over.py file
-build/test.sym`）：每幅约 145 400 个周期。
+3.5 MHz 下的周期；一幅画面 2 帧，143 360 个周期。`pncheck` 的 `the work` 是一帧中不在 HALT 的周期，彩色：演示模式约 51 000，虚拟玩家从第 1 座桥、不会坠毁约 56 100，从第 80 座桥和从第 80 座桥 `-stress` 约 61 000。虚拟玩家从第 1 座桥到约第 20 座、不会坠毁的 24 条路线的慢画面（3 帧）（`PNOVER=file`，然后 `tools/over.py file build/test.sym`）：每幅约 145 600 个周期；旁边是平均画面。
 
-| 例程 | 周期 | 文件 |
-|---|---|---|
-| 行的代码（河流行） | 39 100 | （bank 3） |
-| `spr_draw` | 16 500 | spr_draw |
-| `display` | 10 700 | display_simple（共用） |
-| `dh_pf` | 5 100 | dh_pf（共用） |
-| `cq_body` | 4 800 | render_late |
-| 行之间的块（`pp_rows`） | 4 000 | （bank 5） |
-| `move_objects` | 3 500 | game（共用） |
-| `sp_set` | 3 200 | sprites |
-| `cq_bank` | 3 000 | render_late |
-| 画面前的等待（`main_frame`） | 2 200 | river_raid |
-| `dh_lists` | 2 200 | display_hits（共用） |
-| `draw_line` | 2 100 | river_gen（共用） |
-| `ds_obj` | 2 100 | sprites |
-| `at_build` | 1 900 | colour_a |
-| `rl_make` | 1 800 | render |
-| `cq_make` | 1 800 | render_late |
-| `scroll_objects` | 1 700 | game（共用） |
-| `ds_edge_test` | 1 600 | display_simple（共用） |
-| `sound_driver` | 1 500 | sound（共用） |
-| `dh_obj` | 1 400 | display_hits（共用） |
-| `dk_putb` | 1 200 | render |
-| `cl_line` | 1 200 | render |
+| 过程 | 慢 | 平均 | 文件 |
+|---|---|---|---|
+| 行代码（河流的行） | 38 700 | 37 000 | （bank 3） |
+| `spr_draw` | 17 500 | 13 400 | spr_draw |
+| `display` | 11 300 | 7 900 | display_simple（共用） |
+| `dh_pf` | 5 200 | 4 400 | dh_pf（共用） |
+| 行之间的块（`pp_rows`） | 4 000 | 4 000 | （bank 5） |
+| `cq_body` | 3 500 | 500 | render_late |
+| `sp_set` | 3 400 | 2 400 | sprites |
+| `move_objects` | 3 400 | 2 800 | game（共用） |
+| `cq_bank` | 3 100 | 700 | render_late |
+| `dh_obj` | 2 400 | 700 | display_hits（共用） |
+| `ds_obj` | 2 200 | 1 500 | sprites |
+| `dh_lists` | 2 100 | 2 100 | display_hits（共用） |
+| `draw_line` | 2 100 | 1 100 | river_gen（共用） |
+| `rl_make` | 1 900 | 900 | render |
+| `at_build` | 1 700 | 600 | colour_a |
+| `cq_make` | 1 700 | 800 | render_late |
+| `ds_edge_test` | 1 700 | 500 | display_simple（共用） |
+| `sound_driver` | 1 500 | 1 500 | sound（共用） |
+| `scroll_objects` | 1 500 | 900 | game（共用） |
+| `dk_find` | 1 200 | 200 | render |
+| `cl_line` | 1 200 | 700 | render |
+| `dk_putb` | 1 000 | 100 | render |
 
 （`over.py` 用地址下方最近的全局标号命名例程；bank 3 中的代码记为“the lines' code”，块中的记为
 “(pic_draw blocks)”。后期代码位于启动代码原来的位置：`symmap.py` 在那里不用启动代码的标号（render_late.asm
 的除外），并把映像的范围记为数据。启动的工作计入第一幅画面：去掉它。）`PNCYC=file` 写出每个周期的帧数、
 工作和等待，`tools/cycles.py old new` 在同一局游戏上逐周期比较两个构建：慢周期、它们的工作、每项改动
 省下多少。
+
+`PNOVLO`/`PNOVHI` 把更多画面计入 PNOVER，`PNPHASE=1` 把它的周期按循环的各部分拆开（每帧的 display、逻辑和其余，画面）；`tools/routes.sh` 统计虚拟玩家种子 1-27 的慢画面：一条路线只显示它自己的。
 
 ## 代码运行时的内存
 
@@ -69,22 +68,22 @@ build/test.sym`）：每幅约 145 400 个周期。
 | $5B00-$5C00 | 5 | IM 2 表（257 字节 $5C），中断的 JP 在 $5C5C |
 | $5C01-$5EBF | 5 | `rl_mask2`、`rl_mask`（在 `rl_buf` 的页上）、`rl_buf`、变量、`ay_regs`、`ay_fpal`、`pl_trim`、`spr_tab`（在 $5E00）、`bl_tab` |
 | $5F00-$5FFF | 5 | 栈 |
-| $6000-$7FFF | 5 | Atari 的 RAM（$0000-$1FFF）；它的空隙里有 `ln_lo`、`ln_hi`（$0100、$0200）、`rl_dots`（$0300）、`ov_exp4`（$0600）、碰撞表（HT、$0A00、$1000-$1FFF）、`pp_rows`（$0B00-$0FFF） |
-| $8000-$91C6 | 2 | 程序：帧、画面、行、变量；`ov_exp2` |
-| $91C7-$959F | 2 | 后期代码（`render_late.asm`，启动结束时从 bank 4 复制） |
-| $91C7-$9B91 | 2 | 启动的代码和表（直到后期代码覆盖上来） |
+| $6000-$7FFF | 5 | Atari 的 RAM（它的 $0000-$1FFF）；在它的空隙里有 `ln_lo`、`ln_hi`（$0100、$0200），`rl_dots`（$0300），共用代码的变量（`vars_shared.asm`，$0400-$04BF），`ov_exp4`（$0600），碰撞表（HT，$0A00，$1000-$1FFF），`pp_rows`（$0B00-$0FFF） |
+| $8000-$93F4 | 2 | 程序：帧、画面、行、变量；`ov_exp2`（$8D00），`cq_pieces`（$9000） |
+| $93F5-$9C23 | 2 | 后期代码（`render_late.asm`，启动结束时从 bank 4 复制过来） |
+| $93F5-$9DD0 | 2 | 启动的代码和表（直到后期代码覆盖上去） |
 | $9E00-$9FFF | 2 | `sd_rlo`、`sd_rhi`：每个屏幕行的第一个字节 |
-| $A000-$A32E | 2 | `spr_draw`，然后是颜色代码（`colour_a.asm`）和 `at_rows`，到 $A4FF |
+| $A000-$A333 | 2 | `spr_draw`，然后是颜色代码（`colour_a.asm`）和 `at_rows`（$A45E），到 $A4FF |
 | $A500-$A7FF | 2 | `sx_dot`（时钟对应的点）、`ay_noise`（$A600）、`dk_tab`（$A700） |
 | $A800-$B3FF | 2 | `cq_road`：按河岸色调的岸线块（之前是启动的表） |
 | $B400-$B48C | 2 | 颜色的变量和它们的栈、`ay_shown` |
 | $B48D-$BFFF | 2 | 卡带的数据 |
-| $C000-$FCD2 | 0 | 游戏（到 $E989）、行表（`eg_*`，启动时其下为系统字体，`bg_*`、`edge_*`、...）、变量、`pn_font` |
+| $C000-$FD0B | 0 | 游戏（到 $EA43），行的表（`eg_*`，启动时下面是 OS 的字体，`bg_*`、`edge_*`……），变量，`pn_font`（$FB09） |
 | $C000-$FEFF | 3 | 河流行的代码（环形缓冲，到 $F4FF）、颜色行的代码（`AT_SLOTS`，$F500） |
 | $C000-$FBFF | 7 | `sm_map1/2/4`、物体图像 `o1`、`o2`、`o4` |
-| $C000-$EAEF | 6 | `pn_wfont`（拉宽的面板字符）、玩家图像 `pl`、`pl_missile` |
-| $C000-$E6FF、$F000-$FB2D | 4 | 带掩码的坦克帧；启动时放到位的代码（`colour.asm`，以及 `spr_draw`、颜色代码、`ay_noise`、后期代码的映像） |
-| $C000- | 1 | 移位后的装饰（`dk_gen`） |
+| $C000-$EEEF | 6 | `pn_wfont`（面板的拉宽字符），玩家图像 `pl`、`pl_missile`，`pn_wofont`（移位 4 个点的字符） |
+| $C000-$E6FF、$F000-$FF8B | 4 | 带掩码的坦克帧；启动时分发的代码（`colour.asm` 以及 `spr_draw`、颜色代码、`ay_noise`、后期代码的映像） |
+| $C000-$F91B | 1 | 移位好的装饰，叠加在 5 种河岸图案上（`dk_gen`） |
 
 ## 循环
 
@@ -113,6 +112,8 @@ build/test.sym`）：每幅约 145 400 个周期。
 - `vars.inc`：Atari 的 RAM 在 $6000（`ATARI_BASE`），`TEXT_LO` 移到其中，`SLOT_Y` 和 `SLOT_FLAGS`
   按 `SLOT_KIND`（`display` 中的 IY + d）。
 - `ay_one.asm`、`sound_ay_noise.asm`：Pentagon 的声音，与 TS-Conf 和 Next 在 3.5 MHz 下的声音共用。
+- `vars_shared.asm`：共用代码的变量，这里在 Atari RAM 的第 4 页（$6400-$64BF：游戏不碰它），启动时清零；那里不切换 bank，所以 `render_line` 在任何 bank 下都能读 `span_top` 和 `road_row`。`pokey_audf`、`pokey_audc` 在旁边（Next 和 TS-Conf 上它们必须在 `snd_ch` 之前）。
+- `macros.inc`、`tables.inc`、`checks.asm`、`lz_unpack.asm`（在 `unpack.asm` 中）、`lr_msg.asm`（在 `load_rom.asm` 中）、`dh_tables.asm`：和其他机器上一样（[../CODE.zh.md](../CODE.zh.md)）。
 
 ## river_raid.asm：启动、循环、INT
 
@@ -134,21 +135,21 @@ build/test.sym`）：每幅约 145 400 个周期。
 | `display_done` | `gf_a` | 在画面那一帧：`rd_top` = `span_top`，`spr_players`。 | |
 | `img_clear` | `spans_clear` | 每行的代码为 `black_code`，环形缓冲从头开始。 | |
 | `render_line` | `push_line` | `rl_make`（bank 0：行的数字、怎么生成它）；在块的中间行 `at_make`（bank 4）；bank 3：`cl_line`，块的颜色有变化时再 `at_build`；回到 bank 0。 | |
-| `rl_make` | `render_line` | 行的 8 个数字（它的水和河岸间隔：`span_top` 处的 `eg_*`、`bg_*`）放进 `rl_n`；它的图案（`rl_banks`：河岸按色调和位置，边缘按位置的第 0 位；水面空白）。河流上没有装饰：`rl_lines`。否则（`dk_find`）是装饰位于岸上的简单行（`cq_make`、`cq_deco`、`dk_putb`、`dk_putbx`），或 `rl_draw` 到 `rl_buf` 并在上面叠加它的装饰行（`dk_put`）。 | 1 800 |
+| `rl_make` | `render_line` | 行的 8 个数（水和河岸的间隙：按 `span_top` 取 `eg_*`、`bg_*`）放入 `rl_n`；它的图案（`rl_banks`：河岸按色调和位置，边缘按位置的第 0 位；水为空）。河上没有装饰：`rl_lines`。否则（`dk_find`）是装饰落在河岸上的简单行（`cq_make`、`cq_deco`；字由 `dk_putb` 生成，叠在河岸碎片字上的由 `dk_putbx`），或 `rl_draw` 写入 `rl_buf`，再在上面叠加它的行（`dk_put`）。 | 1 900 |
 | `rl_lines` | `rl_make` | 没有装饰的行：`cq_make`（简单），否则 `rr_make`（它的段）。 | |
 | `rr_make`、`rr_add` | `rl_lines` | 行的段（河岸、边缘、水）按顺序：每段的图案（`rr_pat`）和它结束的点（`rr_end`）。 | |
 | `cr_body`、`cw_emit` | `cl_line` | 按段生成行的代码，从右开始：整字用一个 `LD DE,nn`（若 DE 中不是同一个值）和各一个 `PUSH DE`（`PUSH BC` $FFFF）；含段结尾的字：按 `cr_masks` 插入图案。 | |
-| `rl_banks`、`rl_cache` | `rl_make` | 按行颜色的亮度决定河岸图案（与 Atari 一样：绿色、桥上的路：`rd_pats`，越暗点越多），它的 `PUSH`（`PUSH BC` $FFFF、`PUSH AF` $AAAA）以及它岸线的块（`cq_pieces`，4 组 `cq_road`）；只在颜色变化时重新计算。 | |
+| `rl_banks`、`rl_cache` | `rl_make` | 按行颜色亮度选河岸图案（和 Atari 一样：绿色，桥的路：`rd_pats`，越暗点越多），它的 `PUSH`（`PUSH BC` $FFFF；水是 `PUSH AF`，0）和它的河岸碎片（`cq_pieces`，4 组 `cq_road`）；只在颜色改变时重算。 | |
 | `rl_draw` | `rl_make` | 从左一次画出行的 30 个字节：河岸、每个水间隔两侧各 4 个时钟的边缘、水，每段画到它的结尾（`rl_run`）。 | |
 | `rl_run` | `rl_draw` | 一种图案的一段，从上一段结尾到时钟 A（`rl_dots`：它的点）：第一个字节用掩码（`rl_mask`、`rl_mask2`），中间的整字节跳进展开的填充，最后一个字节的点留给下一段。 | |
-| `dk_find`、`dk_put` | `rl_make` | 行上的装饰行（通过在 bank 1 中移位好的块，`dk_gen`；保留最后一个：`dkc_*`），然后叠加到 `rl_buf` 的字上：每个先 AND 掩码，再 OR 图像（一次读取一对字节）。 | |
-| `dk_putb` | `rl_make` | 简单行的装饰字（`cq_w0` 到 `cq_w1`）写入 `rl_buf`：河岸图案（`rl_bank`）AND 它的掩码，OR 它的图像，每步 2 字节。 | 1 200 |
+| `dk_find`、`dk_put` | `rl_make` | 行上装饰的那一行：它在 bank 1 中的块（`dk_tab`：按宽度和第一个点的位置，奇数移位按下一个偶数，向左 2 个点）；上一个会被记住（`dkc_*`）：如果位置是预期的，下一行的装饰行就是下一个块（`dkc_next`；字节和宽度用一次 16 位比较），否则按（它的字节位置 − 第一个的位置）/ W 求它的行；它在河上的字（`cq_w0`、`cq_w1`、`dk_n`）和进入 LDI 的跳转（`dk_jp`）。然后（`dk_put`）作用于 `rl_buf` 的字：每个 OR 它的图像，AND 它的 $FF 行（掩码 OR 图像）。 | 1 200 |
+| `dk_putb` | `rl_make` | 简单行上装饰的字（`cq_w0` 到 `cq_w1`）写入 `rl_buf`：它叠加在河岸图案上的行（`rl_bank`：$FF、$DD、$77、$AA）用 LDI 复制（`dk_jp`，每组 10 个；bank 1 保持，bank 3 由 `render_line` 设置）；其他图案（闪烁行的 $55）：它 OR 图像，AND $FF 行。 | 1 000 |
 | `dk_putbx` | `rl_make` | `dk_putb`，然后同样把它下面岸边片段的字（`cq_ovw`）写入 `cq_ovm`，并把这个字从河岸段中去掉（移动 `cq_w0` 或 `cq_w1`）。 | |
-| `cl_line` | `render_line` | 行的代码放在环形缓冲的下一个位置（放不下最长的一行时从头开始），它的位置按编号放进 `ln_lo` / `ln_hi`。由 `cq_body`（简单行）、`cr_body`（按段）或按 `rl_buf` 的字（有装饰时）生成：从右开始，与 DE 相同的字 `PUSH DE`；$FFFF `PUSH BC`；$AAAA `PUSH AF`；否则 `LD DE,nn` / `PUSH DE`；然后带上一行代码的 `LD HL`、`JP (IY)`。 | 2 500 |
+| `cl_line` | `render_line` | 行代码放在环的下一个位置（最长的放不下就从头开始），它的位置按编号存入 `ln_lo` / `ln_hi`。由 `cq_body`（简单行）、`cr_body`（按段）或按 `rl_buf` 的字（上面有装饰）生成：从右到左，字在 DE 中：`PUSH DE`；$FFFF：`PUSH BC`；0（水）：`PUSH AF`；否则 `LD DE,nn` / `PUSH DE`；然后 `LD HL` 为上一行的代码，`JP (IY)`。 | 1 200 |
 | `sp_tank`、`sp_tk` | `spr_players`、`sp_set` | 坦克的条目：它带掩码的帧（bank 4），通过掩码绘制（SE_W 5）。 | |
 | `row_addr` | 面板、`pp_make` | 第 B 行在屏幕 A 中河流的第一个字节。 | |
 | `pic_start` | `main_frame` | 是否全黑（`pc_black`：重置的两帧），是否彩色（`pc_colour`）；`pc_code` 为顶行的代码（`rd_top` 处的 `ln_lo` 或 `black_code`）；`PIC_READY`。 | |
-| `pic_draw` | `main_frame` | bank 3；`at_pic`；它的第一个跳转（`pd_go`，由 `at_kind` 设置）：彩色时 `at_go`（颜色行，然后 `pd_rows`），否则 `pd_rows`：HL 为顶行的代码，BC $FFFF，AF $AAAA（`pd_af` 用 POP），`JP pp_rows`；在 `pp_end` 恢复栈，`spr_draw`（不画在全黑画面上），bank 0。第一幅画面设置屏幕 A 的属性（`screen_attrs`）。全黑画面之后循环到帧末（`PIC_BLACK_PAD`），让它也越过下一个 INT。 | 43 000 |
+| `pic_draw` | `main_frame` | bank 3；`at_pic`；它的第一个跳转（`pd_go`，由 `at_kind` 设置）：彩色时 `at_go`（颜色行，然后 `pd_rows`），否则 `pd_rows`：HL 为顶行的代码，BC $FFFF，AF 0（`pd_af` 经 POP），`JP pp_rows`；到 `pp_end` 时恢复栈，`spr_draw`（全黑画面上不画），bank 0。第一幅画面设置屏幕 A 的属性（`screen_attrs`）。全黑画面之后循环到帧结束（`PIC_BLACK_PAD`），让它也越过下一个 INT。 | 43 000 |
 | `black_code` | `pic_draw` | 15 个 `PUSH BC`、`JP (IY)`：黑行。 | |
 | `char_put` | `pn_char` | 面板位置 A 的字符，字形 L：它每行 12 点放到屏幕 A 的对应字节，8 行不用循环（`CP_EVEN`：从 `pn_wfont` 取一个字节和下一字节的左半；`CP_ODD`：从 `pn_wofont`（启动时右移 4 点的字形）取一个字节的右半和下一字节；bank 6）。 | |
 | `needle_put` | `pn_frame` | 燃料指针（3 点，10 行）在时钟 A 处用 OR 画，并保存其下的 20 字节（`pn_under`，从 `pn_uaddr` 起）。 | |
@@ -160,13 +161,13 @@ build/test.sym`）：每幅约 145 400 个周期。
 
 ## render_late.asm：启动不需要的代码
 
-按 $91C7 汇编（在固定代码之后），保存在 bank 4 的映像中，由 `lt_install` 复制到启动代码之上。
+按 $93F5 汇编（在固定代码之后），保存在 bank 4 的映像中，由 `lt_install` 复制到启动代码之上。
 
 | 例程 | 来自 | 做什么、怎么做 |
 |---|---|---|
 | `cq_make` | `rl_lines`、`rl_make` | 简单行（与原版的行一样，$AA8C：整字节的段，边缘块按它在字节中的位置查表）：它岸线的第一个点（`cq_x`），2 或 4 条（`cq_k`），图案的块（`cq_hi4`）；不是简单行时 `cq_on` 为 0（闪烁的行、小岛、河流末端的边缘、两条岸线在一个字中）。 `cq_on`：0 不简单（一个字里有两条边，窄岛除外），1 简单，2 装饰在岸边片段的字上（`cq_deco`），3 窄岛（它的两条岸在一个字里）。 |
 | `cq_body` | `cl_line` | 从右生成简单行的代码：每条岸线的整字段（`CQ_RUN`：`LD DE,nn` 和各一个 `PUSH DE`）、它的块（`cq_pieces` 的 1 或 2 个字）、直到行首的河岸（`cq_bank`）。 |
-| `cq_bank` | `cq_body` | 由整字组成的河岸段，其中嵌入来自 `rl_buf` 的装饰字（`cq_w0`–`cq_w1`）。 (`LD DE,nn` / `PUSH DE`) |
+| `cq_bank` | `cq_body` | 由整字组成的一段河岸，其中装饰的字取自 `rl_buf`（`cq_w0` 到 `cq_w1`，每个 `LD DE,nn` / `PUSH DE`），两侧这段河岸的字就地生成（`CQ_RUN`，不调用）。 |
 | `cq_bodyx`、`cq_fix` | `cl_line`（`cq_on` 2） | 在 `cq_pieces` 中替换装饰下岸边片段的字后的 `cq_body`（`cq_ovp`、`cq_ovm`），之后放回（`cq_fix`，通过打过补丁的 `cq_body` 结尾）；岛的成对河岸用 `cq_bankb`。 |
 | `cq_bankb` | `cq_body` 的中间段（`cq_ova`） | 对岛的一对河岸替换片段，对另一对放回，然后 `cq_bank`。 |
 | `cq_bodyj`、`cq_join` | `cl_line`（`cq_on` 3） | 窄岛：岸 3，由 `cq_join` 合成的岸 2 和岸 1 的字（`cr_masks`：它们之间的水点），若有则岸 1 的左字，岸 0，到行首的河岸。 |
@@ -175,7 +176,7 @@ build/test.sym`）：每幅约 145 400 个周期。
 | `sd_base` | `spr_draw` | 按大小、奇偶和移位得到物体图像的块（64 个字，在一页内）。 |
 | `pl_base` | `sp_set` | 按奇偶和移位得到玩家帧的块（16 个字）。 |
 
-## colour.asm（bank 4）、colour_a.asm（在 $A32F）：颜色
+## colour.asm（bank 4）、colour_a.asm（在 $A334）：颜色
 
 | 例程 | 来自 | 做什么、怎么做 |
 |---|---|---|
@@ -200,7 +201,7 @@ build/test.sym`）：每幅约 145 400 个周期。
 | `bd_make` | `start` | 桥的行（种类 14，`o4`，每种移位）交替 AND $77 和 $DD。 |
 | `rl_masks` | `start` | `rl_dots`（时钟对应的点）、`rl_mask`、`rl_mask2`。 |
 | `pn_widen` | `start` | 面板的 64 个字符（`pn_font`）拉宽为 12 点，放进 `pn_wfont`（bank 6）。 |
-| `dk_gen` | `start` | 装饰的行，移位并带掩码，放在 bank 1（`dk_tab`：按宽度和第一个点的位置）。 |
+| `dk_gen` | `start` | bank 1 中移位好的装饰行（`dk_tab`：按宽度和第一个点的位置）：对每种宽度和 4 种移位（第一个点在字中的 0、4、8、12）计算每行的掩码和图像，然后存成 5 行字，每行对应一种图案（`dg_pats`：$FF、0、河岸图案 $DD、$77、$AA；图案 AND 掩码，OR 图像）：14 620 字节。 |
 | `tk_make` | `start` | 由 `pl` 的行生成带掩码的坦克帧（它的点及相邻的点，上下各多一行），移位后放在 bank 4。 |
 | `zz_make` | `start`，在 `tk_make` 之后 | 图像的奇数行反向存放（`o1`、`o2`、`pl`、`pl_missile`：按行地址），让 `spr_draw` 交替方向画行。 |
 
@@ -260,3 +261,5 @@ build/test.sym`）：每幅约 145 400 个周期。
   bank 对应到例程名）。
 - `cycles.py`：比较两个 `PNCYC` 文件：各循环的帧数和工作量、慢的循环。
 - `beam.py`：`PNBEAM` 的画面相对光束的情况：每幅的窗口和它自己的开始时刻。 （从 INT 处理程序算起，比 INT 晚 20-23 个周期；射线的 17 989 是 Xpeccy+ 的 Pentagon 布局）。
+- `routes.sh`：虚拟玩家从第 1 座桥起、种子 1-27 的慢画面（FRAMES 个游戏帧：8 600 大约到第 10 座桥，18 500 大约到第 20 座），按种子列出，以及总数、总和和最差的一幅：改动的收益要在全部路线上衡量，而不是一条。
+- `pncheck` 的测量选项：PNOVLO/PNOVHI（PNOVER 中更多画面），PNPHASE（它的周期按循环的各部分），PNSPRB、PNSND、PNSKIP（每幅画面一行：跳过某项工作最多能省多少：空字节上的精灵字节，POKEY 不变时的 AY，屏幕上已有的字）。

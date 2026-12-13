@@ -126,6 +126,7 @@
 - `sound.asm`：这里只有 `sound_driver` 和 `sound_random`；Next 的 `pokey_frame` 和 DMA 在 `ifdef NEXTBUILD` 下。
 - `sound_pulses.asm`、`sound_handlers.asm`、`pokey_ring.asm`：在另一个处理器上生成 POKEY 的采样：General Sound 的程序（`src/tsconf/gs/gs_pokey.asm`，`-DGSBUILD`）和 Covox 的声音（`sound_covox.asm`）都包含 `pokey_ring.asm`；没有 `mul`（用加法），17 位计数器的指针在声卡上于 $C0 回绕（它的 16K 在 $C000），其他情况下于 $0000 回绕。
 - `display_objs.asm`、`render.asm`、`sprites.asm`、`load_rom.asm`、`unpack.asm`、`river_raid.asm`：每台机器有自己的（这里在 `src/tsconf/` 中，见下文），做同样工作的地方沿用 Next 的名字；`ds_obj` 从 `obj_pic` 写它槽位的一个 SFILE 条目（`spr_obj`）（Next 的写槽位的两个精灵）。
+- `vars_shared.asm`、`macros.inc`、`tables.inc`、`checks.asm`、`lz_unpack.asm`、`lr_msg.asm`、`dh_tables.asm`、`game_frame.asm`、`pics.asm`、`vars_pics.asm`、`pl_sprites.asm`、`line_bank.asm`、`char_sets.asm`、`ds_obj.inc`、`pokey_make.asm`、`snd_sum.asm`、`pokey_ch.inc`：Next 和 TS-Conf（部分也包括 Pentagon）做法相同的部分，每件事一个文件，这里放在任何有空间的页（[../CODE.zh.md](../CODE.zh.md)，*各移植版共用的机器端代码*）。
 
 共用例程在 [../CODE.zh.md](../CODE.zh.md) 中描述；它们在这里的开销见上面的表。
 

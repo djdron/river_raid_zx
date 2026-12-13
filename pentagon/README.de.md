@@ -49,23 +49,23 @@ funktioniert, für alle: [docs/HOW_IT_WORKS.de.md](../docs/HOW_IT_WORKS.de.md).
 - Steuerung: Q A O P, Leertaste oder M Feuer, Enter START, G SELECT, H Pause, C Farbe oder
   schwarzweiß, T die Arbeit des Frames am Rand; Kempston-Joystick (Port $1F).
 
-Die Geschwindigkeit auf dem Pentagon in Xpeccy+, in Farbe (Spiel-Frames in der Sekunde von den
-50 des Atari; Bilder in der Sekunde von 25; in den ersten drei Läufen zählt die Startzeit mit):
+Geschwindigkeit auf dem Pentagon in Xpeccy+, in Farbe (Spiel-Frames je Sekunde von den 50 des
+Atari; Bilder je Sekunde von 25; die Startzeit zählt in den ersten beiden; der erfundene Spieler
+stürzt nicht ab):
 
 | Lauf | Spiel | Bilder |
 |---|---|---|
-| Attract-Modus, 3 000 Frames | 47,1 | 25,0 |
-| der erfundene Spieler, von Anfang an | 49,4 | 25,0 |
-| volle Fahrt, Dauerfeuer, von Anfang an (`-stress`) | 49,4 | 25,0 |
-| der erfundene Spieler ab Brücke 5, unzerstörbar, 15 000 Frames | 49,3 | 25,0 |
-| der erfundene Spieler ab Brücke 80, 15 000 Frames | 47,9 | 24,2 |
-| `-stress` ab Brücke 80, 15 000 Frames | 46,6 | 23,6 |
-| der erfundene Spieler ab Brücke 80, unzerstörbar, 30 000 Frames | 47,0 | 23,6 |
-| `-stress` ab Brücke 80, unzerstörbar, 30 000 Frames | 41,3 | 20,8 |
+| Attract-Modus, 3 000 Frames | 47,4 | 25,0 |
+| volle Geschwindigkeit, immer feuernd, von Anfang an (`-stress`), 3 000 Frames | 47,4 | 25,0 |
+| erfundener Spieler ab Brücke 1, 9 000 Frames | 49,1 | 25,0 |
+| erfundener Spieler ab Brücke 5, 15 000 Frames | 49,4 | 25,0 |
+| erfundener Spieler ab Brücke 80, 30 000 Frames | 48,2 | 24,2 |
+| `-stress` ab Brücke 80, 30 000 Frames | 44,3 | 22,3 |
 
-Passt die Arbeit eines Bildes nicht in 2 Frames, braucht es 3, und das Spiel läuft entsprechend
-langsamer. Ab Brücke 5 ist das etwa bei 1 Bild von 260 (auf den Brücken 1–10 7 von 4 500 im Spiel) so; in einem langsamen Bild sind die
-Flusszeilen ~27% der Arbeit, die Sprites ~11%, das Machen neuer Zeilen ~12%.
+Wenn die Arbeit eines Bilds länger als 2 Frames ist, braucht es 3, und das Spiel läuft um so viel
+langsamer. Auf den Brücken 1-20 ist das etwa bei 1 Bild von 1 500 so (24 Spiele des erfundenen
+Spielers), meist um ~2 000 Takte; in der Arbeit eines langsamen Bilds sind die Zeilen des Flusses
+~27 %, die Sprites ~12 %, das Bauen neuer Zeilen ~14 %.
 
 Speicher: $4000 Bildschirm A, Variablen und Stack; $6000 der RAM des Atari ($0000-$1FFF) mit den
 Tabellen des Ports in seinen Lücken; $8000 das Programm (Bank 2; Code, den der Start nicht
@@ -100,3 +100,9 @@ PNBEAM=file (die Schreibvorgänge jedes Bildes gegenüber dem Strahl: `tools/bea
 PNCOLOUR=n (Farbe und schwarzweiß im Wechsel alle n Frames), PNLINES=file, PNWAV/PNWAVCPP=file
 (der Ton des AY und des C++-Ports, zum Anhören), PNSPR (die Sprite-Einträge am Ende).
 `pncheck -trd disk build frames out.ppm` bootet eine Diskette.
+
+PNOVLO/PNOVHI (mehr Bilder in PNOVER), PNPHASE=1 (die Takte von PNOVER auch nach Teilen des
+Zyklus), PNSPRB=1, PNSND=1, PNSKIP=1 (was ein Weglassen von Arbeit bestenfalls brächte:
+Sprite-Bytes über leeren, AY bei unverändertem POKEY, Wörter, die schon auf dem Bildschirm
+stehen); `tools/routes.sh` (FRAMES=n) spielt die Seeds 1-27 des erfundenen Spielers ab Brücke 1
+und zählt die langsamen Bilder über alle.

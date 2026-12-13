@@ -42,13 +42,13 @@ TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和
 
 - **循环**：中断一直关闭，只在开始一幅画面循环的 `EI` / `HALT` 打开（`irq` 是 `RET`）。`main_frame`：HALT、上一帧的 `gf_c`、下一帧的 `gf_a`、按开启的精灵等待、`pic_draw`（上一幅画面，紧跟光束；不接受下一个 INT）、`gf_b`、`gf_c`、下一帧的 `gf_a`、`gf_b`、`pic_start`。
 - **一个屏幕**：只用屏幕 A，紧跟光束绘制：第 r 行在 INT 之后 17 990 + 224 r 个周期被读取。彩色时先画颜色行，然后河流行，然后按固定顺序画精灵（上面的先画）。等待：`PIC_AT` 24 000 − `PIC_BASE` 9 500 − 每个精灵 `PIC_SPRITE` 1 750，每步 26 个周期；全黑画面多 `PIC_BLACK` 2 500。由 `PNBEAM` 和 `tools/beam.py` 检查。全黑画面：没有精灵，然后循环到超过一帧（`PIC_BLACK_PAD` 44 000：重置的循环也是 2 帧）。 实测画面之前的工作约为 7 300 + 每个精灵 1 000–1 150：精灵少时公式等得太久，从 8 个起不等；慢画面开始得晚是因为这些工作，而不是等待；有些画面开始得太早（从第 80 座桥起、不会坠毁，15 000 幅中 407 幅，约早 470 个周期，最多约 10 行）。射线的 17 989 个周期已对照 Xpeccy+ 的布局核对。
-- **河流**：每条新行一次性变成代码（`cl_line`：`LD DE,nn` / `PUSH DE`，$FFFF 用 `PUSH BC`，$AAAA 用 `PUSH AF`；简单行直接由岸线生成，`cq_body`，否则由各段生成，`cr_body`，或有装饰时由 `rl_buf` 生成），放在 bank 3 的环形缓冲中（$C000–$F4FF）；一幅画面通过 `pp_rows` 块执行其中 160 段。颜色：每 8 行一行属性（在块的中间行 `at_make`：河岸格子绿，水青，路白），同样变成代码（`at_build`，bank 3 的 $F500 处的 `AT_SLOTS`），在河流之前执行（`at_go`）。
+- **河流**：每条新行一次性变成代码（`cl_line`：`LD DE,nn` / `PUSH DE`，$FFFF 用 `PUSH BC`，0 用 `PUSH AF`；简单行直接由岸线生成，`cq_body`，否则由各段生成，`cr_body`，或有装饰时由 `rl_buf` 生成），放在 bank 3 的环形缓冲中（$C000–$F4FF）；一幅画面通过 `pp_rows` 块执行其中 160 段。颜色：每 8 行一行属性（在块的中间行 `at_make`：河岸格子绿，水青，路白），同样变成代码（`at_build`，bank 3 的 $F500 处的 `AT_SLOTS`），在河流之前执行（`at_go`）。
 - **精灵**：所有图像在启动时生成，宽 1.5 倍并移位 0–7 点（物体在 bank 7，通过映射表 `sm_map1/2/4`，玩家在 bank 6，带掩码的坦克在 bank 4），奇数行反向存放（`zz_make`）；`spr_draw`（在 $A000，从 bank 4 复制）按 `spr_tab` 的顺序用 OR 画它们（XOR：喷气机；掩码：坦克），各行从左到右和从右到左交替。油库和飞机用较粗的图像，热气球用混合的，子弹 2 点宽，桥用抖动（`bd_make`）。
 - **声音**：全部在 AY 上（`src/ay_one.asm`、`src/sound_ay_noise.asm`，与 TS-Conf 和 Next 在 3.5 MHz 下共用）：纯音，POKEY 的噪声作为 AY 的噪声（周期 31）经过 16 × (AUDF + 1) 的低音，导弹为 27 × (AUDF + 1) 的音加噪声；只输出改变的寄存器。
-- **Bank**：只有 $C000 切换；`BANK n` / `BANK_BC n` 就地写入整个 $7FFD 值，没有任何地方记住 bank。bank 0 为游戏，3 为行和颜色的代码，7 为物体的图像和映射表，6 为面板字符和玩家，4 为坦克的帧和启动时复制的代码，1 为移位后的装饰。bank 2 中启动不需要的代码（`render_late.asm`）保存在 bank 4，在启动结束时复制到启动代码之上（`lt_install`）：还能再放约 1 200 字节（上限是 bank 4 的映像）。
-- **速度**（每秒画面数 / 游戏帧数，彩色）：演示 25.0 / 47.1（计入启动时间）；机器人从第 5 座桥起、不会坠毁 25.0 / 49.3；从第 80 座桥起机器人 24.2 / 47.9，`-stress` 23.6 / 46.6；从第 80 座桥起不会坠毁，30 000 帧，机器人 23.6 / 47.0，`-stress` 20.8 / 41.3。慢画面：行的代码约 39 100，`spr_draw` 约 16 500，`display` 约 10 700，生成新行约 16 000（每行约 3 300，每幅最多 4 条；带装饰多约 2 500）。`PNCYC`（帧数、工作、等待）和 `tools/cycles.py` 逐周期比较两个构建。从第 5 座桥起约每 260 幅有 1 幅慢；那里最差的比 2 帧多约 7 300 个周期。
-- **pncheck 环境变量**：PNBRIDGE、PNGHOST、NXGAME、PNPROF、PNSLOW、PNOVER（`tools/over.py`）、PNCYC（`tools/cycles.py`）、PNBEAM（`tools/beam.py`）、PNCOLOUR、PNLINES、PNWAV / PNWAVCPP、PNSPR；`-trd disk build frames out.ppm` 引导磁盘。
-- **待解决**：没在真正的 Pentagon 上运行过（TR-DOS 加载、真机上射线的时序）；从第 5 座桥起的慢画面；开始得太早的画面（等待无法知道它之前的工作花了多久；`tools/beam.py` 已核对：它的开始时刻是对的）。
+- **Bank**：只切换 $C000；`BANK n` / `BANK_BC n` 就地写入 $7FFD 的完整值，任何地方都不记住 bank。bank 0 是游戏，3 是行代码和颜色代码，7 是物体图像和地图，6 是面板字符和玩家，4 是坦克帧和启动时复制的代码，1 是叠加在 5 种河岸图案上的移位装饰（14 620 字节）。bank 2 中启动用不到的代码（`render_late.asm`）保存在 bank 4，最后覆盖到启动代码上（`lt_install`）：还有约 100 字节的空间（bank 4 的映像），$8000 页约 470 字节。共用代码的变量在 Atari RAM 的第 4 页（$6400：游戏不碰它）。
+- **速度**（每秒画面 / 游戏帧，彩色，虚拟玩家不会坠毁）：演示 25.0 / 47.4；从第 1 座桥 25.0 / 49.1；从第 5 座 25.0 / 49.4；从第 80 座 24.2 / 48.2，`-stress` 22.3 / 44.3。24 条路线（种子 1-24，18 500 帧，第 1 座桥到约第 20 座）：221 976 幅中 148 幅慢画面（每 1 500 幅一幅），超出通常约 2 000 个周期，最多约 10 900。慢画面就是带装饰的 4 个新行加上很多物体同时出现：行代码约 38 700，`spr_draw` 约 17 500，`display` 约 11 300，生成新行约 21 000（每行约 5 300）。时间还可能花在哪里，是测量出来的，不是猜的，没有找到大的（pentagon/NOTES.zh.md，*尝试过并放弃的*）：改动要在全部路线上衡量（`tools/routes.sh`），而不是一条。
+- **pncheck 变量**：PNBRIDGE、PNGHOST、NXGAME、PNPROF、PNSLOW、PNOVER（`tools/over.py`；PNOVLO/PNOVHI、PNPHASE）、PNCYC（`tools/cycles.py`）、PNBEAM（`tools/beam.py`）、PNCOLOUR、PNLINES、PNWAV / PNWAVCPP、PNSPR、PNSPRB、PNSND、PNSKIP；`-trd disk build frames out.ppm` 加载磁盘；`tools/routes.sh`：种子 1-27 的慢画面。
+- **未解决**：没有在真正的 Pentagon 上运行过（经 TR-DOS 加载，真实硬件上的电子束时序）；慢画面（第 1-20 座桥上大约每 1 500 幅一幅：河流全速、带装饰、同时很多物体；没有找到能从中去掉 3 000-6 000 个周期的办法）；开始得太早的画面（等待无法知道之前的工作花了多久；`tools/beam.py` 已检查：它的开始位置是对的）。
 
 ## 需要什么
 - 整个项目文件夹；`make deps` 把 sjasmplus、C++ 移植和 Xpeccy+ 取到 `deps/`。
@@ -65,6 +65,7 @@ TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和
 | `src/pokey_ring.asm` | 在另一个 Z80 上把 POKEY 变成采样环：General Sound 的程序和 TS-Conf 在 Covox 上的声音（`pokey_frame`、`snd_fill`、`snd_sum`、`poly_make`、`tables_make`） |
 | `src/ay_tones.asm` | POKEY 的纯音放到 AY 上，所有移植共用（`AY_FRAME`、`ay_tables`、`ay_off`；各移植自己说明芯片和寄存器的位置：`src/next/sound_ay_run.asm`、`src/tsconf/sound_ay.asm`、`src/ay_one.asm`） |
 | `src/ay_one.asm`、`src/sound_ay_noise.asm` | 全部声音在一个 AY 上，噪声通过低音：Pentagon 的，以及 TS-Conf 和 Next 在 3.5 MHz 下的（那里在模块 `pn` 中） |
+| `src/vars_shared.asm`、`src/macros.inc`、`src/tables.inc`、`src/checks.asm`、`src/lz_unpack.asm`、`src/lr_msg.asm`、`src/dh_tables.asm`、`src/game_frame.asm`、`src/pics.asm`、`src/vars_pics.asm`、`src/pl_sprites.asm`、`src/line_bank.asm`、`src/char_sets.asm`、`src/ds_obj.inc`、`src/pokey_make.asm`、`src/snd_sum.asm`、`src/pokey_ch.inc` | 各移植版做法相同的部分，每件事一个文件，包含在移植版有空间的地方（[CODE.zh.md](CODE.zh.md)，*各移植版共用的机器端代码*） |
 | `src/next/`、`src/tsconf/`、`src/pentagon/` | 各台机器自己的文件、它的 Makefile、`tools/` 和 `build/`；`src/` 中其余的是共用的 |
 | `src/play.asm` | 主循环：操作、暂停、飞机、爆炸、坠毁、复位、新游戏 |
 | `src/panel.asm` | 面板字符（第 6 页）：`panel_put` 只在字符变化时写入，并把它记入 `panel_frame` 的列表；`print_bcd`、`show_lives` 不打印已有的内容（`pb_cache`、`sl_last`） |

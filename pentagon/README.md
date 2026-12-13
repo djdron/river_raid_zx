@@ -47,22 +47,21 @@ routine: [CODE.md](CODE.md). How the game works on all the machines, for everyon
   and white, T the frame's work on the border; a Kempston joystick (port $1F).
 
 Speed, on Xpeccy+'s Pentagon, in colour (the game's frames a second, of the Atari's 50; pictures
-a second, of 25; the start's time counts in the first three):
+a second, of 25; the start's time counts in the first two; the made-up player cannot crash):
 
 | run | game | pictures |
 |---|---|---|
-| the attract mode, 3 000 frames | 47.1 | 25.0 |
-| the made-up player, from the start, 15 000 frames | 49.4 | 25.0 |
-| full speed, always firing, from the start (`-stress`), 15 000 frames | 49.4 | 25.0 |
-| the made-up player from bridge 5, unable to crash, 15 000 frames | 49.3 | 25.0 |
-| the made-up player from bridge 80, 15 000 frames | 47.9 | 24.2 |
-| `-stress` from bridge 80, 15 000 frames | 46.6 | 23.6 |
-| the made-up player from bridge 80, unable to crash, 30 000 frames | 47.0 | 23.6 |
-| `-stress` from bridge 80, unable to crash, 30 000 frames | 41.3 | 20.8 |
+| the attract mode, 3 000 frames | 47.4 | 25.0 |
+| full speed, always firing, from the start (`-stress`), 3 000 frames | 47.4 | 25.0 |
+| the made-up player from bridge 1, 9 000 frames | 49.1 | 25.0 |
+| the made-up player from bridge 5, 15 000 frames | 49.4 | 25.0 |
+| the made-up player from bridge 80, 30 000 frames | 48.2 | 24.2 |
+| `-stress` from bridge 80, 30 000 frames | 44.3 | 22.3 |
 
 When a picture's work takes longer than 2 frames, it takes 3, and the game goes that much
-slower. From bridge 5 about 1 picture in 260 does (on bridges 1-10, 7 in a game's 4 500); of a
-slow picture's work the river's lines are ~27%, the sprites ~11%, making the new lines ~12%.
+slower. On bridges 1-20 about 1 picture in 1 500 does (24 games of the made-up player), by
+~2 000 ticks as a rule; of a slow picture's work the river's lines are ~27%, the sprites ~12%,
+making the new lines ~14%.
 
 Memory: $4000 screen A, the variables and the stack; $6000 the Atari's RAM ($0000-$1FFF of
 it) with the port's tables in its holes; $8000 the program (bank 2; the code the start does
@@ -96,3 +95,9 @@ PNPROF, PNSLOW, PNOVER=file (where the time goes: `tools/slow.py`, `tools/over.p
 white in turn every n frames), PNLINES=file,
 PNWAV/PNWAVCPP=file (the AY's sound and the C++ port's, to listen to), PNSPR (the sprites'
 entries at the end). `pncheck -trd disk build frames out.ppm` boots a disk.
+
+PNOVLO/PNOVHI (more pictures in PNOVER), PNPHASE=1 (PNOVER's ticks by the cycle's part too),
+PNSPRB=1, PNSND=1, PNSKIP=1 (what leaving work out could save at best: the sprites' bytes over
+empty ones, the AY when POKEY is as before, the words already on the screen); `tools/routes.sh`
+(FRAMES=n) plays the made-up player's seeds 1-27 from bridge 1 and counts the slow pictures of
+all of them.

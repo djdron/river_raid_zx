@@ -154,6 +154,7 @@ Der Code des Spiels, eine Datei für beide Maschinen; was sich unterscheidet, st
 - `sound.asm`: hier nur `sound_driver` und `sound_random`; das `pokey_frame` des Next und der DMA stehen unter `ifdef NEXTBUILD`.
 - `sound_pulses.asm`, `sound_handlers.asm`, `pokey_ring.asm`: POKEYs Samples auf einem anderen Prozessor: das Programm der General Sound (`src/tsconf/gs/gs_pokey.asm`, `-DGSBUILD`) und der Ton auf dem Covox (`sound_covox.asm`) binden beide `pokey_ring.asm` ein; kein `mul` (Additionen), und der Zeiger des 17-Bit-Zählers läuft auf der Karte bei $C0 um (seine 16K an $C000), sonst bei $0000.
 - `display_objs.asm`, `render.asm`, `sprites.asm`, `load_rom.asm`, `unpack.asm`, `river_raid.asm`: jede Maschine hat ihre eigenen (hier in `src/tsconf/`, unten), mit den Namen des Next, wo sie dieselbe Arbeit tun; `ds_obj` schreibt den einen SFILE-Eintrag seines Slots (`spr_obj`) aus `obj_pic` (das des Next die beiden Sprites des Slots).
+- `vars_shared.asm`, `macros.inc`, `tables.inc`, `checks.asm`, `lz_unpack.asm`, `lr_msg.asm`, `dh_tables.asm`, `game_frame.asm`, `pics.asm`, `vars_pics.asm`, `pl_sprites.asm`, `line_bank.asm`, `char_sets.asm`, `ds_obj.inc`, `pokey_make.asm`, `snd_sum.asm`, `pokey_ch.inc`: was Next und TS-Conf (manches auch der Pentagon) gleich gemacht haben, eine Datei je Sache, hier in irgendeiner Seite mit Platz ([../CODE.de.md](../CODE.de.md), *Der maschinenseitige Code, den die Ports teilen*).
 
 Die gemeinsamen Routinen sind in [../CODE.de.md](../CODE.de.md) beschrieben; ihre Kosten hier stehen in der Tabelle oben.
 

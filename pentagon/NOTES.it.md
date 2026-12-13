@@ -85,9 +85,9 @@ ciclo.
   `rl_buf` tratto per tratto (`rl_run`), sopra la riga della decorazione (`pn_deco`, `dk_put` dalle
   decorazioni spostate all'avvio nel banco 1).
 - **Il suo codice** (`cl_line`): da destra a sinistra, una parola come quella in DE: `PUSH DE`;
-  $FFFF (nero): `PUSH BC` (BC = $FFFF mentre si disegna un'immagine); $AAAA (riva chiara):
-  `PUSH AF`; altrimenti `LD DE,nn` / `PUSH DE`. Poi `LD HL` con il codice della riga precedente
-  (la riga successiva dello schermo) e `JP (IY)`. Al massimo 65 byte.
+  $FFFF (nero): `PUSH BC` (BC = $FFFF mentre si disegna l'immagine); 0 (acqua): `PUSH AF`;
+  altrimenti `LD DE,nn` / `PUSH DE`. Poi `LD HL` con il codice della riga precedente (la riga
+  successiva dello schermo) e `JP (IY)`. Al massimo 65 byte.
 - **L'anello**: banco 3, $C000-$F4FF; il codice di ogni riga dopo il precedente (di nuovo
   dall'inizio dove la più lunga non ci starebbe), il suo posto in `ln_lo` / `ln_hi` secondo il
   numero di riga. Un'immagine ha bisogno delle 161 più nuove; una riga nuova prende il posto di
@@ -99,23 +99,31 @@ ciclo.
   (`at_go`, `at_rows`: blocchi propri); le prime 16 righe del fiume sono nere.
 - **Un'immagine** (`pic_draw`): banco 3 acceso; il suo primo salto si imposta quando cambia il
   tipo d'immagine (`at_kind`: a colori le righe di colore, altrimenti subito il fiume); BC $FFFF,
-  AF $AAAA; le righe 0-159 tramite un blocco (`pp_rows`, fatti all'avvio: `LD SP` con la fine
+  AF 0; le righe 0-159 tramite un blocco (`pp_rows`, fatti all'avvio: `LD SP` con la fine
   della riga nello schermo A, `LD IY` con il blocco successivo, `JP (HL)`), il codice della riga la
   scrive e salta indietro. Poi `spr_draw`.
-- **Righe semplici** (`cq_make`, `cq_body`): due rive o quattro (un'isola), le parole della
-  decorazione in un tratto di riva (`cq_deco`, `dk_putb`: il motivo della riva AND la sua
-  maschera, OR il suo disegno, in `rl_buf`; `cq_bank` le mette come `LD DE,nn` / `PUSH DE`), o
-  sopra la parola di un pezzo di riva (`dk_putbx`, `cq_bodyx`: quella parola sostituita in
-  `cq_pieces` mentre si fa il codice della riga, `cq_fix` la rimette; le rive gemelle di un'isola,
+- **Decorazioni** (`dk_gen`, all'avvio, nel banco 1): per ogni larghezza (3, 4, 5, 6, 8, 10 byte)
+  e 4 spostamenti (primo punto a 0, 4, 8, 12 nella sua parola; uno spostamento dispari si prende
+  come il pari successivo, 2 punti più a sinistra: `dk_find`) ogni fila è conservata come parole
+  già posate su ogni motivo della riva ($FF, 0, $DD, $77, $AA: il motivo AND la maschera, OR
+  l'immagine), 14 620 byte. La decorazione di una riga semplice è allora una copia LDI in `rl_buf`
+  (`dk_putb`), un altro motivo (quello della riga che lampeggia, $55) si calcola dalle file $FF e
+  0. `dk_find` ricorda la fila dell'ultima decorazione (`dkc_*`): la fila della riga successiva è
+  il blocco successivo, trovato dal suo posto.
+- **Righe semplici** (`cq_make`, `cq_body`): due rive o quattro (un'isola), le parole di una
+  decorazione in un tratto di riva (`cq_deco`, `dk_putb`; `cq_bank` le mette come
+  `LD DE,nn` / `PUSH DE`, le parole del tratto ai due lati sul posto, senza chiamata), o sopra la
+  parola di un pezzo di riva (`dk_putbx`, `cq_bodyx`: quella parola viene sostituita in
+  `cq_pieces` mentre si fa il codice della riga, `cq_fix` la rimette; le rive pari di un'isola
   `cq_bankb`), e un'isola stretta le cui due rive stanno in una parola (`cq_bodyj`, `cq_join`: la
-  parola da entrambe con `cr_masks`). La pagina dei pezzi secondo la fase della riga (`cq_hi4`, da
-  `rl_cache`).
-- **Costo**: in un'immagine lenta il codice delle righe ~39 100 cicli e i blocchi ~4 000; solo 15
-  `PUSH` per riga sarebbero ~26 400. Una riga nuova ~3 300 cicli (una semplice ~5 500 con la parte
-  del gioco); un'immagine ha al massimo 4 righe nuove. Una riga con decorazione ~2 500 in più
-  (~3 600 con una larga, la montagna dell'isola): le sue parole passano da `rl_buf` (il banco
-  delle decorazioni e quello dell'anello stanno entrambi a $C000), ogni parola nel codice
-  `LD DE,nn` / `PUSH DE`, la riga di colore di nuovo.
+  parola da entrambe secondo `cr_masks`, che deve iniziare a inizio pagina). La pagina dei pezzi
+  secondo la fase della riga (`cq_hi4`, secondo `rl_cache`).
+- **Costo**: in un'immagine lenta il codice delle righe ~38 700 cicli e i blocchi ~4 000; i soli 15
+  `PUSH` per riga sarebbero ~26 400. Una riga nuova ~5 300 cicli con la sua parte del gioco in
+  un'immagine lenta (~4 100 in media): lì 4 righe nuove, quasi sempre tutte con una decorazione
+  (le sue parole passano per `rl_buf`: il banco delle decorazioni e quello dell'anello stanno
+  entrambi a $C000; ognuna è un `LD DE,nn` / `PUSH DE` nel codice), e di nuovo una riga di
+  colore.
 
 ## Sprite
 - **Voci** (`sprites.asm`): una per slot d'oggetto (`ds_obj`, da `display`), una per giocatore
@@ -193,35 +201,53 @@ rumore: un ronzio. Dopo ogni fotogramma di gioco escono solo i registri cambiati
   `at_kind` dalla successiva (a colori le 16 righe sopra il fiume restano nere).
 
 ## Velocità
-A colori, il giocatore inventato dal ponte 5, senza potersi schiantare, 15 000 fotogrammi: 29
-immagini su 7 499 prendono 3 fotogrammi (26 in gioco); il loro lavoro (`PNOVER`, `tools/over.py`)
-~145 400 cicli a immagine contro 143 360 in 2 fotogrammi.
+A colori, sul Pentagon in Xpeccy+ (`pncheck`: immagini al secondo su 25, fotogrammi di gioco su
+50; il giocatore inventato non può schiantarsi; anche le prime 3 immagini di una prova, prima del
+gioco, sono lente):
 
-| parte | cicli |
-|---|---|
-| il codice delle righe (il fiume) | 39 100 |
-| `spr_draw` | 16 500 |
-| `display` | 10 700 |
-| fare le righe nuove (`cq_body`, `cq_bank`, `cq_make`, `cl_line`, `rl_make`, `dk_putb`, `draw_line`) | 16 000 |
-| `dh_pf` (i giocatori contro il fiume) | 5 100 |
-| i blocchi tra le righe | 4 000 |
-| `move_objects` | 3 500 |
-| `sp_set` | 3 200 |
-| l'attesa prima dell'immagine | 2 200 |
-| `at_build` | 1 900 |
-| `ds_edge_test` | 1 600 |
-| `dh_obj` | 1 400 |
+| prova | immagini | gioco | immagini lente |
+|---|---|---|---|
+| modalità demo, 3 000 fotogrammi | 25,0 | 47,4 | 0 su 1 499 |
+| dal ponte 1, 9 000 fotogrammi | 25,0 | 49,1 | 4 su 4 499 |
+| dal ponte 5, 15 000 fotogrammi | 25,0 | 49,4 | 6 su 7 499 |
+| dal ponte 80, 30 000 fotogrammi | 24,2 | 48,2 | 940 su 14 999 |
+| `-stress` dal ponte 80, 30 000 fotogrammi | 22,3 | 44,3 | 3 706 su 14 999 |
 
-Sui ponti 1-10 (il giocatore inventato, senza potersi schiantare, 9 000 fotogrammi) sono lente 7
-immagini su 4 500 in gioco: una quando si colpisce un ponte (+300 cicli) e sei sopra l'isola con
-la montagna del ponte 10 (da +600 a +5 600): le sue 4 righe nuove a immagine tutte con la
-decorazione larga (ognuna ~3 600 in più), gli slot spostati per un oggetto nuovo
-(`scroll_objects`, ~2 700).
+Un percorso mostra solo le sue immagini lente: stanno dove è caduto il lavoro. `tools/routes.sh`
+gioca i semi 1-27 dal ponte 1 e le conta tutte: una modifica si misura lì. Su 24 percorsi da
+18 500 fotogrammi (fino ai ponti 17-22): 148 immagini lente su 221 976 (una ogni 1 500), 22 sui
+ponti 1-10 e 126 su 11-20, sforamento di solito ~2 000 cicli (1,4%), al massimo ~10 900.
 
-`PNCYC` (fotogrammi, lavoro e attesa di ogni ciclo) e `tools/cycles.py` confrontano due build ciclo
-per ciclo sulla stessa partita; così è stato misurato ogni cambiamento qui sotto.
+Un'immagine lenta è il fiume a piena velocità (4 righe nuove: 142 su 148), una decorazione su
+tutte (114) e molti oggetti (6,1 a fotogramma contro 4,2) insieme: niente in essa è lento da solo.
+I suoi ~145 600 cicli per parti (`PNPHASE`): l'immagine 63 000 (codice delle righe, blocchi,
+`spr_draw`); display del primo fotogramma 14 900 (solo collisioni), del secondo 22 000 (con le voci
+degli sprite); la logica di ogni fotogramma ~19 000 (con 2 righe nuove); il resto di ognuno 3 800.
+Oltre l'immagine media: creazione delle righe +11 700 (la parte delle decorazioni +5 800), display
++9 800, sprite +5 400, logica di gioco +3 400, righe di colore +2 000.
 
-Cosa l'ha reso più veloce dalla prima versione (le parti del codice comune in
+| procedura | lenta | media |
+|---|---|---|
+| il codice delle righe (il fiume) | 38 700 | 37 000 |
+| `spr_draw` | 17 500 | 13 400 |
+| `display` | 11 300 | 7 900 |
+| `dh_pf` (giocatori contro il fiume) | 5 200 | 4 400 |
+| blocchi tra le righe | 4 000 | 4 000 |
+| `cq_body` | 3 500 | 500 |
+| `sp_set` | 3 400 | 2 400 |
+| `move_objects` | 3 400 | 2 800 |
+| `cq_bank` | 3 100 | 700 |
+| `dh_obj` | 2 400 | 700 |
+| `draw_line` | 2 100 | 1 100 |
+| `dk_find`, `dk_putb` | 2 100 | 300 |
+| `rl_make` | 1 900 | 900 |
+| `at_build` | 1 700 | 600 |
+| `ds_edge_test` | 1 700 | 500 |
+
+`test_ghost` della build di prova sono ~340 cicli a immagine che il gioco non ha. `PNCYC`
+(fotogrammi, lavoro e attesa di ogni giro) e `tools/cycles.py` confrontano due build giro per giro
+nella stessa partita.
+
 [../CODE.it.md](../CODE.it.md)): il controllo del bordo di un oggetto tiene per slot l'acqua più
 stretta sulle sue righe (`es_tab`: entrambi gli intervalli, la sua larghezza), anche mentre è
 tagliato alla fine del fiume, e si fa solo dove il gioco lo legge (`moveObjects`: un fotogramma
@@ -235,6 +261,12 @@ e tre gli sprite saltano i loro test di collisione (`ds_lmin`), le righe degli s
 dall'ultima e messe nelle parole di una riga semplice (anche sopra la parola di un pezzo di riva),
 le isole strette come righe semplici, i caratteri del pannello spostati in anticipo e la
 lancetta tolta con i byte sotto.
+
+Da allora: le file delle decorazioni sono conservate posate sui motivi della riva e copiate con
+LDI, la successiva si trova dal posto dell'ultima, i tratti di riva accanto senza chiamata; le
+parole dell'acqua sono `PUSH AF` (0); i numeri del pannello si confrontano prima con ciò che è già
+sullo schermo; il ciclo delle righe di colore con DJNZ; le code degli sprite in `dh_lists`
+srotolate.
 
 ## Provato e scartato
 - **Due schermi** (disegnare in B mentre si mostra A, scambio all'INT): così era il port prima.
@@ -258,8 +290,13 @@ lancetta tolta con i byte sotto.
 - **Acqua blu** (carta 1): i gradini degli attributi lungo la riva si notano troppo.
 - **Una formula d'attesa più stretta**: le immagini lente hanno già l'attesa minima; renderebbe
   solo meno frequenti le partenze anticipate (sopra) e più veloci le immagini veloci.
-- **Righe (parte di una) nell'attesa**: l'attesa in un'immagine lenta è in media ~3 500
-  (840-1 360 nella maggior parte), una riga ~5 500.
+- **Le file delle decorazioni come codice** (`LD DE,nn` / `PUSH DE` pronti, copiati con LDI nel
+  codice della riga invece che costruiti): dal banco 1 all'anello nel banco 3 non si copia
+  direttamente, perciò l'anello è stato spostato nella pagina $8000 (sotto). Solo la larghezza 10
+  (una montagna): l'immagine più lenta di un percorso sui ponti 1-10 con sforamento 2 012 → 1 718;
+  tutte le larghezze (come dati solo le file $FF e 0: 14 620 → 5 848 byte): nel rumore. Nelle
+  immagini lente la decorazione è quasi sempre larga 3, 2 parole a riga: la sua copia costava
+  poco.
 - **Una decorazione pronta per ognuno dei 3 motivi della riva** (le sue parole o il suo codice):
   18 000 o 36 000 byte invece dei 12 000 di maschere e disegni di ora (nel banco 1 ne restano
   ~4 300 liberi).
@@ -269,3 +306,38 @@ lancetta tolta con i byte sotto.
 - **`ds_edge_test` che prova prima l'intervallo dove l'oggetto era l'ultima volta**, l'acqua più
   stretta di ogni intervallo calcolata solo quando serve: le righe dell'intervallo 1 restavano
   indietro, e il caso tagliato alla fine del fiume (che conta su di esse) si perdeva: più lento.
+- **L'anello delle righe nella pagina $8000** (la fabbrica delle righe, le sue tabelle e il codice
+  del colore nel banco 3, il codice del pannello nel banco 6, `spr_draw` nei banchi 4, 6 e 7 allo
+  stesso indirizzo): i cambi di banco e la strada verso le tabelle del banco 0 costano 200-300
+  cicli a riga nuova; su 27 percorsi dei ponti 1-10 33 immagini lente contro 27, sforamento totale
+  100 100 cicli contro 83 400. Annullato.
+- **La fila di una decorazione direttamente dal banco 1** nel codice della riga: la copia in
+  `rl_buf` costa 32 cicli a parola; i cambi di banco e il calcolo del posto a riga costano di più.
+- **La risposta di `cq_make` per la riga successiva**: nelle immagini più pesanti dei ponti 1-10
+  nessuna di 71 righe ha ripetuto i numeri della precedente (le rive vanno in diagonale).
+- **Accelerare `cq_body`** (srotolare i tratti, scrivere motivo e pagina dei pezzi nel codice una
+  volta a riga, tabelle invece di aritmetica): nelle immagini lente i suoi tratti hanno 0-1 parola
+  (la decorazione occupa la riva), e ciò che guadagna una riga lo costa la preparazione.
+- **LDI in `cq_bank`** (il codice delle parole steso in anticipo): ~300-450 cicli nell'immagine più
+  pesante, e la parola di un pezzo di riva sotto una decorazione sposta i confini delle parole a
+  riga.
+- **Scrivere i byte degli sprite sopra quelli vuoti invece di OR**: sono il 77%, ma interamente
+  sopra byte vuoti stanno solo 3,3 sprite su 8,3 in un'immagine lenta: ~1 100 cicli nel caso
+  migliore, senza il controllo.
+- **Calcolare i registri AY solo quando il POKEY cambia**: cambia nel 96% dei fotogrammi delle
+  immagini lente.
+- **Lavoro del primo dei due fotogrammi solo per l'immagine**: non ce n'è: le voci degli sprite si
+  fanno solo nel secondo, display del primo fotogramma sono solo collisioni, la riga di colore si
+  fa una volta per blocco.
+- **Collisioni** (`display`, `dh_pf`, `dh_obj`, `dh_lists`: un quarto di un'immagine lenta) e
+  **`ds_edge_test`**: codice uniforme, tempo secondo il numero degli oggetti e delle loro righe
+  (+4 200 in un'immagine: un oggetto vicino alla riva, i suoi varchi più stretti si ricalcolano
+  sulle righe nuove, poi ogni riga secondo i numeri della linea): niente da tagliare.
+- **Non scrivere le parole già sullo schermo** (un secondo codice per riga: le parole diverse dalla
+  riga 4 prima): il 67% delle parole di un'immagine lenta è già al suo posto (13 700 cicli nel caso
+  migliore), ma un salto costa 27 cicli (`LD HL,-n` / `ADD HL,SP` / `LD SP,HL`: il codice di una
+  riga non conosce il suo posto), le righe toccate dagli sprite (la metà) vanno intere (restano
+  5 100), e il secondo codice, la marcatura delle righe degli sprite e la scelta costano
+  ~4 600-6 600: non resta nulla, e per i suoi 4-7K non c'è posto.
+- **Un'immagine ogni 3 fotogrammi dove non ce la fa, il gioco non aspetta**: il gioco scapperebbe
+  avanti all'immagine, e questa non lo raggiungerebbe più.

@@ -17,7 +17,10 @@
 //   function, a cycle's average; each bank's $C000- apart); PNOVER=file: each cycle longer
 //   than 2 frames, its ticks at each address (tools/over.py: by function; PNOVLO, PNOVHI: the
 //   pictures from PNOVLO to PNOVHI as well, numbered by their count; PNPHASE=1: by the cycle's
-//   part too, a third number); PNLINES=file: each river line
+//   part too, a third number); PNSPRB=1, PNSND=1, PNSKIP=1: a line a picture (SPR, SND, SKIP)
+//   on what leaving work out could save at best: spr_draw's bytes over empty ones, the AY's
+//   registers when POKEY's are as before, the lines' words on the screen already (each one's
+//   comment says its columns); PNLINES=file: each river line
 //   made (its 30 bytes, from its code: two builds' to compare); PNALL=1: all of a
 //   frame's differences; PNWAV=file: the AY's tones (its registers after each of the game's
 //   frames, as square waves), PNWAVCPP=file: the C++ port's pure tones (POKEY's channels
@@ -451,11 +454,11 @@ int main(int argc, char **argv) {
 	// frame's rest (gf_c), 1 the first frame's display (gf_a), 2 the wait and the picture, 3 its
 	// logic (gf_b), 4 its rest, 5 the second frame's display (the sprites' entries too), 6 its
 	// logic, 7 pic_start
-	// PNSPR=1: spr_draw's bytes put by OR or XOR over an empty byte (a plain store would do), by
+	// PNSPRB=1: spr_draw's bytes put by OR or XOR over an empty byte (a plain store would do), by
 	// picture kind (2 frames, longer): the bytes, the empty ones, the entries all of whose bytes
 	// are (the plane's, a ship's on the water), the ticks a store would save in those (OR, XOR
 	// (HL): 7; LD A,r before it: 4 more)
-	const bool sprOn = std::getenv("PNSPR") != nullptr;
+	const bool sprOn = std::getenv("PNSPRB") != nullptr;
 	const uint16_t sdLo = symbol(dir, "spr_draw"), sdHi = symbol(dir, "spr_draw_end"), sdOnAt = symbol(dir, "spr_draw.on");
 	long long spB[2] = {0, 0}, spE[2] = {0, 0}, spN[2] = {0, 0}, spCleanN[2] = {0, 0}, spSave[2] = {0, 0}, spSaveByte[2] = {0, 0}, spMask[2] = {0, 0};
 	long long curB = 0, curE = 0, curS = 0, picB = 0, picE = 0, picN = 0, picCleanN = 0, picSave = 0, picSaveByte = 0, picMask = 0;

@@ -88,9 +88,9 @@ Die vierte Spalte von `PNCYC` ist das Warten jedes Zyklus.
   Abschnitt für Abschnitt (`rl_run`), darüber die Dekorationszeile (`pn_deco`, `dk_put` aus den
   beim Start verschobenen Dekorationen in Bank 1).
 - **Ihr Code** (`cl_line`): von rechts nach links, ein Wort wie das in DE: `PUSH DE`; $FFFF
-  (schwarz): `PUSH BC` (BC = $FFFF, solange ein Bild gezeichnet wird); $AAAA (helles Ufer):
-  `PUSH AF`; sonst `LD DE,nn` / `PUSH DE`. Dann `LD HL` mit dem Code der vorigen Zeile (der
-  nächsten Bildschirmzeile) und `JP (IY)`. Höchstens 65 Bytes.
+  (schwarz): `PUSH BC` (BC = $FFFF, solange das Bild gezeichnet wird); 0 (Wasser): `PUSH AF`;
+  sonst `LD DE,nn` / `PUSH DE`. Dann `LD HL` mit dem Code der vorigen Zeile (der nächsten Zeile
+  des Bildschirms) und `JP (IY)`. Höchstens 65 Bytes.
 - **Der Ring**: Bank 3, $C000-$F4FF; der Code jeder Zeile nach dem vorigen (wieder von vorn, wo
   die längste nicht mehr passen würde), sein Platz in `ln_lo` / `ln_hi` nach der Zeilennummer.
   Ein Bild braucht die 161 neuesten; eine neue Zeile nimmt den Platz einer ~256 Zeilen alten.
@@ -101,23 +101,30 @@ Die vierte Spalte von `PNCYC` ist das Warten jedes Zyklus.
   zuerst aus (`at_go`, `at_rows`: eigene Blöcke); die obersten 16 Zeilen des Flusses sind schwarz.
 - **Ein Bild** (`pic_draw`): Bank 3 an; sein erster Sprung wird gesetzt, wenn sich die Art des
   Bildes ändert (`at_kind`: in Farbe die Farbzeilen, sonst gleich der Fluss); BC $FFFF, AF
-  $AAAA; die Zeilen 0-159 über einen Block (`pp_rows`, beim Start gemacht: `LD SP` mit dem Ende
+  0; die Zeilen 0-159 über einen Block (`pp_rows`, beim Start gemacht: `LD SP` mit dem Ende
   der Zeile in Bildschirm A, `LD IY` mit dem nächsten Block, `JP (HL)`), der Code der Zeile
   schreibt sie und springt zurück. Dann `spr_draw`.
-- **Einfache Zeilen** (`cq_make`, `cq_body`): zwei Ufer oder vier (eine Insel), die Wörter der
-  Dekoration in einem Uferstück (`cq_deco`, `dk_putb`: das Ufermuster AND ihre Maske, OR ihr
-  Bild, nach `rl_buf`; `cq_bank` setzt sie als `LD DE,nn` / `PUSH DE` ein), oder über dem Wort
-  eines Uferstücks (`dk_putbx`, `cq_bodyx`: dieses Wort in `cq_pieces` ersetzt, solange der Code
-  der Zeile entsteht, `cq_fix` setzt es zurück; die Zwillingsufer einer Insel `cq_bankb`), und
-  eine schmale Insel, deren zwei Ufer in einem Wort liegen (`cq_bodyj`, `cq_join`: das Wort aus
-  beiden durch `cr_masks`). Die Seite der Stücke nach der Phase der Zeile (`cq_hi4`, von
-  `rl_cache`).
-- **Kosten**: in einem langsamen Bild der Code der Zeilen ~39 100 Takte und die Blöcke ~4 000;
-  allein 15 `PUSH` je Zeile wären ~26 400. Eine neue Zeile ~3 300 Takte (eine einfache ~5 500 mit
-  dem Teil des Spiels); ein Bild hat höchstens 4 neue Zeilen. Eine Zeile mit Dekoration ~2 500
-  mehr (~3 600 mit einer breiten, dem Berg der Insel): ihre Wörter über `rl_buf` (die Bank der
-  Dekorationen und die des Rings liegen beide bei $C000), jedes Wort im Code `LD DE,nn` /
-  `PUSH DE`, die Farbzeile neu.
+- **Dekorationen** (`dk_gen`, beim Start, in Bank 1): für jede Breite (3, 4, 5, 6, 8, 10 Bytes)
+  und 4 Verschiebungen (erster Punkt 0, 4, 8, 12 in seinem Wort; eine ungerade Verschiebung wird
+  wie die nächste gerade genommen, 2 Punkte weiter links: `dk_find`) wird jede Reihe als Wörter
+  gespeichert, schon auf jedes Ufermuster gelegt ($FF, 0, $DD, $77, $AA: das Muster AND die Maske,
+  OR das Bild), 14 620 Bytes. Die Dekoration einer einfachen Zeile ist dann eine LDI-Kopie nach
+  `rl_buf` (`dk_putb`), ein anderes Muster (das der blinkenden Zeile, $55) wird aus den Reihen
+  $FF und 0 gerechnet. `dk_find` merkt sich die Reihe der letzten Dekoration (`dkc_*`): die Reihe
+  der nächsten Zeile ist der nächste Block, gefunden über ihren Platz.
+- **Einfache Zeilen** (`cq_make`, `cq_body`): zwei Ufer oder vier (eine Insel), die Wörter einer
+  Dekoration in einem Uferabschnitt (`cq_deco`, `dk_putb`; `cq_bank` setzt sie als
+  `LD DE,nn` / `PUSH DE`, die Wörter des Abschnitts zu beiden Seiten an Ort und Stelle, ohne
+  Aufruf), oder über dem Wort eines Uferstücks (`dk_putbx`, `cq_bodyx`: dieses Wort wird in
+  `cq_pieces` ersetzt, solange der Code der Zeile entsteht, `cq_fix` stellt es zurück; die geraden
+  Ufer einer Insel `cq_bankb`), und eine schmale Insel, deren zwei Ufer in einem Wort liegen
+  (`cq_bodyj`, `cq_join`: das Wort aus beiden nach `cr_masks`, das an einem Seitenanfang beginnen
+  muss). Die Seite der Stücke nach der Phase der Zeile (`cq_hi4`, nach `rl_cache`).
+- **Kosten**: in einem langsamen Bild der Code der Zeilen ~38 700 Takte und die Blöcke ~4 000;
+  allein 15 `PUSH` je Zeile wären ~26 400. Eine neue Zeile ~5 300 Takte samt ihrem Teil des Spiels
+  in einem langsamen Bild (~4 100 im Mittel): dort 4 neue Zeilen, fast immer alle mit Dekoration
+  (ihre Wörter über `rl_buf`: die Bank der Dekorationen und die Bank des Rings liegen beide auf
+  $C000; jedes ein `LD DE,nn` / `PUSH DE` im Code), und wieder eine Farbzeile.
 
 ## Sprites
 - **Einträge** (`sprites.asm`): einer pro Objekt-Slot (`ds_obj`, aus `display`), einer pro
@@ -198,34 +205,54 @@ Register ausgegeben (`ay_out`, `ay_shown`).
   ab dem nächsten (in Farbe bleiben die 16 Zeilen über dem Fluss schwarz).
 
 ## Geschwindigkeit
-In Farbe, der erfundene Spieler ab Brücke 5, unzerstörbar, 15 000 Frames: 29 Bilder von 7 499
-brauchen 3 Frames (26 im Spiel); ihre Arbeit (`PNOVER`, `tools/over.py`) ~145 400 Takte je Bild
-gegen 143 360 in 2 Frames.
+In Farbe, auf dem Pentagon in Xpeccy+ (`pncheck`: Bilder je Sekunde von 25, Spiel-Frames von 50;
+der erfundene Spieler unzerstörbar; die ersten 3 Bilder eines Laufs, vor dem Spiel, sind auch
+langsam):
 
-| Teil | Takte |
-|---|---|
-| der Code der Zeilen (der Fluss) | 39 100 |
-| `spr_draw` | 16 500 |
-| `display` | 10 700 |
-| neue Zeilen machen (`cq_body`, `cq_bank`, `cq_make`, `cl_line`, `rl_make`, `dk_putb`, `draw_line`) | 16 000 |
-| `dh_pf` (die Spieler gegen den Fluss) | 5 100 |
-| die Blöcke zwischen den Zeilen | 4 000 |
-| `move_objects` | 3 500 |
-| `sp_set` | 3 200 |
-| das Warten vor dem Bild | 2 200 |
-| `at_build` | 1 900 |
-| `ds_edge_test` | 1 600 |
-| `dh_obj` | 1 400 |
+| Lauf | Bilder | Spiel | langsame Bilder |
+|---|---|---|---|
+| Attract-Modus, 3 000 Frames | 25,0 | 47,4 | 0 von 1 499 |
+| ab Brücke 1, 9 000 Frames | 25,0 | 49,1 | 4 von 4 499 |
+| ab Brücke 5, 15 000 Frames | 25,0 | 49,4 | 6 von 7 499 |
+| ab Brücke 80, 30 000 Frames | 24,2 | 48,2 | 940 von 14 999 |
+| `-stress` ab Brücke 80, 30 000 Frames | 22,3 | 44,3 | 3 706 von 14 999 |
 
-Auf den Brücken 1-10 (der erfundene Spieler, unzerstörbar, 9 000 Frames) sind 7 Bilder von
-4 500 im Spiel langsam: eines beim Treffer einer Brücke (+300 Takte) und sechs über der Insel mit
-dem Berg an Brücke 10 (+600 bis +5 600): alle 4 neuen Zeilen je Bild mit der breiten Dekoration
-(jede ~3 600 mehr), die Slots für ein neues Objekt verschoben (`scroll_objects`, ~2 700).
+Eine Route zeigt nur ihre eigenen langsamen Bilder: sie liegen dort, wo die Arbeit hinfiel.
+`tools/routes.sh` spielt die Seeds 1-27 ab Brücke 1 und zählt sie alle: eine Änderung misst man
+dort. Über 24 Routen zu 18 500 Frames (bis Brücke 17-22): 148 langsame Bilder von 221 976 (eins
+in 1 500), 22 auf den Brücken 1-10 und 126 auf 11-20, meist ~2 000 Takte darüber (1,4 %),
+höchstens ~10 900.
 
-`PNCYC` (Frames, Arbeit und Warten jedes Zyklus) und `tools/cycles.py` vergleichen zwei Builds
-Zyklus für Zyklus im selben Spiel; so wurde jede Änderung unten gemessen.
+Ein langsames Bild ist der Fluss bei voller Geschwindigkeit (4 neue Zeilen: 142 von 148), eine
+Dekoration auf allen (114) und viele Objekte (6,1 je Frame gegen 4,2) zugleich: nichts darin ist
+für sich langsam. Seine ~145 600 Takte nach Teilen (`PNPHASE`): das Bild 63 000 (Code der Zeilen,
+Blöcke, `spr_draw`); display des ersten Frames 14 900 (nur Kollisionen), des zweiten 22 000 (mit
+den Sprite-Einträgen); die Logik jedes Frames ~19 000 (mit 2 neuen Zeilen); der Rest jedes 3 800.
+Über dem mittleren Bild: Erzeugung der Zeilen +11 700 (der Dekorationsteil +5 800), display
++9 800, Sprites +5 400, Spiellogik +3 400, Farbzeilen +2 000.
 
-Was es seit der ersten Version schneller gemacht hat (die Teile des gemeinsamen Codes in
+| Prozedur | langsam | Mittel |
+|---|---|---|
+| der Code der Zeilen (der Fluss) | 38 700 | 37 000 |
+| `spr_draw` | 17 500 | 13 400 |
+| `display` | 11 300 | 7 900 |
+| `dh_pf` (Spieler gegen den Fluss) | 5 200 | 4 400 |
+| Blöcke zwischen den Zeilen | 4 000 | 4 000 |
+| `cq_body` | 3 500 | 500 |
+| `sp_set` | 3 400 | 2 400 |
+| `move_objects` | 3 400 | 2 800 |
+| `cq_bank` | 3 100 | 700 |
+| `dh_obj` | 2 400 | 700 |
+| `draw_line` | 2 100 | 1 100 |
+| `dk_find`, `dk_putb` | 2 100 | 300 |
+| `rl_make` | 1 900 | 900 |
+| `at_build` | 1 700 | 600 |
+| `ds_edge_test` | 1 700 | 500 |
+
+`test_ghost` des Test-Builds sind ~340 Takte je Bild, die das Spiel nicht hat. `PNCYC` (Frames,
+Arbeit und Warten jedes Zyklus) und `tools/cycles.py` vergleichen zwei Builds Zyklus für Zyklus
+im selben Spiel.
+
 [../CODE.de.md](../CODE.de.md)): die Kantenprüfung eines Objekts hält pro Slot das schmalste
 Wasser auf seinen Zeilen (`es_tab`: beide Lücken, seine Breite), auch während es am Ende des
 Flusses abgeschnitten ist, und läuft nur dort, wo das Spiel sie liest (`moveObjects`: jeden
@@ -239,6 +266,12 @@ die Farbzeilen vor den Flusszeilen; die Reihen der Dekorationen aus der letzten 
 die Wörter einer einfachen Zeile gesetzt (auch über das Wort eines Uferstücks), schmale Inseln
 als einfache Zeilen, die Zeichen des Panels vorab verschoben und die Nadel über die Bytes unter
 ihr abgenommen.
+
+Seitdem: die Reihen der Dekorationen werden auf die Ufermuster gelegt gespeichert und per LDI
+kopiert, die nächste wird über den Platz der letzten gefunden, die Uferabschnitte daneben ohne
+Aufruf; die Wörter des Wassers sind `PUSH AF` (0); die Zahlen der Leiste werden erst mit dem
+verglichen, was schon auf dem Bildschirm steht; die Schleife der Farbzeilen über DJNZ; die Enden
+der Sprites in `dh_lists` ausgerollt.
 
 ## Versucht und verworfen
 - **Zwei Bildschirme** (in B zeichnen, während A gezeigt wird, Umschalten beim INT): so war der
@@ -263,8 +296,12 @@ ihr abgenommen.
 - **Blaues Wasser** (Papier 1): die Stufen der Attribute entlang des Ufers fallen zu sehr auf.
 - **Die Warte-Formel enger**: die langsamen Bilder haben schon das kleinste Warten; sie würde nur
   die zu frühen Starts (oben) seltener und die schnellen Bilder schneller machen.
-- **Zeilen (ein Teil einer) im Warten**: das Warten in einem langsamen Bild ist im Mittel ~3 500
-  (bei den meisten 840-1 360), eine Zeile ~5 500.
+- **Die Reihen der Dekorationen als Code** (fertige `LD DE,nn` / `PUSH DE`, per LDI in den Code
+  der Zeile kopiert statt gebaut): aus Bank 1 in den Ring in Bank 3 lässt sich nicht direkt
+  kopieren, darum wurde der Ring in Seite $8000 verlegt (unten). Nur Breite 10 (ein Berg): das
+  langsamste Bild einer Route auf den Brücken 1-10 von 2 012 auf 1 718 Takte darüber; alle Breiten
+  (als Daten nur die Reihen $FF und 0: 14 620 → 5 848 Bytes): im Rauschen. In den langsamen
+  Bildern ist die Dekoration meist Breite 3, 2 Wörter je Zeile: ihre Kopie kostete wenig.
 - **Eine Dekoration für jedes der 3 Ufermuster fertig gehalten** (ihre Wörter oder ihr Code):
   18 000 oder 36 000 Bytes statt der 12 000 aus Masken und Bildern jetzt (in Bank 1 sind ~4 300
   frei).
@@ -274,3 +311,38 @@ ihr abgenommen.
 - **`ds_edge_test` probiert zuerst die Lücke, in der das Objekt zuletzt war**, das schmalste
   Wasser jeder Lücke erst wenn nötig: die Zeilen von Lücke 1 blieben zurück, und der Fall am Ende
   des Flusses abgeschnitten (der auf sie baut) ging verloren: langsamer.
+- **Der Ring der Zeilen in Seite $8000** (die Fabrik der Zeilen, ihre Tabellen und der Farbcode in
+  Bank 3, der Code der Leiste in Bank 6, `spr_draw` in den Banken 4, 6 und 7 an derselben
+  Adresse): Bankwechsel und der Weg zu den Tabellen der Bank 0 kosten 200-300 Takte je neue
+  Zeile; über 27 Routen der Brücken 1-10 33 langsame Bilder gegen 27, zusammen 100 100 Takte
+  darüber gegen 83 400. Zurückgenommen.
+- **Die Reihe einer Dekoration direkt aus Bank 1** in den Code der Zeile: die Kopie nach `rl_buf`
+  kostet 32 Takte je Wort; Bankwechsel und die Platzrechnung je Zeile kosten mehr.
+- **Die Antwort von `cq_make` für die nächste Zeile**: in den schwersten Bildern der Brücken 1-10
+  hat keine von 71 Zeilen die Zahlen der vorigen wiederholt (die Ufer laufen schräg).
+- **`cq_body` beschleunigen** (Abschnitte ausrollen, Muster und Seite der Stücke einmal je Zeile in
+  den Code schreiben, Tabellen statt Arithmetik): in den langsamen Bildern haben seine Abschnitte
+  0-1 Wort (die Dekoration nimmt das Ufer ein), und was eine Zeile gewinnt, kostet die
+  Vorbereitung.
+- **LDI in `cq_bank`** (der Code der Wörter vorab ausgelegt): ~300-450 Takte im schwersten Bild,
+  und das Wort eines Uferstücks unter einer Dekoration verschiebt die Wortgrenzen je Zeile.
+- **Sprite-Bytes über leeren schreiben statt OR**: 77 % sind es, aber ganz über leeren Bytes liegen
+  nur 3,3 Sprites von 8,3 in einem langsamen Bild: ~1 100 Takte bestenfalls, ohne die Prüfung.
+- **Die AY-Register nur bei geändertem POKEY rechnen**: er ändert sich in 96 % der Frames der
+  langsamen Bilder.
+- **Arbeit des ersten der zwei Frames nur fürs Bild**: es gibt keine: die Sprite-Einträge entstehen
+  nur im zweiten, display des ersten Frames sind nur Kollisionen, die Farbzeile entsteht einmal je
+  Block.
+- **Kollisionen** (`display`, `dh_pf`, `dh_obj`, `dh_lists`: ein Viertel eines langsamen Bilds) und
+  **`ds_edge_test`**: gleichmäßiger Code, Zeit nach der Zahl der Objekte und ihrer Zeilen (+4 200
+  in einem Bild: ein Objekt am Ufer, seine engsten Lücken werden über die neuen Zeilen
+  nachgerechnet, dann jede Zeile nach den Zahlen der Linie): nichts zu streichen.
+- **Wörter nicht ausgeben, die schon auf dem Bildschirm stehen** (ein zweiter Code je Zeile: die
+  Wörter, die sich von der Zeile 4 früher unterscheiden): 67 % der Wörter eines langsamen Bilds
+  stehen schon (13 700 Takte bestenfalls), aber ein Sprung kostet 27 Takte
+  (`LD HL,-n` / `ADD HL,SP` / `LD SP,HL`: der Code einer Zeile kennt seinen Platz nicht), Zeilen,
+  die Sprites berühren (die Hälfte), gehen ganz (bleiben 5 100), und der zweite Code, das Markieren
+  der Sprite-Zeilen und die Wahl kosten ~4 600-6 600: es bleibt nichts, und für seine 4-7K ist
+  kein Platz.
+- **Ein Bild alle 3 Frames, wo es nicht reicht, das Spiel wartet nicht**: das Spiel liefe dem Bild
+  davon, und das holte es nicht mehr ein.

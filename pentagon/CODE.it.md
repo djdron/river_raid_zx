@@ -29,35 +29,36 @@ il perché in [NOTES.it.md](NOTES.it.md).
 ## I numeri
 
 Cicli a 3,5 MHz; un'immagine ha 2 fotogrammi, 143 360 cicli. `the work` di `pncheck` sono i cicli
-di un fotogramma fuori da HALT: ~52 300 nella modalità dimostrativa, ~54 700 col giocatore
-inventato dal ponte 80, ~54 700 con `-stress` dal ponte 80 (a colori). Le immagini lente (3
-fotogrammi) del giocatore inventato dal ponte 5, senza potersi schiantare, a colori
-(`PNOVER=file`, poi `tools/over.py file build/test.sym`): ~145 400 cicli a immagine.
+di un fotogramma fuori da HALT, a colori: ~51 000 in modalità demo, ~56 100 per il giocatore
+inventato dal ponte 1, senza potersi schiantare, ~61 000 dal ponte 80 e con `-stress` dal ponte 80.
+Le immagini lente (3 fotogrammi) di 24 percorsi del giocatore inventato dal ponte 1 fino al ~20,
+senza potersi schiantare (`PNOVER=file`, poi `tools/over.py file build/test.sym`): ~145 600 cicli
+a immagine; accanto l'immagine media.
 
-| routine | cicli | file |
-|---|---|---|
-| il codice delle righe (le righe del fiume) | 39 100 | (banco 3) |
-| `spr_draw` | 16 500 | spr_draw |
-| `display` | 10 700 | display_simple (comune) |
-| `dh_pf` | 5 100 | dh_pf (comune) |
-| `cq_body` | 4 800 | render_late |
-| i blocchi tra le righe (`pp_rows`) | 4 000 | (banco 5) |
-| `move_objects` | 3 500 | game (comune) |
-| `sp_set` | 3 200 | sprites |
-| `cq_bank` | 3 000 | render_late |
-| l'attesa prima di un'immagine (`main_frame`) | 2 200 | river_raid |
-| `dh_lists` | 2 200 | display_hits (comune) |
-| `draw_line` | 2 100 | river_gen (comune) |
-| `ds_obj` | 2 100 | sprites |
-| `at_build` | 1 900 | colour_a |
-| `rl_make` | 1 800 | render |
-| `cq_make` | 1 800 | render_late |
-| `scroll_objects` | 1 700 | game (comune) |
-| `ds_edge_test` | 1 600 | display_simple (comune) |
-| `sound_driver` | 1 500 | sound (comune) |
-| `dh_obj` | 1 400 | display_hits (comune) |
-| `dk_putb` | 1 200 | render |
-| `cl_line` | 1 200 | render |
+| procedura | lenta | media | file |
+|---|---|---|---|
+| il codice delle righe (le righe del fiume) | 38 700 | 37 000 | (banco 3) |
+| `spr_draw` | 17 500 | 13 400 | spr_draw |
+| `display` | 11 300 | 7 900 | display_simple (comune) |
+| `dh_pf` | 5 200 | 4 400 | dh_pf (comune) |
+| blocchi tra le righe (`pp_rows`) | 4 000 | 4 000 | (banco 5) |
+| `cq_body` | 3 500 | 500 | render_late |
+| `sp_set` | 3 400 | 2 400 | sprites |
+| `move_objects` | 3 400 | 2 800 | game (comune) |
+| `cq_bank` | 3 100 | 700 | render_late |
+| `dh_obj` | 2 400 | 700 | display_hits (comune) |
+| `ds_obj` | 2 200 | 1 500 | sprites |
+| `dh_lists` | 2 100 | 2 100 | display_hits (comune) |
+| `draw_line` | 2 100 | 1 100 | river_gen (comune) |
+| `rl_make` | 1 900 | 900 | render |
+| `at_build` | 1 700 | 600 | colour_a |
+| `cq_make` | 1 700 | 800 | render_late |
+| `ds_edge_test` | 1 700 | 500 | display_simple (comune) |
+| `sound_driver` | 1 500 | 1 500 | sound (comune) |
+| `scroll_objects` | 1 500 | 900 | game (comune) |
+| `dk_find` | 1 200 | 200 | render |
+| `cl_line` | 1 200 | 700 | render |
+| `dk_putb` | 1 000 | 100 | render |
 
 (`over.py` chiama una routine con l'etichetta globale più vicina sotto l'indirizzo; il codice nel
 banco 3 è «the lines' code», quello nei blocchi «(pic_draw blocks)». Il codice tardivo sta dove
@@ -67,6 +68,10 @@ immagine: lasciatela fuori.) `PNCYC=file` scrive i fotogrammi, il lavoro e l'att
 ciclo, e `tools/cycles.py old new` confronta due build ciclo per ciclo sulla stessa partita: i
 cicli lenti, il loro lavoro, quanto ha risparmiato ogni cambiamento.
 
+`PNOVLO`/`PNOVHI` aggiungono immagini a PNOVER, `PNPHASE=1` divide i suoi cicli per parti del giro
+(display, logica e resto di ogni fotogramma, l'immagine); `tools/routes.sh` conta le immagini
+lente sui semi 1-27 del giocatore inventato: un percorso mostra solo le sue.
+
 ## La memoria mentre il codice gira
 
 | indirizzo | banco | cosa |
@@ -75,22 +80,22 @@ cicli lenti, il loro lavoro, quanto ha risparmiato ogni cambiamento.
 | $5B00-$5C00 | 5 | la tabella IM 2 (257 byte $5C), il JP dell'interrupt a $5C5C |
 | $5C01-$5EBF | 5 | `rl_mask2`, `rl_mask` (sulla pagina di `rl_buf`), `rl_buf`, variabili, `ay_regs`, `ay_fpal`, `pl_trim`, `spr_tab` (a $5E00), `bl_tab` |
 | $5F00-$5FFF | 5 | lo stack |
-| $6000-$7FFF | 5 | la RAM dell'Atari ($0000-$1FFF); nei suoi buchi `ln_lo`, `ln_hi` ($0100, $0200), `rl_dots` ($0300), `ov_exp4` ($0600), le tabelle delle collisioni (HT, $0A00, $1000-$1FFF), `pp_rows` ($0B00-$0FFF) |
-| $8000-$91C6 | 2 | il programma: fotogramma, immagine, righe, variabili; `ov_exp2` |
-| $91C7-$959F | 2 | il codice tardivo (`render_late.asm`, copiato dal banco 4 alla fine dell'avvio) |
-| $91C7-$9B91 | 2 | codice e tabelle dell'avvio (finché il codice tardivo non ci va sopra) |
+| $6000-$7FFF | 5 | la RAM dell'Atari (il suo $0000-$1FFF); nei suoi buchi `ln_lo`, `ln_hi` ($0100, $0200), `rl_dots` ($0300), le variabili del codice comune (`vars_shared.asm`, $0400-$04BF), `ov_exp4` ($0600), tabelle delle collisioni (HT, $0A00, $1000-$1FFF), `pp_rows` ($0B00-$0FFF) |
+| $8000-$93F4 | 2 | il programma: fotogramma, immagine, righe, variabili; `ov_exp2` ($8D00), `cq_pieces` ($9000) |
+| $93F5-$9C23 | 2 | codice tardivo (`render_late.asm`, copiato dal banco 4 alla fine dell'avvio) |
+| $93F5-$9DD0 | 2 | codice e tabelle dell'avvio (finché il codice tardivo non ci va sopra) |
 | $9E00-$9FFF | 2 | `sd_rlo`, `sd_rhi`: il primo byte di ogni riga dello schermo |
-| $A000-$A32E | 2 | `spr_draw`, poi il codice del colore (`colour_a.asm`) e `at_rows` fino a $A4FF |
+| $A000-$A333 | 2 | `spr_draw`, poi il codice del colore (`colour_a.asm`) e `at_rows` ($A45E) fino a $A4FF |
 | $A500-$A7FF | 2 | `sx_dot` (il punto di un clock), `ay_noise` ($A600), `dk_tab` ($A700) |
 | $A800-$B3FF | 2 | `cq_road`: i pezzi di riva secondo la tonalità della riva (prima tabelle dell'avvio) |
 | $B400-$B48C | 2 | le variabili del colore e il loro stack, `ay_shown` |
 | $B48D-$BFFF | 2 | i dati della cartuccia |
-| $C000-$FCD2 | 0 | il gioco (fino a $E989), le tabelle delle righe (`eg_*`, sotto all'avvio il font del sistema, `bg_*`, `edge_*`, ...), variabili, `pn_font` |
+| $C000-$FD0B | 0 | il gioco (fino a $EA43), tabelle delle righe (`eg_*` con il font dell'OS sotto all'avvio, `bg_*`, `edge_*`, ...), variabili, `pn_font` ($FB09) |
 | $C000-$FEFF | 3 | il codice delle righe del fiume (l'anello, fino a $F4FF), il codice delle righe di colore (`AT_SLOTS`, $F500) |
 | $C000-$FBFF | 7 | `sm_map1/2/4`, le immagini degli oggetti `o1`, `o2`, `o4` |
-| $C000-$EAEF | 6 | `pn_wfont` (i caratteri allargati del pannello), le immagini dei giocatori `pl`, `pl_missile` |
-| $C000-$E6FF, $F000-$FB2D | 4 | i fotogrammi del carro con maschera; codice messo al suo posto all'avvio (`colour.asm`, e le immagini di `spr_draw`, del codice del colore, di `ay_noise`, del codice tardivo) |
-| $C000- | 1 | le decorazioni spostate (`dk_gen`) |
+| $C000-$EEEF | 6 | `pn_wfont` (caratteri allargati del pannello), immagini dei giocatori `pl`, `pl_missile`, `pn_wofont` (caratteri spostati di 4 punti) |
+| $C000-$E6FF, $F000-$FF8B | 4 | fotogrammi del carro armato con maschera; codice distribuito all'avvio (`colour.asm` e le immagini di `spr_draw`, del codice del colore, di `ay_noise`, del codice tardivo) |
+| $C000-$F91B | 1 | decorazioni spostate, posate su 5 motivi della riva (`dk_gen`) |
 
 ## Il ciclo
 
@@ -124,6 +129,12 @@ Uguali per tutte le macchine, tranne i punti sotto `PNBUILD`:
   `SLOT_FLAGS` secondo `SLOT_KIND` (IY + d in `display`).
 - `ay_one.asm`, `sound_ay_noise.asm`: il suono del Pentagon, comune con quello di TS-Conf e del
   Next a 3,5 MHz.
+- `vars_shared.asm`: le variabili del codice comune, qui nella pagina 4 della RAM dell'Atari
+  ($6400-$64BF: il gioco non la tocca), azzerate all'avvio; lì il banco non si cambia, perciò
+  `render_line` legge `span_top` e `road_row` con qualsiasi banco. `pokey_audf`, `pokey_audc`
+  accanto (su Next e TS-Conf devono stare prima di `snd_ch`).
+- `macros.inc`, `tables.inc`, `checks.asm`, `lz_unpack.asm` (in `unpack.asm`), `lr_msg.asm` (in
+  `load_rom.asm`), `dh_tables.asm`: come sulle altre macchine ([../CODE.it.md](../CODE.it.md)).
 
 ## river_raid.asm: l'avvio, il ciclo, l'INT
 
@@ -145,21 +156,21 @@ Uguali per tutte le macchine, tranne i punti sotto `PNBUILD`:
 | `display_done` | `gf_a` | Nel fotogramma di un'immagine: `rd_top` = `span_top`, `spr_players`. | |
 | `img_clear` | `spans_clear` | Il codice di ogni riga `black_code`, l'anello dall'inizio. | |
 | `render_line` | `push_line` | `rl_make` (banco 0: i numeri della riga, come farla); alla riga di mezzo di un blocco `at_make` (banco 4); banco 3: `cl_line`, poi `at_build` quando i colori del blocco sono nuovi; di nuovo banco 0. | |
-| `rl_make` | `render_line` | Gli 8 numeri della riga (i suoi intervalli d'acqua e di riva: `eg_*`, `bg_*` a `span_top`) in `rl_n`; i suoi motivi (`rl_banks`: le rive secondo tonalità e posto, i bordi secondo il bit 0 del posto; l'acqua vuota). Nessuna decorazione sul fiume: `rl_lines`. Altrimenti (`dk_find`) una riga semplice la cui decorazione sta sulle sue rive (`cq_make`, `cq_deco`, `dk_putb`, `dk_putbx`), o `rl_draw` in `rl_buf`, e sopra la sua riga (`dk_put`). | 1 800 |
+| `rl_make` | `render_line` | Gli 8 numeri della riga (varchi d'acqua e di riva: `eg_*`, `bg_*` secondo `span_top`) in `rl_n`; i suoi motivi (`rl_banks`: della riva secondo tinta e posto, dei bordi secondo il bit 0 del posto; acqua vuota). Nessuna decorazione sul fiume: `rl_lines`. Altrimenti (`dk_find`) una riga semplice la cui decorazione sta sulle sue rive (`cq_make`, `cq_deco`; le parole `dk_putb`, sopra la parola di un pezzo di riva `dk_putbx`), o `rl_draw` in `rl_buf` e sopra la sua fila (`dk_put`). | 1 900 |
 | `rl_lines` | `rl_make` | Una riga senza decorazione: `cq_make` (semplice), altrimenti `rr_make` (i suoi tratti). | |
 | `rr_make`, `rr_add` | `rl_lines` | I tratti della riga (riva, bordo, acqua) in ordine: il motivo di ciascuno (`rr_pat`) e il punto dove finisce (`rr_end`). | |
 | `cr_body`, `cw_emit` | `cl_line` | Il codice di una riga secondo i suoi tratti, da destra: parole intere un `LD DE,nn` (se DE non ha già lo stesso) e un `PUSH DE` ciascuna (`PUSH BC` $FFFF); una parola con fini di tratti: i motivi inseriti secondo `cr_masks`. | |
-| `rl_banks`, `rl_cache` | `rl_make` | Il motivo della riva secondo la luminosità del colore della riga (come l'Atari: i verdi, la strada del ponte: `rd_pats`, più scuro, più punti), il suo `PUSH` (`PUSH BC` $FFFF, `PUSH AF` $AAAA) e i pezzi delle sue rive (`cq_pieces`, 4 serie `cq_road`); ricalcolati solo quando cambia il colore. | |
+| `rl_banks`, `rl_cache` | `rl_make` | Il motivo della riva secondo la luminosità del colore della riga (come nell'Atari: i verdi, la strada del ponte: `rd_pats`, più scuro, più punti), il suo `PUSH` (`PUSH BC` $FFFF; per l'acqua `PUSH AF`, 0) e i pezzi delle sue rive (`cq_pieces`, 4 serie `cq_road`); ricalcolati solo quando il colore cambia. | |
 | `rl_draw` | `rl_make` | I 30 byte della riga in un solo passaggio da sinistra: riva, bordo di 4 clock da entrambi i lati di ogni intervallo d'acqua, acqua, ogni tratto fino alla sua fine (`rl_run`). | |
 | `rl_run` | `rl_draw` | Un tratto di un motivo dalla fine del precedente al clock A (`rl_dots`: il suo punto): il primo byte sotto una maschera (`rl_mask`, `rl_mask2`), i byte interi in mezzo con un salto in un riempimento srotolato, i punti dell'ultimo tenuti per il tratto successivo. | |
-| `dk_find`, `dk_put` | `rl_make` | La riga della decorazione su una riga (tramite il suo blocco spostato nel banco 1, `dk_gen`; l'ultimo tenuto: `dkc_*`), poi sulle parole di `rl_buf`: ciascuna AND con la maschera, OR con l'immagine (coppie di byte con una sola lettura). | |
-| `dk_putb` | `rl_make` | Le parole della decorazione di una riga semplice (`cq_w0` a `cq_w1`) in `rl_buf`: il motivo della riva (`rl_bank`) AND la sua maschera, OR il suo disegno, 2 byte a passo. | 1 200 |
+| `dk_find`, `dk_put` | `rl_make` | La fila di una decorazione sulla riga: i suoi blocchi nel banco 1 (`dk_tab`: secondo larghezza e posto del primo punto, uno spostamento dispari come il pari successivo, 2 punti più a sinistra); l'ultima è ricordata (`dkc_*`): la fila della riga successiva è il blocco successivo se il posto è quello atteso (`dkc_next`; byte e larghezza in un confronto a 16 bit), altrimenti la sua fila secondo (posto dei suoi byte − posto del primo) / W; le sue parole sul fiume (`cq_w0`, `cq_w1`, `dk_n`) e il salto nell'LDI (`dk_jp`). Poi (`dk_put`) sulle parole di `rl_buf`: ognuna OR la sua immagine, AND la sua fila $FF (maschera OR immagine). | 1 200 |
+| `dk_putb` | `rl_make` | Le parole di una decorazione su una riga semplice (da `cq_w0` a `cq_w1`) in `rl_buf`: la sua fila posata sul motivo della riva (`rl_bank`: $FF, $DD, $77, $AA), copiata con LDI (`dk_jp`, a gruppi di 10; il banco 1 resta, il banco 3 lo mette `render_line`); un altro motivo (quello della riga che lampeggia, $55): esso OR l'immagine, AND la fila $FF. | 1 000 |
 | `dk_putbx` | `rl_make` | `dk_putb`, poi allo stesso modo la parola del pezzo di riva sotto (`cq_ovw`) in `cq_ovm`, quella parola tolta dal tratto di riva (`cq_w0` o `cq_w1` spostato). | |
-| `cl_line` | `render_line` | Il codice di una riga al posto successivo dell'anello (dall'inizio dove la più lunga non ci starebbe), il suo posto in `ln_lo` / `ln_hi` secondo il numero. Lo fa `cq_body` (una riga semplice), `cr_body` (per tratti) o dalle parole di `rl_buf` (con una decorazione): da destra, una parola come in DE `PUSH DE`; $FFFF `PUSH BC`; $AAAA `PUSH AF`; altrimenti `LD DE,nn` / `PUSH DE`; poi `LD HL` con il codice della riga precedente, `JP (IY)`. | 2 500 |
+| `cl_line` | `render_line` | Il codice della riga nel posto successivo dell'anello (dall'inizio se il più lungo non ci sta), il suo posto in `ln_lo` / `ln_hi` per numero. Lo fanno `cq_body` (una riga semplice), `cr_body` (per tratti) o le parole di `rl_buf` (una decorazione sopra): da destra a sinistra, la parola in DE: `PUSH DE`; $FFFF: `PUSH BC`; 0 (acqua): `PUSH AF`; altrimenti `LD DE,nn` / `PUSH DE`; poi `LD HL` con il codice della riga precedente, `JP (IY)`. | 1 200 |
 | `sp_tank`, `sp_tk` | `spr_players`, `sp_set` | La voce del carro: il suo fotogramma con maschera (banco 4), disegnato attraverso di essa (SE_W 5). | |
 | `row_addr` | pannello, `pp_make` | Il primo byte del fiume della riga B nello schermo A. | |
 | `pic_start` | `main_frame` | Tutto nero (`pc_black`: i due fotogrammi di un reset) o no, a colori o no (`pc_colour`); `pc_code` il codice della riga in alto (`ln_lo` a `rd_top` o `black_code`); `PIC_READY`. | |
-| `pic_draw` | `main_frame` | Banco 3; `at_pic`; il suo primo salto (`pd_go`, impostato da `at_kind`): a colori `at_go` (le righe di colore, poi `pd_rows`), altrimenti `pd_rows`: HL il codice della riga in alto, BC $FFFF, AF $AAAA (`pd_af` con POP), `JP pp_rows`; a `pp_end` lo stack indietro, `spr_draw` (non sopra un'immagine tutta nera), banco 0. La prima immagine imposta gli attributi dello schermo A (`screen_attrs`). Dopo un'immagine tutta nera, un ciclo fino alla fine del fotogramma (`PIC_BLACK_PAD`), perché anche lei passi l'INT successivo. | 43 000 |
+| `pic_draw` | `main_frame` | Banco 3; `at_pic`; il suo primo salto (`pd_go`, lo imposta `at_kind`): a colori `at_go` (le righe di colore, poi `pd_rows`), altrimenti `pd_rows`: HL il codice della riga in alto, BC $FFFF, AF 0 (`pd_af` con POP), `JP pp_rows`; a `pp_end` lo stack torna, `spr_draw` (non sopra un'immagine tutta nera), banco 0. La prima immagine imposta gli attributi dello schermo A (`screen_attrs`). Dopo un'immagine tutta nera un ciclo fino alla fine del fotogramma (`PIC_BLACK_PAD`), perché anch'essa passi l'INT successivo. | 43 000 |
 | `black_code` | `pic_draw` | 15 `PUSH BC`, `JP (IY)`: una riga nera. | |
 | `char_put` | `pn_char` | Il carattere della posizione A del pannello, glifo L: le sue righe di 12 punti al suo byte nello schermo A, 8 righe senza ciclo (`CP_EVEN`: un byte e la metà sinistra del successivo da `pn_wfont`; `CP_ODD`: la metà destra di un byte e il successivo da `pn_wofont`, i glifi spostati di 4 punti all'avvio; banco 6). | |
 | `needle_put` | `pn_frame` | La lancetta del carburante (3 punti, 10 righe) al ciclo A con OR, tenendo i 20 byte sotto (`pn_under`, da `pn_uaddr`). | |
@@ -171,14 +182,14 @@ I posti delle immagini degli sprite (`SHAPES_FROM`, `O1_N`, `O2_N`, `O4_N`, `PL_
 
 ## render_late.asm: codice che all'avvio non serve
 
-Assemblato per $91C7 (dopo il codice fisso), tenuto nell'immagine del banco 4, copiato sopra il
+Assemblato per $93F5 (dopo il codice fisso), tenuto nell'immagine del banco 4, copiato sopra il
 codice dell'avvio da `lt_install`.
 
 | routine | da | cosa e come |
 |---|---|---|
 | `cq_make` | `rl_lines`, `rl_make` | Una riga semplice (come la riga dell'originale, $AA8C: tratti di byte interi, pezzi di bordo da una tabella secondo il loro posto nel byte): i primi punti delle sue rive (`cq_x`), 2 o 4 (`cq_k`), i pezzi dei motivi (`cq_hi4`); `cq_on` 0 se non è semplice (lampeggiante, un'isoletta, un bordo alla fine del fiume, due rive in una parola). `cq_on`: 0 non semplice (due bordi in una parola, tranne un'isola stretta), 1 semplice, 2 una decorazione sopra la parola di un pezzo di riva (`cq_deco`), 3 un'isola stretta (le sue due rive in una parola). |
 | `cq_body` | `cl_line` | Il codice di una riga semplice da destra: il tratto di parole intere di ogni riva (`CQ_RUN`: `LD DE,nn` e un `PUSH DE` ciascuna), il suo pezzo (1 o 2 parole `cq_pieces`), la riva fino all'inizio della riga (`cq_bank`). |
-| `cq_bank` | `cq_body` | Un tratto di riva di parole intere, con dentro le parole della decorazione da `rl_buf` (`cq_w0`–`cq_w1`). (`LD DE,nn` / `PUSH DE`) |
+| `cq_bank` | `cq_body` | Un tratto di riva di parole intere, le parole di una decorazione in esso da `rl_buf` (da `cq_w0` a `cq_w1`, ognuna `LD DE,nn` / `PUSH DE`), le parole del tratto ai due lati sul posto (`CQ_RUN`, senza chiamata). |
 | `cq_bodyx`, `cq_fix` | `cl_line` (`cq_on` 2) | `cq_body` con la parola del pezzo di riva sotto la decorazione sostituita in `cq_pieces` (`cq_ovp`, `cq_ovm`), rimessa dopo (`cq_fix`, dalla fine di `cq_body` modificata); le rive gemelle di un'isola: `cq_bankb`. |
 | `cq_bankb` | il tratto di mezzo di `cq_body` (`cq_ova`) | Il pezzo sostituito per una coppia di rive dell'isola, rimesso per l'altra, poi `cq_bank`. |
 | `cq_bodyj`, `cq_join` | `cl_line` (`cq_on` 3) | Un'isola stretta: la riva 3, la parola delle rive 2 e 1 da `cq_join` (`cr_masks`: i punti d'acqua tra loro), la parola sinistra della riva 1 se c'è, la riva 0, la riva fino all'inizio della riga. |
@@ -187,7 +198,7 @@ codice dell'avvio da `lt_install`.
 | `sd_base` | `spr_draw` | Il blocco delle immagini di un oggetto secondo dimensione, parità e spostamento (64 parole, in una pagina). |
 | `pl_base` | `sp_set` | Il blocco dei fotogrammi di un giocatore secondo parità e spostamento (16 parole). |
 
-## colour.asm (banco 4), colour_a.asm (a $A32F): il colore
+## colour.asm (banco 4), colour_a.asm (a $A334): il colore
 
 | routine | da | cosa e come |
 |---|---|---|
@@ -212,7 +223,7 @@ codice dell'avvio da `lt_install`.
 | `bd_make` | `start` | Le righe del ponte (tipo 14, `o4`, ogni spostamento) alternate AND con $77 e $DD. |
 | `rl_masks` | `start` | `rl_dots` (il punto di un clock), `rl_mask`, `rl_mask2`. |
 | `pn_widen` | `start` | I 64 caratteri del pannello (`pn_font`) larghi 12 punti in `pn_wfont` (banco 6). |
-| `dk_gen` | `start` | Le righe delle decorazioni, spostate, con maschere, nel banco 1 (`dk_tab`: secondo la larghezza e il posto del primo punto). |
+| `dk_gen` | `start` | Le file spostate delle decorazioni nel banco 1 (`dk_tab`: secondo larghezza e posto del primo punto): per ogni larghezza e 4 spostamenti (primo punto a 0, 4, 8, 12 nella parola) si calcolano maschera e immagine di ogni fila, poi la si conserva come 5 file di parole, ognuna sul suo motivo (`dg_pats`: $FF, 0, i motivi della riva $DD, $77, $AA; il motivo AND la maschera, OR l'immagine): 14 620 byte. |
 | `tk_make` | `start` | I fotogrammi del carro dalle righe di `pl` con una maschera (i suoi punti e i vicini, una riga in più sopra e sotto), spostati, nel banco 4. |
 | `zz_make` | `start`, dopo `tk_make` | Le righe dispari delle immagini al contrario (`o1`, `o2`, `pl`, `pl_missile`: secondo l'indirizzo della riga), perché `spr_draw` disegni le righe alternate. |
 
@@ -280,3 +291,11 @@ aereo.
   banco a $C000 nel nome di una routine).
 - `cycles.py`: due file `PNCYC` a confronto: fotogrammi e lavoro dei cicli, quelli lenti.
 - `beam.py`: le immagini di `PNBEAM` rispetto al raggio: la finestra di ciascuna e il suo inizio. (contato dal gestore dell'INT, 20-23 cicli dopo l'INT; i 17 989 del pennello sono la disposizione del Pentagon in Xpeccy+).
+- `routes.sh`: le immagini lente sui semi 1-27 del giocatore inventato dal ponte 1 (FRAMES
+  fotogrammi di gioco: 8 600 arrivano più o meno al ponte 10, 18 500 più o meno al 20), per seme, il
+  loro numero, la somma e la peggiore: il guadagno di una modifica si misura su tutti, non su un
+  percorso.
+- Le opzioni di misura di `pncheck`: PNOVLO/PNOVHI (più immagini in PNOVER), PNPHASE (i suoi cicli
+  per parti del giro), PNSPRB, PNSND, PNSKIP (una riga per immagine: quanto darebbe al massimo
+  saltare del lavoro: byte degli sprite sopra quelli vuoti, AY con POKEY invariato, parole già
+  sullo schermo).
