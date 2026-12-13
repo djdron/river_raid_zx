@@ -476,6 +476,13 @@ int main(int argc, char **argv) {
 	bool skPic = false; uint16_t skSp = 0; std::vector<char> skLine;
 	long long skLines = 0, skLinesNone = 0, skWords = 0, skSame = 0, skSave = 0;
 	long long skHist[16] = {0};   // (a picture's lines by their words to put)
+	const uint16_t skRenderAt = symbol(dir, "render_line"); int skNew = 0;   // (the picture's new lines: how far it scrolled)
+	// (a model nearer what the lines' code could do: a run of words left out costs 27 ticks (LD
+	// HL,-n: ADD HL,SP: LD SP,HL), so only runs of 3 or more, the last one free; skModW: any
+	// line; skModR: only the rows the last picture's sprites did not touch (skDirty of them did),
+	// those whole)
+	bool skTouched[2][192] = {{false}}; int skY = 0, skDirty = 0; long long skModW = 0, skModR = 0;
+	auto skRow = [](uint16_t a) { a -= 0x4000; return ((a >> 5) & 0xC0) | ((a >> 8) & 7) | ((a >> 2) & 0x38); };
 	auto skLineEnd = [&] {
 		if (skLine.empty()) return;
 		const int n = int(skLine.size());
@@ -483,6 +490,20 @@ int main(int argc, char **argv) {
 		for (int i = 0; i < n; i++) { if (!skLine[i]) { if (first < 0) first = i; last = i; } else same++; }
 		skLines++; skWords += n; skSame += same;
 		skHist[std::min(n - same, 15)]++;
+		{ long long m = 0;
+		  if (first < 0) m = 11 * n;
+		  else {
+			if (first >= 3) m += 11 * first - 27;
+			m += 11 * (n - 1 - last);
+			for (int i = first; i <= last; ) {
+				if (!skLine[i]) { i++; continue; }
+				int j = i; while (skLine[j]) j++;
+				if (j - i >= 3) m += 11 * (j - i) - 27;
+				i = j;
+			}
+		  }
+		  skModW += m;
+		  if (!skTouched[0][skY]) skModR += m; else skDirty++; }
 		if (first < 0) { skLinesNone++; skSave += 11 * n; }
 		else {
 			skSave += 11 * (first + n - 1 - last);
@@ -724,6 +745,7 @@ int main(int argc, char **argv) {
 			const long long t0 = comp->tickTotal;
 			const int bank0 = comp->mem->map[0xC0].num >> 6;   // (the bank at $C000 it ran in)
 			if (skipOn) {
+				if (pc0 == skRenderAt) skNew++;
 				if (pc0 == picDrawAt) skPic = true;
 				else if (pc0 == sdLo) { skLineEnd(); skPic = false; }
 				else if (skPic) {
@@ -731,11 +753,16 @@ int main(int argc, char **argv) {
 					const uint16_t sp = comp->cpu->regSP;
 					if ((op == 0xC5 || op == 0xD5 || op == 0xE5 || op == 0xF5) && sp > 0x4001 && sp <= 0x5800) {
 						const uint16_t v = op == 0xC5 ? comp->cpu->regBC : op == 0xD5 ? comp->cpu->regDE : op == 0xE5 ? comp->cpu->regHL : 0;   // (AF: the water's 0)
-						if (sp != skSp) skLineEnd();
+						if (sp != skSp) { skLineEnd(); skY = skRow(uint16_t(sp - 1)); }
 						skLine.push_back(v == uint16_t(memAt(uint16_t(sp - 2)) | memAt(uint16_t(sp - 1)) << 8));
 						skSp = uint16_t(sp - 2);
 					}
 				}
+			}
+			if (skipOn && pc0 >= sdLo && pc0 < sdHi) {   // (the rows this picture's sprites touch)
+				const uint8_t op = memAt(pc0);
+				const uint16_t hl = comp->cpu->regHL;
+				if ((op == 0xB6 || op == 0xAE || op == 0xA6) && hl >= 0x4000 && hl < 0x5800) skTouched[1][skRow(hl)] = true;
 			}
 			if (sprOn && pc0 >= sdLo && pc0 < sdHi) {
 				const uint8_t op = memAt(pc0);
@@ -830,11 +857,14 @@ int main(int argc, char **argv) {
 				if (skipOn) {
 					skLineEnd(); skPic = false;
 					if (lastCycle >= 0) {
-						std::printf("SKIP %d %d %lld %lld %lld %lld %lld", curFrame, k, skLines, skLinesNone, skWords, skSame, skSave);
+						std::printf("SKIP %d %d %lld %lld %lld %lld %lld %d %lld %lld %d", curFrame, k, skLines, skLinesNone, skWords, skSame, skSave, skNew, skModW, skModR, skDirty);
 						for (long long h : skHist) std::printf(" %lld", h);
 						std::printf("\n");
 					}
 					for (long long &h : skHist) h = 0;
+					skNew = 0; skModW = skModR = 0; skDirty = 0;
+					std::memcpy(skTouched[0], skTouched[1], sizeof skTouched[0]);
+					std::memset(skTouched[1], 0, sizeof skTouched[1]);
 					skLines = skLinesNone = skWords = skSame = skSave = 0;
 				}
 				if (sndOn && lastCycle >= 0) std::printf("SND %d %d %lld %lld %lld %lld\n", curFrame, k, sndN, sndSameN, sndTicks, sndSameTicks);
