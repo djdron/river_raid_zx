@@ -11,7 +11,7 @@
 ; bank 0's road_row), at_clear (img_clear's, the start's), at_install (colour_a.asm's code
 ; into its place, AT_CODE), and the start's code the page $8000 has no room for (B4_CALL)
 B4_BANK		equ 4
-B4_AT		equ $F000
+B4_AT		equ $E700
 	assert TK_AT + 16 * TK_N * 6 <= B4_AT
 AT_LAND		equ $20
 AT_MIXED	equ $28
@@ -141,15 +141,11 @@ at_clear:
 	ld (at_state),a
 	ret
 
-; colour_a.asm's code into AT_CODE, spr_draw (spr_draw.asm) into SPR_DRAW_AT (the start's tables done
+; colour_a.asm's code into AT_CODE (the start's tables done
 at_install:
 	ld hl,AT_CA_FROM
 	ld de,AT_CODE
 	ld bc,ca_end - ca_image
-	ldir
-	ld hl,SD_FROM			; spr_draw (spr_draw.asm)
-	ld de,spr_draw
-	ld bc,spr_draw_end - spr_draw
 	ldir
 	ld hl,AN_FROM			; ay_noise (sound_ay_noise.asm)
 	ld de,AY_NOISE_AT
@@ -391,3 +387,48 @@ at_make_rows:
 	inc d
 3:	djnz 1B
 	ret
+
+; (the start's: no room in page $8000) rl_run's masks (river_raid.asm: rl_mask, rl_mask2) and dots (render.asm: rl_dots: clock k
+; RL_CLOCK0 + k's k + (k + 1) / 2, k 0-160)
+rl_masks:
+	ld hl,rl_dots
+1:	ld a,l
+	sub RL_CLOCK0
+	jr nc,2F
+	xor a
+2:	cp 161
+	jr c,2F
+	ld a,160
+2:	ld c,a
+	inc a
+	srl a
+	add a,c
+	ld (hl),a
+	inc l
+	jr nz,1B
+	ld hl,rl_mask
+	ld a,$FF
+1:	ld (hl),a
+	inc l
+	srl a
+	jr nz,1B
+	ld de,rl_mask2
+	ld hl,rl_mask
+	ld b,8
+1:	ld c,(hl)
+	push hl
+	ld hl,rl_mask
+	push bc
+	ld b,8
+2:	ld a,(hl)
+	xor c
+	ld (de),a
+	inc e
+	inc l
+	djnz 2B
+	pop bc
+	pop hl
+	inc l
+	djnz 1B
+	ret
+

@@ -15,7 +15,8 @@
 //   ticks spent at each address (each bank's $C000- apart, as PNSLOW's); PNSLOW=file: the
 //   same for the cycles (a picture each) of 2 frames and those longer (tools/slow.py: by
 //   function, a cycle's average; each bank's $C000- apart); PNOVER=file: each cycle longer
-//   than 2 frames, its ticks at each address (tools/over.py: by function); PNLINES=file: each river line
+//   than 2 frames, its ticks at each address (tools/over.py: by function; PNOVLO, PNOVHI: the
+//   pictures from PNOVLO to PNOVHI as well, numbered by their count); PNLINES=file: each river line
 //   made (its 30 bytes, from its code: two builds' to compare); PNALL=1: all of a
 //   frame's differences; PNWAV=file: the AY's tones (its registers after each of the game's
 //   frames, as square waves), PNWAVCPP=file: the C++ port's pure tones (POKEY's channels
@@ -400,9 +401,9 @@ int main(int argc, char **argv) {
 	uint8_t *ram = comp->mem->ramData;
 	std::memset(ram, 0, MEM_128K);
 	std::memcpy(ram + kCodeBank * 0x4000, code.data(), 0x2000);
-	{ std::vector<uint8_t> b4;   // bank 4's code (colour.asm: at $F000)
+	{ std::vector<uint8_t> b4;   // bank 4's code (colour.asm: at B4_AT)
 		if (!readFile(dir + "/pn_page4.bin", b4) || b4.size() != 0x1000) { std::fprintf(stderr, "cannot read %s/pn_page4.bin\n", dir.c_str()); return 2; }
-		std::memcpy(ram + 4 * 0x4000 + 0x3000, b4.data(), 0x1000); }
+		std::memcpy(ram + 4 * 0x4000 + (symbol(dir, "B4_AT") & 0x3FFF), b4.data(), 0x1000); }
 	std::memcpy(ram + kCodeBank * 0x4000 + 0x2000, romData.data(), 0x2000);   // the cartridge at $A000
 	std::memcpy(ram + kGameBank * 0x4000, game0.data(), 0x4000);
 	comp->cpu->regPC = 0x8000;
@@ -719,8 +720,12 @@ int main(int argc, char **argv) {
 					const int w = k > 2;
 					slowN[w]++;
 					for (int k2 = 0; k2 < 16; k2++) { sprSum[w][k2][0] += sprCur[k2][0]; sprSum[w][k2][1] += sprCur[k2][1]; }
-					if (overFile && w) {   // this picture's frames, at each address
-						std::fprintf(overFile, "picture %d %d\n", curFrame, k);
+					static long cn = 0;   // (PNOVLO, PNOVHI: the pictures cn of them too, the longer or
+					cn++;                 // not, numbered by their count)
+					static const char *ovLo = std::getenv("PNOVLO");
+					static const long lo = ovLo ? std::atol(ovLo) : 0, hi = std::getenv("PNOVHI") ? std::atol(std::getenv("PNOVHI")) : -1;
+					if (overFile && (w || (cn >= lo && cn <= hi))) {   // this picture's frames, at each address
+						std::fprintf(overFile, "picture %ld %d\n", ovLo ? cn : long(curFrame), k);
 						for (int i : slowTouched) std::fprintf(overFile, "%05X %lld\n", i, slowCur[i]);
 					}
 					for (int i : slowTouched) { slowSum[w][i] += slowCur[i]; slowCur[i] = 0; }

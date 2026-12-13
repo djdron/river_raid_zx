@@ -258,7 +258,7 @@ lt_install:
 	jp restart
 resident_end:
 	display "page $8000 resident end: ",$
-	assert $ <= SPR_DRAW_AT	; (render.asm: spr_draw from there)
+	assert $ <= AT_CODE	; (colour_a.asm's from there)
 LATE_AT		equ resident_end
 
 ; The start (entry's), its code: where the lines' ring will be
@@ -302,7 +302,7 @@ start:
 	call shapes_make		; the cartridge's shapes made wide (render_init.asm)
 	call bd_make			; (render_init.asm: the bridge's dithered)
 	B4_CALL pp_make			; pic_draw's blocks (colour.asm)
-	call rl_masks
+	B4_CALL rl_masks
 	call pn_init			; the panel's characters (panel_pn.asm)
 	call pn_widen			; (render_init.asm)
 	call pd_init
@@ -314,7 +314,8 @@ start:
 	call rl_cache
 	call ay_tables			; the AY's tones (sound_ay.asm), quiet
 	call ay_off
-	B4_CALL at_install		; (colour.asm: spr_draw, the river's colours)
+	call sd_install			; spr_draw into banks 4, 6, 7 (render_init.asm)
+	B4_CALL at_install		; (colour.asm: the river's colours)
 	call ay_resend			; (all, then those changed alone: ay_one.asm)
 	BANK RING_BANK
 	call at_init_slots
@@ -336,8 +337,8 @@ start:
 	include "render_init.asm"
 code_end:				; (unpack.asm: RIVERRAI.C from there)
 	display "page $8000 end: ",$
-	assert $ <= AT_END && $ <= sd_rlo	; (the cartridge from $A000; spr_draw from SPR_DRAW_AT, put
-					; at the start's end; ay_fntsc, dk_tab past it)
+	assert $ <= AT_CODE && $ <= sd_rlo	; (the cartridge from $A000: colour_a.asm's code put
+					; there at the start's end; ay_fntsc, dk_tab past it)
 ay_fntsc	equ AT_END		; (NTSC's, made by ay_tables but not used:
 sx_dot		equ ay_fntsc		; over it sp_set's, colour.asm's at_install after ay_tables)
 	assert low sx_dot == 0
@@ -457,7 +458,7 @@ ca_image:
 	ent
 ca_end:
 sd_image:
-	disp SPR_DRAW_AT
+	disp SD_AT
 	include "spr_draw.asm"
 	ent
 AY_NOISE_AT	equ ay_fntsc + 256	; (over the cartridge's 6502 code, not used: dk_tab after it)
@@ -478,7 +479,7 @@ LT_FROM		equ B4_AT + lt_image - b4_image
 	display "late code end: ",lt_late_end
 	assert an_end <= dk_tab
 AN_FROM		equ B4_AT + an_image - b4_image
-AT_CODE		equ spr_draw_end	; (colour_a.asm's place, past spr_draw)
+AT_CODE		equ $A000		; (colour_a.asm's place: over the cartridge's 6502 code, not used)
 AT_CA_FROM	equ B4_AT + ca_image - b4_image
 SD_FROM		equ B4_AT + sd_image - b4_image
 sd_rlo		equ $9E00		; spr_draw's: a row's first byte's low, high (+ 256; past the

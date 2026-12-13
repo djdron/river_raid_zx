@@ -552,50 +552,6 @@ pl_make:
 	or a
 	ret
 
-; rl_run's masks (river_raid.asm: rl_mask, rl_mask2) and dots (render.asm: rl_dots: clock k
-; RL_CLOCK0 + k's k + (k + 1) / 2, k 0-160)
-rl_masks:
-	ld hl,rl_dots
-1:	ld a,l
-	sub RL_CLOCK0
-	jr nc,2F
-	xor a
-2:	cp 161
-	jr c,2F
-	ld a,160
-2:	ld c,a
-	inc a
-	srl a
-	add a,c
-	ld (hl),a
-	inc l
-	jr nz,1B
-	ld hl,rl_mask
-	ld a,$FF
-1:	ld (hl),a
-	inc l
-	srl a
-	jr nz,1B
-	ld de,rl_mask2
-	ld hl,rl_mask
-	ld b,8
-1:	ld c,(hl)
-	push hl
-	ld hl,rl_mask
-	push bc
-	ld b,8
-2:	ld a,(hl)
-	xor c
-	ld (de),a
-	inc e
-	inc l
-	djnz 2B
-	pop bc
-	pop hl
-	inc l
-	djnz 1B
-	ret
-
 ; The panel's characters (pn_init's pn_font, bank 0) made wide into pn_wfont (PL_BANK), and
 ; moved 4 dots on into pn_wofont (char_put's odd ones): each
 ; row's 8 dots 12 (S1_EVEN's), through D3's place (render.asm: the start's, done with)
@@ -1151,6 +1107,29 @@ zz_make:
 	dec de
 	dec de
 	ret
+
+; spr_draw (sd_image, in bank 4's) to SD_AT in banks TK_BANK, PL_BANK and SPR_BANK, through
+; AT_CODE (colour_a.asm's put there after: at_install)
+sd_install:
+	BANK B4_BANK
+	ld hl,SD_FROM
+	ld de,AT_CODE
+	ld bc,spr_draw_end - SD_AT
+	ldir
+	BANK TK_BANK
+	call .put
+	BANK PL_BANK
+	call .put
+	BANK SPR_BANK
+	call .put
+	BANK GAME_BANK
+	ret
+.put	ld hl,AT_CODE
+	ld de,SD_AT
+	ld bc,spr_draw_end - SD_AT
+	ldir
+	ret
+	assert TK_BANK == B4_BANK && B4_AT + b4_end - b4_image <= SD_AT
 
 ; The tank's frames (pl_trim's 10-17, pl's rows: after pl_make) with a mask, by AND then OR
 ; (spr_draw's SE_W 5: seen on any pattern): in TK_BANK by block b (8 p + s, as pl's: TK_N 6

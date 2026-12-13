@@ -1121,6 +1121,8 @@ pic_start:
 ; rows 0-159 from the top down, a block each
 ; (pp_rows): the stack at its end, back there at the next block (IY; past the last, pp_end),
 ; its line's code (HL: each line's code puts the next's there). Then the sprites
+sd_go:	BANK SPR_BANK			; (spr_draw: in banks 4, 6, 7 at SD_AT)
+	jp spr_draw
 pic_draw:
 	TM_COLOUR TM_APPLY
 	BANK RING_BANK			; (the lines' code at $C000)
@@ -1137,7 +1139,7 @@ pd_jp	jp pp_rows			; (pic_start's: the first row's block)
 pp_end	ld sp,(pc_sp)
 	ld a,(pc_black)			; the sprites over it (none over black)
 	or a
-	call z,spr_draw
+	call z,sd_go
 	BANK GAME_BANK
 	ld a,(pc_black)			; all black: its rows ~32 000 ticks, made longer than a
 	or a				; frame, so it passes the next INT as the others do (the
@@ -1191,8 +1193,8 @@ O4_N		equ 80			; quadruples
 PL_N		equ 207			; the players' rows
 SPR_BANK	equ 7
 PL_BANK		equ 6
-SPR_DRAW_AT	equ $A000		; spr_draw (render_init.asm: put there at the start's end, over
-					; the cartridge's 6502 code, not used)
+SD_AT		equ $FC00		; spr_draw (spr_draw.asm, sd_base first): the same code there in
+					; TK_BANK, PL_BANK and SPR_BANK (it switches between them; sd_install)
 TK_BANK		equ 4			; the tank's frames with their mask (tk_make)
 TK_AT		equ $C000
 TK_N		equ 8 * 13		; (its rows: 8 frames, 11 rows at most + 2)
@@ -1389,9 +1391,9 @@ needle_off:
 	ret
 
 ; ------------------------------------------------------------------------------------------
-; The sprites' entries (sprites.asm) into screen A: spr_draw (render_init.asm) at SPR_DRAW_AT
-; (bank 2, over the cartridge's 6502 code, before ay_fntsc)
-	assert spr_draw_end <= ay_fntsc
+; The sprites' entries (sprites.asm) into screen A: spr_draw (spr_draw.asm) at SD_AT in banks
+; TK_BANK, PL_BANK and SPR_BANK (sd_install)
+	assert o4 + 8 * O4_N * 7 <= SD_AT && pn_wofont + 64 * 16 <= SD_AT && spr_draw_end <= $10000
 
 	align 256
 ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:
