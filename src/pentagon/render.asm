@@ -105,7 +105,7 @@ render_line:
 2:	call bank_colour
 	ld (rl_green),a
 1:	BANK RING_BANK			; (render_fac.asm's: the lines' factory)
-	call rl_make			; (its bank: RING_BANK's, or dk_putb's 1)
+	call rl_make			; (RING_BANK in after it: dk_putb's, dk_put's too)
 	ld a,(span_top)			; a block's middle line: its cells' row's colours (colour.asm:
 	ld (at_top),a			; bank 4; span_top, road_row in vars_shared.asm: never out)
 	and 7
@@ -115,8 +115,8 @@ render_line:
 	ld (at_road),a
 	BANK B4_BANK
 	call at_make
-1:	BANK RING_BANK
-	ld a,(span_top)			; (its number)
+	BANK RING_BANK
+1:	ld a,(span_top)			; (its number)
 	call cl_line
 	ld a,(at_done)			; (at_make's) its cells' rows' code (colour_a.asm)
 	cp $FF
@@ -173,12 +173,13 @@ dk_putb:
 	add hl,bc
 	cp $AA
 	jr nz,.any
-.cp	ld ix,(dk_jp)			; (dk_n LDIs; bank 1 left in: render_line's)
+.cp	ld ix,(dk_jp)			; (dk_n LDIs; RING_BANK back: render_line's)
 	jp (ix)
 .ldi	rept 10
 	ldi
 	endr
 .ldi_end
+	BANK RING_BANK
 	ret
 	assert high dk_putb.ldi == high dk_putb.ldi_end
 .any	ld hl,(dk_m)			; (another (a flashing line's $55): (it OR the picture) AND
@@ -196,7 +197,7 @@ dk_putb:
 	inc ix
 	inc e
 	djnz 1B
-	ret
+	jr .ldi_end
 
 ; (cq_bank's) B words from cq_w1 down: dk_putb's row as code (dk_cv - 4 cq_w1 on, in bank
 ; dk_cbank) into the code at HL, by LDIs; RING_BANK back (C kept)
@@ -351,7 +352,7 @@ dk_putbx:
 	inc (hl)
 	jr 2F
 1:	dec (hl)
-2:	BANK GAME_BANK
+2:	BANK RING_BANK
 	ret
 
 ; The decoration's row (dk_find's) on rl_buf's words (rl_draw's line): each (OR its picture)
@@ -382,7 +383,7 @@ dk_put:
 	inc ix
 	inc e
 	djnz 1B
-	BANK GAME_BANK
+	BANK RING_BANK
 	ret
 
 ; DE: river row B's first byte in screen A (A spent)
