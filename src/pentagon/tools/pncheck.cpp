@@ -460,6 +460,13 @@ int main(int argc, char **argv) {
 	long long spB[2] = {0, 0}, spE[2] = {0, 0}, spN[2] = {0, 0}, spCleanN[2] = {0, 0}, spSave[2] = {0, 0}, spSaveByte[2] = {0, 0}, spMask[2] = {0, 0};
 	long long curB = 0, curE = 0, curS = 0, picB = 0, picE = 0, picN = 0, picCleanN = 0, picSave = 0, picSaveByte = 0, picMask = 0;
 	auto sprEntryEnd = [&] { if (curB) { picN++; picB += curB; picE += curE; if (curB == curE) { picCleanN++; picSave += curS; } } curB = curE = curS = 0; };
+	// PNSND=1: ay_frame (POKEY's registers into the AY's, out) each frame: its ticks, and whether
+	// pokey_audf, pokey_audc are as the frame before (the AY's the same then: nothing to do); a
+	// picture a line: its ay_frames, those the same, all their ticks, the same ones' ticks
+	const bool sndOn = std::getenv("PNSND") != nullptr;
+	const uint16_t ayFrameAt = symbol(dir, "ay_frame"), stepDoneAt = symbol(dir, "step_done"), pokeyAt = symbol(dir, "pokey_audf");
+	uint8_t sndLast[8] = {0xFF}; long long sndT0 = -1; bool sndSame = false;
+	long long sndN = 0, sndSameN = 0, sndTicks = 0, sndSameTicks = 0;
 	const bool phaseOn = std::getenv("PNPHASE") != nullptr;
 	static std::vector<long long> phCur(phaseOn ? 8 * 0x80000 : 1);
 	static std::vector<int> phTouched;
@@ -700,6 +707,21 @@ int main(int argc, char **argv) {
 			}
 			compExec(comp);
 			if (sprOn && comp->cpu->regPC == sdOnAt) sprEntryEnd();
+			if (sndOn) {
+				if (comp->cpu->regPC == ayFrameAt && sndT0 < 0 && (comp->mem->map[0xC0].num >> 6) == kGameBank) {   // (bank 0's)
+					uint8_t now[8];
+					for (int i = 0; i < 8; i++) now[i] = memAt(uint16_t(pokeyAt + i));
+					sndSame = !std::memcmp(now, sndLast, 8);
+					std::memcpy(sndLast, now, 8);
+					sndT0 = comp->tickTotal;
+				}
+				else if (comp->cpu->regPC == stepDoneAt && sndT0 >= 0) {
+					const long long d = comp->tickTotal - sndT0;
+					sndN++; sndTicks += d;
+					if (sndSame) { sndSameN++; sndSameTicks += d; }
+					sndT0 = -1;
+				}
+			}
 			if (profPath) prof[pc0 + (pc0 >= 0xC000 ? bank0 * 0x10000 : 0)] += comp->tickTotal - t0;
 			if ((slowPath || overFile) && !comp->cpu->flgHALT) {
 				const int i = pc0 + (pc0 >= 0xC000 ? bank0 * 0x10000 : 0);
@@ -763,6 +785,8 @@ int main(int argc, char **argv) {
 					std::printf("SPR %d %d %lld %lld %lld %lld %lld %lld\n", curFrame, k, picB, picE, picN, picCleanN, picSave, picSaveByte);
 				}
 				picB = picE = picN = picCleanN = picSave = picSaveByte = picMask = 0;
+				if (sndOn && lastCycle >= 0) std::printf("SND %d %d %lld %lld %lld %lld\n", curFrame, k, sndN, sndSameN, sndTicks, sndSameTicks);
+				sndN = sndSameN = sndTicks = sndSameTicks = 0;
 				if ((slowPath || overFile) && lastCycle >= 0) {
 					const int w = k > 2;
 					slowN[w]++;
