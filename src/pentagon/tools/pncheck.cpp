@@ -16,7 +16,8 @@
 //   same for the cycles (a picture each) of 2 frames and those longer (tools/slow.py: by
 //   function, a cycle's average; each bank's $C000- apart); PNOVER=file: each cycle longer
 //   than 2 frames, its ticks at each address (tools/over.py: by function; PNOVLO, PNOVHI: the
-//   pictures from PNOVLO to PNOVHI as well, numbered by their count); PNLINES=file: each river line
+//   pictures from PNOVLO to PNOVHI as well, numbered by their count; PNPHASE=1: by the cycle's
+//   part too, a third number); PNLINES=file: each river line
 //   made (its 30 bytes, from its code: two builds' to compare); PNALL=1: all of a
 //   frame's differences; PNWAV=file: the AY's tones (its registers after each of the game's
 //   frames, as square waves), PNWAVCPP=file: the C++ port's pure tones (POKEY's channels
@@ -446,6 +447,15 @@ int main(int argc, char **argv) {
 	FILE *overFile = overPath ? std::fopen(overPath, "w") : nullptr;
 	static long long slowCur[0x80000], slowSum[2][0x80000];   // (+ $10000 n: bank n's $C000-, n > 0)
 	static std::vector<int> slowTouched;
+	// PNPHASE=1: PNOVER's ticks by the cycle's part too (a third number a line): 0 the last
+	// frame's rest (gf_c), 1 the first frame's display (gf_a), 2 the wait and the picture, 3 its
+	// logic (gf_b), 4 its rest, 5 the second frame's display (the sprites' entries too), 6 its
+	// logic, 7 pic_start
+	const bool phaseOn = std::getenv("PNPHASE") != nullptr;
+	static std::vector<long long> phCur(phaseOn ? 8 * 0x80000 : 1);
+	static std::vector<int> phTouched;
+	int phase = 0, phA = 0, phB = 0;
+	const uint16_t gfaAt = symbol(dir, "gf_a"), gfbAt = symbol(dir, "gf_b"), gfcAt = symbol(dir, "gf_c"), phWaitAt = symbol(dir, "main_frame.wait"), picStartAt = symbol(dir, "pic_start");
 	long slowN[2] = {};
 	static long long prof[0x80000];
 	const uint16_t lineHook = uint16_t(code[3] | code[4] << 8), irqAt = symbol(dir, "irq");
@@ -675,6 +685,16 @@ int main(int argc, char **argv) {
 				const int i = pc0 + (pc0 >= 0xC000 ? bank0 * 0x10000 : 0);
 				if (!slowCur[i]) slowTouched.push_back(i);
 				slowCur[i] += comp->tickTotal - t0;
+				if (phaseOn) {
+					if (pc0 == gfaAt) phase = phA++ ? 5 : 1;
+					else if (pc0 == phWaitAt) phase = 2;
+					else if (pc0 == gfbAt) phase = phB++ ? 6 : 3;
+					else if (pc0 == gfcAt && phA) phase = 4;
+					else if (pc0 == picStartAt) phase = 7;
+					const int j = i + phase * 0x80000;
+					if (!phCur[j]) phTouched.push_back(j);
+					phCur[j] += comp->tickTotal - t0;
+				}
 			}
 			const uint16_t pc = comp->cpu->regPC;
 			// (the INT's return to a hook is not a second visit: an INT that came just as the
@@ -726,8 +746,10 @@ int main(int argc, char **argv) {
 					static const long lo = ovLo ? std::atol(ovLo) : 0, hi = std::getenv("PNOVHI") ? std::atol(std::getenv("PNOVHI")) : -1;
 					if (overFile && (w || (cn >= lo && cn <= hi))) {   // this picture's frames, at each address
 						std::fprintf(overFile, "picture %ld %d\n", ovLo ? cn : long(curFrame), k);
-						for (int i : slowTouched) std::fprintf(overFile, "%05X %lld\n", i, slowCur[i]);
+						if (phaseOn) for (int j : phTouched) std::fprintf(overFile, "%05X %lld %d\n", j % 0x80000, phCur[j], j / 0x80000);
+						else for (int i : slowTouched) std::fprintf(overFile, "%05X %lld\n", i, slowCur[i]);
 					}
+					if (phaseOn) { for (int j : phTouched) phCur[j] = 0; phTouched.clear(); phase = 0; phA = phB = 0; }
 					for (int i : slowTouched) { slowSum[w][i] += slowCur[i]; slowCur[i] = 0; }
 					slowTouched.clear();
 				}
