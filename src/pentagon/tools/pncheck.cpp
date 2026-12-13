@@ -451,6 +451,15 @@ int main(int argc, char **argv) {
 	// frame's rest (gf_c), 1 the first frame's display (gf_a), 2 the wait and the picture, 3 its
 	// logic (gf_b), 4 its rest, 5 the second frame's display (the sprites' entries too), 6 its
 	// logic, 7 pic_start
+	// PNSPR=1: spr_draw's bytes put by OR or XOR over an empty byte (a plain store would do), by
+	// picture kind (2 frames, longer): the bytes, the empty ones, the entries all of whose bytes
+	// are (the plane's, a ship's on the water), the ticks a store would save in those (OR, XOR
+	// (HL): 7; LD A,r before it: 4 more)
+	const bool sprOn = std::getenv("PNSPR") != nullptr;
+	const uint16_t sdLo = symbol(dir, "spr_draw"), sdHi = symbol(dir, "spr_draw_end"), sdOnAt = symbol(dir, "spr_draw.on");
+	long long spB[2] = {0, 0}, spE[2] = {0, 0}, spN[2] = {0, 0}, spCleanN[2] = {0, 0}, spSave[2] = {0, 0}, spSaveByte[2] = {0, 0}, spMask[2] = {0, 0};
+	long long curB = 0, curE = 0, curS = 0, picB = 0, picE = 0, picN = 0, picCleanN = 0, picSave = 0, picSaveByte = 0, picMask = 0;
+	auto sprEntryEnd = [&] { if (curB) { picN++; picB += curB; picE += curE; if (curB == curE) { picCleanN++; picSave += curS; } } curB = curE = curS = 0; };
 	const bool phaseOn = std::getenv("PNPHASE") != nullptr;
 	static std::vector<long long> phCur(phaseOn ? 8 * 0x80000 : 1);
 	static std::vector<int> phTouched;
@@ -679,7 +688,18 @@ int main(int argc, char **argv) {
 			const uint16_t pc0 = comp->cpu->regPC;
 			const long long t0 = comp->tickTotal;
 			const int bank0 = comp->mem->map[0xC0].num >> 6;   // (the bank at $C000 it ran in)
+			if (sprOn && pc0 >= sdLo && pc0 < sdHi) {
+				const uint8_t op = memAt(pc0);
+				if (op == 0xB6 || op == 0xAE) {
+					const uint8_t before = memAt(uint16_t(pc0 - 1));
+					const int save = 7 + (before >= 0x78 && before <= 0x7D ? 4 : 0);
+					curB++;
+					if (!memAt(uint16_t(comp->cpu->regHL))) { curE++; curS += save; picSaveByte += save; }
+				}
+				else if (op == 0xA6) { picMask++; curB++; }   // (a mask's AND: never a store)
+			}
 			compExec(comp);
+			if (sprOn && comp->cpu->regPC == sdOnAt) sprEntryEnd();
 			if (profPath) prof[pc0 + (pc0 >= 0xC000 ? bank0 * 0x10000 : 0)] += comp->tickTotal - t0;
 			if ((slowPath || overFile) && !comp->cpu->flgHALT) {
 				const int i = pc0 + (pc0 >= 0xC000 ? bank0 * 0x10000 : 0);
@@ -736,6 +756,13 @@ int main(int argc, char **argv) {
 				const long long t = comp->tickTotal;
 				const int k = lastCycle >= 0 ? int((t - lastCycle + kFrameTicks / 2) / kFrameTicks) : 0;
 				if (lastCycle >= 0) tvFrames[std::min(k, 15)]++;
+				if (sprOn && lastCycle >= 0) {
+					sprEntryEnd();
+					const int w = k > 2;
+					spB[w] += picB; spE[w] += picE; spN[w] += picN; spCleanN[w] += picCleanN; spSave[w] += picSave; spSaveByte[w] += picSaveByte; spMask[w] += picMask;
+					std::printf("SPR %d %d %lld %lld %lld %lld %lld %lld\n", curFrame, k, picB, picE, picN, picCleanN, picSave, picSaveByte);
+				}
+				picB = picE = picN = picCleanN = picSave = picSaveByte = picMask = 0;
 				if ((slowPath || overFile) && lastCycle >= 0) {
 					const int w = k > 2;
 					slowN[w]++;
