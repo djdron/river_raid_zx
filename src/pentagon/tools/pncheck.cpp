@@ -467,6 +467,34 @@ int main(int argc, char **argv) {
 	const uint16_t ayFrameAt = symbol(dir, "ay_frame"), stepDoneAt = symbol(dir, "step_done"), pokeyAt = symbol(dir, "pokey_audf");
 	uint8_t sndLast[8] = {0xFF}; long long sndT0 = -1; bool sndSame = false;
 	long long sndN = 0, sndSameN = 0, sndTicks = 0, sndSameTicks = 0;
+	// PNSKIP=1: the picture's lines' PUSHes (pic_draw to spr_draw) whose word is on the screen
+	// already (the water's, the bank's pattern 4 lines on: not the last picture's sprites'), a
+	// picture a line: its lines, those with no word to put, its words, those there already, the
+	// ticks not putting them would save at best (11 a word; 10 back for an LD SP past each run of
+	// them between words put)
+	const bool skipOn = std::getenv("PNSKIP") != nullptr;
+	bool skPic = false; uint16_t skSp = 0; std::vector<char> skLine;
+	long long skLines = 0, skLinesNone = 0, skWords = 0, skSame = 0, skSave = 0;
+	long long skHist[16] = {0};   // (a picture's lines by their words to put)
+	auto skLineEnd = [&] {
+		if (skLine.empty()) return;
+		const int n = int(skLine.size());
+		int first = -1, last = -1, same = 0;
+		for (int i = 0; i < n; i++) { if (!skLine[i]) { if (first < 0) first = i; last = i; } else same++; }
+		skLines++; skWords += n; skSame += same;
+		skHist[std::min(n - same, 15)]++;
+		if (first < 0) { skLinesNone++; skSave += 11 * n; }
+		else {
+			skSave += 11 * (first + n - 1 - last);
+			for (int i = first; i <= last; ) {
+				if (!skLine[i]) { i++; continue; }
+				int j = i; while (skLine[j]) j++;
+				if (11 * (j - i) > 10) skSave += 11 * (j - i) - 10;
+				i = j;
+			}
+		}
+		skLine.clear();
+	};
 	const bool phaseOn = std::getenv("PNPHASE") != nullptr;
 	static std::vector<long long> phCur(phaseOn ? 8 * 0x80000 : 1);
 	static std::vector<int> phTouched;
@@ -695,6 +723,20 @@ int main(int argc, char **argv) {
 			const uint16_t pc0 = comp->cpu->regPC;
 			const long long t0 = comp->tickTotal;
 			const int bank0 = comp->mem->map[0xC0].num >> 6;   // (the bank at $C000 it ran in)
+			if (skipOn) {
+				if (pc0 == picDrawAt) skPic = true;
+				else if (pc0 == sdLo) { skLineEnd(); skPic = false; }
+				else if (skPic) {
+					const uint8_t op = pc0 >= 0xC000 ? ram[bank0 * 0x4000 + (pc0 & 0x3FFF)] : memAt(pc0);
+					const uint16_t sp = comp->cpu->regSP;
+					if ((op == 0xC5 || op == 0xD5 || op == 0xE5 || op == 0xF5) && sp > 0x4001 && sp <= 0x5800) {
+						const uint16_t v = op == 0xC5 ? comp->cpu->regBC : op == 0xD5 ? comp->cpu->regDE : op == 0xE5 ? comp->cpu->regHL : 0;   // (AF: the water's 0)
+						if (sp != skSp) skLineEnd();
+						skLine.push_back(v == uint16_t(memAt(uint16_t(sp - 2)) | memAt(uint16_t(sp - 1)) << 8));
+						skSp = uint16_t(sp - 2);
+					}
+				}
+			}
 			if (sprOn && pc0 >= sdLo && pc0 < sdHi) {
 				const uint8_t op = memAt(pc0);
 				if (op == 0xB6 || op == 0xAE) {
@@ -785,6 +827,16 @@ int main(int argc, char **argv) {
 					std::printf("SPR %d %d %lld %lld %lld %lld %lld %lld\n", curFrame, k, picB, picE, picN, picCleanN, picSave, picSaveByte);
 				}
 				picB = picE = picN = picCleanN = picSave = picSaveByte = picMask = 0;
+				if (skipOn) {
+					skLineEnd(); skPic = false;
+					if (lastCycle >= 0) {
+						std::printf("SKIP %d %d %lld %lld %lld %lld %lld", curFrame, k, skLines, skLinesNone, skWords, skSame, skSave);
+						for (long long h : skHist) std::printf(" %lld", h);
+						std::printf("\n");
+					}
+					for (long long &h : skHist) h = 0;
+					skLines = skLinesNone = skWords = skSame = skSave = 0;
+				}
 				if (sndOn && lastCycle >= 0) std::printf("SND %d %d %lld %lld %lld %lld\n", curFrame, k, sndN, sndSameN, sndTicks, sndSameTicks);
 				sndN = sndSameN = sndTicks = sndSameTicks = 0;
 				if ((slowPath || overFile) && lastCycle >= 0) {
