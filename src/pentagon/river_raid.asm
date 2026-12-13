@@ -246,20 +246,19 @@ deco_clear:
 
 
 	include "render.asm"
-; The start's end: render_late.asm's code (lt_image, in bank 4) over the start's (free once
-; it has run), then the game
-lt_install:
-	BANK B4_BANK
-	ld hl,LT_FROM
-	ld de,LATE_AT
-	ld bc,lt_end - lt_image
-	ldir
-	BANK GAME_BANK
-	jp restart
+	include "sound_ay_noise.asm"	; (ay_noise)
 resident_end:
 	display "page $8000 resident end: ",$
-	assert $ <= AT_CODE	; (colour_a.asm's from there)
-LATE_AT		equ resident_end
+; The ring of the lines' code (render.asm): from here (the start's code first, until the game)
+; to sx_dot; then sd_rlo, the colours' variables (colour.asm's AT_V)
+ln_ring		equ resident_end
+ln_ring_end	equ sx_dot
+sx_dot		equ AT_V - 3 * 256	; sp_set's, colour.asm's at_install (ay_tables' ay_fntsc
+ay_fntsc	equ sx_dot		; first: NTSC's, not used)
+sd_rlo		equ AT_V - 2 * 256	; spr_draw's: a row's first byte's low, high (+ 256; colour.asm's
+					; at_install)
+	assert low AT_V == 0
+	assert ln_ring_end - ln_ring >= 162 * LN_MAX + LN_MAX - 1
 
 ; The start (entry's), its code: where the lines' ring will be
 start:
@@ -307,7 +306,8 @@ start:
 	call pn_widen			; (render_init.asm)
 	call pd_init
 	call dk_gen			; the decorations made moved (render_init.asm)
-	B4_CALL cq_roads
+	call dk_cgen			; (width 10's as code too)
+	BANK GAME_BANK
 	call tk_make			; the tank's frames with a mask (render_init.asm)
 	call zz_make			; (render_init.asm: the rows by turns left to right and back)
 	xor a				; (the lines' colour's patterns: rl_banks)
@@ -320,7 +320,6 @@ start:
 	BANK RING_BANK
 	call at_init_slots
 	BANK GAME_BANK
-	B4_CALL at_make_rows
 	B4_CALL at_clear
 	RND_START
 	ld a,1				; PAL: the Pentagon's frame is 50 Hz
@@ -333,15 +332,17 @@ start:
 	inc a				; (in colour; screen A's attributes black until the first
 	ld (colour_on),a		; picture)
 	ld (shown_scr),a
-	jp lt_install
+	BANK RING_BANK			; dk_gen's dk_tab into the factory's
+	ld hl,DK_TAB_AT
+	ld de,dk_tab
+	ld bc,256
+	ldir
+	BANK GAME_BANK
+	jp restart
 	include "render_init.asm"
 code_end:				; (unpack.asm: RIVERRAI.C from there)
 	display "page $8000 end: ",$
-	assert $ <= AT_CODE && $ <= sd_rlo	; (the cartridge from $A000: colour_a.asm's code put
-					; there at the start's end; ay_fntsc, dk_tab past it)
-ay_fntsc	equ AT_END		; (NTSC's, made by ay_tables but not used:
-sx_dot		equ ay_fntsc		; over it sp_set's, colour.asm's at_install after ay_tables)
-	assert low sx_dot == 0
+	assert $ <= SD_BOUNCE		; (the cartridge from $A000, after load_rom)
 
 ; ------------------------------------------------------------------------------------------
 ; The game (bank 0 at $C000)
@@ -400,10 +401,12 @@ DS_EVENTS	equ 32
 DS_BANKS	equ 48
 pn_needle:	ds 1			; the needle's clock drawn ($FF: none)
 pn_rest:	ds 1			; all the panel's characters to draw: the next (60: none)
-pn_font:	ds 512			; the panel's characters (64 x 8)
 gf_due:		ds 1			; a picture's frame's rest still to come (main_frame)
 gf_busy:	ds 1			; the frame's reset's (gf_a, gf_b)
 spr_on:		ds 1			; the sprites' entries set (the picture's frame: sprites.asm)
+	align 256
+ov_exp2:	ds 2 * 256		; dh_obj's: a byte's dots doubled (2 bytes: pages; ov_exp4:
+					; quadrupled, in the Atari's RAM's $0600-)
 	display "bank 0 end: ",$
 	assert $ <= $10000
 
@@ -452,27 +455,10 @@ b4_image:
 	disp B4_AT
 	include "colour.asm"
 	ent
-ca_image:
-	disp AT_CODE
-	include "colour_a.asm"
-	ent
-ca_end:
 sd_image:
 	disp SD_AT
 	include "spr_draw.asm"
 	ent
-AY_NOISE_AT	equ ay_fntsc + 256	; (over the cartridge's 6502 code, not used: dk_tab after it)
-an_image:
-	disp AY_NOISE_AT
-	include "sound_ay_noise.asm"	; (there: bank 0 and page $8000 full)
-an_end:
-	ent
-lt_image:
-	disp LATE_AT
-	include "render_late.asm"	; (render.asm's, the start not running it)
-lt_late_end:
-	ent
-lt_end:
 p6_image:
 	disp P6_AT
 	include "panel6.asm"		; (sd_install puts it in PL_BANK)
@@ -480,22 +466,72 @@ p6_code_end:
 	ent
 p6_end:
 b4_end:
-LT_FROM		equ B4_AT + lt_image - b4_image
-	assert lt_late_end <= sd_rlo
-	display "late code end: ",lt_late_end
-	assert an_end <= dk_tab
-AN_FROM		equ B4_AT + an_image - b4_image
-AT_CODE		equ $A000		; (colour_a.asm's place: over the cartridge's 6502 code, not used)
-AT_CA_FROM	equ B4_AT + ca_image - b4_image
+SD_BOUNCE	equ $A000		; (sd_install's: through there, at the start, the ring's then)
 SD_FROM		equ B4_AT + sd_image - b4_image
 P6_FROM		equ B4_AT + p6_image - b4_image
-	assert pn_wofont + 64 * 16 <= P6_AT && p6_code_end <= SD_AT && p6_end - p6_image <= AT_END - AT_CODE
-sd_rlo		equ $9E00		; spr_draw's: a row's first byte's low, high (+ 256; past the
-					; program's end, colour.asm's at_install)
-at_rows		equ AT_CODE + ca_end - ca_image
-	assert at_rows + 8 * (CL_END - CL_TOP) / 8 <= AT_END
+	assert pn_wofont + 64 * 16 <= P6_AT && p6_code_end <= SD_AT && p6_end - p6_image <= DK_TAB_AT - SD_BOUNCE
+	assert spr_draw_end - SD_AT <= DK_TAB_AT - SD_BOUNCE
 	display "bank 4 code: ",b4_end - b4_image
 	assert b4_end - b4_image <= B4_SIZE
+
+; ------------------------------------------------------------------------------------------
+; The lines' factory (render_fac.asm, render_late.asm: the lines' code made) in RING_BANK at
+; $C000 (unpack.asm: into it), the cells' rows' code (colour.asm's AT_SLOTS) past it
+	mmu 3,RING_BANK
+	org $C000
+fac_start:
+	include "render_fac.asm"
+	include "render_late.asm"
+	include "colour_a.asm"		; (the river's colours' code: RING_BANK in)
+; The colours' rows 2-19 (CL_TOP / 8 to CL_END / 8 - 1, 8 bytes each) as the river's rows
+; (pp_make's): LD SP, the row's end; LD IY, the next (past the last: pp_end's pd_rows); JP (HL)
+; (each block's code puts the next's in HL)
+at_rows:
+.k = 0
+	dup (CL_END - CL_TOP) / 8
+	db $31
+	dw $5800 + 32 * (CL_TOP / 8 + .k) + 31
+	db $FD, $21
+	if .k == (CL_END - CL_TOP) / 8 - 1
+	dw pd_rows
+	else
+	dw at_rows + 8 * (.k + 1)
+	endif
+	db $E9
+.k = .k + 1
+	edup
+	align 256
+dk_tab:		ds 256			; dk_gen's (DK_TAB_AT, at the start): per decoration's width
+					; 3-10 and its first dot's place in its word (8: 6 k mod 16),
+					; its rows' blocks: their bank ($7FFD's), the first's place,
+					; their words (nw)
+; dk_tab's entries as code (dk_cgen's): their bank ($7FFD's; 0: none), their first row's
+; place; width 10's alone so far
+dk_ctab:	ds (10 - 3) * 32
+	db RING_BANK | ROM_48
+	dw CG_K0
+	ds 5
+	db RING_BANK | ROM_48
+	dw CG_K2
+	ds 5
+	db RING_BANK | ROM_48
+	dw CG_K4
+	ds 5
+	db PL_BANK | ROM_48
+	dw CG_K6
+	ds 5
+fac_end:
+	display "the factory's end: ",$
+; width 10's rows as code: 30 rows (ROM_DECO_ROWS's), 3 patterns of nw (4: k 0, 6; 5: k 2, 4)
+; words, 4 bytes each
+CG_ROWS		equ 30
+CG_K0		equ fac_end
+CG_K2		equ CG_K0 + CG_ROWS * 3 * 4 * 4
+CG_K4		equ CG_K2 + CG_ROWS * 3 * 4 * 5
+	assert CG_K4 + CG_ROWS * 3 * 4 * 5 <= AT_SLOTS
+CG_K6		equ p6_code_end
+	assert CG_K6 + CG_ROWS * 3 * 4 * 4 <= SD_AT
+	mmu 3,GAME_BANK
 
 ; The shared code's variables: in the Atari's RAM's page 4 (never used by the game: a scan
 ; of $6000-$7FFF in the checks' runs), outside the window the banks are switched in
@@ -509,6 +545,9 @@ pokey_audc:	ds 4			; AUDC1-4 (the Next's, TS-Conf's: before snd_ch, sound.asm)
 	savebin "build/pn_page2.bin",$8000,$2000
 	savebin "build/pn_page0.bin",$C000,$4000
 	savebin "build/pn_page4.bin",b4_image,B4_SIZE
+	mmu 3,RING_BANK
+	savebin "build/pn_page3.bin",$C000,fac_end - $C000
+	mmu 3,GAME_BANK
 	else
 	include "unpack.asm"		; (build/pn_packed.bin, tools/mktrd.py's RIVERRAI.C)
 	endif

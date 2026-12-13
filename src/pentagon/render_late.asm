@@ -1,5 +1,5 @@
-; The resident code put past render.asm's at the start's end (river_raid.asm's lt_install: from
-; bank 4, over the start's code, free once it has run): code the start does not run
+; The lines' factory's shores' part (with render_fac.asm, in RING_BANK at $C000: river_raid.asm):
+; a simple line's code by its shores, a decoration's row in its bank's runs
 
 ; A simple line (cl_line: cq_body; as the original's line, $AA8C: runs of whole bytes, the
 ; edges' pieces from a table by their place in the byte): its shores, each its edge's 6 dots
@@ -201,21 +201,6 @@ CQ_CB1		equ 16			; (the middle run's call cq_bank's place in cq_body)
 	endm
 
 ; ------------------------------------------------------------------------------------------
-; A decoration on the bank (river_gen's dl_deco: its row on the line being made, D its byte,
-; DECO_WIDTH bytes from DECO_BITMAP, 2 bits a dot: 0 black, 1 the bank, 2 the edge, 3 the
-; water) for render_line, which puts it into the line's picture (dk_find: its row from
-; its bytes' place). HL, DE, BC kept
-pn_deco:
-	ld (pd_width),a
-	ld a,d
-	ld (pd_byte),a
-	ld a,1
-	ld (pd_on),a
-	exx				; (HL kept: the shadow one spent)
-	ld hl,(DECO_BITMAP)
-	ld (pd_bitmap),hl
-	exx
-	ret
 
 ; A decoration's row on a simple line (cq_make's; dk_find's words) in one of the bank's runs
 ; (left of the first shore, between the second and the third, right of the last): its words
@@ -526,7 +511,15 @@ cq_bank:
 	sub b
 	inc a
 	ld b,a
-	ld a,(cq_w1)
+	ld a,(dk_direct)		; (dk_putb's: as code, else in rl_buf)
+	or a
+	jr z,3F
+	ld a,(dk_cbank)			; (as code here, in RING_BANK: copied at once)
+	cp RING_BANK | ROM_48
+	jp z,.here
+	call dk_codew
+	jr .left
+3:	ld a,(cq_w1)
 	add a,a
 	add a,low rl_buf
 	ld e,a
@@ -546,7 +539,7 @@ cq_bank:
 	dec e
 	dec e
 	djnz 2B
-					; the run left of them
+.left					; the run left of them
 	ld a,(cq_w0)
 	sub c
 	jr .run
@@ -556,6 +549,32 @@ cq_bank:
 .plain	ld a,c
 .run	CQ_RUN rl_bank, 1
 	ret
+.here	push bc
+	ld a,b				; B words: 4 B LDIs
+	add a,a
+	add a,a
+	add a,a
+	neg
+	add a,low .hend
+	ld (.hjp + 1),a
+	ld a,(cq_w1)			; from dk_cv - 4 cq_w1
+	add a,a
+	add a,a
+	ld e,a
+	ld d,0
+	push hl
+	ld hl,(dk_cv)
+	or a
+	sbc hl,de
+	pop de
+.hjp	jp .hend
+.hchain	rept 20
+	ldi
+	endr
+.hend	ex de,hl
+	pop bc
+	jp .left
+	assert high cq_bank.hchain == high cq_bank.hend
 
 ; The simple line's code (cq_make's; cl_line's HL): from the right its shores' runs and pieces,
 ; then the bank to the line's start (cq_bodyp: no decoration's row on it, the bank's runs here)
@@ -586,88 +605,3 @@ cq_body:
 	ld a,ixl
 	call cq_bank
 .end	jp cl_line.end			; (cq_bodyx's: cq_fix)
-
-
-; (sprites.asm's sp_set) a player's frames' block 8 p + s (render.asm: pl; here: no room by
-; spr_draw)
-pl_base:
-.n = 0
-	dup 16
-	dw pl + .n * PL_N * 3
-.n = .n + 1
-	edup
-
-; (render.asm's dk_putb's others: page $8000 full)
-; ... and a shore's piece's word under it too (cq_deco's cq_on 2): the row over that word
-; (cq_ovm: cq_bodyx puts it in cq_pieces'), its words in the bank's run without it
-dk_putbx:
-	call dk_putb
-	ld a,(dk_bank)
-	ld bc,P7FFD
-	out (c),a
-	ld a,(cq_w0)
-	ld b,a
-	ld a,(cq_ovk)
-	sub b
-	add a,a
-	ld e,a
-	ld d,0
-	ld hl,(dk_m)
-	add hl,de
-	push hl
-	pop ix
-	ld a,(dk_ps)
-	ld e,a
-	add hl,de
-	ld de,(cq_ovw)			; (it OR the picture) AND $FF's
-	ld a,e
-	or (hl)
-	and (ix + 0)
-	ld e,a
-	inc hl
-	ld a,d
-	or (hl)
-	and (ix + 1)
-	ld d,a
-	ld (cq_ovm),de
-	ld hl,cq_w1
-	ld a,(cq_ovt)
-	dec a
-	jr z,1F
-	dec hl
-	inc (hl)
-	jr 2F
-1:	dec (hl)
-2:	BANK GAME_BANK
-	ret
-
-; The decoration's row (dk_find's) on rl_buf's words (rl_draw's line): each (OR its picture)
-; AND its $FF's (its mask OR its picture)
-dk_put:
-	ld a,(dk_bank)
-	ld bc,P7FFD
-	out (c),a
-	ld a,(cq_w0)
-	add a,a
-	add a,low rl_buf
-	ld e,a
-	ld d,high rl_buf
-	ld hl,(dk_m)
-	push hl
-	pop ix
-	ld a,(dk_ps)
-	ld c,a
-	ld b,0
-	add hl,bc
-	ld a,(dk_n)
-	ld b,a
-1:	ld a,(de)
-	or (hl)
-	and (ix + 0)
-	ld (de),a
-	inc hl
-	inc ix
-	inc e
-	djnz 1B
-	BANK GAME_BANK
-	ret
