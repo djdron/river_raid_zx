@@ -473,6 +473,12 @@ lt_image:
 lt_late_end:
 	ent
 lt_end:
+p6_image:
+	disp P6_AT
+	include "panel6.asm"		; (sd_install puts it in PL_BANK)
+p6_code_end:
+	ent
+p6_end:
 b4_end:
 LT_FROM		equ B4_AT + lt_image - b4_image
 	assert lt_late_end <= sd_rlo
@@ -482,12 +488,14 @@ AN_FROM		equ B4_AT + an_image - b4_image
 AT_CODE		equ $A000		; (colour_a.asm's place: over the cartridge's 6502 code, not used)
 AT_CA_FROM	equ B4_AT + ca_image - b4_image
 SD_FROM		equ B4_AT + sd_image - b4_image
+P6_FROM		equ B4_AT + p6_image - b4_image
+	assert pn_wofont + 64 * 16 <= P6_AT && p6_code_end <= SD_AT && p6_end - p6_image <= AT_END - AT_CODE
 sd_rlo		equ $9E00		; spr_draw's: a row's first byte's low, high (+ 256; past the
 					; program's end, colour.asm's at_install)
 at_rows		equ AT_CODE + ca_end - ca_image
 	assert at_rows + 8 * (CL_END - CL_TOP) / 8 <= AT_END
 	display "bank 4 code: ",b4_end - b4_image
-	assert b4_end - b4_image <= $1000
+	assert b4_end - b4_image <= B4_SIZE
 
 ; The shared code's variables: in the Atari's RAM's page 4 (never used by the game: a scan
 ; of $6000-$7FFF in the checks' runs), outside the window the banks are switched in
@@ -500,7 +508,7 @@ pokey_audc:	ds 4			; AUDC1-4 (the Next's, TS-Conf's: before snd_ch, sound.asm)
 	ifdef TEST
 	savebin "build/pn_page2.bin",$8000,$2000
 	savebin "build/pn_page0.bin",$C000,$4000
-	savebin "build/pn_page4.bin",b4_image,$1000
+	savebin "build/pn_page4.bin",b4_image,B4_SIZE
 	else
 	include "unpack.asm"		; (build/pn_packed.bin, tools/mktrd.py's RIVERRAI.C)
 	endif

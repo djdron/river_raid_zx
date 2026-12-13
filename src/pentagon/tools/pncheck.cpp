@@ -402,8 +402,8 @@ int main(int argc, char **argv) {
 	std::memset(ram, 0, MEM_128K);
 	std::memcpy(ram + kCodeBank * 0x4000, code.data(), 0x2000);
 	{ std::vector<uint8_t> b4;   // bank 4's code (colour.asm: at B4_AT)
-		if (!readFile(dir + "/pn_page4.bin", b4) || b4.size() != 0x1000) { std::fprintf(stderr, "cannot read %s/pn_page4.bin\n", dir.c_str()); return 2; }
-		std::memcpy(ram + 4 * 0x4000 + (symbol(dir, "B4_AT") & 0x3FFF), b4.data(), 0x1000); }
+		if (!readFile(dir + "/pn_page4.bin", b4) || b4.size() > 0x4000 - (symbol(dir, "B4_AT") & 0x3FFF)) { std::fprintf(stderr, "cannot read %s/pn_page4.bin\n", dir.c_str()); return 2; }
+		std::memcpy(ram + 4 * 0x4000 + (symbol(dir, "B4_AT") & 0x3FFF), b4.data(), b4.size()); }
 	std::memcpy(ram + kCodeBank * 0x4000 + 0x2000, romData.data(), 0x2000);   // the cartridge at $A000
 	std::memcpy(ram + kGameBank * 0x4000, game0.data(), 0x4000);
 	comp->cpu->regPC = 0x8000;

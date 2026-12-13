@@ -1108,8 +1108,8 @@ zz_make:
 	dec de
 	ret
 
-; spr_draw (sd_image, in bank 4's) to SD_AT in banks TK_BANK, PL_BANK and SPR_BANK, through
-; AT_CODE (colour_a.asm's put there after: at_install)
+; spr_draw (sd_image, in bank 4's) to SD_AT in banks TK_BANK, PL_BANK and SPR_BANK, the
+; panel's code to P6_AT in PL_BANK, through AT_CODE (colour_a.asm's put there after: at_install)
 sd_install:
 	BANK B4_BANK
 	ld hl,SD_FROM
@@ -1122,6 +1122,16 @@ sd_install:
 	call .put
 	BANK SPR_BANK
 	call .put
+	BANK B4_BANK			; the panel's code (panel6.asm) into PL_BANK
+	ld hl,P6_FROM
+	ld de,AT_CODE
+	ld bc,p6_end - p6_image
+	ldir
+	BANK PL_BANK
+	ld hl,AT_CODE
+	ld de,P6_AT
+	ld bc,p6_end - p6_image
+	ldir
 	BANK GAME_BANK
 	ret
 .put	ld hl,AT_CODE
