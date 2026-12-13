@@ -1,9 +1,8 @@
 ; RIVERRAI.C (tools/mktrd.py), loaded at UNPACK_AT by RIVERRAI.B and started there: this
-; unpacker (copied to UNPACKER first, in the Atari's RAM's place, free yet) and four streams
+; unpacker (copied to UNPACKER first, in the Atari's RAM's place, free yet) and two streams
 ; packed (by lz_pack.lua, the Next's and TS-Conf's, while assembling): bank 0 ($C000-$FFFF,
 ; at $C000 from BASIC) first, then the program ($8000 to code_end, its end; the rest of the
-; page unused until the ring and the cartridge's place), bank 4's code, the lines' factory
-; (RING_BANK's), each into its place: the file from
+; page unused until the ring and the cartridge's place), each into its place: the file from
 ; $2100 bytes before the program's end, the program's stream from past it (the bank's read
 ; before the program's output reaches it); then the program's start. The format:
 ; lz_pack.lua; a stream ends when the output reaches its end.
@@ -15,23 +14,13 @@ UNPACKER	equ ATARI
 
 	lua pass3 ; luamc-ok
 	-- the streams (and the bytes they are of) packed before this file is put over them
-	PN_RANGES = {{0xC000, 0x10000}, {0x8000, _c("code_end")}, {_c("b4_image"), _c("b4_end")}, {0xC000, _c("fac_end")}}
+	PN_RANGES = {{0xC000, 0x10000}, {0x8000, _c("code_end")}, {_c("b4_image"), _c("b4_end")}}
 	PN_OUT, PN_BYTES = {}, {}
-	for i = 1, 3 do
-		local r = PN_RANGES[i]
+	for i, r in ipairs(PN_RANGES) do
 		PN_OUT[i] = lz_pack(r[1], r[2])
-		PN_BYTES[i] = {}
-		for a = r[1], r[2] - 1 do PN_BYTES[i][a] = sj.get_byte(a) end
+		for a = r[1], r[2] - 1 do PN_BYTES[a] = sj.get_byte(a) end
 	end
 	endlua
-	mmu 3,RING_BANK			; (the lines' factory's stream: its bank's bytes)
-	lua pass3 ; luamc-ok
-	local r = PN_RANGES[4]
-	PN_OUT[4] = lz_pack(r[1], r[2])
-	PN_BYTES[4] = {}
-	for a = r[1], r[2] - 1 do PN_BYTES[4][a] = sj.get_byte(a) end
-	endlua
-	mmu 3,GAME_BANK
 
 	org UNPACK_AT
 unpack:
@@ -56,14 +45,6 @@ up_copy
 	pop hl
 	ld de,B4_AT
 	ld bc,B4_AT + b4_end - b4_image
-	call lz_stream
-	push hl				; the lines' factory's (RING_BANK)
-	ld a,RING_BANK | ROM_48
-	ld bc,P7FFD
-	out (c),a
-	pop hl
-	ld de,$C000
-	ld bc,fac_end
 	call lz_stream
 	ld a,GAME_BANK | ROM_48
 	ld bc,P7FFD
@@ -103,12 +84,12 @@ packed:
 			end
 		end
 		for a = r[1], r[2] - 1 do
-			if got[a] ~= PN_BYTES[i][a] then sj.error(string.format("lz_pack: $%04X unpacks wrong", a)) break end
+			if got[a] ~= PN_BYTES[a] then sj.error(string.format("lz_pack: $%04X unpacks wrong", a)) break end
 		end
 		for k = 1, #out do sj.add_byte(out[k]) end
 		n = n + #out
 	end
-	print(string.format("> packed: $8000-$%04X, banks 0, 4, 3 into %d bytes, RIVERRAI.C $%04X-$%04X", _c("code_end"), n, _c("UNPACK_AT"), at + n))
+	print(string.format("> packed: $8000-$%04X and $C000-$FFFF into %d bytes, RIVERRAI.C $%04X-$%04X", _c("code_end"), n, _c("UNPACK_AT"), at + n))
 	if at + n > 0xC000 then sj.error("RIVERRAI.C reaches $C000 (bank 0's output)") end
 	sj.parse_line(string.format('\tsavebin "build/pn_packed.bin",$%04X,%d', _c("UNPACK_AT"), at + n - _c("UNPACK_AT")))
 	endlua

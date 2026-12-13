@@ -401,12 +401,9 @@ int main(int argc, char **argv) {
 	uint8_t *ram = comp->mem->ramData;
 	std::memset(ram, 0, MEM_128K);
 	std::memcpy(ram + kCodeBank * 0x4000, code.data(), 0x2000);
-	{ std::vector<uint8_t> b4;   // bank 4's code (colour.asm: at B4_AT)
-		if (!readFile(dir + "/pn_page4.bin", b4) || b4.size() > 0x4000 - (symbol(dir, "B4_AT") & 0x3FFF)) { std::fprintf(stderr, "cannot read %s/pn_page4.bin\n", dir.c_str()); return 2; }
-		std::memcpy(ram + 4 * 0x4000 + (symbol(dir, "B4_AT") & 0x3FFF), b4.data(), b4.size()); }
-	{ std::vector<uint8_t> b3;   // the lines' factory (render_fac.asm: RING_BANK's at $C000)
-		if (!readFile(dir + "/pn_page3.bin", b3) || b3.size() > 0x4000) { std::fprintf(stderr, "cannot read %s/pn_page3.bin\n", dir.c_str()); return 2; }
-		std::memcpy(ram + symbol(dir, "RING_BANK") * 0x4000, b3.data(), b3.size()); }
+	{ std::vector<uint8_t> b4;   // bank 4's code (colour.asm: at $F000)
+		if (!readFile(dir + "/pn_page4.bin", b4) || b4.size() != 0x1000) { std::fprintf(stderr, "cannot read %s/pn_page4.bin\n", dir.c_str()); return 2; }
+		std::memcpy(ram + 4 * 0x4000 + 0x3000, b4.data(), 0x1000); }
 	std::memcpy(ram + kCodeBank * 0x4000 + 0x2000, romData.data(), 0x2000);   // the cartridge at $A000
 	std::memcpy(ram + kGameBank * 0x4000, game0.data(), 0x4000);
 	comp->cpu->regPC = 0x8000;
@@ -490,7 +487,7 @@ int main(int argc, char **argv) {
 	int atBlock = -1, atErrors = 0;
 	long atChecked = 0;
 	auto checkAt = [&] {
-		const uint16_t slot = uint16_t(codeAt(uint16_t(atSlotAt + 2 * (atBlock & 31))) | codeAt(uint16_t(atSlotAt + 2 * (atBlock & 31) + 1)) << 8);   // (at_slot: RING_BANK's)
+		const uint16_t slot = uint16_t(memAt(uint16_t(atSlotAt + 2 * (atBlock & 31))) | memAt(uint16_t(atSlotAt + 2 * (atBlock & 31) + 1)) << 8);
 		uint16_t p = slot, de = 0;
 		bool ok = true, loaded = false;
 		for (int w = 0; w < 15 && ok; w++) {
@@ -738,12 +735,11 @@ int main(int argc, char **argv) {
 				cycN++; cycWork = 0; cycWaitT = -1; cycWait = 0;
 				lastCycle = t;
 			}
-			const bool game0 = (comp->mem->map[0xC0].num >> 6) == kGameBank;   // (a hook at $C000-: bank 0's, not the factory's at the same place)
-			if (pc == lineHook && (lineHook < 0xC000 || game0)) linesNow++;
+			if (pc == lineHook) linesNow++;
 			if (pc == clDoneAt || pc == imgClearAt || pc == ppEndAt) checkSlots(pc);
-			if (pc == atBuildAt && (comp->mem->map[0xC0].num >> 6) == ringBank) atBlock = comp->cpu->regA;
+			if (pc == atBuildAt) atBlock = comp->cpu->regA;
 			else if (pc == atAfter && atBlock >= 0) { checkAt(); atBlock = -1; }
-			if (pc == hook && (hook < 0xC000 || game0)) return true;
+			if (pc == hook) return true;
 		}
 		return false;
 	};

@@ -12,10 +12,6 @@ screens_init:
 	ldir
 	ret
 shapes_make:
-	ld hl,ov_exp2			; (its quadruples': SPR_BANK in)
-	ld de,OV2_COPY
-	ld bc,2 * 256
-	ldir
 	BANK SPR_BANK
 	ld hl,S1_EVEN			; the tables: a byte's dots by the widths' list
 	ld de,st_even
@@ -318,7 +314,7 @@ shapes_make:
 	add hl,de
 	push hl
 	ld l,c
-	ld h,high OV2_COPY
+	ld h,high ov_exp2
 	ld c,(hl)
 	inc h
 	ld e,(hl)
@@ -554,6 +550,50 @@ pl_make:
 	ld a,(hl)
 	pop hl
 	or a
+	ret
+
+; rl_run's masks (river_raid.asm: rl_mask, rl_mask2) and dots (render.asm: rl_dots: clock k
+; RL_CLOCK0 + k's k + (k + 1) / 2, k 0-160)
+rl_masks:
+	ld hl,rl_dots
+1:	ld a,l
+	sub RL_CLOCK0
+	jr nc,2F
+	xor a
+2:	cp 161
+	jr c,2F
+	ld a,160
+2:	ld c,a
+	inc a
+	srl a
+	add a,c
+	ld (hl),a
+	inc l
+	jr nz,1B
+	ld hl,rl_mask
+	ld a,$FF
+1:	ld (hl),a
+	inc l
+	srl a
+	jr nz,1B
+	ld de,rl_mask2
+	ld hl,rl_mask
+	ld b,8
+1:	ld c,(hl)
+	push hl
+	ld hl,rl_mask
+	push bc
+	ld b,8
+2:	ld a,(hl)
+	xor c
+	ld (de),a
+	inc e
+	inc l
+	djnz 2B
+	pop bc
+	pop hl
+	inc l
+	djnz 1B
 	ret
 
 ; The panel's characters (pn_init's pn_font, bank 0) made wide into pn_wfont (PL_BANK), and
@@ -806,7 +846,7 @@ dg_entry:
 	ld h,0
 	add hl,hl
 	add hl,hl
-	ld de,DK_TAB_AT
+	ld de,dk_tab
 	add hl,de
 	ld a,(dg_bank)
 	or ROM_48
@@ -1111,155 +1151,6 @@ zz_make:
 	dec de
 	dec de
 	ret
-
-; spr_draw (sd_image, in bank 4's) to SD_AT in banks TK_BANK, PL_BANK and SPR_BANK, the
-; panel's code to P6_AT in PL_BANK, through SD_BOUNCE (the start's: the ring's place)
-sd_install:
-	BANK B4_BANK
-	ld hl,SD_FROM
-	ld de,SD_BOUNCE
-	ld bc,spr_draw_end - SD_AT
-	ldir
-	BANK TK_BANK
-	call .put
-	BANK PL_BANK
-	call .put
-	BANK SPR_BANK
-	call .put
-	BANK B4_BANK			; the panel's code (panel6.asm) into PL_BANK
-	ld hl,P6_FROM
-	ld de,SD_BOUNCE
-	ld bc,p6_end - p6_image
-	ldir
-	BANK PL_BANK
-	ld hl,SD_BOUNCE
-	ld de,P6_AT
-	ld bc,p6_end - p6_image
-	ldir
-	BANK GAME_BANK
-	ret
-.put	ld hl,SD_BOUNCE
-	ld de,SD_AT
-	ld bc,spr_draw_end - SD_AT
-	ldir
-	ret
-	assert TK_BANK == B4_BANK && B4_AT + b4_end - b4_image <= SD_AT
-
-; Width 10's decorations' rows (dk_gen's) also as code (dk_codew's, CG_K*: dk_ctab's): each
-; row's patterns $AA, $DD, $77 (dk_gen's 4, 2, 3), their words from the right, LD DE,nn and
-; PUSH DE each; through CG_BUF (the start's)
-CG_BUF		equ $A200
-dk_cgen:
-	ld ix,.list
-.e	ld a,(ix + 0)			; k (255: done)
-	inc a
-	ret z
-	dec a
-	add a,a
-	add a,a
-	ld l,a
-	ld h,0
-	ld de,DK_TAB_AT + (10 - 3) * 32
-	add hl,de
-	ld a,(hl)
-	ld (cg_dbank),a
-	inc hl
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	inc hl
-	ld a,(hl)
-	ld (cg_nw),a
-	ld (cg_src),de
-	ld l,(ix + 2)
-	ld h,(ix + 3)
-	ld (cg_dst),hl
-	ld a,CG_ROWS
-	ld (cg_rows),a
-.row	ld a,(cg_dbank)			; the row (10 nw bytes)
-	ld bc,P7FFD
-	out (c),a
-	ld hl,(cg_src)
-	ld de,CG_BUF
-	ld a,(cg_nw)
-	ld c,a
-	add a,a
-	add a,a
-	add a,c
-	add a,a
-	ld c,a
-	ld b,0
-	ldir
-	ld (cg_src),hl
-	ld a,(ix + 1)			; its code
-	ld bc,P7FFD
-	out (c),a
-	ld de,(cg_dst)
-	ld a,(cg_nw)			; $AA's (dk_gen's 4th: 8 nw on), $DD's (4 nw), $77's (6 nw)
-	add a,a
-	add a,a
-	add a,a
-	ld l,a
-	ld h,high CG_BUF
-	call .pat
-	ld a,(cg_nw)
-	add a,a
-	add a,a
-	ld l,a
-	call .pat
-	ld a,(cg_nw)
-	ld c,a
-	add a,a
-	add a,c
-	add a,a
-	ld l,a
-	call .pat
-	ld (cg_dst),de
-	ld hl,cg_rows
-	dec (hl)
-	jp nz,.row
-	ld de,4
-	add ix,de
-	jp .e
-.pat	ld a,(cg_nw)			; the pattern's at HL (L), its words from the right to DE
-	ld b,a
-	add a,a
-	add a,l
-	ld l,a
-1:	dec l
-	dec l
-	ld a,$11
-	ld (de),a
-	inc de
-	ld a,(hl)
-	ld (de),a
-	inc de
-	inc l
-	ld a,(hl)
-	ld (de),a
-	inc de
-	dec l
-	ld a,$D5
-	ld (de),a
-	inc de
-	djnz 1B
-	ld h,high CG_BUF
-	ret
-	assert low CG_BUF == 0
-.list	db 0, RING_BANK | ROM_48
-	dw CG_K0
-	db 2, RING_BANK | ROM_48
-	dw CG_K2
-	db 4, RING_BANK | ROM_48
-	dw CG_K4
-	db 6, PL_BANK | ROM_48
-	dw CG_K6
-	db 255
-cg_dbank:	db 0
-cg_nw:		db 0
-cg_rows:	db 0
-cg_src:		dw 0
-cg_dst:		dw 0
 
 ; The tank's frames (pl_trim's 10-17, pl's rows: after pl_make) with a mask, by AND then OR
 ; (spr_draw's SE_W 5: seen on any pattern): in TK_BANK by block b (8 p + s, as pl's: TK_N 6

@@ -1,24 +1,5 @@
-; (spr_draw's .on) an object's picture's place: its map's (B: + 4 the odd clock's, C: its row)
-; the row's offset (sm_map1, 2, 4 and their high bytes + 3 pages: 3 j, 4 j, 7 j), + sd_base's
-; by the size, the parity and the shift (IXL: SE_LO): (B mod 8) 8 + s (at SD_AT: in a page)
-sd_base:
-.n = 0
-	dup 64
-	if (.n >> 3) == 0 || (.n >> 3) == 4
-	dw o1 + ((.n >> 5) * 8 + (.n & 7)) * O1_N * 3
-	elseif (.n >> 3) == 1 || (.n >> 3) == 5
-	dw o2 + (.n & 7) * O2_N * 4
-	elseif (.n >> 3) == 2 || (.n >> 3) == 6
-	dw o4 + (.n & 7) * O4_N * 7
-	else
-	dw 0
-	endif
-.n = .n + 1
-	edup
-	assert low sd_base <= $80
-
-; spr_draw (assembled into bank 4's image, river_raid.asm; sd_install puts it at SD_AT in
-; banks TK_BANK, PL_BANK and SPR_BANK: the same code in whichever it switches to)
+; spr_draw (assembled into bank 4's image, river_raid.asm; colour.asm's at_install puts it at
+; SPR_DRAW_AT, over the cartridge's 6502 code, not used)
 ; (spr_draw's) HL a line down on the screen, then the next row (lbl) while there are (IYL);
 ; L K past the row's first byte (its rows by turns left to right and back: as from that one,
 ; 8 bits)
@@ -393,4 +374,3 @@ spr_draw:
 	dec l
 	SD_ROW .rb, 0
 spr_draw_end:
-	assert sd_base == SD_AT

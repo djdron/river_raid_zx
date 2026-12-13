@@ -1,5 +1,5 @@
-; The river's colours' code (river_raid.asm: in the lines' factory, at $C000 in bank
-; RING_BANK; run with it in: render_line's, pic_draw's, the start's)
+; The river's colours' code (colour.asm's at_install puts it at AT_CODE, past spr_draw: run
+; with any bank at $C000, the lines' ring while a picture is drawn)
 
 ; Each picture's start (pic_draw's, the interrupts off): in colour (pc_colour) the colours'
 ; rows' first code (at_first: block rd_top / 8 + CL_TOP / 8's, those all made: their lines
