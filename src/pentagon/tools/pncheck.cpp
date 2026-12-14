@@ -16,7 +16,8 @@
 //   same for the cycles (a picture each) of 2 frames and those longer (tools/slow.py: by
 //   function, a cycle's average; each bank's $C000- apart); PNOVER=file: each cycle longer
 //   than 2 frames, its ticks at each address (tools/over.py: by function; its picture line: the
-//   frame, the frames, its sprites by kind, 16 counts, then their rows, 16: tools/kinds.py;
+//   frame, the frames, its sprites by kind, 16 counts, then their rows, 16, then the new
+//   river lines made in its cycle: tools/kinds.py;
 //   PNOVLO, PNOVHI: the pictures from PNOVLO to PNOVHI as well, numbered by their count;
 //   PNPHASE=1: by the cycle's part too, a third number); PNSPRB=1, PNSND=1, PNSKIP=1: a line a picture (SPR, SND, SKIP)
 //   on what leaving work out could save at best: spr_draw's bytes over empty ones, the AY's
@@ -460,6 +461,8 @@ int main(int argc, char **argv) {
 	// are (the plane's, a ship's on the water), the ticks a store would save in those (OR, XOR
 	// (HL): 7; LD A,r before it: 4 more)
 	const bool sprOn = std::getenv("PNSPRB") != nullptr;
+	const uint16_t drawLineAt = symbol(dir, "draw_line");
+	long lnCnt = 0;   // the new river lines this cycle (PNOVER's picture line, last)
 	const uint16_t sdLo = symbol(dir, "spr_draw"), sdHi = symbol(dir, "spr_draw_end"), sdOnAt = symbol(dir, "spr_draw.on");
 	long long spB[2] = {0, 0}, spE[2] = {0, 0}, spN[2] = {0, 0}, spCleanN[2] = {0, 0}, spSave[2] = {0, 0}, spSaveByte[2] = {0, 0}, spMask[2] = {0, 0};
 	long long curB = 0, curE = 0, curS = 0, picB = 0, picE = 0, picN = 0, picCleanN = 0, picSave = 0, picSaveByte = 0, picMask = 0;
@@ -768,6 +771,7 @@ int main(int argc, char **argv) {
 				const uint16_t hl = comp->cpu->regHL;
 				if ((op == 0xB6 || op == 0xAE || op == 0xA6) && hl >= 0x4000 && hl < 0x5800) skTouched[1][skRow(hl)] = true;
 			}
+			if (pc0 == drawLineAt && (comp->mem->map[0xC0].num >> 6) == kGameBank) lnCnt++;
 			if (sprOn && pc0 >= sdLo && pc0 < sdHi) {
 				const uint8_t op = memAt(pc0);
 				if (op == 0xB6 || op == 0xAE) {
@@ -885,7 +889,7 @@ int main(int argc, char **argv) {
 						std::fprintf(overFile, "picture %ld %d", ovLo ? cn : long(curFrame), k);
 						for (int k2 = 0; k2 < 16; k2++) std::fprintf(overFile, " %ld", sprCur[k2][0]);   // the sprites by kind: entries, rows
 						for (int k2 = 0; k2 < 16; k2++) std::fprintf(overFile, " %ld", sprCur[k2][1]);
-						std::fprintf(overFile, "\n");
+						std::fprintf(overFile, " %ld\n", lnCnt);
 						if (phaseOn) for (int j : phTouched) std::fprintf(overFile, "%05X %lld %d\n", j % 0x80000, phCur[j], j / 0x80000);
 						else for (int i : slowTouched) std::fprintf(overFile, "%05X %lld\n", i, slowCur[i]);
 					}
@@ -895,7 +899,7 @@ int main(int argc, char **argv) {
 				}
 				if (cycFile && lastCycle >= 0) std::fprintf(cycFile, "%ld %d %lld %lld\n", cycN, k, cycWork, cycWait);
 				cycN++; cycWork = 0; cycWaitT = -1; cycWait = 0;
-				lastCycle = t;
+				lastCycle = t; lnCnt = 0;
 			}
 			if (pc == lineHook) linesNow++;
 			if (pc == clDoneAt || pc == imgClearAt || pc == ppEndAt) checkSlots(pc);
