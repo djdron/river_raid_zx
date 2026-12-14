@@ -120,7 +120,7 @@ restart:
 ; the picture's, the sprites' count in it: a wait for the rest; tools/beam.py)
 PIC_AT		equ 24000
 PIC_BASE	equ 9500
-PIC_SPRITE	equ 1750
+PIC_SPRITE	equ 1200
 PIC_BLACK	equ 2500
 PIC_BLACK_PAD	equ 44000		; (render.asm: pic_draw)
 main_frame:
