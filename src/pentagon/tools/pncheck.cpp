@@ -723,7 +723,7 @@ int main(int argc, char **argv) {
 	struct BeamW { int row, rows; long long a, b; bool spr; };
 	static std::vector<BeamW> beamW;
 	static long long beamT0 = -1, beamRowT = -1, beamSprT = -1, beamIntT = 0;
-	static int beamS = 0, beamPad = 0;
+	static int beamS = 0, beamPad = 0, beamSpr = 0;
 	const uint16_t waitAt = beamPath || std::getenv("PNCYC") ? symbol(dir, "main_frame.wait") : 0;
 	static long long beamPadT = 0;
 	static int beamRow = -1, beamSprRow = 0, beamSprRows = 0;
@@ -821,7 +821,7 @@ int main(int argc, char **argv) {
 				auto sprEnd = [&] { if (beamSprT >= 0 && beamSprRows > 0) beamW.push_back({beamSprRow, beamSprRows, beamSprT - beamT0, t - beamT0, true}); beamSprT = -1; };
 				if (pc == 0x5C5C && beamT0 < 0) beamIntT = t;   // (INT_AT: the INT's JP)
 				if (pc == waitAt) beamPadT = t;
-				if (pc == picDrawAt) { beamPad = int(t - beamPadT); beamW.clear(); beamT0 = t; beamS = int(t - beamIntT); beamW.push_back({0, 1, 0, 0, false}); }
+				if (pc == picDrawAt) { beamSpr = int(comp->cpu->regBC & 0xFF); beamPad = int(t - beamPadT); beamW.clear(); beamT0 = t; beamS = int(t - beamIntT); beamW.push_back({0, 1, 0, 0, false}); }
 				else if (beamT0 >= 0 && pc >= ppRowsAt && pc < ppRowsAt + 8 * 160 && (pc - ppRowsAt) % 8 == 0) { rowEnd(); beamRow = (pc - ppRowsAt) / 8; beamRowT = t; }
 				else if (beamT0 >= 0 && pc == ppEndAt) rowEnd();
 				else if (beamT0 >= 0 && pc == sdEntryAt) {
@@ -831,7 +831,7 @@ int main(int argc, char **argv) {
 				}
 				else if (beamT0 >= 0 && pc == sdRetAt) {
 					sprEnd();
-					std::fprintf(beamFile, "P %d %d %d\n", curFrame, beamS, beamPad);
+					std::fprintf(beamFile, "P %d %d %d %d\n", curFrame, beamS, beamPad, beamSpr);
 					for (const BeamW &w : beamW) std::fprintf(beamFile, "%c %d %d %lld %lld\n", w.spr ? 'S' : 'R', w.row, w.rows, w.a, w.b);
 					beamT0 = -1;
 				}

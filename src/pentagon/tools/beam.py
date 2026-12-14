@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 # pncheck's PNBEAM file: each picture drawn behind the beam (from S ticks after an INT, each
 # row written after the beam read it, before it reads it a frame later): the S that fit,
-# as drawn and with the sprites drawn by their rows. Usage: tools/beam.py beam.txt
+# as drawn and with the sprites drawn by their rows; the pictures that start too early by their
+# sprites (P's fourth number) and those where the beam read a sprite's row with its river's
+# row written and the sprite not yet (the sprite missing that frame: it flickers). Usage:
+# tools/beam.py beam.txt
 import sys
 B0=17989; L=224; F=71680
-pics=[]; cur=None; starts=[]
+pics=[]; cur=None; starts=[]; nspr=[]
 for l in open(sys.argv[1]):
     w=l.split()
-    if w[0]=='P': cur=[]; pics.append(cur); starts.append(int(w[2]) if len(w)>2 else -1)
+    if w[0]=='P': cur=[]; pics.append(cur); starts.append(int(w[2]) if len(w)>2 else -1); nspr.append(int(w[4]) if len(w)>4 else -1)
     else: cur.append((w[0],int(w[1]),int(w[2]),int(w[3]),int(w[4])))
 def window(ws):
     lo=-10**9; hi=10**9
@@ -59,3 +62,28 @@ for ws,S in zip(pics,starts):
     lo,hi=window(ws); ss.append(S)
     if not lo<=S<=hi: bad+=1
 if ss: print('own starts: %d..%d; outside their windows: %d of %d'%(min(ss),max(ss),bad,len(ss)))
+
+# by the sprites: pictures, those that start before their windows, by how much at most
+early=collections.defaultdict(lambda:[0,0,0]); flick=0; flrows=0
+for ws,S,n in zip(pics,starts,nspr):
+    if len(ws)<100 or S<0: continue
+    lo,hi=window(ws); e=early[n]; e[0]+=1
+    if S<lo: e[1]+=1; e[2]=max(e[2],lo-S)
+    rw=set()
+    for k,row,rows,a,b in ws:
+        if k!='R': continue
+        for i in range(rows):
+            r=row+i
+            if S+a+(b-a)*i//rows < B0+L*r+128: rw.add(r)
+    hit=0
+    for k,row,rows,a,b in ws:
+        if k!='S': continue
+        for i in range(rows):
+            r=row+i
+            if r in rw and S+a+(b-a)*i//rows > B0+L*r+128: hit+=1
+    if hit: flick+=1; flrows+=hit
+if ss:
+    if min(nspr)>=0:
+        print('by sprites (pictures, too early, the most early by):')
+        for n in sorted(early): print('  %2d: %s'%(n,early[n]))
+    print('a sprite missing from a frame (its row read with the river new, the sprite not yet): %d pictures, %d rows'%(flick,flrows))
