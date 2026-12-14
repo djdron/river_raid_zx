@@ -15,9 +15,10 @@
 //   ticks spent at each address (each bank's $C000- apart, as PNSLOW's); PNSLOW=file: the
 //   same for the cycles (a picture each) of 2 frames and those longer (tools/slow.py: by
 //   function, a cycle's average; each bank's $C000- apart); PNOVER=file: each cycle longer
-//   than 2 frames, its ticks at each address (tools/over.py: by function; PNOVLO, PNOVHI: the
-//   pictures from PNOVLO to PNOVHI as well, numbered by their count; PNPHASE=1: by the cycle's
-//   part too, a third number); PNSPRB=1, PNSND=1, PNSKIP=1: a line a picture (SPR, SND, SKIP)
+//   than 2 frames, its ticks at each address (tools/over.py: by function; its picture line: the
+//   frame, the frames, its sprites by kind, 16 counts, then their rows, 16: tools/kinds.py;
+//   PNOVLO, PNOVHI: the pictures from PNOVLO to PNOVHI as well, numbered by their count;
+//   PNPHASE=1: by the cycle's part too, a third number); PNSPRB=1, PNSND=1, PNSKIP=1: a line a picture (SPR, SND, SKIP)
 //   on what leaving work out could save at best: spr_draw's bytes over empty ones, the AY's
 //   registers when POKEY's are as before, the lines' words on the screen already (each one's
 //   comment says its columns); PNLINES=file: each river line
@@ -881,7 +882,10 @@ int main(int argc, char **argv) {
 					static const char *ovLo = std::getenv("PNOVLO");
 					static const long lo = ovLo ? std::atol(ovLo) : 0, hi = std::getenv("PNOVHI") ? std::atol(std::getenv("PNOVHI")) : -1;
 					if (overFile && (w || (cn >= lo && cn <= hi))) {   // this picture's frames, at each address
-						std::fprintf(overFile, "picture %ld %d\n", ovLo ? cn : long(curFrame), k);
+						std::fprintf(overFile, "picture %ld %d", ovLo ? cn : long(curFrame), k);
+						for (int k2 = 0; k2 < 16; k2++) std::fprintf(overFile, " %ld", sprCur[k2][0]);   // the sprites by kind: entries, rows
+						for (int k2 = 0; k2 < 16; k2++) std::fprintf(overFile, " %ld", sprCur[k2][1]);
+						std::fprintf(overFile, "\n");
 						if (phaseOn) for (int j : phTouched) std::fprintf(overFile, "%05X %lld %d\n", j % 0x80000, phCur[j], j / 0x80000);
 						else for (int i : slowTouched) std::fprintf(overFile, "%05X %lld\n", i, slowCur[i]);
 					}
