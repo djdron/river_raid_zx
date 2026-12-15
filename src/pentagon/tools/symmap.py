@@ -5,7 +5,7 @@ import re
 
 # labels of data, not code (the lines' blocks, pp_rows, named apart)
 DATA = {'o1', 'o2', 'o4', 'pl', 'pl_missile', 'pl_trim', 'sm_map1', 'sm_map2', 'sm_map4',
-        'pn_wfont', 'pn_font', 'ln_ring', 'ln_ring_end', 'ln_lo', 'ln_hi', 'pp_rows', 'rl_dots',
+        'pn_wfont', 'pn_wofont', 'pn_font', 'ln_ring', 'ln_ring_end', 'ln_lo', 'ln_hi', 'pp_rows', 'rl_dots',
         # the images assembled past the program's place (bank 4's), not where they run
         'b4_image', 'ca_image', 'ca_end', 'sd_image', 'an_image', 'an_end', 'lt_image', 'lt_end',
         'b4_end'}
@@ -30,14 +30,38 @@ def load(sym_path):
                 late.add(m.group(1))
     except OSError:
         pass
+    # bank 4's code (colour.asm, at B4_AT: pncheck's bank 4 addresses), apart from bank 0's
+    # there (bank 0's code past B4_AT: its tables first)
+    b4 = set()
+    try:
+        for line in open(os.path.join(here, '..', 'colour.asm')):
+            m = re.match(r'([A-Za-z_]\w*):?(\s|$)', line)
+            if m:
+                b4.add(m.group(1))
+    except OSError:
+        pass
+    b4_at = syms.get('B4_AT', 0x10000)
     code = sorted((a, n) for n, a in syms.items()
                   if 0x4000 <= a < 0x10000 and not n.isupper() and n not in DATA
-                  and not (late and late_from <= a < late_to and n not in late))
+                  and not (late and late_from <= a < late_to and n not in late)
+                  and not (n in b4 and a >= b4_at))
+    code4 = sorted((a, n) for n, a in syms.items()
+                   if n in b4 and b4_at <= a < 0x10000 and not n.isupper())
 
     def name(i):
         if i >= 0x10000:
             b, a = i >> 16, i & 0xFFFF
-            return "(the lines' code)" if b == ring_bank else 'bank %d $%04X' % (b, a)
+            if b == ring_bank:
+                return "(the lines' code)"
+            if b == 4 and a >= b4_at:
+                best = None
+                for c, n in code4:
+                    if c > a:
+                        break
+                    best = n
+                if best:
+                    return best
+            return 'bank %d $%04X' % (b, a)
         if rows_at <= i < rows_at + 8 * 159:
             return '(pic_draw blocks)'
         if i < 0x4000:
