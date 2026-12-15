@@ -56,7 +56,7 @@ shapes_make:
 	inc d				; (display_simple's: its first row's from 0 to the height)
 	ld a,c
 	cp 12				; (a balloon's rows marked 2: its odd clocks' picture mixed,
-	jr nz,4F			; sp_setb's)
+	jr nz,4F			; ds_obj's)
 	inc e
 4:	call .kind
 	ld e,1

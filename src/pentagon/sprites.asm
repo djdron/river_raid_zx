@@ -38,60 +38,7 @@ obj_off:
 	edup
 	ret
 
-; The object of slot ds_current (display_simple's: ds_rowp its first row, going down in
-; memory, ds_rows of them from the line of ds_counter, X and size at IY + 22, + 33): its
-; picture's row (the shape's byte at $B900 + i: row 255 - i of render.asm's maps, its size's:
-; spr_draw finds its place). IY kept
-ds_obj:
-	ld a,(spr_on)
-	or a
-	ret z
-	ld a,(ds_current)		; IX: its entry
-	add a,a
-	add a,a
-	add a,a
-	add a,low se_objs
-	ld ixl,a
-	ld ixh,high se_objs
-	ld a,(ds_rows)
-	or a
-	ret z
-	ld a,(ds_rowp)			; L: 255 - (its row - $B900), H: its map (SE_PTR's an
-	cpl				; object's: below $C000)
-	ld l,a
-	ld a,(iy + 33)			; its size: 1 double, 3 quadruple, else single
-	and 3
-	ld h,0
-	ld c,3
-	jr z,.set
-	ld h,2
-	ld c,7
-	cp 3
-	jr z,.set
-	ld h,1
-	ld c,4
-.set
-	ld a,(ds_rows)
-	ld b,a
-	ld a,(ds_counter)
-	sub $44
-	ld d,a
-	ld e,(iy + 22)
-	ld a,(iy + 0)			; (a fuel depot: always its thicker picture; a balloon its
-	cp $0F				; mixed one)
-	jp z,sp_seta
-	cp $0C
-	jp z,sp_setb
-	call sp_set
-	ld a,(iy + 0)			; a jet's by XOR (seen on the bank; IY: its kind, display's)
-	cp 7				; (kJet)
-	ret nz
-; Entry IX a single one by XOR (SE_W 1), if it is single
-sp_xor:	ld a,(ix + SE_W)
-	cp 3
-	ret nz
-	ld (ix + SE_W),1
-	ret
+; (ds_obj, the objects' entries: render_late.asm's, one pass; bank 0 full)
 
 ; After the display: the players' entries (TS-Conf's build_sprites: as the game's state has
 ; them; kept while sub $B0F1 runs)
@@ -218,20 +165,6 @@ sp_seta:
 	cp $FF
 	jp z,sp_set.off
 	ld e,a
-	jr sp_set.even
-; sp_set's, a single one's odd clocks' picture wherever it is (a balloon's: shapes_make's
-; mixed, its ropes thin)
-sp_setb:
-	ld (ix + SE_W),c
-	push hl
-	ld h,high sx_dot
-	ld l,e
-	ld a,(hl)
-	pop hl
-	cp $FF
-	jp z,sp_set.off
-	ld e,a
-	set 2,h
 	jr sp_set.even
 sp_set:
 	ld (ix + SE_W),c
