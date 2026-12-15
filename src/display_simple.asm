@@ -19,12 +19,15 @@
 	jr nc,skip
 	endm
 
-display:
+; (collide, display: SHOW 1 the objects' sprites too)
+	macro DS_LOOP SHOW
 	call dh_lists			; the other sprites' rows, and their collisions
 	xor a
 	ld (ds_slip),a
 	ld (ds_cut),a
+	if SHOW
 	call obj_off			; (the objects' sprites: ds_obj)
+	endif
 	call dh_sprites			; HIT: the other sprites' collisions (bank, each other)
 	ld a,(dh_desc + DH_BULLET + 6)	; the three's (dh_obj's) least first line: an object above
 	ld hl,dh_desc + DH_SHELL + 6	; it meets none of them (TS_MEET's second test for all)
@@ -119,7 +122,9 @@ display:
 	ld e,l
 	ld (ds_rowp),de
 	assert low ROM_SHAPES == 0
+	if SHOW
 	call ds_obj			; (its sprite(s))
+	endif
 	ifndef PNBUILD
 	ld a,(ds_current)		; HL: its flags
 	add a,low SLOT_FLAGS
@@ -225,6 +230,13 @@ display:
 	call test_ghost
 	endif
 	ret
+	endm
+
+; display: the game's part (the C++ port's collide) with the objects' sprites made as it goes
+; (the C++ port's drawRiver's objects); collide (the Pentagon's, where it has room: its frame
+; with no picture) the game's part alone, the same loop (DS_LOOP 0)
+display:
+	DS_LOOP 1
 
 
 ; The object's rows against the edge (P3PF): A = $02 if a row's span (its first dot to its

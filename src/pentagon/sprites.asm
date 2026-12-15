@@ -27,9 +27,6 @@ SPR_N		equ SLOTS + 5
 
 ; At the display's start: the objects' entries off (ds_obj puts in those shown)
 obj_off:
-	ld a,(spr_on)
-	or a
-	ret z
 	ld a,$FF
 .k = 0
 	dup SLOTS
@@ -43,9 +40,6 @@ obj_off:
 ; After the display: the players' entries (TS-Conf's build_sprites: as the game's state has
 ; them; kept while sub $B0F1 runs)
 spr_players:
-	ld a,(spr_on)
-	or a
-	ret z
 	ld a,(busy)
 	or a
 	ret nz

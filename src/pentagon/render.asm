@@ -39,11 +39,8 @@ rl_dots		equ ATARI + $0300	; rl_run: clock A's dot (render_init.asm: rl_masks)
 PIC_NEED	equ 0			; pic_phase: no picture to draw (restart, pic_draw),
 PIC_READY	equ 1			; its frame worked out (pic_start): pic_draw next
 
-; After the display (each game frame's): the picture shows the lines from span_top
+; After the picture's frame's display: the picture shows the lines from span_top
 display_done:
-	ld a,(spr_on)			; (the frame that takes the picture)
-	or a
-	ret z
 	ld a,(span_top)
 	ld (rd_top),a
 	jp spr_players			; (sprites.asm)

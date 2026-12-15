@@ -112,14 +112,15 @@ restart:
 
 ; A picture each 2 frames, the interrupts off but at the HALT that waits for the INT the cycle
 ; starts at (2 frames on; the game slower when its work takes longer): the last picture's frame's
-; rest (gf_c), the next frame's display (gf_a), then that picture drawn into screen A, the one
-; shown, behind the beam (from about PIC_AT ticks after the INT: tools/beam.py), the INT in
-; between not taken; the frame's rest, then the next picture's frame (its sprites' entries, the
-; display's top line rd_top) but its rest, the picture ready (pic_start)
+; rest (gf_c), the next frame's (gf_a) collisions alone (collide), then that picture drawn into
+; screen A, the one shown, behind the beam (from about PIC_AT ticks after the INT:
+; tools/beam.py), the INT in between not taken; the frame's rest, then the next picture's frame
+; (its display: the collisions and the sprites' entries; the display's top line rd_top) but its
+; rest, the picture ready (pic_start)
 ; (the picture from PIC_AT: what comes before it about PIC_BASE + PIC_SPRITE ticks a sprite,
 ; the picture's, the sprites' count in it: a wait for the rest; tools/beam.py)
 PIC_AT		equ 24000
-PIC_BASE	equ 9500
+PIC_BASE	equ 8900
 PIC_SPRITE	equ 1200
 PIC_BLACK	equ 2500
 PIC_BLACK_PAD	equ 44000		; (render.asm: pic_draw)
@@ -129,9 +130,8 @@ main_frame:
 .cycle	ld a,(gf_due)			; (the checks: a cycle's end)			; the last picture's frame's rest
 	or a
 	call nz,gf_c
-	xor a
-	ld (spr_on),a
 	call gf_a
+	call collide			; (no picture: the game's part alone)
 	ld a,(pic_phase)
 	cp PIC_READY
 	jp nz,1F
@@ -168,9 +168,9 @@ K = K + 1
 4:	call pic_draw			; (render.asm)
 1:	call gf_b
 	call gf_c
-	ld a,1
-	ld (spr_on),a
 	call gf_a
+	call display			; (the picture's frame: its sprites' entries too)
+	call display_done		; (render.asm: what the picture shows)
 	call gf_b
 	call pic_start			; (render.asm: PIC_READY)
 	ld a,1
@@ -190,17 +190,15 @@ gf_a:
 	jr nz,.busy
 	TM_COLOUR TM_PREPARE
 	call prepare
-	TM_COLOUR TM_DISPLAY
-	call display
-	jp display_done			; (render.asm: what the picture shows)
+	TM_COLOUR TM_DISPLAY		; (its display next: main_frame's)
+	ret
 .busy	dec a				; sub $B0F1 is clearing memory: the main loop is stuck,
 	ld (busy),a			; only the interrupts run
 	cp 1
 	jr nz,.b
 	ld (SCREEN_ON),a		; colours back on
 .b	TM_COLOUR TM_DISPLAY
-	call display
-	jp display_done
+	ret
 ; (a frame's main loop, or the reset's)
 gf_b:	ld a,(gf_busy)
 	or a
@@ -343,8 +341,21 @@ sx_dot		equ ay_fntsc		; over it sp_set's, colour.asm's at_install after ay_table
 	assert low sx_dot == 0
 
 ; ------------------------------------------------------------------------------------------
-; The game (bank 0 at $C000)
+; The game (bank 0 at $C000): its tables (page-aligned: first, none of the bank lost to
+; aligning them), its code, its variables
 	org $C000
+	EG_TABLES
+eg_tables_end:
+	org eg_e1			; the OS font (load_rom's, pn_init's: only at the start, before
+	include "font.inc"		; the river's first line fills these) over eg_*
+	assert $ <= eg_tables_end
+	org eg_tables_end
+	BG_TABLES
+	EDGE_TABLES
+rnd_tab:	ds 256			; random_step: the columns' XORs, 4 bits at a time
+pd_black:	ds 256			; a decoration's byte: its black dots, the bank's, the
+pd_bank:	ds 256			; edge's (panel_pn.asm)
+pd_edge:	ds 256
 	include "river_gen.asm"
 	include "play.asm"
 	include "sound.asm"
@@ -377,20 +388,7 @@ init_tables:
 
 	display "bank 0 code end: ",$
 
-; Tables (page-aligned) and variables
-	align 256
-	EG_TABLES
-eg_tables_end:
-	org eg_e1			; the OS font (load_rom's, pn_init's: only at the start, before
-	include "font.inc"		; the river's first line fills these) over eg_*
-	assert $ <= eg_tables_end
-	org eg_tables_end
-	BG_TABLES
-	EDGE_TABLES
-rnd_tab:	ds 256			; random_step: the columns' XORs, 4 bits at a time
-pd_black:	ds 256			; a decoration's byte: its black dots, the bank's, the
-pd_bank:	ds 256			; edge's (panel_pn.asm)
-pd_edge:	ds 256
+; Variables
 rnd_col16:	ds 3			; random_step's bit 16's column
 scroll:		ds 2			; (push_line's: the lines' ring, unused here)
 colour_on:	ds 1			; C: the river in colour (render.asm: pic_start)
@@ -402,7 +400,11 @@ pn_rest:	ds 1			; all the panel's characters to draw: the next (60: none)
 pn_font:	ds 512			; the panel's characters (64 x 8)
 gf_due:		ds 1			; a picture's frame's rest still to come (main_frame)
 gf_busy:	ds 1			; the frame's reset's (gf_a, gf_b)
-spr_on:		ds 1			; the sprites' entries set (the picture's frame: sprites.asm)
+
+; The game's part of the display alone (display_simple.asm: display's loop without the
+; objects' sprites): the frame with no picture
+collide:
+	DS_LOOP 0
 	display "bank 0 end: ",$
 	assert $ <= $10000
 

@@ -566,9 +566,6 @@ cq_bank:
 ; double, 2 quadruple, + 4 the odd clock's: a single one's by X's parity, a fuel depot's
 ; never, a balloon's always). IY kept
 ds_obj:
-	ld a,(spr_on)
-	or a
-	ret z
 	ld a,(ds_rows)
 	or a
 	ret z
