@@ -105,6 +105,7 @@ restart:
 	ld (pic_phase),a
 	xor a
 	ld (gf_due),a
+	ld (gf_three),a
 	ld a,$7E			; (no bridge yet: road_row past one)
 	ld (road_row),a
 	call start_attract		; frame 0: the attract mode starts, its first line
@@ -127,6 +128,8 @@ PIC_BLACK_PAD	equ 44000		; (render.asm: pic_draw)
 main_frame:
 	ei
 	halt				; (irq: the interrupts off again)
+	xor a				; (the INTs counted from the second frame's logic: gf_mode)
+	ld (ints),a
 .cycle	ld a,(gf_due)			; (the checks: a cycle's end)			; the last picture's frame's rest
 	or a
 	call nz,gf_c
@@ -171,11 +174,16 @@ K = K + 1
 4:	call pic_draw			; (render.asm)
 1:	call gf_b
 	call gf_c
+	ld a,(gf_three)			; (3 frames: one more without a picture)
+	or a
+	call nz,gf_extra
 	call gf_a
 	call display			; (the picture's frame: its sprites' entries too)
 	call display_done		; (render.asm: what the picture shows)
-	call gf_b
+	ei				; the INTs from its logic counted (irq: the second past the
+	call gf_b			; first; gf_mode)
 	call pic_start			; (render.asm: PIC_READY)
+	call gf_mode			; (the interrupts off)
 	ld a,1
 	ld (gf_due),a
 	jp main_frame
@@ -225,9 +233,15 @@ gf_c:	TM_COLOUR TM_VBI
 step_done:				; (the checks compare the game here)
 	ret
 
-; The frame INT: only HALT's end (main_frame), the interrupts left off
+; The frame INT: HALT's end (main_frame), or one counted (ints: after the picture), the
+; interrupts left off
 irq:
 irq_copy:				; (the checks: an INT's code)
+	push af
+	ld a,(ints)
+	inc a
+	ld (ints),a
+	pop af
 	ret
 ; The reset's black picture: the TS-Conf's two frames of clearing, counted down (none in the
 ; reset's first frame: its picture is still being shown)
@@ -407,7 +421,47 @@ DS_BANKS	equ 48
 pn_needle:	ds 1			; the needle's clock drawn ($FF: none)
 pn_rest:	ds 1			; all the panel's characters to draw: the next (60: none)
 gf_due:		ds 1			; a picture's frame's rest still to come (main_frame)
+gf_three:	ds 1			; cycles of 3 frames still to come (gf_mode; 0: of 2)
+gf_fit:		ds 1			; gf_extra's: the INTs by its end
 gf_busy:	ds 1			; the frame's reset's (gf_a, gf_b)
+
+; A cycle of 3 frames (gf_three): the frame between the picture's and the one it shows, with
+; no picture (main_frame's: after the first's rest); gf_fit: the INTs by its end
+gf_extra:
+	call gf_a
+	call collide
+	ei				; (the INTs from here counted: main_frame's)
+	call gf_b
+	call gf_c
+	ld a,(ints)
+	ld (gf_fit),a
+	ret
+
+; The next cycle's frames (main_frame's, at its end; the interrupts off): 3 for GF_THREE cycles
+; once one of 2 passed the INT it ends at (the game as quick as ever, the pictures fewer), the
+; count again while the middle frame of 3 is done only after their second INT; else 2. One of
+; 3 done before its second INT waits for it (the game never quicker than the Atari's)
+GF_THREE	equ 16
+gf_mode:
+	di
+	ld a,(gf_three)
+	or a
+	ld a,(ints)			; (2 frames: an INT since the picture, its second: passed)
+	jr z,1F
+	or a
+	jr nz,3F
+	ei
+	halt				; (irq: the interrupts off again)
+3:	ld a,(gf_fit)
+1:	or a
+	ld a,GF_THREE
+	jr nz,2F
+	ld a,(gf_three)
+	or a
+	ret z
+	dec a
+2:	ld (gf_three),a
+	ret
 
 ; The game's part of the display alone (display_simple.asm: display's loop without the
 ; objects' sprites): the frame with no picture
