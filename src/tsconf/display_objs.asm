@@ -10,7 +10,7 @@
 ; first row is below the river. IY kept.
 ds_obj:
 	DS_LINE
-	ld a,(ds_current)		; HL: its entry
+	ld a,iyl			; HL: its entry (IYL: the slot)
 	ld l,a
 	add a,a
 	add a,l

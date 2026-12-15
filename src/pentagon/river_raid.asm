@@ -120,8 +120,8 @@ restart:
 ; (the picture from PIC_AT: what comes before it about PIC_BASE + PIC_SPRITE ticks a sprite,
 ; the picture's, the sprites' count in it: a wait for the rest; tools/beam.py)
 PIC_AT		equ 24000
-PIC_BASE	equ 8900
-PIC_SPRITE	equ 1200
+PIC_BASE	equ 8440
+PIC_SPRITE	equ 1100
 PIC_BLACK	equ 2500
 PIC_BLACK_PAD	equ 44000		; (render.asm: pic_draw)
 main_frame:
@@ -161,10 +161,13 @@ K = K + 1
 2:	add hl,de
 	jr nc,4F
 	djnz 2B
-3:	dec hl
+3:	ld a,h				; (none left: no wait, not 65536 of them)
+	or l
+	jr z,4F
+6:	dec hl
 	ld a,h
 	or l
-	jr nz,3B
+	jr nz,6B
 4:	call pic_draw			; (render.asm)
 1:	call gf_b
 	call gf_c

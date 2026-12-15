@@ -6,7 +6,7 @@
 	cp RIVER_FIRST + 1
 	jr nc,.in
 	ld b,a				; at the top: k = start - Y rows more (start: ds_counter - 3)
-	ld a,(ds_current)
+	ld a,iyl			; (the slot)
 	add a,low SLOT_Y
 	ld l,a
 	ld h,high SLOT_Y

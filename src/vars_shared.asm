@@ -39,7 +39,6 @@ tm_keys:	ds 1			; T last frame
 spd_keys:	ds 1			; CAPS + 3 last frame (no use here)
 span_top:	ds 1			; the river's top line in the ring of the lines' numbers (spans.asm)
 ds_counter:	ds 1
-ds_current:	ds 1
 ds_slip:	ds 1
 ds_cut:		ds 1			; display: the object cut at the river's end (its rows seen past X's wrap; 0 none)
 ds_rows:	ds 1
@@ -47,7 +46,6 @@ deco_new:	ds 1			; a decoration begun (river_gen's; none drawn here)
 ds_flags:	ds 1
 ds_l1:		ds 1
 ds_l2:		ds 1			; display: past the object's last line (dh_obj; 255 past the end)
-ds_lmin:	ds 1			; display: dh_obj's sprites' least first line
 ds_rowp:	ds 2
 hit_size:	ds 1			; hit_setup (display_hits.asm): A's size; the window
 pm_empty:	ds 1			; a reset cleared player-missile memory, no prepare since

@@ -11,7 +11,7 @@
 ; kept.
 ds_obj:
 	DS_LINE
-	ld a,(ds_current)		; HL: its sprites
+	ld a,iyl			; HL: its sprites (IYL: the slot)
 	add a,a
 	ld l,a
 	add a,a

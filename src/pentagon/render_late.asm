@@ -557,7 +557,7 @@ cq_bank:
 .run	CQ_RUN rl_bank, 1
 	ret
 
-; The object of slot ds_current (display_simple's: ds_rowp its first row, going down in
+; The object of slot IYL (display_simple's: ds_rowp its first row, going down in
 ; memory, ds_rows of them from the line of ds_counter, X and size at IY + 22, + 33): its
 ; entry, as sprites.asm's sp_set made it (one pass here, its values in registers; bank 0
 ; full): SE_ROW, SE_ROWS on the river (off: SE_ROW $FF), SE_COL, SE_LO X's dot's byte and
@@ -635,7 +635,7 @@ ds_obj:
 	ld a,RIVER_LINES
 	sub h
 	ld b,a
-1:	ld a,(ds_current)		; HL: its entry; SE_ROW, SE_ROWS, SE_COL, SE_LO, SE_W, SE_PTR
+1:	ld a,iyl			; HL: its entry; SE_ROW, SE_ROWS, SE_COL, SE_LO, SE_W, SE_PTR
 	add a,a
 	add a,a
 	add a,a
@@ -667,7 +667,7 @@ ds_obj:
 	ld (hl),e
 	ret
 	assert high se_objs == high (se_objs + SLOTS * SE_SIZE - 1)
-.off	ld a,(ds_current)
+.off	ld a,iyl
 	add a,a
 	add a,a
 	add a,a

@@ -38,19 +38,26 @@
 	cp (hl)
 	jr c,1F
 	ld a,(hl)
-1:	ld (ds_lmin),a
+1:	ld (.lmin + 1),a
+	ld a,(FRAME_COUNT)		; the edge's frames (the slot's parity: .parity, every 16:
+	ld b,a				; .woken)
+	ld a,(SLOT_PARITY)
+	xor b
+	ld (.parity + 1),a
+	ld a,b
+	and $0F
+	ld (.woken + 1),a
 	ld a,(FIRST_SLOT)
-	ld (ds_current),a
 	ld e,a				; IY: the slot's fields where the game keeps them: kind, type
-	ld d,0				; (+11), X (+22), size (+33) (no copies); one on per slot
-	ld iy,SLOT_KIND
+	ld d,0				; (+11), X (+22), size (+33) (no copies); one on per slot; IYL
+	ld iy,SLOT_KIND			; the slot's number (SLOT_KIND starting a page)
 	add iy,de
+	assert low SLOT_KIND == 0
 
 	; Each object at its own slot's y: its rows from X = max(y, $5D) + 3 (the scanline
 	; X - 69), row height[type] - (start - y) first (the shapes are kept bottom up), as many
 	; as come before X wraps (the river's end). Checked against the DLI's loop it replaces:
 	; that never fell behind an object (the C++ port's displayGeometry).
-.slot	ld a,(ds_current)
 	cp SLOTS
 	jp nc,.end
 .in
@@ -126,7 +133,7 @@
 	call ds_obj			; (its sprite(s))
 	endif
 	ifndef PNBUILD
-	ld a,(ds_current)		; HL: its flags
+	ld a,iyl			; HL: its flags
 	add a,low SLOT_FLAGS
 	ld l,a
 	ld h,high SLOT_FLAGS
@@ -138,20 +145,15 @@
 	ld a,(ds_cut)			; woken), and while cut at the river's end (read as its last
 	or a				; drawn frame left it); else the bit as it was (the C++
 	jr nz,2F			; port's)
-	ld a,(FRAME_COUNT)
-	ld b,a
-	ld a,(SLOT_PARITY)
-	xor b
-	ld c,a
-	ld a,(ds_current)
-	xor c
+	ld a,iyl
+.parity	xor 0				; (the frame count's, SLOT_PARITY's)
 	rra
 	jr c,.flagged
 	ld a,(ds_flags)
 	and $40
 	jr nz,2F
-	ld a,b
-	and $0F
+.woken	ld a,0				; (the frame count's low 4 bits)
+	or a
 	jr nz,.flagged
 2:
 	ifndef PNBUILD
@@ -183,20 +185,20 @@
 	ld a,(ds_rows)			; (X >= $60 and the rows before it wraps: never past
 	add a,e				; 256 - $44)
 	ld d,a
-	ld (ds_l1),de
-	assert ds_l2 == ds_l1 + 1
-	ld a,(ds_lmin)			; (above all three: none)
+.lmin	ld a,0				; (above all three: none; the least first line of theirs)
 	cp d
-	jr nc,.next
+	jp nc,.next
 	TS_MEET DH_BULLET, 1F		; the bullet, the shell (not a bridge) and the plane against
 	ld a,(iy + 0)			; an explosion (kinds 2-6): none (the C++ port's: the game acts on none)
 	cp KIND_JET
 	jr c,1F
+	ld (ds_l1),de			; (dh_obj's: the object's lines)
+	assert ds_l2 == ds_l1 + 1
 	ld ix,dh_desc + DH_BULLET	; object's first, D: past its last; the sprite's first, +6,
 	call dh_obj			; and past its last, +2: dh_obj's own test, without the
 	ld de,(ds_l1)			; call)
 	jr z,1F
-	ld a,(ds_current)
+	ld a,iyl
 	ld (HIT_BULLET_OBJECT),a
 1:	ld a,(ds_flags)
 	and $80
@@ -205,24 +207,25 @@
 	ld a,(iy + 0)			; (an explosion: none)
 	cp KIND_JET
 	jr c,1F
+	ld (ds_l1),de
 	ld ix,dh_desc + DH_SHELL
 	call dh_obj
 	ld de,(ds_l1)
 	jr z,1F
-	ld a,(ds_current)
+	ld a,iyl
 	ld (HIT_SHELL_OBJECT),a
 1:	TS_MEET DH_PLANE, .next
 	ld a,(iy + 0)			; (an explosion: none)
 	cp KIND_JET
 	jr c,.next
+	ld (ds_l1),de
 	ld ix,dh_desc + DH_PLANE
 	call dh_obj
 	jr z,.next
-	ld a,(ds_current)
+	ld a,iyl
 	ld (HIT_PLANE_OBJECT),a
-.next	inc iy				; (the slot's number: IY's low byte, SLOT_KIND starting a
-	ld a,iyl			; page)
-	ld (ds_current),a
+.next	inc iy
+	ld a,iyl
 	cp SLOTS
 	jp c,.in
 .end
@@ -244,7 +247,7 @@ display:
 ; edgeTouches). Its rows from ds_rowp (going down in memory), the first on the scanline of X =
 ; ds_counter, ds_rows of them; none past clock 255.
 ds_edge_test:
-	ld a,(ds_current)		; IX: its slot's es_tab entry (its lines' narrowest water gaps
+	ld a,iyl			; IX: its slot's es_tab entry (its lines' narrowest water gaps
 	add a,low es_idx		; 1 and 2: the object rides with the river, its lines the
 	ld l,a				; same; its width; es_idx's)
 	ld h,high es_idx
