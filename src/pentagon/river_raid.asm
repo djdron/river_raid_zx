@@ -352,10 +352,19 @@ eg_tables_end:
 	org eg_tables_end
 	BG_TABLES
 	EDGE_TABLES
+edge_tables_end:
+	ifndef TEST
+	org edge_lo			; load_rom (from BASIC, the start's first: before these are
+	include "load_rom.asm"		; made) over edge_*
+	assert $ <= edge_tables_end
+	org edge_tables_end
+	endif
 rnd_tab:	ds 256			; random_step: the columns' XORs, 4 bits at a time
 pd_black:	ds 256			; a decoration's byte: its black dots, the bank's, the
 pd_bank:	ds 256			; edge's (panel_pn.asm)
 pd_edge:	ds 256
+pn_font		equ pd_black		; the panel's characters (64 x 8: pn_init's, pn_widen's), only
+	assert pd_bank == pd_black + 256	; at the start, before pd_init makes these
 	include "river_gen.asm"
 	include "play.asm"
 	include "sound.asm"
@@ -369,9 +378,6 @@ random_columns:
 	include "sprites.asm"
 	include "panel_pn.asm"
 	include "sound_ay.asm"
-	ifndef TEST
-	include "load_rom.asm"		; (from BASIC: bank 0 at $C000 already)
-	endif
 
 ; The standard's settings: PAL only
 tv_setup:
@@ -397,7 +403,6 @@ DS_EVENTS	equ 32
 DS_BANKS	equ 48
 pn_needle:	ds 1			; the needle's clock drawn ($FF: none)
 pn_rest:	ds 1			; all the panel's characters to draw: the next (60: none)
-pn_font:	ds 512			; the panel's characters (64 x 8)
 gf_due:		ds 1			; a picture's frame's rest still to come (main_frame)
 gf_busy:	ds 1			; the frame's reset's (gf_a, gf_b)
 
