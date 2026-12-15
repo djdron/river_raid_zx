@@ -532,10 +532,8 @@ move_objects:
 	ld d,high SLOT_FLAGS
 	assert low SLOT_KIND == 0 && low SLOT_FLAGS + SLOTS <= $100 && high SLOT_X == high SLOT_KIND
 .slot	ld a,(hl)
-	cp $0E				; bridges and depots stay put
-	jr nc,.next
 	cp $0C
-	jr nc,.move
+	jr nc,.hi
 .an	cp 0				; animated this frame
 	jr c,.move
 	push hl
@@ -547,11 +545,12 @@ move_objects:
 	ld a,(hl)
 	pop hl
 	ld (hl),a
-.move	bit 7,c				; nothing moves (the plane, the level)
+.move	cp 7				; not explosions (nor the empty kinds)
+	jr c,.next
+	bit 7,c				; nothing moves (the plane, the level)
 	jr z,.next
 	cp 7
 	jr z,.step			; jets always fly
-	jr c,.next			; not explosions
 	cp $0C
 	jr nz,.parity
 	bit 1,c				; balloons at half speed
@@ -593,6 +592,12 @@ move_objects:
 	sub low SLOT_X
 	ld l,a
 .next	inc l
+	inc e
+	djnz .slot
+	ret
+.hi	cp $0E				; bridges and depots stay put
+	jr c,.move
+	inc l
 	inc e
 	djnz .slot
 	ret
