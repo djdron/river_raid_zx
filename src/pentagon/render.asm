@@ -19,29 +19,17 @@ ROW_BYTES	equ 30			; a river row's bytes
 LN_MAX		equ 15 * 4 + 3 + 2	; a line's code at most
 ; The ring of the lines' code: bank RING_BANK at $C000 (in while cl_line makes a line's, and
 ; while pic_draw runs them: the screen at $4000)
-	ifdef ZX128
-RING_BANK	equ 6			; (the 128K: banks 1, 3, 5, 7 slow while the beam is on the
-	else				; screen, the lines' code run from an even one)
-RING_BANK	equ 3
-	endif
+RING_BANK	equ 6			; (the 128K's banks 1, 3, 5, 7 slow while the beam is on the
+					; screen: the lines' code run from an even one)
 ln_ring		equ $C000
-	ifdef ZX128
 ln_ring_end	equ pp_rows		; (pic_draw's blocks past it, colour.asm's blocks' rows' code)
-	else
-ln_ring_end	equ AT_SLOTS		; (colour.asm's blocks' rows' code past it)
-	endif
 ; Rows 0-159's blocks (pic_draw's; made at the start, render_init.asm: pp_make), 8 bytes each:
 ; LD SP with the row's end (screen A at $4000), LD IY with the next block (the last row's:
-; pp_end), JP (HL) (the row's line's code); made in the Atari's RAM's free $0B00-$0FFF, the
-; 128K's moved to the ring's bank at its end (its code run there: the $4000-$7FFF slowed by the
-; screen)
+; pp_end), JP (HL) (the row's line's code); made in the Atari's RAM's free $0B00-$0FFF, moved
+; to the ring's bank at its end (run there: the 128K's $4000-$7FFF slowed by the screen)
 PP_BUILD	equ ATARI + $0B00
 	assert PP_BUILD + 8 * RIVER_LINES <= ATARI + $1000
-	ifdef ZX128
 pp_rows		equ AT_SLOTS - 8 * RIVER_LINES	; (RING_BANK)
-	else
-pp_rows		equ PP_BUILD
-	endif
 CL_TOP		equ 16			; in colour (colour_on): rows CL_TOP to CL_END - 1 only, their
 CL_END		equ RIVER_LINES		; colours' rows 2-19 (the rest black: its attributes 0; the
 					; player's plane at the bottom whole)
@@ -1202,11 +1190,7 @@ O2_N		equ 40			; doubles,
 O4_N		equ 80			; quadruples
 PL_N		equ 207			; the players' rows
 SPR_BANK	equ 7
-	ifdef ZX128
 PL_BANK		equ 3
-	else
-PL_BANK		equ 6
-	endif
 SPR_DRAW_AT	equ $A000		; spr_draw (render_init.asm: put there at the start's end, over
 					; the cartridge's 6502 code, not used)
 TK_BANK		equ 4			; the tank's frames with their mask (tk_make)

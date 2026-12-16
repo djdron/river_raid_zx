@@ -112,9 +112,7 @@ spr_draw:
 .on	add a,SE_SIZE
 	ld (sd_next),a
 	ld e,(hl)			; SE_ROW: DE its row's first byte (sd_rlo, sd_rhi) + SE_COL
-	ifdef ZX128
-	inc e				; (the 128K's: row r's at r + 1, colour.asm)
-	endif
+	inc e				; (row r's at r + 1: colour.asm)
 	ld d,high sd_rlo
 	inc l
 	ld a,(hl)			; SE_ROWS

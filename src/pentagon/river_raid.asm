@@ -8,13 +8,13 @@
 ; Memory:
 ;   $0000-$3FFF  the Spectrum's ROM (unused once the program runs)
 ;   $4000-$5AFF  screen A (bank 5)
-;   $5B00-$5C00  the IM 2 table (257 bytes of $5C), the INT at $5C5C; then variables and the stack
+;   $5B00-$5C5B  free; the INT at $5C5C (the IM 2 table at $9D00); then variables and the stack
 ;   $6000-$7FFF  the Atari's RAM ($0000-$1FFF of it: ATARI_BASE), our tables in its holes
 ;   $8000-$8A2F  the program: the frame, the picture (bank 2; the start's code and tables after
 ;                it, free once it has run, to the cartridge's data)
 ;   $A000-$BFFF  the cartridge (bank 2; its data the game reads from $B48D)
-;   $C000-$FFFF  the game (bank 0, load_rom too); bank 3: the river lines' code (render.asm's
-;                ring: while a line's is made, while the picture is drawn); banks 7 and 6: the
+;   $C000-$FFFF  the game (bank 0, load_rom too); bank 6: the river lines' code (render.asm's
+;                ring: while a line's is made, while the picture is drawn); banks 7 and 3: the
 ;                sprites' pictures made wide and moved (render.asm)
 ;
 ; Build: make (src/pentagon/Makefile): build/river_raid.scl, a TR-DOS disk image: RIVERRAI.B
@@ -70,11 +70,10 @@ RIVER_LINES	equ 160
 RIVER_TOP	equ 0			; the screen's row of the river's top line
 L2_PAGES	equ 2			; the picture "cleared" in two frames, as TS-Conf's (black)
 SCREEN_COL	equ 1			; the river's first byte in a row (240 dots: 30 bytes)
-INT_TABLE	equ $5B00
-; (the 128K's: I in $40-$7F, $5B, makes the ULA's snow (its refresh read from the slowed
-; memory): past the start, I $9D, its table $9D00-$9E00 (257 bytes, whatever the bus has),
-; over the start's code; $9E00 sd_rlo's first, free there: colour.asm, spr_draw.asm)
-INT_TABLE128	equ $9D00
+; The IM 2 table: I $9D, $9D00-$9E00 (257 bytes, whatever the bus has; past the start, over its
+; code; $9E00 sd_rlo's first, free there: colour.asm, spr_draw.asm). Not in $4000-$7FFF: I
+; there makes the 128K's ULA snow (the refresh read from the slowed memory)
+INT_TABLE	equ $9D00
 INT_AT		equ $5C5C
 STACK_TOP	equ $6000
 ov_exp4		equ ATARI + $0600	; dh_obj's and spr_draw's: a byte's dots quadrupled (4 pages;
@@ -278,9 +277,7 @@ lt_install:
 	ld bc,lt_end - lt_image
 	ldir
 	BANK GAME_BANK
-	ifdef ZX128
-	call int_128			; (bank 0's: page $8000 full)
-	endif
+	call int_init			; (bank 0's: page $8000 full)
 	jp restart
 resident_end:
 	display "page $8000 resident end: ",$
@@ -312,35 +309,23 @@ start:
 	ld sp,STACK_TOP
 	ld hl,vs_start			; (vars_shared.asm's page: not loaded, so zeros first)
 	call clear_page
-	ifndef ZX128			; (the 128K's: I as BASIC left it till int_128, the start's
-	ld hl,INT_TABLE			; interrupts off: no snow)
-	ld de,INT_TABLE + 1		; IM 2: whatever the bus has, the INT at INT_AT
-	ld bc,256
-	ld (hl),high INT_AT
-	ldir
-	endif
-	ld a,$C3			; JP irq
+	ld a,$C3			; JP irq (IM 2's: int_init; I as BASIC left it till then, the
+					; start's interrupts off: no snow on the 128K)
 	ld (INT_AT),a
 	ld hl,irq
 	ld (INT_AT + 1),hl
-	ifndef ZX128
-	ld a,high INT_TABLE
-	ld i,a
-	endif
 	im 2
 	call init_tables
 	call screens_init		; screen A: its bitmap clear (its attributes black)
 	call shapes_make		; the cartridge's shapes made wide (render_init.asm)
 	call bd_make			; (render_init.asm: the bridge's dithered)
 	B4_CALL pp_make			; pic_draw's blocks (colour.asm)
-	ifdef ZX128
-	BANK RING_BANK			; (the 128K's: where they run)
+	BANK RING_BANK			; (where they run)
 	ld hl,PP_BUILD
 	ld de,pp_rows
 	ld bc,8 * RIVER_LINES
 	ldir
 	BANK GAME_BANK
-	endif
 	call rl_masks
 	call pn_init			; the panel's characters (panel_pn.asm)
 	call pn_widen			; (render_init.asm)
@@ -465,18 +450,16 @@ gf_extra:
 	ld (gf_fit),a
 	ret
 
-	ifdef ZX128
-; The 128K's IM 2 table (lt_install's, the late code in): INT_TABLE128's
-int_128:
-	ld hl,INT_TABLE128
-	ld de,INT_TABLE128 + 1
+; The IM 2 table (lt_install's, the late code in: over the start's code)
+int_init:
+	ld hl,INT_TABLE
+	ld de,INT_TABLE + 1
 	ld bc,256
 	ld (hl),high INT_AT
 	ldir
-	ld a,high INT_TABLE128
+	ld a,high INT_TABLE
 	ld i,a
 	ret
-	endif
 
 
 ; The next cycle's frames (main_frame's, at its end; the interrupts off): 3 for GF_THREE cycles
@@ -581,9 +564,7 @@ lt_end:
 b4_end:
 LT_FROM		equ B4_AT + lt_image - b4_image
 	assert lt_late_end <= sd_rlo
-	ifdef ZX128
-	assert lt_late_end <= INT_TABLE128 && INT_TABLE128 + 256 == sd_rlo
-	endif
+	assert lt_late_end <= INT_TABLE && INT_TABLE + 256 == sd_rlo
 	display "late code end: ",lt_late_end
 	assert an_end <= dk_tab
 AN_FROM		equ B4_AT + an_image - b4_image
