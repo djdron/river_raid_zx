@@ -15,6 +15,7 @@
 #                 the 128 menu's Tape Loader loads it, then it loads the cartridge from the tape
 #                 itself: put River_Raid.rom after it as a CODE file (8192 bytes)
 # make tap-rom    build/zx128/river_raid_128_rom.tap: the same with your ROM on it: yours only
+#                 (tools/rom2tap.py River_Raid.rom river_raid_128.tap: the ROM added to a tape)
 # make check128   the check on Xpeccy+'s ZX Spectrum 128K (its contention), then the tape with
 #                 your ROM played there (its 128K ROMs)
 
