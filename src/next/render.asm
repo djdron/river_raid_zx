@@ -8,11 +8,11 @@ WINDOW_FIRST	equ 20		; the first colour clock shown (the water never comes neare
 
 RL_CLOCK0	equ 32 + WINDOW_FIRST	; the clock of Layer 2's column 0
 
-; By the line's numbers (spans.asm, at span_top: draw_line's): the whole row the bank's
-; colour (its entry, line_bank; the edge's on a flashing line: a bank gap to its end), the
-; water's gaps over it, the edges (4 clocks either side of each water gap), a small island's
-; inside (water gaps two, bank gaps one: the edge's). The decorations are sprites
-; (sprites.asm: deco_add).
+; By the line's numbers (spans.asm, at span_top: draw_line's): the bank's colour (its entry,
+; line_bank; the edge's on a flashing line: a bank gap to its end) around the water's gaps (each
+; clock written once: the gaps left to right), the water's gaps, the edges (4 clocks either side
+; of each water gap), a small island's inside (water gaps two, bank gaps one: the edge's). The
+; decorations are sprites (sprites.asm: deco_add).
 render_line:				; into Layer 2's row A (stored by columns: byte x * 256 + y,
 					; 32 columns per 8K page)
 	push af
@@ -27,9 +27,32 @@ render_line:				; into Layer 2's row A (stored by columns: byte x * 256 + y,
 	ld a,2
 	jr z,1F
 	ld a,(rl_sub)
-1:	ld b,RL_CLOCK0
+1:	ld (.bank + 1),a
+	ld b,RL_CLOCK0			; the bank to the first gap
+	ld d,high eg_e1
+	ld a,(de)
+	ld c,a
+	call .bank
+	ld d,high eg_e3			; from its end: to the second's, or the row's end
+	ld a,(de)
+	ld c,a
+	inc a
+	jr nz,2F
 	ld c,RL_CLOCK0 + 160
-	call rl_cols
+2:	ld d,high eg_s2
+	ld a,(de)
+	ld b,a
+	call .bank
+	ld d,high eg_e3
+	ld a,(de)
+	inc a
+	jr z,3F
+	inc d				; (eg_s4: the second's end) to the row's end
+	ld a,(de)
+	ld b,a
+	ld c,RL_CLOCK0 + 160
+	call .bank
+3:
 	ld d,high eg_e1			; the water's gaps
 	ld a,3
 	call .gap
@@ -83,8 +106,12 @@ render_line:				; into Layer 2's row A (stored by columns: byte x * 256 + y,
 	ld a,2
 	jp rl_cols
 
+; the bank's clocks B to C (its colour: render_line's)
+.bank	ld a,0
+	jp rl_cols
+
 ; Clocks B to C (past it) of row L in colour A, cut to the window (clocks 52-211): 2 columns
-; a clock (D, E, L kept)
+; a clock, rl_unroll's (D, E, L kept)
 rl_cols:
 	push de
 	ld e,a				; E: the colour
@@ -121,25 +148,46 @@ rl_cols:
 	ld a,16				; D: the clocks to the page's end
 	sub d
 	ld d,a
-.chunk	ld a,c				; B: this page's
-	cp d
-	jr c,3F
-	ld a,d
-3:	ld b,a
-	ld a,c
-	sub b
+.chunk	ld a,c				; this page's: D (C past it), or the last C
+	sub d
+	jr c,.last
 	ld c,a
-	ld a,e
-4:	ld (hl),a
-	inc h
-	ld (hl),a
-	inc h
-	djnz 4B
+	ld a,d
+	call .run
 	ld a,c
 	or a
 	jr z,.done
-	call rl_next
+	ld h,$40			; the next page's first column
+	ld a,(rl_page)
+	inc a
+	ld (rl_page),a
+	nextreg $52,a
 	ld d,16
 	jr .chunk
+.last	ld a,c
+	call .run
 .done	pop de
 	ret
+; A clocks (1-16) in colour E: into rl_unroll at its end less 4 A
+.run	add a,a
+	add a,a
+	cpl
+	add a,low rl_uend + 1
+	ld (.jp + 1),a
+	ld a,e
+.jp	jp rl_unroll
+
+; 16 clocks' columns (2 a clock) in colour A from HL on (rl_cols' .run jumps in at a clock's place)
+	if low ($ + 16 * 4) < low $	; (rl_cols' low byte alone: one 256 page)
+	align 256
+	endif
+rl_unroll:
+	dup 16
+	ld (hl),a
+	inc h
+	ld (hl),a
+	inc h
+	edup
+rl_uend:
+	ret
+	assert high rl_unroll == high rl_uend

@@ -32,14 +32,3 @@ spans_clear:
 	endr
 	djnz 1B
 	ret
-
-	ifdef NEXTBUILD
-; render_line's (here: page 4 is full): the next page's first column (A spent)
-rl_next:
-	ld h,$40
-	ld a,(rl_page)
-	inc a
-	ld (rl_page),a
-	nextreg $52,a
-	ret
-	endif
