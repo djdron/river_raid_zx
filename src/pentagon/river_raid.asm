@@ -312,17 +312,21 @@ start:
 	ld sp,STACK_TOP
 	ld hl,vs_start			; (vars_shared.asm's page: not loaded, so zeros first)
 	call clear_page
-	ld hl,INT_TABLE			; IM 2: whatever the bus has, the INT at INT_AT
-	ld de,INT_TABLE + 1
+	ifndef ZX128			; (the 128K's: I as BASIC left it till int_128, the start's
+	ld hl,INT_TABLE			; interrupts off: no snow)
+	ld de,INT_TABLE + 1		; IM 2: whatever the bus has, the INT at INT_AT
 	ld bc,256
 	ld (hl),high INT_AT
 	ldir
+	endif
 	ld a,$C3			; JP irq
 	ld (INT_AT),a
 	ld hl,irq
 	ld (INT_AT + 1),hl
+	ifndef ZX128
 	ld a,high INT_TABLE
 	ld i,a
+	endif
 	im 2
 	call init_tables
 	call screens_init		; screen A: its bitmap clear (its attributes black)

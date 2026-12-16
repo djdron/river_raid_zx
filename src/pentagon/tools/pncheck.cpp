@@ -416,7 +416,7 @@ int runTape(int argc, char **argv) {
 	const uint16_t shownAt = symbol(dir, "pic_draw"), loadAt = symbol(dir, "load_rom"), startAt = symbol(dir, "start");
 	const long frames = std::atol(argv[4]);
 	const long long end = comp->tickTotal + frames * frameTicks;
-	long loads = 0, starts = 0, shows = 0, playing = 0, snow = 0;
+	long loads = 0, starts = 0, shows = 0, playing = 0, snow = 0, snowStart = 0;
 	long long firstShown = -1;
 	long typeFrom = -1;
 	while (comp->tickTotal < end) {
@@ -433,9 +433,10 @@ int runTape(int argc, char **argv) {
 		if (ram8 && pc == startAt && comp->cpu->regSP < 0xC000 && !starts++ && std::getenv("PNTRDLOG")) std::printf("frame %ld: the program starts\n", fr);
 		if (ram8 && pc == shownAt) { if (!shows++) firstShown = comp->tickTotal; }
 		if (shows) snow += comp->snowHits;
+		else if (starts) snowStart += comp->snowHits;
 		comp->snowHits = 0;
 	}
-	std::printf("the tape: the program started %ld times, load_rom %ld; %ld pictures shown (the ULA's snow from the first: %ld refreshes)", starts, loads, shows, snow);
+	std::printf("the tape: the program started %ld times, load_rom %ld; %ld pictures shown (the ULA's snow: %ld refreshes from the program's start to the first, %ld from there)", starts, loads, shows, snowStart, snow);
 	if (firstShown >= 0) std::printf(", the first after %lld of the machine's frames", firstShown / frameTicks);
 	std::printf("; PC %04X\n", comp->cpu->regPC);
 	{   // the IM 2 table at the end: the 257 bytes from I's page, as many the same as its first
