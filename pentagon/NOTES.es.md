@@ -20,25 +20,34 @@ sonido) es código común a todos los ports, en `src/`: lo que se aprendió de �
   banco está encendido no se guarda en ninguna parte.
 - **Pantalla**: solo la pantalla A. La pantalla B (banco 7) nunca se muestra: en su memoria están
   los sprites.
-- **Interrupciones**: IM 2 (tabla en $5B00, JP en $5C5C). Están apagadas todo el tiempo, salvo el
-  `EI` / `HALT` con que empieza el ciclo de cada imagen; el INT solo termina ese HALT (`irq` es
-  `RET`).
+- **Interrupciones**: IM 2 (tabla en $5B00, un JP en $5C5C). Apagadas salvo en el `EI` /
+  `HALT` que empieza cada ciclo y desde la lógica del segundo fotograma hasta el final del
+  ciclo, donde `irq` las cuenta (`ints`, para `gf_mode`).
 
 ## El ciclo (`main_frame`)
-Una imagen cada 2 fotogramas de juego:
+Una imagen cada 2 fotogramas del juego, o cada 3 mientras 2 no alcanzan:
 
-1. `EI`, `HALT`: el INT con que empieza el ciclo.
-2. El resto del fotograma de la imagen anterior (`gf_c`: `vbi`, `pn_frame` el panel, `ay_frame`
+1. `EI`, `HALT`: el INT que empieza el ciclo.
+2. El resto del fotograma de la última imagen (`gf_c`: `vbi`, `pn_frame` el panel, `ay_frame`
    el sonido).
-3. El comienzo del fotograma siguiente (`gf_a`: `read_input`, `prepare`, `display`).
-4. La espera (abajo), luego `pic_draw`: la imagen del fotograma anterior en la pantalla A,
-   interrupciones apagadas. Termina después del INT siguiente, que no se acepta.
-5. El resto de este fotograma (`gf_b`: `main_loop`; `gf_c`).
-6. El fotograma de la imagen siguiente (`gf_a`: su `display` llena las entradas de los sprites,
-   `spr_on`; `gf_b`), luego `pic_start`: la imagen está lista.
+3. El comienzo del fotograma siguiente (`gf_a`: `read_input`, `prepare`) y solo sus colisiones
+   (`collide`: sin imagen de ese fotograma).
+4. Una espera (abajo), luego `pic_draw`: la imagen del fotograma anterior en la pantalla A, las
+   interrupciones apagadas. Termina pasado el INT siguiente, que no se toma.
+5. El resto de ese fotograma (`gf_b`: `main_loop`; `gf_c`).
+6. En un ciclo de 3 (`gf_three`): otro fotograma sin imagen (`gf_extra`).
+7. El fotograma de la imagen siguiente (`gf_a`; `display`: las colisiones y las entradas de los
+   sprites en un solo bucle; `display_done`; `gf_b`), luego `pic_start`: la imagen está lista.
 
-Cuando el trabajo no cabe en 2 fotogramas, el HALT espera al INT siguiente: la imagen ha tomado 3
-fotogramas, y el juego va otro tanto más lento.
+Desde la lógica del segundo fotograma las interrupciones están encendidas y se cuentan (`irq`,
+`ints`). Cuando un ciclo de 2 ha pasado su segundo INT (trabajo para más de 2 fotogramas: vuelo
+rápido en los puentes lejanos, 4 líneas nuevas por ciclo de ~5 300 ciclos cada una), los ciclos
+siguientes son de 3 fotogramas (`gf_mode`, `GF_THREE`): el juego mantiene la velocidad del
+Atari, las imágenes son 16,7 por segundo en vez de 25 mientras pesa. Siguen de 3 mientras el
+fotograma del medio termina después del segundo INT, luego 16 ciclos más; un ciclo de 3
+terminado antes de su segundo INT lo espera. Antes, un ciclo que no cabía tomaba 3 fotogramas
+para 2 del juego: el juego más lento (27 rutas desde el puente 50: 48,6 de sus fotogramas por
+segundo, ahora 49,8; imágenes 24,3 por segundo, ahora 23,0).
 
 ## Dibujar detrás del haz
 En el Pentagon en Xpeccy+ el haz lee la línea r de la pantalla a partir de 17 990 + 224 r ciclos
@@ -57,15 +66,21 @@ El comienzo del haz se ha comprobado con la disposición del fotograma del Penta
 17 989 ciclos); `beam.py` cuenta desde el manejador del INT (`INT_AT`), 20-23 ciclos después, así
 que sus ventanas son otro tanto más prudentes de lo necesario.
 
-En el Spectrum nada dice qué hora es, así que la espera antes de dibujar se calcula a partir de
-lo que vino antes: `display` cuesta unos 9 500 + 1 750 ciclos por sprite de la imagen (sus
-sprites), y la espera completa el resto hasta `PIC_AT` (24 000 ciclos; una imagen toda negra 2 500
-más: sus líneas son más rápidas que el haz, así que decide la última línea). En el fotograma de
-un reinicio los sprites no se cuentan: su display no hace su trabajo (las entradas de los
-jugadores quedan como estaban). Una imagen toda negra no tiene sprites, y después el ciclo la hace
-más larga que un fotograma (`PIC_BLACK_PAD`), para que pase el INT siguiente como las demás:
-también los ciclos de un reinicio duran 2 fotogramas, no 1 (mientras la pantalla está negra, el
-juego no va más rápido).
+En un Spectrum nada da la hora, así que la espera antes de dibujar se calcula con lo que vino
+antes: (`PIC_AT` 24 000 − `PIC_BASE` 8 440 − `PIC_SPRITE` 1 100 por sprite de la imagen)
+ciclos, 26 por paso, ninguna en 0 o menos (una cuenta de exactamente 0 hizo una vez 65 536
+pasos, ~24 fotogramas); una imagen toda negra 2 500 más (sus líneas son más rápidas que el haz,
+decide la última). En el fotograma de un reinicio no se cuentan sprites. El trabajo antes de la
+imagen varía con los mismos sprites, así que la fórmula es un compromiso: en una imagen empezada
+demasiado pronto las líneas de arriba se escriben antes de que el haz las haya leído (una
+costura: lo alto del río un fotograma antes), o la línea de un sprite se lee con el río nuevo y
+el sprite aún sin dibujar (en ese fotograma el sprite falta: los objetos parpadean); una
+empezada tarde alarga el ciclo. Solo el trabajo tras el comienzo de la imagen acorta el ciclo;
+lo ahorrado antes va a la espera. 27 rutas desde el puente 50: 423 imágenes con costura, 292
+con un sprite que falta, de ~110 000; en los puentes 1-10 ninguna. Lo miden `PNBEAM` y
+`tools/beam.py`, la cuarta columna de `PNCYC` es la espera de cada ciclo. Una imagen toda negra
+no tiene sprites, y tras ella un bucle la alarga más de un fotograma (`PIC_BLACK_PAD`), para que
+pase el INT siguiente como las demás (el juego no más rápido mientras la pantalla está negra).
 
 Medido, el trabajo antes de la imagen es ~7 300 + 1 000-1 150 ciclos por sprite, y con los
 mismos sprites varía en ±5 000: la fórmula es demasiado larga para pocos sprites (2 500-4 000 se
@@ -129,7 +144,7 @@ de `PNCYC` es la espera de cada ciclo.
 ## Sprites
 - **Entradas** (`sprites.asm`): una por slot de objeto (`ds_obj`, desde `display`), una por
   jugador (`spr_players`: avión, su bala, tanque, misil del helicóptero, proyectil), llenadas solo
-  en el fotograma de una imagen (`spr_on`), en el orden del dibujo: primera línea, número de
+  en el fotograma de una imagen (`display`), en el orden del dibujo: primera línea, número de
   líneas, byte, desplazamiento (0-7), ancho e imagen.
 - **Sus imágenes** (`shapes_make`, al arrancar): cada línea 1,5 veces más ancha y desplazada a la
   derecha 0-7 puntos, un byte más por línea. Simples: 12 puntos, según la paridad del primer reloj
@@ -142,7 +157,7 @@ de `PNCYC` es la espera de cada ciclo.
   de ancho con cualquier paridad.
 - **Por imagen**: el depósito de combustible y el avión del jugador siempre con la imagen de los
   relojes pares (la más gruesa), el globo con una mixta (las cuerdas finas a ambos lados:
-  `sp_seta`, `sp_setb`); las líneas del puente tramadas con $77 / $DD (`bd_make`), más oscuras
+  `sp_seta`, `ds_obj`); las líneas del puente tramadas con $77 / $DD (`bd_make`), más oscuras
   que la carretera.
 - **Dibujo** (`spr_draw`, en $A000, copiado del banco 4 al arrancar): cada entrada la dirección de
   su línea en la pantalla A mediante `sd_rlo` / `sd_rhi`, su banco encendido (un objeto 7: la
@@ -262,7 +277,7 @@ huecos de orilla en sus líneas y su resultado mientras está quieto (como su pr
 toca, así que también cortado al final del río), sin colisiones con explosiones (el juego no
 reacciona a ninguna; también en el port de C++), las líneas del avión y del tanque contra el río
 en un bucle corto propio, misiles y balas como un solo rectángulo, los objetos por encima de los
-tres sprites se saltan sus pruebas de colisión (`ds_lmin`), las líneas de los sprites alternadas
+tres sprites se saltan sus pruebas de colisión (`.lmin`), las líneas de los sprites alternadas
 (arriba), las líneas de color antes de las líneas del río; las filas de las decoraciones halladas
 desde la anterior y puestas en las palabras de una línea simple (también sobre la palabra de una
 pieza de orilla), las islas estrechas como líneas simples, los caracteres del panel desplazados

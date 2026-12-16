@@ -80,7 +80,7 @@ Pentagon 移植版のコードを読みたい、あるいは速くしたい Z80 
 | $A800-$B3FF | 2 | `cq_road`：岸の色合いごとの岸の断片（その前は起動のテーブル） |
 | $B400-$B48C | 2 | 色の変数とそのスタック、`ay_shown` |
 | $B48D-$BFFF | 2 | カートリッジのデータ |
-| $C000-$FD0B | 0 | ゲーム（$EA43 まで）、ラインの表（起動時はその下に OS のフォントがある `eg_*`、`bg_*`、`edge_*`、…）、変数、`pn_font`（$FB09） |
+| $C000-$FC5F | 0 | まずラインの表、整列でバンクを無駄にしない（`eg_*`、起動時はその下に OS のフォント；`bg_*`；`edge_*`、その下に `load_rom`；`rnd_tab`；`pd_*`、起動時はその下に `pn_font`）、$D000 からゲーム、変数、`collide`（$FAF4） |
 | $C000-$FEFF | 3 | 川のラインのコード（リング、$F4FF まで）、色のラインのコード（`AT_SLOTS`、$F500） |
 | $C000-$FBFF | 7 | `sm_map1/2/4`、物体の画像 `o1`、`o2`、`o4` |
 | $C000-$EEEF | 6 | `pn_wfont`（パネルの横長の文字）、プレイヤーの絵 `pl`、`pl_missile`、`pn_wofont`（4 点ずらした文字） |
@@ -91,17 +91,27 @@ Pentagon 移植版のコードを読みたい、あるいは速くしたい Z80 
 
 `main_frame`（river_raid.asm）：
 
-1. `EI`、`HALT`：サイクルは INT で始まる；INT は HALT を終わらせるだけ（`irq`：`RET`、割り込みは
-   オフのまま）。
+1. `EI`、`HALT`：サイクルは INT で始まる（`irq` が `ints` に数え、割り込みはオフのまま）；
+   `ints` を 0 に戻す。
 2. 前の画像のフレームの `gf_c`（最初のサイクルの後、`gf_due`）：`vbi`、`pn_frame`、`ay_frame`、
-   `step_done`（ここでチェックがゲームを比較）。
-3. 次のフレームの `gf_a`（`spr_on` 0）：`read_input`、`prepare`、`display`、`display_done`。
-4. 画像の準備完了（`pic_phase`）：オンのスプライトを数え、待ち、`pic_draw`。待ち：
-   (24 000 − 9 500 − 1 750 × スプライト数) クロック、全部黒の画像は 2 500 多く、0 未満にはしない；
-   1 ステップ 26 クロック。リセットのフレーム（`gf_busy`）ではスプライトを数えない。
+   `step_done`（チェックはそこでゲームを比べる）。
+3. 次のフレームの `gf_a`（`read_input`、`prepare`）、そして `collide`：表示のゲーム部分だけ、
+   このフレームの画像はない。
+4. 画像の用意ができたら（`pic_phase`）：オンのスプライトを数え、待ち、`pic_draw`。待ち：
+   （24 000 − 8 440 − 1 100 × スプライト数）クロック、真っ黒な画像は 2 500 多く、0 以下なら
+   待たない；1 ステップ 26 クロック。リセットのフレーム（`gf_busy`）ではスプライトを数えない。
 5. `gf_b`（`main_loop`、リセット中は `clear_layer2_page` と `finish_reset`）と `gf_c`。
-6. 次の画像のフレーム（`spr_on` 1）：`gf_a`（その `display` がスプライト項目を、`display_done` が
-   最上ライン `rd_top` とプレイヤーの項目を埋める）、`gf_b`；`pic_start`。
+6. 3 フレームのサイクル（`gf_three`）では `gf_extra`：画像のないフレーム（`gf_a`、`collide`、
+   割り込みオン、`gf_b`、`gf_c`；`gf_fit` はその終わりまでに数えた INT）。
+7. 次の画像のフレーム：`gf_a`、`display`（ゲーム部分とスプライト項目を 1 つのループで）、
+   `display_done`（いちばん上のライン `rd_top`、プレイヤーの項目）、割り込みオン、`gf_b`；
+   `pic_start`；`gf_mode`（割り込みオフ）が次のサイクルのフレーム数を決める。
+
+`gf_mode`：数えた INT から 2 フレームのサイクルが 2 つ目の INT を過ぎたと分かれば、次の
+`GF_THREE`（16）サイクルは 3 フレーム；3 フレームの真ん中のフレームが 2 つ目の INT の後に終わる
+あいだは数え直す（`gf_fit`）；2 つ目の INT より前に終わった 3 フレームのサイクルはそれを待つ
+（`EI`、`HALT`）：ゲームが Atari より速くなることはない。INT は 2 フレーム目のロジックからしか
+数えない：画像が最初の INT より前に終わることがあり、それを数えてはいけないから。
 
 ## 共通ファイル（`src/`）
 
@@ -126,8 +136,10 @@ Pentagon 移植版のコードを読みたい、あるいは速くしたい Z80 
 | `lt_install` | `start` の最後 | 後期コード（`render_late.asm`、バンク 4 に保持）を起動自身のコードの上へ、次に `restart`。 |
 | `restart` | `lt_install`、リセット | `tv_setup`、`img_clear`、変数、`start_attract`；`main_frame` へ落ちる。 |
 | `main_frame` | — | 上のサイクル。 |
-| `gf_a`、`gf_b`、`gf_c` | `main_frame` | 3 つに分けたゲームフレーム（Next と TS-Conf の `main_frame` から画像を除いたもの）：最初から表示まで、メインループ、残り。`gf_busy`：このフレームのリセット経路、`gf_a` で取って `gf_b` のために保持。 |
-| `irq` | INT | `RET`（`irq_copy` も同じ：チェック用）。 |
+| `gf_a`、`gf_b`、`gf_c` | `main_frame` | 3 つに分けたゲームのフレーム（Next と TS-Conf の `main_frame` から画像を除いたもの）：始め（`read_input`、`prepare`；その後の表示は `main_frame` が呼ぶ：`collide` か `display`）、メインループ、残り。`gf_busy`：そのフレームのリセットの道筋、`gf_a` で選び `gf_b` のために残す。 |
+| `gf_extra` | `main_frame` | 3 フレームのサイクルの真ん中のフレーム、画像なし：`gf_a`、`collide`、`EI`、`gf_b`、`gf_c`；`gf_fit` = `ints`。 |
+| `gf_mode` | `main_frame` | サイクルの終わり、割り込みオフ：次のサイクルのフレーム数（`gf_three`）、上記。 |
+| `irq` | INT | `ints` + 1、AF は保つ、`RET`（`irq_copy` も同じ：チェック用）；割り込みはオフのまま。 |
 | `clear_layer2_page` | `busy` 中の `gf_b` | TS-Conf の黒画像 2 フレームを数える（`l2_clear`、`l2_wait`）：`pic_start` がそれを黒く描く。 |
 | `BANK n`、`BANK_BC n`、`B4_CALL l`（マクロ） | どこでも | $C000 にバンク n：`LD A,n | ROM_48` / `LD BC,$7FFD` / `OUT (C),A`（BANK_BC は BC を保存）；B4_CALL：バンク 4、呼び出し、バンク 0 に戻す。 |
 
@@ -135,7 +147,7 @@ Pentagon 移植版のコードを読みたい、あるいは速くしたい Z80 
 
 | ルーチン | 呼び出し元 | 何をどうするか | クロック |
 |---|---|---|---|
-| `display_done` | `gf_a` | 画像のフレームで：`rd_top` = `span_top`、`spr_players`。 | |
+| `display_done` | `main_frame` | 画像のフレームで：`rd_top` = `span_top`、`spr_players`。 | |
 | `img_clear` | `spans_clear` | 各ラインのコードを `black_code` に、リングは先頭から。 | |
 | `render_line` | `push_line` | `rl_make`（バンク 0：ラインの数値、作り方）；ブロックの中央ラインで `at_make`（バンク 4）；バンク 3：`cl_line`、ブロックの色が新しければ `at_build`；再びバンク 0。 | |
 | `rl_make` | `render_line` | ラインの 8 つの数（水と岸のすき間：`span_top` による `eg_*`、`bg_*`）を `rl_n` へ；その模様（`rl_banks`：岸は色合いと場所で、縁は場所のビット 0 で；水は空）。川に装飾がない：`rl_lines`。そうでなければ（`dk_find`）装飾が岸の上にある単純なライン（`cq_make`、`cq_deco`；ワードは `dk_putb`、岸のかけらのワードに重なるものは `dk_putbx`）、または `rl_draw` で `rl_buf` へ描いてからその上に装飾の行（`dk_put`）。 | 1 900 |
@@ -230,11 +242,11 @@ OR）、`.b1`（弾：項目の 3 バイト、各ライン）。`.x3`、`.w3`、
 
 | ルーチン | 呼び出し元 | 何をどうするか |
 |---|---|---|
-| `obj_off` | `display` | 画像のフレームで：スロットの項目をオフ（展開したコード）。 |
-| `ds_obj` | `display`、物体ごと | その項目（IXL、IXH 経由）：ライン（`ds_rowp`）、サイズのマップ（0、1、2）、幅（3、4、7）、`sp_set`；ジェット機は XOR（`sp_xor`）；燃料基地は `sp_seta`、気球は `sp_setb` 経由。 |
+| `obj_off` | `display` | スロットの項目をオフ（展開したコード）。 |
+| `ds_obj` | `display`、物体ごと（`render_late.asm`） | その項目を 1 回で、値はレジスターに：川の上のライン（`ds_rowp` の下位バイト：その画像のライン）、サイズによるマップ（0、1、2；+ 4 は奇数クロックの画像：1 倍のものは X の偶奇で、燃料庫は決して、気球は常に）、幅（3、4、7；ジェットは 1、XOR で）、X の点（`sx_dot`）。 |
 | `spr_players` | `display_done` | プレイヤーの項目：飛行機（`pl_trim` によるフレーム、`sp_seta`）、弾（8 ライン；そのラインは `bl_tab` から）、戦車（`sp_tank`）、ヘリコプターのミサイル、砲弾。 |
 | `sp_set` | `ds_obj`、`spr_players` | 画面上の点（DE 経由の `sx_dot`：そのバイトとずれ）、シングルの偶奇（+4）；川より上のラインは捨て、下にはない；プレイヤーの画像は `pl_base` + 3 k；ミサイルは `pl_missile + 4 s`；戦車は `sp_tk`。 |
-| `sp_seta`、`sp_setb` | `ds_obj`、`spr_players` | 常に偶数クロックの画像（太いほう）で、気球は混合の画像で `sp_set`。 |
+| `sp_seta` | `spr_players` | `sp_set`、常に偶数クロックの画像（太いほう）で。 |
 
 ## panel_pn.asm：パネル、装飾
 

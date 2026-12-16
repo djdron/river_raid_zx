@@ -19,24 +19,32 @@ routines one by one are in [CODE.md](CODE.md).
   is put in by writing its whole $7FFD value in place (`BANK n`: the 48K ROM, screen A, bank n):
   nothing remembers which bank is in.
 - **The screen**: only screen A. Screen B (bank 7) is never shown: its memory holds sprites.
-- **Interrupts**: IM 2 (the table at $5B00, a JP at $5C5C). They are off all the time but at
-  the `EI` / `HALT` that starts each picture's cycle; the INT only ends that HALT (`irq` is a
-  `RET`).
+- **Interrupts**: IM 2 (the table at $5B00, a JP at $5C5C). Off but at the `EI` / `HALT` that
+  starts each cycle and from the second frame's logic to the cycle's end, where `irq` counts
+  them (`ints`, for `gf_mode`).
 
 ## The cycle (`main_frame`)
-A picture each 2 of the game's frames:
+A picture each 2 of the game's frames, or each 3 while 2 do not fit:
 
 1. `EI`, `HALT`: the INT that starts the cycle.
 2. The last picture's frame's rest (`gf_c`: `vbi`, `pn_frame` the panel, `ay_frame` the sound).
-3. The next frame's start (`gf_a`: `read_input`, `prepare`, `display`).
+3. The next frame's start (`gf_a`: `read_input`, `prepare`) and its collisions alone (`collide`:
+   no picture of that frame).
 4. A wait (below), then `pic_draw`: the picture of the frame before, into screen A, the
    interrupts off. It ends past the next INT, which is not taken.
 5. That frame's rest (`gf_b`: `main_loop`; `gf_c`).
-6. The next picture's frame (`gf_a`: its `display` sets the sprites' entries, `spr_on`; `gf_b`),
-   then `pic_start`: the picture is ready.
+6. In a cycle of 3 (`gf_three`): one more frame with no picture (`gf_extra`).
+7. The next picture's frame (`gf_a`; `display`: the collisions and the sprites' entries in one
+   loop; `display_done`; `gf_b`), then `pic_start`: the picture is ready.
 
-When the work takes longer than 2 frames, the HALT waits for the INT after: the picture took 3
-frames and the game goes that much slower.
+From the second frame's logic on the interrupts are on and counted (`irq`, `ints`). When a cycle
+of 2 has passed its second INT (more than 2 frames of work: fast flight on the late bridges, 4
+new lines a cycle at ~5 300 ticks each), the next cycles take 3 frames (`gf_mode`,
+`GF_THREE`): the game keeps the Atari's speed, the pictures are 16.7 a second instead of 25
+while it is heavy. They stay of 3 while the middle frame ends past the second INT, then 16
+cycles more; a cycle of 3 done before its second INT waits for it. Before, a cycle that did not
+fit took 3 frames for 2 of the game's: the game slower (27 routes from bridge 50: 48.6 of its
+frames a second, now 49.8; pictures 24.3 a second, now 23.0).
 
 ## Drawing behind the beam
 On Xpeccy+'s Pentagon the beam reads screen row r from 17 990 + 224 r ticks after the INT, for
@@ -55,21 +63,20 @@ Pentagon's frame (448 × 320 dots: the INT at line 287, dot 384; the screen from
 windows are that much too careful.
 
 Nothing tells the time on a Spectrum, so the wait before drawing is worked out from what came
-before it: `display` costs about 9 500 + 1 750 ticks per sprite of the picture (its sprites),
-and the wait makes up the rest to `PIC_AT` (24 000 ticks; an all-black picture 2 500 more: its
-rows are quicker than the beam, so the last row decides). In a reset's frame no sprites are
-counted: its display does none of their work (the players' entries are left as they were).
-Measured, the work before the picture is ~7 300 + 1 000-1 150 ticks a sprite, and with the same
-sprites it varies by ±5 000: the formula is too long for a few sprites (2 500-4 000 waited for
-nothing; those pictures are quick anyway) and gives no wait from 8 sprites on. A slow picture
-starts late by its work before it (`gf_c`, `gf_a`: `display` most of all), not by the wait,
-which is at its least (842 ticks: counting the sprites) in nearly all of them. The wait cannot
-know how long that work took: some pictures start too early, their top rows written before the
-beam has read them (from bridge 80 unable to crash 407 of 15 000, by ~470 ticks, at most ~2 400,
-10 rows; on bridges 1-10 133 of 4 500). `PNCYC`'s fourth column is each cycle's wait. An
+before it: (`PIC_AT` 24 000 − `PIC_BASE` 8 440 − `PIC_SPRITE` 1 100 a sprite of the picture)
+ticks, 26 a step, none at 0 or below (a count of exactly 0 once made it 65 536 steps, ~24
+frames); an all-black picture 2 500 more (its rows are quicker than the beam, so the last row
+decides). In a reset's frame no sprites are counted. The work before the picture varies with
+the same sprites, so the formula is a compromise: a picture that starts too early has its top
+rows written before the beam has read them (a seam: the river's top a frame early) or a
+sprite's row read with the river new and the sprite not yet drawn (that frame the sprite is
+missing: the objects flicker); one that starts late makes the cycle longer. Only the work after
+the picture's start shortens the cycle; work saved before it goes into the wait. 27 routes from
+bridge 50: 423 pictures with a seam, 292 with a sprite missing, of ~110 000; on bridges 1-10
+none. `PNBEAM` and `tools/beam.py` measure it, `PNCYC`'s fourth column is each cycle's wait. An
 all-black picture has no sprites, and after it a loop makes it longer than a frame
-(`PIC_BLACK_PAD`), so it passes the next INT as the others do: a reset's cycles take 2 frames
-too, not 1 (the game no quicker while the screen is black).
+(`PIC_BLACK_PAD`), so it passes the next INT as the others do (the game no quicker while the
+screen is black).
 
 ## The river
 - **A line's picture** (`render_line`, at `push_line`): `rl_make` takes the line's numbers (its
@@ -119,7 +126,7 @@ too, not 1 (the game no quicker while the screen is black).
 ## Sprites
 - **Entries** (`sprites.asm`): one per object slot (`ds_obj`, from `display`), one per player
   (`spr_players`: the plane, its bullet, the tank, the helicopter's missile, the shell), set
-  only in the picture's frame (`spr_on`), in the order they are drawn: the first row, the rows,
+  only in the picture's frame (`display`), in the order they are drawn: the first row, the rows,
   the byte, the shift (0-7), the width and the picture.
 - **Their pictures** (`shapes_make`, at the start): every row 1.5 times as wide and moved right
   0-7 dots, a byte more a row. Single-size: 12 dots, by the parity of the first clock (2, 1, 2,
@@ -131,7 +138,7 @@ too, not 1 (the game no quicker while the screen is black).
   (`tk_make`). The bullet's row 16 ways in `bl_tab`, 2 dots wide at either parity.
 - **By the picture**: the fuel depot and the player's plane always by their even clocks'
   picture (the thicker one), the balloon by a mixed one (its ropes thin on both sides:
-  `sp_seta`, `sp_setb`); the bridge's rows dithered $77 / $DD (`bd_make`), darker than the road.
+  `sp_seta`, `ds_obj`); the bridge's rows dithered $77 / $DD (`bd_make`), darker than the road.
 - **Drawing** (`spr_draw`, at $A000, copied from bank 4 at the start): per entry its row's
   address in screen A by `sd_rlo` / `sd_rhi`, its bank in (an object's 7: its picture by its map
   and `sd_base`; a player's 6), then by its width: 3 or 4 bytes a row by `POP` and OR, 7 by OR,
@@ -240,7 +247,7 @@ bank gaps and its result while it stands (as its first row that touches, so also
 the river's end), no collisions with explosions (the game acts on none; the C++ port's too),
 the plane's and the tank's rows against the river by a short loop of their own, the missile's
 and the bullet's by their box alone, objects above all three sprites skip their collision tests
-(`ds_lmin`), the sprites' rows in turn (above), the colours' rows before the river's; the
+(`.lmin`), the sprites' rows in turn (above), the colours' rows before the river's; the
 decorations' rows found from the last one and put into a simple line's words (over a shore's
 piece's word too), narrow islands as simple lines, the panel's characters made moved and the
 needle off by the bytes under it.

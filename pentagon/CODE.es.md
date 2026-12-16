@@ -90,7 +90,7 @@ lentas en las semillas 1-27 del jugador inventado: un recorrido solo muestra las
 | $A800-$B3FF | 2 | `cq_road`: los trozos de orilla según el tono de la orilla (antes, tablas del arranque) |
 | $B400-$B48C | 2 | las variables del color y su pila, `ay_shown` |
 | $B48D-$BFFF | 2 | los datos del cartucho |
-| $C000-$FD0B | 0 | el juego (hasta $EA43), tablas de las líneas (`eg_*` con la fuente del SO debajo al arrancar, `bg_*`, `edge_*`, ...), variables, `pn_font` ($FB09) |
+| $C000-$FC5F | 0 | primero las tablas de líneas, nada del banco perdido en alinearlas (`eg_*` con la fuente del sistema debajo al arrancar, `bg_*`, `edge_*` con `load_rom` debajo, `rnd_tab`, `pd_*` con `pn_font` debajo al arrancar), el juego desde $D000, las variables, `collide` ($FAF4) |
 | $C000-$FEFF | 3 | el código de las líneas del río (el anillo, hasta $F4FF), el código de las líneas de color (`AT_SLOTS`, $F500) |
 | $C000-$FBFF | 7 | `sm_map1/2/4`, las imágenes de los objetos `o1`, `o2`, `o4` |
 | $C000-$EEEF | 6 | `pn_wfont` (caracteres estirados del panel), imágenes de los jugadores `pl`, `pl_missile`, `pn_wofont` (caracteres desplazados 4 puntos) |
@@ -101,20 +101,31 @@ lentas en las semillas 1-27 del jugador inventado: un recorrido solo muestra las
 
 `main_frame` (river_raid.asm):
 
-1. `EI`, `HALT`: el ciclo empieza con el INT; el INT solo termina el HALT (`irq`: `RET`, las
-   interrupciones siguen apagadas).
-2. `gf_c` del fotograma de la imagen anterior (tras el primer ciclo, `gf_due`): `vbi`,
-   `pn_frame`, `ay_frame`, `step_done` (aquí las comprobaciones comparan el juego).
-3. `gf_a` del fotograma siguiente (`spr_on` 0): `read_input`, `prepare`, `display`,
-   `display_done`.
-4. La imagen está lista (`pic_phase`): contar los sprites encendidos, esperar, `pic_draw`. La
-   espera: (24 000 − 9 500 − 1 750 × número de sprites) ciclos, 2 500 más para una imagen toda
-   negra, no menos de 0; 26 ciclos por paso. En el fotograma de un reinicio (`gf_busy`) los
-   sprites no se cuentan.
+1. `EI`, `HALT`: el ciclo empieza en un INT (`irq` lo cuenta en `ints`, las interrupciones
+   siguen apagadas); `ints` de nuevo a 0.
+2. `gf_c` del fotograma de la última imagen (tras el primer ciclo, `gf_due`): `vbi`,
+   `pn_frame`, `ay_frame`, `step_done` (allí las comprobaciones comparan el juego).
+3. `gf_a` del fotograma siguiente (`read_input`, `prepare`), luego `collide`: solo la parte de
+   juego de la visualización, sin imagen de este fotograma.
+4. Una imagen lista (`pic_phase`): contados los sprites encendidos, la espera, `pic_draw`. La
+   espera: (24 000 − 8 440 − 1 100 × los sprites) ciclos, 2 500 más para una imagen toda
+   negra, ninguna en 0 o menos; 26 ciclos por paso. En el fotograma de un reinicio (`gf_busy`)
+   no se cuentan sprites.
 5. `gf_b` (`main_loop`, o durante un reinicio `clear_layer2_page` y `finish_reset`) y `gf_c`.
-6. El fotograma de la imagen siguiente (`spr_on` 1): `gf_a` (su `display` llena las entradas de
-   los sprites, `display_done` la línea de arriba `rd_top` y las entradas de los jugadores),
-   `gf_b`; `pic_start`.
+6. En un ciclo de 3 fotogramas (`gf_three`) `gf_extra`: un fotograma sin imagen (`gf_a`,
+   `collide`, las interrupciones encendidas, `gf_b`, `gf_c`; `gf_fit` los INT contados a su
+   final).
+7. El fotograma de la imagen siguiente: `gf_a`, `display` (la parte de juego y las entradas de
+   los sprites en un solo bucle), `display_done` (la línea de arriba `rd_top`, las entradas de
+   los jugadores), las interrupciones encendidas, `gf_b`; `pic_start`; `gf_mode` (las
+   interrupciones apagadas) fija los fotogramas del ciclo siguiente.
+
+`gf_mode`: si los INT contados muestran que un ciclo de 2 pasó su segundo INT, los
+`GF_THREE` (16) ciclos siguientes son de 3; la cuenta vuelve a empezar mientras el fotograma del
+medio de 3 termina después de su segundo INT (`gf_fit`); un ciclo de 3 terminado antes de su
+segundo INT lo espera (`EI`, `HALT`): el juego nunca más rápido que el del Atari. Los INT se
+cuentan solo desde la lógica del segundo fotograma: una imagen puede terminar antes del primer
+INT, y ese no debe contar.
 
 ## Los archivos compartidos (`src/`)
 
@@ -144,8 +155,10 @@ Iguales para todas las máquinas, salvo los puntos bajo `PNBUILD`:
 | `lt_install` | final de `start` | El código tardío (`render_late.asm`, guardado en el banco 4) sobre el código propio del arranque, luego `restart`. |
 | `restart` | `lt_install`, reinicio | `tv_setup`, `img_clear`, variables, `start_attract`; sigue en `main_frame`. |
 | `main_frame` | — | El ciclo de arriba. |
-| `gf_a`, `gf_b`, `gf_c` | `main_frame` | Un fotograma de juego en tres partes (el `main_frame` del Next y TS-Conf sin sus imágenes): del principio a la visualización, el bucle principal, el resto. `gf_busy`: la vía del reinicio de este fotograma, tomada en `gf_a` y guardada para `gf_b`. |
-| `irq` | INT | `RET` (`irq_copy`, lo mismo: para las comprobaciones). |
+| `gf_a`, `gf_b`, `gf_c` | `main_frame` | Un fotograma del juego en tres partes (el `main_frame` del Next y de TS-Conf sin sus imágenes): su comienzo (`read_input`, `prepare`; la visualización tras él la llama `main_frame`: `collide` o `display`), el bucle principal, el resto. `gf_busy`: el camino del reinicio para el fotograma, elegido en `gf_a` y guardado para `gf_b`. |
+| `gf_extra` | `main_frame` | El fotograma del medio de un ciclo de 3, sin imagen: `gf_a`, `collide`, `EI`, `gf_b`, `gf_c`; `gf_fit` = `ints`. |
+| `gf_mode` | `main_frame` | Al final del ciclo, las interrupciones apagadas: los fotogramas del ciclo siguiente (`gf_three`), arriba. |
+| `irq` | INT | `ints` + 1, AF conservado, `RET` (`irq_copy`, lo mismo: para las comprobaciones); las interrupciones siguen apagadas. |
 | `clear_layer2_page` | `gf_b` durante `busy` | Los dos fotogramas de imagen negra de TS-Conf, contados (`l2_clear`, `l2_wait`): `pic_start` los dibuja negros. |
 | `BANK n`, `BANK_BC n`, `B4_CALL l` (macros) | en todas partes | Banco n en $C000: `LD A,n | ROM_48` / `LD BC,$7FFD` / `OUT (C),A` (BANK_BC conserva BC); B4_CALL: banco 4, llamada, de nuevo banco 0. |
 
@@ -153,7 +166,7 @@ Iguales para todas las máquinas, salvo los puntos bajo `PNBUILD`:
 
 | rutina | desde | qué y cómo | ciclos |
 |---|---|---|---|
-| `display_done` | `gf_a` | En el fotograma de una imagen: `rd_top` = `span_top`, `spr_players`. | |
+| `display_done` | `main_frame` | En el fotograma de la imagen: `rd_top` = `span_top`, `spr_players`. | |
 | `img_clear` | `spans_clear` | El código de cada línea `black_code`, el anillo desde el principio. | |
 | `render_line` | `push_line` | `rl_make` (banco 0: los números de la línea, cómo hacerla); en la línea central de un bloque `at_make` (banco 4); banco 3: `cl_line`, luego `at_build` cuando los colores del bloque son nuevos; de nuevo banco 0. | |
 | `rl_make` | `render_line` | Los 8 números de la línea (huecos de agua y de orilla: `eg_*`, `bg_*` según `span_top`) en `rl_n`; sus patrones (`rl_banks`: los de la orilla según tono y sitio, los de los bordes según el bit 0 del sitio; agua vacía). Sin decoración en el río: `rl_lines`. Si no (`dk_find`) una línea simple cuya decoración está sobre sus orillas (`cq_make`, `cq_deco`; las palabras `dk_putb`, sobre la palabra de un trozo de orilla `dk_putbx`), o `rl_draw` a `rl_buf` y encima su fila (`dk_put`). | 1 900 |
@@ -252,11 +265,11 @@ byte, desplazamiento (0-7), para la bala el suyo, ancho (3, 4, 7; 1: simple con 
 
 | rutina | desde | qué y cómo |
 |---|---|---|
-| `obj_off` | `display` | En el fotograma de una imagen: las entradas de los slots apagadas (desenrollado). |
-| `ds_obj` | `display`, por objeto | Su entrada (mediante IXL, IXH): línea (`ds_rowp`), el mapa de su tamaño (0, 1, 2), ancho (3, 4, 7), `sp_set`; un jet con XOR (`sp_xor`); el depósito de combustible con `sp_seta`, el globo con `sp_setb`. |
+| `obj_off` | `display` | Las entradas de los slots apagadas (desenrollado). |
+| `ds_obj` | `display`, por objeto (`render_late.asm`) | Su entrada en una pasada, los valores en registros: las líneas sobre el río (el byte bajo de `ds_rowp`: la línea de su imagen), el mapa por tamaño (0, 1, 2; + 4 el del ciclo impar: en uno sencillo según la paridad de X, en el depósito nunca, en el globo siempre), el ancho (3, 4, 7; 1 el del reactor por XOR), el punto de X (`sx_dot`). |
 | `spr_players` | `display_done` | Las entradas de los jugadores: el avión (fotograma según `pl_trim`, `sp_seta`), la bala (8 líneas; su línea de `bl_tab`), el tanque (`sp_tank`), el misil del helicóptero, el proyectil. |
 | `sp_set` | `ds_obj`, `spr_players` | El punto en la pantalla (`sx_dot` mediante DE: su byte y su desplazamiento), la paridad de un simple (+4); líneas por encima del río descartadas, por debajo no hay ninguna; la imagen de un jugador `pl_base` + 3 k; del misil `pl_missile + 4 s`; del tanque `sp_tk`. |
-| `sp_seta`, `sp_setb` | `ds_obj`, `spr_players` | `sp_set` siempre con la imagen de los relojes pares (la más gruesa) o, para el globo, con la mixta. |
+| `sp_seta` | `spr_players` | `sp_set` siempre con la imagen de los ciclos pares (la más gruesa). |
 
 ## panel_pn.asm: el panel, las decoraciones
 

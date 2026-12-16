@@ -18,23 +18,32 @@ własne Pentagona (`src/pentagon/`). Procedury po kolei: [CODE.pl.md](CODE.pl.md
   włączony, nigdzie nie jest zapisane.
 - **Ekran**: tylko ekran A. Ekran B (bank 7) nigdy nie jest pokazywany: w jego pamięci są
   sprite'y.
-- **Przerwania**: IM 2 (tablica od $5B00, JP od $5C5C). Są wyłączone cały czas poza `EI` /
-  `HALT`, od których zaczyna się cykl każdego obrazu; INT tylko kończy ten HALT (`irq` to `RET`).
+- **Przerwania**: IM 2 (tablica od $5B00, JP pod $5C5C). Wyłączone poza `EI` / `HALT` na
+  początku każdego cyklu i od logiki drugiej klatki do końca cyklu, gdzie `irq` je liczy
+  (`ints`, dla `gf_mode`).
 
 ## Cykl (`main_frame`)
-Obraz co 2 klatki gry:
+Obraz na każde 2 klatki gry albo na każde 3, dopóki 2 się nie mieszczą:
 
 1. `EI`, `HALT`: INT, od którego zaczyna się cykl.
-2. Reszta klatki poprzedniego obrazu (`gf_c`: `vbi`, `pn_frame` panel, `ay_frame` dźwięk).
-3. Początek następnej klatki (`gf_a`: `read_input`, `prepare`, `display`).
-4. Czekanie (niżej), potem `pic_draw`: obraz poprzedniej klatki w ekran A, przerwania
+2. Reszta klatki ostatniego obrazu (`gf_c`: `vbi`, `pn_frame` panel, `ay_frame` dźwięk).
+3. Początek następnej klatki (`gf_a`: `read_input`, `prepare`) i tylko jej kolizje (`collide`:
+   bez obrazu tej klatki).
+4. Czekanie (niżej), potem `pic_draw`: obraz poprzedniej klatki na ekran A, przerwania
    wyłączone. Kończy się po następnym INT, który nie jest przyjmowany.
 5. Reszta tej klatki (`gf_b`: `main_loop`; `gf_c`).
-6. Klatka następnego obrazu (`gf_a`: jego `display` wypełnia wpisy sprite'ów, `spr_on`; `gf_b`),
-   potem `pic_start`: obraz gotowy.
+6. W cyklu z 3 (`gf_three`): jeszcze jedna klatka bez obrazu (`gf_extra`).
+7. Klatka następnego obrazu (`gf_a`; `display`: kolizje i wpisy sprite'ów w jednej pętli;
+   `display_done`; `gf_b`), potem `pic_start`: obraz gotowy.
 
-Gdy praca nie mieści się w 2 klatkach, HALT czeka na następny INT: obraz zajął 3 klatki, a gra
-idzie o tyle wolniej.
+Od logiki drugiej klatki przerwania są włączone i liczone (`irq`, `ints`). Gdy cykl z 2 minął
+swój drugi INT (pracy na więcej niż 2 klatki: szybki lot na dalszych mostach, 4 nowe linie na
+cykl po ~5 300 taktów), następne cykle mają 3 klatki (`gf_mode`, `GF_THREE`): gra trzyma
+szybkość Atari, obrazów jest 16,7 na sekundę zamiast 25, dopóki jest ciężko. Zostają po 3,
+dopóki środkowa klatka kończy się po drugim INT, potem jeszcze 16 cykli; cykl z 3 skończony
+przed swoim drugim INT czeka na niego. Wcześniej cykl, który się nie mieścił, zajmował 3 klatki
+na 2 klatki gry: gra zwalniała (27 tras od mostu 50: 48,6 jej klatek na sekundę, teraz 49,8;
+obrazów 24,3 na sekundę, teraz 23,0).
 
 ## Rysowanie za promieniem
 Na Pentagonie w Xpeccy+ promień czyta linię ekranu r od 17 990 + 224 r taktów po INT, przez 128
@@ -51,14 +60,20 @@ Początek promienia sprawdzono z układem klatki Pentagona w Xpeccy+ (448 × 320
 linii 287, punkcie 384; ekran od linii 48, punktu 74: 17 989 taktów); `beam.py` liczy od obsługi
 INT (`INT_AT`), 20-23 takty później, więc jego okna są o tyle ostrożniejsze, niż trzeba.
 
-Na Spectrum nic nie mówi, która jest godzina, więc czekanie przed rysowaniem liczy się z tego, co
-było przed nim: `display` kosztuje około 9 500 + 1 750 taktów na sprite obrazu (jego sprite'y), a
-czekanie dopełnia resztę do `PIC_AT` (24 000 taktów; całkiem czarny obraz 2 500 więcej: jego
-linie są szybsze niż promień, więc decyduje ostatnia linia). W klatce resetu sprite'y nie są
-liczone: jej display nie robi ich pracy (wpisy graczy zostają, jak były). Całkiem czarny obraz
-nie ma sprite'ów, a po nim cykl robi go dłuższym niż klatka (`PIC_BLACK_PAD`), żeby mijał
-następny INT jak inne: cykle resetu też trwają 2 klatki, nie 1 (póki ekran jest czarny, gra nie
-jest szybsza).
+Na Spectrum nic nie podaje czasu, więc czekanie przed rysowaniem liczy się z tego, co było
+przed nim: (`PIC_AT` 24 000 − `PIC_BASE` 8 440 − `PIC_SPRITE` 1 100 na sprite obrazu) taktów,
+26 na krok, przy 0 i mniej żadnego (licznik równy 0 dawał kiedyś 65 536 kroków, ~24 klatki);
+całkiem czarny obraz o 2 500 więcej (jego linie są szybsze niż promień, decyduje ostatnia). W
+klatce resetu sprite'ów się nie liczy. Praca przed obrazem przy tych samych sprite'ach bywa
+różna, więc wzór jest kompromisem: w obrazie zaczętym za wcześnie górne linie są zapisywane,
+zanim promień je przeczytał (szew: góra rzeki o klatkę za wcześnie), albo linia sprite'a
+przeczytana z nową rzeką, a sprite jeszcze nienarysowany (w tej klatce sprite'a brak: obiekty
+migoczą); obraz zaczęty późno wydłuża cykl. Cykl skraca tylko praca po początku obrazu;
+zaoszczędzone przed nim idzie w czekanie. 27 tras od mostu 50: 423 obrazy ze szwem, 292 z
+brakującym sprite'em z ~110 000; na mostach 1-10 żadnego. Mierzą to `PNBEAM` i `tools/beam.py`,
+czwarta kolumna `PNCYC` to czekanie każdego cyklu. Całkiem czarny obraz nie ma sprite'ów, a po
+nim pętla wydłuża go ponad klatkę (`PIC_BLACK_PAD`), by mijał następny INT jak inne (gra nie
+szybsza, gdy ekran jest czarny).
 
 Zmierzona praca przed obrazem to ~7 300 + 1 000-1 150 taktów na sprite, a przy tych samych
 sprite'ach waha się o ±5 000: wzór jest za długi dla kilku sprite'ów (2 500-4 000 czekane na
@@ -117,7 +132,7 @@ cyklu.
 ## Sprite'y
 - **Wpisy** (`sprites.asm`): po jednym na slot obiektu (`ds_obj`, z `display`), po jednym na
   gracza (`spr_players`: samolot, jego pocisk, czołg, rakieta helikoptera, pocisk czołgu),
-  wypełniane tylko w klatce obrazu (`spr_on`), w kolejności rysowania: pierwsza linia, liczba
+  wypełniane tylko w klatce obrazu (`display`), w kolejności rysowania: pierwsza linia, liczba
   linii, bajt, przesunięcie (0-7), szerokość i obrazek.
 - **Ich obrazki** (`shapes_make`, przy starcie): każda linia 1,5 raza szersza i przesunięta w
   prawo o 0-7 punktów, o bajt więcej na linię. Pojedyncze: 12 punktów, według parzystości
@@ -128,7 +143,7 @@ cyklu.
   16 × 3, rakieta × 8 × 4. Klatki czołgu z maską (jego punkty i sąsiednie) w banku 4 (`tk_make`).
   Linia pocisku na 16 sposobów w `bl_tab`, 2 punkty szerokości przy każdej parzystości.
 - **Według obrazka**: skład paliwa i samolot gracza zawsze według obrazka parzystych taktów
-  (grubszego), balon według mieszanego (linki cienkie z obu stron: `sp_seta`, `sp_setb`); linie
+  (grubszego), balon według mieszanego (linki cienkie z obu stron: `sp_seta`, `ds_obj`); linie
   mostu z ditheringiem $77 / $DD (`bd_make`), ciemniejsze niż droga.
 - **Rysowanie** (`spr_draw`, od $A000, kopiowane z banku 4 przy starcie): każdy wpis adres swojej
   linii w ekranie A przez `sd_rlo` / `sd_rhi`, jego bank włączony (obiekt 7: obrazek przez mapę i
@@ -239,7 +254,7 @@ przybrzeżnej drodze trzyma przerwy brzegu na swoich liniach i swój wynik, pók
 pierwszą dotykającą linię, więc i ucięty końcem rzeki), brak kolizji z wybuchami (gra nie reaguje
 na żaden; tak też port C++), linie samolotu i czołgu przeciw rzece własną krótką pętlą, rakiety i
 pociski jednym prostokątem, obiekty powyżej wszystkich trzech sprite'ów pomijają swoje testy
-kolizji (`ds_lmin`), linie sprite'ów na zmianę (wyżej), linie koloru przed liniami rzeki; rzędy
+kolizji (`.lmin`), linie sprite'ów na zmianę (wyżej), linie koloru przed liniami rzeki; rzędy
 dekoracji znajdowane od poprzedniego i wstawiane w słowa prostej linii (także na słowo kawałka
 brzegu), wąskie wyspy jako proste linie, znaki panelu przesunięte z góry i wskazówka zdejmowana
 bajtami spod niej.

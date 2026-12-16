@@ -87,7 +87,7 @@ samej grze: wolne cykle, ich pracę, ile zaoszczędziła każda zmiana.
 | $A800-$B3FF | 2 | `cq_road`: kawałki brzegów według odcienia brzegu (wcześniej tablice startu) |
 | $B400-$B48C | 2 | zmienne koloru i ich stos, `ay_shown` |
 | $B48D-$BFFF | 2 | dane kartridża |
-| $C000-$FD0B | 0 | gra (do $EA43), tabele linii (`eg_*` z fontem OS pod nimi przy starcie, `bg_*`, `edge_*`, ...), zmienne, `pn_font` ($FB09) |
+| $C000-$FC5F | 0 | najpierw tablice linii, bez straty banku na wyrównanie (`eg_*` z czcionką systemu pod nimi przy starcie, `bg_*`, `edge_*` z `load_rom` pod nimi, `rnd_tab`, `pd_*` z `pn_font` pod nimi przy starcie), gra od $D000, zmienne, `collide` ($FAF4) |
 | $C000-$FEFF | 3 | kod linii rzeki (pierścień, do $F4FF), kod linii koloru (`AT_SLOTS`, $F500) |
 | $C000-$FBFF | 7 | `sm_map1/2/4`, obrazki obiektów `o1`, `o2`, `o4` |
 | $C000-$EEEF | 6 | `pn_wfont` (rozciągnięte znaki panelu), obrazy graczy `pl`, `pl_missile`, `pn_wofont` (znaki przesunięte o 4 punkty) |
@@ -98,17 +98,28 @@ samej grze: wolne cykle, ich pracę, ile zaoszczędziła każda zmiana.
 
 `main_frame` (river_raid.asm):
 
-1. `EI`, `HALT`: cykl zaczyna się od INT; INT tylko kończy HALT (`irq`: `RET`, przerwania
-   zostają wyłączone).
-2. `gf_c` klatki poprzedniego obrazu (po pierwszym cyklu, `gf_due`): `vbi`, `pn_frame`,
-   `ay_frame`, `step_done` (tu sprawdzenia porównują grę).
-3. `gf_a` następnej klatki (`spr_on` 0): `read_input`, `prepare`, `display`, `display_done`.
-4. Obraz gotowy (`pic_phase`): zliczenie włączonych sprite'ów, czekanie, `pic_draw`. Czekanie:
-   (24 000 − 9 500 − 1 750 × liczba sprite'ów) taktów, 2 500 więcej dla całkiem czarnego obrazu,
-   nie mniej niż 0; 26 taktów na krok. W klatce resetu (`gf_busy`) sprite'y nie są liczone.
-5. `gf_b` (`main_loop`, albo w czasie resetu `clear_layer2_page` i `finish_reset`) i `gf_c`.
-6. Klatka następnego obrazu (`spr_on` 1): `gf_a` (jego `display` wypełnia wpisy sprite'ów,
-   `display_done` górną linię `rd_top` i wpisy graczy), `gf_b`; `pic_start`.
+1. `EI`, `HALT`: cykl zaczyna się od INT (`irq` liczy go w `ints`, przerwania zostają
+   wyłączone); `ints` znów 0.
+2. `gf_c` klatki ostatniego obrazu (po pierwszym cyklu, `gf_due`): `vbi`, `pn_frame`,
+   `ay_frame`, `step_done` (tam testy porównują grę).
+3. `gf_a` następnej klatki (`read_input`, `prepare`), potem `collide`: sama część gry
+   wyświetlania, bez obrazu tej klatki.
+4. Obraz gotowy (`pic_phase`): policzenie włączonych sprite'ów, czekanie, `pic_draw`.
+   Czekanie: (24 000 − 8 440 − 1 100 × sprite'y) taktów, o 2 500 więcej dla całkiem czarnego
+   obrazu, przy 0 i mniej żadnego; 26 taktów na krok. W klatce resetu (`gf_busy`) sprite'ów
+   się nie liczy.
+5. `gf_b` (`main_loop`, a w czasie resetu `clear_layer2_page` i `finish_reset`) i `gf_c`.
+6. W cyklu z 3 klatek (`gf_three`) `gf_extra`: klatka bez obrazu (`gf_a`, `collide`,
+   przerwania włączone, `gf_b`, `gf_c`; `gf_fit` — INT policzone do jej końca).
+7. Klatka następnego obrazu: `gf_a`, `display` (część gry i wpisy sprite'ów w jednej pętli),
+   `display_done` (górna linia `rd_top`, wpisy graczy), przerwania włączone, `gf_b`;
+   `pic_start`; `gf_mode` (przerwania wyłączone) ustala klatki następnego cyklu.
+
+`gf_mode`: jeśli policzone INT pokazują, że cykl z 2 klatek minął swój drugi INT, następne
+`GF_THREE` (16) cykli ma po 3 klatki; liczenie zaczyna się od nowa, dopóki środkowa klatka z 3
+kończy się po ich drugim INT (`gf_fit`); cykl z 3 skończony przed swoim drugim INT czeka na
+niego (`EI`, `HALT`): gra nigdy szybsza niż na Atari. INT liczy się dopiero od logiki drugiej
+klatki: obraz może skończyć się przed pierwszym INT, a ten nie może się liczyć.
 
 ## Pliki wspólne (`src/`)
 
@@ -138,8 +149,10 @@ Takie same dla wszystkich maszyn, poza miejscami pod `PNBUILD`:
 | `lt_install` | koniec `start` | Późny kod (`render_late.asm`, trzymany w banku 4) na własny kod startu, potem `restart`. |
 | `restart` | `lt_install`, reset | `tv_setup`, `img_clear`, zmienne, `start_attract`; przechodzi do `main_frame`. |
 | `main_frame` | — | Cykl wyżej. |
-| `gf_a`, `gf_b`, `gf_c` | `main_frame` | Klatka gry w trzech częściach (`main_frame` Nexta i TS-Conf bez ich obrazów): od początku do wyświetlania, główna pętla, reszta. `gf_busy`: ścieżka resetu tej klatki, brana w `gf_a` i trzymana dla `gf_b`. |
-| `irq` | INT | `RET` (`irq_copy`, to samo: dla sprawdzeń). |
+| `gf_a`, `gf_b`, `gf_c` | `main_frame` | Klatka gry w trzech częściach (`main_frame` Nexta i TS-Conf bez ich obrazów): jej początek (`read_input`, `prepare`; wyświetlanie po nim wywołuje `main_frame`: `collide` albo `display`), pętla główna, reszta. `gf_busy`: droga resetu dla klatki, wybrana w `gf_a` i zachowana dla `gf_b`. |
+| `gf_extra` | `main_frame` | Środkowa klatka cyklu z 3, bez obrazu: `gf_a`, `collide`, `EI`, `gf_b`, `gf_c`; `gf_fit` = `ints`. |
+| `gf_mode` | `main_frame` | Na końcu cyklu, przerwania wyłączone: klatki następnego cyklu (`gf_three`), wyżej. |
+| `irq` | INT | `ints` + 1, AF zachowany, `RET` (`irq_copy`, to samo: dla testów); przerwania zostają wyłączone. |
 | `clear_layer2_page` | `gf_b` w czasie `busy` | Dwie klatki czarnego obrazu TS-Conf, odliczane (`l2_clear`, `l2_wait`): `pic_start` rysuje je czarne. |
 | `BANK n`, `BANK_BC n`, `B4_CALL l` (makra) | wszędzie | Bank n od $C000: `LD A,n | ROM_48` / `LD BC,$7FFD` / `OUT (C),A` (BANK_BC zachowuje BC); B4_CALL: bank 4, wywołanie, z powrotem bank 0. |
 
@@ -147,7 +160,7 @@ Takie same dla wszystkich maszyn, poza miejscami pod `PNBUILD`:
 
 | procedura | skąd | co i jak | takty |
 |---|---|---|---|
-| `display_done` | `gf_a` | W klatce obrazu: `rd_top` = `span_top`, `spr_players`. | |
+| `display_done` | `main_frame` | W klatce obrazu: `rd_top` = `span_top`, `spr_players`. | |
 | `img_clear` | `spans_clear` | Kod każdej linii to `black_code`, pierścień od początku. | |
 | `render_line` | `push_line` | `rl_make` (bank 0: liczby linii, jak ją robić); na środkowej linii bloku `at_make` (bank 4); bank 3: `cl_line`, potem `at_build`, gdy kolory bloku są nowe; znowu bank 0. | |
 | `rl_make` | `render_line` | 8 liczb linii (przerwy wody i brzegu: `eg_*`, `bg_*` według `span_top`) do `rl_n`; jej wzory (`rl_banks`: brzegu według odcienia i miejsca, krawędzi według bitu 0 miejsca; woda pusta). Brak dekoracji na rzece: `rl_lines`. Inaczej (`dk_find`) prosta linia, której dekoracja leży na jej brzegach (`cq_make`, `cq_deco`; słowa `dk_putb`, na słowie kawałka brzegu `dk_putbx`), albo `rl_draw` do `rl_buf` i na wierzchu jej rząd (`dk_put`). | 1 900 |
@@ -244,11 +257,11 @@ rysowania: pocisk, rakieta, pocisk czołgu, 11 slotów, czołg, samolot.
 
 | procedura | skąd | co i jak |
 |---|---|---|
-| `obj_off` | `display` | W klatce obrazu: wpisy slotów wyłączone (rozwinięte). |
-| `ds_obj` | `display`, na obiekt | Jego wpis (przez IXL, IXH): linia (`ds_rowp`), mapa jego rozmiaru (0, 1, 2), szerokość (3, 4, 7), `sp_set`; odrzutowiec przez XOR (`sp_xor`); skład paliwa przez `sp_seta`, balon przez `sp_setb`. |
+| `obj_off` | `display` | Wpisy slotów wyłączone (rozwinięte). |
+| `ds_obj` | `display`, dla każdego obiektu (`render_late.asm`) | Jego wpis w jednym przebiegu, wartości w rejestrach: linie na rzece (młodszy bajt `ds_rowp`: linia jego obrazu), mapa według rozmiaru (0, 1, 2; + 4 obraz nieparzystego taktu: u pojedynczego według parzystości X, u stacji paliw nigdy, u balonu zawsze), szerokość (3, 4, 7; 1 u odrzutowca przez XOR), punkt X (`sx_dot`). |
 | `spr_players` | `display_done` | Wpisy graczy: samolot (klatka według `pl_trim`, `sp_seta`), pocisk (8 linii; jego linia z `bl_tab`), czołg (`sp_tank`), rakieta helikoptera, pocisk czołgu. |
 | `sp_set` | `ds_obj`, `spr_players` | Punkt ekranu (`sx_dot` przez DE: jego bajt i przesunięcie), parzystość pojedynczego (+4); linie nad rzeką odrzucane, pod nią nie ma żadnej; obrazek gracza `pl_base` + 3 k; rakiety `pl_missile + 4 s`; czołgu `sp_tk`. |
-| `sp_seta`, `sp_setb` | `ds_obj`, `spr_players` | `sp_set` zawsze z obrazkiem parzystych taktów (grubszym) albo z mieszanym dla balonu. |
+| `sp_seta` | `spr_players` | `sp_set` zawsze z obrazem parzystych taktów (grubszym). |
 
 ## panel_pn.asm: panel, dekoracje
 

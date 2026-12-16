@@ -78,7 +78,7 @@
 | $A800-$B3FF | 2 | `cq_road`：按河岸色调的岸线块（之前是启动的表） |
 | $B400-$B48C | 2 | 颜色的变量和它们的栈、`ay_shown` |
 | $B48D-$BFFF | 2 | 卡带的数据 |
-| $C000-$FD0B | 0 | 游戏（到 $EA43），行的表（`eg_*`，启动时下面是 OS 的字体，`bg_*`、`edge_*`……），变量，`pn_font`（$FB09） |
+| $C000-$FC5F | 0 | 先放行表，bank 里没有空间浪费在对齐上（`eg_*`，启动时其下是 OS 字体；`bg_*`；`edge_*`，其下是 `load_rom`；`rnd_tab`；`pd_*`，启动时其下是 `pn_font`），从 $D000 起是游戏，然后是变量、`collide`（$FAF4） |
 | $C000-$FEFF | 3 | 河流行的代码（环形缓冲，到 $F4FF）、颜色行的代码（`AT_SLOTS`，$F500） |
 | $C000-$FBFF | 7 | `sm_map1/2/4`、物体图像 `o1`、`o2`、`o4` |
 | $C000-$EEEF | 6 | `pn_wfont`（面板的拉宽字符），玩家图像 `pl`、`pl_missile`，`pn_wofont`（移位 4 个点的字符） |
@@ -89,16 +89,24 @@
 
 `main_frame`（river_raid.asm）：
 
-1. `EI`、`HALT`：循环在 INT 时开始；INT 只是结束 HALT（`irq`：`RET`，中断保持关闭）。
+1. `EI`、`HALT`：循环从一个 INT 开始（`irq` 在 `ints` 中计数，中断保持关闭）；`ints` 清零。
 2. 上一幅画面那一帧的 `gf_c`（第一个循环之后，`gf_due`）：`vbi`、`pn_frame`、`ay_frame`、
-   `step_done`（检查在这里比较游戏）。
-3. 下一帧的 `gf_a`（`spr_on` 0）：`read_input`、`prepare`、`display`、`display_done`。
-4. 画面就绪（`pic_phase`）：数开启的精灵，等待，`pic_draw`。等待：
-   (24 000 − 9 500 − 1 750 × 精灵数) 个周期，全黑画面多 2 500，不少于 0；每步 26 个周期。重置帧
-   （`gf_busy`）中不计精灵。
-5. `gf_b`（`main_loop`，或重置期间 `clear_layer2_page` 和 `finish_reset`）和 `gf_c`。
-6. 下一幅画面的那一帧（`spr_on` 1）：`gf_a`（它的 `display` 填写精灵条目，`display_done` 填写顶行
-   `rd_top` 和玩家条目）、`gf_b`；`pic_start`。
+   `step_done`（检查在那里比较游戏）。
+3. 下一帧的 `gf_a`（`read_input`、`prepare`），然后 `collide`：只有显示的游戏部分，这一帧没有画面。
+4. 画面就绪（`pic_phase`）：数出开着的精灵，等待，`pic_draw`。等待：
+   （24 000 − 8 440 − 1 100 × 精灵数）个周期，全黑画面多 2 500，0 及以下则不等；每步 26 个周期。
+   复位的那一帧（`gf_busy`）不数精灵。
+5. `gf_b`（`main_loop`，复位期间则是 `clear_layer2_page` 和 `finish_reset`）和 `gf_c`。
+6. 在 3 帧的循环中（`gf_three`），`gf_extra`：一帧没有画面（`gf_a`、`collide`、打开中断、
+   `gf_b`、`gf_c`；`gf_fit` 为到它结束时数到的 INT）。
+7. 下一幅画面的那一帧：`gf_a`、`display`（游戏部分和精灵条目在同一个循环里）、`display_done`
+   （顶行 `rd_top`、玩家条目），打开中断，`gf_b`；`pic_start`；`gf_mode`（中断关闭）决定下一个
+   循环的帧数。
+
+`gf_mode`：如果数到的 INT 表明 2 帧的循环越过了它的第二个 INT，则接下来 `GF_THREE`（16）个
+循环为 3 帧；只要 3 帧循环的中间一帧在第二个 INT 之后才结束（`gf_fit`），计数就重新开始；
+在第二个 INT 之前完成的 3 帧循环会等它（`EI`、`HALT`）：游戏绝不会比 Atari 快。INT 只从第二帧
+的逻辑开始计数：画面可能在第一个 INT 之前结束，而那个 INT 不能算。
 
 ## 共用文件（`src/`）
 
@@ -123,8 +131,10 @@
 | `lt_install` | `start` 末尾 | 把后期代码（`render_late.asm`，保存在 bank 4）复制到启动自身的代码之上，然后 `restart`。 |
 | `restart` | `lt_install`、重置 | `tv_setup`、`img_clear`、变量、`start_attract`；落入 `main_frame`。 |
 | `main_frame` | — | 上面的循环。 |
-| `gf_a`、`gf_b`、`gf_c` | `main_frame` | 分成三部分的游戏帧（Next 和 TS-Conf 的 `main_frame`，去掉它们的画面）：从开始到显示、主循环、其余。`gf_busy`：这一帧的重置路径，在 `gf_a` 中取得并为 `gf_b` 保存。 |
-| `irq` | INT | `RET`（`irq_copy` 相同：用于检查）。 |
+| `gf_a`、`gf_b`、`gf_c` | `main_frame` | 分成三部分的游戏帧（Next 和 TS-Conf 的 `main_frame`，去掉它们的画面）：开始（`read_input`、`prepare`；之后的显示由 `main_frame` 调用：`collide` 或 `display`）、主循环、其余。`gf_busy`：这一帧的复位路径，在 `gf_a` 中选定并保留给 `gf_b`。 |
+| `gf_extra` | `main_frame` | 3 帧循环的中间一帧，没有画面：`gf_a`、`collide`、`EI`、`gf_b`、`gf_c`；`gf_fit` = `ints`。 |
+| `gf_mode` | `main_frame` | 循环结束时，中断关闭：下一个循环的帧数（`gf_three`），见上。 |
+| `irq` | INT | `ints` + 1，保留 AF，`RET`（`irq_copy` 相同：用于检查）；中断保持关闭。 |
 | `clear_layer2_page` | `busy` 期间的 `gf_b` | TS-Conf 的两帧黑画面，计数（`l2_clear`、`l2_wait`）：`pic_start` 把它们画成黑色。 |
 | `BANK n`、`BANK_BC n`、`B4_CALL l`（宏） | 各处 | 把 bank n 放到 $C000：`LD A,n | ROM_48` / `LD BC,$7FFD` / `OUT (C),A`（BANK_BC 保留 BC）；B4_CALL：bank 4、调用、回到 bank 0。 |
 
@@ -132,7 +142,7 @@
 
 | 例程 | 来自 | 做什么、怎么做 | 周期 |
 |---|---|---|---|
-| `display_done` | `gf_a` | 在画面那一帧：`rd_top` = `span_top`，`spr_players`。 | |
+| `display_done` | `main_frame` | 在画面那一帧：`rd_top` = `span_top`，`spr_players`。 | |
 | `img_clear` | `spans_clear` | 每行的代码为 `black_code`，环形缓冲从头开始。 | |
 | `render_line` | `push_line` | `rl_make`（bank 0：行的数字、怎么生成它）；在块的中间行 `at_make`（bank 4）；bank 3：`cl_line`，块的颜色有变化时再 `at_build`；回到 bank 0。 | |
 | `rl_make` | `render_line` | 行的 8 个数（水和河岸的间隙：按 `span_top` 取 `eg_*`、`bg_*`）放入 `rl_n`；它的图案（`rl_banks`：河岸按色调和位置，边缘按位置的第 0 位；水为空）。河上没有装饰：`rl_lines`。否则（`dk_find`）是装饰落在河岸上的简单行（`cq_make`、`cq_deco`；字由 `dk_putb` 生成，叠在河岸碎片字上的由 `dk_putbx`），或 `rl_draw` 写入 `rl_buf`，再在上面叠加它的行（`dk_put`）。 | 1 900 |
@@ -225,11 +235,11 @@
 
 | 例程 | 来自 | 做什么、怎么做 |
 |---|---|---|
-| `obj_off` | `display` | 在画面那一帧：关闭各槽的条目（展开的代码）。 |
-| `ds_obj` | `display`，每个物体 | 它的条目（通过 IXL、IXH）：行（`ds_rowp`）、它大小的映射表（0、1、2）、宽度（3、4、7）、`sp_set`；喷气机用 XOR（`sp_xor`）；油库通过 `sp_seta`，热气球通过 `sp_setb`。 |
+| `obj_off` | `display` | 关闭各槽的条目（展开的代码）。 |
+| `ds_obj` | `display`，每个物体（`render_late.asm`） | 一遍写出它的条目，值都在寄存器里：河上的行（`ds_rowp` 的低字节：它图像的行）、按大小的映射（0、1、2；+ 4 为奇数时钟的图像：单倍的按 X 的奇偶，油库从不，气球总是）、宽度（3、4、7；喷气机为 1，用 XOR）、X 的点（`sx_dot`）。 |
 | `spr_players` | `display_done` | 玩家的条目：飞机（按 `pl_trim` 的帧，`sp_seta`）、子弹（8 行；它的行来自 `bl_tab`）、坦克（`sp_tank`）、直升机导弹、炮弹。 |
 | `sp_set` | `ds_obj`、`spr_players` | 屏幕上的点（`sx_dot` 通过 DE：它的字节和移位），单倍的奇偶（+4）；河流上方的行丢弃，下方不会有行；玩家的图像为 `pl_base` + 3 k；导弹为 `pl_missile + 4 s`；坦克为 `sp_tk`。 |
-| `sp_seta`、`sp_setb` | `ds_obj`、`spr_players` | `sp_set` 总用偶数时钟的图像（较粗的），热气球用混合的。 |
+| `sp_seta` | `spr_players` | `sp_set`，总是用偶数时钟的图像（较粗的那个）。 |
 
 ## panel_pn.asm：面板、装饰
 

@@ -9,7 +9,7 @@
 一帧里各部分按什么顺序计算。这部分所有移植都一样（各移植 river_raid.asm 中的 `main_frame`；重置有自己的短路径，见那里）：
 
 1. 为画面拍快照，`read_input`，`prepare`（屏幕下方的坦克和炮弹、生命、桥、分数）。
-2. `display`：`dh_lists`、`obj_off`、`dh_sprites`（`dh_pf`：飞机、子弹、导弹和坦克对河岸；`dh_pair`：精灵之间）。然后对每个物体槽：`ds_obj`（它的精灵，各移植各自实现）、`ds_edge_test`（碰到河岸，用于掉头）、`dh_obj`（与子弹、炮弹和飞机的碰撞）。
+2. `display`：`dh_lists`、`obj_off`、`dh_sprites`（`dh_pf`：飞机、子弹、导弹和坦克对河岸；`dh_pair`：精灵之间）。然后对每个物体槽：`ds_obj`（它的精灵，每个移植各自的）、`ds_edge_test`（碰到河岸，用于转向）、`dh_obj`（子弹、炮弹和飞机的命中）。Pentagon 没有画面的那一帧执行 `collide`：同样的工作，但没有 `obj_off` 和 `ds_obj`。
 3. `build_sprites`：飞机、子弹、导弹、河岸装饰。
 4. `main_loop`：`random_read`、`drive_tank`、`move_objects`（按第 2 步的碰岸标志移动、动画和掉头），然后 `fly_plane`（按第 2 步的碰撞 `crash` 或 `explode`，`steer`、`change_speed`、射击），或爆炸和新的一条命。接着 `main_loop_end`：`move_missile`、`move_shell`、`scroll_river`。每出现一行新的河流就 `push_line`：`next_line`（`count_lines`、`change_island`、`move_bank`、`start_decoration`、带 `place_object` 的 `draw_line`、`scroll_objects`），然后 `render_line` 把这一行画进画面。
 5. `vbi`：`sound_driver`（下一帧的 POKEY 寄存器）、`bank_colour`、`scroller_step`、`random_step`、帧计数。
@@ -21,7 +21,7 @@
 
 - **Next**（[next/CODE.zh.md](next/CODE.zh.md) 的“一帧”）：`wait_frame` 轮询电子束所在行（NTSC 208，PAL 220）；`apply` 一次性生效（Layer 2 的滚动和颜色、精灵属性、面板图块、Copper 列表）；`pokey_frame` 把本帧采样放进 DAC 的环形缓冲区，音调送到 AY。
 - **TS-Conf**（[tsconf/CODE.zh.md](tsconf/CODE.zh.md) 的“一帧”）：`wait_frame` 用 HALT 等待面板下方的帧 INT；然后 `apply`、`panel_draw`、`snd_frame`。使用 General Sound 时 `apply` 把寄存器发给声卡，`snd_frame` 只输出 AY 音调。使用 Covox 时采样由 `snd_frame` 自己生成，行 INT 每帧约 320 次输出它们。
-- **Pentagon**（[pentagon/CODE.zh.md](pentagon/CODE.zh.md) 中的「循环」）：每 2 帧一张画面。`main_frame` 执行 HALT，完成上一帧（`gf_c`：`vbi`、面板、AY 的声音），开始下一帧（`gf_a`：`read_input`、`prepare`、`display`），在关中断的情况下紧跟光束画出上一张画面（`pic_draw`），然后是那一帧的其余部分和整个下一帧（`gf_b`、`gf_c`、`gf_a`、`gf_b`）。
+- **Pentagon**（[pentagon/CODE.zh.md](pentagon/CODE.zh.md) 中的「循环」）：每 2 帧一幅画面，2 帧放不下时每 3 帧一幅（`gf_extra`、`gf_mode`）。`main_frame` 执行 HALT，结束上一帧（`gf_c`：`vbi`、面板、AY 的声音），开始下一帧（`gf_a`：`read_input`、`prepare`；`collide`，只有显示的游戏部分），在关闭中断的情况下紧跟光束画出前一幅画面（`pic_draw`），然后是这一帧的其余部分和整个下一帧（`gf_b`、`gf_c`；`gf_a`、带精灵条目的 `display`、`gf_b`）。
 
 ## play.asm：主循环（A197–A6EA）
 
@@ -96,12 +96,12 @@
 
 与 C++ 移植的 `displayGeometry`（它唯一的显示方式，在 `oop` 分支上）相同：没有 DLI。每个物体位于它槽位的 y 上，按河流裁剪，它的碰撞是简单的几何。它留下的：每个物体在它槽位位置的两个精灵（`ds_obj`），HIT 中的碰撞结果，以及槽位的边缘标志。
 
-`display`（自身约 4 500 / 8 700）：
+`display`（自身约 4 500 / 8 700），一个汇编两次的循环（`DS_LOOP`）：`display` 和 Pentagon 的 `collide`（它没有画面的那一帧：同一个循环，不调用精灵部分 `obj_off` 和 `ds_obj`；在 C++ 移植中就是 `collide`，它的物体的行之后由 `drawRiver` 绘制）：
 
 1. `dh_lists`（其他精灵的描述符），`dh_sprites`（HIT = $FF，然后其他精灵与河岸及彼此之间的检测）。
-2. `.slot`，从 FIRST_SLOT 起的每个槽位：IY 指向槽位的种类（第 5 页：类型、X、尺寸在 IY + 11、+ 22、+ 33，就地读取，不复制；它的低字节就是槽位号，`SLOT_KIND` 位于页首），Y、标志和种类保存下来（C、D、E；`ds_flags`）；起点 = max(y, $5D)；第一行 = y + height[类型] − 起点（≥ $80：已移出上方，下一个）；X = 起点 + 3（超过 255：结束）；行数 = min(row + 1, 256 − X)；`ds_rowp` 为第一行的字节；`ds_obj`（它的精灵）。形状的第一行就地计算（`ds_rowp`；不需要颜色行：精灵的图像自带颜色）。ROM 的表（高度、形状）用 8 位加法读取（`ROM_SHAPES` 位于页首）。空槽位（种类 0 和 1：ROM 的空形状）整个跳过：没有精灵，没有检测。
-3. 对类型 8–$0D 检测边缘（P3PF）（IY + 0：直升机、气球、船会在那里掉头）：`ds_edge_test`，然后 槽位的标志（位 0）。 只在 `move_objects` 本帧会读它的地方（物体隔帧一次：(slot ^ FRAME_COUNT ^ SLOT_PARITY) 的第 0 位为 0；已醒来，或每 16 帧一次可能被唤醒时），以及物体被河流末端截断期间的每一帧（`ds_cut`：最后画的那个；之后读到的是它最后一次被画时留下的位）；否则该位保持不变（与 C++ 移植版相同）。
-4. 与子弹、坦克炮弹（桥除外）和飞机检测：`dh_obj`；接触会记录槽位（HIT_BULLET_OBJECT、HIT_SHELL_OBJECT、HIT_PLANE_OBJECT），所以保留屏幕上最下面的那个。最后一行在三者第一行之上的物体（`ds_lmin`，每帧在 `dh_sprites` 之后计算一次）不会碰到它们中的任何一个：完全不检测。 爆炸（种类 2–6，每次 `dh_obj` 之前看种类）不做测试：游戏对任何爆炸都不反应，而在原版中敌人上方的爆炸会让飞机穿过那个敌人（与 C++ 移植版相同）。
+2. `.slot`，从 FIRST_SLOT 起的每个槽位：IY 指向槽位的种类（第 5 页：类型、X、尺寸在 IY + 11、+ 22、+ 33，就地读取，不复制；它的低字节就是槽位号，`SLOT_KIND` 位于页首），Y、标志和种类保存下来（C、D、E；`ds_flags`）；起点 = max(y, $5D)；第一行 = y + height[类型] − 起点（≥ $80：已移出上方，下一个）；X = 起点 + 3（超过 255：结束）；行数 = min(row + 1, 256 − X)；`ds_rowp` 为第一行的字节；`ds_obj`（它的精灵）。形状的第一行就地计算（`ds_rowp`；不需要颜色行：精灵的图像自带颜色）。ROM 的表（高度、形状）用 8 位加法读取（`ROM_SHAPES` 位于页首）。空槽位（种类 0 和 1：ROM 的空形状）整个跳过：没有精灵，没有检测。不保留槽号的副本：`ds_obj` 和 `ds_edge_test` 读 IYL。
+3. 对类型 8–$0D 检测边缘（P3PF）（IY + 0：直升机、气球、船会在那里掉头）：`ds_edge_test`，然后 槽位的标志（位 0）。 只在 `move_objects` 本帧会读它的地方（物体隔帧一次：(slot ^ FRAME_COUNT ^ SLOT_PARITY) 的第 0 位为 0；已醒来，或每 16 帧一次可能被唤醒时），以及物体被河流末端截断期间的每一帧（`ds_cut`：最后画的那个；之后读到的是它最后一次被画时留下的位）；否则该位保持不变（与 C++ 移植版相同）。这个测试中与帧有关的部分（FRAME_COUNT ^ SLOT_PARITY、FRAME_COUNT 的低 4 位）每次调用计算一次并写进代码（`.parity`、`.woken`）。
+4. 与子弹、坦克炮弹（桥除外）和飞机检测：`dh_obj`；接触会记录槽位（HIT_BULLET_OBJECT、HIT_SHELL_OBJECT、HIT_PLANE_OBJECT），所以保留屏幕上最下面的那个。最后一行在三者第一行之上的物体（每次调用在 `dh_sprites` 之后计算一次并写进代码，`.lmin`）不会碰到它们中的任何一个：完全不检测。 爆炸（种类 2–6，每次 `dh_obj` 之前看种类）不做测试：游戏对任何爆炸都不反应，而在原版中敌人上方的爆炸会让飞机穿过那个敌人（与 C++ 移植版相同）。
 5. `.end`：`test_ghost`（测试构建）。
 
 | 例程 | 调用 | 做什么、怎么做 | A / B |

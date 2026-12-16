@@ -20,25 +20,34 @@ Soundtreiber) ist Code, den alle Ports teilen, in `src/`: was man darüber geler
   Bildschirm A, Bank n): welche Bank an ist, wird nirgends gespeichert.
 - **Bildschirm**: nur Bildschirm A. Bildschirm B (Bank 7) wird nie gezeigt: in seinem Speicher
   liegen die Sprites.
-- **Interrupts**: IM 2 (Tabelle bei $5B00, JP bei $5C5C). Sie sind die ganze Zeit aus, außer
-  dem `EI` / `HALT`, mit dem der Zyklus jedes Bildes beginnt; der INT beendet nur dieses HALT
-  (`irq` ist `RET`).
+- **Interrupts**: IM 2 (Tabelle bei $5B00, ein JP bei $5C5C). Aus außer beim `EI` / `HALT`
+  am Anfang jedes Zyklus und von der Logik des zweiten Frames bis zum Ende des Zyklus, wo `irq`
+  sie zählt (`ints`, für `gf_mode`).
 
 ## Der Zyklus (`main_frame`)
-Ein Bild alle 2 Spiel-Frames:
+Ein Bild alle 2 Frames des Spiels, oder alle 3, solange 2 nicht reichen:
 
 1. `EI`, `HALT`: der INT, mit dem der Zyklus beginnt.
 2. Der Rest des Frames des letzten Bildes (`gf_c`: `vbi`, `pn_frame` die Anzeige, `ay_frame`
    der Ton).
-3. Der Anfang des nächsten Frames (`gf_a`: `read_input`, `prepare`, `display`).
-4. Das Warten (unten), dann `pic_draw`: das Bild des vorigen Frames in Bildschirm A, Interrupts
-   aus. Es endet nach dem nächsten INT, der nicht angenommen wird.
+3. Der Anfang des nächsten Frames (`gf_a`: `read_input`, `prepare`) und nur seine Kollisionen
+   (`collide`: kein Bild dieses Frames).
+4. Ein Warten (unten), dann `pic_draw`: das Bild des Frames davor in Bildschirm A, die
+   Interrupts aus. Es endet nach dem nächsten INT, der nicht angenommen wird.
 5. Der Rest dieses Frames (`gf_b`: `main_loop`; `gf_c`).
-6. Der Frame des nächsten Bildes (`gf_a`: sein `display` füllt die Sprite-Einträge, `spr_on`;
-   `gf_b`), dann `pic_start`: das Bild ist fertig.
+6. In einem Zyklus aus 3 (`gf_three`): noch ein Frame ohne Bild (`gf_extra`).
+7. Der Frame des nächsten Bildes (`gf_a`; `display`: die Kollisionen und die Sprite-Einträge in
+   einer Schleife; `display_done`; `gf_b`), dann `pic_start`: das Bild ist bereit.
 
-Passt die Arbeit nicht in 2 Frames, wartet das HALT auf den nächsten INT: das Bild hat 3 Frames
-gebraucht, und das Spiel läuft entsprechend langsamer.
+Ab der Logik des zweiten Frames sind die Interrupts an und werden gezählt (`irq`, `ints`). Hat
+ein Zyklus aus 2 seinen zweiten INT überschritten (Arbeit für mehr als 2 Frames: schneller Flug
+auf den späten Brücken, 4 neue Zeilen je Zyklus zu je ~5 300 Takten), sind die nächsten Zyklen
+aus 3 Frames (`gf_mode`, `GF_THREE`): das Spiel behält die Geschwindigkeit des Atari, die Bilder
+sind 16,7 pro Sekunde statt 25, solange es schwer ist. Sie bleiben aus 3, solange der mittlere
+Frame nach dem zweiten INT endet, dann noch 16 Zyklen; ein Zyklus aus 3, der vor seinem zweiten
+INT fertig ist, wartet auf ihn. Vorher brauchte ein Zyklus, der nicht passte, 3 Frames für 2
+des Spiels: das Spiel langsamer (27 Routen ab Brücke 50: 48,6 seiner Frames pro Sekunde, jetzt
+49,8; Bilder 24,3 pro Sekunde, jetzt 23,0).
 
 ## Zeichnen hinter dem Strahl
 Auf dem Pentagon in Xpeccy+ liest der Strahl Bildschirmzeile r ab 17 990 + 224 r Takten nach dem
@@ -58,15 +67,22 @@ Punkte: der INT in Zeile 287, Punkt 384; der Bildschirm ab Zeile 48, Punkt 74: 1
 `beam.py` zählt ab dem INT-Handler (`INT_AT`), 20-23 Takte später, seine Fenster sind also um so
 viel vorsichtiger als nötig.
 
-Auf dem Spectrum sagt nichts, wie spät es ist, darum wird das Warten vor dem Zeichnen aus dem
-errechnet, was davor war: `display` kostet etwa 9 500 + 1 750 Takte pro Sprite des Bildes (seine
-Sprites), und das Warten füllt den Rest bis `PIC_AT` auf (24 000 Takte; ein ganz schwarzes Bild
-2 500 mehr: seine Zeilen sind schneller als der Strahl, also entscheidet die letzte Zeile). Im
-Frame eines Resets werden die Sprites nicht gezählt: sein display macht ihre Arbeit nicht (die
-Einträge der Spieler bleiben, wie sie waren). Ein ganz schwarzes Bild hat keine Sprites, und
-danach macht der Zyklus es länger als einen Frame (`PIC_BLACK_PAD`), damit es den nächsten INT
-passiert wie die anderen: auch die Zyklen eines Resets dauern 2 Frames, nicht 1 (solange der
-Bildschirm schwarz ist, ist das Spiel nicht schneller).
+Auf einem Spectrum sagt nichts die Zeit, also wird das Warten vor dem Zeichnen aus dem
+errechnet, was davor kam: (`PIC_AT` 24 000 − `PIC_BASE` 8 440 − `PIC_SPRITE` 1 100 je Sprite
+des Bildes) Takte, 26 ein Schritt, bei 0 und darunter keins (ein Zähler von genau 0 machte
+daraus einmal 65 536 Schritte, ~24 Frames); ein ganz schwarzes Bild 2 500 mehr (seine Zeilen
+sind schneller als der Strahl, also entscheidet die letzte). Im Frame eines Resets werden keine
+Sprites gezählt. Die Arbeit vor dem Bild schwankt bei denselben Sprites, also ist die Formel ein
+Kompromiss: bei einem zu früh begonnenen Bild werden die oberen Zeilen geschrieben, bevor der
+Strahl sie gelesen hat (eine Naht: der obere Fluss einen Frame zu früh), oder die Zeile eines
+Sprites wird mit dem neuen Fluss gelesen, der Sprite noch nicht gezeichnet (in dem Frame fehlt
+er: die Objekte flackern); ein spät begonnenes macht den Zyklus länger. Nur die Arbeit nach dem
+Beginn des Bildes verkürzt den Zyklus; davor Gespartes geht ins Warten. 27 Routen ab Brücke 50:
+423 Bilder mit Naht, 292 mit fehlendem Sprite von ~110 000; auf den Brücken 1-10 keine. `PNBEAM`
+und `tools/beam.py` messen es, die vierte Spalte von `PNCYC` ist das Warten jedes Zyklus. Ein
+ganz schwarzes Bild hat keine Sprites, und danach macht eine Schleife es länger als einen Frame
+(`PIC_BLACK_PAD`), damit es wie die anderen den nächsten INT überschreitet (das Spiel nicht
+schneller, solange der Bildschirm schwarz ist).
 
 Gemessen ist die Arbeit vor dem Bild ~7 300 + 1 000-1 150 Takte je Sprite, und bei denselben
 Sprites schwankt sie um ±5 000: die Formel ist für wenige Sprites zu lang (2 500-4 000 werden
@@ -129,7 +145,7 @@ Die vierte Spalte von `PNCYC` ist das Warten jedes Zyklus.
 ## Sprites
 - **Einträge** (`sprites.asm`): einer pro Objekt-Slot (`ds_obj`, aus `display`), einer pro
   Spieler (`spr_players`: Flugzeug, sein Geschoss, Panzer, Rakete des Hubschraubers, Granate),
-  nur im Frame eines Bildes gefüllt (`spr_on`), in der Reihenfolge des Zeichnens: erste Zeile,
+  nur im Frame eines Bildes gefüllt (`display`), in der Reihenfolge des Zeichnens: erste Zeile,
   Zahl der Zeilen, Byte, Verschiebung (0-7), Breite und Bild.
 - **Ihre Bilder** (`shapes_make`, beim Start): jede Zeile 1,5-mal so breit und um 0-7 Punkte
   nach rechts verschoben, ein Byte mehr pro Zeile. Einfache: 12 Punkte, nach der Parität des
@@ -142,7 +158,7 @@ Die vierte Spalte von `PNCYC` ist das Warten jedes Zyklus.
   Punkte breit bei jeder Parität.
 - **Nach Bild**: das Tanklager und das Flugzeug des Spielers immer nach dem Bild der geraden
   Takte (dem dickeren), der Ballon nach einem gemischten (die Seile dünn auf beiden Seiten:
-  `sp_seta`, `sp_setb`); die Zeilen der Brücke gerastert mit $77 / $DD (`bd_make`), dunkler
+  `sp_seta`, `ds_obj`); die Zeilen der Brücke gerastert mit $77 / $DD (`bd_make`), dunkler
   als die Straße.
 - **Zeichnen** (`spr_draw`, bei $A000, beim Start aus Bank 4 kopiert): jeder Eintrag die Adresse
   seiner Zeile in Bildschirm A über `sd_rlo` / `sd_rhi`, seine Bank eingeschaltet (ein Objekt 7:
@@ -261,7 +277,7 @@ Uferlücken auf seinen Zeilen und sein Ergebnis, solange er steht (als seine ers
 Zeile, also auch am Ende des Flusses abgeschnitten), keine Kollisionen mit Explosionen (das Spiel
 reagiert auf keine; so auch der C++-Port), die Zeilen von Flugzeug und Panzer gegen den Fluss in
 einer eigenen kurzen Schleife, Raketen und Geschosse als ein Rechteck, Objekte über allen drei
-Sprites überspringen ihre Kollisionstests (`ds_lmin`), die Zeilen der Sprites abwechselnd (oben),
+Sprites überspringen ihre Kollisionstests (`.lmin`), die Zeilen der Sprites abwechselnd (oben),
 die Farbzeilen vor den Flusszeilen; die Reihen der Dekorationen aus der letzten gefunden und in
 die Wörter einer einfachen Zeile gesetzt (auch über das Wort eines Uferstücks), schmale Inseln
 als einfache Zeilen, die Zeichen des Panels vorab verschoben und die Nadel über die Bytes unter

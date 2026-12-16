@@ -90,7 +90,7 @@ lente sui semi 1-27 del giocatore inventato: un percorso mostra solo le sue.
 | $A800-$B3FF | 2 | `cq_road`: i pezzi di riva secondo la tonalità della riva (prima tabelle dell'avvio) |
 | $B400-$B48C | 2 | le variabili del colore e il loro stack, `ay_shown` |
 | $B48D-$BFFF | 2 | i dati della cartuccia |
-| $C000-$FD0B | 0 | il gioco (fino a $EA43), tabelle delle righe (`eg_*` con il font dell'OS sotto all'avvio, `bg_*`, `edge_*`, ...), variabili, `pn_font` ($FB09) |
+| $C000-$FC5F | 0 | prima le tabelle delle righe, niente del banco perso per allinearle (`eg_*` con il font del sistema sotto all'avvio, `bg_*`, `edge_*` con `load_rom` sotto, `rnd_tab`, `pd_*` con `pn_font` sotto all'avvio), il gioco da $D000, le variabili, `collide` ($FAF4) |
 | $C000-$FEFF | 3 | il codice delle righe del fiume (l'anello, fino a $F4FF), il codice delle righe di colore (`AT_SLOTS`, $F500) |
 | $C000-$FBFF | 7 | `sm_map1/2/4`, le immagini degli oggetti `o1`, `o2`, `o4` |
 | $C000-$EEEF | 6 | `pn_wfont` (caratteri allargati del pannello), immagini dei giocatori `pl`, `pl_missile`, `pn_wofont` (caratteri spostati di 4 punti) |
@@ -101,20 +101,30 @@ lente sui semi 1-27 del giocatore inventato: un percorso mostra solo le sue.
 
 `main_frame` (river_raid.asm):
 
-1. `EI`, `HALT`: il ciclo comincia all'INT; l'INT termina solo l'HALT (`irq`: `RET`, gli
-   interrupt restano spenti).
-2. `gf_c` del fotogramma dell'immagine precedente (dopo il primo ciclo, `gf_due`): `vbi`,
-   `pn_frame`, `ay_frame`, `step_done` (qui i controlli confrontano il gioco).
-3. `gf_a` del fotogramma successivo (`spr_on` 0): `read_input`, `prepare`, `display`,
-   `display_done`.
-4. L'immagine è pronta (`pic_phase`): contare gli sprite accesi, attendere, `pic_draw`. L'attesa:
-   (24 000 − 9 500 − 1 750 × numero di sprite) cicli, 2 500 in più per un'immagine tutta nera,
-   non sotto 0; 26 cicli per passo. Nel fotogramma di un reset (`gf_busy`) gli sprite non si
-   contano.
+1. `EI`, `HALT`: il ciclo comincia a un INT (`irq` lo conta in `ints`, gli interrupt restano
+   spenti); `ints` di nuovo 0.
+2. `gf_c` del fotogramma dell'ultima immagine (dopo il primo ciclo, `gf_due`): `vbi`,
+   `pn_frame`, `ay_frame`, `step_done` (lì i controlli confrontano il gioco).
+3. `gf_a` del fotogramma seguente (`read_input`, `prepare`), poi `collide`: solo la parte di
+   gioco della visualizzazione, nessuna immagine di questo fotogramma.
+4. Un'immagine pronta (`pic_phase`): contati gli sprite accesi, l'attesa, `pic_draw`.
+   L'attesa: (24 000 − 8 440 − 1 100 × gli sprite) cicli, 2 500 in più per un'immagine tutta
+   nera, nessuna a 0 o meno; 26 cicli a passo. Nel fotogramma di un reset (`gf_busy`) gli
+   sprite non si contano.
 5. `gf_b` (`main_loop`, o durante un reset `clear_layer2_page` e `finish_reset`) e `gf_c`.
-6. Il fotogramma dell'immagine successiva (`spr_on` 1): `gf_a` (il suo `display` riempie le voci
-   degli sprite, `display_done` la riga in alto `rd_top` e le voci dei giocatori), `gf_b`;
-   `pic_start`.
+6. In un ciclo di 3 fotogrammi (`gf_three`) `gf_extra`: un fotogramma senza immagine (`gf_a`,
+   `collide`, gli interrupt accesi, `gf_b`, `gf_c`; `gf_fit` gli INT contati alla sua fine).
+7. Il fotogramma dell'immagine seguente: `gf_a`, `display` (la parte di gioco e le voci degli
+   sprite in un solo ciclo), `display_done` (la riga in alto `rd_top`, le voci dei giocatori),
+   gli interrupt accesi, `gf_b`; `pic_start`; `gf_mode` (gli interrupt spenti) fissa i
+   fotogrammi del ciclo seguente.
+
+`gf_mode`: se gli INT contati mostrano che un ciclo di 2 ha passato il suo secondo INT, i
+`GF_THREE` (16) cicli seguenti sono di 3; il conto riparte finché il fotogramma di mezzo di 3
+finisce dopo il loro secondo INT (`gf_fit`); un ciclo di 3 finito prima del suo secondo INT lo
+aspetta (`EI`, `HALT`): il gioco mai più veloce di quello dell'Atari. Gli INT si contano solo
+dalla logica del secondo fotogramma: un'immagine può finire prima del primo INT, che non deve
+contare.
 
 ## I file condivisi (`src/`)
 
@@ -144,8 +154,10 @@ Uguali per tutte le macchine, tranne i punti sotto `PNBUILD`:
 | `lt_install` | fine di `start` | Il codice tardivo (`render_late.asm`, tenuto nel banco 4) sopra il codice proprio dell'avvio, poi `restart`. |
 | `restart` | `lt_install`, reset | `tv_setup`, `img_clear`, variabili, `start_attract`; prosegue in `main_frame`. |
 | `main_frame` | — | Il ciclo sopra. |
-| `gf_a`, `gf_b`, `gf_c` | `main_frame` | Un fotogramma di gioco in tre parti (il `main_frame` di Next e TS-Conf senza le loro immagini): dall'inizio alla visualizzazione, il ciclo principale, il resto. `gf_busy`: la via del reset di questo fotogramma, presa in `gf_a` e tenuta per `gf_b`. |
-| `irq` | INT | `RET` (`irq_copy`, lo stesso: per i controlli). |
+| `gf_a`, `gf_b`, `gf_c` | `main_frame` | Un fotogramma del gioco in tre parti (il `main_frame` del Next e di TS-Conf senza le loro immagini): il suo inizio (`read_input`, `prepare`; la visualizzazione dopo la chiama `main_frame`: `collide` o `display`), il ciclo principale, il resto. `gf_busy`: la strada del reset per il fotogramma, scelta in `gf_a` e tenuta per `gf_b`. |
+| `gf_extra` | `main_frame` | Il fotogramma di mezzo di un ciclo di 3, senza immagine: `gf_a`, `collide`, `EI`, `gf_b`, `gf_c`; `gf_fit` = `ints`. |
+| `gf_mode` | `main_frame` | Alla fine del ciclo, gli interrupt spenti: i fotogrammi del ciclo seguente (`gf_three`), sopra. |
+| `irq` | INT | `ints` + 1, AF conservato, `RET` (`irq_copy`, lo stesso: per i controlli); gli interrupt restano spenti. |
 | `clear_layer2_page` | `gf_b` durante `busy` | I due fotogrammi d'immagine nera di TS-Conf, contati (`l2_clear`, `l2_wait`): `pic_start` li disegna neri. |
 | `BANK n`, `BANK_BC n`, `B4_CALL l` (macro) | ovunque | Banco n a $C000: `LD A,n | ROM_48` / `LD BC,$7FFD` / `OUT (C),A` (BANK_BC conserva BC); B4_CALL: banco 4, chiamata, di nuovo banco 0. |
 
@@ -153,7 +165,7 @@ Uguali per tutte le macchine, tranne i punti sotto `PNBUILD`:
 
 | routine | da | cosa e come | cicli |
 |---|---|---|---|
-| `display_done` | `gf_a` | Nel fotogramma di un'immagine: `rd_top` = `span_top`, `spr_players`. | |
+| `display_done` | `main_frame` | Nel fotogramma dell'immagine: `rd_top` = `span_top`, `spr_players`. | |
 | `img_clear` | `spans_clear` | Il codice di ogni riga `black_code`, l'anello dall'inizio. | |
 | `render_line` | `push_line` | `rl_make` (banco 0: i numeri della riga, come farla); alla riga di mezzo di un blocco `at_make` (banco 4); banco 3: `cl_line`, poi `at_build` quando i colori del blocco sono nuovi; di nuovo banco 0. | |
 | `rl_make` | `render_line` | Gli 8 numeri della riga (varchi d'acqua e di riva: `eg_*`, `bg_*` secondo `span_top`) in `rl_n`; i suoi motivi (`rl_banks`: della riva secondo tinta e posto, dei bordi secondo il bit 0 del posto; acqua vuota). Nessuna decorazione sul fiume: `rl_lines`. Altrimenti (`dk_find`) una riga semplice la cui decorazione sta sulle sue rive (`cq_make`, `cq_deco`; le parole `dk_putb`, sopra la parola di un pezzo di riva `dk_putbx`), o `rl_draw` in `rl_buf` e sopra la sua fila (`dk_put`). | 1 900 |
@@ -252,11 +264,11 @@ aereo.
 
 | routine | da | cosa e come |
 |---|---|---|
-| `obj_off` | `display` | Nel fotogramma di un'immagine: le voci degli slot spente (srotolato). |
-| `ds_obj` | `display`, per oggetto | La sua voce (tramite IXL, IXH): riga (`ds_rowp`), la mappa della sua dimensione (0, 1, 2), larghezza (3, 4, 7), `sp_set`; un jet in XOR (`sp_xor`); il deposito di carburante con `sp_seta`, la mongolfiera con `sp_setb`. |
+| `obj_off` | `display` | Le voci degli slot spente (srotolato). |
+| `ds_obj` | `display`, per oggetto (`render_late.asm`) | La sua voce in un passaggio, i valori nei registri: le righe sul fiume (il byte basso di `ds_rowp`: la riga della sua immagine), la mappa per dimensione (0, 1, 2; + 4 quella del ciclo dispari: di uno singolo secondo la parità di X, del deposito mai, del pallone sempre), la larghezza (3, 4, 7; 1 il jet per XOR), il punto di X (`sx_dot`). |
 | `spr_players` | `display_done` | Le voci dei giocatori: l'aereo (fotogramma secondo `pl_trim`, `sp_seta`), il proiettile (8 righe; la sua riga da `bl_tab`), il carro (`sp_tank`), il missile dell'elicottero, la granata. |
 | `sp_set` | `ds_obj`, `spr_players` | Il punto sullo schermo (`sx_dot` tramite DE: il suo byte e lo spostamento), la parità di un singolo (+4); righe sopra il fiume scartate, sotto non ce n'è nessuna; l'immagine di un giocatore `pl_base` + 3 k; del missile `pl_missile + 4 s`; del carro `sp_tk`. |
-| `sp_seta`, `sp_setb` | `ds_obj`, `spr_players` | `sp_set` sempre con l'immagine dei clock pari (la più spessa) o, per la mongolfiera, con quella mista. |
+| `sp_seta` | `spr_players` | `sp_set` sempre con l'immagine dei cicli pari (la più spessa). |
 
 ## panel_pn.asm: il pannello, le decorazioni
 

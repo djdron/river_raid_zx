@@ -20,24 +20,34 @@ audio) è codice comune a tutti i port, in `src/`: ciò che se ne è imparato è
   quale banco è acceso non è salvato da nessuna parte.
 - **Schermo**: solo lo schermo A. Lo schermo B (banco 7) non è mai mostrato: nella sua memoria ci
   sono gli sprite.
-- **Interrupt**: IM 2 (tabella a $5B00, JP a $5C5C). Sono spenti sempre, tranne l'`EI` / `HALT`
-  con cui comincia il ciclo di ogni immagine; l'INT termina solo quell'HALT (`irq` è `RET`).
+- **Interrupt**: IM 2 (tabella a $5B00, un JP a $5C5C). Spenti tranne all'`EI` / `HALT` che
+  comincia ogni ciclo e dalla logica del secondo fotogramma alla fine del ciclo, dove `irq` li
+  conta (`ints`, per `gf_mode`).
 
 ## Il ciclo (`main_frame`)
-Un'immagine ogni 2 fotogrammi di gioco:
+Un'immagine ogni 2 fotogrammi del gioco, o ogni 3 finché 2 non bastano:
 
-1. `EI`, `HALT`: l'INT con cui comincia il ciclo.
-2. Il resto del fotogramma dell'immagine precedente (`gf_c`: `vbi`, `pn_frame` il pannello,
+1. `EI`, `HALT`: l'INT che comincia il ciclo.
+2. Il resto del fotogramma dell'ultima immagine (`gf_c`: `vbi`, `pn_frame` il pannello,
    `ay_frame` il suono).
-3. L'inizio del fotogramma successivo (`gf_a`: `read_input`, `prepare`, `display`).
-4. L'attesa (sotto), poi `pic_draw`: l'immagine del fotogramma precedente nello schermo A,
-   interrupt spenti. Finisce dopo l'INT successivo, che non è accettato.
-5. Il resto di questo fotogramma (`gf_b`: `main_loop`; `gf_c`).
-6. Il fotogramma dell'immagine successiva (`gf_a`: il suo `display` riempie le voci degli
-   sprite, `spr_on`; `gf_b`), poi `pic_start`: l'immagine è pronta.
+3. L'inizio del fotogramma seguente (`gf_a`: `read_input`, `prepare`) e solo le sue collisioni
+   (`collide`: nessuna immagine di quel fotogramma).
+4. Un'attesa (sotto), poi `pic_draw`: l'immagine del fotogramma prima, nello schermo A, gli
+   interrupt spenti. Finisce dopo l'INT seguente, che non è preso.
+5. Il resto di quel fotogramma (`gf_b`: `main_loop`; `gf_c`).
+6. In un ciclo di 3 (`gf_three`): un altro fotogramma senza immagine (`gf_extra`).
+7. Il fotogramma dell'immagine seguente (`gf_a`; `display`: le collisioni e le voci degli
+   sprite in un solo ciclo; `display_done`; `gf_b`), poi `pic_start`: l'immagine è pronta.
 
-Quando il lavoro non sta in 2 fotogrammi, l'HALT aspetta l'INT successivo: l'immagine ha preso 3
-fotogrammi, e il gioco va altrettanto più lento.
+Dalla logica del secondo fotogramma gli interrupt sono accesi e contati (`irq`, `ints`). Quando
+un ciclo di 2 ha passato il suo secondo INT (lavoro per più di 2 fotogrammi: volo veloce sui
+ponti lontani, 4 righe nuove a ciclo da ~5 300 cicli l'una), i cicli seguenti sono di 3
+fotogrammi (`gf_mode`, `GF_THREE`): il gioco tiene la velocità dell'Atari, le immagini sono 16,7
+al secondo invece di 25 finché è pesante. Restano di 3 finché il fotogramma di mezzo finisce
+dopo il secondo INT, poi altri 16 cicli; un ciclo di 3 finito prima del suo secondo INT lo
+aspetta. Prima un ciclo che non ci stava prendeva 3 fotogrammi per 2 del gioco: il gioco più
+lento (27 percorsi dal ponte 50: 48,6 dei suoi fotogrammi al secondo, ora 49,8; immagini 24,3
+al secondo, ora 23,0).
 
 ## Disegnare dietro il raggio
 Sul Pentagon in Xpeccy+ il raggio legge la riga r dello schermo a partire da 17 990 + 224 r cicli
@@ -56,14 +66,22 @@ Xpeccy+ (448 × 320 punti: l'INT alla riga 287, punto 384; lo schermo dalla riga
 17 989 cicli); `beam.py` conta dal gestore dell'INT (`INT_AT`), 20-23 cicli dopo, quindi le sue
 finestre sono altrettanto più prudenti del necessario.
 
-Sullo Spectrum niente dice che ora è, quindi l'attesa prima del disegno si calcola da ciò che è
-venuto prima: `display` costa circa 9 500 + 1 750 cicli per sprite dell'immagine (i suoi sprite),
-e l'attesa completa il resto fino a `PIC_AT` (24 000 cicli; un'immagine tutta nera 2 500 in più:
-le sue righe sono più veloci del raggio, quindi decide l'ultima riga). Nel fotogramma di un reset
-gli sprite non si contano: il suo display non fa il loro lavoro (le voci dei giocatori restano
-com'erano). Un'immagine tutta nera non ha sprite, e dopo il ciclo la rende più lunga di un
-fotogramma (`PIC_BLACK_PAD`), perché passi l'INT successivo come le altre: anche i cicli di un
-reset durano 2 fotogrammi, non 1 (finché lo schermo è nero, il gioco non è più veloce).
+Su uno Spectrum niente dice l'ora, quindi l'attesa prima di disegnare si calcola da ciò che è
+venuto prima: (`PIC_AT` 24 000 − `PIC_BASE` 8 440 − `PIC_SPRITE` 1 100 per sprite
+dell'immagine) cicli, 26 a passo, nessuna a 0 o meno (un conto di esattamente 0 una volta ne
+faceva 65 536 passi, ~24 fotogrammi); un'immagine tutta nera 2 500 in più (le sue righe sono più
+veloci del raggio, decide l'ultima). Nel fotogramma di un reset gli sprite non si contano. Il
+lavoro prima dell'immagine varia con gli stessi sprite, quindi la formula è un compromesso: in
+un'immagine cominciata troppo presto le righe in alto sono scritte prima che il raggio le abbia
+lette (una cucitura: la cima del fiume un fotogramma prima), o la riga di uno sprite è letta con
+il fiume nuovo e lo sprite non ancora disegnato (in quel fotogramma lo sprite manca: gli oggetti
+sfarfallano); una cominciata tardi allunga il ciclo. Solo il lavoro dopo l'inizio dell'immagine
+accorcia il ciclo; quello risparmiato prima va nell'attesa. 27 percorsi dal ponte 50: 423
+immagini con una cucitura, 292 con uno sprite mancante su ~110 000; sui ponti 1-10 nessuna. Lo
+misurano `PNBEAM` e `tools/beam.py`, la quarta colonna di `PNCYC` è l'attesa di ogni ciclo.
+Un'immagine tutta nera non ha sprite, e dopo un ciclo la rende più lunga di un fotogramma
+(`PIC_BLACK_PAD`), così passa l'INT seguente come le altre (il gioco non più veloce mentre lo
+schermo è nero).
 
 Misurato, il lavoro prima dell'immagine è ~7 300 + 1 000-1 150 cicli per sprite, e con gli stessi
 sprite varia di ±5 000: la formula è troppo lunga per pochi sprite (2 500-4 000 attesi per niente;
@@ -128,7 +146,7 @@ ciclo.
 ## Sprite
 - **Voci** (`sprites.asm`): una per slot d'oggetto (`ds_obj`, da `display`), una per giocatore
   (`spr_players`: aereo, il suo proiettile, carro, missile dell'elicottero, granata), riempite
-  solo nel fotogramma di un'immagine (`spr_on`), nell'ordine del disegno: prima riga, numero di
+  solo nel fotogramma di un'immagine (`display`), nell'ordine del disegno: prima riga, numero di
   righe, byte, spostamento (0-7), larghezza e immagine.
 - **Le loro immagini** (`shapes_make`, all'avvio): ogni riga 1,5 volte più larga e spostata a
   destra di 0-7 punti, un byte in più per riga. Singole: 12 punti, secondo la parità del primo
@@ -140,7 +158,7 @@ ciclo.
   (`tk_make`). La riga del proiettile in 16 modi in `bl_tab`, larga 2 punti con qualsiasi parità.
 - **Per immagine**: il deposito di carburante e l'aereo del giocatore sempre con l'immagine dei
   clock pari (la più spessa), la mongolfiera con una mista (le funi sottili da entrambi i lati:
-  `sp_seta`, `sp_setb`); le righe del ponte retinate con $77 / $DD (`bd_make`), più scure della
+  `sp_seta`, `ds_obj`); le righe del ponte retinate con $77 / $DD (`bd_make`), più scure della
   strada.
 - **Disegno** (`spr_draw`, a $A000, copiato dal banco 4 all'avvio): ogni voce l'indirizzo della
   sua riga nello schermo A tramite `sd_rlo` / `sd_rhi`, il suo banco acceso (un oggetto 7:
@@ -256,7 +274,7 @@ intervalli di riva sulle sue righe e il suo risultato finché sta fermo (come la
 tocca, quindi anche tagliato alla fine del fiume), nessuna collisione con le esplosioni (il gioco
 non reagisce a nessuna; così anche il port C++), le righe dell'aereo e del carro contro il fiume
 in un ciclo breve proprio, missili e proiettili come un unico rettangolo, gli oggetti sopra tutti
-e tre gli sprite saltano i loro test di collisione (`ds_lmin`), le righe degli sprite alternate
+e tre gli sprite saltano i loro test di collisione (`.lmin`), le righe degli sprite alternate
 (sopra), le righe di colore prima delle righe del fiume; le righe delle decorazioni trovate
 dall'ultima e messe nelle parole di una riga semplice (anche sopra la parola di un pezzo di riva),
 le isole strette come righe semplici, i caratteri del pannello spostati in anticipo e la

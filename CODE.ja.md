@@ -9,7 +9,7 @@
 1 フレームの中で何がどの順に計算されるか。この部分はすべての移植で同じ（各移植の river_raid.asm の `main_frame`；リセットには専用の短い経路があり、そちらで説明）：
 
 1. 画像のためのスナップショット、`read_input`、`prepare`（画面下の戦車と砲弾、残機、橋、得点）。
-2. `display`：`dh_lists`、`obj_off`、`dh_sprites`（`dh_pf`：飛行機・弾・ミサイル・戦車と岸；`dh_pair`：スプライト同士）。次にオブジェクトのスロットごとに：`ds_obj`（そのスプライト、移植ごとに独自）、`ds_edge_test`（岸に触れたか、方向転換用）、`dh_obj`（弾・砲弾・飛行機との衝突）。
+2. `display`：`dh_lists`、`obj_off`、`dh_sprites`（`dh_pf`：飛行機、弾、ミサイル、戦車と岸；`dh_pair`：スプライトどうし）。それから物体のスロットごとに：`ds_obj`（そのスプライト、各移植のもの）、`ds_edge_test`（岸への接触、向きを変えるため）、`dh_obj`（弾、砲弾、飛行機の命中）。Pentagon の画像のないフレームは `collide` を実行：同じことを `obj_off` と `ds_obj` なしで。
 3. `build_sprites`：飛行機、弾、ミサイル、岸の飾り。
 4. `main_loop`：`random_read`、`drive_tank`、`move_objects`（2 の接触フラグで移動・アニメ・方向転換）、次に `fly_plane`（2 の衝突で `crash` か `explode`、`steer`、`change_speed`、発射）または爆発と新しい残機。続いて `main_loop_end`：`move_missile`、`move_shell`、`scroll_river`。川の新しい行ごとに `push_line`：`next_line`（`count_lines`、`change_island`、`move_bank`、`start_decoration`、`place_object` 付きの `draw_line`、`scroll_objects`）、そして `render_line` がその行を画像に描く。
 5. `vbi`：`sound_driver`（次のフレームの POKEY レジスタ）、`bank_colour`、`scroller_step`、`random_step`、フレームカウンタ。
@@ -21,7 +21,7 @@
 
 - **Next**（[next/CODE.ja.md](next/CODE.ja.md) の「1 フレーム」）：`wait_frame` がビームの行をポーリング（NTSC 208、PAL 220）；`apply` がすべてを一度に有効にする（Layer 2 のスクロールと色、スプライトの属性、パネルのタイル、Copper のリスト）；`pokey_frame` がフレームのサンプルを DAC のリングへ、トーンを AY へ。
 - **TS-Conf**（[tsconf/CODE.ja.md](tsconf/CODE.ja.md) の「1 フレーム」）：`wait_frame` が HALT でパネル下のフレーム INT を待つ；次に `apply`、`panel_draw`、`snd_frame`。General Sound では `apply` がカードにレジスタを送り、`snd_frame` は AY のトーンだけを出す。Covox ではサンプルを `snd_frame` 自身が作り、ライン INT が 1 フレームに約 320 回それを出す。
-- **Pentagon**（[pentagon/CODE.ja.md](pentagon/CODE.ja.md) の「サイクル」）：2 フレームごとに 1 画像。`main_frame` は HALT し、前のフレームを終え（`gf_c`：`vbi`、パネル、AY の音）、次のフレームを始め（`gf_a`：`read_input`、`prepare`、`display`）、割り込みオフでビームの後ろに前の画像を描き（`pic_draw`）、続いてそのフレームの残りと次のフレーム全体（`gf_b`、`gf_c`、`gf_a`、`gf_b`）。
+- **Pentagon**（[pentagon/CODE.ja.md](pentagon/CODE.ja.md) の「サイクル」）：2 フレームごとに 1 画像、2 フレームに収まらないあいだは 3 フレームごと（`gf_extra`、`gf_mode`）。`main_frame` は HALT し、前のフレームを終え（`gf_c`：`vbi`、パネル、AY の音）、次を始め（`gf_a`：`read_input`、`prepare`；`collide`、表示のゲーム部分だけ）、割り込みオフでビームを追って前の画像を描き（`pic_draw`）、そのフレームの残りと次のフレーム全体（`gf_b`、`gf_c`；`gf_a`、スプライト項目つきの `display`、`gf_b`）。
 
 ## play.asm：メインループ（A197–A6EA）
 
@@ -96,12 +96,12 @@
 
 C++ 移植の `displayGeometry`（その唯一の表示、`oop` ブランチ）と同じ：DLI なし。各物体はそのスロットの y に立ち、川で切り取られ、衝突は単純な幾何です。残すもの：各物体の 2 つのスプライトをそのスロットの場所に（`ds_obj`）、HIT の衝突結果、スロットの縁のフラグ。
 
-`display`（自身約 4 500 / 8 700）：
+`display`（自身約 4 500 / 8 700）、2 回アセンブルする 1 つのループ（`DS_LOOP`）：`display` と Pentagon の `collide`（画像のないフレーム：同じループからスプライトの呼び出し `obj_off` と `ds_obj` を除いたもの；C++ 移植では `collide`、その物体のラインは後で `drawRiver` が描く）：
 
 1. `dh_lists`（ほかのスプライトの記述子）、`dh_sprites`（HIT = $FF、次にほかのスプライトと岸、および互いの判定）。
-2. `.slot`、FIRST_SLOT からのスロットごと：IY をスロットの種類へ（ページ 5：型、X、サイズは IY + 11、+ 22、+ 33、その場で読みコピーしない；その下位バイトがスロット番号、`SLOT_KIND` はページの先頭）、Y、フラグ、種類を保持（C、D、E；`ds_flags`）；開始 = max(y, $5D)；最初の行 = y + height[型] − 開始（≥ $80：上に出た、次へ）；X = 開始 + 3（255 を超えたら終わり）；行数 = min(row + 1, 256 − X)；`ds_rowp` は最初の行のバイト；`ds_obj`（そのスプライト）。形の最初の行はその場で計算（`ds_rowp`；色の行は不要：スプライトの画像が色を持つ）。ROM のテーブル（高さ、形）は 8 ビットの加算で読む（`ROM_SHAPES` はページの先頭）。空のスロット（種類 0 と 1：ROM の空の形）はまるごと飛ばす：スプライトもチェックもなし。
-3. 種類 8–$0D について縁（P3PF）を判定（IY + 0：ヘリ、気球、船はそこで向きを変える）：`ds_edge_test`、次に スロットのフラグ（ビット 0）。 `move_objects` がこのフレームで読むところだけ（物体の 1 フレームおき：(slot ^ FRAME_COUNT ^ SLOT_PARITY) のビット 0 が 0；起きているか、起こされうる 16 フレームごと）、そして物体が川の終わりで切れている間は毎フレーム（`ds_cut`：最後に描かれたもの；その後は最後に描かれたフレームが残したビットが読まれる）；それ以外ではビットはそのまま（C++ 移植版と同じ）。
-4. 弾、砲弾（橋を除く）、飛行機に対して：`dh_obj`；接触はスロットを記録（HIT_BULLET_OBJECT、HIT_SHELL_OBJECT、HIT_PLANE_OBJECT）、なので画面で一番下のものが残る。最後のラインが 3 つすべての最初のラインより上にある物体（`ds_lmin`、`dh_sprites` の後にフレームに一度計算）はどれとも出会わない：チェックは一切なし。 爆発（種類 2〜6、`dh_obj` の前ごとに種類を見る）はテストしない：ゲームはどれにも反応せず、オリジナルでは敵の上の爆発が飛行機をその敵の中を通り抜けさせていた（C++ 移植版と同じ）。
+2. `.slot`、FIRST_SLOT からのスロットごと：IY をスロットの種類へ（ページ 5：型、X、サイズは IY + 11、+ 22、+ 33、その場で読みコピーしない；その下位バイトがスロット番号、`SLOT_KIND` はページの先頭）、Y、フラグ、種類を保持（C、D、E；`ds_flags`）；開始 = max(y, $5D)；最初の行 = y + height[型] − 開始（≥ $80：上に出た、次へ）；X = 開始 + 3（255 を超えたら終わり）；行数 = min(row + 1, 256 − X)；`ds_rowp` は最初の行のバイト；`ds_obj`（そのスプライト）。形の最初の行はその場で計算（`ds_rowp`；色の行は不要：スプライトの画像が色を持つ）。ROM のテーブル（高さ、形）は 8 ビットの加算で読む（`ROM_SHAPES` はページの先頭）。空のスロット（種類 0 と 1：ROM の空の形）はまるごと飛ばす：スプライトもチェックもなし。スロット番号のコピーは持たない：`ds_obj` と `ds_edge_test` は IYL を読む。
+3. 種類 8–$0D について縁（P3PF）を判定（IY + 0：ヘリ、気球、船はそこで向きを変える）：`ds_edge_test`、次に スロットのフラグ（ビット 0）。 `move_objects` がこのフレームで読むところだけ（物体の 1 フレームおき：(slot ^ FRAME_COUNT ^ SLOT_PARITY) のビット 0 が 0；起きているか、起こされうる 16 フレームごと）、そして物体が川の終わりで切れている間は毎フレーム（`ds_cut`：最後に描かれたもの；その後は最後に描かれたフレームが残したビットが読まれる）；それ以外ではビットはそのまま（C++ 移植版と同じ）。このテストのフレームによる部分（FRAME_COUNT ^ SLOT_PARITY、FRAME_COUNT の下位 4 ビット）は呼び出しごとに 1 回計算し、コードに書き込む（`.parity`、`.woken`）。
+4. 弾、砲弾（橋を除く）、飛行機に対して：`dh_obj`；接触はスロットを記録（HIT_BULLET_OBJECT、HIT_SHELL_OBJECT、HIT_PLANE_OBJECT）、なので画面で一番下のものが残る。最後のラインが 3 つすべての最初のラインより上にある物体（呼び出しごとに `dh_sprites` の後で 1 回計算し、コードに書き込む、`.lmin`）はどれとも出会わない：チェックは一切なし。 爆発（種類 2〜6、`dh_obj` の前ごとに種類を見る）はテストしない：ゲームはどれにも反応せず、オリジナルでは敵の上の爆発が飛行機をその敵の中を通り抜けさせていた（C++ 移植版と同じ）。
 5. `.end`：`test_ghost`（テストビルド）。
 
 | ルーチン | 呼び出し | 何をどうする | A / B |

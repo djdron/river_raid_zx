@@ -90,7 +90,7 @@ Bilder über die Seeds 1-27 des erfundenen Spielers: eine Route zeigt nur ihre e
 | $A800-$B3FF | 2 | `cq_road`: die Uferstücke nach dem Farbton des Ufers (vorher Tabellen des Starts) |
 | $B400-$B48C | 2 | die Variablen der Farbe und ihr Stack, `ay_shown` |
 | $B48D-$BFFF | 2 | die Daten des Cartridge |
-| $C000-$FD0B | 0 | das Spiel (bis $EA43), Tabellen der Zeilen (`eg_*` mit dem Font des OS darunter beim Start, `bg_*`, `edge_*`, ...), Variablen, `pn_font` ($FB09) |
+| $C000-$FC5F | 0 | zuerst die Tabellen der Zeilen, nichts von der Bank fürs Ausrichten verloren (`eg_*` mit dem Font des OS darunter beim Start, `bg_*`, `edge_*` mit `load_rom` darunter, `rnd_tab`, `pd_*` mit `pn_font` darunter beim Start), das Spiel ab $D000, die Variablen, `collide` ($FAF4) |
 | $C000-$FEFF | 3 | der Code der Flusszeilen (der Ring, bis $F4FF), der Code der Farbzeilen (`AT_SLOTS`, $F500) |
 | $C000-$FBFF | 7 | `sm_map1/2/4`, die Bilder der Objekte `o1`, `o2`, `o4` |
 | $C000-$EEEF | 6 | `pn_wfont` (gestreckte Zeichen der Leiste), Spielerbilder `pl`, `pl_missile`, `pn_wofont` (um 4 Punkte verschobene Zeichen) |
@@ -101,19 +101,31 @@ Bilder über die Seeds 1-27 des erfundenen Spielers: eine Route zeigt nur ihre e
 
 `main_frame` (river_raid.asm):
 
-1. `EI`, `HALT`: der Zyklus beginnt beim INT; der INT beendet nur das HALT (`irq`: `RET`, die
-   Interrupts bleiben aus).
+1. `EI`, `HALT`: der Zyklus beginnt beim INT (`irq` zählt ihn in `ints`, die Interrupts
+   bleiben aus); `ints` wieder 0.
 2. `gf_c` des Frames des letzten Bildes (nach dem ersten Zyklus, `gf_due`): `vbi`, `pn_frame`,
-   `ay_frame`, `step_done` (hier vergleichen die Prüfungen das Spiel).
-3. `gf_a` des nächsten Frames (`spr_on` 0): `read_input`, `prepare`, `display`, `display_done`.
-4. Das Bild ist fertig (`pic_phase`): die eingeschalteten Sprites zählen, warten, `pic_draw`.
-   Das Warten: (24 000 − 9 500 − 1 750 × Zahl der Sprites) Takte, 2 500 mehr für ein ganz
-   schwarzes Bild, nicht unter 0; 26 Takte pro Schritt. Im Frame eines Resets (`gf_busy`)
-   werden die Sprites nicht gezählt.
+   `ay_frame`, `step_done` (dort vergleichen die Prüfungen das Spiel).
+3. `gf_a` des nächsten Frames (`read_input`, `prepare`), dann `collide`: nur der Spielteil der
+   Anzeige, kein Bild dieses Frames.
+4. Ein Bild bereit (`pic_phase`): die eingeschalteten Sprites gezählt, das Warten, `pic_draw`.
+   Das Warten: (24 000 − 8 440 − 1 100 × die Sprites) Takte, 2 500 mehr für ein ganz schwarzes
+   Bild, bei 0 und darunter keins; 26 Takte ein Schritt. Im Frame eines Resets (`gf_busy`)
+   werden keine Sprites gezählt.
 5. `gf_b` (`main_loop`, oder während eines Resets `clear_layer2_page` und `finish_reset`) und
    `gf_c`.
-6. Der Frame des nächsten Bildes (`spr_on` 1): `gf_a` (sein `display` füllt die Sprite-Einträge,
-   `display_done` die oberste Zeile `rd_top` und die Einträge der Spieler), `gf_b`; `pic_start`.
+6. In einem Zyklus aus 3 Frames (`gf_three`) `gf_extra`: ein Frame ohne Bild (`gf_a`,
+   `collide`, die Interrupts an, `gf_b`, `gf_c`; `gf_fit` die bis zu seinem Ende gezählten INTs).
+7. Der Frame des nächsten Bildes: `gf_a`, `display` (der Spielteil und die Sprite-Einträge in
+   einer Schleife), `display_done` (die oberste Zeile `rd_top`, die Einträge der Spieler), die
+   Interrupts an, `gf_b`; `pic_start`; `gf_mode` (die Interrupts aus) legt die Frames des
+   nächsten Zyklus fest.
+
+`gf_mode`: zeigen die gezählten INTs, dass ein Zyklus aus 2 seinen zweiten INT überschritten
+hat, sind die nächsten `GF_THREE` (16) Zyklen aus 3; die Zählung beginnt neu, solange der
+mittlere Frame von 3 nach ihrem zweiten INT endet (`gf_fit`); ein Zyklus aus 3, der vor seinem
+zweiten INT fertig ist, wartet auf ihn (`EI`, `HALT`): das Spiel nie schneller als das des
+Atari. Die INTs werden erst ab der Logik des zweiten Frames gezählt: ein Bild kann vor dem
+ersten INT enden, und der darf nicht zählen.
 
 ## Die gemeinsamen Dateien (`src/`)
 
@@ -143,8 +155,10 @@ Für alle Rechner gleich, bis auf die Stellen unter `PNBUILD`:
 | `lt_install` | Ende von `start` | Der späte Code (`render_late.asm`, in Bank 4 gehalten) über den eigenen Code des Starts, dann `restart`. |
 | `restart` | `lt_install`, Reset | `tv_setup`, `img_clear`, Variablen, `start_attract`; fällt in `main_frame`. |
 | `main_frame` | — | Der Zyklus oben. |
-| `gf_a`, `gf_b`, `gf_c` | `main_frame` | Ein Spiel-Frame in drei Teilen (das `main_frame` von Next und TS-Conf ohne ihre Bilder): vom Anfang bis zur Anzeige, die Hauptschleife, der Rest. `gf_busy`: der Reset-Weg dieses Frames, in `gf_a` genommen und für `gf_b` gehalten. |
-| `irq` | INT | `RET` (`irq_copy`, dasselbe: für die Prüfungen). |
+| `gf_a`, `gf_b`, `gf_c` | `main_frame` | Ein Spiel-Frame in drei Teilen (das `main_frame` von Next und TS-Conf ohne ihre Bilder): sein Anfang (`read_input`, `prepare`; die Anzeige danach ruft `main_frame`: `collide` oder `display`), die Hauptschleife, der Rest. `gf_busy`: der Weg eines Resets für den Frame, in `gf_a` gewählt und für `gf_b` behalten. |
+| `gf_extra` | `main_frame` | Der mittlere Frame eines Zyklus aus 3, ohne Bild: `gf_a`, `collide`, `EI`, `gf_b`, `gf_c`; `gf_fit` = `ints`. |
+| `gf_mode` | `main_frame` | Am Ende des Zyklus, die Interrupts aus: die Frames des nächsten Zyklus (`gf_three`), siehe oben. |
+| `irq` | INT | `ints` + 1, AF bleibt, `RET` (`irq_copy`, dasselbe: für die Prüfungen); die Interrupts bleiben aus. |
 | `clear_layer2_page` | `gf_b` während `busy` | Die zwei Frames schwarzes Bild von TS-Conf, gezählt (`l2_clear`, `l2_wait`): `pic_start` zeichnet sie schwarz. |
 | `BANK n`, `BANK_BC n`, `B4_CALL l` (Makros) | überall | Bank n bei $C000: `LD A,n | ROM_48` / `LD BC,$7FFD` / `OUT (C),A` (BANK_BC bewahrt BC); B4_CALL: Bank 4, Aufruf, zurück zu Bank 0. |
 
@@ -152,7 +166,7 @@ Für alle Rechner gleich, bis auf die Stellen unter `PNBUILD`:
 
 | Routine | von | was und wie | Takte |
 |---|---|---|---|
-| `display_done` | `gf_a` | Im Frame eines Bildes: `rd_top` = `span_top`, `spr_players`. | |
+| `display_done` | `main_frame` | Im Frame eines Bildes: `rd_top` = `span_top`, `spr_players`. | |
 | `img_clear` | `spans_clear` | Der Code jeder Zeile `black_code`, der Ring von vorn. | |
 | `render_line` | `push_line` | `rl_make` (Bank 0: die Zahlen der Zeile, wie sie zu machen ist); an der mittleren Zeile eines Blocks `at_make` (Bank 4); Bank 3: `cl_line`, dann `at_build`, wenn die Farben des Blocks neu sind; wieder Bank 0. | |
 | `rl_make` | `render_line` | Die 8 Zahlen der Zeile (Lücken von Wasser und Ufer: `eg_*`, `bg_*` nach `span_top`) in `rl_n`; ihre Muster (`rl_banks`: die des Ufers nach Farbton und Platz, die der Kanten nach Bit 0 des Platzes; Wasser leer). Keine Dekoration auf dem Fluss: `rl_lines`. Sonst (`dk_find`) eine einfache Zeile, deren Dekoration auf ihren Ufern liegt (`cq_make`, `cq_deco`; die Wörter `dk_putb`, über dem Wort eines Uferstücks `dk_putbx`), oder `rl_draw` nach `rl_buf` und darüber ihre Reihe (`dk_put`). | 1 900 |
@@ -251,11 +265,11 @@ Panzer, Flugzeug.
 
 | Routine | von | was und wie |
 |---|---|---|
-| `obj_off` | `display` | Im Frame eines Bildes: die Einträge der Slots aus (ausgerollt). |
-| `ds_obj` | `display`, pro Objekt | Sein Eintrag (über IXL, IXH): Zeile (`ds_rowp`), die Karte seiner Größe (0, 1, 2), Breite (3, 4, 7), `sp_set`; ein Jet per XOR (`sp_xor`); das Tanklager über `sp_seta`, der Ballon über `sp_setb`. |
+| `obj_off` | `display` | Die Einträge der Slots aus (ausgerollt). |
+| `ds_obj` | `display`, je Objekt (`render_late.asm`) | Sein Eintrag in einem Durchgang, die Werte in Registern: die Zeilen auf dem Fluss (das niedrige Byte von `ds_rowp`: die Zeile seines Bildes), die Karte nach Größe (0, 1, 2; + 4 die des ungeraden Taktes: bei einem einfachen nach der Parität von X, beim Tanklager nie, beim Ballon immer), die Breite (3, 4, 7; 1 beim Jet per XOR), der Punkt von X (`sx_dot`). |
 | `spr_players` | `display_done` | Die Einträge der Spieler: das Flugzeug (Frame nach `pl_trim`, `sp_seta`), das Geschoss (8 Zeilen; seine Zeile aus `bl_tab`), der Panzer (`sp_tank`), die Rakete des Hubschraubers, die Granate. |
 | `sp_set` | `ds_obj`, `spr_players` | Der Punkt auf dem Bildschirm (`sx_dot` über DE: sein Byte und seine Verschiebung), die Parität eines einfachen (+4); Zeilen über dem Fluss verworfen, unter ihm gibt es keine; das Bild eines Spielers `pl_base` + 3 k; der Rakete `pl_missile + 4 s`; des Panzers `sp_tk`. |
-| `sp_seta`, `sp_setb` | `ds_obj`, `spr_players` | `sp_set` immer mit dem Bild der geraden Takte (dem dickeren) oder beim Ballon mit dem gemischten. |
+| `sp_seta` | `spr_players` | `sp_set` immer mit dem Bild der geraden Takte (dem dickeren). |
 
 ## panel_pn.asm: die Anzeige, die Dekorationen
 

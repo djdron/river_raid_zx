@@ -90,7 +90,7 @@ made-up player's seeds 1-27: one route shows only its own.
 | $A800-$B3FF | 2 | `cq_road`: the shores' pieces by the bank's shade (the start's tables before) |
 | $B400-$B48C | 2 | the colours' variables and their stack, `ay_shown` |
 | $B48D-$BFFF | 2 | the cartridge's data |
-| $C000-$FD0B | 0 | the game (to $EA43), the line tables (`eg_*` with the OS font under them at the start, `bg_*`, `edge_*`, ...), the variables, `pn_font` ($FB09) |
+| $C000-$FC5F | 0 | the line tables first, none of the bank lost to aligning them (`eg_*` with the OS font under them at the start, `bg_*`, `edge_*` with `load_rom` under them, `rnd_tab`, `pd_*` with `pn_font` under them at the start), the game from $D000, the variables, `collide` ($FAF4) |
 | $C000-$FEFF | 3 | the river lines' code (the ring, to $F4FF), the colours' rows' code (`AT_SLOTS`, $F500) |
 | $C000-$FBFF | 7 | `sm_map1/2/4`, the objects' pictures `o1`, `o2`, `o4` |
 | $C000-$EEEF | 6 | `pn_wfont` (the panel's characters made wide), the players' pictures `pl`, `pl_missile`, `pn_wofont` (the characters moved 4 dots) |
@@ -101,17 +101,27 @@ made-up player's seeds 1-27: one route shows only its own.
 
 `main_frame` (river_raid.asm):
 
-1. `EI`, `HALT`: the cycle starts at an INT; the INT only ends the HALT (`irq`: `RET`, the
-   interrupts left off).
+1. `EI`, `HALT`: the cycle starts at an INT (`irq` counts it in `ints`, the interrupts left
+   off); `ints` back to 0.
 2. `gf_c` of the last picture's frame (after the first cycle, `gf_due`): `vbi`, `pn_frame`,
    `ay_frame`, `step_done` (the checks compare the game there).
-3. `gf_a` of the next frame (`spr_on` 0): `read_input`, `prepare`, `display`, `display_done`.
+3. `gf_a` of the next frame (`read_input`, `prepare`), then `collide`: the display's game part
+   alone, no picture of this frame.
 4. A picture ready (`pic_phase`): the sprites on counted, the wait, `pic_draw`. The wait:
-   (24 000 − 9 500 − 1 750 × the sprites) ticks, 2 500 more for an all-black picture, none
-   below 0; 26 ticks a step. In a reset's frame (`gf_busy`) no sprites are counted.
+   (24 000 − 8 440 − 1 100 × the sprites) ticks, 2 500 more for an all-black picture, none at
+   0 or below; 26 ticks a step. In a reset's frame (`gf_busy`) no sprites are counted.
 5. `gf_b` (`main_loop`, or during a reset `clear_layer2_page` and `finish_reset`) and `gf_c`.
-6. The next picture's frame (`spr_on` 1): `gf_a` (its `display` sets the sprites' entries,
-   `display_done` the top line `rd_top` and the players' entries), `gf_b`; `pic_start`.
+6. In a cycle of 3 frames (`gf_three`), `gf_extra`: a frame with no picture (`gf_a`,
+   `collide`, the interrupts on, `gf_b`, `gf_c`; `gf_fit` the INTs counted by its end).
+7. The next picture's frame: `gf_a`, `display` (the game's part and the sprites' entries in one
+   loop), `display_done` (the top line `rd_top`, the players' entries), the interrupts on,
+   `gf_b`; `pic_start`; `gf_mode` (the interrupts off) sets the next cycle's frames.
+
+`gf_mode`: a cycle of 2 whose counted INTs show it passed its second INT makes the next
+`GF_THREE` (16) cycles of 3; that count starts again while the middle frame of 3 ends past their
+second INT (`gf_fit`); a cycle of 3 done before its second INT waits for it (`EI`, `HALT`): the
+game never quicker than the Atari's. The INTs are counted only from the second frame's logic
+on: a picture can end before the first INT, which must not count.
 
 ## The shared files (`src/`)
 
@@ -141,8 +151,10 @@ The same for all the machines but where `PNBUILD` says:
 | `lt_install` | `start`'s end | The late code (`render_late.asm`, kept in bank 4) over the start's own code, then `restart`. |
 | `restart` | `lt_install`, a reset | `tv_setup`, `img_clear`, the variables, `start_attract`; falls into `main_frame`. |
 | `main_frame` | — | The cycle above. |
-| `gf_a`, `gf_b`, `gf_c` | `main_frame` | A game's frame in three parts (the Next's and TS-Conf's `main_frame` but their pictures): the start to the display, the main loop, the rest. `gf_busy`: the frame's reset path, taken in `gf_a` and kept for `gf_b`. |
-| `irq` | the INT | `RET` (`irq_copy`, the same: for the checks). |
+| `gf_a`, `gf_b`, `gf_c` | `main_frame` | A game's frame in three parts (the Next's and TS-Conf's `main_frame` but their pictures): its start (`read_input`, `prepare`; the display after it `main_frame`'s: `collide` or `display`), the main loop, the rest. `gf_busy`: the frame's reset path, taken in `gf_a` and kept for `gf_b`. |
+| `gf_extra` | `main_frame` | A cycle of 3's middle frame, with no picture: `gf_a`, `collide`, `EI`, `gf_b`, `gf_c`; `gf_fit` = `ints`. |
+| `gf_mode` | `main_frame` | At the cycle's end, the interrupts off: the next cycle's frames (`gf_three`), above. |
+| `irq` | the INT | `ints` + 1, AF kept, `RET` (`irq_copy`, the same: for the checks); the interrupts left off. |
 | `clear_layer2_page` | `gf_b` during `busy` | TS-Conf's two frames of a black picture, counted down (`l2_clear`, `l2_wait`): `pic_start` draws them black. |
 | `BANK n`, `BANK_BC n`, `B4_CALL l` (macros) | everywhere | Bank n at $C000: `LD A,n | ROM_48` / `LD BC,$7FFD` / `OUT (C),A` (BANK_BC keeps BC); B4_CALL: bank 4 in, the call, bank 0 back. |
 
@@ -150,7 +162,7 @@ The same for all the machines but where `PNBUILD` says:
 
 | routine | called | what and how | ticks |
 |---|---|---|---|
-| `display_done` | `gf_a` | In the picture's frame: `rd_top` = `span_top`, `spr_players`. | |
+| `display_done` | `main_frame` | In the picture's frame: `rd_top` = `span_top`, `spr_players`. | |
 | `img_clear` | `spans_clear` | Every line's code `black_code`, the ring from its start. | |
 | `render_line` | `push_line` | `rl_make` (bank 0 in: the line's numbers, how it is made); at a block's middle line `at_make` (bank 4); bank 3 in: `cl_line`, then `at_build` when a block's colours are new; bank 0 again. | |
 | `rl_make` | `render_line` | The line's 8 numbers (its water's and bank's gaps: `eg_*`, `bg_*` at `span_top`) into `rl_n`; its patterns (`rl_banks`: the bank's by its shade and place, the edge's by the place's bit 0; the water clear). No decoration on the river: `rl_lines`. Else (`dk_find`) a simple line whose decoration lies in its banks (`cq_make`, `cq_deco`; its words by `dk_putb`, over a shore's piece's word `dk_putbx`) or `rl_draw` into `rl_buf`, and its row put on (`dk_put`). | 1 900 |
@@ -246,11 +258,11 @@ the order drawn: the bullet, the missile, the shell, the 11 slots, the tank, the
 
 | routine | called | what and how |
 |---|---|---|
-| `obj_off` | `display` | In the picture's frame: the slots' entries off (unrolled). |
-| `ds_obj` | `display`, per object | Its entry (by IXL, IXH): the row (`ds_rowp`), its size's map (0, 1, 2), the width (3, 4, 7), `sp_set`; a jet's by XOR (`sp_xor`); the fuel depot by `sp_seta`, the balloon by `sp_setb`. |
+| `obj_off` | `display` | The slots' entries off (unrolled). |
+| `ds_obj` | `display`, per object (`render_late.asm`) | Its entry in one pass, the values in registers: the rows on the river (`ds_rowp`'s low byte: its picture's row), its size's map (0, 1, 2; + 4 the odd clock's: a single one's by X's parity, a fuel depot's never, a balloon's always), the width (3, 4, 7; 1 a jet's by XOR), X's dot (`sx_dot`). |
 | `spr_players` | `display_done` | The players' entries: the plane (its frame by `pl_trim`, `sp_seta`), the bullet (8 rows; its row from `bl_tab`), the tank (`sp_tank`), the helicopter's missile, the shell. |
 | `sp_set` | `ds_obj`, `spr_players` | The screen's dot (`sx_dot` by DE: its byte and shift), a single's parity (+4); the rows above the river left out, none past it; a player's picture `pl_base` + 3 k; the missile's `pl_missile + 4 s`; the tank's `sp_tk`. |
-| `sp_seta`, `sp_setb` | `ds_obj`, `spr_players` | `sp_set` with the even clocks' picture always (the thicker one), or the balloon's mixed one. |
+| `sp_seta` | `spr_players` | `sp_set` with the even clocks' picture always (the thicker one). |
 
 ## panel_pn.asm: the panel, the decorations
 
