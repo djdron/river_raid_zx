@@ -120,7 +120,11 @@ restart:
 ; rest, the picture ready (pic_start)
 ; (the picture from PIC_AT: what comes before it about PIC_BASE + PIC_SPRITE ticks a sprite,
 ; the picture's, the sprites' count in it: a wait for the rest; tools/beam.py)
+	ifdef ZX128
+PIC_AT		equ 19000		; (the 128K: its beam 3600 ticks earlier, 228 a line)
+	else
 PIC_AT		equ 24000
+	endif
 PIC_BASE	equ 8440
 PIC_SPRITE	equ 1100
 PIC_BLACK	equ 2500
@@ -279,7 +283,8 @@ LATE_AT		equ resident_end
 ; The start (entry's), its code: where the lines' ring will be
 start:
 	ifndef TEST
-	call load_rom			; (from BASIC: TR-DOS's state as RANDOMIZE USR left it)
+	call load_rom			; (from BASIC: TR-DOS's state as RANDOMIZE USR left it; the
+					; 128K's: the tape's)
 	endif
 	di
 	ld hl,$5800			; all black at once: screen A's attributes black (until the
@@ -372,7 +377,11 @@ eg_tables_end:
 edge_tables_end:
 	ifndef TEST
 	org edge_lo			; load_rom (from BASIC, the start's first: before these are
-	include "load_rom.asm"		; made) over edge_*
+	ifdef ZX128			; made) over edge_*
+	include "load_tap.asm"
+	else
+	include "load_rom.asm"
+	endif
 	assert $ <= edge_tables_end
 	org edge_tables_end
 	endif

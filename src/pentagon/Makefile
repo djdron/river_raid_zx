@@ -10,11 +10,21 @@
 #                 the disk with your ROM on it (Xpeccy+'s Pentagon ROMs and TR-DOS 5.04T): needs
 #                 your ROM at ../../rom/River_Raid.rom; FRAMES=... how many (the game's), 3000
 #                 by default
+# make tap        build/zx128/river_raid_128.tap: the ZX Spectrum 128K's (+2's) build (-DZX128: the
+#                 beam's timing the 128K's, the lines' code in a bank not slowed by the screen):
+#                 the 128 menu's Tape Loader loads it, then it loads the cartridge from the tape
+#                 itself: put River_Raid.rom after it as a CODE file (8192 bytes)
+# make tap-rom    build/zx128/river_raid_128_rom.tap: the same with your ROM on it: yours only
+# make check128   the check on Xpeccy+'s ZX Spectrum 128K (its contention), then the tape with
+#                 your ROM played there (its 128K ROMs)
 
 SJASMPLUS ?= ../../deps/sjasmplus/sjasmplus
 ROM ?= ../../rom/River_Raid.rom
 FRAMES ?= 3000
 SOURCES := $(wildcard ../*.asm ../*.inc ../*.lua *.asm *.inc)
+
+Z128 := build/zx128/build
+Z128_ASM = $(SJASMPLUS) --nologo --msg=war -i. -i.. -DZX128 --outprefix=build/zx128/
 
 all: build/river_raid.scl
 
@@ -27,6 +37,20 @@ build/river_raid.scl: build/pn_packed.bin tools/mktrd.py
 
 trd-rom: build/pn_packed.bin tools/mktrd.py $(ROM)
 	python3 tools/mktrd.py build build/river_raid_rom.trd $(ROM)
+
+$(Z128)/pn_packed.bin: $(SOURCES)
+	@mkdir -p $(Z128)
+	$(Z128_ASM) --sym=$(Z128)/game.sym river_raid.asm
+
+$(Z128)/pn_page2.bin: $(SOURCES)
+	@mkdir -p $(Z128)
+	$(Z128_ASM) -DTEST --sym=$(Z128)/test.sym river_raid.asm
+
+tap: $(Z128)/pn_packed.bin tools/mktap.py
+	python3 tools/mktap.py $(Z128) build/zx128/river_raid_128.tap
+
+tap-rom: $(Z128)/pn_packed.bin tools/mktap.py $(ROM)
+	python3 tools/mktap.py $(Z128) build/zx128/river_raid_128_rom.tap $(ROM)
 
 # the check's build: the program's banks (the check puts the cartridge in and starts it)
 build/pn_page2.bin: $(SOURCES)
@@ -43,7 +67,11 @@ check: build/pn_page2.bin build/tools/pncheck trd-rom
 	build/tools/pncheck $(ROM) build $(FRAMES) build/check.ppm
 	build/tools/pncheck -trd build/river_raid_rom.trd build 1000 build/check_trd.ppm
 
+check128: $(Z128)/pn_page2.bin build/tools/pncheck tap-rom
+	PNMACHINE=ZX128 build/tools/pncheck $(ROM) $(Z128) $(FRAMES) build/zx128/check.ppm
+	build/tools/pncheck -tap build/zx128/river_raid_128_rom.tap $(Z128) 9000 build/zx128/check_tap.ppm
+
 clean:
 	rm -rf build
 
-.PHONY: all trd-rom check clean
+.PHONY: all trd-rom check tap tap-rom check128 clean

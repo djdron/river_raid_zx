@@ -4,9 +4,10 @@
 # as drawn and with the sprites drawn by their rows; the pictures that start too early by their
 # sprites (P's fourth number) and those where the beam read a sprite's row with its river's
 # row written and the sprite not yet (the sprite missing that frame: it flickers). Usage:
-# tools/beam.py beam.txt
+# tools/beam.py beam.txt (PNMACHINE=ZX128: the 128K's beam: 228 ticks a line)
 import sys
-B0=17989; L=224; F=71680
+import os
+B0,L,F=(14365,228,70908) if os.environ.get('PNMACHINE')=='ZX128' else (17989,224,71680)
 pics=[]; cur=None; starts=[]; nspr=[]
 for l in open(sys.argv[1]):
     w=l.split()

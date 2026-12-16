@@ -19,7 +19,11 @@ ROW_BYTES	equ 30			; a river row's bytes
 LN_MAX		equ 15 * 4 + 3 + 2	; a line's code at most
 ; The ring of the lines' code: bank RING_BANK at $C000 (in while cl_line makes a line's, and
 ; while pic_draw runs them: the screen at $4000)
+	ifdef ZX128
+RING_BANK	equ 6			; (the 128K: banks 1, 3, 5, 7 slow while the beam is on the
+	else				; screen, the lines' code run from an even one)
 RING_BANK	equ 3
+	endif
 ln_ring		equ $C000
 ln_ring_end	equ AT_SLOTS		; (colour.asm's blocks' rows' code past it)
 ; Rows 0-159's blocks (pic_draw's; made at the start, render_init.asm: pp_make), 8 bytes each:
@@ -1187,7 +1191,11 @@ O2_N		equ 40			; doubles,
 O4_N		equ 80			; quadruples
 PL_N		equ 207			; the players' rows
 SPR_BANK	equ 7
+	ifdef ZX128
+PL_BANK		equ 3
+	else
 PL_BANK		equ 6
+	endif
 SPR_DRAW_AT	equ $A000		; spr_draw (render_init.asm: put there at the start's end, over
 					; the cartridge's 6502 code, not used)
 TK_BANK		equ 4			; the tank's frames with their mask (tk_make)

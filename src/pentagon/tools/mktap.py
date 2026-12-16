@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""A tape (.tap) with the ZX Spectrum 128K's build (-DZX128): each block its length (2 bytes),
+its flag (0 a header, $FF data), its bytes, their XOR with the flag.
+
+usage: mktap.py <build dir> <out.tap> [River_Raid.rom]
+
+Its files: "RiverRaid" (BASIC, LINE 10: CLEAR 24575: LOAD "" CODE: RANDOMIZE USR unpack),
+"RiverRaid" (CODE: the build dir's pn_packed.bin at game.sym's unpack: the program and the
+game packed, unpack.asm); with a ROM also "River_Raid" (CODE 40960,8192), which the program
+loads itself (load_tap.asm: the next block 8192 bytes long, with a header or without). A tape
+with the ROM is yours only: keep it to yourself. To put the ROM on the tape without this, add
+a CODE file of it (any name) after the others with a tape tool.
+"""
+import struct
+import sys
+
+
+def basic_number(n):
+    """A number as BASIC keeps it after its digits: 0x0E and the 5-byte small integer."""
+    return b"\x0e\x00\x00" + struct.pack("<H", n) + b"\x00"
+
+
+def basic_line(num, body):
+    body += b"\x0d"
+    return struct.pack(">H", num) + struct.pack("<H", len(body)) + body
+
+
+def loader(start):
+    CLEAR, RANDOMIZE, USR, LOAD, CODE = 0xFD, 0xF9, 0xC0, 0xEF, 0xAF
+    return basic_line(10, bytes([CLEAR]) + b"24575" + basic_number(24575) + b":"
+                      + bytes([LOAD]) + b'""' + bytes([CODE]) + b":"
+                      + bytes([RANDOMIZE, USR]) + str(start).encode() + basic_number(start))
+
+
+def block(flag, data):
+    x = flag
+    for b in data:
+        x ^= b
+    return struct.pack("<H", len(data) + 2) + bytes([flag]) + data + bytes([x])
+
+
+def header(kind, name, length, p1, p2):
+    return block(0, bytes([kind]) + name.ljust(10)[:10].encode() + struct.pack("<HHH", length, p1, p2))
+
+
+def symbol(build, name):
+    for line in open(f"{build}/game.sym"):
+        if line.startswith(name + ":"):
+            return int(line.split("0x")[1], 16)
+    sys.exit(f"no {name} in {build}/game.sym")
+
+
+def main():
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    build, out = sys.argv[1], sys.argv[2]
+    unpack = symbol(build, "unpack")
+    prog = loader(unpack)
+    tap = header(0, "RiverRaid", len(prog), 10, len(prog)) + block(0xFF, prog)
+    packed = open(f"{build}/pn_packed.bin", "rb").read()
+    tap += header(3, "RiverRaid", len(packed), unpack, 32768) + block(0xFF, packed)
+    if len(sys.argv) > 3:
+        rom = open(sys.argv[3], "rb").read()[:0x2000]
+        tap += header(3, "River_Raid", len(rom), 0xA000, 32768) + block(0xFF, rom)
+    open(out, "wb").write(tap)
+
+
+if __name__ == "__main__":
+    main()

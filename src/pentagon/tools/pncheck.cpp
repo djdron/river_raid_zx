@@ -34,6 +34,9 @@
 //                machine's frames, then where
 //                the program is (PNTRDB=disk: drive B's, blank: one not formatted; PNTRDKEY=n: Space pressed at frame n;
 //                PNTRDLOG=1: where it is every 25 frames)
+//        pncheck -tap <game.tap> <build dir> <frames> <picture.ppm>: the 128K's tape (make tap-rom)
+//                played on the ZX Spectrum 128K (its ROMs, the 128 menu's Tape Loader); the
+//                other modes with PNMACHINE=ZX128: on the 128K (its frame, its contention)
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -57,7 +60,26 @@
 namespace {
 
 constexpr int kCodeBank = 2, kGameBank = 0;
-constexpr long kFrameTicks = 71680;   // the Pentagon's frame
+// PNMACHINE=ZX128: the Sinclair 128K's core (its frame 70 908 ticks; the memory at $4000 and
+// banks 1, 3, 5, 7 contended) for the Pentagon's
+const bool kZx128 = std::getenv("PNMACHINE") && !std::strcmp(std::getenv("PNMACHINE"), "ZX128");
+const long kFrameTicks = kZx128 ? 70908 : 71680;   // the machine's frame
+const char *const kCore = kZx128 ? "ZX128" : "Pentagon";
+// The 128K's as Xpeccy+'s "ZX Spectrum 128K" (res/machines/zx128.conf): the ULA.128 layout
+// (res/layouts.conf), the memory and ports contended, its pattern, the early timing
+void setZx128(Computer *comp, bool on = kZx128) {
+	if (!on) return;
+	vLayout lay = {};
+	lay.full.x = 456; lay.full.y = 311; lay.bord.x = 48; lay.bord.y = 48; lay.blank.x = 104; lay.blank.y = 23;
+	lay.intSize = 72; lay.intpos.y = 8; lay.intpos.x = 148; lay.scr.x = 256; lay.scr.y = 192;
+	comp_set_layout(comp, &lay);
+	comp->flgCNTI = 1;
+	comp_set_cont(comp, 1);
+	comp_set_cont_pattern(comp, 1);
+	comp->vid->ula->early = 1;
+	compSetBaseFrq(comp, 3.5469);
+}
+
 
 uint8_t *at(Computer *comp, uint16_t addr) {
 	const MemPage &pg = comp->mem->map[addr >> 8];
@@ -266,9 +288,10 @@ int runDisk(int argc, char **argv) {
 	const std::string dir = argv[3];
 	symFile = "/game.sym";
 	Computer *comp = compCreate();
-	if (!compSetHardware(comp, "Pentagon")) { std::fprintf(stderr, "no Pentagon core\n"); return 1; }
+	if (!compSetHardware(comp, kCore)) { std::fprintf(stderr, "no %s core\n", kCore); return 1; }
 	compSetBaseFrq(comp, 3.5);
 	memSetSize(comp->mem, MEM_128K, MEM_64K);
+	setZx128(comp);
 	const char *roms[4] = {"128p-0.rom", "128p-1.rom", "gluk661.rom", "trdos504t.rom"};
 	for (int i = 0; i < 4; i++) {
 		std::vector<uint8_t> r;
@@ -365,8 +388,60 @@ int runDisk(int argc, char **argv) {
 	return shows ? 0 : 1;
 }
 
+// The 128K's tape (tools/mktap.py's) played on Xpeccy+'s "ZX Spectrum 128K" (its ROMs): the
+// menu's Tape Loader (Enter), the program loading the cartridge from the tape itself
+int runTape(int argc, char **argv) {
+	if (argc < 6) { std::fprintf(stderr, "usage: pncheck -tap <game.tap> <build dir> <frames> <picture.ppm>\n"); return 2; }
+	const std::string dir = argv[3];
+	symFile = "/game.sym";
+	const long frameTicks = 70908;
+	Computer *comp = compCreate();
+	if (!compSetHardware(comp, "ZX128")) { std::fprintf(stderr, "no ZX128 core\n"); return 1; }
+	compSetBaseFrq(comp, 3.5);
+	memSetSize(comp->mem, MEM_128K, MEM_32K);
+	setZx128(comp, true);
+	const char *roms[2] = {"128-0.rom", "128-1.rom"};
+	for (int i = 0; i < 2; i++) {
+		std::vector<uint8_t> r;
+		const std::string path = std::string("../../deps/xpeccy-plus/config/roms/") + roms[i];
+		if (!readFile(path, r) || r.size() < 0x4000) { std::fprintf(stderr, "cannot read %s\n", path.c_str()); return 2; }
+		std::memcpy(comp->mem->romData + i * 0x4000, r.data(), 0x4000);
+	}
+	kbd_set_type(comp->keyb, KBD_SPECTRUM);
+	for (int i = 0; i < 8; i++) comp->keyb->map[i] = -1;
+	if (loadTAP(comp, argv[2], 0) != ERR_OK) { std::fprintf(stderr, "cannot read %s\n", argv[2]); return 2; }
+	compReset(comp, RES_128);
+	comp->keyb->scanmask = 0;
+	const uint16_t shownAt = symbol(dir, "pic_draw"), loadAt = symbol(dir, "load_rom"), startAt = symbol(dir, "start");
+	const long frames = std::atol(argv[4]);
+	const long long end = comp->tickTotal + frames * frameTicks;
+	long loads = 0, starts = 0, shows = 0, playing = 0;
+	long long firstShown = -1;
+	long typeFrom = -1;
+	while (comp->tickTotal < end) {
+		const long fr = long(comp->tickTotal / frameTicks);
+		if (typeFrom < 0 && comp->keyb->scanmask == 0xFF) typeFrom = fr + 100;
+		for (int i = 0; i < 8; i++) comp->keyb->map[i] = -1;
+		if (typeFrom >= 0 && fr >= typeFrom && fr < typeFrom + 4) comp->keyb->map[1] &= ~0x01;   // Enter: Tape Loader
+		if (typeFrom >= 0 && fr == typeFrom + 30 && !playing++) tapPlay(comp->tape);
+		compExec(comp);
+		const uint16_t pc = comp->cpu->regPC;
+		const bool ram8 = comp->mem->map[0x80].type == MEM_RAM;
+		if (ram8 && pc == loadAt && (comp->mem->map[0xC0].num >> 6) == kGameBank && !loads++ && std::getenv("PNTRDLOG"))
+			std::printf("frame %ld: load_rom\n", fr);
+		if (ram8 && pc == startAt && comp->cpu->regSP < 0xC000 && !starts++ && std::getenv("PNTRDLOG")) std::printf("frame %ld: the program starts\n", fr);
+		if (ram8 && pc == shownAt) { if (!shows++) firstShown = comp->tickTotal; }
+	}
+	std::printf("the tape: the program started %ld times, load_rom %ld; %ld pictures shown", starts, loads, shows);
+	if (firstShown >= 0) std::printf(", the first after %lld of the machine's frames", firstShown / frameTicks);
+	std::printf("; PC %04X\n", comp->cpu->regPC);
+	writeScreen(comp->mem->ramData, (comp->p7FFD & 8) ? 7 : 5, argv[5]);
+	return shows ? 0 : 1;
+}
+
 int main(int argc, char **argv) {
 	if (argc > 1 && !std::strcmp(argv[1], "-trd")) return runDisk(argc, argv);
+	if (argc > 1 && !std::strcmp(argv[1], "-tap")) return runTape(argc, argv);
 	if (argc < 4) {
 		std::fprintf(stderr, "usage: %s <River_Raid.rom> <build dir> <frames> [picture.ppm] [-seed N] [-start N | -bot N | -stress]\n", argv[0]);
 		return 2;
@@ -400,9 +475,10 @@ int main(int argc, char **argv) {
 	code[11] = uint8_t(first >> 16);
 
 	Computer *comp = compCreate();
-	if (!compSetHardware(comp, "Pentagon")) { std::fprintf(stderr, "no Pentagon core\n"); return 1; }
+	if (!compSetHardware(comp, kCore)) { std::fprintf(stderr, "no %s core\n", kCore); return 1; }
 	compSetBaseFrq(comp, 3.5);
 	memSetSize(comp->mem, MEM_128K, -1);
+	setZx128(comp);
 	compReset(comp, RES_DEFAULT);
 	uint8_t *ram = comp->mem->ramData;
 	std::memset(ram, 0, MEM_128K);
