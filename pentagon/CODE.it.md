@@ -16,7 +16,7 @@ il perché in [NOTES.it.md](NOTES.it.md).
 | | ZX Spectrum Next / TS-Conf | Pentagon 128 |
 |---|---|---|
 | CPU | 28 / 14 MHz | Z80 a 3,5 MHz, 71 680 cicli per fotogramma, senza rallentamenti; lo ZX Spectrum 128K: 70 908, rallentato (contention) |
-| Il fotogramma | un fotogramma di gioco per fotogramma, l'immagine attiva subito (`apply`) | 2 fotogrammi di gioco per immagine: HALT, lavoro, l'immagine dietro il raggio con gli interrupt spenti (`main_frame`) |
+| Il fotogramma | un fotogramma di gioco per fotogramma, l'immagine attiva subito (`apply`) | 2 fotogrammi di gioco per immagine (3 finché 2 non bastano): HALT, lavoro, l'immagine dietro il raggio con gli interrupt spenti (`main_frame`) |
 | Memoria | finestre da 8K o 16K ovunque | $4000 banco 5 e $8000 banco 2 fissi; cambia solo $C000 (`BANK n`: il valore di $7FFD scritto sul posto) |
 | Il fiume | uno strato di colore scorrevole in hardware, una riga nuova scritta nella sua riga | lo schermo dello Spectrum: ogni riga trasformata una volta in codice che ne scrive i 30 byte (banco 6); un'immagine ne esegue 160 |
 | Il colore della riva per riga | una voce di tavolozza per colore | attributi, una riga ogni 8 righe, trasformata in codice come le righe (a colori; C: bianco e nero) |

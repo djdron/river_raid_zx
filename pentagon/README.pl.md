@@ -22,10 +22,11 @@ wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md).
 
 - Obraz: jeden ekran (A). Punkty są te same w kolorze i czarno-biało: na brzegu niewiele punktów
   (według jego odcienia), krawędź co drugi punkt, woda pusta. W kolorze (przełącza C; program
-  startuje w kolorze) atrybuty dają papier: pola brzegu zielone, pola z wodą błękitne, droga
-  mostu biała, atrament czarny; bez BRIGHT; górne 16 linii rzeki zostaje czarne. Rzeka ma 240
-  punktów szerokości (160 taktów koloru Atari 1,5 raza szersze: takt to 2 punkty, następny 1) i
-  160 linii wysokości; pod nią 32 linie panelu. Obraz co 2 klatki gry: 25 na sekundę.
+  startuje w kolorze) atrybuty dają papier: pola brzegu zielone, pola z wodą błękitne, droga mostu
+  biała, atrament czarny; bez BRIGHT; górne 16 linii rzeki zostaje czarne. Rzeka ma 240 punktów
+  szerokości (160 taktów koloru Atari 1,5 raza szersze: takt to 2 punkty, następny 1) i 160 linii
+  wysokości; pod nią 32 linie panelu. Obraz co 2 klatki gry, 25 na sekundę, albo co 3, dopóki w 2
+  się nie mieści (16,7 na sekundę): gra trzyma tempo Atari.
 - Bez drugiego ekranu: każdy obraz jest rysowany prosto w pokazywany ekran za promieniem (linia
   dopiero gdy promień ją przeczytał, i zanim przeczyta ją klatkę później), z wyłączonymi
   przerwaniami: najpierw linie koloru, potem linie rzeki, potem sprite'y. Bez rwania, bez
@@ -49,25 +50,24 @@ wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md).
 - Sterowanie: Q A O P, spacja lub M ogień, Enter START, G SELECT, H pauza, C kolor albo
   czarno-biało, T praca klatki na ramce; joystick Kempston (port $1F).
 
-Szybkość na Pentagonie w Xpeccy+, w kolorze (klatek gry na sekundę z 50 w Atari; obrazów na
-sekundę z 25; czas startu liczy się w pierwszych dwóch; wymyślony gracz się nie rozbija):
+Szybkość na Pentagonie i ZX Spectrum 128K w Xpeccy+, w kolorze (klatki gry na sekundę, z 50 u Atari;
+obrazy na sekundę, z 25; czas startu liczy się w pierwszych dwóch wierszach; wymyślony gracz się
+nie rozbija):
 
-| przebieg | gra | obrazy |
-|---|---|---|
-| tryb demo, 3 000 klatek | 47,4 | 25,0 |
-| pełna prędkość, cały czas strzelając, od początku (`-stress`), 3 000 klatek | 47,4 | 25,0 |
-| wymyślony gracz od mostu 1, 9 000 klatek | 49,1 | 25,0 |
-| wymyślony gracz od mostu 5, 15 000 klatek | 49,4 | 25,0 |
-| wymyślony gracz od mostu 80, 30 000 klatek | 48,2 | 24,2 |
-| `-stress` od mostu 80, 30 000 klatek | 44,3 | 22,3 |
+| przebieg | Pentagon: gra | obrazy | 128K: gra | obrazy |
+|---|---|---|---|---|
+| tryb demonstracji, 3 000 klatek | 47,5 | 24,8 | 47,3 | 24,9 |
+| pełna prędkość, ciągle strzelając, od startu (`-stress`), 3 000 klatek | 47,5 | 24,7 | 47,3 | 24,7 |
+| wymyślony gracz od mostu 1, 9 000 klatek | 49,1 | 24,9 | 49,0 | 24,6 |
+| wymyślony gracz od mostu 5, 15 000 klatek | 49,4 | 24,7 | 49,3 | 24,1 |
+| wymyślony gracz od mostu 80, 30 000 klatek | 49,6 | 23,1 | 49,5 | 21,4 |
+| `-stress` od mostu 80, 30 000 klatek | 49,3 | 19,5 | 49,5 | 17,6 |
 
-Na ZX Spectrum 128K w Xpeccy+ (jego pamięć zwalnia, gdy promień rysuje ekran), 27 tras
-wymyślonego gracza od mostu 50: gra 49,8 swoich ramek na sekundę (jak na Pentagonie), 21,2
-obrazu na sekundę (na Pentagonie 23,0); 2 081 obrazów ze szwem (na Pentagonie 423).
-
-Gdy praca obrazu jest dłuższa niż 2 klatki, zajmuje 3, a gra idzie o tyle wolniej. Na mostach 1-20
-tak jest mniej więcej z 1 obrazem na 1 500 (24 gry wymyślonego gracza), zwykle o ~2 000 taktów; w
-pracy wolnego obrazu linie rzeki to ~27%, sprite'y ~12%, tworzenie nowych linii ~14%.
+Gdy praca obrazu nie mieści się w 2 klatkach, następne cykle trwają po 3 klatki, dopóki pracy
+jest dużo: gra trzyma tempo Atari, a obrazów rysuje się mniej. Na 24 trasach mostów 1-20
+(ziarna wymyślonego gracza 1-24, po 18 500 klatek): na Pentagonie 3 828 cykli po 3 z 220 211,
+w sumie stracone 173 klatki gry; na 128K 13 240 i 603. Z pracy cyklu kod linii rzeki to ćwierć
+(~37 000 taktów), rysowanie sprite'ów ~13 400.
 
 Pamięć: $4000 ekran A, zmienne i stos; $6000 RAM Atari ($0000-$1FFF) z tablicami portu w jego
 dziurach; $8000 program (bank 2; kod niepotrzebny startowi jest na końcu startu kopiowany na

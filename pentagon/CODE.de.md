@@ -16,7 +16,7 @@ hier Routine für Routine beschrieben, mit seinen Kosten. Der Überblick steht i
 | | ZX Spectrum Next / TS-Conf | Pentagon 128 |
 |---|---|---|
 | CPU | 28 / 14 MHz | Z80 mit 3,5 MHz, 71 680 Takte pro Frame, ohne Bremsung; der ZX Spectrum 128K: 70 908, gebremst (Contention) |
-| Frame | ein Spiel-Frame pro Frame, das Bild sofort eingeschaltet (`apply`) | 2 Spiel-Frames pro Bild: HALT, Arbeit, das Bild hinter dem Strahl mit abgeschalteten Interrupts (`main_frame`) |
+| Frame | ein Spiel-Frame pro Frame, das Bild sofort eingeschaltet (`apply`) | 2 Spiel-Frames pro Bild (3, solange 2 nicht reichen): HALT, Arbeit, das Bild hinter dem Strahl mit abgeschalteten Interrupts (`main_frame`) |
 | Speicher | 8K- oder 16K-Fenster überall | $4000 Bank 5 und $8000 Bank 2 fest; nur $C000 wechselt (`BANK n`: der $7FFD-Wert an Ort und Stelle ausgegeben) |
 | Der Fluss | eine Farbschicht, von der Hardware gescrollt, eine neue Zeile in ihre Zeile geschrieben | der Spectrum-Bildschirm: jede Zeile einmal zu Code gemacht, der ihre 30 Bytes schreibt (Bank 6); ein Bild führt 160 davon aus |
 | Die Farbe des Ufers zeilenweise | ein Paletteneintrag pro Farbe | Attribute, eine Zeile pro 8 Zeilen, wie die Zeilen zu Code gemacht (in Farbe; C: schwarzweiß) |

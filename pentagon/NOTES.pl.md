@@ -228,47 +228,47 @@ więcej na tej samej wysokości co na Atari. Rakieta (4-bitowy licznik POKEY) to
   następnego (w kolorze 16 linii nad rzeką zostaje czarnych).
 
 ## Szybkość
-W kolorze, na Pentagonie w Xpeccy+ (`pncheck`: obrazów na sekundę z 25, klatek gry z 50;
-wymyślony gracz niezniszczalny; pierwsze 3 obrazy przebiegu, przed grą, też są wolne):
+W kolorze, na Pentagonie i ZX Spectrum 128K w Xpeccy+ (`pncheck`: klatki gry na sekundę z 50,
+obrazy na sekundę z 25; wymyślony gracz się nie rozbija; czas startu też się liczy):
 
-| przebieg | obrazy | gra | wolne obrazy |
-|---|---|---|---|
-| tryb demo, 3 000 klatek | 25,0 | 47,4 | 0 z 1 499 |
-| od mostu 1, 9 000 klatek | 25,0 | 49,1 | 4 z 4 499 |
-| od mostu 5, 15 000 klatek | 25,0 | 49,4 | 6 z 7 499 |
-| od mostu 80, 30 000 klatek | 24,2 | 48,2 | 940 z 14 999 |
-| `-stress` od mostu 80, 30 000 klatek | 22,3 | 44,3 | 3 706 z 14 999 |
+| przebieg | Pentagon: gra | obrazy | cykle po 3 | 128K: gra | obrazy | cykle po 3 |
+|---|---|---|---|---|---|---|
+| tryb demonstracji, 3 000 klatek | 47,5 | 24,8 | 24 z 1 482 | 47,3 | 24,9 | 17 z 1 488 |
+| od mostu 1, 9 000 klatek | 49,1 | 24,9 | 46 z 4 479 | 49,0 | 24,6 | 153 z 4 428 |
+| od mostu 5, 15 000 klatek | 49,4 | 24,7 | 157 z 7 427 | 49,3 | 24,1 | 557 z 7 235 |
+| od mostu 80, 30 000 klatek | 49,6 | 23,1 | 2 286 z 13 907 | 49,5 | 21,4 | 4 375 z 12 877 |
+| `-stress` od mostu 80, 30 000 klatek | 49,3 | 19,5 | 6 610 z 11 818 | 49,5 | 17,6 | 8 938 z 10 589 |
 
-Jedna trasa pokazuje tylko swoje wolne obrazy: są tam, gdzie wypadła praca. `tools/routes.sh` gra
-ziarnami 1-27 od mostu 1 i liczy je wszystkie: zmianę mierzy się tam. Na 24 trasach po 18 500
-klatek (do mostów 17-22): 148 wolnych obrazów z 221 976 (jeden na 1 500), 22 na mostach 1-10 i
-126 na 11-20, przekroczenie zwykle ~2 000 taktów (1,4%), najwyżej ~10 900.
+Gra trzyma tempo Atari: co nie mieści się w 2 klatkach, idzie w cykle po 3 (*Cykl*, wyżej).
+Tracone są klatki cykli po 2, które się nie zmieściły przed przejściem na cykle po 3. 24 trasy
+mostów 1-20 (ziarna 1-24, po 18 500 klatek), Pentagon: gra 50,0 klatki na sekundę (straconych
+173), 24,8 obrazu na sekundę, 3 828 cykli po 3 z 220 211, 30 obrazów ze szwem i 18 z brakującym
+sprite'em; 128K: 49,9 (straconych 603), 24,3, 13 240, 470 i 222. `tools/routes.sh` gra ziarna
+1-27 od mostu 1: zmianę mierzy się na wszystkich, nie na jednej trasie.
 
-Wolny obraz to rzeka na pełnej prędkości (4 nowe linie: 142 ze 148), dekoracja na wszystkich (114)
-i wiele obiektów (6,1 na klatkę wobec 4,2) naraz: nic w nim nie jest wolne samo w sobie. Jego
-~145 600 taktów według części (`PNPHASE`): obraz 63 000 (kod linii, bloki, `spr_draw`); display
-pierwszej klatki 14 900 (same kolizje), drugiej 22 000 (z wpisami sprite'ów); logika każdej
-klatki ~19 000 (z 2 nowymi liniami); reszta każdej 3 800. Ponad średni obraz: tworzenie linii
-+11 700 (część dekoracji +5 800), display +9 800, sprite'y +5 400, logika gry +3 400, linie
-koloru +2 000.
+Cykl po 3 zdarza się tam, gdzie rzeka płynie z pełną prędkością (4 nowe linie na cykl), z
+dekoracjami i wieloma obiektami naraz; jego praca to ~158 700 taktów (trzy klatki gry i jeden
+obraz), cykl średnio ~145 900 razem z czekaniem przed obrazem. Według procedur (`PNOVER`,
+`PNPROF`, Pentagon, te same 24 trasy):
 
-| procedura | wolny | średni |
+| procedura | cykl po 3 | średnio |
 |---|---|---|
-| kod linii (rzeka) | 38 700 | 37 000 |
-| `spr_draw` | 17 500 | 13 400 |
-| `display` | 11 300 | 7 900 |
-| `dh_pf` (gracze kontra rzeka) | 5 200 | 4 400 |
-| bloki między liniami | 4 000 | 4 000 |
-| `cq_body` | 3 500 | 500 |
-| `sp_set` | 3 400 | 2 400 |
-| `move_objects` | 3 400 | 2 800 |
-| `cq_bank` | 3 100 | 700 |
-| `dh_obj` | 2 400 | 700 |
-| `draw_line` | 2 100 | 1 100 |
-| `dk_find`, `dk_putb` | 2 100 | 300 |
-| `rl_make` | 1 900 | 900 |
-| `at_build` | 1 700 | 600 |
-| `ds_edge_test` | 1 700 | 500 |
+| kod linii (rzeka) | 38 000 | 37 000 |
+| `spr_draw` | 15 600 | 13 400 |
+| `collide` | 8 300 | 3 700 |
+| czekanie przed obrazem | 7 800 | 9 000 |
+| `dh_pf` (gracze wobec rzeki) | 6 800 | 4 500 |
+| `cq_bodyp` | 5 000 | 2 200 |
+| `display` | 4 400 | 3 700 |
+| bloki między wierszami (`pp_rows`) | 4 000 | 4 000 |
+| `move_objects` | 4 000 | 2 500 |
+| `dh_lists` | 3 100 | 2 200 |
+| `draw_line` | 2 600 | 1 100 |
+| `ds_obj` | 2 500 | 2 000 |
+| `sound_driver` | 2 200 | 1 500 |
+| `scroll_objects` | 2 200 | 900 |
+| `cq_make` | 2 200 | 800 |
+| `rl_make` | 2 100 | 900 |
 
 `test_ghost` testowej wersji to ~340 taktów na obraz, których gra nie ma. `PNCYC` (klatki, praca i
 czekanie każdego cyklu) i `tools/cycles.py` porównują dwie wersje cykl po cyklu w tej samej grze.

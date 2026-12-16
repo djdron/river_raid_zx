@@ -52,6 +52,8 @@ def load(sym_path):
         if i >= 0x10000:
             b, a = i >> 16, i & 0xFFFF
             if b == ring_bank:
+                if rows_at <= a < rows_at + 8 * 160:
+                    return '(pic_draw blocks)'
                 return "(the lines' code)"
             if b == 4 and a >= b4_at:
                 best = None
@@ -62,7 +64,7 @@ def load(sym_path):
                 if best:
                     return best
             return 'bank %d $%04X' % (b, a)
-        if rows_at <= i < rows_at + 8 * 159:
+        if rows_at < 0xC000 and rows_at <= i < rows_at + 8 * 160:   # (pp_rows once in bank 5)
             return '(pic_draw blocks)'
         if i < 0x4000:
             return '(ROM)'

@@ -176,8 +176,8 @@ Brücke 50:
   nach rechts verschoben, ein Byte mehr pro Zeile. Einfache: 12 Punkte, nach der Parität des
   ersten Takts (2, 1, 2, 1… oder 1, 2, 1, 2…), 3 Bytes; doppelte 4 Bytes; vierfache 7. Die
   Zeilen der Objekte nach Größe (sm_map1, sm_map2, sm_map4: Zeile r der Formen des Cartridge auf
-  j) in Bank 7: 168 einfache Zeilen × 16 Blöcke × 3 Bytes, 40 doppelte × 8 × 4, 80 vierfache × 8 ×
-  7. Die Frames der Spieler ohne leere Zeilen oben und unten (`pl_make`, `pl_trim`) in Bank 3:
+  j) in Bank 7: 168 einfache Zeilen × 16 Blöcke × 3 Bytes, 40 doppelte × 8 × 4, 80 vierfache × 8 × 7.
+  Die Frames der Spieler ohne leere Zeilen oben und unten (`pl_make`, `pl_trim`) in Bank 3:
   207 Zeilen × 16 × 3, die Rakete × 8 × 4. Die Frames des Panzers mit Maske (seine Punkte und
   ihre Nachbarn) in Bank 4 (`tk_make`). Die Zeile des Geschosses auf 16 Arten in `bl_tab`, 2
   Punkte breit bei jeder Parität.
@@ -251,49 +251,49 @@ Register ausgegeben (`ay_out`, `ay_shown`).
   ab dem nächsten (in Farbe bleiben die 16 Zeilen über dem Fluss schwarz).
 
 ## Geschwindigkeit
-In Farbe, auf dem Pentagon in Xpeccy+ (`pncheck`: Bilder je Sekunde von 25, Spiel-Frames von 50;
-der erfundene Spieler unzerstörbar; die ersten 3 Bilder eines Laufs, vor dem Spiel, sind auch
-langsam):
+In Farbe, auf Xpeccy+s Pentagon und ZX Spectrum 128K (`pncheck`: Spiel-Frames pro Sekunde von 50,
+Bilder pro Sekunde von 25; der erfundene Spieler kann nicht abstürzen; die Zeit des Starts zählt
+mit):
 
-| Lauf | Bilder | Spiel | langsame Bilder |
-|---|---|---|---|
-| Attract-Modus, 3 000 Frames | 25,0 | 47,4 | 0 von 1 499 |
-| ab Brücke 1, 9 000 Frames | 25,0 | 49,1 | 4 von 4 499 |
-| ab Brücke 5, 15 000 Frames | 25,0 | 49,4 | 6 von 7 499 |
-| ab Brücke 80, 30 000 Frames | 24,2 | 48,2 | 940 von 14 999 |
-| `-stress` ab Brücke 80, 30 000 Frames | 22,3 | 44,3 | 3 706 von 14 999 |
+| Lauf | Pentagon: Spiel | Bilder | Zyklen von 3 | 128K: Spiel | Bilder | Zyklen von 3 |
+|---|---|---|---|---|---|---|
+| der Attract-Modus, 3 000 Frames | 47,5 | 24,8 | 24 von 1 482 | 47,3 | 24,9 | 17 von 1 488 |
+| ab Brücke 1, 9 000 Frames | 49,1 | 24,9 | 46 von 4 479 | 49,0 | 24,6 | 153 von 4 428 |
+| ab Brücke 5, 15 000 Frames | 49,4 | 24,7 | 157 von 7 427 | 49,3 | 24,1 | 557 von 7 235 |
+| ab Brücke 80, 30 000 Frames | 49,6 | 23,1 | 2 286 von 13 907 | 49,5 | 21,4 | 4 375 von 12 877 |
+| `-stress` ab Brücke 80, 30 000 Frames | 49,3 | 19,5 | 6 610 von 11 818 | 49,5 | 17,6 | 8 938 von 10 589 |
 
-Eine Route zeigt nur ihre eigenen langsamen Bilder: sie liegen dort, wo die Arbeit hinfiel.
-`tools/routes.sh` spielt die Seeds 1-27 ab Brücke 1 und zählt sie alle: eine Änderung misst man
-dort. Über 24 Routen zu 18 500 Frames (bis Brücke 17-22): 148 langsame Bilder von 221 976 (eins
-in 1 500), 22 auf den Brücken 1-10 und 126 auf 11-20, meist ~2 000 Takte darüber (1,4 %),
-höchstens ~10 900.
+Das Spiel hält das Tempo des Atari: was nicht in 2 Frames passt, geht in Zyklen von 3 (*Der
+Zyklus*, oben). Verloren gehen die Frames der Zyklen von 2, die vor dem Wechsel zu Zyklen von 3
+nicht passen. 24 Strecken der Brücken 1-20 (Seeds 1-24, je 18 500 Frames), der Pentagon: das
+Spiel 50,0 Frames pro Sekunde (173 verloren), 24,8 Bilder pro Sekunde, 3 828 Zyklen von 3 von
+220 211, 30 Bilder mit Naht und 18 mit fehlendem Sprite; der 128K: 49,9 (603 verloren), 24,3,
+13 240, 470 und 222. `tools/routes.sh` spielt die Seeds 1-27 ab Brücke 1: eine Änderung wird über
+alle gemessen, nicht über eine Strecke.
 
-Ein langsames Bild ist der Fluss bei voller Geschwindigkeit (4 neue Zeilen: 142 von 148), eine
-Dekoration auf allen (114) und viele Objekte (6,1 je Frame gegen 4,2) zugleich: nichts darin ist
-für sich langsam. Seine ~145 600 Takte nach Teilen (`PNPHASE`): das Bild 63 000 (Code der Zeilen,
-Blöcke, `spr_draw`); display des ersten Frames 14 900 (nur Kollisionen), des zweiten 22 000 (mit
-den Sprite-Einträgen); die Logik jedes Frames ~19 000 (mit 2 neuen Zeilen); der Rest jedes 3 800.
-Über dem mittleren Bild: Erzeugung der Zeilen +11 700 (der Dekorationsteil +5 800), display
-+9 800, Sprites +5 400, Spiellogik +3 400, Farbzeilen +2 000.
+Ein Zyklus von 3 kommt, wo der Fluss mit voller Geschwindigkeit läuft (4 neue Zeilen pro
+Zyklus), mit Dekorationen und vielen Objekten zugleich; seine Arbeit sind ~158 700 Takte (drei
+Spiel-Frames und ein Bild), ein Zyklus im Mittel ~145 900 samt der Wartezeit vor dem Bild. Nach
+Routine (`PNOVER`, `PNPROF`, der Pentagon, dieselben 24 Strecken):
 
-| Prozedur | langsam | Mittel |
+| Routine | ein Zyklus von 3 | im Mittel |
 |---|---|---|
-| der Code der Zeilen (der Fluss) | 38 700 | 37 000 |
-| `spr_draw` | 17 500 | 13 400 |
-| `display` | 11 300 | 7 900 |
-| `dh_pf` (Spieler gegen den Fluss) | 5 200 | 4 400 |
-| Blöcke zwischen den Zeilen | 4 000 | 4 000 |
-| `cq_body` | 3 500 | 500 |
-| `sp_set` | 3 400 | 2 400 |
-| `move_objects` | 3 400 | 2 800 |
-| `cq_bank` | 3 100 | 700 |
-| `dh_obj` | 2 400 | 700 |
-| `draw_line` | 2 100 | 1 100 |
-| `dk_find`, `dk_putb` | 2 100 | 300 |
-| `rl_make` | 1 900 | 900 |
-| `at_build` | 1 700 | 600 |
-| `ds_edge_test` | 1 700 | 500 |
+| der Code der Zeilen (der Fluss) | 38 000 | 37 000 |
+| `spr_draw` | 15 600 | 13 400 |
+| `collide` | 8 300 | 3 700 |
+| die Wartezeit vor dem Bild | 7 800 | 9 000 |
+| `dh_pf` (die Spieler gegen den Fluss) | 6 800 | 4 500 |
+| `cq_bodyp` | 5 000 | 2 200 |
+| `display` | 4 400 | 3 700 |
+| die Blöcke zwischen den Zeilen (`pp_rows`) | 4 000 | 4 000 |
+| `move_objects` | 4 000 | 2 500 |
+| `dh_lists` | 3 100 | 2 200 |
+| `draw_line` | 2 600 | 1 100 |
+| `ds_obj` | 2 500 | 2 000 |
+| `sound_driver` | 2 200 | 1 500 |
+| `scroll_objects` | 2 200 | 900 |
+| `cq_make` | 2 200 | 800 |
+| `rl_make` | 2 100 | 900 |
 
 `test_ghost` des Test-Builds sind ~340 Takte je Bild, die das Spiel nicht hat. `PNCYC` (Frames,
 Arbeit und Warten jedes Zyklus) und `tools/cycles.py` vergleichen zwei Builds Zyklus für Zyklus

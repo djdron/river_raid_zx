@@ -27,7 +27,8 @@ todos: [docs/HOW_IT_WORKS.es.md](../docs/HOW_IT_WORKS.es.md).
   las que tienen agua cian, la carretera del puente blanca, la tinta negra; sin BRIGHT; las 16
   primeras líneas del río quedan negras. El río mide 240 puntos de ancho (los 160 relojes de color
   del Atari 1,5 veces más anchos: un reloj 2 puntos, el siguiente 1) y 160 líneas de alto; debajo,
-  32 líneas de panel. Una imagen cada 2 fotogramas de juego: 25 por segundo.
+  32 líneas de panel. Una imagen cada 2 fotogramas de juego, 25 por segundo, o cada 3 mientras 2 no
+  bastan (16,7 por segundo): el juego mantiene la velocidad del Atari.
 - Sin segunda pantalla: cada imagen se dibuja directamente en la pantalla mostrada detrás del haz
   (una línea solo después de que el haz la ha leído, y antes de que la lea un fotograma después),
   con las interrupciones apagadas: primero las líneas de color, luego las líneas del río, luego
@@ -52,28 +53,25 @@ todos: [docs/HOW_IT_WORKS.es.md](../docs/HOW_IT_WORKS.es.md).
 - Controles: Q A O P, Espacio o M fuego, Enter START, G SELECT, H pausa, C color o blanco y
   negro, T el trabajo del fotograma en el borde; joystick Kempston (puerto $1F).
 
-La velocidad en el Pentagon en Xpeccy+, en color (fotogramas de juego por segundo de los 50 del
-Atari; imágenes por segundo de 25; en las dos primeras cuenta también el tiempo de arranque; el
-jugador inventado no se estrella):
+Velocidad en el Pentagon y el ZX Spectrum 128K de Xpeccy+, en color (fotogramas de juego por
+segundo, de los 50 del Atari; imágenes por segundo, de 25; el tiempo del arranque cuenta en las
+dos primeras filas; el jugador inventado no puede estrellarse):
 
-| prueba | juego | imágenes |
-|---|---|---|
-| modo demo, 3 000 fotogramas | 47,4 | 25,0 |
-| a toda velocidad, disparando siempre, desde el principio (`-stress`), 3 000 fotogramas | 47,4 | 25,0 |
-| jugador inventado desde el puente 1, 9 000 fotogramas | 49,1 | 25,0 |
-| jugador inventado desde el puente 5, 15 000 fotogramas | 49,4 | 25,0 |
-| jugador inventado desde el puente 80, 30 000 fotogramas | 48,2 | 24,2 |
-| `-stress` desde el puente 80, 30 000 fotogramas | 44,3 | 22,3 |
+| prueba | Pentagon: juego | imágenes | 128K: juego | imágenes |
+|---|---|---|---|---|
+| el modo attract, 3 000 fotogramas | 47,5 | 24,8 | 47,3 | 24,9 |
+| a toda velocidad, disparando siempre, desde el arranque (`-stress`), 3 000 fotogramas | 47,5 | 24,7 | 47,3 | 24,7 |
+| el jugador inventado desde el puente 1, 9 000 fotogramas | 49,1 | 24,9 | 49,0 | 24,6 |
+| el jugador inventado desde el puente 5, 15 000 fotogramas | 49,4 | 24,7 | 49,3 | 24,1 |
+| el jugador inventado desde el puente 80, 30 000 fotogramas | 49,6 | 23,1 | 49,5 | 21,4 |
+| `-stress` desde el puente 80, 30 000 fotogramas | 49,3 | 19,5 | 49,5 | 17,6 |
 
-En el ZX Spectrum 128K de Xpeccy+ (su memoria frenada mientras el haz dibuja la pantalla), 27
-recorridos del jugador inventado desde el puente 50: el juego 49,8 fotogramas por segundo (como
-en el Pentagon), 21,2 imágenes por segundo (en el Pentagon 23,0); 2 081 imágenes con una costura
-(en el Pentagon 423).
-
-Cuando el trabajo de una imagen dura más de 2 fotogramas, toma 3, y el juego va así de más lento.
-En los puentes 1-20 pasa más o menos con 1 imagen de cada 1 500 (24 partidas del jugador
-inventado), normalmente por ~2 000 ciclos; en el trabajo de una imagen lenta las líneas del río son
-~27%, los sprites ~12%, la construcción de líneas nuevas ~14%.
+Cuando el trabajo de una imagen no cabe en 2 fotogramas, los ciclos siguientes toman 3 cada uno
+mientras el trabajo sigue siendo pesado: el juego mantiene la velocidad del Atari y se dibujan
+menos imágenes. En 24 recorridos de los puentes 1-20 (las semillas 1-24 del jugador inventado,
+18 500 fotogramas cada una): en el Pentagon 3 828 ciclos de 3 de 220 211, 173 fotogramas de juego
+perdidos en total; en el 128K 13 240 y 603. Del trabajo de un ciclo el código de las líneas del
+río es una cuarta parte (~37 000 ciclos), dibujar los sprites ~13 400.
 
 Memoria: $4000 la pantalla A, las variables y la pila; $6000 la RAM del Atari ($0000-$1FFF) con
 las tablas del port en sus huecos; $8000 el programa (banco 2; el código que el arranque no

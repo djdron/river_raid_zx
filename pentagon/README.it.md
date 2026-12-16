@@ -23,11 +23,12 @@ per routine: [CODE.it.md](CODE.it.md). Come funziona il gioco su tutte le macchi
 
 - L'immagine: uno schermo (A). I punti sono gli stessi a colori e in bianco e nero: la riva pochi
   punti (secondo la sua tonalità), il bordo un punto sì e uno no, l'acqua vuota. A colori (C
-  cambia; il programma parte a colori) gli attributi danno la carta: le celle di riva verdi,
-  quelle con acqua ciano, la strada del ponte bianca, l'inchiostro nero; niente BRIGHT; le prime
-  16 righe del fiume restano nere. Il fiume è largo 240 punti (i 160 clock colore dell'Atari 1,5
-  volte più larghi: un clock 2 punti, il successivo 1) e alto 160 righe; sotto, 32 righe di
-  pannello. Un'immagine ogni 2 fotogrammi di gioco: 25 al secondo.
+  cambia; il programma parte a colori) gli attributi danno la carta: le celle di riva verdi, quelle
+  con acqua ciano, la strada del ponte bianca, l'inchiostro nero; niente BRIGHT; le prime 16 righe
+  del fiume restano nere. Il fiume è largo 240 punti (i 160 clock colore dell'Atari 1,5 volte più
+  larghi: un clock 2 punti, il successivo 1) e alto 160 righe; sotto, 32 righe di pannello.
+  Un'immagine ogni 2 fotogrammi di gioco, 25 al secondo, o ogni 3 finché 2 non bastano (16,7 al
+  secondo): il gioco tiene la velocità dell'Atari.
 - Nessun secondo schermo: ogni immagine è disegnata direttamente nello schermo mostrato dietro il
   raggio (una riga solo dopo che il raggio l'ha letta, e prima che la legga un fotogramma dopo),
   con gli interrupt spenti: prima le righe di colore, poi le righe del fiume, poi gli sprite. Né
@@ -53,28 +54,25 @@ per routine: [CODE.it.md](CODE.it.md). Come funziona il gioco su tutte le macchi
 - Comandi: Q A O P, Spazio o M fuoco, Invio START, G SELECT, H pausa, C colore o bianco e nero, T
   il lavoro del fotogramma sul bordo; joystick Kempston (porta $1F).
 
-La velocità sul Pentagon in Xpeccy+, a colori (fotogrammi di gioco al secondo sui 50 dell'Atari;
-immagini al secondo su 25; nelle prime due conta anche il tempo dell'avvio; il giocatore inventato
-non si schianta):
+Velocità sul Pentagon e sullo ZX Spectrum 128K di Xpeccy+, a colori (fotogrammi di gioco al
+secondo, dei 50 dell'Atari; immagini al secondo, di 25; il tempo dell'avvio conta nelle prime due
+righe; il giocatore inventato non può schiantarsi):
 
-| prova | gioco | immagini |
-|---|---|---|
-| modalità demo, 3 000 fotogrammi | 47,4 | 25,0 |
-| piena velocità, sparando sempre, dall'inizio (`-stress`), 3 000 fotogrammi | 47,4 | 25,0 |
-| giocatore inventato dal ponte 1, 9 000 fotogrammi | 49,1 | 25,0 |
-| giocatore inventato dal ponte 5, 15 000 fotogrammi | 49,4 | 25,0 |
-| giocatore inventato dal ponte 80, 30 000 fotogrammi | 48,2 | 24,2 |
-| `-stress` dal ponte 80, 30 000 fotogrammi | 44,3 | 22,3 |
+| prova | Pentagon: gioco | immagini | 128K: gioco | immagini |
+|---|---|---|---|---|
+| la modalità attract, 3 000 fotogrammi | 47,5 | 24,8 | 47,3 | 24,9 |
+| a tutta velocità, sparando sempre, dall'avvio (`-stress`), 3 000 fotogrammi | 47,5 | 24,7 | 47,3 | 24,7 |
+| il giocatore inventato dal ponte 1, 9 000 fotogrammi | 49,1 | 24,9 | 49,0 | 24,6 |
+| il giocatore inventato dal ponte 5, 15 000 fotogrammi | 49,4 | 24,7 | 49,3 | 24,1 |
+| il giocatore inventato dal ponte 80, 30 000 fotogrammi | 49,6 | 23,1 | 49,5 | 21,4 |
+| `-stress` dal ponte 80, 30 000 fotogrammi | 49,3 | 19,5 | 49,5 | 17,6 |
 
-Sullo ZX Spectrum 128K di Xpeccy+ (la sua memoria rallentata mentre il raggio disegna lo
-schermo), 27 percorsi del giocatore inventato dal ponte 50: il gioco 49,8 fotogrammi al secondo
-(come sul Pentagon), 21,2 immagini al secondo (sul Pentagon 23,0); 2 081 immagini con una
-cucitura (sul Pentagon 423).
-
-Quando il lavoro di un'immagine dura più di 2 fotogrammi, ne prende 3, e il gioco va tanto più
-lento. Sui ponti 1-20 succede più o meno con 1 immagine su 1 500 (24 partite del giocatore
-inventato), di solito di ~2 000 cicli; nel lavoro di un'immagine lenta le righe del fiume sono
-~27%, gli sprite ~12%, la costruzione delle righe nuove ~14%.
+Quando il lavoro di un'immagine non entra in 2 fotogrammi, i cicli successivi ne prendono 3
+ciascuno finché il lavoro resta pesante: il gioco tiene la velocità dell'Atari, e si disegnano
+meno immagini. Su 24 percorsi dei ponti 1-20 (i seed 1-24 del giocatore inventato, 18 500
+fotogrammi ciascuno): sul Pentagon 3 828 cicli di 3 su 220 211, 173 fotogrammi di gioco persi in
+tutto; sul 128K 13 240 e 603. Del lavoro di un ciclo il codice delle righe del fiume è un quarto
+(~37 000 cicli), il disegno degli sprite ~13 400.
 
 Memoria: $4000 lo schermo A, le variabili e lo stack; $6000 la RAM dell'Atari ($0000-$1FFF) con
 le tabelle del port nei suoi buchi; $8000 il programma (banco 2; il codice che all'avvio non

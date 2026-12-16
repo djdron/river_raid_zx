@@ -21,13 +21,14 @@ How it is done and what was found, with numbers: [NOTES.md](NOTES.md). The sourc
 routine: [CODE.md](CODE.md). How the game works on all the machines, for everyone:
 [docs/HOW_IT_WORKS.md](../docs/HOW_IT_WORKS.md).
 
-- The picture: one screen (A). Its dots are the same in colour and in black and white: the bank
-  a few dots (by its shade), the edge every other dot, the water clear. In colour (C switches;
-  the program starts in colour) the attributes give the paper: the bank's cells green, those
-  with water cyan, the bridge's road white, the ink black; none BRIGHT; the river's top 16 rows
-  stay black. The river is 240 dots wide (the Atari's 160 colour clocks 1.5 times as wide: a
-  clock 2 dots, then 1) and 160 rows high; the panel's 32 rows are under it. A picture every 2
-  of the game's frames: 25 a second.
+- The picture: one screen (A). Its dots are the same in colour and in black and white: the bank a
+  few dots (by its shade), the edge every other dot, the water clear. In colour (C switches; the
+  program starts in colour) the attributes give the paper: the bank's cells green, those with water
+  cyan, the bridge's road white, the ink black; none BRIGHT; the river's top 16 rows stay black.
+  The river is 240 dots wide (the Atari's 160 colour clocks 1.5 times as wide: a clock 2 dots,
+  then 1) and 160 rows high; the panel's 32 rows are under it. A picture every 2 of the game's
+  frames, 25 a second, or every 3 while 2 do not fit (16.7 a second): the game keeps the Atari's
+  speed.
 - No second screen: each picture is drawn into the screen shown, behind the beam (a row only
   after the beam has read it, and done before the beam reads it again a frame later), with the
   interrupts off: first the colours' rows, then the river's, then the sprites. No tearing, no
@@ -51,26 +52,24 @@ routine: [CODE.md](CODE.md). How the game works on all the machines, for everyon
 - The controls: Q A O P, Space or M to fire, Enter START, G SELECT, H pause, C colour or black
   and white, T the frame's work on the border; a Kempston joystick (port $1F).
 
-Speed, on Xpeccy+'s Pentagon, in colour (the game's frames a second, of the Atari's 50; pictures
-a second, of 25; the start's time counts in the first two; the made-up player cannot crash):
+Speed, on Xpeccy+'s Pentagon and ZX Spectrum 128K, in colour (the game's frames a second, of the
+Atari's 50; pictures a second, of 25; the start's time counts in the first two; the made-up
+player cannot crash):
 
-| run | game | pictures |
-|---|---|---|
-| the attract mode, 3 000 frames | 47.4 | 25.0 |
-| full speed, always firing, from the start (`-stress`), 3 000 frames | 47.4 | 25.0 |
-| the made-up player from bridge 1, 9 000 frames | 49.1 | 25.0 |
-| the made-up player from bridge 5, 15 000 frames | 49.4 | 25.0 |
-| the made-up player from bridge 80, 30 000 frames | 48.2 | 24.2 |
-| `-stress` from bridge 80, 30 000 frames | 44.3 | 22.3 |
+| run | Pentagon: game | pictures | 128K: game | pictures |
+|---|---|---|---|---|
+| the attract mode, 3 000 frames | 47.5 | 24.8 | 47.3 | 24.9 |
+| full speed, always firing, from the start (`-stress`), 3 000 frames | 47.5 | 24.7 | 47.3 | 24.7 |
+| the made-up player from bridge 1, 9 000 frames | 49.1 | 24.9 | 49.0 | 24.6 |
+| the made-up player from bridge 5, 15 000 frames | 49.4 | 24.7 | 49.3 | 24.1 |
+| the made-up player from bridge 80, 30 000 frames | 49.6 | 23.1 | 49.5 | 21.4 |
+| `-stress` from bridge 80, 30 000 frames | 49.3 | 19.5 | 49.5 | 17.6 |
 
-On Xpeccy+'s ZX Spectrum 128K (its memory slowed while the beam draws the screen), 27 routes of
-the made-up player from bridge 50: the game 49.8 of its frames a second (as on the Pentagon),
-21.2 pictures a second (the Pentagon's 23.0); 2 081 pictures with a seam (the Pentagon's 423).
-
-When a picture's work takes longer than 2 frames, it takes 3, and the game goes that much
-slower. On bridges 1-20 about 1 picture in 1 500 does (24 games of the made-up player), by
-~2 000 ticks as a rule; of a slow picture's work the river's lines are ~27%, the sprites ~12%,
-making the new lines ~14%.
+When a picture's work does not fit into 2 frames, the next cycles take 3 frames each while the
+work stays heavy: the game keeps the Atari's speed, and fewer pictures are drawn. Over 24 routes
+of bridges 1-20 (the made-up player's seeds 1-24, 18 500 frames each): on the Pentagon 3 828
+cycles of 3 of 220 211, 173 of the game's frames lost in all; on the 128K 13 240 and 603. Of a
+cycle's work the river's lines' code is a quarter (~37 000 ticks), drawing the sprites ~13 400.
 
 Memory: $4000 screen A, the variables and the stack; $6000 the Atari's RAM ($0000-$1FFF of
 it) with the port's tables in its holes; $8000 the program (bank 2; the code the start does

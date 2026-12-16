@@ -16,7 +16,7 @@ by routine, with what it costs. The overview is in [README.md](README.md), the w
 | | ZX Spectrum Next / TS-Conf | Pentagon 128 |
 |---|---|---|
 | CPU | 28 / 14 MHz | Z80 at 3.5 MHz, 71 680 ticks a frame, no contention; the ZX Spectrum 128K: 70 908, slowed (contention) |
-| The frame | a game's frame each frame, the picture made live at once (`apply`) | 2 game frames a picture: HALT, the work, the picture drawn behind the beam with the interrupts off (`main_frame`) |
+| The frame | a game's frame each frame, the picture made live at once (`apply`) | 2 game frames a picture (3 while 2 do not fit): HALT, the work, the picture drawn behind the beam with the interrupts off (`main_frame`) |
 | Memory | 8K or 16K slots anywhere | $4000 bank 5 and $8000 bank 2 fixed; only $C000 changes (`BANK n`: $7FFD's value put out in place) |
 | The river | hardware-scrolled colour layer, a new line written into its row | the Spectrum's screen: each line made once into code that pushes its 30 bytes (bank 6); a picture runs 160 of them |
 | The bank's colour by line | a palette entry per colour | the attributes, a row per 8 lines, made into code as the lines (colour; C: black and white) |

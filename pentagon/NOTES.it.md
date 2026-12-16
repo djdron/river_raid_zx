@@ -248,48 +248,49 @@ rumore: un ronzio. Dopo ogni fotogramma di gioco escono solo i registri cambiati
   `at_kind` dalla successiva (a colori le 16 righe sopra il fiume restano nere).
 
 ## Velocità
-A colori, sul Pentagon in Xpeccy+ (`pncheck`: immagini al secondo su 25, fotogrammi di gioco su
-50; il giocatore inventato non può schiantarsi; anche le prime 3 immagini di una prova, prima del
-gioco, sono lente):
+A colori, sul Pentagon e sullo ZX Spectrum 128K di Xpeccy+ (`pncheck`: fotogrammi di gioco al
+secondo su 50, immagini al secondo su 25; il giocatore inventato non può schiantarsi; conta
+anche il tempo dell'avvio):
 
-| prova | immagini | gioco | immagini lente |
-|---|---|---|---|
-| modalità demo, 3 000 fotogrammi | 25,0 | 47,4 | 0 su 1 499 |
-| dal ponte 1, 9 000 fotogrammi | 25,0 | 49,1 | 4 su 4 499 |
-| dal ponte 5, 15 000 fotogrammi | 25,0 | 49,4 | 6 su 7 499 |
-| dal ponte 80, 30 000 fotogrammi | 24,2 | 48,2 | 940 su 14 999 |
-| `-stress` dal ponte 80, 30 000 fotogrammi | 22,3 | 44,3 | 3 706 su 14 999 |
+| prova | Pentagon: gioco | immagini | cicli di 3 | 128K: gioco | immagini | cicli di 3 |
+|---|---|---|---|---|---|---|
+| la modalità attract, 3 000 fotogrammi | 47,5 | 24,8 | 24 su 1 482 | 47,3 | 24,9 | 17 su 1 488 |
+| dal ponte 1, 9 000 fotogrammi | 49,1 | 24,9 | 46 su 4 479 | 49,0 | 24,6 | 153 su 4 428 |
+| dal ponte 5, 15 000 fotogrammi | 49,4 | 24,7 | 157 su 7 427 | 49,3 | 24,1 | 557 su 7 235 |
+| dal ponte 80, 30 000 fotogrammi | 49,6 | 23,1 | 2 286 su 13 907 | 49,5 | 21,4 | 4 375 su 12 877 |
+| `-stress` dal ponte 80, 30 000 fotogrammi | 49,3 | 19,5 | 6 610 su 11 818 | 49,5 | 17,6 | 8 938 su 10 589 |
 
-Un percorso mostra solo le sue immagini lente: stanno dove è caduto il lavoro. `tools/routes.sh`
-gioca i semi 1-27 dal ponte 1 e le conta tutte: una modifica si misura lì. Su 24 percorsi da
-18 500 fotogrammi (fino ai ponti 17-22): 148 immagini lente su 221 976 (una ogni 1 500), 22 sui
-ponti 1-10 e 126 su 11-20, sforamento di solito ~2 000 cicli (1,4%), al massimo ~10 900.
+Il gioco tiene la velocità dell'Atari: ciò che non entra in 2 fotogrammi va in cicli di 3 (*Il
+ciclo*, sopra). Si perdono i fotogrammi dei cicli di 2 che non entrano prima del passaggio ai
+cicli di 3. 24 percorsi dei ponti 1-20 (seed 1-24, 18 500 fotogrammi ciascuno), il Pentagon: il
+gioco 50,0 fotogrammi al secondo (173 persi), 24,8 immagini al secondo, 3 828 cicli di 3 su
+220 211, 30 immagini con una cucitura e 18 con uno sprite mancante; il 128K: 49,9 (603 persi),
+24,3, 13 240, 470 e 222. `tools/routes.sh` gioca i seed 1-27 dal ponte 1: una modifica si
+misura su tutti, non su un percorso.
 
-Un'immagine lenta è il fiume a piena velocità (4 righe nuove: 142 su 148), una decorazione su
-tutte (114) e molti oggetti (6,1 a fotogramma contro 4,2) insieme: niente in essa è lento da solo.
-I suoi ~145 600 cicli per parti (`PNPHASE`): l'immagine 63 000 (codice delle righe, blocchi,
-`spr_draw`); display del primo fotogramma 14 900 (solo collisioni), del secondo 22 000 (con le voci
-degli sprite); la logica di ogni fotogramma ~19 000 (con 2 righe nuove); il resto di ognuno 3 800.
-Oltre l'immagine media: creazione delle righe +11 700 (la parte delle decorazioni +5 800), display
-+9 800, sprite +5 400, logica di gioco +3 400, righe di colore +2 000.
+Un ciclo di 3 arriva dove il fiume va a tutta velocità (4 righe nuove a ciclo), con decorazioni
+e molti oggetti insieme; il suo lavoro è ~158 700 cicli (tre fotogrammi di gioco e
+un'immagine), un ciclo in media ~145 900 con l'attesa prima dell'immagine. Per routine
+(`PNOVER`, `PNPROF`, il Pentagon, gli stessi 24 percorsi):
 
-| procedura | lenta | media |
+| routine | un ciclo di 3 | in media |
 |---|---|---|
-| il codice delle righe (il fiume) | 38 700 | 37 000 |
-| `spr_draw` | 17 500 | 13 400 |
-| `display` | 11 300 | 7 900 |
-| `dh_pf` (giocatori contro il fiume) | 5 200 | 4 400 |
-| blocchi tra le righe | 4 000 | 4 000 |
-| `cq_body` | 3 500 | 500 |
-| `sp_set` | 3 400 | 2 400 |
-| `move_objects` | 3 400 | 2 800 |
-| `cq_bank` | 3 100 | 700 |
-| `dh_obj` | 2 400 | 700 |
-| `draw_line` | 2 100 | 1 100 |
-| `dk_find`, `dk_putb` | 2 100 | 300 |
-| `rl_make` | 1 900 | 900 |
-| `at_build` | 1 700 | 600 |
-| `ds_edge_test` | 1 700 | 500 |
+| il codice delle righe (il fiume) | 38 000 | 37 000 |
+| `spr_draw` | 15 600 | 13 400 |
+| `collide` | 8 300 | 3 700 |
+| l'attesa prima dell'immagine | 7 800 | 9 000 |
+| `dh_pf` (i giocatori contro il fiume) | 6 800 | 4 500 |
+| `cq_bodyp` | 5 000 | 2 200 |
+| `display` | 4 400 | 3 700 |
+| i blocchi tra le righe (`pp_rows`) | 4 000 | 4 000 |
+| `move_objects` | 4 000 | 2 500 |
+| `dh_lists` | 3 100 | 2 200 |
+| `draw_line` | 2 600 | 1 100 |
+| `ds_obj` | 2 500 | 2 000 |
+| `sound_driver` | 2 200 | 1 500 |
+| `scroll_objects` | 2 200 | 900 |
+| `cq_make` | 2 200 | 800 |
+| `rl_make` | 2 100 | 900 |
 
 `test_ghost` della build di prova sono ~340 cicli a immagine che il gioco non ha. `PNCYC`
 (fotogrammi, lavoro e attesa di ogni giro) e `tools/cycles.py` confrontano due build giro per giro

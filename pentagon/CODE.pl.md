@@ -15,7 +15,7 @@ tu procedura po procedurze, z kosztem. Przegląd jest w [README.pl.md](README.pl
 | | ZX Spectrum Next / TS-Conf | Pentagon 128 |
 |---|---|---|
 | Procesor | 28 / 14 MHz | Z80 3,5 MHz, 71 680 taktów na klatkę, bez spowalniania; ZX Spectrum 128K: 70 908, ze spowolnieniem (contention) |
-| Klatka | klatka gry co klatkę, obraz włączany od razu (`apply`) | 2 klatki gry na obraz: HALT, praca, obraz za promieniem z wyłączonymi przerwaniami (`main_frame`) |
+| Klatka | klatka gry co klatkę, obraz włączany od razu (`apply`) | 2 klatki gry na obraz (3, dopóki w 2 się nie mieści): HALT, praca, obraz za promieniem z wyłączonymi przerwaniami (`main_frame`) |
 | Pamięć | okna 8K lub 16K gdziekolwiek | $4000 bank 5 i $8000 bank 2 stałe; zmienia się tylko $C000 (`BANK n`: wartość $7FFD wypisywana na miejscu) |
 | Rzeka | warstwa koloru przewijana sprzętowo, nowa linia pisana w swoją linię | ekran Spectrum: każda linia raz zamieniona w kod, który wypisuje jej 30 bajtów (bank 6); obraz wykonuje 160 takich |
 | Kolor brzegu po liniach | wpis palety na kolor | atrybuty, linia na 8 linii, zamieniona w kod jak linie (w kolorze; C: czarno-biało) |

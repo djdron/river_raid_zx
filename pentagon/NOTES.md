@@ -220,47 +220,48 @@ game's frames, only the registers that changed are put out (`ay_out`, `ay_shown`
   river's are `at_kind`'s from the next one (in colour the 16 rows above the river stay black).
 
 ## Speed
-In colour, on Xpeccy+'s Pentagon (`pncheck`: pictures a second of 25, the game's frames of 50;
-the made-up player unable to crash; a run's first 3 pictures, before the game, are slow too):
+In colour, on Xpeccy+'s Pentagon and ZX Spectrum 128K (`pncheck`: the game's frames a second of
+50, pictures a second of 25; the made-up player unable to crash; the start's time counts too):
 
-| run | pictures | game | slow pictures |
-|---|---|---|---|
-| the attract mode, 3 000 frames | 25.0 | 47.4 | 0 of 1 499 |
-| from bridge 1, 9 000 frames | 25.0 | 49.1 | 4 of 4 499 |
-| from bridge 5, 15 000 frames | 25.0 | 49.4 | 6 of 7 499 |
-| from bridge 80, 30 000 frames | 24.2 | 48.2 | 940 of 14 999 |
-| `-stress` from bridge 80, 30 000 frames | 22.3 | 44.3 | 3 706 of 14 999 |
+| run | Pentagon: game | pictures | cycles of 3 | 128K: game | pictures | cycles of 3 |
+|---|---|---|---|---|---|---|
+| the attract mode, 3 000 frames | 47.5 | 24.8 | 24 of 1 482 | 47.3 | 24.9 | 17 of 1 488 |
+| from bridge 1, 9 000 frames | 49.1 | 24.9 | 46 of 4 479 | 49.0 | 24.6 | 153 of 4 428 |
+| from bridge 5, 15 000 frames | 49.4 | 24.7 | 157 of 7 427 | 49.3 | 24.1 | 557 of 7 235 |
+| from bridge 80, 30 000 frames | 49.6 | 23.1 | 2 286 of 13 907 | 49.5 | 21.4 | 4 375 of 12 877 |
+| `-stress` from bridge 80, 30 000 frames | 49.3 | 19.5 | 6 610 of 11 818 | 49.5 | 17.6 | 8 938 of 10 589 |
 
-One route shows only its own slow pictures: they come where the work does. `tools/routes.sh`
-plays seeds 1-27 from bridge 1 and counts them all: a change is measured there. Over 24 routes of
-18 500 frames (to bridges 17-22): 148 slow pictures of 221 976 (one in 1 500), 22 on bridges
-1-10 and 126 on 11-20, over by ~2 000 ticks as a rule (1.4%), at most ~10 900.
+The game keeps the Atari's speed: what does not fit into 2 frames goes into cycles of 3 (*The
+cycle*, above). What is lost are the frames of the cycles of 2 that do not fit before the cycles
+of 3 start. 24 routes of bridges 1-20 (seeds 1-24, 18 500 frames each), the Pentagon: the game
+50.0 frames a second (173 lost), 24.8 pictures a second, 3 828 cycles of 3 of 220 211, 30
+pictures with a seam and 18 with a sprite missing; the 128K: 49.9 (603 lost), 24.3, 13 240, 470
+and 222. `tools/routes.sh` plays seeds 1-27 from bridge 1: a change is measured over all of
+them, not one route.
 
-A slow picture is the river at full speed (4 new lines: 142 of the 148), a decoration on all of
-them (114) and many objects (6.1 a frame against 4.2) at once: nothing in it is slow by itself.
-Its ~145 600 ticks by part (`PNPHASE`): the picture 63 000 (the lines' code, the blocks,
-`spr_draw`); the first frame's display 14 900 (the collisions alone), the second's 22 000 (with
-the sprites' entries); each frame's logic ~19 000 (with 2 new lines); each one's rest 3 800.
-Above the average picture: making the lines +11 700 (the decorations' part +5 800), the display
-+9 800, the sprites +5 400, the game's logic +3 400, the colours' rows +2 000.
+A cycle of 3 comes where the river is at full speed (4 new lines a cycle), with decorations and
+many objects at once; its work is ~158 700 ticks (three of the game's frames and one picture),
+a cycle's on average ~145 900 with the wait before the picture. By routine (`PNOVER`, `PNPROF`,
+the Pentagon, the 24 routes above):
 
-| routine | slow | average |
+| routine | a cycle of 3 | on average |
 |---|---|---|
-| the lines' code (the river) | 38 700 | 37 000 |
-| `spr_draw` | 17 500 | 13 400 |
-| `display` | 11 300 | 7 900 |
-| `dh_pf` (the players against the river) | 5 200 | 4 400 |
-| the blocks between rows | 4 000 | 4 000 |
-| `cq_body` | 3 500 | 500 |
-| `sp_set` | 3 400 | 2 400 |
-| `move_objects` | 3 400 | 2 800 |
-| `cq_bank` | 3 100 | 700 |
-| `dh_obj` | 2 400 | 700 |
-| `draw_line` | 2 100 | 1 100 |
-| `dk_find`, `dk_putb` | 2 100 | 300 |
-| `rl_make` | 1 900 | 900 |
-| `at_build` | 1 700 | 600 |
-| `ds_edge_test` | 1 700 | 500 |
+| the lines' code (the river) | 38 000 | 37 000 |
+| `spr_draw` | 15 600 | 13 400 |
+| `collide` | 8 300 | 3 700 |
+| the wait before the picture | 7 800 | 9 000 |
+| `dh_pf` (the players against the river) | 6 800 | 4 500 |
+| `cq_bodyp` | 5 000 | 2 200 |
+| `display` | 4 400 | 3 700 |
+| the blocks between rows (`pp_rows`) | 4 000 | 4 000 |
+| `move_objects` | 4 000 | 2 500 |
+| `dh_lists` | 3 100 | 2 200 |
+| `draw_line` | 2 600 | 1 100 |
+| `ds_obj` | 2 500 | 2 000 |
+| `sound_driver` | 2 200 | 1 500 |
+| `scroll_objects` | 2 200 | 900 |
+| `cq_make` | 2 200 | 800 |
+| `rl_make` | 2 100 | 900 |
 
 The test build's `test_ghost` is ~340 ticks a picture the game has not. `PNCYC` (each cycle's
 frames, work and wait) and `tools/cycles.py` compare two builds cycle by cycle on the same game.

@@ -21,13 +21,14 @@ Wie es gemacht ist und was sich gezeigt hat, mit Zahlen: [NOTES.de.md](NOTES.de.
 Quelltext Routine für Routine: [CODE.de.md](CODE.de.md). Wie das Spiel auf allen Rechnern
 funktioniert, für alle: [docs/HOW_IT_WORKS.de.md](../docs/HOW_IT_WORKS.de.md).
 
-- Das Bild: ein Bildschirm (A). Die Punkte sind in Farbe und schwarzweiß dieselben: das Ufer
-  wenige Punkte (nach seinem Farbton), die Kante jeder zweite Punkt, das Wasser leer. In Farbe
-  (C schaltet um; das Programm startet in Farbe) geben die Attribute das Papier: die Felder des
-  Ufers grün, die mit Wasser cyan, die Straße der Brücke weiß, die Tinte schwarz; kein BRIGHT;
-  die obersten 16 Zeilen des Flusses bleiben schwarz. Der Fluss ist 240 Punkte breit (die 160
-  Farbtakte des Atari 1,5-mal so breit: ein Takt 2 Punkte, der nächste 1) und 160 Zeilen hoch;
-  darunter 32 Zeilen Anzeige. Ein Bild alle 2 Spiel-Frames: 25 in der Sekunde.
+- Das Bild: ein Bildschirm (A). Die Punkte sind in Farbe und schwarzweiß dieselben: das Ufer wenige
+  Punkte (nach seinem Farbton), die Kante jeder zweite Punkt, das Wasser leer. In Farbe (C schaltet
+  um; das Programm startet in Farbe) geben die Attribute das Papier: die Felder des Ufers grün, die
+  mit Wasser cyan, die Straße der Brücke weiß, die Tinte schwarz; kein BRIGHT; die obersten 16
+  Zeilen des Flusses bleiben schwarz. Der Fluss ist 240 Punkte breit (die 160 Farbtakte des Atari
+  1,5-mal so breit: ein Takt 2 Punkte, der nächste 1) und 160 Zeilen hoch; darunter 32 Zeilen
+  Anzeige. Ein Bild alle 2 Spiel-Frames, 25 in der Sekunde, oder alle 3, solange 2 nicht reichen
+  (16,7 in der Sekunde): das Spiel hält das Tempo des Atari.
 - Kein zweiter Bildschirm: jedes Bild wird direkt in den gezeigten Bildschirm hinter dem Strahl
   gezeichnet (eine Zeile erst, nachdem der Strahl sie gelesen hat, und bevor er sie ein Bild
   später liest), mit abgeschalteten Interrupts: zuerst die Farbzeilen, dann die Flusszeilen,
@@ -54,28 +55,25 @@ funktioniert, für alle: [docs/HOW_IT_WORKS.de.md](../docs/HOW_IT_WORKS.de.md).
 - Steuerung: Q A O P, Leertaste oder M Feuer, Enter START, G SELECT, H Pause, C Farbe oder
   schwarzweiß, T die Arbeit des Frames am Rand; Kempston-Joystick (Port $1F).
 
-Geschwindigkeit auf dem Pentagon in Xpeccy+, in Farbe (Spiel-Frames je Sekunde von den 50 des
-Atari; Bilder je Sekunde von 25; die Startzeit zählt in den ersten beiden; der erfundene Spieler
-stürzt nicht ab):
+Geschwindigkeit auf Xpeccy+s Pentagon und ZX Spectrum 128K, in Farbe (Spiel-Frames pro Sekunde,
+von 50 des Atari; Bilder pro Sekunde, von 25; die Zeit des Starts zählt in den ersten beiden
+Zeilen mit; der erfundene Spieler kann nicht abstürzen):
 
-| Lauf | Spiel | Bilder |
-|---|---|---|
-| Attract-Modus, 3 000 Frames | 47,4 | 25,0 |
-| volle Geschwindigkeit, immer feuernd, von Anfang an (`-stress`), 3 000 Frames | 47,4 | 25,0 |
-| erfundener Spieler ab Brücke 1, 9 000 Frames | 49,1 | 25,0 |
-| erfundener Spieler ab Brücke 5, 15 000 Frames | 49,4 | 25,0 |
-| erfundener Spieler ab Brücke 80, 30 000 Frames | 48,2 | 24,2 |
-| `-stress` ab Brücke 80, 30 000 Frames | 44,3 | 22,3 |
+| Lauf | Pentagon: Spiel | Bilder | 128K: Spiel | Bilder |
+|---|---|---|---|---|
+| der Attract-Modus, 3 000 Frames | 47,5 | 24,8 | 47,3 | 24,9 |
+| volle Geschwindigkeit, immer feuernd, ab dem Start (`-stress`), 3 000 Frames | 47,5 | 24,7 | 47,3 | 24,7 |
+| der erfundene Spieler ab Brücke 1, 9 000 Frames | 49,1 | 24,9 | 49,0 | 24,6 |
+| der erfundene Spieler ab Brücke 5, 15 000 Frames | 49,4 | 24,7 | 49,3 | 24,1 |
+| der erfundene Spieler ab Brücke 80, 30 000 Frames | 49,6 | 23,1 | 49,5 | 21,4 |
+| `-stress` ab Brücke 80, 30 000 Frames | 49,3 | 19,5 | 49,5 | 17,6 |
 
-Auf Xpeccy+s ZX Spectrum 128K (sein Speicher gebremst, während der Strahl den Bildschirm
-zeichnet), 27 Strecken des erfundenen Spielers ab Brücke 50: das Spiel 49,8 Frames pro Sekunde
-(wie auf dem Pentagon), 21,2 Bilder pro Sekunde (der Pentagon 23,0); 2 081 Bilder mit Naht (der
-Pentagon 423).
-
-Wenn die Arbeit eines Bilds länger als 2 Frames ist, braucht es 3, und das Spiel läuft um so viel
-langsamer. Auf den Brücken 1-20 ist das etwa bei 1 Bild von 1 500 so (24 Spiele des erfundenen
-Spielers), meist um ~2 000 Takte; in der Arbeit eines langsamen Bilds sind die Zeilen des Flusses
-~27 %, die Sprites ~12 %, das Bauen neuer Zeilen ~14 %.
+Wenn die Arbeit eines Bilds nicht in 2 Frames passt, dauern die nächsten Zyklen je 3 Frames,
+solange die Arbeit schwer bleibt: das Spiel hält das Tempo des Atari, und es werden weniger
+Bilder gezeichnet. Über 24 Strecken der Brücken 1-20 (die Seeds 1-24 des erfundenen Spielers, je
+18 500 Frames): auf dem Pentagon 3 828 Zyklen von 3 von 220 211, insgesamt 173 Spiel-Frames
+verloren; auf dem 128K 13 240 und 603. Von der Arbeit eines Zyklus ist der Code der Flusszeilen
+ein Viertel (~37 000 Takte), das Zeichnen der Sprites ~13 400.
 
 Speicher: $4000 Bildschirm A, Variablen und Stack; $6000 der RAM des Atari ($0000-$1FFF) mit den
 Tabellen des Ports in seinen Lücken; $8000 das Programm (Bank 2; Code, den der Start nicht
