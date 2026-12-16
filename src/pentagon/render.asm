@@ -25,12 +25,23 @@ RING_BANK	equ 6			; (the 128K: banks 1, 3, 5, 7 slow while the beam is on the
 RING_BANK	equ 3
 	endif
 ln_ring		equ $C000
+	ifdef ZX128
+ln_ring_end	equ pp_rows		; (pic_draw's blocks past it, colour.asm's blocks' rows' code)
+	else
 ln_ring_end	equ AT_SLOTS		; (colour.asm's blocks' rows' code past it)
+	endif
 ; Rows 0-159's blocks (pic_draw's; made at the start, render_init.asm: pp_make), 8 bytes each:
 ; LD SP with the row's end (screen A at $4000), LD IY with the next block (the last row's:
-; pp_end), JP (HL) (the row's line's code); in the Atari's RAM's free $0B00-$0FFF
-pp_rows		equ ATARI + $0B00
-	assert pp_rows + 8 * RIVER_LINES <= ATARI + $1000
+; pp_end), JP (HL) (the row's line's code); made in the Atari's RAM's free $0B00-$0FFF, the
+; 128K's moved to the ring's bank at its end (its code run there: the $4000-$7FFF slowed by the
+; screen)
+PP_BUILD	equ ATARI + $0B00
+	assert PP_BUILD + 8 * RIVER_LINES <= ATARI + $1000
+	ifdef ZX128
+pp_rows		equ AT_SLOTS - 8 * RIVER_LINES	; (RING_BANK)
+	else
+pp_rows		equ PP_BUILD
+	endif
 CL_TOP		equ 16			; in colour (colour_on): rows CL_TOP to CL_END - 1 only, their
 CL_END		equ RIVER_LINES		; colours' rows 2-19 (the rest black: its attributes 0; the
 					; player's plane at the bottom whole)

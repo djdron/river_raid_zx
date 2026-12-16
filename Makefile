@@ -3,7 +3,8 @@
 # src/pentagon/.
 #
 # make            all three: src/next/build/river_raid.nex, src/tsconf/build/river_raid.spg,
-#                 src/pentagon/build/river_raid.scl (no cartridge on it)
+#                 src/pentagon/build/river_raid.scl (no cartridge on it), and the ZX Spectrum
+#                 128K's src/pentagon/build/zx128/river_raid_128.tap (none on it either)
 # make check      their checks (needs your ROM at rom/River_Raid.rom)
 # make deps       fetches and builds sjasmplus, the C++ port and Xpeccy+ into deps/
 
@@ -15,7 +16,7 @@ all:
 check:
 	$(MAKE) -C src/next check
 	$(MAKE) -C src/tsconf check
-	$(MAKE) -C src/pentagon check
+	$(MAKE) -C src/pentagon check check128
 
 deps:
 	sh tools/get_deps.sh

@@ -3,7 +3,7 @@
 # C++ port, Xpeccy+).
 #
 # make            build/river_raid.scl: the game on a TR-DOS disk (RUN "RIVERRAI"); it finds
-#                 the cartridge on drive A or B itself (RIVERRAI.D, 8192 bytes)
+#                 the cartridge on drive A or B itself (RIVERRAI.D, 8192 bytes); and make tap's
 # make trd-rom    build/river_raid_rom.trd: the same with your ROM on it (RIVERRAI.D): yours
 #                 only, keep it to yourself
 # make check      runs it on Xpeccy+'s Pentagon and compares it with the C++ port, then boots
@@ -26,7 +26,7 @@ SOURCES := $(wildcard ../*.asm ../*.inc ../*.lua *.asm *.inc)
 Z128 := build/zx128/build
 Z128_ASM = $(SJASMPLUS) --nologo --msg=war -i. -i.. -DZX128 --outprefix=build/zx128/
 
-all: build/river_raid.scl
+all: build/river_raid.scl tap
 
 build/pn_packed.bin: $(SOURCES)
 	@mkdir -p build

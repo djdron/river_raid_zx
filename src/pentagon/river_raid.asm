@@ -322,6 +322,14 @@ start:
 	call shapes_make		; the cartridge's shapes made wide (render_init.asm)
 	call bd_make			; (render_init.asm: the bridge's dithered)
 	B4_CALL pp_make			; pic_draw's blocks (colour.asm)
+	ifdef ZX128
+	BANK RING_BANK			; (the 128K's: where they run)
+	ld hl,PP_BUILD
+	ld de,pp_rows
+	ld bc,8 * RIVER_LINES
+	ldir
+	BANK GAME_BANK
+	endif
 	call rl_masks
 	call pn_init			; the panel's characters (panel_pn.asm)
 	call pn_widen			; (render_init.asm)
