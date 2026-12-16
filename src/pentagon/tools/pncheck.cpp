@@ -77,6 +77,7 @@ void setZx128(Computer *comp, bool on = kZx128) {
 	comp_set_cont(comp, 1);
 	comp_set_cont_pattern(comp, 1);
 	comp->vid->ula->early = 1;
+	comp_set_snow(comp, 1);   // (its snow: the refresh's reads while I is a slowed page's)
 	compSetBaseFrq(comp, 3.5469);
 }
 
@@ -415,7 +416,7 @@ int runTape(int argc, char **argv) {
 	const uint16_t shownAt = symbol(dir, "pic_draw"), loadAt = symbol(dir, "load_rom"), startAt = symbol(dir, "start");
 	const long frames = std::atol(argv[4]);
 	const long long end = comp->tickTotal + frames * frameTicks;
-	long loads = 0, starts = 0, shows = 0, playing = 0;
+	long loads = 0, starts = 0, shows = 0, playing = 0, snow = 0;
 	long long firstShown = -1;
 	long typeFrom = -1;
 	while (comp->tickTotal < end) {
@@ -431,8 +432,10 @@ int runTape(int argc, char **argv) {
 			std::printf("frame %ld: load_rom\n", fr);
 		if (ram8 && pc == startAt && comp->cpu->regSP < 0xC000 && !starts++ && std::getenv("PNTRDLOG")) std::printf("frame %ld: the program starts\n", fr);
 		if (ram8 && pc == shownAt) { if (!shows++) firstShown = comp->tickTotal; }
+		if (shows) snow += comp->snowHits;
+		comp->snowHits = 0;
 	}
-	std::printf("the tape: the program started %ld times, load_rom %ld; %ld pictures shown", starts, loads, shows);
+	std::printf("the tape: the program started %ld times, load_rom %ld; %ld pictures shown (the ULA's snow from the first: %ld refreshes)", starts, loads, shows, snow);
 	if (firstShown >= 0) std::printf(", the first after %lld of the machine's frames", firstShown / frameTicks);
 	std::printf("; PC %04X\n", comp->cpu->regPC);
 	writeScreen(comp->mem->ramData, (comp->p7FFD & 8) ? 7 : 5, argv[5]);

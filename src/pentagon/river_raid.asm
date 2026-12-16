@@ -71,6 +71,11 @@ RIVER_TOP	equ 0			; the screen's row of the river's top line
 L2_PAGES	equ 2			; the picture "cleared" in two frames, as TS-Conf's (black)
 SCREEN_COL	equ 1			; the river's first byte in a row (240 dots: 30 bytes)
 INT_TABLE	equ $5B00
+; (the 128K's: I in $40-$7F, $5B, makes the ULA's snow (its refresh read from the slowed
+; memory): past the start, I $9C, its table from the late code's end to $9D00, free; the bus
+; $FF at the INT (the border, the ULA idle: a vector from $9CFF), the bus from the late code's
+; end's low byte on too)
+INT_TABLE128	equ $9C00
 INT_AT		equ $5C5C
 STACK_TOP	equ $6000
 ov_exp4		equ ATARI + $0600	; dh_obj's and spr_draw's: a byte's dots quadrupled (4 pages;
@@ -274,6 +279,9 @@ lt_install:
 	ld bc,lt_end - lt_image
 	ldir
 	BANK GAME_BANK
+	ifdef ZX128
+	call int_128			; (bank 0's: page $8000 full)
+	endif
 	jp restart
 resident_end:
 	display "page $8000 resident end: ",$
@@ -454,6 +462,20 @@ gf_extra:
 	ld (gf_fit),a
 	ret
 
+	ifdef ZX128
+; The 128K's IM 2 table (lt_install's, the late code in): INT_TABLE128's
+int_128:
+	ld hl,lt_late_end
+	ld de,lt_late_end + 1
+	ld bc,INT_TABLE128 + 256 - lt_late_end
+	ld (hl),high INT_AT
+	ldir
+	ld a,high INT_TABLE128
+	ld i,a
+	ret
+	endif
+
+
 ; The next cycle's frames (main_frame's, at its end; the interrupts off): 3 for GF_THREE cycles
 ; once one of 2 passed the INT it ends at (the game as quick as ever, the pictures fewer), the
 ; count again while the middle frame of 3 is done only after their second INT; else 2. One of
@@ -556,6 +578,9 @@ lt_end:
 b4_end:
 LT_FROM		equ B4_AT + lt_image - b4_image
 	assert lt_late_end <= sd_rlo
+	ifdef ZX128
+	assert lt_late_end <= INT_TABLE128 + $FF && INT_TABLE128 + 257 <= sd_rlo
+	endif
 	display "late code end: ",lt_late_end
 	assert an_end <= dk_tab
 AN_FROM		equ B4_AT + an_image - b4_image
