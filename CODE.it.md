@@ -103,7 +103,6 @@ sulla riga.
 | routine | chiamata | cosa e come | A / B |
 |---|---|---|---|
 | `spans_clear` | `start_attract`, `new_game` | Niente su nessuna riga: il primo vuoto di ogni tipo tutta la riga (una pagina alla volta; il secondo allora non si guarda mai). | |
-| `rl_next` | `rl_cols` | La pagina successiva di Layer 2 nello slot 2 (qui: la pagina 4 è piena). | 1 000 / 2 300 |
 
 
 ## display_simple.asm: gli oggetti piazzati, le loro collisioni

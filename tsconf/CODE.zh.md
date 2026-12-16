@@ -119,8 +119,7 @@
 
 游戏的代码，两台机器用同一个文件；不同之处放在 `ifdef NEXTBUILD`（Next）或 `ifndef NEXTBUILD` 下：
 
-- `river_gen.asm`、`panel.asm`、`display.asm`、`display_simple.asm`、`display_hits.asm`、`dh_pf.asm`、`vars.inc`、`font.inc`、`random.inc`、`poly.inc`：两者相同。
-- `spans.asm`：`rl_next`（Next 的 `render_line` 的辅助）只在 Next 上。
+- `river_gen.asm`、`panel.asm`、`display.asm`、`display_simple.asm`、`display_hits.asm`、`dh_pf.asm`、`spans.asm`、`vars.inc`、`font.inc`、`random.inc`、`poly.inc`：两者相同。
 - `game.asm`：`tm_colour` 在这里写 BORDER（一个 CRAM 条目：`TM_*` 是第 11 组从 2 开始的空闲条目，颜色由 `tm_cram` 设置），`TM_COLOUR` 只在 T 打开时调用它；`push_line` 在 512 行（9 位）的环中移动 `scroll`，并画进画面的 `scroll + RIVER_TOP` 行。
 - `play.asm`：`clear_layer2_page` 每台机器各有自己的（这里在 river_raid.asm 中，用 DMA）；这里的 `read_input` 没有 CAPS + 1（没有 60 Hz）、CAPS + 2（关闭声音）、第二个 Kempston 和 Mega Drive 手柄；它的 CAPS + 3 轮流切换三种速度（14、7、3.5 MHz），用 Covox 时也一样（`cpu_spd`：在 3.5 时 `cvx_frame` 不生成采样，全部声音在第一个 AY 上）。
 - `sound.asm`：这里只有 `sound_driver` 和 `sound_random`；Next 的 `pokey_frame` 和 DMA 在 `ifdef NEXTBUILD` 下。

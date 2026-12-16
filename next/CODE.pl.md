@@ -11,8 +11,8 @@ Czasy to takty rdzenia Nexta przy 28 MHz na klatkę, uśrednione, z histogramu n
 liczbę klatek), na wersji do sprawdzania (kod gry: pamięci ekranu nie ma w żadnej). Dwa
 przebiegi:
 
-- **A**: PAL, bot 1, 3 000 klatek od startu (zwykła wczesna gra): ~76 600 na klatkę średnio, ~159 900 najwyżej;
-- **B**: `-stress` od mostu 80, PAL, 6 000 klatek (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: wszystkie sloty zajęte, pełna prędkość, ciągły ogień): ~124 500 średnio, ~159 500 najwyżej (NTSC ~122 000 / ~157 600; przy 14 MHz PAL ~103 300 / ~142 100 z ~283 500, NTSC ~100 400 / ~140 500 z ~240 000, żadna spóźniona).
+- **A**: PAL, bot 1, 3 000 klatek od startu (zwykła wczesna gra): ~68 100 na klatkę średnio, ~159 200 najwyżej;
+- **B**: `-stress` od mostu 80, PAL, 6 000 klatek (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: wszystkie sloty zajęte, pełna prędkość, ciągły ogień): ~104 200 średnio, ~158 800 najwyżej (NTSC ~100 900 / ~157 000; przy 14 MHz PAL ~85 400 / ~141 500 z ~283 500, NTSC ~82 700 / ~139 900 z ~240 000, żadna spóźniona).
 
 Klatka ma ~567 000 taktów w PAL i ~481 000 w NTSC (połowę przy 14 MHz). Praca klatki to czas od początku `apply` (po `wait_frame`) do `frame_done`: wszystko oprócz czekania. `apply` (a z nim `panel_frame`) to ~13 900 z niej (`NXHISTAPPLY`), połowa to lista sprite'ów (315 bajtów); histogram niżej zaczyna się po nim. Czas procedury to tylko jej własne instrukcje: procedury, które wywołuje, liczą się pod własnymi nazwami.
 
@@ -22,7 +22,7 @@ Według części (A / B):
 |---|---|---|
 | wyświetlanie: rozmieszczanie obiektów i kolizje (`display_simple`, `display_objs`, `display_hits`) | 16 000 | 32 000 |
 | dźwięk (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 000 | 31 500 |
-| nowe wiersze rzeki (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 100 | 34 900 |
+| nowe wiersze rzeki (`river_gen`, `render_line`, `rl_cols`, `rl_unroll`) | 10 400 | 24 300 |
 | sprite'y i lista Coppera (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
 | logika gry i reszta (`prepare`, `main_loop`, `move_objects`, `random_step`, drukowanie panelu, …) | 10 200 | 10 700 |
 
@@ -30,23 +30,23 @@ Najdroższe procedury (A / B):
 
 | procedura | A | B | plik |
 |---|---|---|---|
-| `rl_cols` | 11 300 | 26 000 | render |
 | `pk_noise` | 3 900 | 10 800 | sound_pulses |
-| `display` (własny kod) | 4 500 | 8 700 | display_simple |
+| `rl_unroll` | 3 900 | 8 800 | render |
+| `display` (własny kod) | 4 200 | 8 100 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
-| `ds_obj` | 3 200 | 7 300 | display_objs |
+| `rl_cols` | 3 600 | 8 500 | render |
+| `ds_obj` | 3 200 | 7 200 | display_objs |
 | `ds_edge_test` | 2 000 | 6 300 | display_simple |
 | `dh_pf` | 2 300 | 4 900 | dh_pf |
 | `move_objects` | 1 200 | 2 300 | game |
 | `snd_fill` | 2 800 | 2 800 | sound |
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
-| `rl_next` | 1 000 | 2 300 | spans |
 | `scroll_objects` | 400 | 1 000 | river_gen |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
 | `draw_line` | 500 | 1 200 | river_gen |
 | `ay_out` | 1 200 | 1 200 | sound_ay_run |
 | `pk_g4` | 0 | 1 200 (~11 000 w klatce, gdy brzmi rakieta) | sound_pulses |
-| `render_line` (własny kod) | 500 | 1 100 | render |
+| `render_line` (własny kod) | 600 | 1 500 | render |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
 | `build_sprites` | 900 | 1 000 | sprites |
 | `obj_off` | 900 | 900 | sprites |
@@ -54,7 +54,7 @@ Najdroższe procedury (A / B):
 | `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-Najcięższa klatka B (~165 000, przed ostatnimi zmianami wyświetlania i obiektów): dźwięk ~43 000 (szum i rakieta na DAC: `pk_noise` ~10 600, `pk_g4` ~11 400), nowe linie rzeki ~35 000 (`rl_cols` ~25 600), rozmieszczanie i testy krawędzi (`display`, `ds_obj`, `ds_edge_test`) ~36 000, kolizje (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` to najdroższa procedura: wypełnia cały wiersz kolorem brzegu, a potem wodę na nim.
+Najcięższa klatka B (~165 000, przed ostatnimi zmianami wyświetlania i obiektów): dźwięk ~43 000 (szum i rakieta na DAC: `pk_noise` ~10 600, `pk_g4` ~11 400), nowe linie rzeki ~35 000 (`rl_cols` ~25 600), rozmieszczanie i testy krawędzi (`display`, `ds_obj`, `ds_edge_test`) ~36 000, kolizje (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. Tak było, gdy `rl_cols` wypełniała cały wiersz kolorem brzegu, a potem wodę na nim; teraz każdy takt jest pisany raz, przez `rl_unroll`, i linie kosztują w B średnio ~17 300 (było ~28 000).
 
 (`prof.py` bierze nazwę procedury z najbliższej globalnej etykiety poniżej adresu, więc etykieta
 danych tuż przed kodem może zabrać jego czas; symbole strony 12 pod $6000-$7FFF oznaczają
@@ -126,8 +126,8 @@ Poza tym: `palette`
 
 | procedura | wywołanie | co i jak | A / B |
 |---|---|---|---|
-| `render_line` | `line_done` | Najpierw `line_bank`. Takty koloru 20–179 (`WINDOW_FIRST`) wiersza do wiersza A w Layer 2, według jego liczb: cały wiersz kolorem brzegu (jego wpis, `rl_sub`; w migającym wierszu, `bg_s2` = 224, kolorem krawędzi), na nim przerwy wody (`.gap`, kolor 3), krawędzie (`.edges`: po 4 takty po obu stronach każdej przerwy, kolor 2), środek małej wyspy (jedna przerwa brzegu: kolor 2). Każde przez `rl_cols` (kolor A od taktu B do taktu C w wierszu L). Dekoracje to sprite'y (sprites.asm). W stronie 6. | 500 / 1 100 |
-| `rl_cols` | `render_line` | Kolor A na takty od B do C − 1 wiersza L: 2 kolumny na takt, w dół kolumn (Layer 2 jest zapisany kolumnami, bajt x·256 + y, 32 kolumny na stronę 8K; `inc h` następna kolumna), strona po stronie w slocie 2 (`rl_next`). | 11 300 / 26 000 |
+| `render_line` | `line_done` | Najpierw `line_bank`. Takty koloru 20–179 (`WINDOW_FIRST`) wiersza do wiersza A w Layer 2, według jego liczb: kolor brzegu (jego wpis, `rl_sub`; w migającym wierszu, `bg_s2` = 224, kolor krawędzi) wokół przerw wody (`.bank`: każdy takt pisany raz), przerwy wody (`.gap`, kolor 3), krawędzie (`.edges`: po 4 takty po obu stronach każdej przerwy, kolor 2), środek małej wyspy (jedna przerwa brzegu: kolor 2). Każde przez `rl_cols` (kolor A od taktu B do taktu C w wierszu L). Dekoracje to sprite'y (sprites.asm). W stronie 6. | 600 / 1 500 |
+| `rl_cols` | `render_line` | Kolor A na takty od B do C − 1 wiersza L: 2 kolumny na takt, w dół kolumn (Layer 2 jest zapisany kolumnami, bajt x·256 + y, 32 kolumny na stronę 8K; `inc h` następna kolumna), strona po stronie w slocie 2; takty strony skokiem do `rl_unroll` (16 taktów rozwiniętych, wejście od końca minus 4 bajty na takt: 22 takty procesora na takt). | 3 600 / 8 500 |
 | `line_bank` | `render_line` | Jak w TS-Conf (tsconf/CODE.pl.md): `lineBankColour` portu C++, liczony tylko, gdy może się zmienić, przy moście (`road_row`, prowadzony przez `place_object`, `restore_checkpoint` i `scroll_objects`); nowy kolor ustawia `rl_sub`, jego wpis: 1, potem 4–10. W bank_colours.asm (strona 6). | 50 (za mostem: 30) |
 | `bank_init` | `start` (strona 7, po `panel_init`) | Kolory brzegu, każdy raz: $D2, $D6, kolory 20 wierszy drogi (`bank_cols`, `bank_n`, najwyżej 8), wpisy 1, potem 4–10 w Layer 2 (`bank_set`). | raz |
 | `bank_set` | `bank_init`, `apply` | Pozycje brzegu Layer 2: ich kolory (E = 1) albo czerń (E = 0, kolory wyłączone: `apply`, gdy zmienia się `show_bank`, `ap_bank_on`). | |

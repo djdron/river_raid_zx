@@ -8,8 +8,8 @@ Z80 プログラマ向け：ZX Spectrum Next 独自のコード、`src/next/`（
 
 時間は Next のコアの 28 MHz でのクロック数で、1 フレームあたりの平均です。nxcheck のヒストグラムから（`NXHISTALL=ファイル`、次に `python3 src/next/tools/prof.py build/test.sym ファイル 60`、それをフレーム数で割る）、照合用ビルドで測りました（ゲームのコード：どちらにも画面メモリはありません）。2 つの実行：
 
-- **A**：PAL、ボット 1、開始から 3 000 フレーム（いつもの序盤）：1 フレーム平均約 76 600、最大約 159 900。
-- **B**：橋 80 からの `-stress`、PAL、6 000 フレーム（`NXBRIDGE=80 NXGHOST=1 NXGAME=1`：全スロット使用、全速、常に射撃）：平均約 124 500、最大約 159 500（NTSC 約 122 000 / 約 157 600。14 MHz の PAL で約 283 500 中 約 103 300 / 約 142 100、NTSC で約 240 000 中 約 100 400 / 約 140 500、遅れなし）。
+- **A**：PAL、ボット 1、開始から 3 000 フレーム（いつもの序盤）：1 フレーム平均約 68 100、最大約 159 200。
+- **B**：橋 80 からの `-stress`、PAL、6 000 フレーム（`NXBRIDGE=80 NXGHOST=1 NXGAME=1`：全スロット使用、全速、常に射撃）：平均約 104 200、最大約 158 800（NTSC 約 100 900 / 約 157 000。14 MHz の PAL で約 283 500 中 約 85 400 / 約 141 500、NTSC で約 240 000 中 約 82 700 / 約 139 900、遅れなし）。
 
 1 フレームは PAL で約 567 000 クロック、NTSC で約 481 000（14 MHz ではその半分）。フレームの処理は `apply` の始め（`wait_frame` の後）から `frame_done` まで：待ち以外のすべて。そのうち `apply`（とその中の `panel_frame`）は約 13 900（`NXHISTAPPLY`）、半分はスプライトのリスト（315 バイト）；下のヒストグラムはその後から数えます。ルーチンの時間は自分の命令だけで、呼ぶルーチンはそれぞれの名前で数えます。
 
@@ -19,7 +19,7 @@ Z80 プログラマ向け：ZX Spectrum Next 独自のコード、`src/next/`（
 |---|---|---|
 | 表示：物体の配置と衝突（`display_simple`、`display_objs`、`display_hits`） | 16 000 | 32 000 |
 | 音（`pokey_frame`、`snd_*`、`pk_*`、`ay_*`、`sound_driver`） | 21 000 | 31 500 |
-| 川の新しい行（`river_gen`、`render_line`、`rl_cols`、`rl_next`） | 15 100 | 34 900 |
+| 川の新しい行（`river_gen`、`render_line`、`rl_cols`、`rl_unroll`） | 10 400 | 24 300 |
 | スプライトと Copper のリスト（`build_sprites`、`deco_frame`、`pl_*`、`build_copper`） | 2 900 | 3 300 |
 | ゲームロジックとその他（`prepare`、`main_loop`、`move_objects`、`random_step`、パネルの表示…） | 10 200 | 10 700 |
 
@@ -27,23 +27,23 @@ Z80 プログラマ向け：ZX Spectrum Next 独自のコード、`src/next/`（
 
 | ルーチン | A | B | ファイル |
 |---|---|---|---|
-| `rl_cols` | 11 300 | 26 000 | render |
 | `pk_noise` | 3 900 | 10 800 | sound_pulses |
-| `display`（自身のコード） | 4 500 | 8 700 | display_simple |
+| `rl_unroll` | 3 900 | 8 800 | render |
+| `display`（自身のコード） | 4 200 | 8 100 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
-| `ds_obj` | 3 200 | 7 300 | display_objs |
+| `rl_cols` | 3 600 | 8 500 | render |
+| `ds_obj` | 3 200 | 7 200 | display_objs |
 | `ds_edge_test` | 2 000 | 6 300 | display_simple |
 | `dh_pf` | 2 300 | 4 900 | dh_pf |
 | `move_objects` | 1 200 | 2 300 | game |
 | `snd_fill` | 2 800 | 2 800 | sound |
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
-| `rl_next` | 1 000 | 2 300 | spans |
 | `scroll_objects` | 400 | 1 000 | river_gen |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
 | `draw_line` | 500 | 1 200 | river_gen |
 | `ay_out` | 1 200 | 1 200 | sound_ay_run |
 | `pk_g4` | 0 | 1 200 （ミサイルが鳴るフレームでは約 11 000） | sound_pulses |
-| `render_line`（自身のコード） | 500 | 1 100 | render |
+| `render_line`（自身のコード） | 600 | 1 500 | render |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
 | `build_sprites` | 900 | 1 000 | sprites |
 | `obj_off` | 900 | 900 | sprites |
@@ -51,7 +51,7 @@ Z80 プログラマ向け：ZX Spectrum Next 独自のコード、`src/next/`（
 | `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-B で最も重いフレーム（約 165 000、表示と物体の最近の変更より前）：音 約 43 000（DAC のノイズとミサイル：`pk_noise` 約 10 600、`pk_g4` 約 11 400）、川の新しいライン 約 35 000（`rl_cols` 約 25 600）、配置と縁の判定（`display`、`ds_obj`、`ds_edge_test`）約 36 000、衝突（`dh_pf`、`dh_pair`、`dh_bits`、`dh_obj`）約 14 000。`rl_cols` が最も高いルーチン：行全体を岸の色で塗り、その上に水を塗る。
+B で最も重いフレーム（約 165 000、表示と物体の最近の変更より前）：音 約 43 000（DAC のノイズとミサイル：`pk_noise` 約 10 600、`pk_g4` 約 11 400）、川の新しいライン 約 35 000（`rl_cols` 約 25 600）、配置と縁の判定（`display`、`ds_obj`、`ds_edge_test`）約 36 000、衝突（`dh_pf`、`dh_pair`、`dh_bits`、`dh_obj`）約 14 000。これは `rl_cols` が行全体を岸の色で塗り、その上に水を塗っていた頃のこと。今は各クロックを `rl_unroll` 経由で 1 度だけ書き、B での行のコストは平均約 17 300（以前は約 28 000）。
 
 （`prof.py` はアドレスの下で最も近いグローバルラベルをルーチン名にするので、コード直前のデータラベルがその時間を
 取ってしまうことがあります。ページ 12 の $6000-$7FFF のシンボルは、同じアドレスにあるページ 7 の `panel_init`
@@ -116,8 +116,8 @@ T をオン（`tm_show`）にすると、各部分はまずボーダーの色を
 
 | ルーチン | 呼び出し | 何をどうする | A / B |
 |---|---|---|---|
-| `render_line` | `line_done` | まず `line_bank`。行のカラークロック 20–179（`WINDOW_FIRST`）を、その数から Layer 2 の行 A に描く：行全体を岸の色で（そのエントリ、`rl_sub`。点滅する行、つまり `bg_s2` = 224 では縁の色で）、その上に水の隙間（`.gap`、色 3）、縁（`.edges`：各隙間の両側に 4 クロックずつ、色 2）、小さな島の内側（岸の隙間 1 つ：色 2）。どれも `rl_cols`（行 L のクロック B から C まで色 A）で。装飾はスプライト（sprites.asm）。ページ 6。 | 500 / 1 100 |
-| `rl_cols` | `render_line` | 行 L のクロック B から C − 1 に色 A：1 クロック 2 列、列を下へ書く（Layer 2 は列ごとに格納、バイト x·256 + y、8K ページに 32 列。`inc h` で次の列）、ページごとにスロット 2 へマップ（`rl_next`）。 | 11 300 / 26 000 |
+| `render_line` | `line_done` | まず `line_bank`。行のカラークロック 20–179（`WINDOW_FIRST`）を、その数から Layer 2 の行 A に描く：水の隙間のまわりを岸の色で（そのエントリ、`rl_sub`。点滅する行、つまり `bg_s2` = 224 では縁の色で）（`.bank`：各クロックは 1 度だけ書く）、水の隙間（`.gap`、色 3）、縁（`.edges`：各隙間の両側に 4 クロックずつ、色 2）、小さな島の内側（岸の隙間 1 つ：色 2）。どれも `rl_cols`（行 L のクロック B から C まで色 A）で。装飾はスプライト（sprites.asm）。ページ 6。 | 600 / 1 500 |
+| `rl_cols` | `render_line` | 行 L のクロック B から C − 1 に色 A：1 クロック 2 列、列を下へ書く（Layer 2 は列ごとに格納、バイト x·256 + y、8K ページに 32 列。`inc h` で次の列）、ページごとにスロット 2 へマップ；ページ内のクロックは `rl_unroll` へのジャンプで（16 クロック分を展開、末尾から 1 クロック 4 バイト手前に入る：1 クロック 22 プロセッサークロック）。 | 3 600 / 8 500 |
 | `line_bank` | `render_line` | TS-Conf と同じ（tsconf/CODE.ja.md）：C++ 移植の `lineBankColour`。変わりうるとき、つまり橋のところでだけ計算します（`road_row`、`place_object`、`restore_checkpoint`、`scroll_objects` が管理）。新しい色は `rl_sub`、そのエントリ：1、次に 4–10。bank_colours.asm（ページ 6）。 | 50（橋を過ぎると 30） |
 | `bank_init` | `start`（ページ 7、`panel_init` の後） | 岸の色、それぞれ一度：$D2、$D6、道路の 20 行の色（`bank_cols`、`bank_n`、最大 8）、Layer 2 のエントリ 1、次に 4–10（`bank_set`）。 | 一度 |
 | `bank_set` | `bank_init`、`apply` | Layer 2 の岸の番号：その色（E = 1）か黒（E = 0、色がオフ：`show_bank` が変わったとき `apply` から、`ap_bank_on`）。 | |

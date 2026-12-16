@@ -100,7 +100,6 @@ dotyka.
 | procedura | wywołanie | co i jak | A / B |
 |---|---|---|---|
 | `spans_clear` | `start_attract`, `new_game` | Na żadnym wierszu nic: pierwsza przerwa każdego rodzaju to cały wiersz (strona naraz; drugiej wtedy się nie ogląda). | |
-| `rl_next` | `rl_cols` | Następna strona Layer 2 do slotu 2 (tutaj: strona 4 jest pełna). | 1 000 / 2 300 |
 
 
 ## display_simple.asm: rozmieszczone obiekty, ich kolizje

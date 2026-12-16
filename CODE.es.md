@@ -103,7 +103,6 @@ dentro de un hueco no toca nada en la línea.
 | rutina | llamada | qué y cómo | A / B |
 |---|---|---|---|
 | `spans_clear` | `start_attract`, `new_game` | Nada en ninguna línea: el primer hueco de cada tipo toda la línea (una página cada vez; el segundo entonces nunca se mira). | |
-| `rl_next` | `rl_cols` | La página siguiente de Layer 2 en el slot 2 (aquí: la página 4 está llena). | 1 000 / 2 300 |
 
 
 ## display_simple.asm: los objetos colocados, sus colisiones

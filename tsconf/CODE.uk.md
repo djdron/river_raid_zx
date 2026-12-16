@@ -144,8 +144,7 @@ T1XOFFS береться з рядка через один, тож рядок н
 
 Код гри, один файл для обох машин; те, що відрізняється, — під `ifdef NEXTBUILD` (Next) або `ifndef NEXTBUILD`:
 
-- `river_gen.asm`, `panel.asm`, `display.asm`, `display_simple.asm`, `display_hits.asm`, `dh_pf.asm`, `vars.inc`, `font.inc`, `random.inc`, `poly.inc`: однакові для обох.
-- `spans.asm`: `rl_next` (помічник `render_line` у Next) — лише на Next.
+- `river_gen.asm`, `panel.asm`, `display.asm`, `display_simple.asm`, `display_hits.asm`, `dh_pf.asm`, `spans.asm`, `vars.inc`, `font.inc`, `random.inc`, `poly.inc`: однакові для обох.
 - `game.asm`: `tm_colour` тут пише BORDER (елемент CRAM: `TM_*` — вільні елементи групи 11 починаючи з 2, їхні кольори ставить `tm_cram`), а `TM_COLOUR` викликає його, лише поки ввімкнено T; `push_line` рухає `scroll` по кільцю з 512 рядків (9 бітів) і малює в рядок картинки `scroll + RIVER_TOP`.
 - `play.asm`: `clear_layer2_page` у кожної машини свій (тут у river_raid.asm, DMA); `read_input` тут без CAPS + 1 (немає 60 Гц), CAPS + 2 (вимкнення звуку), другого Kempston і джойпада Mega Drive; його CAPS + 3 перебирає три швидкості (14, 7, 3,5 МГц), і на Covox теж (`cpu_spd`: на 3,5 `cvx_frame` не робить семплів, увесь звук на першому AY).
 - `sound.asm`: тут лише `sound_driver` і `sound_random`; `pokey_frame` і DMA в Next — під `ifdef NEXTBUILD`.

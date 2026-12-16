@@ -75,7 +75,7 @@ Pentagon 128（3.5 MHz の Z80、128K、AY 1 個、TR-DOS）への移植：独�
 | `src/next/display_objs.asm` | `ds_obj`：物体の 2 つのスプライトをそのスロットの場所に（ページ 4、パレットの境界合わせの隙間） |
 | `src/display.asm` | `RIVER_FIRST` と `display_simple.asm`（DLI の古いクロックモデルはもうない：チェックの基準は C++ 移植） |
 | `src/next/sprites.asm` | スプライトのリスト。常に同じスプライト（装飾は 6 つずつ、物体はスロットごとに 2 つ、プレイヤーとミサイル。隠したものは不可視）、装飾（`deco_add`、`deco_frame`）、プレイヤー（`build_sprites`）、Copper のリスト（パネルの部分）、`apply`（リストを丸ごと送る）、`panel_frame`（パネルの変わった文字、スクロールする文字列のリングとスプライト、針とロゴ） |
-| `src/spans.asm` | `spans_clear`（まだ行の数がない）、`rl_next`（render_line 用：ページ 4 が満杯）。川の各行の数、つまり水の隙間（`eg_*`）と岸の隙間（`bg_*`）は、`draw_line` が生成器から直接書きます |
+| `src/spans.asm` | `spans_clear`（まだ行の数がない）。川の各行の数、つまり水の隙間（`eg_*`）と岸の隙間（`bg_*`）は、`draw_line` が生成器から直接書きます |
 | `src/next/load_rom.asm` | 起動時の `River_Raid.rom` の読み込み（ページ 7） |
 | `src/next/render.asm` | 川の行をその数から Layer 2 に描く：行全体を岸の色で（そのエントリ、`line_bank`）、水の隙間、縁、小さな島の内側（`rl_cols`）。装飾はスプライト |
 | `src/next/bank_colours.asm`、`src/next/copper_panels.asm` | 新しい各行の岸の色のエントリ（`line_bank`）、Layer 2 の岸のエントリ（`bank_set`）、Copper のリスト（`build_copper`）。両方式のリストのパネル部分（ページ 7、`tv_setup` がコピー） |

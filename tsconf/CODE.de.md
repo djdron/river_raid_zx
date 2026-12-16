@@ -147,8 +147,7 @@ Die gemeinsame Reihenfolge des Frames steht in „Die Reihenfolge im Frame“ in
 
 Der Code des Spiels, eine Datei für beide Maschinen; was sich unterscheidet, steht unter `ifdef NEXTBUILD` (der Next) oder `ifndef NEXTBUILD`:
 
-- `river_gen.asm`, `panel.asm`, `display.asm`, `display_simple.asm`, `display_hits.asm`, `dh_pf.asm`, `vars.inc`, `font.inc`, `random.inc`, `poly.inc`: für beide gleich.
-- `spans.asm`: `rl_next` (die Hilfe von `render_line` des Next) nur auf dem Next.
+- `river_gen.asm`, `panel.asm`, `display.asm`, `display_simple.asm`, `display_hits.asm`, `dh_pf.asm`, `spans.asm`, `vars.inc`, `font.inc`, `random.inc`, `poly.inc`: für beide gleich.
 - `game.asm`: `tm_colour` schreibt hier BORDER (ein CRAM-Eintrag: `TM_*` sind die freien Einträge von Gruppe 11 ab 2, ihre Farben setzt `tm_cram`), und `TM_COLOUR` ruft es nur, solange T an ist; `push_line` bewegt `scroll` in einem Ring von 512 Zeilen (9 Bits) und zeichnet in die Bildzeile `scroll + RIVER_TOP`.
 - `play.asm`: `clear_layer2_page` hat jede Maschine für sich (hier in river_raid.asm, der DMA); `read_input` hier ohne CAPS + 1 (kein 60 Hz), CAPS + 2 (Ton aus), den zweiten Kempston und das Mega-Drive-Pad; sein CAPS + 3 geht reihum durch drei Takte (14, 7, 3,5 MHz), auch auf dem Covox (`cpu_spd`: bei 3,5 macht `cvx_frame` keine Samples, der ganze Ton auf dem ersten AY).
 - `sound.asm`: hier nur `sound_driver` und `sound_random`; das `pokey_frame` des Next und der DMA stehen unter `ifdef NEXTBUILD`.

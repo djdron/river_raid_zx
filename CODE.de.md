@@ -103,7 +103,6 @@ nichts.
 | Routine | aufgerufen | was und wie | A / B |
 |---|---|---|---|
 | `spans_clear` | `start_attract`, `new_game` | Auf keiner Zeile etwas: die erste Lücke jeder Art die ganze Zeile (seitenweise; die zweite wird dann nie angesehen). | |
-| `rl_next` | `rl_cols` | Die nächste Seite von Layer 2 in Slot 2 (hier: Seite 4 ist voll). | 1 000 / 2 300 |
 
 
 ## display_simple.asm: die platzierten Objekte, ihre Kollisionen

@@ -75,7 +75,7 @@ TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和
 | `src/next/display_objs.asm` | `ds_obj`：一个物体的两个精灵写在它槽位的位置（第 4 页，在调色板对齐的空隙中） |
 | `src/display.asm` | `RIVER_FIRST` 和 `display_simple.asm`（旧的 DLI 周期模型已删除：检查的参照是 C++ 移植） |
 | `src/next/sprites.asm` | 精灵列表，始终是相同的精灵（装饰每个 6 个，物体每个槽位 2 个，玩家和导弹；隐藏的不可见），装饰（`deco_add`、`deco_frame`），玩家（`build_sprites`），Copper 的列表（面板部分），`apply`（整个列表上传），`panel_frame`（面板中改变的字符、滚动字幕的环和精灵、指针和标志） |
-| `src/spans.asm` | `spans_clear`（还没有行的数字），`rl_next`（给 render_line 用：第 4 页已满）；每个河流行的数字，即它的水的空隙（`eg_*`）和河岸的空隙（`bg_*`），由 `draw_line` 直接从生成器写入 |
+| `src/spans.asm` | `spans_clear`（还没有行的数字）；每个河流行的数字，即它的水的空隙（`eg_*`）和河岸的空隙（`bg_*`），由 `draw_line` 直接从生成器写入 |
 | `src/next/load_rom.asm` | 启动时读取 `River_Raid.rom`（第 7 页） |
 | `src/next/render.asm` | 按河流行的数字把它画进 Layer 2：整行用河岸颜色（它的条目，`line_bank`），水的空隙，边缘，小岛的内部（`rl_cols`）；装饰是精灵 |
 | `src/next/bank_colours.asm`、`src/next/copper_panels.asm` | 每个新行的河岸颜色条目（`line_bank`），Layer 2 中的河岸条目（`bank_set`），Copper 的列表（`build_copper`）；两种制式下面板那部分列表（第 7 页，由 `tv_setup` 复制） |

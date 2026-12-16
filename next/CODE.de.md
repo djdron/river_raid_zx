@@ -11,8 +11,8 @@ nxcheck (`NXHISTALL=Datei`, dann `python3 src/next/tools/prof.py build/test.sym 
 die Bilder), auf dem Build der Prüfung (der Code des Spiels: Bildschirmspeicher gibt es in
 keinem). Zwei Läufe:
 
-- **A**: PAL, Bot 1, 3 000 Bilder vom Start (das übliche frühe Spiel): ~76 600 pro Bild im Schnitt, ~159 900 höchstens;
-- **B**: `-stress` ab Brücke 80, PAL, 6 000 Bilder (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~124 500 im Schnitt, ~159 500 höchstens (NTSC ~122 000 / ~157 600; bei 14 MHz PAL ~103 300 / ~142 100 von ~283 500, NTSC ~100 400 / ~140 500 von ~240 000, keines zu spät).
+- **A**: PAL, Bot 1, 3 000 Bilder vom Start (das übliche frühe Spiel): ~68 100 pro Bild im Schnitt, ~159 200 höchstens;
+- **B**: `-stress` ab Brücke 80, PAL, 6 000 Bilder (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: alle Slots belegt, volle Geschwindigkeit, Dauerfeuer): ~104 200 im Schnitt, ~158 800 höchstens (NTSC ~100 900 / ~157 000; bei 14 MHz PAL ~85 400 / ~141 500 von ~283 500, NTSC ~82 700 / ~139 900 von ~240 000, keines zu spät).
 
 Ein Bild hat ~567 000 Takte bei PAL und ~481 000 bei NTSC (halb so viel bei 14 MHz). Die Arbeit eines Bildes reicht vom Beginn von `apply` (nach `wait_frame`) bis `frame_done`: alles außer dem Warten. `apply` (und damit `panel_frame`) ist ~13 900 davon (`NXHISTAPPLY`), die Hälfte davon die Liste der Sprites (315 Bytes); das Histogramm unten beginnt danach. Die Zeit einer Routine sind nur ihre eigenen Befehle: Die Routinen, die sie aufruft, zählen unter ihren eigenen Namen.
 
@@ -22,7 +22,7 @@ Nach Teilen (A / B):
 |---|---|---|
 | die Anzeige: Platzieren der Objekte und Kollisionen (`display_simple`, `display_objs`, `display_hits`) | 16 000 | 32 000 |
 | Ton (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 000 | 31 500 |
-| neue Flusszeilen (`river_gen`, `render_line`, `rl_cols`, `rl_next`) | 15 100 | 34 900 |
+| neue Flusszeilen (`river_gen`, `render_line`, `rl_cols`, `rl_unroll`) | 10 400 | 24 300 |
 | Sprites und die Liste des Copper (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
 | die Spiellogik und der Rest (`prepare`, `main_loop`, `move_objects`, `random_step`, das Drucken der Anzeige, …) | 10 200 | 10 700 |
 
@@ -30,23 +30,23 @@ Die teuersten Routinen (A / B):
 
 | Routine | A | B | Datei |
 |---|---|---|---|
-| `rl_cols` | 11 300 | 26 000 | render |
 | `pk_noise` | 3 900 | 10 800 | sound_pulses |
-| `display` (eigener Code) | 4 500 | 8 700 | display_simple |
+| `rl_unroll` | 3 900 | 8 800 | render |
+| `display` (eigener Code) | 4 200 | 8 100 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
-| `ds_obj` | 3 200 | 7 300 | display_objs |
+| `rl_cols` | 3 600 | 8 500 | render |
+| `ds_obj` | 3 200 | 7 200 | display_objs |
 | `ds_edge_test` | 2 000 | 6 300 | display_simple |
 | `dh_pf` | 2 300 | 4 900 | dh_pf |
 | `move_objects` | 1 200 | 2 300 | game |
 | `snd_fill` | 2 800 | 2 800 | sound |
 | `pk_channel` | 1 200 | 2 800 | sound_pulses |
-| `rl_next` | 1 000 | 2 300 | spans |
 | `scroll_objects` | 400 | 1 000 | river_gen |
 | `dh_lists` | 1 300 | 1 300 | display_hits |
 | `draw_line` | 500 | 1 200 | river_gen |
 | `ay_out` | 1 200 | 1 200 | sound_ay_run |
 | `pk_g4` | 0 | 1 200 (~11 000 in einem Bild, wenn die Rakete klingt) | sound_pulses |
-| `render_line` (eigener Code) | 500 | 1 100 | render |
+| `render_line` (eigener Code) | 600 | 1 500 | render |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
 | `build_sprites` | 900 | 1 000 | sprites |
 | `obj_off` | 900 | 900 | sprites |
@@ -54,7 +54,7 @@ Die teuersten Routinen (A / B):
 | `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-Das schwerste Bild von B (~165 000, vor den letzten Änderungen an Anzeige und Objekten): der Ton ~43 000 (das Rauschen und die Rakete auf dem DAC: `pk_noise` ~10 600, `pk_g4` ~11 400), die neuen Flusszeilen ~35 000 (`rl_cols` ~25 600), das Platzieren und die Kantentests (`display`, `ds_obj`, `ds_edge_test`) ~36 000, die Kollisionen (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. `rl_cols` ist die teuerste Routine: sie füllt die ganze Zeile mit der Farbe des Ufers und dann das Wasser darüber.
+Das schwerste Bild von B (~165 000, vor den letzten Änderungen an Anzeige und Objekten): der Ton ~43 000 (das Rauschen und die Rakete auf dem DAC: `pk_noise` ~10 600, `pk_g4` ~11 400), die neuen Flusszeilen ~35 000 (`rl_cols` ~25 600), das Platzieren und die Kantentests (`display`, `ds_obj`, `ds_edge_test`) ~36 000, die Kollisionen (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. Das war, als `rl_cols` die ganze Zeile mit der Farbe des Ufers füllte und dann das Wasser darüber; jetzt wird jeder Takt einmal geschrieben, über `rl_unroll`, und die Zeilen kosten in B im Schnitt ~17 300 (vorher ~28 000).
 
 (`prof.py` nimmt den Namen einer Routine vom nächsten globalen Label unterhalb der Adresse,
 also kann ein Daten-Label direkt vor Code dessen Zeit bekommen; die Symbole von Seite 12 bei
@@ -128,8 +128,8 @@ Außerdem: die
 
 | Routine | aufgerufen | was und wie | A / B |
 |---|---|---|---|
-| `render_line` | `line_done` | Zuerst `line_bank`. Die Farbtakte 20–179 (`WINDOW_FIRST`) der Zeile in die Zeile A von Layer 2, nach ihren Zahlen: die ganze Zeile in der Uferfarbe (ihr Eintrag, `rl_sub`; bei einer blinkenden Zeile, `bg_s2` = 224, in der des Randes), darüber die Lücken des Wassers (`.gap`, Farbe 3), die Ränder (`.edges`: je 4 Takte zu beiden Seiten jeder Lücke, Farbe 2), das Innere einer kleinen Insel (eine Uferlücke: Farbe 2). Jedes mit `rl_cols` (Farbe A von Takt B bis Takt C auf Zeile L). Die Dekorationen sind Sprites (sprites.asm). In Seite 6. | 500 / 1 100 |
-| `rl_cols` | `render_line` | Farbe A über die Takte B bis C − 1 der Zeile L: 2 Spalten pro Takt, die Spalten hinunter geschrieben (Layer 2 ist spaltenweise gespeichert, Byte x·256 + y, 32 Spalten eine 8K-Seite; `inc h` die nächste Spalte), Seite für Seite in Slot 2 (`rl_next`). | 11 300 / 26 000 |
+| `render_line` | `line_done` | Zuerst `line_bank`. Die Farbtakte 20–179 (`WINDOW_FIRST`) der Zeile in die Zeile A von Layer 2, nach ihren Zahlen: die Uferfarbe (ihr Eintrag, `rl_sub`; bei einer blinkenden Zeile, `bg_s2` = 224, die des Randes) um die Lücken des Wassers (`.bank`: jeder Takt einmal geschrieben), die Lücken des Wassers (`.gap`, Farbe 3), die Ränder (`.edges`: je 4 Takte zu beiden Seiten jeder Lücke, Farbe 2), das Innere einer kleinen Insel (eine Uferlücke: Farbe 2). Jedes mit `rl_cols` (Farbe A von Takt B bis Takt C auf Zeile L). Die Dekorationen sind Sprites (sprites.asm). In Seite 6. | 600 / 1 500 |
+| `rl_cols` | `render_line` | Farbe A über die Takte B bis C − 1 der Zeile L: 2 Spalten pro Takt, die Spalten hinunter geschrieben (Layer 2 ist spaltenweise gespeichert, Byte x·256 + y, 32 Spalten eine 8K-Seite; `inc h` die nächste Spalte), Seite für Seite in Slot 2; die Takte einer Seite durch einen Sprung in `rl_unroll` (16 Takte ausgerollt, betreten an seinem Ende weniger 4 Bytes pro Takt: 22 Prozessortakte pro Takt). | 3 600 / 8 500 |
 | `line_bank` | `render_line` | Wie bei TS-Conf (tsconf/CODE.de.md): `lineBankColour` des C++-Ports, nur berechnet, wenn es sich ändern kann, an einer Brücke (`road_row`, geführt von `place_object`, `restore_checkpoint` und `scroll_objects`); eine neue Farbe setzt `rl_sub`, ihren Eintrag: 1, dann 4–10. In bank_colours.asm (Seite 6). | 50 (nach einer Brücke: 30) |
 | `bank_init` | `start` (Seite 7, nach `panel_init`) | Die Farben des Ufers, jede einmal: $D2, $D6, die der 20 Straßenzeilen (`bank_cols`, `bank_n`, höchstens 8), die Einträge 1, dann 4–10 von Layer 2 (`bank_set`). | einmal |
 | `bank_set` | `bank_init`, `apply` | Die Ufereinträge von Layer 2: ihre Farben (E = 1) oder schwarz (E = 0, die Farben aus: `apply`, wenn sich `show_bank` ändert, `ap_bank_on`). | |

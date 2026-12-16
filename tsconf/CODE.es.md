@@ -149,8 +149,7 @@ El orden común del fotograma está en «El orden en el fotograma» en [../CODE.
 
 El código del juego, un solo archivo para las dos máquinas; lo que difiere va bajo `ifdef NEXTBUILD` (el Next) o `ifndef NEXTBUILD`:
 
-- `river_gen.asm`, `panel.asm`, `display.asm`, `display_simple.asm`, `display_hits.asm`, `dh_pf.asm`, `vars.inc`, `font.inc`, `random.inc`, `poly.inc`: iguales para ambas.
-- `spans.asm`: `rl_next` (la ayuda de `render_line` del Next) solo en el Next.
+- `river_gen.asm`, `panel.asm`, `display.asm`, `display_simple.asm`, `display_hits.asm`, `dh_pf.asm`, `spans.asm`, `vars.inc`, `font.inc`, `random.inc`, `poly.inc`: iguales para ambas.
 - `game.asm`: `tm_colour` escribe aquí BORDER (una entrada de CRAM: `TM_*` son las entradas libres del grupo 11 desde la 2, sus colores los pone `tm_cram`), y `TM_COLOUR` lo llama solo mientras T está activo; `push_line` mueve `scroll` en un anillo de 512 líneas (9 bits) y dibuja en la línea de la imagen `scroll + RIVER_TOP`.
 - `play.asm`: `clear_layer2_page` cada máquina tiene el suyo (aquí en river_raid.asm, el DMA); `read_input` aquí sin CAPS + 1 (no hay 60 Hz), CAPS + 2 (sonido apagado), el segundo Kempston y el mando de Mega Drive; su CAPS + 3 pasa por turno tres velocidades (14, 7, 3,5 MHz), también en el Covox (`cpu_spd`: a 3,5 `cvx_frame` no hace muestras, todo el sonido en el primer AY).
 - `sound.asm`: aquí solo `sound_driver` y `sound_random`; el `pokey_frame` del Next y el DMA van bajo `ifdef NEXTBUILD`.

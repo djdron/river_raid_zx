@@ -101,7 +101,6 @@ touches nothing on the line.
 | routine | called | what and how | A / B |
 |---|---|---|---|
 | `spans_clear` | `start_attract`, `new_game` | Nothing on any line: the first gap of each kind all of it (a page at a time; the second is never looked at then). | |
-| `rl_next` | `rl_cols` | The next page of Layer 2 into slot 2 (here: page 4 is full). | 1 000 / 2 300 |
 
 ## display_simple.asm: the objects placed, their collisions
 

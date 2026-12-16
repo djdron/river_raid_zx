@@ -120,8 +120,7 @@ TS-Conf 移植のコードを読みたい、あるいは速くしたい Z80 プ�
 
 ゲームのコード、両機種で 1 つのファイル；違いは `ifdef NEXTBUILD`（Next）か `ifndef NEXTBUILD` の下：
 
-- `river_gen.asm`、`panel.asm`、`display.asm`、`display_simple.asm`、`display_hits.asm`、`dh_pf.asm`、`vars.inc`、`font.inc`、`random.inc`、`poly.inc`：両方で同じ。
-- `spans.asm`：`rl_next`（Next の `render_line` の補助）は Next だけ。
+- `river_gen.asm`、`panel.asm`、`display.asm`、`display_simple.asm`、`display_hits.asm`、`dh_pf.asm`、`spans.asm`、`vars.inc`、`font.inc`、`random.inc`、`poly.inc`：両方で同じ。
 - `game.asm`：`tm_colour` はここでは BORDER に書く（CRAM のエントリ：`TM_*` はグループ 11 の 2 以降の空きエントリで、色は `tm_cram` が設定）、`TM_COLOUR` は T がオンの間だけそれを呼ぶ；`push_line` は `scroll` を 512 ライン（9 ビット）のリングで進め、画面の `scroll + RIVER_TOP` 行に描く。
 - `play.asm`：`clear_layer2_page` は機種ごとに独自（ここでは river_raid.asm、DMA）；ここの `read_input` には CAPS + 1（60 Hz なし）、CAPS + 2（サウンドオフ）、2 つ目の Kempston、メガドライブのパッドがない；その CAPS + 3 は 3 つの速さ（14、7、3.5 MHz）を順に切り替え、Covox のときも同じ（`cpu_spd`：3.5 では `cvx_frame` がサンプルを作らず、すべての音を最初の AY で）。
 - `sound.asm`：ここでは `sound_driver` と `sound_random` だけ；Next の `pokey_frame` と DMA は `ifdef NEXTBUILD` の下。

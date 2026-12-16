@@ -75,7 +75,7 @@ Port na Pentagona 128 (Z80 3,5 MHz, 128K, jeden AY, TR-DOS): własne pliki, Make
 | `src/next/display_objs.asm` | `ds_obj`: dwa sprite'y obiektu na miejscu jego slotu (strona 4, w luce wyrównania palety) |
 | `src/display.asm` | `RIVER_FIRST` i `display_simple.asm` (starego modelu taktów DLI już nie ma: wzorcem dla testów jest port C++) |
 | `src/next/sprites.asm` | lista sprite'ów, zawsze te same sprite'y (dekoracje po 6, obiekty po 2 na slot, gracze i rakiety; ukryte niewidoczne), dekoracje (`deco_add`, `deco_frame`), gracze (`build_sprites`), lista Coppera (część panelu), `apply` (lista wysyłana w całości), `panel_frame` (zmienione znaki panelu, pierścień i sprite przewijanego napisu, wskazówka i logo) |
-| `src/spans.asm` | `spans_clear` (jeszcze bez liczb wierszy), `rl_next` (dla render_line: strona 4 jest pełna); liczby każdego wiersza rzeki, przerwy wody (`eg_*`) i brzegu (`bg_*`), pisze `draw_line` wprost z generatora |
+| `src/spans.asm` | `spans_clear` (jeszcze bez liczb wierszy); liczby każdego wiersza rzeki, przerwy wody (`eg_*`) i brzegu (`bg_*`), pisze `draw_line` wprost z generatora |
 | `src/next/load_rom.asm` | czytanie `River_Raid.rom` przy starcie (strona 7) |
 | `src/next/render.asm` | wiersz rzeki w Layer 2 według jego liczb: cały wiersz kolorem brzegu (jego wpis, `line_bank`), przerwy wody, krawędzie, środek małej wyspy (`rl_cols`); dekoracje to sprite'y |
 | `src/next/bank_colours.asm`, `src/next/copper_panels.asm` | wpis koloru brzegu każdego nowego wiersza (`line_bank`), wpisy brzegu w Layer 2 (`bank_set`), lista Coppera (`build_copper`); część listy dla panelu w obu standardach (strona 7, kopiowana przez `tv_setup`) |
