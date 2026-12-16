@@ -123,11 +123,10 @@ restart:
 ; rest, the picture ready (pic_start)
 ; (the picture from PIC_AT: what comes before it about PIC_BASE + PIC_SPRITE ticks a sprite,
 ; the picture's, the sprites' count in it: a wait for the rest; tools/beam.py)
-	ifdef ZX128
-PIC_AT		equ 19000		; (the 128K: its beam 3600 ticks earlier, 228 a line)
-	else
+; PIC_AT by the machine (int_init: its frame's length): the Pentagon's, the 128K's (its beam
+; 3600 ticks earlier, 228 a line)
 PIC_AT		equ 24000
-	endif
+PIC_AT_128	equ 19000
 PIC_BASE	equ 8440
 PIC_SPRITE	equ 1100
 PIC_BLACK	equ 2500
@@ -155,11 +154,11 @@ K = 0
 K = K + 1
 	edup
 	assert SLOTS + 5 == SPR_N && SE_SIZE == 8
-	ld hl,(PIC_AT - PIC_BASE) / 26	; (26 ticks a wait: less PIC_SPRITE a sprite; an all black
+pic_at	ld hl,(PIC_AT - PIC_BASE) / 26	; (26 ticks a wait: less PIC_SPRITE a sprite; an all black
 	ld a,(pc_black)			; picture's rows quicker: PIC_BLACK more)
 	or a
 	jr z,5F
-	ld hl,(PIC_AT + PIC_BLACK - PIC_BASE) / 26
+pic_atb	ld hl,(PIC_AT + PIC_BLACK - PIC_BASE) / 26
 5:	ld de,-PIC_SPRITE / 26
 	ld a,(gf_busy)			; (a reset's frame: its display none of the sprites' work,
 	or a				; the players' entries left as they were)
@@ -381,7 +380,7 @@ eg_tables_end:
 edge_tables_end:
 	ifndef TEST
 	org edge_lo			; load_rom (from BASIC, the start's first: before these are
-	ifdef ZX128			; made) over edge_*
+	ifdef TAPE			; made) over edge_*; the tape's (-DTAPE) or the disk's
 	include "load_tap.asm"
 	else
 	include "load_rom.asm"
@@ -450,7 +449,9 @@ gf_extra:
 	ld (gf_fit),a
 	ret
 
-; The IM 2 table (lt_install's, the late code in: over the start's code)
+; The IM 2 table (lt_install's, the late code in: over the start's code); then the machine by
+; its frame (from an INT to the next: 18 ticks a count, bank 0's not slowed): a Pentagon's
+; 71680 ticks (3982), a 128K's 70908 (3939): below 3960 PIC_AT_128's (pic_at, pic_atb)
 int_init:
 	ld hl,INT_TABLE
 	ld de,INT_TABLE + 1
@@ -459,6 +460,27 @@ int_init:
 	ldir
 	ld a,high INT_TABLE
 	ld i,a
+	ld hl,.first			; (the INT's JP: here, then .second, then irq again)
+	ld (INT_AT + 1),hl
+	ei
+	halt
+.first	pop hl				; (the HALT's return: past it)
+	ld hl,.second
+	ld (INT_AT + 1),hl
+	ld hl,0
+	ei
+.count	inc hl
+	jr .count
+.second	pop de				; (.count's)
+	ld de,irq
+	ld (INT_AT + 1),de
+	ld de,-3960
+	add hl,de
+	ret c				; (the Pentagon's)
+	ld hl,(PIC_AT_128 - PIC_BASE) / 26
+	ld (pic_at + 1),hl
+	ld hl,(PIC_AT_128 + PIC_BLACK - PIC_BASE) / 26
+	ld (pic_atb + 1),hl
 	ret
 
 

@@ -385,6 +385,9 @@ int runDisk(int argc, char **argv) {
 	std::printf("the disk: the program started %ld times, load_rom %ld (disk errors %ld); %ld pictures shown", starts, loads, diskErrors, shows);
 	if (firstShown >= 0) std::printf(", the first after %lld of the machine's frames", firstShown / kFrameTicks);
 	std::printf("; PC %04X\n", comp->cpu->regPC);
+	{ const uint16_t at = uint16_t(symbol(dir, "pic_at") + 1);
+	  const int w = readZ80(comp, at) | readZ80(comp, uint16_t(at + 1)) << 8;
+	  std::printf("the picture's wait: %d (PIC_AT %s)\n", w, w == (19000 - 8440) / 26 ? "the 128K's" : "the Pentagon's"); }
 	writeScreen(comp->mem->ramData, (comp->p7FFD & 8) ? 7 : 5, argv[5]);   // (the screen shown)
 	return shows ? 0 : 1;
 }
@@ -444,6 +447,9 @@ int runTape(int argc, char **argv) {
 		int same = 0;
 		for (int a = 0; a < 257; a++) same += readZ80(comp, uint16_t(i << 8 | 0) + a) == readZ80(comp, uint16_t(i << 8));
 		std::printf("IM 2: I %02X, its table %d of 257 bytes %02X\n", i, same, readZ80(comp, uint16_t(i << 8)));
+		const uint16_t at = uint16_t(symbol(dir, "pic_at") + 1);   // (int_init's: by the frame)
+		std::printf("the picture's wait: %d (PIC_AT %s)\n", readZ80(comp, at) | readZ80(comp, uint16_t(at + 1)) << 8,
+			(readZ80(comp, at) | readZ80(comp, uint16_t(at + 1)) << 8) == (19000 - 8440) / 26 ? "the 128K's" : "the Pentagon's");
 	}
 	writeScreen(comp->mem->ramData, (comp->p7FFD & 8) ? 7 : 5, argv[5]);
 	return shows ? 0 : 1;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A tape (.tap) with the ZX Spectrum 128K's build (-DZX128): each block its length (2 bytes),
+"""A tape (.tap) with the ZX Spectrum 128K's build (-DTAPE): each block its length (2 bytes),
 its flag (0 a header, $FF data), its bytes, their XOR with the flag.
 
 usage: mktap.py <build dir> <out.tap> [River_Raid.rom]
