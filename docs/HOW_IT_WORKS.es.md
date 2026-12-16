@@ -16,7 +16,7 @@ El **Next** tiene un chip de vídeo mucho más generoso: una capa de fondo a tod
 
 **TS-Conf** es una configuración del chip de vídeo de la placa ZX Evolution (Pentevo): una imagen de fondo de 16 o 256 colores que el hardware sabe desplazar, dos capas de tiles, hasta 85 sprites de cualquier tamaño hasta 64×64 puntos (pero ninguno se puede estirar), su propio DMA para copiar memoria rápido y una interrupción que se puede poner en cualquier línea de la pantalla. No tiene Copper. Su sonido suele ser una *General Sound*: una tarjeta con su propio Z80 y cuatro DAC de 8 bits. O un *Covox*: un simple DAC de 8 bits en un puerto, que el procesador principal tiene que alimentar él mismo, número a número.
 
-El **Pentagon 128** es un clon del Spectrum 128 al que no se le ha añadido nada: una pantalla de 256×192 puntos, cada punto un bit, blanco o negro (color solo en cuadros de 8×8), sin sprites, sin desplazamiento, sin Copper, sin DMA y con un chip de sonido AY. Lo único que sabe hacer es dejar que el procesador escriba en la memoria de la pantalla tan rápido como pueda. Nada frena al procesador cuando toca la memoria de la pantalla, así que cada ciclo cuenta igual.
+El **Pentagon 128** es un clon del Spectrum 128 al que no se le ha añadido nada: una pantalla de 256×192 puntos, cada punto un bit, blanco o negro (color solo en cuadros de 8×8), sin sprites, sin desplazamiento, sin Copper, sin DMA y con un chip de sonido AY. Lo único que sabe hacer es dejar que el procesador escriba en la memoria de la pantalla tan rápido como pueda. Nada frena al procesador cuando toca la memoria de la pantalla, así que cada ciclo cuenta igual. El **ZX Spectrum 128K**, que el Pentagon copia, ejecuta el mismo programa; allí el procesador espera cada vez que toca la memoria de la pantalla mientras el haz dibuja, así que al arrancar el programa mide la longitud de un fotograma para saber en qué máquina está y cuándo dibujar.
 
 Ni el Next ni TS-Conf pueden hacer lo que hace el Atari, reutilizar un sprite mientras se dibuja la imagen. Pero ninguno lo necesita: simplemente tienen sprites de sobra. El Pentagon no tiene sprites en absoluto, así que allí el programa dibuja él mismo en la imagen todo lo que se mueve. Así que los ports no copian lo que hacen los chips del Atari. Copian **lo que el Atari muestra**, y construyen la misma imagen con las piezas de cada máquina.
 
@@ -114,7 +114,7 @@ Calcular la onda tick a tick sería demasiado lento. En su lugar cada canal salt
 
 **En TS-Conf** el programa se arranca desde Wild Commander, que no le da ni carpeta ni DOS, así que lee la tarjeta SD por sí mismo (FAT16 o FAT32) y busca en ella River_Raid.rom, primero en la raíz y luego en cada carpeta. Mientras trabaja, la pantalla sigue negra. Sin el archivo lo dice en el centro de la pantalla, con la fuente y los colores del Atari, y tras pulsar una tecla vuelve a buscar.
 
-**En el Pentagon** el juego es un disco TR-DOS: el programa se carga a sí mismo, luego busca en las unidades A y B la imagen del cartucho como el archivo RIVERRAI.D, y la pide si no está.
+**En el Pentagon** el juego es un disco TR-DOS: el programa se carga a sí mismo, luego busca en las unidades A y B la imagen del cartucho como el archivo RIVERRAI.D, y la pide si no está. En el ZX Spectrum 128K es una cinta: la imagen del cartucho va en la cinta después del juego, y el programa la carga desde allí.
 
 ## El tiempo
 

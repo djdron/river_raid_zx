@@ -9,18 +9,22 @@ własne Pentagona (`src/pentagon/`). Procedury po kolei: [CODE.pl.md](CODE.pl.md
 
 ## Maszyna, tak jak jest używana
 - **Procesor**: Z80 3,5 MHz, 71 680 taktów na klatkę (320 linii po 224). Na Pentagonie nie ma
-  spowalniania: każdy bank jest tak samo szybki. Brak instrukcji Z80N.
+  spowalniania: każdy bank jest tak samo szybki. Brak instrukcji Z80N. ZX Spectrum 128K (+2)
+  wykonuje ten sam program: 70 908 taktów na ramkę (311 linii po 228), banki 1, 3, 5, 7 i
+  $4000-$7FFF zwalniają, gdy promień rysuje ekran (contention).
 - **Pamięć**: $4000-$7FFF to zawsze bank 5 (ekran A, potem zmienne, stos i RAM Atari od $6000),
   $8000-$BFFF zawsze bank 2 (program, kartridż od $A000); zmienia się tylko $C000-$FFFF: bank 0
-  (gra), 3 (kod linii rzeki i linii koloru), 7 (obrazki obiektów i ich mapy), 6 (obrazki graczy,
+  (gra), 6 (kod linii rzeki i linii koloru), 7 (obrazki obiektów i ich mapy), 3 (obrazki graczy,
   znaki panelu), 4 (klatki czołgu, kod kopiowany przy starcie), 1 (dekoracje). Bank włącza się
   zapisem całej wartości $7FFD na miejscu (`BANK n`: ROM 48K, ekran A, bank n): który bank jest
   włączony, nigdzie nie jest zapisane.
 - **Ekran**: tylko ekran A. Ekran B (bank 7) nigdy nie jest pokazywany: w jego pamięci są
   sprite'y.
-- **Przerwania**: IM 2 (tablica od $5B00, JP pod $5C5C). Wyłączone poza `EI` / `HALT` na
-  początku każdego cyklu i od logiki drugiej klatki do końca cyklu, gdzie `irq` je liczy
-  (`ints`, dla `gf_mode`).
+- **Przerwania**: IM 2 (tablica od $9C00, JP pod $5C5C). Wyłączone poza `EI` / `HALT` na początku
+  każdego cyklu i od logiki drugiej klatki do końca cyklu, gdzie `irq` je liczy (`ints`, dla
+  `gf_mode`). Tablica (257 bajtów $5C) jest wstawiana po starcie, na jego kod (`int_init`); do tego
+  czasu I zostaje takie, jak zostawił je BASIC (przerwania są wyłączone): I z $40-$7F daje na 128K
+  śnieg ULA.
 
 ## Cykl (`main_frame`)
 Obraz na każde 2 klatki gry albo na każde 3, dopóki 2 się nie mieszczą:
@@ -60,20 +64,22 @@ Początek promienia sprawdzono z układem klatki Pentagona w Xpeccy+ (448 × 320
 linii 287, punkcie 384; ekran od linii 48, punktu 74: 17 989 taktów); `beam.py` liczy od obsługi
 INT (`INT_AT`), 20-23 takty później, więc jego okna są o tyle ostrożniejsze, niż trzeba.
 
-Na Spectrum nic nie podaje czasu, więc czekanie przed rysowaniem liczy się z tego, co było
-przed nim: (`PIC_AT` 24 000 − `PIC_BASE` 8 440 − `PIC_SPRITE` 1 100 na sprite obrazu) taktów,
-26 na krok, przy 0 i mniej żadnego (licznik równy 0 dawał kiedyś 65 536 kroków, ~24 klatki);
-całkiem czarny obraz o 2 500 więcej (jego linie są szybsze niż promień, decyduje ostatnia). W
-klatce resetu sprite'ów się nie liczy. Praca przed obrazem przy tych samych sprite'ach bywa
-różna, więc wzór jest kompromisem: w obrazie zaczętym za wcześnie górne linie są zapisywane,
-zanim promień je przeczytał (szew: góra rzeki o klatkę za wcześnie), albo linia sprite'a
-przeczytana z nową rzeką, a sprite jeszcze nienarysowany (w tej klatce sprite'a brak: obiekty
-migoczą); obraz zaczęty późno wydłuża cykl. Cykl skraca tylko praca po początku obrazu;
-zaoszczędzone przed nim idzie w czekanie. 27 tras od mostu 50: 423 obrazy ze szwem, 292 z
-brakującym sprite'em z ~110 000; na mostach 1-10 żadnego. Mierzą to `PNBEAM` i `tools/beam.py`,
-czwarta kolumna `PNCYC` to czekanie każdego cyklu. Całkiem czarny obraz nie ma sprite'ów, a po
-nim pętla wydłuża go ponad klatkę (`PIC_BLACK_PAD`), by mijał następny INT jak inne (gra nie
-szybsza, gdy ekran jest czarny).
+Na Spectrum nic nie podaje czasu, więc czekanie przed rysowaniem liczy się z tego, co było przed
+nim: (`PIC_AT` 24 000 − `PIC_BASE` 8 440 − `PIC_SPRITE` 1 100 na sprite obrazu) taktów, 26 na krok,
+przy 0 i mniej żadnego (licznik równy 0 dawał kiedyś 65 536 kroków, ~24 klatki); całkiem czarny
+obraz o 2 500 więcej (jego linie są szybsze niż promień, decyduje ostatnia). W klatce resetu
+sprite'ów się nie liczy. Praca przed obrazem przy tych samych sprite'ach bywa różna, więc wzór jest
+kompromisem: w obrazie zaczętym za wcześnie górne linie są zapisywane, zanim promień je przeczytał
+(szew: góra rzeki o klatkę za wcześnie), albo linia sprite'a przeczytana z nową rzeką, a sprite
+jeszcze nienarysowany (w tej klatce sprite'a brak: obiekty migoczą); obraz zaczęty późno wydłuża
+cykl. Cykl skraca tylko praca po początku obrazu; zaoszczędzone przed nim idzie w czekanie. 27 tras
+od mostu 50: 423 obrazy ze szwem, 292 z brakującym sprite'em z ~110 000; na mostach 1-10 żadnego.
+Mierzą to `PNBEAM` i `tools/beam.py`, czwarta kolumna `PNCYC` to czekanie każdego cyklu. Całkiem
+czarny obraz nie ma sprite'ów, a po nim pętla wydłuża go ponad klatkę (`PIC_BLACK_PAD`), by mijał
+następny INT jak inne (gra nie szybsza, gdy ekran jest czarny). Na 128K promień jest ~3 600 taktów
+wcześniej, a linia trwa 228 taktów, więc tam `PIC_AT` to 19 000 (`PIC_AT_128`): przy starcie
+`int_init` liczy od jednego INT do następnego (18 taktów na krok: Pentagon ~3 982, 128K ~3 939) i
+poniżej 3 960 ustawia czekanie dla 128K.
 
 Zmierzona praca przed obrazem to ~7 300 + 1 000-1 150 taktów na sprite, a przy tych samych
 sprite'ach waha się o ±5 000: wzór jest za długi dla kilku sprite'ów (2 500-4 000 czekane na
@@ -84,6 +90,21 @@ wiedzieć, ile trwała ta praca: część obrazów zaczyna się za wcześnie, ic
 zanim promień je przeczytał (od mostu 80, niezniszczalny, 407 z 15 000, o ~470 taktów, najwyżej
 ~2 400, 10 linii; na mostach 1-10 133 z 4 500). Czwarta kolumna `PNCYC` to czekanie każdego
 cyklu.
+
+## ZX Spectrum 128K
+Ten sam program działa na ZX Spectrum 128K i +2, z taśmy (`river_raid.tap`). Zmierzone na 128K
+w Xpeccy+ (`PNMACHINE=ZX128`: jego układ ULA.128, jego contention), 27 tras od mostu 50:
+
+- Z czasami Pentagona: 8 020 szwów (na Pentagonie 423). Tam promień czyta linię r po
+  14 365 + 228 r taktach od INT; spowolniony obraz rysował się (mediana) 73 000 taktów (na
+  Pentagonie 61 300).
+- Najbardziej zwalniał kod linii wykonywany z banku 3: przeniesiony do banku 6 (obrazy graczy do
+  banku 3, czytane dużo rzadziej), z `PIC_AT` 19 000: 2 879 szwów; `pp_rows` przeniesione z
+  $6B00 do banku pierścienia: 2 124. Reszta to zapisy do ekranu, zwalniane na każdym 128K.
+- Teraz: gra 49,8 ramki na sekundę, 21,2 obrazu na sekundę (na Pentagonie 23,0), 2 081 szwów,
+  288 brakujących sprite'ów.
+- Śnieg ULA: z tablicą IM 2 pod $5B00 (I = $5B) każde odświeżanie czytało wolną pamięć, 8,2
+  miliona w grze; z tablicą pod $9C00 ani jedno.
 
 ## Rzeka
 - **Obraz linii** (`render_line`, w `push_line`): `rl_make` bierze liczby linii (przerwy wody i
@@ -97,18 +118,20 @@ cyklu.
   `PUSH BC` (BC = $FFFF, póki rysuje się obraz); 0 (woda): `PUSH AF`; inaczej
   `LD DE,nn` / `PUSH DE`. Potem `LD HL` z kodem poprzedniej linii (następnej linii ekranu) i
   `JP (IY)`. Najwyżej 65 bajtów.
-- **Pierścień**: bank 3, $C000-$F4FF; kod każdej linii po poprzednim (od początku znowu, gdzie
+- **Pierścień**: bank 6, $C000-$EFFF; kod każdej linii po poprzednim (od początku znowu, gdzie
   najdłuższa by się nie zmieściła), jego miejsce w `ln_lo` / `ln_hi` według numeru linii. Obraz
   potrzebuje 161 najnowszych; nowa linia zajmuje miejsce linii sprzed ~256.
 - **Kolor** (w kolorze: `colour_on`, klawisz C): blok 8 linii ma jedną linię atrybutów, liczoną
   na jego środkowej linii (`at_make`: pola brzegu zielone, pola z wodą błękitne, droga biała) i
   zamienianą w kod jak linia (`at_build`: `PUSH BC` zielony, `PUSH AF` błękitny, `LD DE,nn` /
-  `PUSH DE`), 32 miejsca od $F500 w banku 3. Obraz wykonuje je pierwsze (`at_go`, `at_rows`:
+  `PUSH DE`), 32 miejsca od $F500 w banku 6. Obraz wykonuje je pierwsze (`at_go`, `at_rows`:
   własne bloki); górne 16 linii rzeki jest czarnych.
-- **Obraz** (`pic_draw`): bank 3 włączony; jego pierwszy skok ustawia się, gdy zmienia się rodzaj
-  obrazu (`at_kind`: w kolorze linie koloru, inaczej od razu rzeka); BC $FFFF, AF 0; linie
-  0-159 przez blok (`pp_rows`, zrobione przy starcie: `LD SP` z końcem linii w ekranie A, `LD IY`
-  z następnym blokiem, `JP (HL)`), kod linii wypisuje ją i skacze z powrotem. Potem `spr_draw`.
+- **Obraz** (`pic_draw`): bank 6 włączony; jego pierwszy skok ustawia się, gdy zmienia się rodzaj
+  obrazu (`at_kind`: w kolorze linie koloru, inaczej od razu rzeka); BC $FFFF, AF 0; linie 0-159
+  przez blok (`pp_rows`, zrobione przy starcie: `LD SP` z końcem linii w ekranie A, `LD IY` z
+  następnym blokiem, `JP (HL)`), kod linii wypisuje ją i skacze z powrotem. Potem `spr_draw`. Bloki
+  są robione pod $6B00 i kopiowane pod $F000 banku 6, gdzie się wykonują ($4000-$7FFF na 128K
+  zwalnia).
 - **Dekoracje** (`dk_gen`, przy starcie, w banku 1): dla każdej szerokości (3, 4, 5, 6, 8, 10
   bajtów) i 4 przesunięć (pierwszy punkt 0, 4, 8, 12 w swoim słowie; nieparzyste przesunięcie
   bierze się jak następne parzyste, 2 punkty w lewo: `dk_find`) każdy rząd jest przechowywany jako
@@ -139,7 +162,7 @@ cyklu.
   pierwszego taktu (2, 1, 2, 1… albo 1, 2, 1, 2…), 3 bajty; podwójne 4 bajty; poczwórne 7. Linie
   obiektów według rozmiaru (sm_map1, sm_map2, sm_map4: linia r kształtów kartridża na j) w banku
   7: 168 pojedynczych linii × 16 bloków × 3 bajty, 40 podwójnych × 8 × 4, 80 poczwórnych × 8 × 7.
-  Klatki graczy bez pustych linii u góry i u dołu (`pl_make`, `pl_trim`) w banku 6: 207 linii ×
+  Klatki graczy bez pustych linii u góry i u dołu (`pl_make`, `pl_trim`) w banku 3: 207 linii ×
   16 × 3, rakieta × 8 × 4. Klatki czołgu z maską (jego punkty i sąsiednie) w banku 4 (`tk_make`).
   Linia pocisku na 16 sposobów w `bl_tab`, 2 punkty szerokości przy każdej parzystości.
 - **Według obrazka**: skład paliwa i samolot gracza zawsze według obrazka parzystych taktów
@@ -161,7 +184,7 @@ cyklu.
 ## Panel
 `pn_frame` (po każdej klatce gry): pozycje, które gra zmieniła (`pf_dirty`), a po resecie
 wszystkie po 10 na klatkę; `char_put` stawia znak szerokości 12 punktów na jego miejscu w ekranie
-A, 8 linii bez pętli: parzysty od bajtu (`pn_wfont`, poszerzony przy starcie w banku 6,
+A, 8 linii bez pętli: parzysty od bajtu (`pn_wfont`, poszerzony przy starcie w banku 3,
 `pn_widen`, każdy punkt po 2, 1, 2, 1…), nieparzysty od środka bajtu (`pn_wofont`: to samo
 przesunięte o 4 punkty przy starcie): ~1 000 taktów, wcześniej ~1 900. `needle_put` stawia
 wskazówkę paliwa przez OR, zapamiętując 20 bajtów pod nią (`pn_under`); gdy się przesuwa,
@@ -192,6 +215,10 @@ więcej na tej samej wysokości co na Atari. Rakieta (4-bitowy licznik POKEY) to
   wraca bez pytania TR-DOS (jego wyjście do BASIC-a jest przechwycone). Bez pliku komunikat,
   potem znowu po klawiszu. Potrzebna mu czcionka systemu ładuje się na tablice, które są
   wypełniane dopiero, gdy rzeka płynie.
+- **Taśma** (`tools/mktap.py`, budowana z `-DTAPE`): loader w BASIC-u (`CLEAR`, `LOAD "" CODE`,
+  `RANDOMIZE USR`) i spakowany program, jak na dysku; kartridż z taśmy (`load_tap.asm`:
+  LD-BYTES z ROM-u, następny blok długości 8192 bajtów, nagłówek przed nim pominięty).
+  `tools/rom2tap.py` dopisuje twój ROM na taśmę, `tools/rom2trd.py` na dysk (TRD lub SCL).
 - **Praca startu**: obrazki sprite'ów, znaki panelu, przesunięte dekoracje, klatki czołgu,
   odwrócone nieparzyste linie obrazków, most z ditheringiem; potem kod banku 4 trafia na swoje
   miejsce (`at_install`: `spr_draw`, kod koloru, szum AY), a na końcu `lt_install` kopiuje kod
@@ -286,7 +313,7 @@ linii koloru przez DJNZ; końce sprite'ów w `dh_lists` rozwinięte.
 - **Ciaśniejszy wzór czekania**: wolne obrazy mają już najmniejsze czekanie; zmniejszyłby tylko
   liczbę za wczesnych startów (wyżej) i przyspieszył szybkie obrazy.
 - **Rzędy dekoracji jako kod** (gotowe `LD DE,nn` / `PUSH DE`, kopiowane LDI do kodu linii zamiast
-  składane): z banku 1 do pierścienia w banku 3 nie da się kopiować wprost, więc pierścień
+  składane): z banku 1 do pierścienia w banku 6 nie da się kopiować wprost, więc pierścień
   przeniesiono na stronę $8000 (niżej). Tylko szerokość 10 (góra): najwolniejszy obraz jednej
   trasy na mostach 1-10 z przekroczeniem 2 012 → 1 718; wszystkie szerokości (jako dane tylko
   rzędy $FF i 0: 14 620 → 5 848 bajtów): w szumie. W wolnych obrazach dekoracja ma zwykle
@@ -298,8 +325,8 @@ linii koloru przez DJNZ; końce sprite'ów w `dh_lists` rozwinięte.
 - **`ds_edge_test` próbuje najpierw przerwy, w której obiekt był ostatnio**, najwęższą wodę każdej
   przerwy licząc tylko gdy trzeba: linie przerwy 1 zostawały w tyle, a przypadek uciętego końcem
   rzeki (który na nich polega) się gubił: wolniej.
-- **Pierścień linii na stronie $8000** (fabryka linii, jej tabele i kod koloru w banku 3, kod panelu
-  w banku 6, `spr_draw` w bankach 4, 6 i 7 pod tym samym adresem): przełączanie banków i droga do
+- **Pierścień linii na stronie $8000** (fabryka linii, jej tabele i kod koloru w banku 6, kod panelu
+  w banku 3, `spr_draw` w bankach 4, 6 i 7 pod tym samym adresem): przełączanie banków i droga do
   tabel banku 0 kosztują 200-300 taktów na nową linię; na 27 trasach mostów 1-10 33 wolne obrazy
   wobec 27, łączne przekroczenie 100 100 taktów wobec 83 400. Wycofane.
 - **Rząd dekoracji prosto z banku 1** do kodu linii: kopia do `rl_buf` to 32 takty na słowo;

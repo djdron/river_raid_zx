@@ -16,7 +16,7 @@ The **Next** has a much more generous video chip: a full-colour background layer
 
 **TS-Conf** is a set-up of the ZX Evolution (Pentevo) board's video chip: a background picture in 16 or 256 colours that the hardware can scroll, two layers of tiles, up to 85 sprites of any size up to 64×64 dots (but none can be stretched), its own DMA for copying memory fast, and an interrupt that can be set to come at any line of the screen. It has no Copper. Its sound is usually a *General Sound*: a card with a Z80 of its own and four 8-bit DACs. Or a *Covox*: a plain 8-bit DAC on a port, which the main processor itself has to feed, number by number.
 
-The **Pentagon 128** is a clone of the Spectrum 128 with nothing added: one screen of 256×192 dots, each dot one bit, white or black (colour only in 8×8 squares), no sprites, no scrolling, no Copper, no DMA, and one AY sound chip. All it can do is let the processor write into the screen's memory as fast as the processor can. Nothing slows the processor down when it touches the screen's memory, so every tick counts the same.
+The **Pentagon 128** is a clone of the Spectrum 128 with nothing added: one screen of 256×192 dots, each dot one bit, white or black (colour only in 8×8 squares), no sprites, no scrolling, no Copper, no DMA, and one AY sound chip. All it can do is let the processor write into the screen's memory as fast as the processor can. Nothing slows the processor down when it touches the screen's memory, so every tick counts the same. The **ZX Spectrum 128K**, which the Pentagon copies, runs the same program; there the processor waits whenever it touches the screen's memory while the beam draws, so at the start the program measures a frame's length to know which machine it is on and when to draw.
 
 Neither the Next nor TS-Conf can do what the Atari does, re-using a sprite while the picture is being drawn. But neither needs to: they simply have enough sprites. The Pentagon has no sprites at all, so there the program draws everything that moves into the picture itself. So the ports do not copy what the Atari's chips do. They copy **what the Atari shows**, then build the same picture from each machine's parts.
 
@@ -114,7 +114,7 @@ Working the wave out tick by tick would be far too slow. Instead each channel ju
 
 **On TS-Conf** the program is started from Wild Commander, which gives it neither a folder nor a DOS, so it reads the SD card itself (FAT16 or FAT32) and searches it for River_Raid.rom, the root first, then every folder. While it works, the screen stays black. Without the file it says so in the middle of the screen, in the Atari's font and colours, and looks again after a key.
 
-**On the Pentagon** the game is a TR-DOS disk: the program loads itself, then looks on drives A and B for the cartridge's image as the file RIVERRAI.D, and asks for it if it is not there.
+**On the Pentagon** the game is a TR-DOS disk: the program loads itself, then looks on drives A and B for the cartridge's image as the file RIVERRAI.D, and asks for it if it is not there. On the ZX Spectrum 128K it is a tape: the cartridge's image goes on the tape after the game, and the program loads it from there.
 
 ## Time
 

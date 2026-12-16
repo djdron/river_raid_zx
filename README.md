@@ -3,7 +3,7 @@
 English | [Русский](README.ru.md) | [Українська](README.uk.md) | [Deutsch](README.de.md) | [Polski](README.pl.md) | [Italiano](README.it.md) | [Español](README.es.md) | [中文](README.zh.md) | [日本語](README.ja.md)
 
 River Raid (Activision, Atari 8-bit, 1983, by Carol Shaw) on today's ZX Spectrum machines:
-the **ZX Spectrum Next** and **TS-Conf** (ZX Evolution / Pentevo), and on the **Pentagon 128**.
+the **ZX Spectrum Next** and **TS-Conf** (ZX Evolution / Pentevo), and on the **Pentagon 128** and the **ZX Spectrum 128K**.
 All are built on the C++
 port in [djdron/river_raid](https://github.com/djdron/river_raid), which works out how the
 original does everything and is checked against it frame by frame. The game's logic is the
@@ -16,10 +16,10 @@ run time.
 
 ## The ports
 
-| | [ZX Spectrum Next](next/README.md) | [TS-Conf](tsconf/README.md) (ZX Evolution / Pentevo) | [Pentagon 128](pentagon/README.md) |
+| | [ZX Spectrum Next](next/README.md) | [TS-Conf](tsconf/README.md) (ZX Evolution / Pentevo) | [Pentagon 128 / ZX Spectrum 128K](pentagon/README.md) |
 |---|---|---|---|
-| File | `river_raid.nex` (opened in the Browser) | `river_raid.spg` (started from Wild Commander) | `river_raid.scl`, a TR-DOS disk (`RUN "RIVERRAI"`) |
-| The ROM | `River_Raid.rom` in the same folder as the .nex | `River_Raid.rom` anywhere on the SD card (FAT16/32) | `RIVERRAI.D` on the disk in drive A or B |
+| File | `river_raid.nex` (opened in the Browser) | `river_raid.spg` (started from Wild Commander) | `river_raid.scl`, a TR-DOS disk (`RUN "RIVERRAI"`); `river_raid.tap` on the 128K (Tape Loader) |
+| The ROM | `River_Raid.rom` in the same folder as the .nex | `River_Raid.rom` anywhere on the SD card (FAT16/32) | `RIVERRAI.D` on the disk in drive A or B; on the tape, a CODE file after the game |
 | The river | Layer 2, each line's bank dots drawn in its colour's entry (one palette) | the 16-colour mode scrolled by the hardware, each line's bank dots drawn in its colour's entry (one palette) | the Spectrum's screen, in colour by its attributes (or black and white, C): each line made once into code that pushes it, a picture every 2 frames drawn behind the beam |
 | Enemies, plane, missiles | sprites | sprites | drawn over the river (their pictures made at the start, moved already) |
 | The panel, scrolling line | the tilemap | tile layer 1 (as the Next's tilemap), sprites | the panel's characters; no scrolling line or logo |
@@ -38,8 +38,8 @@ real hardware yet: all are checked on the emulator
 ## Getting it
 
 The programs are built on GitHub at every push:
-[Actions](https://github.com/djdron/river_raid_zx/actions), the workflow `build`, its three artifacts: `river_raid.nex`,
-`river_raid.spg` and `river_raid.scl`. You need your own `River_Raid.rom`: the
+[Actions](https://github.com/djdron/river_raid_zx/actions), the workflow `build`, its four artifacts: `river_raid.nex`,
+`river_raid.spg`, `river_raid.scl` and `river_raid.tap`. You need your own `River_Raid.rom`: the
 cartridge image, 8192 bytes, no header (as the C++ port uses). Without it a message asks for
 it, and after a key the program looks again.
 
@@ -72,7 +72,7 @@ with the original cartridge itself, run on libatari800 (`make -C src/next check-
 
 ```
 make deps          # sjasmplus, the C++ port and Xpeccy+ into deps/ (git, a C/C++ compiler, make, cmake, zlib)
-make               # all: src/next/build/river_raid.nex, src/tsconf/build/river_raid.spg, src/pentagon/build/river_raid.scl
+make               # all: src/next/build/river_raid.nex, src/tsconf/build/river_raid.spg, src/pentagon/build/river_raid.scl, river_raid.tap
 make -C src/next   # only the Next's (make -C src/tsconf, make -C src/pentagon: only theirs)
 ```
 
@@ -87,7 +87,7 @@ Building needs only sjasmplus; the checks need the rest and your ROM at `rom/Riv
 | `src/tsconf/` | TS-Conf's own code, its Makefile, tools and checks, the General Sound's program in `gs/` ([tsconf/README.md](tsconf/README.md)) |
 | `src/pentagon/` | the Pentagon's own code, its Makefile, tools and checks ([pentagon/README.md](pentagon/README.md)) |
 | `Makefile`, `tools/` | `make` and `make check` for all the ports, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
-| `.github/workflows/build.yml` | the build on GitHub: the .nex, the .spg and the .scl |
+| `.github/workflows/build.yml` | the build on GitHub: the .nex, the .spg, the .scl and the .tap |
 | [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) | how the Atari's picture, collisions and sound are made on the Next, on TS-Conf and on the Pentagon, for everyone |
 | [next/NOTES.md](next/NOTES.md) | how the Next's program is done and what was found, with numbers |
 | [tsconf/NOTES.md](tsconf/NOTES.md) | the TS-Conf port's own: the board, the INT, the General Sound and the Covox, the start, with numbers |

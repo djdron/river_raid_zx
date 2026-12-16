@@ -15,16 +15,16 @@ hier Routine für Routine beschrieben, mit seinen Kosten. Der Überblick steht i
 
 | | ZX Spectrum Next / TS-Conf | Pentagon 128 |
 |---|---|---|
-| CPU | 28 / 14 MHz | Z80 mit 3,5 MHz, 71 680 Takte pro Frame, ohne Bremsung |
+| CPU | 28 / 14 MHz | Z80 mit 3,5 MHz, 71 680 Takte pro Frame, ohne Bremsung; der ZX Spectrum 128K: 70 908, gebremst (Contention) |
 | Frame | ein Spiel-Frame pro Frame, das Bild sofort eingeschaltet (`apply`) | 2 Spiel-Frames pro Bild: HALT, Arbeit, das Bild hinter dem Strahl mit abgeschalteten Interrupts (`main_frame`) |
 | Speicher | 8K- oder 16K-Fenster überall | $4000 Bank 5 und $8000 Bank 2 fest; nur $C000 wechselt (`BANK n`: der $7FFD-Wert an Ort und Stelle ausgegeben) |
-| Der Fluss | eine Farbschicht, von der Hardware gescrollt, eine neue Zeile in ihre Zeile geschrieben | der Spectrum-Bildschirm: jede Zeile einmal zu Code gemacht, der ihre 30 Bytes schreibt (Bank 3); ein Bild führt 160 davon aus |
+| Der Fluss | eine Farbschicht, von der Hardware gescrollt, eine neue Zeile in ihre Zeile geschrieben | der Spectrum-Bildschirm: jede Zeile einmal zu Code gemacht, der ihre 30 Bytes schreibt (Bank 6); ein Bild führt 160 davon aus |
 | Die Farbe des Ufers zeilenweise | ein Paletteneintrag pro Farbe | Attribute, eine Zeile pro 8 Zeilen, wie die Zeilen zu Code gemacht (in Farbe; C: schwarzweiß) |
-| Sprites | Hardware-Sprites | per OR / XOR / Maske über den Fluss gelegt, ihre Bilder beim Start gestreckt und verschoben (Bänke 7, 6, 4) |
+| Sprites | Hardware-Sprites | per OR / XOR / Maske über den Fluss gelegt, ihre Bilder beim Start gestreckt und verschoben (Bänke 7, 3, 4) |
 | Die Anzeige | Tilemap / Tile-Schicht 1, Laufschrift, Logo | 3 Zeichenzeilen in den Bildschirmzeilen 160-191, bei Änderung geschrieben; ohne Laufschrift und Logo |
 | Ton | POKEY emuliert (DAC, General Sound, Covox), die Töne auf dem AY | alles auf einem AY: die Töne, die Geräusche über einen tiefen Ton (`src/ay_one.asm`, `src/sound_ay_noise.asm`) |
-| Cartridge | esxDOS / SD-Karte | TR-DOS: RIVERRAI.D in Laufwerk A oder B |
-| Werkzeuge | `nxcheck`, `tscheck` | `pncheck` (der Pentagon-Kern aus Xpeccy+), `tools/over.py`, `tools/slow.py`, `tools/cycles.py`, `tools/beam.py` |
+| Cartridge | esxDOS / SD-Karte | TR-DOS: RIVERRAI.D in Laufwerk A oder B; das Band: der nächste Block (`load_tap.asm`) |
+| Werkzeuge | `nxcheck`, `tscheck` | `pncheck` (der Pentagon-Kern aus Xpeccy+), `tools/over.py`, `tools/slow.py`, `tools/cycles.py`, `tools/beam.py`; `PNMACHINE=ZX128`, `-tap`: auf Xpeccy+s 128K |
 
 ## Zahlen
 
@@ -37,7 +37,7 @@ daneben das mittlere Bild.
 
 | Prozedur | langsam | Mittel | Datei |
 |---|---|---|---|
-| der Code der Zeilen (die Zeilen des Flusses) | 38 700 | 37 000 | (Bank 3) |
+| der Code der Zeilen (die Zeilen des Flusses) | 38 700 | 37 000 | (Bank 6) |
 | `spr_draw` | 17 500 | 13 400 | spr_draw |
 | `display` | 11 300 | 7 900 | display_simple (gemeinsam) |
 | `dh_pf` | 5 200 | 4 400 | dh_pf (gemeinsam) |
@@ -61,7 +61,7 @@ daneben das mittlere Bild.
 | `dk_putb` | 1 000 | 100 | render |
 
 (`over.py` benennt eine Routine nach dem nächsten globalen Label unter der Adresse; der Code in
-Bank 3 ist „the lines' code“, der in den Blöcken „(pic_draw blocks)“. Der späte Code liegt, wo der
+Bank 6 ist „the lines' code“, der in den Blöcken „(pic_draw blocks)“. Der späte Code liegt, wo der
 des Starts war: `symmap.py` lässt dort die Labels des Starts weg (außer denen von
 render_late.asm) und nennt die Bereiche der Abbilder Daten. Die Arbeit des Starts zählt im ersten
 Bild: weglassen.) `PNCYC=file` schreibt Frames, Arbeit und Warten jedes Zyklus, und
@@ -77,23 +77,24 @@ Bilder über die Seeds 1-27 des erfundenen Spielers: eine Route zeigt nur ihre e
 | Adresse | Bank | was |
 |---|---|---|
 | $4000-$5AFF | 5 | Bildschirm A |
-| $5B00-$5C00 | 5 | die IM-2-Tabelle (257 Bytes $5C), der JP des Interrupts bei $5C5C |
+| $5B00-$5C5B | 5 | frei (die IM-2-Tabelle liegt bei $9C00); der JP des INT bei $5C5C |
 | $5C01-$5EBF | 5 | `rl_mask2`, `rl_mask` (auf der Seite von `rl_buf`), `rl_buf`, Variablen, `ay_regs`, `ay_fpal`, `pl_trim`, `spr_tab` (bei $5E00), `bl_tab` |
 | $5F00-$5FFF | 5 | der Stack |
-| $6000-$7FFF | 5 | das RAM des Atari (sein $0000-$1FFF); in seinen Lücken `ln_lo`, `ln_hi` ($0100, $0200), `rl_dots` ($0300), die Variablen des gemeinsamen Codes (`vars_shared.asm`, $0400-$04BF), `ov_exp4` ($0600), Kollisionstabellen (HT, $0A00, $1000-$1FFF), `pp_rows` ($0B00-$0FFF) |
-| $8000-$93F4 | 2 | das Programm: Frame, Bild, Zeilen, Variablen; `ov_exp2` ($8D00), `cq_pieces` ($9000) |
-| $93F5-$9C23 | 2 | später Code (`render_late.asm`, am Ende des Starts aus Bank 4 kopiert) |
-| $93F5-$9DD0 | 2 | Code und Tabellen des Starts (bis der späte Code darüber kommt) |
+| $6000-$7FFF | 5 | das RAM des Atari (sein $0000-$1FFF); in seinen Lücken `ln_lo`, `ln_hi` ($0100, $0200), `rl_dots` ($0300), die Variablen des gemeinsamen Codes (`vars_shared.asm`, $0400-$04BF), `ov_exp4` ($0600), Kollisionstabellen (HT, $0A00, $1000-$1FFF), `PP_BUILD` ($0B00-$0FFF) |
+| $8000-$93F7 | 2 | das Programm: Frame, Bild, Zeilen, Variablen; `ov_exp2` ($8D00), `cq_pieces` ($9000) |
+| $93F8-$9BDA | 2 | später Code (`render_late.asm`, am Ende des Starts aus Bank 4 kopiert) |
+| $93F8-$9DE1 | 2 | Code und Tabellen des Starts (bis der späte Code darüber kommt) |
+| $9C00-$9D00 | 2 | die IM-2-Tabelle (257 Bytes $5C), nach dem Start eingesetzt (`int_init`) |
 | $9E00-$9FFF | 2 | `sd_rlo`, `sd_rhi`: das erste Byte jeder Bildschirmzeile |
 | $A000-$A333 | 2 | `spr_draw`, dann der Farbcode (`colour_a.asm`) und `at_rows` ($A45E) bis $A4FF |
 | $A500-$A7FF | 2 | `sx_dot` (der Punkt eines Takts), `ay_noise` ($A600), `dk_tab` ($A700) |
 | $A800-$B3FF | 2 | `cq_road`: die Uferstücke nach dem Farbton des Ufers (vorher Tabellen des Starts) |
 | $B400-$B48C | 2 | die Variablen der Farbe und ihr Stack, `ay_shown` |
 | $B48D-$BFFF | 2 | die Daten des Cartridge |
-| $C000-$FC5F | 0 | zuerst die Tabellen der Zeilen, nichts von der Bank fürs Ausrichten verloren (`eg_*` mit dem Font des OS darunter beim Start, `bg_*`, `edge_*` mit `load_rom` darunter, `rnd_tab`, `pd_*` mit `pn_font` darunter beim Start), das Spiel ab $D000, die Variablen, `collide` ($FAF4) |
-| $C000-$FEFF | 3 | der Code der Flusszeilen (der Ring, bis $F4FF), der Code der Farbzeilen (`AT_SLOTS`, $F500) |
+| $C000-$FD53 | 0 | zuerst die Tabellen der Zeilen, nichts von der Bank fürs Ausrichten verloren (`eg_*` mit dem Font des OS darunter beim Start, `bg_*`, `edge_*` mit `load_rom` darunter, `rnd_tab`, `pd_*` mit `pn_font` darunter beim Start), das Spiel ab $D000, die Variablen, `int_init` ($FAD3), `collide` ($FB35), `ds_obj` ($FCA1) |
+| $C000-$FEFF | 6 | der Code der Flusszeilen (der Ring, bis $EFFF), `pp_rows` ($F000), der Code der Farbzeilen (`AT_SLOTS`, $F500) |
 | $C000-$FBFF | 7 | `sm_map1/2/4`, die Bilder der Objekte `o1`, `o2`, `o4` |
-| $C000-$EEEF | 6 | `pn_wfont` (gestreckte Zeichen der Leiste), Spielerbilder `pl`, `pl_missile`, `pn_wofont` (um 4 Punkte verschobene Zeichen) |
+| $C000-$EEEF | 3 | `pn_wfont` (gestreckte Zeichen der Leiste), Spielerbilder `pl`, `pl_missile`, `pn_wofont` (um 4 Punkte verschobene Zeichen) |
 | $C000-$E6FF, $F000-$FF8B | 4 | Frames des Panzers mit Maske; Code, der beim Start verteilt wird (`colour.asm` und die Abbilder von `spr_draw`, Farbcode, `ay_noise`, spätem Code) |
 | $C000-$F91B | 1 | verschobene Dekorationen, auf 5 Ufermuster gelegt (`dk_gen`) |
 
@@ -152,7 +153,7 @@ Für alle Rechner gleich, bis auf die Stellen unter `PNBUILD`:
 | Routine | von | was und wie |
 |---|---|---|
 | `start` | RIVERRAI.C, nach `unpack` | `load_rom` (Disketten-Builds), DI, die Attribute von Bildschirm A schwarz, der Rand schwarz beim INT, Stack, IM 2; `init_tables`, `screens_init`, `shapes_make`, `bd_make`, `pp_make`, `rl_masks`, `pn_init`, `pn_widen`, `pd_init`, `dk_gen`, `cq_roads`, `tk_make`, `zz_make`, `rl_cache`, `ay_tables`, `ay_off`, `at_install`, `ay_resend`, `at_init_slots`, `at_make_rows`, `at_clear`, der Keim von RANDOM, dann `lt_install`. |
-| `lt_install` | Ende von `start` | Der späte Code (`render_late.asm`, in Bank 4 gehalten) über den eigenen Code des Starts, dann `restart`. |
+| `lt_install` | Ende von `start` | Der späte Code (`render_late.asm`, in Bank 4 gehalten) über den eigenen Code des Starts, dann `restart`. `int_init` (Bank 0): die IM-2-Tabelle, I; die Maschine an ihrem Frame (`PIC_AT_128`). |
 | `restart` | `lt_install`, Reset | `tv_setup`, `img_clear`, Variablen, `start_attract`; fällt in `main_frame`. |
 | `main_frame` | — | Der Zyklus oben. |
 | `gf_a`, `gf_b`, `gf_c` | `main_frame` | Ein Spiel-Frame in drei Teilen (das `main_frame` von Next und TS-Conf ohne ihre Bilder): sein Anfang (`read_input`, `prepare`; die Anzeige danach ruft `main_frame`: `collide` oder `display`), die Hauptschleife, der Rest. `gf_busy`: der Weg eines Resets für den Frame, in `gf_a` gewählt und für `gf_b` behalten. |
@@ -168,7 +169,7 @@ Für alle Rechner gleich, bis auf die Stellen unter `PNBUILD`:
 |---|---|---|---|
 | `display_done` | `main_frame` | Im Frame eines Bildes: `rd_top` = `span_top`, `spr_players`. | |
 | `img_clear` | `spans_clear` | Der Code jeder Zeile `black_code`, der Ring von vorn. | |
-| `render_line` | `push_line` | `rl_make` (Bank 0: die Zahlen der Zeile, wie sie zu machen ist); an der mittleren Zeile eines Blocks `at_make` (Bank 4); Bank 3: `cl_line`, dann `at_build`, wenn die Farben des Blocks neu sind; wieder Bank 0. | |
+| `render_line` | `push_line` | `rl_make` (Bank 0: die Zahlen der Zeile, wie sie zu machen ist); an der mittleren Zeile eines Blocks `at_make` (Bank 4); Bank 6: `cl_line`, dann `at_build`, wenn die Farben des Blocks neu sind; wieder Bank 0. | |
 | `rl_make` | `render_line` | Die 8 Zahlen der Zeile (Lücken von Wasser und Ufer: `eg_*`, `bg_*` nach `span_top`) in `rl_n`; ihre Muster (`rl_banks`: die des Ufers nach Farbton und Platz, die der Kanten nach Bit 0 des Platzes; Wasser leer). Keine Dekoration auf dem Fluss: `rl_lines`. Sonst (`dk_find`) eine einfache Zeile, deren Dekoration auf ihren Ufern liegt (`cq_make`, `cq_deco`; die Wörter `dk_putb`, über dem Wort eines Uferstücks `dk_putbx`), oder `rl_draw` nach `rl_buf` und darüber ihre Reihe (`dk_put`). | 1 900 |
 | `rl_lines` | `rl_make` | Eine Zeile ohne Dekoration: `cq_make` (einfach), sonst `rr_make` (ihre Abschnitte). | |
 | `rr_make`, `rr_add` | `rl_lines` | Die Abschnitte der Zeile (Ufer, Kante, Wasser) der Reihe nach: das Muster jedes (`rr_pat`) und der Punkt, an dem er endet (`rr_end`). | |
@@ -177,15 +178,15 @@ Für alle Rechner gleich, bis auf die Stellen unter `PNBUILD`:
 | `rl_draw` | `rl_make` | Die 30 Bytes der Zeile in einem Durchgang von links: Ufer, Kante von 4 Takten auf beiden Seiten jeder Wasserlücke, Wasser, jeder Abschnitt bis zu seinem Ende (`rl_run`). | |
 | `rl_run` | `rl_draw` | Ein Abschnitt eines Musters vom Ende des letzten bis Takt A (`rl_dots`: sein Punkt): das erste Byte unter einer Maske (`rl_mask`, `rl_mask2`), die ganzen Bytes dazwischen per Sprung in ein ausgerolltes Füllen, die Punkte des letzten für den nächsten Abschnitt gehalten. | |
 | `dk_find`, `dk_put` | `rl_make` | Die Reihe einer Dekoration auf der Zeile: ihre Blöcke in Bank 1 (`dk_tab`: nach Breite und Platz des ersten Punkts, eine ungerade Verschiebung wie die nächste gerade, 2 Punkte weiter links); die letzte wird gemerkt (`dkc_*`): die Reihe der nächsten Zeile ist der nächste Block, wenn der Platz der erwartete ist (`dkc_next`; Byte und Breite in einem 16-Bit-Vergleich), sonst ihre Reihe nach (Platz ihrer Bytes − Platz des ersten) / W; ihre Wörter auf dem Fluss (`cq_w0`, `cq_w1`, `dk_n`) und der Sprung ins LDI (`dk_jp`). Dann (`dk_put`) auf die Wörter von `rl_buf`: jedes OR ihr Bild, AND ihre Reihe $FF (Maske OR Bild). | 1 200 |
-| `dk_putb` | `rl_make` | Die Wörter einer Dekoration auf einer einfachen Zeile (`cq_w0` bis `cq_w1`) in `rl_buf`: ihre Reihe, aufs Ufermuster gelegt (`rl_bank`: $FF, $DD, $77, $AA), per LDI kopiert (`dk_jp`, zu 10 Stück; Bank 1 bleibt, Bank 3 setzt `render_line`); ein anderes Muster (das der blinkenden Zeile, $55): es OR das Bild, AND die Reihe $FF. | 1 000 |
+| `dk_putb` | `rl_make` | Die Wörter einer Dekoration auf einer einfachen Zeile (`cq_w0` bis `cq_w1`) in `rl_buf`: ihre Reihe, aufs Ufermuster gelegt (`rl_bank`: $FF, $DD, $77, $AA), per LDI kopiert (`dk_jp`, zu 10 Stück; Bank 1 bleibt, Bank 6 setzt `render_line`); ein anderes Muster (das der blinkenden Zeile, $55): es OR das Bild, AND die Reihe $FF. | 1 000 |
 | `dk_putbx` | `rl_make` | `dk_putb`, dann ebenso das Wort des Uferstücks darunter (`cq_ovw`) nach `cq_ovm`, dieses Wort aus dem Uferstück genommen (`cq_w0` oder `cq_w1` verschoben). | |
 | `cl_line` | `render_line` | Der Code der Zeile an der nächsten Stelle des Rings (von vorn, wenn der längste nicht passt), sein Platz in `ln_lo` / `ln_hi` nach Nummer. Ihn bauen `cq_body` (eine einfache Zeile), `cr_body` (nach Abschnitten) oder nach den Wörtern von `rl_buf` (eine Dekoration darauf): von rechts nach links, das Wort in DE: `PUSH DE`; $FFFF: `PUSH BC`; 0 (Wasser): `PUSH AF`; sonst `LD DE,nn` / `PUSH DE`; dann `LD HL` mit dem Code der vorigen Zeile, `JP (IY)`. | 1 200 |
 | `sp_tank`, `sp_tk` | `spr_players`, `sp_set` | Der Eintrag des Panzers: sein Frame mit Maske (Bank 4), durch sie gezeichnet (SE_W 5). | |
 | `row_addr` | Anzeige, `pp_make` | Das erste Flussbyte der Zeile B in Bildschirm A. | |
 | `pic_start` | `main_frame` | Alles schwarz (`pc_black`: die zwei Frames eines Resets) oder nicht, in Farbe oder nicht (`pc_colour`); `pc_code` der Code der obersten Zeile (`ln_lo` bei `rd_top` oder `black_code`); `PIC_READY`. | |
-| `pic_draw` | `main_frame` | Bank 3; `at_pic`; sein erster Sprung (`pd_go`, setzt `at_kind`): in Farbe `at_go` (die Farbzeilen, dann `pd_rows`), sonst `pd_rows`: HL der Code der obersten Zeile, BC $FFFF, AF 0 (`pd_af` per POP), `JP pp_rows`; bei `pp_end` der Stack zurück, `spr_draw` (nicht über einem ganz schwarzen Bild), Bank 0. Das erste Bild setzt die Attribute von Bildschirm A (`screen_attrs`). Nach einem ganz schwarzen Bild eine Schleife bis zum Ende des Frames (`PIC_BLACK_PAD`), damit auch es den nächsten INT passiert. | 43 000 |
+| `pic_draw` | `main_frame` | Bank 6; `at_pic`; sein erster Sprung (`pd_go`, setzt `at_kind`): in Farbe `at_go` (die Farbzeilen, dann `pd_rows`), sonst `pd_rows`: HL der Code der obersten Zeile, BC $FFFF, AF 0 (`pd_af` per POP), `JP pp_rows`; bei `pp_end` der Stack zurück, `spr_draw` (nicht über einem ganz schwarzen Bild), Bank 0. Das erste Bild setzt die Attribute von Bildschirm A (`screen_attrs`). Nach einem ganz schwarzen Bild eine Schleife bis zum Ende des Frames (`PIC_BLACK_PAD`), damit auch es den nächsten INT passiert. | 43 000 |
 | `black_code` | `pic_draw` | 15 `PUSH BC`, `JP (IY)`: eine schwarze Zeile. | |
-| `char_put` | `pn_char` | Das Zeichen der Panel-Position A, Glyphe L: seine Zeilen zu 12 Punkten an sein Byte in Bildschirm A, 8 Zeilen ohne Schleife (`CP_EVEN`: ein Byte und die linke Hälfte des nächsten aus `pn_wfont`; `CP_ODD`: die rechte Hälfte eines Bytes und das nächste aus `pn_wofont`, den beim Start um 4 Punkte verschobenen Glyphen; Bank 6). | |
+| `char_put` | `pn_char` | Das Zeichen der Panel-Position A, Glyphe L: seine Zeilen zu 12 Punkten an sein Byte in Bildschirm A, 8 Zeilen ohne Schleife (`CP_EVEN`: ein Byte und die linke Hälfte des nächsten aus `pn_wfont`; `CP_ODD`: die rechte Hälfte eines Bytes und das nächste aus `pn_wofont`, den beim Start um 4 Punkte verschobenen Glyphen; Bank 3). | |
 | `needle_put` | `pn_frame` | Die Tank-Nadel (3 Punkte, 10 Zeilen) bei Takt A per OR, die 20 Bytes darunter gemerkt (`pn_under`, ab `pn_uaddr`). | |
 | `needle_off` | `pn_frame` | Die Nadel abnehmen: die Bytes, über denen sie lag, zurück. | |
 | `screen_attrs` | `pic_draw` | Die Attribute von B Zeilen ab HL: die Spalten von Fluss und Panel weißes Papier, schwarze Tinte, der Rest schwarz (das erste Bild: die Zeilen des Panels; die des Flusses `at_kind`). | |
@@ -195,7 +196,7 @@ Die Orte der Bilder der Sprites (`SHAPES_FROM`, `O1_N`, `O2_N`, `O4_N`, `PL_N`, 
 
 ## render_late.asm: Code, den der Start nicht braucht
 
-Für $93F5 assembliert (nach dem festen Code), im Abbild von Bank 4 gehalten, von `lt_install`
+Für $93F8 assembliert (nach dem festen Code), im Abbild von Bank 4 gehalten, von `lt_install`
 über den Code des Starts kopiert.
 
 | Routine | von | was und wie |
@@ -216,7 +217,7 @@ Für $93F5 assembliert (nach dem festen Code), im Abbild von Bank 4 gehalten, vo
 | Routine | von | was und wie |
 |---|---|---|
 | `at_make` | `render_line` (die mittlere Zeile eines Blocks) | Die Attributzeile des Blocks (`at_buf`): Ufer-Felder `AT_LAND` (grün), mit Wasser `AT_MIXED`, ganz Wasser `AT_WATER` (cyan), die Straße `AT_ROAD` (weiß); ausgerollt. |
-| `at_build` | `render_line` | Die Zeile von Block k zu Code (`AT_SLOTS + 80 k`, Bank 3) wie eine Flusszeile: `PUSH BC` grün, `PUSH AF` cyan, `LD DE,nn` / `PUSH DE`, dann `LD HL` mit dem nächsten Block, `JP (IY)`. |
+| `at_build` | `render_line` | Die Zeile von Block k zu Code (`AT_SLOTS + 80 k`, Bank 6) wie eine Flusszeile: `PUSH BC` grün, `PUSH AF` cyan, `LD DE,nn` / `PUSH DE`, dann `LD HL` mit dem nächsten Block, `JP (IY)`. |
 | `at_pic` | `pic_draw` | Die Art des Bildes (schwarz, schwarzweiß, farbig: `at_state`) hat sich geändert: `at_kind`; in Farbe der Code des ersten Blocks (`at_first`, nach `rd_top`). |
 | `at_kind` | `at_pic` | Die Attribute des Flusses einmal (0 oder weißes Papier) und der erste Sprung von `pic_draw` (`pd_go`: `at_go` in Farbe, sonst `pd_rows`). |
 | `at_go` | `pic_draw` | BC grün, AF cyan, `JP at_rows`: 18 Blöcke (`LD SP`, `LD IY`, `JP (HL)`, von `at_make_rows` gemacht), der letzte springt nach `pd_rows`. |
@@ -230,12 +231,12 @@ Für $93F5 assembliert (nach dem festen Code), im Abbild von Bank 4 gehalten, vo
 | Routine | von | was und wie |
 |---|---|---|
 | `screens_init` | `start` | Das Bitmap von Bildschirm A gelöscht (die Attribute schwarz bis zum ersten Bild). |
-| `shapes_make` | `start` | Bank 7. Tabellen: `S1_EVEN`, `S1_ODD` (die 8 Punkte eines Bytes als 12, nach der Parität des ersten Takts), `D3` (jeder Punkt dreifach). Die Zeilen der Objekte werden in `sm_map1/2/4` nach Typ markiert (ihre Arten, in beide Richtungen, und die Explosionen); `.map` gibt jeder markierten Zeile ihr j und macht sie: `.s1` (beide Paritäten, 8 Verschiebungen: `o1 + 3 j` in 16 Blöcken zu `O1_N` × 3; der Ballon gemischt, `.mix`), `.s2` (`o2 + 4 j`), `.s4` (`o4 + 7 j`), jeweils über `.moved` (die Bytes, dann 7-mal einen Punkt weiter rechts); `.words` die Versätze der Karten (3 j, 4 j, 7 j). Bank 6: `pl_make`, die Rakete (`pl_missile`, 8 × 4 Bytes), die Zeile des Geschosses (`bl_tab`, `.bl8`; bei ungeradem Takt sein Punkt und der nächste). |
+| `shapes_make` | `start` | Bank 7. Tabellen: `S1_EVEN`, `S1_ODD` (die 8 Punkte eines Bytes als 12, nach der Parität des ersten Takts), `D3` (jeder Punkt dreifach). Die Zeilen der Objekte werden in `sm_map1/2/4` nach Typ markiert (ihre Arten, in beide Richtungen, und die Explosionen); `.map` gibt jeder markierten Zeile ihr j und macht sie: `.s1` (beide Paritäten, 8 Verschiebungen: `o1 + 3 j` in 16 Blöcken zu `O1_N` × 3; der Ballon gemischt, `.mix`), `.s2` (`o2 + 4 j`), `.s4` (`o4 + 7 j`), jeweils über `.moved` (die Bytes, dann 7-mal einen Punkt weiter rechts); `.words` die Versätze der Karten (3 j, 4 j, 7 j). Bank 3: `pl_make`, die Rakete (`pl_missile`, 8 × 4 Bytes), die Zeile des Geschosses (`bl_tab`, `.bl8`; bei ungeradem Takt sein Punkt und der nächste). |
 | `stretch` | `shapes_make` | Die 8 Punkte eines Bytes, jeder so breit wie in einer Liste, in 24 Bits. |
 | `pl_make` | `shapes_make` | Die 10 Frames des Flugzeugs, 8 des Panzers und 7 der Granate (Zeiger auf die Formen des Cartridge): die Zeilen jedes Frames von der ersten nicht leeren bis zur letzten, verschoben, in `pl` (`.single`); in `pl_trim` das k der ersten, die leeren Zeilen oben, die Zahl der Zeilen. |
 | `bd_make` | `start` | Die Zeilen der Brücke (Art 14, `o4`, jede Verschiebung) abwechselnd AND mit $77 und $DD. |
 | `rl_masks` | `start` | `rl_dots` (der Punkt eines Takts), `rl_mask`, `rl_mask2`. |
-| `pn_widen` | `start` | Die 64 Zeichen der Anzeige (`pn_font`) 12 Punkte breit in `pn_wfont` (Bank 6). |
+| `pn_widen` | `start` | Die 64 Zeichen der Anzeige (`pn_font`) 12 Punkte breit in `pn_wfont` (Bank 3). |
 | `dk_gen` | `start` | Die verschobenen Reihen der Dekorationen in Bank 1 (`dk_tab`: nach Breite und Platz des ersten Punkts): für jede Breite und 4 Verschiebungen (erster Punkt 0, 4, 8, 12 im Wort) werden Maske und Bild jeder Reihe gerechnet, dann wird sie als 5 Reihen Wörter gespeichert, jede auf ihr Muster (`dg_pats`: $FF, 0, die Ufermuster $DD, $77, $AA; das Muster AND die Maske, OR das Bild): 14 620 Bytes. |
 | `tk_make` | `start` | Die Frames des Panzers aus den Zeilen von `pl` mit einer Maske (seine Punkte und ihre Nachbarn, eine Zeile mehr oben und unten), verschoben, in Bank 4. |
 | `zz_make` | `start`, nach `tk_make` | Die ungeraden Zeilen der Bilder umgekehrt (`o1`, `o2`, `pl`, `pl_missile`: nach der Adresse der Zeile), damit `spr_draw` die Zeilen abwechselnd zeichnet. |
@@ -245,7 +246,7 @@ Für $93F5 assembliert (nach dem festen Code), im Abbild von Bank 4 gehalten, vo
 `spr_draw` (das Abbild in Bank 4, von `at_install` nach $A000 gesetzt) geht `spr_tab` in seiner
 Reihenfolge durch, über die eingeschalteten Einträge: das erste Byte seiner Zeile über `sd_rlo` /
 `sd_rhi`; das Bild eines Objekts (Bank 7: der Versatz nach der Karte + `sd_base` nach Größe,
-Parität und Verschiebung); eines Spielers (Bank 6, oder 4 beim Panzer). Dann nach Breite (`SE_W`
+Parität und Verschiebung); eines Spielers (Bank 3, oder 4 beim Panzer). Dann nach Breite (`SE_W`
 in IYH): `.w3` (3 Bytes pro Zeile über `POP`, OR), `.w4` (4 über `POP`), `.x3` (3 per XOR: die
 Jets), `.m3` (der Panzer: Maske und Bild über `POP DE`, AND, dann OR), `.w7` (7, OR), `.b1` (das
 Geschoss: seine 3 Bytes aus dem Eintrag, jede Zeile). `.x3`, `.w3`, `.w4` zeichnen die Zeilen
@@ -289,6 +290,8 @@ Panzer, Flugzeug.
   den Platz des Atari-RAMs gelesen, RIVERRAI.D (in beliebiger Schreibweise) gefunden und nach
   $A000 gelesen; ein Diskettenfehler kommt über `lr_derr` zurück (der Rücksprung von TR-DOS ins
   BASIC abgefangen: `lr_hook`); ohne die Datei `lr_msg` und eine Taste.
+- `load_tap.asm` (`-DTAPE`, der Build fürs Band): das Cartridge vom Band über LD-BYTES des ROMs:
+  der nächste Block 8192 Bytes lang (ein Header davor übersprungen).
 - `unpack.asm`: der Entpacker von RIVERRAI.C (nach $6000 kopiert) und die beim Build von
   `lz_pack.lua` gepackten Ströme: Bank 0, das Programm, der Code von Bank 4.
 
@@ -300,11 +303,14 @@ Panzer, Flugzeug.
   Zeilen jedes Bildes mit ihren Zeilen; der Ring belegt nie eine Zeile, die ein Bild noch
   braucht. Seine Optionen stehen im Kopf der Datei.
 - `mktrd.py`: die Diskette (TRD oder SCL) mit RIVERRAI.B, RIVERRAI.C und, mit dem ROM, RIVERRAI.D.
+- `mktap.py`: das Band mit dem BASIC-Lader, dem Programm und, mit einem ROM, dem Cartridge;
+  `rom2tap.py`, `rom2trd.py`: dein ROM an ein Band, an eine Diskette angehängt.
 - `over.py`, `slow.py`, `symmap.py`: `PNOVER` / `PNSLOW` nach Routinen (`symmap.py`: Adresse und
   Bank bei $C000 zum Namen einer Routine).
 - `cycles.py`: zwei `PNCYC`-Dateien im Vergleich: Frames und Arbeit der Zyklen, die langsamen.
-- `beam.py`: die Bilder von `PNBEAM` gegenüber dem Strahl: das Fenster jedes Bildes und sein (gezählt ab dem INT-Handler, 20-23 Takte nach dem INT; die 17 989 des Strahls sind Xpeccy+s Pentagon-Aufteilung).
-  eigener Start.
+- `beam.py`: die Bilder von `PNBEAM` gegenüber dem Strahl: das Fenster jedes Bildes und sein
+  (gezählt ab dem INT-Handler, 20-23 Takte nach dem INT; die 17 989 des Strahls sind Xpeccy+s
+  Pentagon-Aufteilung). eigener Start. `PNMACHINE=ZX128`: die 14 365 des 128K und 228 pro Zeile.
 - `routes.sh`: die langsamen Bilder über die Seeds 1-27 des erfundenen Spielers ab Brücke 1 (FRAMES
   Spiel-Frames: 8 600 bis etwa Brücke 10, 18 500 bis etwa Brücke 20), je Seed, ihre Zahl, Summe
   und das schlimmste: den Gewinn einer Änderung misst man über alle, nicht über eine Route.

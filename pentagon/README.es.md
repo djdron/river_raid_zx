@@ -12,6 +12,11 @@ atributos) o en blanco y negro. 50 Hz: el fotograma de la máquina.
 Un disco, `river_raid.scl` (TR-DOS): `RUN "RIVERRAI"`. El programa encuentra solo tu cartucho:
 el archivo `RIVERRAI.D` en la unidad A o B (abajo).
 
+Una cinta, `river_raid.tap`, para el ZX Spectrum 128K y el +2 (Tape Loader en el menú 128): el
+mismo programa, que al arrancar reconoce la máquina por la longitud de su fotograma y dibuja la
+imagen según su haz. El cartucho va en la cinta después del juego como un archivo CODE
+(`tools/rom2tap.py` lo añade; `tools/rom2trd.py` lo pone en un disco).
+
 Cómo está hecho y qué se descubrió, con cifras: [NOTES.es.md](NOTES.es.md). El código fuente
 rutina por rutina: [CODE.es.md](CODE.es.md). Cómo funciona el juego en todas las máquinas, para
 todos: [docs/HOW_IT_WORKS.es.md](../docs/HOW_IT_WORKS.es.md).
@@ -28,12 +33,12 @@ todos: [docs/HOW_IT_WORKS.es.md](../docs/HOW_IT_WORKS.es.md).
   con las interrupciones apagadas: primero las líneas de color, luego las líneas del río, luego
   los sprites. Ni cortes ni parpadeo.
 - El río: cada línea, una vez, cuando el juego la hace, se convierte en código que escribe sus 30
-  bytes (`LD DE,nn` / `PUSH DE`, el negro `PUSH BC`); está en un anillo en el banco 3. Una imagen
+  bytes (`LD DE,nn` / `PUSH DE`, el negro `PUSH BC`); está en un anillo en el banco 6. Una imagen
   son 160 de esos códigos, uno por línea de pantalla. Las líneas de color (una cada 8 líneas) son
   código del mismo tipo.
 - Los objetos, el avión, su bala, el tanque y los misiles se ponen sobre el río con OR (los jets
   con XOR, el tanque con una máscara: visible sobre cualquier patrón). Sus imágenes se hacen al
-  arrancar, ya ensanchadas y desplazadas a la derecha 0-7 puntos (bancos 7, 6 y 4), y se dibujan
+  arrancar, ya ensanchadas y desplazadas a la derecha 0-7 puntos (bancos 7, 3 y 4), y se dibujan
   línea a línea, alternando de izquierda a derecha y de vuelta. El depósito de combustible y el
   avión siempre en la versión más gruesa, el globo con cuerdas finas a ambos lados, la bala
   siempre de 2 puntos de ancho, el puente tramado (más oscuro que la carretera) en vez de negro.
@@ -60,6 +65,11 @@ jugador inventado no se estrella):
 | jugador inventado desde el puente 80, 30 000 fotogramas | 48,2 | 24,2 |
 | `-stress` desde el puente 80, 30 000 fotogramas | 44,3 | 22,3 |
 
+En el ZX Spectrum 128K de Xpeccy+ (su memoria frenada mientras el haz dibuja la pantalla), 27
+recorridos del jugador inventado desde el puente 50: el juego 49,8 fotogramas por segundo (como
+en el Pentagon), 21,2 imágenes por segundo (en el Pentagon 23,0); 2 081 imágenes con una costura
+(en el Pentagon 423).
+
 Cuando el trabajo de una imagen dura más de 2 fotogramas, toma 3, y el juego va así de más lento.
 En los puentes 1-20 pasa más o menos con 1 imagen de cada 1 500 (24 partidas del jugador
 inventado), normalmente por ~2 000 ciclos; en el trabajo de una imagen lenta las líneas del río son
@@ -69,7 +79,7 @@ Memoria: $4000 la pantalla A, las variables y la pila; $6000 la RAM del Atari ($
 las tablas del port en sus huecos; $8000 el programa (banco 2; el código que el arranque no
 necesita se copia al final del arranque sobre el código del arranque, el dibujo de los sprites en
 $A000, el cartucho en $A000-$BFFF, sus datos usados desde $B48D); en $C000 el juego (banco 0), el
-código de las líneas del río y de color (banco 3), las imágenes de los sprites (bancos 7 y 6), los
+código de las líneas del río y de color (banco 6), las imágenes de los sprites (bancos 7 y 3), los
 fotogramas del tanque y el código copiado al arrancar (banco 4), las decoraciones (banco 1).
 
 Estos comandos se ejecutan en `src/pentagon/` (desde arriba: `make -C src/pentagon …`; `make
@@ -83,6 +93,11 @@ deps` en la raíz):
                     port en C++ después de cada fotograma (FRAMES=... cuántos, por defecto
                     3000), luego arranca el disco con tu ROM (ROM del Pentagon de Xpeccy+ y
                     TR-DOS 5.04T)
+    make tap        build/river_raid.tap: el juego en cinta (ZX Spectrum 128K, +2), sin
+                    cartucho
+    make tap-rom    build/river_raid_rom.tap: lo mismo con tu ROM: solo para ti
+    make check128   la compilación de prueba en el ZX Spectrum 128K de Xpeccy+ contra el port
+                    en C++, luego la cinta con tu ROM reproducida allí (sus ROM 128K)
 
 El .scl se compila también en GitHub (workflow `build`: su artefacto). El cartucho: pon
 River_Raid.rom (8192 bytes) en el disco de la unidad A o B como archivo `RIVERRAI.D` (nombre y
@@ -91,13 +106,14 @@ file River_Raid.rom onto disk A or B as RIVERRAI.D"), y tras una tecla se vuelve
 unidades. Hasta la primera imagen la pantalla está negra.
 
 `build/tools/pncheck` también juega: `-bot N` (el jugador inventado), `-stress`, `-start N`;
-PNBRIDGE=n (cada partida desde el puente n), PNGHOST=1 (el avión no se estrella), NXGAME=n;
-PNPROF, PNSLOW, PNOVER=file (adónde va el tiempo: `tools/slow.py`, `tools/over.py`), PNCYC=file
-(fotogramas y trabajo de cada ciclo: `tools/cycles.py` compara dos builds ciclo a ciclo),
-PNBEAM=file (las escrituras de cada imagen respecto al haz: `tools/beam.py`), PNCOLOUR=n (color
-y blanco y negro alternados cada n fotogramas), PNLINES=file, PNWAV/PNWAVCPP=file (el sonido del
-AY y del port en C++, para escucharlo), PNSPR (las entradas de los sprites al final).
-`pncheck -trd disk build frames out.ppm` arranca un disco.
+PNBRIDGE=n (cada partida desde el puente n), PNGHOST=1 (el avión no se estrella), NXGAME=n; PNPROF,
+PNSLOW, PNOVER=file (adónde va el tiempo: `tools/slow.py`, `tools/over.py`), PNCYC=file (fotogramas
+y trabajo de cada ciclo: `tools/cycles.py` compara dos builds ciclo a ciclo), PNBEAM=file (las
+escrituras de cada imagen respecto al haz: `tools/beam.py`), PNCOLOUR=n (color y blanco y negro
+alternados cada n fotogramas), PNLINES=file, PNWAV/PNWAVCPP=file (el sonido del AY y del port en
+C++, para escucharlo), PNSPR (las entradas de los sprites al final). `pncheck -trd disk build
+frames out.ppm` arranca un disco. `PNMACHINE=ZX128` lo ejecuta todo en el 128K; `pncheck -tap cinta
+build fotogramas out.ppm` reproduce allí una cinta.
 
 PNOVLO/PNOVHI (más imágenes en PNOVER), PNPHASE=1 (los ciclos de PNOVER también por partes de la
 vuelta), PNSPRB=1, PNSND=1, PNSKIP=1 (cuánto daría como mucho saltarse trabajo: bytes de los

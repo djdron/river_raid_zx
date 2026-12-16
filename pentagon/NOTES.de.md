@@ -10,19 +10,23 @@ Soundtreiber) ist Code, den alle Ports teilen, in `src/`: was man darüber geler
 
 ## Der Rechner, wie er benutzt wird
 - **CPU**: Z80 mit 3,5 MHz, 71 680 Takte pro Frame (320 Zeilen zu 224). Der Pentagon hat keine
-  Bremsung: jede Bank ist so schnell wie die anderen. Keine Z80N-Befehle.
+  Bremsung: jede Bank ist so schnell wie die anderen. Keine Z80N-Befehle. Der ZX Spectrum 128K (+2)
+  führt dasselbe Programm aus: 70 908 Takte pro Frame (311 Zeilen zu 228), die Bänke 1, 3, 5, 7 und
+  $4000-$7FFF gebremst, während der Strahl den Bildschirm zeichnet (Contention).
 - **Speicher**: $4000-$7FFF immer Bank 5 (Bildschirm A, dann Variablen, Stack und der RAM des
   Atari bei $6000), $8000-$BFFF immer Bank 2 (das Programm, das Cartridge bei $A000); nur
-  $C000-$FFFF wechselt: Bank 0 (das Spiel), 3 (der Code der Fluss- und Farbzeilen), 7 (die Bilder
-  der Objekte und ihre Karten), 6 (die Bilder der Spieler, die Zeichen der Anzeige), 4 (die
+  $C000-$FFFF wechselt: Bank 0 (das Spiel), 6 (der Code der Fluss- und Farbzeilen), 7 (die Bilder
+  der Objekte und ihre Karten), 3 (die Bilder der Spieler, die Zeichen der Anzeige), 4 (die
   Frames des Panzers, beim Start kopierter Code), 1 (die Dekorationen). Eine Bank wird durch
   Schreiben des ganzen $7FFD-Werts an Ort und Stelle eingeschaltet (`BANK n`: ROM 48K,
   Bildschirm A, Bank n): welche Bank an ist, wird nirgends gespeichert.
 - **Bildschirm**: nur Bildschirm A. Bildschirm B (Bank 7) wird nie gezeigt: in seinem Speicher
   liegen die Sprites.
-- **Interrupts**: IM 2 (Tabelle bei $5B00, ein JP bei $5C5C). Aus außer beim `EI` / `HALT`
-  am Anfang jedes Zyklus und von der Logik des zweiten Frames bis zum Ende des Zyklus, wo `irq`
-  sie zählt (`ints`, für `gf_mode`).
+- **Interrupts**: IM 2 (Tabelle bei $9C00, ein JP bei $5C5C). Aus außer beim `EI` / `HALT` am
+  Anfang jedes Zyklus und von der Logik des zweiten Frames bis zum Ende des Zyklus, wo `irq` sie
+  zählt (`ints`, für `gf_mode`). Die Tabelle (257 Bytes $5C) wird nach dem Start eingesetzt, über
+  seinen Code (`int_init`); bis dahin bleibt I, wie BASIC es ließ (die Interrupts sind aus): ein I
+  von $40-$7F macht auf dem 128K den Schnee der ULA.
 
 ## Der Zyklus (`main_frame`)
 Ein Bild alle 2 Frames des Spiels, oder alle 3, solange 2 nicht reichen:
@@ -67,22 +71,25 @@ Punkte: der INT in Zeile 287, Punkt 384; der Bildschirm ab Zeile 48, Punkt 74: 1
 `beam.py` zählt ab dem INT-Handler (`INT_AT`), 20-23 Takte später, seine Fenster sind also um so
 viel vorsichtiger als nötig.
 
-Auf einem Spectrum sagt nichts die Zeit, also wird das Warten vor dem Zeichnen aus dem
-errechnet, was davor kam: (`PIC_AT` 24 000 − `PIC_BASE` 8 440 − `PIC_SPRITE` 1 100 je Sprite
-des Bildes) Takte, 26 ein Schritt, bei 0 und darunter keins (ein Zähler von genau 0 machte
-daraus einmal 65 536 Schritte, ~24 Frames); ein ganz schwarzes Bild 2 500 mehr (seine Zeilen
-sind schneller als der Strahl, also entscheidet die letzte). Im Frame eines Resets werden keine
-Sprites gezählt. Die Arbeit vor dem Bild schwankt bei denselben Sprites, also ist die Formel ein
-Kompromiss: bei einem zu früh begonnenen Bild werden die oberen Zeilen geschrieben, bevor der
-Strahl sie gelesen hat (eine Naht: der obere Fluss einen Frame zu früh), oder die Zeile eines
-Sprites wird mit dem neuen Fluss gelesen, der Sprite noch nicht gezeichnet (in dem Frame fehlt
-er: die Objekte flackern); ein spät begonnenes macht den Zyklus länger. Nur die Arbeit nach dem
-Beginn des Bildes verkürzt den Zyklus; davor Gespartes geht ins Warten. 27 Routen ab Brücke 50:
-423 Bilder mit Naht, 292 mit fehlendem Sprite von ~110 000; auf den Brücken 1-10 keine. `PNBEAM`
-und `tools/beam.py` messen es, die vierte Spalte von `PNCYC` ist das Warten jedes Zyklus. Ein
-ganz schwarzes Bild hat keine Sprites, und danach macht eine Schleife es länger als einen Frame
-(`PIC_BLACK_PAD`), damit es wie die anderen den nächsten INT überschreitet (das Spiel nicht
-schneller, solange der Bildschirm schwarz ist).
+Auf einem Spectrum sagt nichts die Zeit, also wird das Warten vor dem Zeichnen aus dem errechnet,
+was davor kam: (`PIC_AT` 24 000 − `PIC_BASE` 8 440 − `PIC_SPRITE` 1 100 je Sprite des Bildes)
+Takte, 26 ein Schritt, bei 0 und darunter keins (ein Zähler von genau 0 machte daraus einmal 65 536
+Schritte, ~24 Frames); ein ganz schwarzes Bild 2 500 mehr (seine Zeilen sind schneller als der
+Strahl, also entscheidet die letzte). Im Frame eines Resets werden keine Sprites gezählt. Die
+Arbeit vor dem Bild schwankt bei denselben Sprites, also ist die Formel ein Kompromiss: bei einem
+zu früh begonnenen Bild werden die oberen Zeilen geschrieben, bevor der Strahl sie gelesen hat
+(eine Naht: der obere Fluss einen Frame zu früh), oder die Zeile eines Sprites wird mit dem neuen
+Fluss gelesen, der Sprite noch nicht gezeichnet (in dem Frame fehlt er: die Objekte flackern); ein
+spät begonnenes macht den Zyklus länger. Nur die Arbeit nach dem Beginn des Bildes verkürzt den
+Zyklus; davor Gespartes geht ins Warten. 27 Routen ab Brücke 50: 423 Bilder mit Naht, 292 mit
+fehlendem Sprite von ~110 000; auf den Brücken 1-10 keine. `PNBEAM` und `tools/beam.py` messen es,
+die vierte Spalte von `PNCYC` ist das Warten jedes Zyklus. Ein ganz schwarzes Bild hat keine
+Sprites, und danach macht eine Schleife es länger als einen Frame (`PIC_BLACK_PAD`), damit es wie
+die anderen den nächsten INT überschreitet (das Spiel nicht schneller, solange der Bildschirm
+schwarz ist). Auf dem 128K kommt der Strahl ~3 600 Takte früher und eine Zeile dauert 228 Takte,
+darum ist `PIC_AT` dort 19 000 (`PIC_AT_128`): beim Start zählt `int_init` von einem INT zum
+nächsten (18 Takte pro Zählung: ein Pentagon ~3 982, ein 128K ~3 939) und setzt unter 3 960 die
+Wartezeit des 128K.
 
 Gemessen ist die Arbeit vor dem Bild ~7 300 + 1 000-1 150 Takte je Sprite, und bei denselben
 Sprites schwankt sie um ±5 000: die Formel ist für wenige Sprites zu lang (2 500-4 000 werden
@@ -93,6 +100,23 @@ Das Warten kann nicht wissen, wie lange diese Arbeit dauerte: manche Bilder begi
 ihre oberen Zeilen geschrieben, bevor der Strahl sie gelesen hat (ab Brücke 80, unzerstörbar,
 407 von 15 000, um ~470 Takte, höchstens ~2 400, 10 Zeilen; auf den Brücken 1-10 133 von 4 500).
 Die vierte Spalte von `PNCYC` ist das Warten jedes Zyklus.
+
+## Der ZX Spectrum 128K
+Dasselbe Programm läuft auf dem ZX Spectrum 128K und +2, vom Band (`river_raid.tap`). Gemessen
+auf Xpeccy+s 128K (`PNMACHINE=ZX128`: sein Layout ULA.128, seine Contention), 27 Strecken ab
+Brücke 50:
+
+- Mit dem Timing des Pentagon: 8 020 Nähte (der Pentagon 423). Dort liest der Strahl Zeile r
+  14 365 + 228 r Takte nach dem INT; das gebremste Bild brauchte im Median 73 000 Takte (der
+  Pentagon 61 300).
+- Am meisten bremste der Code der Zeilen, aus Bank 3 ausgeführt: nach Bank 6 verlegt (die Bilder
+  der Spieler nach Bank 3, viel seltener gelesen), mit `PIC_AT` 19 000: 2 879 Nähte; `pp_rows`
+  von $6B00 in die Bank des Rings verlegt: 2 124. Der Rest sind die Schreibzugriffe in den
+  Bildschirm, auf jedem 128K gebremst.
+- Jetzt: das Spiel 49,8 Frames pro Sekunde, 21,2 Bilder pro Sekunde (der Pentagon 23,0), 2 081
+  Nähte, 288 fehlende Sprites.
+- Der Schnee der ULA: mit der IM-2-Tabelle bei $5B00 (I $5B) las jeder Refresh den gebremsten
+  Speicher, 8,2 Millionen in einem Spiel; mit der Tabelle bei $9C00 keiner.
 
 ## Der Fluss
 - **Das Bild einer Zeile** (`render_line`, in `push_line`): `rl_make` nimmt die Zahlen der Zeile
@@ -107,19 +131,20 @@ Die vierte Spalte von `PNCYC` ist das Warten jedes Zyklus.
   (schwarz): `PUSH BC` (BC = $FFFF, solange das Bild gezeichnet wird); 0 (Wasser): `PUSH AF`;
   sonst `LD DE,nn` / `PUSH DE`. Dann `LD HL` mit dem Code der vorigen Zeile (der nächsten Zeile
   des Bildschirms) und `JP (IY)`. Höchstens 65 Bytes.
-- **Der Ring**: Bank 3, $C000-$F4FF; der Code jeder Zeile nach dem vorigen (wieder von vorn, wo
+- **Der Ring**: Bank 6, $C000-$EFFF; der Code jeder Zeile nach dem vorigen (wieder von vorn, wo
   die längste nicht mehr passen würde), sein Platz in `ln_lo` / `ln_hi` nach der Zeilennummer.
   Ein Bild braucht die 161 neuesten; eine neue Zeile nimmt den Platz einer ~256 Zeilen alten.
 - **Die Farbe** (in Farbe: `colour_on`, Taste C): ein Block von 8 Zeilen hat eine Zeile
   Attribute, an seiner mittleren Zeile errechnet (`at_make`: Ufer-Felder grün, Felder mit Wasser
   cyan, die Straße weiß) und wie eine Zeile zu Code gemacht (`at_build`: `PUSH BC` grün,
-  `PUSH AF` cyan, `LD DE,nn` / `PUSH DE`), 32 Plätze bei $F500 in Bank 3. Ein Bild führt sie
+  `PUSH AF` cyan, `LD DE,nn` / `PUSH DE`), 32 Plätze bei $F500 in Bank 6. Ein Bild führt sie
   zuerst aus (`at_go`, `at_rows`: eigene Blöcke); die obersten 16 Zeilen des Flusses sind schwarz.
-- **Ein Bild** (`pic_draw`): Bank 3 an; sein erster Sprung wird gesetzt, wenn sich die Art des
-  Bildes ändert (`at_kind`: in Farbe die Farbzeilen, sonst gleich der Fluss); BC $FFFF, AF
-  0; die Zeilen 0-159 über einen Block (`pp_rows`, beim Start gemacht: `LD SP` mit dem Ende
-  der Zeile in Bildschirm A, `LD IY` mit dem nächsten Block, `JP (HL)`), der Code der Zeile
-  schreibt sie und springt zurück. Dann `spr_draw`.
+- **Ein Bild** (`pic_draw`): Bank 6 an; sein erster Sprung wird gesetzt, wenn sich die Art des
+  Bildes ändert (`at_kind`: in Farbe die Farbzeilen, sonst gleich der Fluss); BC $FFFF, AF 0; die
+  Zeilen 0-159 über einen Block (`pp_rows`, beim Start gemacht: `LD SP` mit dem Ende der Zeile in
+  Bildschirm A, `LD IY` mit dem nächsten Block, `JP (HL)`), der Code der Zeile schreibt sie und
+  springt zurück. Dann `spr_draw`. Die Blöcke werden bei $6B00 gemacht und nach $F000 der Bank 6
+  kopiert, wo sie laufen ($4000-$7FFF ist auf dem 128K gebremst).
 - **Dekorationen** (`dk_gen`, beim Start, in Bank 1): für jede Breite (3, 4, 5, 6, 8, 10 Bytes)
   und 4 Verschiebungen (erster Punkt 0, 4, 8, 12 in seinem Wort; eine ungerade Verschiebung wird
   wie die nächste gerade genommen, 2 Punkte weiter links: `dk_find`) wird jede Reihe als Wörter
@@ -152,7 +177,7 @@ Die vierte Spalte von `PNCYC` ist das Warten jedes Zyklus.
   ersten Takts (2, 1, 2, 1… oder 1, 2, 1, 2…), 3 Bytes; doppelte 4 Bytes; vierfache 7. Die
   Zeilen der Objekte nach Größe (sm_map1, sm_map2, sm_map4: Zeile r der Formen des Cartridge auf
   j) in Bank 7: 168 einfache Zeilen × 16 Blöcke × 3 Bytes, 40 doppelte × 8 × 4, 80 vierfache × 8 ×
-  7. Die Frames der Spieler ohne leere Zeilen oben und unten (`pl_make`, `pl_trim`) in Bank 6:
+  7. Die Frames der Spieler ohne leere Zeilen oben und unten (`pl_make`, `pl_trim`) in Bank 3:
   207 Zeilen × 16 × 3, die Rakete × 8 × 4. Die Frames des Panzers mit Maske (seine Punkte und
   ihre Nachbarn) in Bank 4 (`tk_make`). Die Zeile des Geschosses auf 16 Arten in `bl_tab`, 2
   Punkte breit bei jeder Parität.
@@ -177,7 +202,7 @@ Die vierte Spalte von `PNCYC` ist das Warten jedes Zyklus.
 `pn_frame` (nach jedem Frame des Spiels): die Positionen, die das Spiel geändert hat
 (`pf_dirty`), nach einem Reset alle zu 10 je Frame; `char_put` setzt ein Zeichen von 12 Punkten
 Breite an seine Stelle in Bildschirm A, 8 Zeilen ohne Schleife: ein gerades ab einem Byte
-(`pn_wfont`, beim Start in Bank 6 breit gemacht, `pn_widen`, jeder Punkt zu 2, 1, 2, 1…), ein
+(`pn_wfont`, beim Start in Bank 3 breit gemacht, `pn_widen`, jeder Punkt zu 2, 1, 2, 1…), ein
 ungerades ab der Mitte eines Bytes (`pn_wofont`: dasselbe, beim Start um 4 Punkte verschoben):
 ~1 000 Takte, vorher ~1 900. `needle_put` setzt die Tankanzeige-Nadel per OR und merkt sich die
 20 Bytes darunter (`pn_under`); bewegt sie sich, setzt `needle_off` sie zurück (vorher wurden die
@@ -210,6 +235,11 @@ Register ausgegeben (`ay_out`, `ay_shown`).
   wird abgefangen). Ohne die Datei eine Meldung, dann nach einer Taste noch einmal. Die
   Schrift des Betriebssystems, die es braucht, wird über Tabellen geladen, die erst gefüllt
   werden, wenn der Fluss läuft.
+- **Das Band** (`tools/mktap.py`, gebaut mit `-DTAPE`): der BASIC-Lader (`CLEAR`,
+  `LOAD "" CODE`, `RANDOMIZE USR`) und das gepackte Programm, wie auf der Diskette; das
+  Cartridge vom Band (`load_tap.asm`: LD-BYTES des ROMs, der nächste Block 8192 Bytes lang, ein
+  Header davor übersprungen). `tools/rom2tap.py` hängt dein ROM an ein Band, `tools/rom2trd.py`
+  an eine Diskette (TRD oder SCL).
 - **Die Arbeit des Starts**: die Bilder der Sprites, die Zeichen der Anzeige, die verschobenen
   Dekorationen, die Frames des Panzers, die umgedrehten ungeraden Zeilen der Bilder, die
   gerasterte Brücke; dann wird der Code von Bank 4 an seinen Platz gesetzt (`at_install`:
@@ -313,7 +343,7 @@ der Sprites in `dh_lists` ausgerollt.
 - **Die Warte-Formel enger**: die langsamen Bilder haben schon das kleinste Warten; sie würde nur
   die zu frühen Starts (oben) seltener und die schnellen Bilder schneller machen.
 - **Die Reihen der Dekorationen als Code** (fertige `LD DE,nn` / `PUSH DE`, per LDI in den Code
-  der Zeile kopiert statt gebaut): aus Bank 1 in den Ring in Bank 3 lässt sich nicht direkt
+  der Zeile kopiert statt gebaut): aus Bank 1 in den Ring in Bank 6 lässt sich nicht direkt
   kopieren, darum wurde der Ring in Seite $8000 verlegt (unten). Nur Breite 10 (ein Berg): das
   langsamste Bild einer Route auf den Brücken 1-10 von 2 012 auf 1 718 Takte darüber; alle Breiten
   (als Daten nur die Reihen $FF und 0: 14 620 → 5 848 Bytes): im Rauschen. In den langsamen
@@ -328,7 +358,7 @@ der Sprites in `dh_lists` ausgerollt.
   Wasser jeder Lücke erst wenn nötig: die Zeilen von Lücke 1 blieben zurück, und der Fall am Ende
   des Flusses abgeschnitten (der auf sie baut) ging verloren: langsamer.
 - **Der Ring der Zeilen in Seite $8000** (die Fabrik der Zeilen, ihre Tabellen und der Farbcode in
-  Bank 3, der Code der Leiste in Bank 6, `spr_draw` in den Banken 4, 6 und 7 an derselben
+  Bank 6, der Code der Leiste in Bank 3, `spr_draw` in den Banken 4, 3 und 7 an derselben
   Adresse): Bankwechsel und der Weg zu den Tabellen der Bank 0 kosten 200-300 Takte je neue
   Zeile; über 27 Routen der Brücken 1-10 33 langsame Bilder gegen 27, zusammen 100 100 Takte
   darüber gegen 83 400. Zurückgenommen.

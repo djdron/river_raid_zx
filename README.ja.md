@@ -2,16 +2,16 @@
 
 [English](README.md) | [Русский](README.ru.md) | [Українська](README.uk.md) | [Deutsch](README.de.md) | [Polski](README.pl.md) | [Italiano](README.it.md) | [Español](README.es.md) | [中文](README.zh.md) | 日本語
 
-River Raid（Activision、Atari 8 ビット、1983、作者 Carol Shaw）を今日の ZX Spectrum マシンで：**ZX Spectrum Next** と **TS-Conf**（ZX Evolution / Pentevo）、そして **Pentagon 128**。どれも [djdron/river_raid](https://github.com/djdron/river_raid) の C++ 移植をもとにしています。C++ 移植はオリジナルがすべてをどう行っているかを解き明かし、オリジナルとフレームごとに照合されています。ゲームのロジックはオリジナルどおり、フレームごとに同じで、同じ RAM の同じアドレスを使います。表示はそれぞれのマシンが自分のハードウェアで行います。
+River Raid（Activision、Atari 8 ビット、1983、作者 Carol Shaw）を今日の ZX Spectrum マシンで：**ZX Spectrum Next** と **TS-Conf**（ZX Evolution / Pentevo）、そして **Pentagon 128** と **ZX Spectrum 128K**。どれも [djdron/river_raid](https://github.com/djdron/river_raid) の C++ 移植をもとにしています。C++ 移植はオリジナルがすべてをどう行っているかを解き明かし、オリジナルとフレームごとに照合されています。ゲームのロジックはオリジナルどおり、フレームごとに同じで、同じ RAM の同じアドレスを使います。表示はそれぞれのマシンが自分のハードウェアで行います。
 
 学習目的の非公式なファンプロジェクトで、Activision や Microsoft とは関係ありません。ゲーム自体は含まれていません。プログラムは実行時にあなた自身のカートリッジイメージを読み込みます。
 
 ## 移植
 
-| | [ZX Spectrum Next](next/README.ja.md) | [TS-Conf](tsconf/README.ja.md)（ZX Evolution / Pentevo） | [Pentagon 128](pentagon/README.ja.md) |
+| | [ZX Spectrum Next](next/README.ja.md) | [TS-Conf](tsconf/README.ja.md)（ZX Evolution / Pentevo） | [Pentagon 128 / ZX Spectrum 128K](pentagon/README.ja.md) |
 |---|---|---|---|
-| ファイル | `river_raid.nex`（Browser で開く） | `river_raid.spg`（Wild Commander から起動） | `river_raid.scl`、TR-DOS ディスク（`RUN "RIVERRAI"`） |
-| ROM | `River_Raid.rom` を .nex と同じフォルダーに | `River_Raid.rom` を SD カードのどこにでも（FAT16/32） | ドライブ A または B のディスク上の `RIVERRAI.D` |
+| ファイル | `river_raid.nex`（Browser で開く） | `river_raid.spg`（Wild Commander から起動） | `river_raid.scl`、TR-DOS ディスク（`RUN "RIVERRAI"`）；128K では `river_raid.tap`（Tape Loader） |
+| ROM | `River_Raid.rom` を .nex と同じフォルダーに | `River_Raid.rom` を SD カードのどこにでも（FAT16/32） | ドライブ A または B のディスク上の `RIVERRAI.D`；テープではゲームの後の CODE ファイル |
 | 川 | Layer 2、各ラインの岸の点をその色のパレット項目で描く（パレット 1 つ） | 16 色モード、ハードウェアスクロール、各ラインの岸の点をその色のパレット項目で描く（パレット 1 つ） | Spectrum 本来の画面、アトリビュートでカラー（または白黒、C）：各行を一度だけそれを出力するコードに変換；2 フレームに 1 枚の画面をビームの後ろから描く |
 | 敵、飛行機、ミサイル | スプライト | スプライト | 川の上に描く（画像は起動時に作り、あらかじめずらしてある） |
 | パネル、スクロール文字 | タイルマップ | タイル層 1（Next のタイルマップと同じ）、スプライト | パネルの文字；スクロール文字とロゴはなし |
@@ -25,8 +25,8 @@ River Raid（Activision、Atari 8 ビット、1983、作者 Carol Shaw）を今�
 ## 入手方法
 
 プログラムは push のたびに GitHub でビルドされる：
-[Actions](https://github.com/djdron/river_raid_zx/actions)、workflow `build` の 3 つの成果物：`river_raid.nex`、
-`river_raid.spg`、`river_raid.scl`。自分の `River_Raid.rom`（カートリッジのイメージ、8192
+[Actions](https://github.com/djdron/river_raid_zx/actions)、workflow `build` の 4 つの成果物：`river_raid.nex`、
+`river_raid.spg`、`river_raid.scl`、`river_raid.tap`。自分の `River_Raid.rom`（カートリッジのイメージ、8192
 バイト、ヘッダなし、C++ 移植と同じもの）が必要。ないとそれを求めるメッセージが出て、キーを押すとプログラムが再び探す。
 
 ## 操作
@@ -49,7 +49,7 @@ Next にはさらにいくつかのキーがあります（PAL/NTSC、サウン�
 
 ```
 make deps          # sjasmplus, C++ 移植、Xpeccy+ を deps/ へ（git、C/C++ コンパイラ、make、cmake、zlib が必要）
-make               # すべて：src/next/build/river_raid.nex、src/tsconf/build/river_raid.spg、src/pentagon/build/river_raid.scl
+make               # すべて：src/next/build/river_raid.nex、src/tsconf/build/river_raid.spg、src/pentagon/build/river_raid.scl、river_raid.tap
 make -C src/next   # Next のものだけ（make -C src/tsconf、make -C src/pentagon：それぞれのものだけ）
 ```
 
@@ -64,7 +64,7 @@ make -C src/next   # Next のものだけ（make -C src/tsconf、make -C src/pen
 | `src/tsconf/` | TS-Conf 独自のコード、その Makefile、ツール、照合、`gs/` に General Sound 用プログラム（[tsconf/README.ja.md](tsconf/README.ja.md)） |
 | `src/pentagon/` | Pentagon 独自のコード、その Makefile、ツール、照合（[pentagon/README.ja.md](pentagon/README.ja.md)） |
 | `Makefile`、`tools/` | 全移植の `make` と `make check`、`make deps`（`tools/get_deps.sh`）、`tools/doc_languages.py` |
-| `.github/workflows/build.yml` | GitHub でのビルド：.nex、.spg、.scl |
+| `.github/workflows/build.yml` | GitHub でのビルド：.nex、.spg、.scl、.tap |
 | [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md) | Atari の画面・衝突・サウンドを Next、TS-Conf、Pentagon でどう作っているか、誰にでも読める説明 |
 | [next/NOTES.ja.md](next/NOTES.ja.md) | Next のプログラムの作り方と分かったこと、数値つき |
 | [tsconf/NOTES.ja.md](tsconf/NOTES.ja.md) | TS-Conf 移植独自の部分：ボード、割り込み、General Sound と Covox、起動、数値つき |

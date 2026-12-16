@@ -3,17 +3,17 @@
 [English](README.md) | [Русский](README.ru.md) | [Українська](README.uk.md) | [Deutsch](README.de.md) | [Polski](README.pl.md) | [Italiano](README.it.md) | [Español](README.es.md) | 中文 | [日本語](README.ja.md)
 
 River Raid（Activision，Atari 8 位机，1983，作者 Carol Shaw）在今天的 ZX Spectrum 机器上：
-**ZX Spectrum Next** 和 **TS-Conf**（ZX Evolution / Pentevo），以及 **Pentagon 128**。所有移植都基于
+**ZX Spectrum Next** 和 **TS-Conf**（ZX Evolution / Pentevo），以及 **Pentagon 128** 和 **ZX Spectrum 128K**。所有移植都基于
 [djdron/river_raid](https://github.com/djdron/river_raid) 中的 C++ 移植：它弄清了原版如何完成每一件事，并与原版逐帧核对。游戏逻辑与原版一致，逐帧相同，使用同样的 RAM、同样的地址；每台机器用自己的硬件把它显示出来。
 
 非官方的爱好者项目，用于学习目的，与 Activision 和 Microsoft 无关。项目中不包含游戏本身：程序在运行时读取你自己的卡带映像。
 
 ## 各移植
 
-| | [ZX Spectrum Next](next/README.zh.md) | [TS-Conf](tsconf/README.zh.md)（ZX Evolution / Pentevo） | [Pentagon 128](pentagon/README.zh.md) |
+| | [ZX Spectrum Next](next/README.zh.md) | [TS-Conf](tsconf/README.zh.md)（ZX Evolution / Pentevo） | [Pentagon 128 / ZX Spectrum 128K](pentagon/README.zh.md) |
 |---|---|---|---|
-| 文件 | `river_raid.nex`（在 Browser 中打开） | `river_raid.spg`（从 Wild Commander 启动） | `river_raid.scl`，一张 TR-DOS 磁盘（`RUN "RIVERRAI"`） |
-| ROM | `River_Raid.rom` 与 .nex 放在同一文件夹 | `River_Raid.rom` 放在 SD 卡上任意位置（FAT16/32） | 驱动器 A 或 B 中磁盘上的 `RIVERRAI.D` |
+| 文件 | `river_raid.nex`（在 Browser 中打开） | `river_raid.spg`（从 Wild Commander 启动） | `river_raid.scl`，一张 TR-DOS 磁盘（`RUN "RIVERRAI"`）；128K 上为 `river_raid.tap`（Tape Loader） |
+| ROM | `River_Raid.rom` 与 .nex 放在同一文件夹 | `River_Raid.rom` 放在 SD 卡上任意位置（FAT16/32） | 驱动器 A 或 B 中磁盘上的 `RIVERRAI.D`；磁带上为游戏之后的 CODE 文件 |
 | 河流 | Layer 2，每行的河岸点用其颜色的调色板项绘制（一套调色板） | 16 色模式，硬件卷动，每行的河岸点用其颜色的调色板项绘制（一套调色板） | Spectrum 自己的屏幕，用属性着色（或黑白，C）：每一行只转换一次，成为输出它的代码；每 2 帧一幅画面，跟在扫描线后面画 |
 | 敌人、飞机、导弹 | 精灵 | 精灵 | 画在河流上（它们的图像在启动时做好，已经移位） |
 | 面板、滚动字幕 | tilemap | 图块层 1（与 Next 的 tilemap 一样）、精灵 | 面板的字符；没有滚动字幕和标志 |
@@ -27,8 +27,8 @@ River Raid（Activision，Atari 8 位机，1983，作者 Carol Shaw）在今天�
 ## 获取
 
 每次 push 时程序都会在 GitHub 上构建：
-[Actions](https://github.com/djdron/river_raid_zx/actions)，workflow `build`，它的三个产物：`river_raid.nex`、
-`river_raid.spg` 和 `river_raid.scl`。需要你自己的 `River_Raid.rom`：卡带镜像，8192
+[Actions](https://github.com/djdron/river_raid_zx/actions)，workflow `build`，它的四个产物：`river_raid.nex`、
+`river_raid.spg`、`river_raid.scl` 和 `river_raid.tap`。需要你自己的 `River_Raid.rom`：卡带镜像，8192
 字节，无文件头（与 C++ 移植所用的相同）。没有它时会显示一条消息请你放入，按任意键后程序再次查找。
 
 ## 操作
@@ -51,7 +51,7 @@ Next 还有几个按键（PAL/NTSC、声音、CPU 速度、在边框上显示一
 
 ```
 make deps          # sjasmplus, C++ 移植和 Xpeccy+ 下载到 deps/（需要 git、C/C++ 编译器、make、cmake、zlib）
-make               # 全部：src/next/build/river_raid.nex、src/tsconf/build/river_raid.spg、src/pentagon/build/river_raid.scl
+make               # 全部：src/next/build/river_raid.nex、src/tsconf/build/river_raid.spg、src/pentagon/build/river_raid.scl、river_raid.tap
 make -C src/next   # 只构建 Next 的（make -C src/tsconf、make -C src/pentagon：只构建它们的）
 ```
 
@@ -66,7 +66,7 @@ make -C src/next   # 只构建 Next 的（make -C src/tsconf、make -C src/penta
 | `src/tsconf/` | TS-Conf 自己的代码、它的 Makefile、工具和核对，General Sound 的程序在 `gs/` 中（[tsconf/README.zh.md](tsconf/README.zh.md)） |
 | `src/pentagon/` | Pentagon 自己的代码、它的 Makefile、工具和核对（[pentagon/README.zh.md](pentagon/README.zh.md)） |
 | `Makefile`、`tools/` | 所有移植的 `make` 和 `make check`，`make deps`（`tools/get_deps.sh`），`tools/doc_languages.py` |
-| `.github/workflows/build.yml` | GitHub 上的构建：.nex、.spg 和 .scl |
+| `.github/workflows/build.yml` | GitHub 上的构建：.nex、.spg、.scl 和 .tap |
 | [docs/HOW_IT_WORKS.zh.md](docs/HOW_IT_WORKS.zh.md) | Atari 的画面、碰撞和声音在 Next、TS-Conf 和 Pentagon 上是怎样做出来的，面向所有人 |
 | [next/NOTES.zh.md](next/NOTES.zh.md) | Next 的程序是怎样做的、发现了什么，附数字 |
 | [tsconf/NOTES.zh.md](tsconf/NOTES.zh.md) | TS-Conf 移植自己的部分：主板、中断、General Sound 和 Covox、启动，附数字 |

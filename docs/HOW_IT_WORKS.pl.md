@@ -16,7 +16,7 @@ Czym jest DLI? *Przerwanie* to sprzęt klepiący procesor w ramię: procesor odk
 
 **TS-Conf** to konfiguracja układu wideo płyty ZX Evolution (Pentevo): obraz tła w 16 lub 256 kolorach, który sprzęt umie przewijać, dwie warstwy kafelków, do 85 sprite'ów dowolnego rozmiaru do 64×64 punktów (ale żadnego nie da się rozciągnąć), własny DMA do szybkiego kopiowania pamięci i przerwanie, które można ustawić na dowolną linię ekranu. Coppera nie ma. Jej dźwięk to zwykle *General Sound*: karta z własnym Z80 i czterema 8-bitowymi przetwornikami DAC. Albo *Covox*: zwykły 8-bitowy DAC na porcie, który główny procesor musi karmić sam, liczba po liczbie.
 
-**Pentagon 128** to klon Spectrum 128, do którego nic nie dodano: jeden ekran 256×192 punktów, każdy punkt jeden bit, biały albo czarny (kolor tylko w kwadratach 8×8), bez sprite'ów, bez przewijania, bez Coppera, bez DMA, i jeden układ dźwiękowy AY. Wszystko, co potrafi, to pozwolić procesorowi pisać do pamięci ekranu tak szybko, jak procesor zdoła. Nic nie spowalnia procesora, gdy sięga do pamięci ekranu, więc każdy takt kosztuje tyle samo.
+**Pentagon 128** to klon Spectrum 128, do którego nic nie dodano: jeden ekran 256×192 punktów, każdy punkt jeden bit, biały albo czarny (kolor tylko w kwadratach 8×8), bez sprite'ów, bez przewijania, bez Coppera, bez DMA, i jeden układ dźwiękowy AY. Wszystko, co potrafi, to pozwolić procesorowi pisać do pamięci ekranu tak szybko, jak procesor zdoła. Nic nie spowalnia procesora, gdy sięga do pamięci ekranu, więc każdy takt kosztuje tyle samo. **ZX Spectrum 128K**, który Pentagon kopiuje, wykonuje ten sam program; tam procesor czeka za każdym razem, gdy sięga do pamięci ekranu, a promień rysuje, więc przy starcie program mierzy długość ramki, żeby wiedzieć, na jakiej jest maszynie i kiedy rysować.
 
 Ani Next, ani TS-Conf nie potrafi tego, co Atari: użyć ponownie sprite'a w trakcie rysowania obrazu. Ale żaden nie musi: po prostu mają dość sprite'ów. Pentagon nie ma sprite'ów wcale, więc tam program sam rysuje w obrazie wszystko, co się porusza. Porty nie kopiują więc tego, co robią układy Atari. Kopiują **to, co Atari pokazuje**, i budują ten sam obraz z części każdej maszyny.
 
@@ -114,7 +114,7 @@ Liczenie fali tyknięcie po tyknięciu byłoby o wiele za wolne. Zamiast tego ka
 
 **Na TS-Conf** program uruchamia się z Wild Commandera, który nie daje mu ani folderu, ani DOS, więc sam czyta kartę SD (FAT16 lub FAT32) i szuka na niej River_Raid.rom, najpierw w katalogu głównym, potem w każdym folderze. Gdy pracuje, ekran pozostaje czarny. Bez pliku mówi o tym na środku ekranu, czcionką i kolorami Atari, i po naciśnięciu klawisza szuka ponownie.
 
-**Na Pentagonie** gra to dyskietka TR-DOS: program ładuje się sam, potem szuka na stacjach A i B obrazu kartridża jako pliku RIVERRAI.D i prosi o niego, jeśli go tam nie ma.
+**Na Pentagonie** gra to dyskietka TR-DOS: program ładuje się sam, potem szuka na stacjach A i B obrazu kartridża jako pliku RIVERRAI.D i prosi o niego, jeśli go tam nie ma. Na ZX Spectrum 128K to taśma: obraz kartridża idzie na taśmę po grze, a program wczytuje go stamtąd.
 
 ## Czas
 

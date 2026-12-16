@@ -3,7 +3,7 @@
 [English](README.md) | Русский | [Українська](README.uk.md) | [Deutsch](README.de.md) | [Polski](README.pl.md) | [Italiano](README.it.md) | [Español](README.es.md) | [中文](README.zh.md) | [日本語](README.ja.md)
 
 River Raid (Activision, Atari 8-bit, 1983, автор Кэрол Шоу) на сегодняшних машинах ZX Spectrum:
-**ZX Spectrum Next** и **TS-Conf** (ZX Evolution / Pentevo), а также на **Pentagon 128**. Все
+**ZX Spectrum Next** и **TS-Conf** (ZX Evolution / Pentevo), а также на **Pentagon 128** и **ZX Spectrum 128K**. Все
 порты сделаны на основе
 C++-порта [djdron/river_raid](https://github.com/djdron/river_raid): в нём разобрано, как
 оригинал делает всё, и он сверен с оригиналом кадр за кадром. Логика игры — как в оригинале,
@@ -14,10 +14,10 @@ C++-порта [djdron/river_raid](https://github.com/djdron/river_raid): в н�
 
 ## Порты
 
-| | [ZX Spectrum Next](next/README.ru.md) | [TS-Conf](tsconf/README.ru.md) (ZX Evolution / Pentevo) | [Pentagon 128](pentagon/README.ru.md) |
+| | [ZX Spectrum Next](next/README.ru.md) | [TS-Conf](tsconf/README.ru.md) (ZX Evolution / Pentevo) | [Pentagon 128 / ZX Spectrum 128K](pentagon/README.ru.md) |
 |---|---|---|---|
-| Файл | `river_raid.nex` (открывается в Browser) | `river_raid.spg` (запускается из Wild Commander) | `river_raid.scl`, диск TR-DOS (`RUN "RIVERRAI"`) |
-| ROM | `River_Raid.rom` в той же папке, что и .nex | `River_Raid.rom` где угодно на SD-карте (FAT16/32) | `RIVERRAI.D` на диске в дисководе A или B |
+| Файл | `river_raid.nex` (открывается в Browser) | `river_raid.spg` (запускается из Wild Commander) | `river_raid.scl`, диск TR-DOS (`RUN "RIVERRAI"`); `river_raid.tap` на 128K (Tape Loader) |
+| ROM | `River_Raid.rom` в той же папке, что и .nex | `River_Raid.rom` где угодно на SD-карте (FAT16/32) | `RIVERRAI.D` на диске в дисководе A или B; на ленте — CODE-файл после игры |
 | Река | Layer 2, точки берега каждой строки рисуются своим индексом цвета (одна палитра) | режим 16 цветов с аппаратной прокруткой, точки берега каждой строки рисуются своим индексом цвета (одна палитра) | экран Спектрума, в цвете атрибутами (или чёрно-белый, C): каждая строка один раз превращается в код, который её выводит; картинка раз в 2 кадра рисуется вслед за лучом |
 | Враги, самолёт, ракеты | спрайты | спрайты | рисуются поверх реки (их картинки готовятся при старте, уже сдвинутые) |
 | Панель, бегущая строка | tilemap | слой тайлов 1 (как tilemap у Next), спрайты | символы панели; без бегущей строки и логотипа |
@@ -35,8 +35,8 @@ C++-порта [djdron/river_raid](https://github.com/djdron/river_raid): в н�
 ## Где взять
 
 Программы собираются на GitHub при каждом push:
-[Actions](https://github.com/djdron/river_raid_zx/actions), workflow `build`, три его артефакта: `river_raid.nex`,
-`river_raid.spg` и `river_raid.scl`. Нужен свой `River_Raid.rom`: образ картриджа,
+[Actions](https://github.com/djdron/river_raid_zx/actions), workflow `build`, четыре его артефакта: `river_raid.nex`,
+`river_raid.spg`, `river_raid.scl` и `river_raid.tap`. Нужен свой `River_Raid.rom`: образ картриджа,
 8192 байта, без заголовка (как у C++-порта). Без него появляется сообщение с просьбой его
 положить, а после нажатия клавиши программа ищет снова.
 
@@ -69,7 +69,7 @@ C++-порта [djdron/river_raid](https://github.com/djdron/river_raid): в н�
 
 ```
 make deps          # sjasmplus, C++-порт и Xpeccy+ в deps/ (git, компилятор C/C++, make, cmake, zlib)
-make               # все: src/next/build/river_raid.nex, src/tsconf/build/river_raid.spg, src/pentagon/build/river_raid.scl
+make               # все: src/next/build/river_raid.nex, src/tsconf/build/river_raid.spg, src/pentagon/build/river_raid.scl, river_raid.tap
 make -C src/next   # только для Next (make -C src/tsconf, make -C src/pentagon: только для них)
 ```
 
@@ -84,7 +84,7 @@ make -C src/next   # только для Next (make -C src/tsconf, make -C src/p
 | `src/tsconf/` | свой код TS-Conf, его Makefile, инструменты и проверки, программа для General Sound в `gs/` ([tsconf/README.ru.md](tsconf/README.ru.md)) |
 | `src/pentagon/` | свой код Pentagon, его Makefile, инструменты и проверки ([pentagon/README.ru.md](pentagon/README.ru.md)) |
 | `Makefile`, `tools/` | `make` и `make check` для всех портов, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
-| `.github/workflows/build.yml` | сборка на GitHub: .nex, .spg и .scl |
+| `.github/workflows/build.yml` | сборка на GitHub: .nex, .spg, .scl и .tap |
 | [docs/HOW_IT_WORKS.ru.md](docs/HOW_IT_WORKS.ru.md) | как картинка, столкновения и звук Atari сделаны на Next, на TS-Conf и на Пентагоне, для всех |
 | [next/NOTES.ru.md](next/NOTES.ru.md) | как сделана программа для Next и что выяснилось, с цифрами |
 | [tsconf/NOTES.ru.md](tsconf/NOTES.ru.md) | своё у порта для TS-Conf: плата, прерывание, General Sound и Covox, старт, с цифрами |

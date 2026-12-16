@@ -11,6 +11,11 @@ kolorze (atrybutami) albo czarno-biało. 50 Hz: klatka maszyny.
 Jedna dyskietka, `river_raid.scl` (TR-DOS): `RUN "RIVERRAI"`. Program sam znajduje twój
 kartridż: plik `RIVERRAI.D` w stacji A lub B (niżej).
 
+Jedna taśma, `river_raid.tap`, dla ZX Spectrum 128K i +2 (Tape Loader w menu 128): ten sam
+program, który przy starcie rozpoznaje maszynę po długości ramki i rysuje obraz według jej
+promienia. Kartridż idzie na taśmę po grze jako plik CODE (`tools/rom2tap.py` go dopisuje;
+`tools/rom2trd.py` kładzie go na dysk).
+
 Jak to zrobiono i co wyszło po drodze, z liczbami: [NOTES.pl.md](NOTES.pl.md). Kod źródłowy
 procedura po procedurze: [CODE.pl.md](CODE.pl.md). Jak gra działa na wszystkich maszynach, dla
 wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md).
@@ -26,11 +31,11 @@ wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md).
   przerwaniami: najpierw linie koloru, potem linie rzeki, potem sprite'y. Bez rwania, bez
   migotania.
 - Rzeka: każda linia raz, gdy gra ją robi, zamienia się w kod, który wypisuje jej 30 bajtów
-  (`LD DE,nn` / `PUSH DE`, czarne `PUSH BC`); leży w pierścieniu w banku 3. Obraz to 160 takich
+  (`LD DE,nn` / `PUSH DE`, czarne `PUSH BC`); leży w pierścieniu w banku 6. Obraz to 160 takich
   kodów, jeden na linię ekranu. Linie koloru (jedna na 8 linii) to kod tego samego rodzaju.
 - Obiekty, samolot, jego pocisk, czołg i rakiety nakładane są na rzekę przez OR (odrzutowce
   przez XOR, czołg przez maskę: widoczny na każdym wzorze). Ich obrazki robione są przy starcie,
-  już rozciągnięte i przesunięte w prawo o 0-7 punktów (banki 7, 6 i 4), i rysowane linia po
+  już rozciągnięte i przesunięte w prawo o 0-7 punktów (banki 7, 3 i 4), i rysowane linia po
   linii, na zmianę od lewej do prawej i z powrotem. Skład paliwa i samolot zawsze w grubszej
   wersji, balon z cienkimi linkami po obu stronach, pocisk zawsze 2 punkty szerokości, most z
   ditheringiem (ciemniejszy niż droga) zamiast czarnego.
@@ -56,6 +61,10 @@ sekundę z 25; czas startu liczy się w pierwszych dwóch; wymyślony gracz się
 | wymyślony gracz od mostu 80, 30 000 klatek | 48,2 | 24,2 |
 | `-stress` od mostu 80, 30 000 klatek | 44,3 | 22,3 |
 
+Na ZX Spectrum 128K w Xpeccy+ (jego pamięć zwalnia, gdy promień rysuje ekran), 27 tras
+wymyślonego gracza od mostu 50: gra 49,8 swoich ramek na sekundę (jak na Pentagonie), 21,2
+obrazu na sekundę (na Pentagonie 23,0); 2 081 obrazów ze szwem (na Pentagonie 423).
+
 Gdy praca obrazu jest dłuższa niż 2 klatki, zajmuje 3, a gra idzie o tyle wolniej. Na mostach 1-20
 tak jest mniej więcej z 1 obrazem na 1 500 (24 gry wymyślonego gracza), zwykle o ~2 000 taktów; w
 pracy wolnego obrazu linie rzeki to ~27%, sprite'y ~12%, tworzenie nowych linii ~14%.
@@ -63,7 +72,7 @@ pracy wolnego obrazu linie rzeki to ~27%, sprite'y ~12%, tworzenie nowych linii 
 Pamięć: $4000 ekran A, zmienne i stos; $6000 RAM Atari ($0000-$1FFF) z tablicami portu w jego
 dziurach; $8000 program (bank 2; kod niepotrzebny startowi jest na końcu startu kopiowany na
 kod startu, rysowanie sprite'ów od $A000, kartridż na $A000-$BFFF, jego dane używane od $B48D);
-od $C000 gra (bank 0), kod linii rzeki i linii koloru (bank 3), obrazki sprite'ów (banki 7 i 6),
+od $C000 gra (bank 0), kod linii rzeki i linii koloru (bank 6), obrazki sprite'ów (banki 7 i 3),
 klatki czołgu i kod kopiowany przy starcie (bank 4), dekoracje (bank 1).
 
 Te polecenia działają w `src/pentagon/` (z góry: `make -C src/pentagon …`; `make deps` w
@@ -76,6 +85,11 @@ katalogu głównym):
     make check      uruchamia testową wersję na Pentagonie w Xpeccy+ i porównuje ją z portem w
                     C++ po każdej klatce (FRAMES=... ile, domyślnie 3000), potem bootuje
                     dyskietkę z twoim ROM-em (ROM Pentagona z Xpeccy+ i TR-DOS 5.04T)
+    make tap        build/river_raid.tap: gra na taśmie (ZX Spectrum 128K, +2), bez
+                    kartridża
+    make tap-rom    build/river_raid_rom.tap: to samo z twoim ROM-em: tylko dla ciebie
+    make check128   testowa wersja na ZX Spectrum 128K w Xpeccy+ wobec portu C++, potem
+                    taśma z twoim ROM-em odtworzona tamże (jego ROM-y 128K)
 
 .scl jest budowany też na GitHubie (workflow `build`: jego artefakt). Kartridż: połóż
 River_Raid.rom (8192 bajty) na dyskietce w stacji A lub B jako plik `RIVERRAI.D` (nazwa i typ
@@ -83,13 +97,14 @@ dowolną wielkością liter; robi to `make trd-rom`). Bez niego komunikat ("Put 
 River_Raid.rom onto disk A or B as RIVERRAI.D"), a po klawiszu stacje są przeszukiwane znowu.
 Do pierwszego obrazu ekran jest czarny.
 
-`build/tools/pncheck` też gra: `-bot N` (wymyślony gracz), `-stress`, `-start N`; PNBRIDGE=n
-(każda gra od mostu n), PNGHOST=1 (samolot się nie rozbija), NXGAME=n; PNPROF, PNSLOW,
-PNOVER=file (dokąd idzie czas: `tools/slow.py`, `tools/over.py`), PNCYC=file (klatki i praca
-każdego cyklu: `tools/cycles.py` porównuje dwie wersje cykl po cyklu), PNBEAM=file (zapisy
-każdego obrazu względem promienia: `tools/beam.py`), PNCOLOUR=n (kolor i czarno-białe na zmianę
-co n klatek), PNLINES=file, PNWAV/PNWAVCPP=file (dźwięk AY i portu w C++, do odsłuchania), PNSPR
-(wpisy sprite'ów na końcu). `pncheck -trd disk build frames out.ppm` bootuje dyskietkę.
+`build/tools/pncheck` też gra: `-bot N` (wymyślony gracz), `-stress`, `-start N`; PNBRIDGE=n (każda
+gra od mostu n), PNGHOST=1 (samolot się nie rozbija), NXGAME=n; PNPROF, PNSLOW, PNOVER=file (dokąd
+idzie czas: `tools/slow.py`, `tools/over.py`), PNCYC=file (klatki i praca każdego cyklu:
+`tools/cycles.py` porównuje dwie wersje cykl po cyklu), PNBEAM=file (zapisy każdego obrazu względem
+promienia: `tools/beam.py`), PNCOLOUR=n (kolor i czarno-białe na zmianę co n klatek), PNLINES=file,
+PNWAV/PNWAVCPP=file (dźwięk AY i portu w C++, do odsłuchania), PNSPR (wpisy sprite'ów na końcu).
+`pncheck -trd disk build frames out.ppm` bootuje dyskietkę. `PNMACHINE=ZX128` uruchamia to wszystko
+na 128K; `pncheck -tap taśma build ramki out.ppm` odtwarza tam taśmę.
 
 PNOVLO/PNOVHI (więcej obrazów w PNOVER), PNPHASE=1 (takty PNOVER także według części cyklu),
 PNSPRB=1, PNSND=1, PNSKIP=1 (ile w najlepszym razie dałoby pominięcie pracy: bajty sprite'ów nad

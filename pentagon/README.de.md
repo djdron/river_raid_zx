@@ -12,6 +12,11 @@ Attribute) oder schwarzweiß. 50 Hz: das Bild des Rechners.
 Eine Diskette, `river_raid.scl` (TR-DOS): `RUN "RIVERRAI"`. Das Programm findet dein Cartridge
 selbst: die Datei `RIVERRAI.D` in Laufwerk A oder B (unten).
 
+Ein Band, `river_raid.tap`, für den ZX Spectrum 128K und +2 (Tape Loader im 128-Menü): dasselbe
+Programm, das beim Start die Maschine an der Länge ihres Frames erkennt und das Bild nach ihrem
+Strahl zeichnet. Das Cartridge kommt hinter dem Spiel als CODE-Datei aufs Band
+(`tools/rom2tap.py` hängt es an; `tools/rom2trd.py` legt es auf eine Diskette).
+
 Wie es gemacht ist und was sich gezeigt hat, mit Zahlen: [NOTES.de.md](NOTES.de.md). Der
 Quelltext Routine für Routine: [CODE.de.md](CODE.de.md). Wie das Spiel auf allen Rechnern
 funktioniert, für alle: [docs/HOW_IT_WORKS.de.md](../docs/HOW_IT_WORKS.de.md).
@@ -28,13 +33,13 @@ funktioniert, für alle: [docs/HOW_IT_WORKS.de.md](../docs/HOW_IT_WORKS.de.md).
   später liest), mit abgeschalteten Interrupts: zuerst die Farbzeilen, dann die Flusszeilen,
   dann die Sprites. Kein Reißen, kein Flackern.
 - Der Fluss: jede Zeile wird einmal, wenn das Spiel sie macht, zu Code, der ihre 30 Bytes
-  schreibt (`LD DE,nn` / `PUSH DE`, Schwarz `PUSH BC`); er liegt in einem Ring in Bank 3. Ein
+  schreibt (`LD DE,nn` / `PUSH DE`, Schwarz `PUSH BC`); er liegt in einem Ring in Bank 6. Ein
   Bild sind 160 solcher Codes, einer pro Bildschirmzeile. Die Farbzeilen (eine pro 8 Zeilen)
   sind Code derselben Art.
 - Die Objekte, das Flugzeug, sein Geschoss, der Panzer und die Raketen werden per OR über den
   Fluss gelegt (die Jets per XOR, der Panzer durch eine Maske: auf jedem Muster sichtbar). Ihre
   Bilder werden beim Start gemacht, schon gestreckt und um 0-7 Punkte nach rechts verschoben
-  (Bänke 7, 6 und 4), und Zeile für Zeile gezeichnet, abwechselnd von links nach rechts und
+  (Bänke 7, 3 und 4), und Zeile für Zeile gezeichnet, abwechselnd von links nach rechts und
   zurück. Das Tanklager und das Flugzeug immer in der dickeren Fassung, der Ballon mit dünnen
   Seilen auf beiden Seiten, das Geschoss immer 2 Punkte breit, die Brücke gerastert (dunkler als
   die Straße) statt schwarz.
@@ -62,6 +67,11 @@ stürzt nicht ab):
 | erfundener Spieler ab Brücke 80, 30 000 Frames | 48,2 | 24,2 |
 | `-stress` ab Brücke 80, 30 000 Frames | 44,3 | 22,3 |
 
+Auf Xpeccy+s ZX Spectrum 128K (sein Speicher gebremst, während der Strahl den Bildschirm
+zeichnet), 27 Strecken des erfundenen Spielers ab Brücke 50: das Spiel 49,8 Frames pro Sekunde
+(wie auf dem Pentagon), 21,2 Bilder pro Sekunde (der Pentagon 23,0); 2 081 Bilder mit Naht (der
+Pentagon 423).
+
 Wenn die Arbeit eines Bilds länger als 2 Frames ist, braucht es 3, und das Spiel läuft um so viel
 langsamer. Auf den Brücken 1-20 ist das etwa bei 1 Bild von 1 500 so (24 Spiele des erfundenen
 Spielers), meist um ~2 000 Takte; in der Arbeit eines langsamen Bilds sind die Zeilen des Flusses
@@ -71,7 +81,7 @@ Speicher: $4000 Bildschirm A, Variablen und Stack; $6000 der RAM des Atari ($000
 Tabellen des Ports in seinen Lücken; $8000 das Programm (Bank 2; Code, den der Start nicht
 braucht, wird am Ende des Starts über den Startcode kopiert, das Zeichnen der Sprites bei $A000,
 das Cartridge bei $A000-$BFFF, seine Daten ab $B48D benutzt); bei $C000 das Spiel (Bank 0), der
-Code der Fluss- und Farbzeilen (Bank 3), die Bilder der Sprites (Bänke 7 und 6), die Frames des
+Code der Fluss- und Farbzeilen (Bank 6), die Bilder der Sprites (Bänke 7 und 3), die Frames des
 Panzers und der beim Start kopierte Code (Bank 4), die Dekorationen (Bank 1).
 
 Diese Befehle laufen in `src/pentagon/` (von oben: `make -C src/pentagon …`; `make deps` im
@@ -85,6 +95,11 @@ Wurzelverzeichnis):
                     jedem Frame mit dem C++-Port (FRAMES=... wie viele, Vorgabe 3000), dann
                     bootet es die Diskette mit deinem ROM (Pentagon-ROM aus Xpeccy+ und TR-DOS
                     5.04T)
+    make tap        build/river_raid.tap: das Spiel auf Band (ZX Spectrum 128K, +2), ohne
+                    Cartridge
+    make tap-rom    build/river_raid_rom.tap: dasselbe mit deinem ROM: nur für dich
+    make check128   der Test-Build auf Xpeccy+s ZX Spectrum 128K gegen den C++-Port, dann
+                    das Band mit deinem ROM dort abgespielt (seine 128K-ROMs)
 
 Die .scl wird auch auf GitHub gebaut (Workflow `build`: sein Artefakt). Das Cartridge: lege
 River_Raid.rom (8192 Bytes) als Datei `RIVERRAI.D` auf die Diskette in Laufwerk A oder B (Name
@@ -93,13 +108,14 @@ cartridge file River_Raid.rom onto disk A or B as RIVERRAI.D"), und nach einer T
 Laufwerke erneut durchsucht. Bis zum ersten Bild ist der Bildschirm schwarz.
 
 `build/tools/pncheck` spielt auch: `-bot N` (der erfundene Spieler), `-stress`, `-start N`;
-PNBRIDGE=n (jedes Spiel ab Brücke n), PNGHOST=1 (das Flugzeug stürzt nicht ab), NXGAME=n;
-PNPROF, PNSLOW, PNOVER=file (wohin die Zeit geht: `tools/slow.py`, `tools/over.py`), PNCYC=file
-(Frames und Arbeit jedes Zyklus: `tools/cycles.py` vergleicht zwei Builds Zyklus für Zyklus),
-PNBEAM=file (die Schreibvorgänge jedes Bildes gegenüber dem Strahl: `tools/beam.py`),
-PNCOLOUR=n (Farbe und schwarzweiß im Wechsel alle n Frames), PNLINES=file, PNWAV/PNWAVCPP=file
-(der Ton des AY und des C++-Ports, zum Anhören), PNSPR (die Sprite-Einträge am Ende).
-`pncheck -trd disk build frames out.ppm` bootet eine Diskette.
+PNBRIDGE=n (jedes Spiel ab Brücke n), PNGHOST=1 (das Flugzeug stürzt nicht ab), NXGAME=n; PNPROF,
+PNSLOW, PNOVER=file (wohin die Zeit geht: `tools/slow.py`, `tools/over.py`), PNCYC=file (Frames und
+Arbeit jedes Zyklus: `tools/cycles.py` vergleicht zwei Builds Zyklus für Zyklus), PNBEAM=file (die
+Schreibvorgänge jedes Bildes gegenüber dem Strahl: `tools/beam.py`), PNCOLOUR=n (Farbe und
+schwarzweiß im Wechsel alle n Frames), PNLINES=file, PNWAV/PNWAVCPP=file (der Ton des AY und des
+C++-Ports, zum Anhören), PNSPR (die Sprite-Einträge am Ende). `pncheck -trd disk build frames
+out.ppm` bootet eine Diskette. `PNMACHINE=ZX128` lässt alles auf dem 128K laufen; `pncheck -tap
+band build frames out.ppm` spielt dort ein Band ab.
 
 PNOVLO/PNOVHI (mehr Bilder in PNOVER), PNPHASE=1 (die Takte von PNOVER auch nach Teilen des
 Zyklus), PNSPRB=1, PNSND=1, PNSKIP=1 (was ein Weglassen von Arbeit bestenfalls brächte:

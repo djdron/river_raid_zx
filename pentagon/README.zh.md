@@ -10,6 +10,10 @@ Spectrum 屏幕上，彩色（用属性）或黑白。50 Hz：机器的帧。
 一张磁盘，`river_raid.scl`（TR-DOS）：`RUN "RIVERRAI"`。程序会自己找到你的卡带：A 或 B 驱动器上的
 `RIVERRAI.D` 文件（见下文）。
 
+一盘磁带 `river_raid.tap`，用于 ZX Spectrum 128K 和 +2（128 菜单中的 Tape Loader）：同一个程序，
+启动时按帧长认出机器，并按它的电子束绘制画面。卡带作为 CODE 文件放在磁带上游戏之后
+（`tools/rom2tap.py` 追加它；`tools/rom2trd.py` 把它放到磁盘上）。
+
 实现方式和发现的结论（附数据）：[NOTES.zh.md](NOTES.zh.md)。逐个例程的源代码说明：
 [CODE.zh.md](CODE.zh.md)。游戏在所有机器上如何运作（面向所有人）：
 [docs/HOW_IT_WORKS.zh.md](../docs/HOW_IT_WORKS.zh.md)。
@@ -23,10 +27,10 @@ Spectrum 屏幕上，彩色（用属性）或黑白。50 Hz：机器的帧。
   且在光束一帧之后再读它之前写完），中断关闭：先是颜色行，然后是河流行，然后是精灵。没有撕裂，没有
   闪烁。
 - 河流：每一行在游戏生成它时，一次性变成写出它 30 个字节的代码（`LD DE,nn` / `PUSH DE`，黑色用
-  `PUSH BC`）；这些代码放在 bank 3 的环形缓冲中。一幅画面就是 160 段这样的代码，每个屏幕行一段。颜色
+  `PUSH BC`）；这些代码放在 bank 6 的环形缓冲中。一幅画面就是 160 段这样的代码，每个屏幕行一段。颜色
   行（每 8 行一行）也是同样的代码。
 - 物体、飞机、它的子弹、坦克和导弹用 OR 叠加在河流上（喷气机用 XOR，坦克用掩码：在任何图案上都看得
-  见）。它们的图像在启动时生成，已经拉宽并向右移动 0-7 点（bank 7、6 和 4），逐行绘制，从左到右和
+  见）。它们的图像在启动时生成，已经拉宽并向右移动 0-7 点（bank 7、3 和 4），逐行绘制，从左到右和
   从右到左交替。油库和飞机总用较粗的版本，热气球两侧的绳子都是细的，子弹总是 2 点宽，桥用抖动图案
   （比路暗）而不是黑色。
 - 装饰（房屋、道路、山）直接在河流行的图像里。
@@ -48,12 +52,16 @@ Spectrum 屏幕上，彩色（用属性）或黑白。50 Hz：机器的帧。
 | 虚拟玩家从第 80 座桥，30 000 帧 | 48.2 | 24.2 |
 | 从第 80 座桥 `-stress`，30 000 帧 | 44.3 | 22.3 |
 
+在 Xpeccy+ 的 ZX Spectrum 128K 上（电子束绘制屏幕时其内存会减速），虚构玩家从第 50 座桥起的 27
+条路线：游戏每秒 49.8 帧（与 Pentagon 相同），每秒 21.2 幅画面（Pentagon 为 23.0）；带接缝的画面
+2 081 幅（Pentagon 为 423）。
+
 一幅画面的工作超过 2 帧时，它占 3 帧，游戏也就相应变慢。在第 1-20 座桥上，大约每 1 500 幅画面有 1 幅如此（虚拟玩家的 24 局），通常超出约 2 000 个周期；慢画面的工作中，河流的行约占 27%，精灵约 12%，生成新行约 14%。
 
 内存：$4000 为屏幕 A、变量和栈；$6000 为 Atari 的 RAM（$0000-$1FFF），移植版的表放在它的空隙里；
 $8000 为程序（bank 2；启动不需要的代码在启动结束时复制到启动代码之上，精灵绘制在 $A000，卡带在
-$A000-$BFFF，从 $B48D 起使用它的数据）；$C000 处是游戏（bank 0）、河流行和颜色行的代码（bank 3）、
-精灵图像（bank 7 和 6）、坦克的帧和启动时复制的代码（bank 4）、装饰（bank 1）。
+$A000-$BFFF，从 $B48D 起使用它的数据）；$C000 处是游戏（bank 0）、河流行和颜色行的代码（bank 6）、
+精灵图像（bank 7 和 3）、坦克的帧和启动时复制的代码（bank 4）、装饰（bank 1）。
 
 这些命令在 `src/pentagon/` 中运行（在顶层：`make -C src/pentagon …`；`make deps` 在根目录）：
 
@@ -63,6 +71,10 @@ $A000-$BFFF，从 $B48D 起使用它的数据）；$C000 处是游戏（bank 0�
     make check      在 Xpeccy+ 的 Pentagon 上运行测试构建，每帧之后与 C++ 移植版比较
                     （FRAMES=... 帧数，默认 3000），然后用你的 ROM 引导磁盘（Xpeccy+ 的
                     Pentagon ROM 和 TR-DOS 5.04T）
+    make tap        build/river_raid.tap：磁带上的游戏（ZX Spectrum 128K、+2），不含卡带
+    make tap-rom    build/river_raid_rom.tap：同上，带上你的 ROM：只供你自己用
+    make check128   在 Xpeccy+ 的 ZX Spectrum 128K 上运行测试构建并与 C++ 移植比较，然后在那里
+                    播放带你 ROM 的磁带（它的 128K ROM）
 
 .scl 也在 GitHub 上构建（workflow `build`：它的 artifact）。卡带：把 River_Raid.rom（8192 字节）以
 `RIVERRAI.D` 文件名放到 A 或 B 驱动器的磁盘上（名字和类型大小写均可；`make trd-rom` 会这样做）。
@@ -74,6 +86,6 @@ $A000-$BFFF，从 $B48D 起使用它的数据）；$C000 处是游戏（bank 0�
 `tools/slow.py`、`tools/over.py`）、PNCYC=file（每个循环的帧数和工作量：`tools/cycles.py` 逐个循环
 比较两个构建）、PNBEAM=file（每幅画面相对光束的写入：`tools/beam.py`）、PNCOLOUR=n（每 n 帧在彩色和
 黑白之间切换）、PNLINES=file、PNWAV/PNWAVCPP=file（AY 和 C++ 移植版的声音，用来听）、PNSPR（结束
-时的精灵条目）。`pncheck -trd disk build frames out.ppm` 引导一张磁盘。
+时的精灵条目）。`pncheck -trd disk build frames out.ppm` 引导一张磁盘。`PNMACHINE=ZX128` 让这一切在 128K 上运行；`pncheck -tap 磁带 构建 帧数 out.ppm` 在那里播放磁带。
 
 PNOVLO/PNOVHI（PNOVER 中更多画面），PNPHASE=1（PNOVER 的周期还按循环的各部分拆开），PNSPRB=1、PNSND=1、PNSKIP=1（跳过某项工作最多能省多少：空字节上的精灵字节，POKEY 不变时的 AY，屏幕上已有的字）；`tools/routes.sh`（FRAMES=n）用虚拟玩家的种子 1-27 从第 1 座桥开始玩，统计全部的慢画面。

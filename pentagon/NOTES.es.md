@@ -10,19 +10,23 @@ sonido) es código común a todos los ports, en `src/`: lo que se aprendió de �
 
 ## La máquina tal como se usa
 - **CPU**: Z80 a 3,5 MHz, 71 680 ciclos por fotograma (320 líneas de 224). El Pentagon no tiene
-  ralentización: cualquier banco es tan rápido como los demás. Sin instrucciones Z80N.
+  ralentización: cualquier banco es tan rápido como los demás. Sin instrucciones Z80N. El ZX
+  Spectrum 128K (+2) ejecuta el mismo programa: 70 908 ciclos por fotograma (311 líneas de 228),
+  los bancos 1, 3, 5, 7 y $4000-$7FFF frenados mientras el haz dibuja la pantalla (contention).
 - **Memoria**: $4000-$7FFF siempre el banco 5 (la pantalla A, luego variables, pila y la RAM del
   Atari en $6000), $8000-$BFFF siempre el banco 2 (el programa, el cartucho en $A000); solo cambia
-  $C000-$FFFF: banco 0 (el juego), 3 (el código de las líneas del río y de color), 7 (las imágenes
-  de los objetos y sus mapas), 6 (las imágenes de los jugadores, los caracteres del panel), 4 (los
+  $C000-$FFFF: banco 0 (el juego), 6 (el código de las líneas del río y de color), 7 (las imágenes
+  de los objetos y sus mapas), 3 (las imágenes de los jugadores, los caracteres del panel), 4 (los
   fotogramas del tanque, código copiado al arrancar), 1 (las decoraciones). Un banco se enciende
   escribiendo en el sitio todo el valor de $7FFD (`BANK n`: ROM 48K, pantalla A, banco n): qué
   banco está encendido no se guarda en ninguna parte.
 - **Pantalla**: solo la pantalla A. La pantalla B (banco 7) nunca se muestra: en su memoria están
   los sprites.
-- **Interrupciones**: IM 2 (tabla en $5B00, un JP en $5C5C). Apagadas salvo en el `EI` /
-  `HALT` que empieza cada ciclo y desde la lógica del segundo fotograma hasta el final del
-  ciclo, donde `irq` las cuenta (`ints`, para `gf_mode`).
+- **Interrupciones**: IM 2 (tabla en $9C00, un JP en $5C5C). Apagadas salvo en el `EI` / `HALT` que
+  empieza cada ciclo y desde la lógica del segundo fotograma hasta el final del ciclo, donde `irq`
+  las cuenta (`ints`, para `gf_mode`). La tabla (257 bytes de $5C) se pone tras el arranque, sobre
+  su código (`int_init`); hasta entonces I queda como lo dejó el BASIC (las interrupciones están
+  apagadas): un I de $40-$7F hace la nieve de la ULA en el 128K.
 
 ## El ciclo (`main_frame`)
 Una imagen cada 2 fotogramas del juego, o cada 3 mientras 2 no alcanzan:
@@ -67,20 +71,23 @@ El comienzo del haz se ha comprobado con la disposición del fotograma del Penta
 que sus ventanas son otro tanto más prudentes de lo necesario.
 
 En un Spectrum nada da la hora, así que la espera antes de dibujar se calcula con lo que vino
-antes: (`PIC_AT` 24 000 − `PIC_BASE` 8 440 − `PIC_SPRITE` 1 100 por sprite de la imagen)
-ciclos, 26 por paso, ninguna en 0 o menos (una cuenta de exactamente 0 hizo una vez 65 536
-pasos, ~24 fotogramas); una imagen toda negra 2 500 más (sus líneas son más rápidas que el haz,
-decide la última). En el fotograma de un reinicio no se cuentan sprites. El trabajo antes de la
-imagen varía con los mismos sprites, así que la fórmula es un compromiso: en una imagen empezada
-demasiado pronto las líneas de arriba se escriben antes de que el haz las haya leído (una
-costura: lo alto del río un fotograma antes), o la línea de un sprite se lee con el río nuevo y
-el sprite aún sin dibujar (en ese fotograma el sprite falta: los objetos parpadean); una
-empezada tarde alarga el ciclo. Solo el trabajo tras el comienzo de la imagen acorta el ciclo;
-lo ahorrado antes va a la espera. 27 rutas desde el puente 50: 423 imágenes con costura, 292
-con un sprite que falta, de ~110 000; en los puentes 1-10 ninguna. Lo miden `PNBEAM` y
-`tools/beam.py`, la cuarta columna de `PNCYC` es la espera de cada ciclo. Una imagen toda negra
-no tiene sprites, y tras ella un bucle la alarga más de un fotograma (`PIC_BLACK_PAD`), para que
-pase el INT siguiente como las demás (el juego no más rápido mientras la pantalla está negra).
+antes: (`PIC_AT` 24 000 − `PIC_BASE` 8 440 − `PIC_SPRITE` 1 100 por sprite de la imagen) ciclos, 26
+por paso, ninguna en 0 o menos (una cuenta de exactamente 0 hizo una vez 65 536 pasos, ~24
+fotogramas); una imagen toda negra 2 500 más (sus líneas son más rápidas que el haz, decide la
+última). En el fotograma de un reinicio no se cuentan sprites. El trabajo antes de la imagen varía
+con los mismos sprites, así que la fórmula es un compromiso: en una imagen empezada demasiado
+pronto las líneas de arriba se escriben antes de que el haz las haya leído (una costura: lo alto
+del río un fotograma antes), o la línea de un sprite se lee con el río nuevo y el sprite aún sin
+dibujar (en ese fotograma el sprite falta: los objetos parpadean); una empezada tarde alarga el
+ciclo. Solo el trabajo tras el comienzo de la imagen acorta el ciclo; lo ahorrado antes va a la
+espera. 27 rutas desde el puente 50: 423 imágenes con costura, 292 con un sprite que falta, de
+~110 000; en los puentes 1-10 ninguna. Lo miden `PNBEAM` y `tools/beam.py`, la cuarta columna de
+`PNCYC` es la espera de cada ciclo. Una imagen toda negra no tiene sprites, y tras ella un bucle la
+alarga más de un fotograma (`PIC_BLACK_PAD`), para que pase el INT siguiente como las demás (el
+juego no más rápido mientras la pantalla está negra). En el 128K el haz llega ~3 600 ciclos antes y
+una línea dura 228 ciclos, así que allí `PIC_AT` es 19 000 (`PIC_AT_128`): al arrancar `int_init`
+cuenta de una INT a la siguiente (18 ciclos por cuenta: un Pentagon ~3 982, un 128K ~3 939) y por
+debajo de 3 960 pone la espera del 128K.
 
 Medido, el trabajo antes de la imagen es ~7 300 + 1 000-1 150 ciclos por sprite, y con los
 mismos sprites varía en ±5 000: la fórmula es demasiado larga para pocos sprites (2 500-4 000 se
@@ -91,6 +98,23 @@ saber cuánto duró ese trabajo: algunas imágenes empiezan demasiado pronto, su
 escritas antes de que el haz las lea (desde el puente 80 sin poder estrellarse, 407 de 15 000, por
 ~470 ciclos, como mucho ~2 400, 10 líneas; en los puentes 1-10, 133 de 4 500). La cuarta columna
 de `PNCYC` es la espera de cada ciclo.
+
+## El ZX Spectrum 128K
+El mismo programa funciona en el ZX Spectrum 128K y el +2, desde cinta (`river_raid.tap`). Medido
+en el 128K de Xpeccy+ (`PNMACHINE=ZX128`: su disposición ULA.128, su contention), 27 recorridos
+desde el puente 50:
+
+- Con los tiempos del Pentagon: 8 020 costuras (en el Pentagon 423). Allí el haz lee la línea r
+  14 365 + 228 r ciclos después de la INT; la imagen, frenada, tardaba en mediana 73 000 ciclos
+  (en el Pentagon 61 300).
+- Lo que más frenaba era el código de las líneas ejecutado desde el banco 3: movido al banco 6
+  (las imágenes de los jugadores al banco 3, leídas mucho menos), con `PIC_AT` 19 000: 2 879
+  costuras; `pp_rows` movidos de $6B00 al banco del anillo: 2 124. El resto son las escrituras
+  en la pantalla, frenadas en cualquier 128K.
+- Ahora: el juego 49,8 fotogramas por segundo, 21,2 imágenes por segundo (en el Pentagon 23,0),
+  2 081 costuras, 288 sprites que faltan.
+- La nieve de la ULA: con la tabla IM 2 en $5B00 (I $5B) cada refresco leía la memoria frenada,
+  8,2 millones en una partida; con la tabla en $9C00 ninguno.
 
 ## El río
 - **La imagen de una línea** (`render_line`, en `push_line`): `rl_make` toma los números de la
@@ -105,20 +129,21 @@ de `PNCYC` es la espera de cada ciclo.
   (negro): `PUSH BC` (BC = $FFFF mientras se dibuja la imagen); 0 (agua): `PUSH AF`; si no,
   `LD DE,nn` / `PUSH DE`. Luego `LD HL` con el código de la línea anterior (la siguiente línea de
   la pantalla) y `JP (IY)`. Como mucho 65 bytes.
-- **El anillo**: banco 3, $C000-$F4FF; el código de cada línea tras el anterior (de nuevo desde el
+- **El anillo**: banco 6, $C000-$EFFF; el código de cada línea tras el anterior (de nuevo desde el
   principio donde la más larga no cabría), su sitio en `ln_lo` / `ln_hi` según el número de
   línea. Una imagen necesita las 161 más nuevas; una línea nueva ocupa el sitio de una de hace
   ~256 líneas.
 - **El color** (en color: `colour_on`, tecla C): un bloque de 8 líneas tiene una línea de
   atributos, calculada en su línea central (`at_make`: celdas de orilla verdes, celdas con agua
   cian, la carretera blanca) y convertida en código como una línea (`at_build`: `PUSH BC` verde,
-  `PUSH AF` cian, `LD DE,nn` / `PUSH DE`), 32 sitios en $F500 del banco 3. Una imagen las ejecuta
+  `PUSH AF` cian, `LD DE,nn` / `PUSH DE`), 32 sitios en $F500 del banco 6. Una imagen las ejecuta
   primero (`at_go`, `at_rows`: bloques propios); las 16 primeras líneas del río son negras.
-- **Una imagen** (`pic_draw`): banco 3 encendido; su primer salto se fija cuando cambia el tipo de
-  imagen (`at_kind`: en color las líneas de color, si no directamente el río); BC $FFFF, AF 0;
-  las líneas 0-159 a través de un bloque (`pp_rows`, hechos al arrancar: `LD SP` con el final de
-  la línea en la pantalla A, `LD IY` con el bloque siguiente, `JP (HL)`), el código de la línea la
-  escribe y salta de vuelta. Luego `spr_draw`.
+- **Una imagen** (`pic_draw`): banco 6 encendido; su primer salto se fija cuando cambia el tipo de
+  imagen (`at_kind`: en color las líneas de color, si no directamente el río); BC $FFFF, AF 0; las
+  líneas 0-159 a través de un bloque (`pp_rows`, hechos al arrancar: `LD SP` con el final de la
+  línea en la pantalla A, `LD IY` con el bloque siguiente, `JP (HL)`), el código de la línea la
+  escribe y salta de vuelta. Luego `spr_draw`. Los bloques se hacen en $6B00 y se copian a $F000
+  del banco 6, donde se ejecutan ($4000-$7FFF en el 128K está frenado).
 - **Decoraciones** (`dk_gen`, al arrancar, en el banco 1): para cada anchura (3, 4, 5, 6, 8, 10
   bytes) y 4 desplazamientos (primer punto en 0, 4, 8, 12 de su palabra; un desplazamiento impar se
   toma como el par siguiente, 2 puntos más a la izquierda: `dk_find`) cada fila se guarda como
@@ -152,7 +177,7 @@ de `PNCYC` es la espera de cada ciclo.
   por tamaño (sm_map1, sm_map2, sm_map4: línea r de las formas del cartucho a j) en el banco 7:
   168 líneas simples × 16 bloques × 3 bytes, 40 dobles × 8 × 4, 80 cuádruples × 8 × 7. Los
   fotogramas de los jugadores sin líneas vacías arriba y abajo (`pl_make`, `pl_trim`) en el banco
-  6: 207 líneas × 16 × 3, el misil × 8 × 4. Los fotogramas del tanque con máscara (sus puntos y los
+  3: 207 líneas × 16 × 3, el misil × 8 × 4. Los fotogramas del tanque con máscara (sus puntos y los
   vecinos) en el banco 4 (`tk_make`). La línea de la bala de 16 maneras en `bl_tab`, de 2 puntos
   de ancho con cualquier paridad.
 - **Por imagen**: el depósito de combustible y el avión del jugador siempre con la imagen de los
@@ -176,7 +201,7 @@ de `PNCYC` es la espera de cada ciclo.
 `pn_frame` (tras cada fotograma del juego): las posiciones que el juego cambió (`pf_dirty`), y
 tras un reinicio todas, 10 por fotograma; `char_put` pone un carácter de 12 puntos de ancho en su
 sitio de la pantalla A, 8 líneas sin bucle: uno par desde un byte (`pn_wfont`, ensanchado al
-arrancar en el banco 6, `pn_widen`, cada punto por 2, 1, 2, 1…), uno impar desde la mitad de un
+arrancar en el banco 3, `pn_widen`, cada punto por 2, 1, 2, 1…), uno impar desde la mitad de un
 byte (`pn_wofont`: lo mismo desplazado 4 puntos al arrancar): ~1 000 ciclos, antes ~1 900.
 `needle_put` pone la aguja del combustible con OR, guardando los 20 bytes de debajo
 (`pn_under`); cuando se mueve, `needle_off` los devuelve (antes se redibujaban los caracteres de
@@ -209,6 +234,11 @@ cambiaron (`ay_out`, `ay_shown`).
   formatear) vuelve sin la pregunta de TR-DOS (su salida al BASIC está interceptada). Sin el
   archivo, un mensaje, luego otra vez tras una tecla. La fuente del sistema que necesita se carga
   sobre tablas que solo se llenan cuando el río corre.
+- **La cinta** (`tools/mktap.py`, compilada con `-DTAPE`): el cargador en BASIC (`CLEAR`,
+  `LOAD "" CODE`, `RANDOMIZE USR`) y el programa empaquetado, como en el disco; el cartucho
+  desde la cinta (`load_tap.asm`: LD-BYTES de la ROM, el bloque siguiente de 8192 bytes, una
+  cabecera antes de él se salta). `tools/rom2tap.py` añade tu ROM a una cinta, `tools/rom2trd.py`
+  a un disco (TRD o SCL).
 - **El trabajo del arranque**: las imágenes de los sprites, los caracteres del panel, las
   decoraciones desplazadas, los fotogramas del tanque, las líneas impares de las imágenes
   invertidas, el puente tramado; luego el código del banco 4 va a su sitio (`at_install`:
@@ -312,7 +342,7 @@ los sprites en `dh_lists` desenrollados.
 - **Una fórmula de espera más ajustada**: las imágenes lentas ya tienen la espera mínima; solo
   haría menos los arranques tempranos (arriba) y más rápidas las imágenes rápidas.
 - **Las filas de las decoraciones como código** (`LD DE,nn` / `PUSH DE` hechos, copiados con LDI al
-  código de la línea en vez de construirlos): del banco 1 al anillo del banco 3 no se puede copiar
+  código de la línea en vez de construirlos): del banco 1 al anillo del banco 6 no se puede copiar
   directamente, así que el anillo se movió a la página $8000 (abajo). Solo la anchura 10 (una
   montaña): la imagen más lenta de un recorrido en los puentes 1-10 con exceso 2 012 → 1 718; todas
   las anchuras (como datos solo las filas $FF y 0: 14 620 → 5 848 bytes): en el ruido. En las
@@ -328,7 +358,7 @@ los sprites en `dh_lists` desenrollados.
   estrecha de cada hueco calculada solo cuando hace falta: las líneas del hueco 1 se quedaban
   atrás, y el caso cortado al final del río (que cuenta con ellas) se perdía: más lento.
 - **El anillo de líneas en la página $8000** (la fábrica de líneas, sus tablas y el código del color
-  en el banco 3, el código del panel en el banco 6, `spr_draw` en los bancos 4, 6 y 7 en la misma
+  en el banco 6, el código del panel en el banco 3, `spr_draw` en los bancos 4, 3 y 7 en la misma
   dirección): los cambios de banco y el camino a las tablas del banco 0 cuestan 200-300 ciclos por
   línea nueva; en 27 recorridos de los puentes 1-10 33 imágenes lentas frente a 27, exceso total
   100 100 ciclos frente a 83 400. Deshecho.

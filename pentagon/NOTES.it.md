@@ -10,19 +10,23 @@ audio) è codice comune a tutti i port, in `src/`: ciò che se ne è imparato è
 
 ## La macchina come è usata
 - **CPU**: Z80 a 3,5 MHz, 71 680 cicli per fotogramma (320 righe da 224). Il Pentagon non ha
-  rallentamenti: ogni banco è veloce quanto gli altri. Niente istruzioni Z80N.
+  rallentamenti: ogni banco è veloce quanto gli altri. Niente istruzioni Z80N. Lo ZX Spectrum 128K
+  (+2) esegue lo stesso programma: 70 908 cicli a fotogramma (311 righe da 228), i banchi 1, 3, 5,
+  7 e $4000-$7FFF rallentati mentre il raggio disegna lo schermo (contention).
 - **Memoria**: $4000-$7FFF sempre il banco 5 (lo schermo A, poi variabili, stack e la RAM
   dell'Atari a $6000), $8000-$BFFF sempre il banco 2 (il programma, la cartuccia a $A000); cambia
-  solo $C000-$FFFF: banco 0 (il gioco), 3 (il codice delle righe del fiume e di colore), 7 (le
-  immagini degli oggetti e le loro mappe), 6 (le immagini dei giocatori, i caratteri del
+  solo $C000-$FFFF: banco 0 (il gioco), 6 (il codice delle righe del fiume e di colore), 7 (le
+  immagini degli oggetti e le loro mappe), 3 (le immagini dei giocatori, i caratteri del
   pannello), 4 (i fotogrammi del carro, codice copiato all'avvio), 1 (le decorazioni). Un banco si
   accende scrivendo sul posto tutto il valore di $7FFD (`BANK n`: ROM 48K, schermo A, banco n):
   quale banco è acceso non è salvato da nessuna parte.
 - **Schermo**: solo lo schermo A. Lo schermo B (banco 7) non è mai mostrato: nella sua memoria ci
   sono gli sprite.
-- **Interrupt**: IM 2 (tabella a $5B00, un JP a $5C5C). Spenti tranne all'`EI` / `HALT` che
+- **Interrupt**: IM 2 (tabella a $9C00, un JP a $5C5C). Spenti tranne all'`EI` / `HALT` che
   comincia ogni ciclo e dalla logica del secondo fotogramma alla fine del ciclo, dove `irq` li
-  conta (`ints`, per `gf_mode`).
+  conta (`ints`, per `gf_mode`). La tabella (257 byte di $5C) è messa dopo l'avvio, sopra il suo
+  codice (`int_init`); fino ad allora I resta come l'ha lasciato il BASIC (gli interrupt sono
+  spenti): un I di $40-$7F fa la neve della ULA sul 128K.
 
 ## Il ciclo (`main_frame`)
 Un'immagine ogni 2 fotogrammi del gioco, o ogni 3 finché 2 non bastano:
@@ -67,21 +71,23 @@ Xpeccy+ (448 × 320 punti: l'INT alla riga 287, punto 384; lo schermo dalla riga
 finestre sono altrettanto più prudenti del necessario.
 
 Su uno Spectrum niente dice l'ora, quindi l'attesa prima di disegnare si calcola da ciò che è
-venuto prima: (`PIC_AT` 24 000 − `PIC_BASE` 8 440 − `PIC_SPRITE` 1 100 per sprite
-dell'immagine) cicli, 26 a passo, nessuna a 0 o meno (un conto di esattamente 0 una volta ne
-faceva 65 536 passi, ~24 fotogrammi); un'immagine tutta nera 2 500 in più (le sue righe sono più
-veloci del raggio, decide l'ultima). Nel fotogramma di un reset gli sprite non si contano. Il
-lavoro prima dell'immagine varia con gli stessi sprite, quindi la formula è un compromesso: in
-un'immagine cominciata troppo presto le righe in alto sono scritte prima che il raggio le abbia
-lette (una cucitura: la cima del fiume un fotogramma prima), o la riga di uno sprite è letta con
-il fiume nuovo e lo sprite non ancora disegnato (in quel fotogramma lo sprite manca: gli oggetti
+venuto prima: (`PIC_AT` 24 000 − `PIC_BASE` 8 440 − `PIC_SPRITE` 1 100 per sprite dell'immagine)
+cicli, 26 a passo, nessuna a 0 o meno (un conto di esattamente 0 una volta ne faceva 65 536 passi,
+~24 fotogrammi); un'immagine tutta nera 2 500 in più (le sue righe sono più veloci del raggio,
+decide l'ultima). Nel fotogramma di un reset gli sprite non si contano. Il lavoro prima
+dell'immagine varia con gli stessi sprite, quindi la formula è un compromesso: in un'immagine
+cominciata troppo presto le righe in alto sono scritte prima che il raggio le abbia lette (una
+cucitura: la cima del fiume un fotogramma prima), o la riga di uno sprite è letta con il fiume
+nuovo e lo sprite non ancora disegnato (in quel fotogramma lo sprite manca: gli oggetti
 sfarfallano); una cominciata tardi allunga il ciclo. Solo il lavoro dopo l'inizio dell'immagine
-accorcia il ciclo; quello risparmiato prima va nell'attesa. 27 percorsi dal ponte 50: 423
-immagini con una cucitura, 292 con uno sprite mancante su ~110 000; sui ponti 1-10 nessuna. Lo
-misurano `PNBEAM` e `tools/beam.py`, la quarta colonna di `PNCYC` è l'attesa di ogni ciclo.
-Un'immagine tutta nera non ha sprite, e dopo un ciclo la rende più lunga di un fotogramma
-(`PIC_BLACK_PAD`), così passa l'INT seguente come le altre (il gioco non più veloce mentre lo
-schermo è nero).
+accorcia il ciclo; quello risparmiato prima va nell'attesa. 27 percorsi dal ponte 50: 423 immagini
+con una cucitura, 292 con uno sprite mancante su ~110 000; sui ponti 1-10 nessuna. Lo misurano
+`PNBEAM` e `tools/beam.py`, la quarta colonna di `PNCYC` è l'attesa di ogni ciclo. Un'immagine
+tutta nera non ha sprite, e dopo un ciclo la rende più lunga di un fotogramma (`PIC_BLACK_PAD`),
+così passa l'INT seguente come le altre (il gioco non più veloce mentre lo schermo è nero). Sul
+128K il raggio arriva ~3 600 cicli prima e una riga dura 228 cicli, quindi lì `PIC_AT` è 19 000
+(`PIC_AT_128`): all'avvio `int_init` conta da un INT al successivo (18 cicli a conteggio: un
+Pentagon ~3 982, un 128K ~3 939) e sotto 3 960 imposta l'attesa del 128K.
 
 Misurato, il lavoro prima dell'immagine è ~7 300 + 1 000-1 150 cicli per sprite, e con gli stessi
 sprite varia di ±5 000: la formula è troppo lunga per pochi sprite (2 500-4 000 attesi per niente;
@@ -92,6 +98,23 @@ quel lavoro: alcune immagini cominciano troppo presto, le righe in alto scritte 
 pennello le legga (dal ponte 80 senza potersi schiantare 407 su 15 000, di ~470 cicli, al massimo
 ~2 400, 10 righe; sui ponti 1-10 133 su 4 500). La quarta colonna di `PNCYC` è l'attesa di ogni
 ciclo.
+
+## Lo ZX Spectrum 128K
+Lo stesso programma gira sullo ZX Spectrum 128K e sul +2, da nastro (`river_raid.tap`). Misurato
+sul 128K di Xpeccy+ (`PNMACHINE=ZX128`: il suo layout ULA.128, la sua contention), 27 percorsi
+dal ponte 50:
+
+- Con i tempi del Pentagon: 8 020 cuciture (sul Pentagon 423). Lì il raggio legge la riga r
+  14 365 + 228 r cicli dopo l'INT; l'immagine, rallentata, prendeva in mediana 73 000 cicli (sul
+  Pentagon 61 300).
+- A rallentare di più era il codice delle righe eseguito dal banco 3: spostato nel banco 6 (le
+  immagini dei giocatori nel banco 3, lette molto meno), con `PIC_AT` 19 000: 2 879 cuciture;
+  `pp_rows` spostati da $6B00 nel banco dell'anello: 2 124. Il resto sono le scritture nello
+  schermo, rallentate su qualsiasi 128K.
+- Ora: il gioco 49,8 fotogrammi al secondo, 21,2 immagini al secondo (sul Pentagon 23,0), 2 081
+  cuciture, 288 sprite mancanti.
+- La neve della ULA: con la tabella IM 2 a $5B00 (I $5B) ogni refresh leggeva la memoria
+  rallentata, 8,2 milioni in una partita; con la tabella a $9C00 nessuno.
 
 ## Il fiume
 - **L'immagine di una riga** (`render_line`, in `push_line`): `rl_make` prende i numeri della riga
@@ -106,20 +129,21 @@ ciclo.
   $FFFF (nero): `PUSH BC` (BC = $FFFF mentre si disegna l'immagine); 0 (acqua): `PUSH AF`;
   altrimenti `LD DE,nn` / `PUSH DE`. Poi `LD HL` con il codice della riga precedente (la riga
   successiva dello schermo) e `JP (IY)`. Al massimo 65 byte.
-- **L'anello**: banco 3, $C000-$F4FF; il codice di ogni riga dopo il precedente (di nuovo
+- **L'anello**: banco 6, $C000-$EFFF; il codice di ogni riga dopo il precedente (di nuovo
   dall'inizio dove la più lunga non ci starebbe), il suo posto in `ln_lo` / `ln_hi` secondo il
   numero di riga. Un'immagine ha bisogno delle 161 più nuove; una riga nuova prende il posto di
   una di ~256 righe prima.
 - **Il colore** (a colori: `colour_on`, tasto C): un blocco di 8 righe ha una riga di attributi,
   calcolata alla sua riga di mezzo (`at_make`: celle di riva verdi, celle con acqua ciano, la
   strada bianca) e trasformata in codice come una riga (`at_build`: `PUSH BC` verde, `PUSH AF`
-  ciano, `LD DE,nn` / `PUSH DE`), 32 posti a $F500 nel banco 3. Un'immagine li esegue per primi
+  ciano, `LD DE,nn` / `PUSH DE`), 32 posti a $F500 nel banco 6. Un'immagine li esegue per primi
   (`at_go`, `at_rows`: blocchi propri); le prime 16 righe del fiume sono nere.
-- **Un'immagine** (`pic_draw`): banco 3 acceso; il suo primo salto si imposta quando cambia il
-  tipo d'immagine (`at_kind`: a colori le righe di colore, altrimenti subito il fiume); BC $FFFF,
-  AF 0; le righe 0-159 tramite un blocco (`pp_rows`, fatti all'avvio: `LD SP` con la fine
-  della riga nello schermo A, `LD IY` con il blocco successivo, `JP (HL)`), il codice della riga la
-  scrive e salta indietro. Poi `spr_draw`.
+- **Un'immagine** (`pic_draw`): banco 6 acceso; il suo primo salto si imposta quando cambia il tipo
+  d'immagine (`at_kind`: a colori le righe di colore, altrimenti subito il fiume); BC $FFFF, AF 0;
+  le righe 0-159 tramite un blocco (`pp_rows`, fatti all'avvio: `LD SP` con la fine della riga
+  nello schermo A, `LD IY` con il blocco successivo, `JP (HL)`), il codice della riga la scrive e
+  salta indietro. Poi `spr_draw`. I blocchi sono fatti a $6B00 e copiati a $F000 del banco 6, dove
+  girano ($4000-$7FFF sul 128K è rallentato).
 - **Decorazioni** (`dk_gen`, all'avvio, nel banco 1): per ogni larghezza (3, 4, 5, 6, 8, 10 byte)
   e 4 spostamenti (primo punto a 0, 4, 8, 12 nella sua parola; uno spostamento dispari si prende
   come il pari successivo, 2 punti più a sinistra: `dk_find`) ogni fila è conservata come parole
@@ -153,7 +177,7 @@ ciclo.
   clock (2, 1, 2, 1… o 1, 2, 1, 2…), 3 byte; doppie 4 byte; quadruple 7. Le righe degli oggetti per
   dimensione (sm_map1, sm_map2, sm_map4: riga r delle forme della cartuccia su j) nel banco 7: 168
   righe singole × 16 blocchi × 3 byte, 40 doppie × 8 × 4, 80 quadruple × 8 × 7. I fotogrammi dei
-  giocatori senza righe vuote sopra e sotto (`pl_make`, `pl_trim`) nel banco 6: 207 righe × 16 ×
+  giocatori senza righe vuote sopra e sotto (`pl_make`, `pl_trim`) nel banco 3: 207 righe × 16 ×
   3, il missile × 8 × 4. I fotogrammi del carro con maschera (i suoi punti e i vicini) nel banco 4
   (`tk_make`). La riga del proiettile in 16 modi in `bl_tab`, larga 2 punti con qualsiasi parità.
 - **Per immagine**: il deposito di carburante e l'aereo del giocatore sempre con l'immagine dei
@@ -177,7 +201,7 @@ ciclo.
 `pn_frame` (dopo ogni fotogramma del gioco): le posizioni che il gioco ha cambiato (`pf_dirty`),
 e dopo un reset tutte, 10 per fotogramma; `char_put` mette un carattere largo 12 punti al suo
 posto nello schermo A, 8 righe senza ciclo: uno pari da un byte (`pn_wfont`, allargato all'avvio
-nel banco 6, `pn_widen`, ogni punto per 2, 1, 2, 1…), uno dispari da metà byte (`pn_wofont`: lo
+nel banco 3, `pn_widen`, ogni punto per 2, 1, 2, 1…), uno dispari da metà byte (`pn_wofont`: lo
 stesso spostato di 4 punti all'avvio): ~1 000 cicli, prima ~1 900. `needle_put` mette la lancetta
 del carburante con OR, tenendo i 20 byte sotto (`pn_under`); quando si sposta, `needle_off` li
 rimette (prima si ridisegnavano i caratteri della scala: ~1 200 cicli in meno a spostamento,
@@ -208,6 +232,11 @@ rumore: un ronzio. Dopo ogni fotogramma di gioco escono solo i registri cambiati
   formattato) torna senza la domanda del TR-DOS (la sua uscita al BASIC è intercettata). Senza il
   file un messaggio, poi di nuovo dopo un tasto. Il font del sistema che le serve si carica sopra
   tabelle che si riempiono solo quando il fiume scorre.
+- **Il nastro** (`tools/mktap.py`, costruito con `-DTAPE`): il caricatore BASIC (`CLEAR`,
+  `LOAD "" CODE`, `RANDOMIZE USR`) e il programma impacchettato, come sul disco; la cartuccia
+  dal nastro (`load_tap.asm`: LD-BYTES della ROM, il blocco seguente lungo 8192 byte, un header
+  prima saltato). `tools/rom2tap.py` aggiunge la tua ROM a un nastro, `tools/rom2trd.py` a un
+  disco (TRD o SCL).
 - **Il lavoro dell'avvio**: le immagini degli sprite, i caratteri del pannello, le decorazioni
   spostate, i fotogrammi del carro, le righe dispari delle immagini rovesciate, il ponte retinato;
   poi il codice del banco 4 va al suo posto (`at_install`: `spr_draw`, il codice del colore, il
@@ -309,7 +338,7 @@ srotolate.
 - **Una formula d'attesa più stretta**: le immagini lente hanno già l'attesa minima; renderebbe
   solo meno frequenti le partenze anticipate (sopra) e più veloci le immagini veloci.
 - **Le file delle decorazioni come codice** (`LD DE,nn` / `PUSH DE` pronti, copiati con LDI nel
-  codice della riga invece che costruiti): dal banco 1 all'anello nel banco 3 non si copia
+  codice della riga invece che costruiti): dal banco 1 all'anello nel banco 6 non si copia
   direttamente, perciò l'anello è stato spostato nella pagina $8000 (sotto). Solo la larghezza 10
   (una montagna): l'immagine più lenta di un percorso sui ponti 1-10 con sforamento 2 012 → 1 718;
   tutte le larghezze (come dati solo le file $FF e 0: 14 620 → 5 848 byte): nel rumore. Nelle
@@ -325,7 +354,7 @@ srotolate.
   stretta di ogni intervallo calcolata solo quando serve: le righe dell'intervallo 1 restavano
   indietro, e il caso tagliato alla fine del fiume (che conta su di esse) si perdeva: più lento.
 - **L'anello delle righe nella pagina $8000** (la fabbrica delle righe, le sue tabelle e il codice
-  del colore nel banco 3, il codice del pannello nel banco 6, `spr_draw` nei banchi 4, 6 e 7 allo
+  del colore nel banco 6, il codice del pannello nel banco 3, `spr_draw` nei banchi 4, 3 e 7 allo
   stesso indirizzo): i cambi di banco e la strada verso le tabelle del banco 0 costano 200-300
   cicli a riga nuova; su 27 percorsi dei ponti 1-10 33 immagini lente contro 27, sforamento totale
   100 100 cicli contro 83 400. Annullato.
