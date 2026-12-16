@@ -11,13 +11,13 @@
 #                 the disk with your ROM on it (Xpeccy+'s Pentagon ROMs and TR-DOS 5.04T): needs
 #                 your ROM at ../../rom/River_Raid.rom; FRAMES=... how many (the game's), 3000
 #                 by default
-# make tap        build/zx128/river_raid_128.tap: the same game on tape (-DTAPE: its loader
+# make tap        build/river_raid.tap: the same game on tape (-DTAPE: its loader
 #                 alone the tape's; the beam's timing by the machine, found at the start), for
 #                 the ZX Spectrum 128K (+2): the 128 menu's Tape Loader loads it, then it loads
 #                 the cartridge from the tape itself: put River_Raid.rom after it as a CODE file
 #                 (8192 bytes)
-# make tap-rom    build/zx128/river_raid_128_rom.tap: the same with your ROM on it: yours only
-#                 (tools/rom2tap.py River_Raid.rom river_raid_128.tap: the ROM added to a tape)
+# make tap-rom    build/river_raid_rom.tap: the same with your ROM on it: yours only
+#                 (tools/rom2tap.py River_Raid.rom river_raid.tap: the ROM added to a tape)
 # make check128   check's run on Xpeccy+'s ZX Spectrum 128K (its contention), then the tape with
 #                 your ROM played there (its 128K ROMs)
 
@@ -26,8 +26,8 @@ ROM ?= ../../rom/River_Raid.rom
 FRAMES ?= 3000
 SOURCES := $(wildcard ../*.asm ../*.inc ../*.lua *.asm *.inc)
 
-Z128 := build/zx128/build
-Z128_ASM = $(SJASMPLUS) --nologo --msg=war -i. -i.. -DTAPE --outprefix=build/zx128/
+Z128 := build/tape/build
+Z128_ASM = $(SJASMPLUS) --nologo --msg=war -i. -i.. -DTAPE --outprefix=build/tape/
 
 all: build/river_raid.scl tap
 
@@ -46,10 +46,10 @@ $(Z128)/pn_packed.bin: $(SOURCES)
 	$(Z128_ASM) --sym=$(Z128)/game.sym river_raid.asm
 
 tap: $(Z128)/pn_packed.bin tools/mktap.py
-	python3 tools/mktap.py $(Z128) build/zx128/river_raid_128.tap
+	python3 tools/mktap.py $(Z128) build/river_raid.tap
 
 tap-rom: $(Z128)/pn_packed.bin tools/mktap.py $(ROM)
-	python3 tools/mktap.py $(Z128) build/zx128/river_raid_128_rom.tap $(ROM)
+	python3 tools/mktap.py $(Z128) build/river_raid_rom.tap $(ROM)
 
 # the check's build: the program's banks (the check puts the cartridge in and starts it)
 build/pn_page2.bin: $(SOURCES)
@@ -67,8 +67,8 @@ check: build/pn_page2.bin build/tools/pncheck trd-rom
 	build/tools/pncheck -trd build/river_raid_rom.trd build 1000 build/check_trd.ppm
 
 check128: build/pn_page2.bin build/tools/pncheck tap-rom
-	PNMACHINE=ZX128 build/tools/pncheck $(ROM) build $(FRAMES) build/zx128/check.ppm
-	build/tools/pncheck -tap build/zx128/river_raid_128_rom.tap $(Z128) 9000 build/zx128/check_tap.ppm
+	PNMACHINE=ZX128 build/tools/pncheck $(ROM) build $(FRAMES) build/check128.ppm
+	build/tools/pncheck -tap build/river_raid_rom.tap $(Z128) 9000 build/check_tap.ppm
 
 clean:
 	rm -rf build

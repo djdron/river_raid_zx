@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The cartridge onto the 128K's tape: River_Raid.rom (its first 8192 bytes) as a CODE file
-"River_Raid" (40960,8192), added at the end of the tape (river_raid_128.tap: the program loads
+"River_Raid" (40960,8192), added at the end of the tape (river_raid.tap: the program loads
 it from there itself, load_tap.asm), or, when the tape is not there yet, a tape of it alone
 (to be played after the game's). A tape with the ROM on it already is left as it is.
 
