@@ -5,7 +5,8 @@
 # make            build/river_raid.scl: the game on a TR-DOS disk (RUN "RIVERRAI"); it finds
 #                 the cartridge on drive A or B itself (RIVERRAI.D, 8192 bytes); and make tap's
 # make trd-rom    build/river_raid_rom.trd: the same with your ROM on it (RIVERRAI.D): yours
-#                 only, keep it to yourself
+#                 only, keep it to yourself (tools/rom2trd.py River_Raid.rom disk.trd | disk.scl:
+#                 the ROM added to a disk)
 # make check      runs it on Xpeccy+'s Pentagon and compares it with the C++ port, then boots
 #                 the disk with your ROM on it (Xpeccy+'s Pentagon ROMs and TR-DOS 5.04T): needs
 #                 your ROM at ../../rom/River_Raid.rom; FRAMES=... how many (the game's), 3000
