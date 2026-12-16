@@ -72,10 +72,9 @@ L2_PAGES	equ 2			; the picture "cleared" in two frames, as TS-Conf's (black)
 SCREEN_COL	equ 1			; the river's first byte in a row (240 dots: 30 bytes)
 INT_TABLE	equ $5B00
 ; (the 128K's: I in $40-$7F, $5B, makes the ULA's snow (its refresh read from the slowed
-; memory): past the start, I $9C, its table from the late code's end to $9D00, free; the bus
-; $FF at the INT (the border, the ULA idle: a vector from $9CFF), the bus from the late code's
-; end's low byte on too)
-INT_TABLE128	equ $9C00
+; memory): past the start, I $9D, its table $9D00-$9E00 (257 bytes, whatever the bus has),
+; over the start's code; $9E00 sd_rlo's first, free there: colour.asm, spr_draw.asm)
+INT_TABLE128	equ $9D00
 INT_AT		equ $5C5C
 STACK_TOP	equ $6000
 ov_exp4		equ ATARI + $0600	; dh_obj's and spr_draw's: a byte's dots quadrupled (4 pages;
@@ -465,9 +464,9 @@ gf_extra:
 	ifdef ZX128
 ; The 128K's IM 2 table (lt_install's, the late code in): INT_TABLE128's
 int_128:
-	ld hl,lt_late_end
-	ld de,lt_late_end + 1
-	ld bc,INT_TABLE128 + 256 - lt_late_end
+	ld hl,INT_TABLE128
+	ld de,INT_TABLE128 + 1
+	ld bc,256
 	ld (hl),high INT_AT
 	ldir
 	ld a,high INT_TABLE128
@@ -579,7 +578,7 @@ b4_end:
 LT_FROM		equ B4_AT + lt_image - b4_image
 	assert lt_late_end <= sd_rlo
 	ifdef ZX128
-	assert lt_late_end <= INT_TABLE128 + $FF && INT_TABLE128 + 257 <= sd_rlo
+	assert lt_late_end <= INT_TABLE128 && INT_TABLE128 + 256 == sd_rlo
 	endif
 	display "late code end: ",lt_late_end
 	assert an_end <= dk_tab

@@ -161,20 +161,32 @@ at_install:
 	ld b,$BF
 	ld a,31
 	out (c),a
+	ifdef ZX128
+	ld hl,sd_rlo + 1		; its rows' first bytes: (y5y4y3 000, 010y7y6 0y2y1y0); the
+1:	ld a,l				; 128K's row r's at r + 1 (its first byte the IM 2 table's
+	dec a				; 257th: river_raid.asm, int_128)
+	else
 	ld hl,sd_rlo			; its rows' first bytes: (y5y4y3 000, 010y7y6 0y2y1y0)
 1:	ld a,l
+	endif
 	and $38
 	add a,a
 	add a,a
 	ld (hl),a
 	inc h
 	ld a,l
+	ifdef ZX128
+	dec a
+	endif
 	and $C0
 	rrca
 	rrca
 	rrca
 	ld b,a
 	ld a,l
+	ifdef ZX128
+	dec a
+	endif
 	and 7
 	or b
 	or $40
