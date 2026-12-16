@@ -8,7 +8,7 @@
 ; Memory:
 ;   $0000-$3FFF  the Spectrum's ROM (unused once the program runs)
 ;   $4000-$5AFF  screen A (bank 5)
-;   $5B00-$5C5B  free; the INT at $5C5C (the IM 2 table at $9D00); then variables and the stack
+;   $5B00-$5C5B  free; the INT at $5C5C (the IM 2 table at $9C00); then variables and the stack
 ;   $6000-$7FFF  the Atari's RAM ($0000-$1FFF of it: ATARI_BASE), our tables in its holes
 ;   $8000-$8A2F  the program: the frame, the picture (bank 2; the start's code and tables after
 ;                it, free once it has run, to the cartridge's data)
@@ -70,10 +70,10 @@ RIVER_LINES	equ 160
 RIVER_TOP	equ 0			; the screen's row of the river's top line
 L2_PAGES	equ 2			; the picture "cleared" in two frames, as TS-Conf's (black)
 SCREEN_COL	equ 1			; the river's first byte in a row (240 dots: 30 bytes)
-; The IM 2 table: I $9D, $9D00-$9E00 (257 bytes, whatever the bus has; past the start, over its
-; code; $9E00 sd_rlo's first, free there: colour.asm, spr_draw.asm). Not in $4000-$7FFF: I
-; there makes the 128K's ULA snow (the refresh read from the slowed memory)
-INT_TABLE	equ $9D00
+; The IM 2 table: I $9C, $9C00-$9D00 (257 bytes, whatever the bus has: past the late code, over
+; the start's code). Not in $4000-$7FFF: I there makes the 128K's ULA snow (the refresh read
+; from the slowed memory)
+INT_TABLE	equ $9C00
 INT_AT		equ $5C5C
 STACK_TOP	equ $6000
 ov_exp4		equ ATARI + $0600	; dh_obj's and spr_draw's: a byte's dots quadrupled (4 pages;
@@ -492,6 +492,7 @@ gf_mode:
 ; objects' sprites): the frame with no picture
 collide:
 	DS_LOOP 0
+	include "ds_obj.asm"		; (display's: bank 0 in)
 	display "bank 0 end: ",$
 	assert $ <= $10000
 
@@ -564,7 +565,7 @@ lt_end:
 b4_end:
 LT_FROM		equ B4_AT + lt_image - b4_image
 	assert lt_late_end <= sd_rlo
-	assert lt_late_end <= INT_TABLE && INT_TABLE + 256 == sd_rlo
+	assert lt_late_end <= INT_TABLE && INT_TABLE + 257 <= sd_rlo
 	display "late code end: ",lt_late_end
 	assert an_end <= dk_tab
 AN_FROM		equ B4_AT + an_image - b4_image

@@ -35,7 +35,7 @@ obj_off:
 	edup
 	ret
 
-; (ds_obj, the objects' entries: render_late.asm's, one pass; bank 0 full)
+; (ds_obj, the objects' entries: ds_obj.asm's, one pass)
 
 ; After the display: the players' entries (TS-Conf's build_sprites: as the game's state has
 ; them; kept while sub $B0F1 runs)

@@ -161,23 +161,20 @@ at_install:
 	ld b,$BF
 	ld a,31
 	out (c),a
-	ld hl,sd_rlo + 1		; its rows' first bytes: (y5y4y3 000, 010y7y6 0y2y1y0); row r's
-1:	ld a,l				; at r + 1 (the first byte the IM 2 table's 257th:
-	dec a				; river_raid.asm, INT_TABLE)
+	ld hl,sd_rlo			; its rows' first bytes: (y5y4y3 000, 010y7y6 0y2y1y0)
+1:	ld a,l
 	and $38
 	add a,a
 	add a,a
 	ld (hl),a
 	inc h
 	ld a,l
-	dec a
 	and $C0
 	rrca
 	rrca
 	rrca
 	ld b,a
 	ld a,l
-	dec a
 	and 7
 	or b
 	or $40
