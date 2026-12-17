@@ -135,12 +135,17 @@ PIC_BLACK_PAD	equ 44000		; (render.asm: pic_draw)
 ; 128K's beam 7200 of them earlier): a cycle of 1 frame's picture after its frame's work
 ; (PIC1_AT), a cycle of 2's after its first frame (PIC2_AT); GF_TWO cycles of 2 after a cycle
 ; of 1 was late
-PIC1_AT		equ 75000
-PIC1_SPRITE	equ 2750		; (its frame's work longer with more of them)
+PIC1_AT		equ 79000
+PIC1_SPRITE	equ 2250		; (its frame's work longer with more of them,
+PIC1_LINE	equ 6000		; and with each new river line: gf_pre)
+PIC1_128	equ PIC1_AT - 20200	; a 7 MHz 128K's frame: the Scorpion ZS 256 Turbo+'s (its
+PIC1_128_SPRITE	equ 2500		; beam as the 128K's; its turbo waits on the ports, the AY's:
+PIC1_128_LINE	equ 7000		; PNMACHINE=SCORPTP)
 PIC2_AT		equ 80000
 PIC4_AT		equ 190000		; 14 MHz (PNTURBO=4: cycles of 1 only; the 128K's beam 14400 earlier)
 PIC4_SPRITE	equ 2750
-GF_TWO		equ 2
+PIC4_LINE	equ 0
+GF_TWO		equ 1
 main_frame:
 	ei
 	halt				; (irq: the interrupts off again)
@@ -447,6 +452,9 @@ gf_one:		ds 1			; cycles of 1 frame (faster: gf_mid, gf_mode)
 gf_two:		ds 1			; faster: cycles of 2 still to come, then of 1 again (gf_mode)
 gf_before:	ds 1			; faster, a cycle of 2: the INTs before its picture (gf_mid)
 gf_late:	ds 1			; faster: cycles of 2 late running (gf_mode)
+gf_scr:		ds 1			; a cycle of 1: scroll's low byte before its frame (gf_pre)
+pn_at:		dw 0			; a cycle of 1's wait before its new lines' (pn_waits; gf_pre)
+pn_lw:		dw 0			; and less this a new line, in 26 ticks
 gf_cal:		ds 1			; the speed measured in this reset (gf_mode)
 pn_128:		ds 1			; a 128K's frame: 4 (int_init; pn_waits' entries)
 
@@ -463,10 +471,24 @@ gf_pre:	ld a,(gf_fast)
 	jr nz,.one
 	call gf_a
 	jp collide
-.one	call gf_a
+.one	ld a,(scroll)			; (the new river lines: line_done's, one each)
+	ld (gf_scr),a
+	call gf_a
 	call display
 	call display_done
 	call gf_b
+	ld a,(gf_scr)			; the wait less PIC1_LINE (PIC4_LINE) a new line: its work
+	ld hl,scroll			; came before the picture (with the sprites' the most of what
+	sub (hl)			; varies)
+	ld b,a
+	ld hl,(pn_at)
+	ld de,(pn_lw)
+	inc b
+1:	dec b
+	jr z,2F
+	add hl,de
+	jr 1B
+2:	ld (pic_at + 1),hl
 	jp pic_start
 ; After the picture: the first frame's rest, a cycle of 3's middle frame. Faster than 3.5 MHz
 ; the INTs counted from here (the first of a cycle of 2 may come in the picture: not
@@ -506,7 +528,9 @@ gf_mid:	ld a,(gf_one)
 	jr .next
 .late	ld a,(gf_fast)			; 14 MHz: no cycles of 2, GF_LATE late running: the speed
 	cp 2				; again
+	if GF_TWO
 	jr nz,1F
+	endif
 	ld hl,gf_late
 	inc (hl)
 	ld a,(hl)
@@ -636,6 +660,7 @@ pn_waits:
 	ld d,(hl)
 	inc hl
 	ld (pic_at + 1),de
+	ld (pn_at),de
 	ld e,(hl)
 	inc hl
 	ld d,(hl)
@@ -644,10 +669,22 @@ pn_waits:
 	ld a,(gf_one)
 	or a
 	jr z,3F
+	ld hl,-PIC1_LINE / 26
+	ld (pn_lw),hl
 	ld hl,-PIC1_SPRITE / 26
 	ld a,(gf_fast)
 	cp 2
-	jr nz,3F
+	jr z,4F
+	ld a,(pn_128)
+	or a
+	jr z,3F
+	ld hl,-PIC1_128_LINE / 26
+	ld (pn_lw),hl
+	ld hl,-PIC1_128_SPRITE / 26
+	jr 3F
+4:
+	ld hl,-PIC4_LINE / 26
+	ld (pn_lw),hl
 	ld hl,-PIC4_SPRITE / 26
 3:	ld (pic_spr + 1),hl
 	ld hl,PIC_BLACK_PAD / 26
@@ -660,7 +697,7 @@ pn_waits:
 pn_tab:	dw (PIC_AT - PIC_BASE) / 26, (PIC_AT + PIC_BLACK - PIC_BASE) / 26
 	dw (PIC_AT_128 - PIC_BASE) / 26, (PIC_AT_128 + PIC_BLACK - PIC_BASE) / 26
 	dw (PIC1_AT - PIC_BASE) / 26, (PIC1_AT + PIC_BLACK - PIC_BASE) / 26
-	dw (PIC1_AT - 7200 - PIC_BASE) / 26, (PIC1_AT - 7200 + PIC_BLACK - PIC_BASE) / 26
+	dw (PIC1_128 - PIC_BASE) / 26, (PIC1_128 + PIC_BLACK - PIC_BASE) / 26
 	dw (PIC2_AT - PIC_BASE) / 26, (PIC2_AT + PIC_BLACK - PIC_BASE) / 26
 	dw (PIC2_AT - 7200 - PIC_BASE) / 26, (PIC2_AT - 7200 + PIC_BLACK - PIC_BASE) / 26
 	dw (PIC4_AT - PIC_BASE) / 26, (PIC4_AT + PIC_BLACK - PIC_BASE) / 26

@@ -45,6 +45,8 @@
 #include <string>
 #include <tuple>
 #include <vector>
+#include <map>
+#include <algorithm>
 
 #include "spectrum.h"
 #include "cpu/Z80/z80.h"
@@ -65,8 +67,17 @@ constexpr int kCodeBank = 2, kGameBank = 0;
 const bool kZx128 = std::getenv("PNMACHINE") && !std::strcmp(std::getenv("PNMACHINE"), "ZX128");
 // PNTURBO=2: the processor twice as fast (the Pentagon 1024's 7 MHz turbo), the frame the same
 int kTurbo = std::getenv("PNTURBO") ? std::atoi(std::getenv("PNTURBO")) : 1;
-long kFrameTicks = (kZx128 ? 70908 : 71680) * kTurbo;   // the machine's frame, in the processor's ticks
-const char *const kCore = kZx128 ? "ZX128" : "Pentagon";
+long kFrameTicks = (kZx128 ? 70908 : (std::getenv("PNMACHINE") && !std::strcmp(std::getenv("PNMACHINE"), "SCORPTP")) ? 70784 : 71680) * kTurbo;   // the machine's frame, in the processor's ticks
+// PNMACHINE=P1024: Xpeccy+'s Pentagon 1024 SL core (its turbo: PNTURBO=2 as the board's, port $EFF7);
+// PNMACHINE=SCORPTP: its Scorpion ZS 256 Turbo+ (the frame 316 lines: kFrameTicks 70784)
+static const char *machineCore() {
+	const char *m = std::getenv("PNMACHINE");
+	if (kZx128) return "ZX128";
+	if (m && !std::strcmp(m, "P1024")) return "Pentagon1024SL";
+	if (m && !std::strcmp(m, "SCORPTP")) return "ScorpionTP";   // the Scorpion ZS 256 Turbo+: 316 lines
+	return "Pentagon";
+}
+const char *const kCore = machineCore();
 // The 128K's as Xpeccy+'s "ZX Spectrum 128K" (res/machines/zx128.conf): the ULA.128 layout
 // (res/layouts.conf), the memory and ports contended, its pattern, the early timing
 void setZx128(Computer *comp, bool on = kZx128) {
@@ -293,7 +304,7 @@ int runDisk(int argc, char **argv) {
 	Computer *comp = compCreate();
 	if (!compSetHardware(comp, kCore)) { std::fprintf(stderr, "no %s core\n", kCore); return 1; }
 	compSetBaseFrq(comp, 3.5);
-	compSetTurbo(comp, kTurbo);
+	if (std::strcmp(kCore, "Pentagon") && !kZx128) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);   // (a board's own turbo: its waits)
 	memSetSize(comp->mem, MEM_128K, MEM_64K);
 	setZx128(comp);
 	const char *roms[4] = {"128p-0.rom", "128p-1.rom", "gluk661.rom", "trdos504t.rom"};
@@ -405,7 +416,7 @@ int runTape(int argc, char **argv) {
 	Computer *comp = compCreate();
 	if (!compSetHardware(comp, "ZX128")) { std::fprintf(stderr, "no ZX128 core\n"); return 1; }
 	compSetBaseFrq(comp, 3.5);
-	compSetTurbo(comp, kTurbo);
+	if (std::strcmp(kCore, "Pentagon") && !kZx128) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);   // (a board's own turbo: its waits)
 	memSetSize(comp->mem, MEM_128K, MEM_32K);
 	setZx128(comp, true);
 	const char *roms[2] = {"128-0.rom", "128-1.rom"};
@@ -505,10 +516,11 @@ int main(int argc, char **argv) {
 	Computer *comp = compCreate();
 	if (!compSetHardware(comp, kCore)) { std::fprintf(stderr, "no %s core\n", kCore); return 1; }
 	compSetBaseFrq(comp, 3.5);
-	compSetTurbo(comp, kTurbo);
+	if (std::strcmp(kCore, "Pentagon") && !kZx128) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);   // (a board's own turbo: its waits)
 	memSetSize(comp->mem, MEM_128K, -1);
 	setZx128(comp);
 	compReset(comp, RES_DEFAULT);
+	if (std::strcmp(kCore, "Pentagon") && !kZx128) compSetHwTurbo(comp, kTurbo);   // (the reset turns a board's turbo off)
 	uint8_t *ram = comp->mem->ramData;
 	std::memset(ram, 0, MEM_128K);
 	std::memcpy(ram + kCodeBank * 0x4000, code.data(), 0x2000);
@@ -947,6 +959,45 @@ int main(int argc, char **argv) {
 					beamT0 = -1;
 				}
 			}
+			if (static FILE *segFile = std::getenv("PNLSEG") ? std::fopen(std::getenv("PNLSEG"), "w") : nullptr; segFile) {
+				// PNLSEG=file: a cycle's work before its picture by part, from the INT (the cycle's
+				// start): gf_c, gf_a, display, display_done, gf_b, pic_start, the wait, the picture's sprites
+				static const uint16_t marks[7] = {symbol(dir, "gf_c"), symbol(dir, "gf_a"), symbol(dir, "display"), symbol(dir, "display_done"), symbol(dir, "gf_b"), symbol(dir, "pic_start"), symbol(dir, "main_frame.wait")};
+				static const uint16_t cycAt = symbol(dir, "main_frame.cycle"), pdAt = symbol(dir, "pic_draw");
+				static long long seg0 = -1, segT[7];
+				static int segSeen = 0, segN[4];
+				static const uint16_t cnt[4] = {symbol(dir, "render_line"), symbol(dir, "ds_obj"), symbol(dir, "draw_line"), symbol(dir, "pk_noise")};
+				if (pc == cycAt) { seg0 = comp->tickTotal; segSeen = 0; for (int &x : segN) x = 0; }
+				else if (seg0 >= 0) {
+					for (int k = 0; k < 4; k++) if (pc == cnt[k]) segN[k]++;
+					// (PNLSYM=file: gf_b's ticks by routine, the nearest label before the PC)
+					static FILE *symOut = std::getenv("PNLSYM") ? std::fopen(std::getenv("PNLSYM"), "w") : nullptr;
+					static std::vector<std::pair<uint16_t, std::string>> syms;
+					static std::map<int, long long> symT;
+					if (symOut && syms.empty()) {
+						FILE *sf = std::fopen((dir + symFile).c_str(), "r"); char ln[256];
+						while (sf && std::fgets(ln, sizeof ln, sf)) { const char *x = std::strstr(ln, ": EQU 0x"); if (!x || std::strchr(ln, '.') < x && std::strchr(ln, '.')) continue; std::string nm(ln, x - ln); if (nm.empty() || isupper((unsigned char)nm[0])) continue; syms.push_back({uint16_t(std::strtoul(x + 8, nullptr, 16)), nm}); }
+						if (sf) std::fclose(sf);
+						std::sort(syms.begin(), syms.end());
+					}
+					if (symOut && (segSeen & (1 << 4)) && !(segSeen & (1 << 5))) {
+						auto it = std::upper_bound(syms.begin(), syms.end(), std::make_pair(pc0, std::string("\xff")));
+						if (it != syms.begin()) symT[int(std::prev(it) - syms.begin())] += comp->tickTotal - t0;
+					}
+					if (symOut && pc == pdAt) {
+						std::fprintf(symOut, "%d", curFrame);
+						for (auto &kv : symT) std::fprintf(symOut, " %s:%lld", syms[size_t(kv.first)].second.c_str(), kv.second);
+						std::fprintf(symOut, "\n"); symT.clear();
+					}
+					for (int k = 0; k < 7; k++) if (pc == marks[k] && !(segSeen & (1 << k))) { segSeen |= 1 << k; segT[k] = comp->tickTotal - seg0; }
+					if (pc == pdAt) {
+						std::fprintf(segFile, "%d %d", curFrame, int(comp->cpu->regBC & 0xFF));
+						for (int k = 0; k < 7; k++) std::fprintf(segFile, " %lld", (segSeen & (1 << k)) ? segT[k] : -1LL);
+						std::fprintf(segFile, " %lld %d %d %d %d %d\n", comp->tickTotal - seg0, ram[kGameBank * 0x4000 + (gfOneAt & 0x3FFF)], segN[0], segN[1], segN[2], segN[3]);
+						seg0 = -1;
+					}
+				}
+			}
 			if (!comp->cpu->flgHALT) { busyTicks += comp->tickTotal - t0; cycWork += comp->tickTotal - t0; }
 			if (cycFile) {   // (PNCYC) the wait before the picture is not work
 				if (pc == waitAt) cycWaitT = comp->tickTotal;
@@ -1036,7 +1087,7 @@ int main(int argc, char **argv) {
 	for (int f = 1; f <= frames; f++) {
 		curFrame = f;
 		if (f == turboAt) {
-			kFrameTicks = kFrameTicks / kTurbo * turboTo; kTurbo = turboTo; compSetTurbo(comp, kTurbo);
+			kFrameTicks = kFrameTicks / kTurbo * turboTo; kTurbo = turboTo; if (std::strcmp(kCore, "Pentagon")) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);
 			std::printf("frame %d: the turbo x%d\n", f, kTurbo);
 		}
 		if (turboAt) {
@@ -1128,7 +1179,7 @@ int main(int argc, char **argv) {
 		firstShown >= 0 && lastShown > firstShown ? busyTicks * kFrameTicks / (comp->tickTotal) : 0, kFrameTicks, waitMax, waitMaxFrame);
 	std::printf("the game: %.1f of its frames a second (50: as fast as the Atari's)\n", frames * 50.0 * kFrameTicks / double(comp->tickTotal));
 	{ const uint16_t at = uint16_t(symbol(dir, "pic_at") + 1);   // (pn_times': by the machine and its speed)
-	  std::printf("the picture's wait: %d; cycles of 1: %s; the speed's class %d\n", readZ80(comp, at) | readZ80(comp, uint16_t(at + 1)) << 8, readZ80(comp, symbol(dir, "gf_one")) ? "yes" : "no", readZ80(comp, symbol(dir, "gf_fast"))); }
+	  std::printf("the picture's wait: %d; cycles of 1: %s; the speed's class %d; the frame a %s's\n", readZ80(comp, at) | readZ80(comp, uint16_t(at + 1)) << 8, readZ80(comp, symbol(dir, "gf_one")) ? "yes" : "no", readZ80(comp, symbol(dir, "gf_fast")), readZ80(comp, symbol(dir, "pn_128")) ? "128K" : "Pentagon"); }
 	std::printf("played: %ld games started, %ld crashes, %ld games over, up to bridge %ld\n", games, crashes, gameOvers, maxBridge);
 	std::printf("%d frames compared: %s\n", frames, errors ? "with differences" : "the same");
 	std::printf("the lines' code: %s; the longest %d bytes; a picture needed lines up to %d old; the youngest line whose code a new one\n"

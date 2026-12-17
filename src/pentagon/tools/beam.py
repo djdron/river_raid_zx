@@ -7,7 +7,7 @@
 # tools/beam.py beam.txt (PNMACHINE=ZX128: the 128K's beam: 228 ticks a line; PNTURBO as pncheck's)
 import sys
 import os
-B0,L,F=(14365,228,70908) if os.environ.get('PNMACHINE')=='ZX128' else (17989,224,71680)
+B0,L,F={'ZX128':(14365,228,70908),'SCORPTP':(14404,224,70784)}.get(os.environ.get('PNMACHINE'),(17989,224,71680))   # (the Scorpion Turbo+: 64 lines from its INT, 4 ticks on: as the Pentagon's 17989 is 80 lines and 69)
 T=int(os.environ.get('PNTURBO','1'))   # PNTURBO=2: the processor's ticks twice the beam's
 B0,L,F=B0*T,L*T,F*T
 pics=[]; cur=None; starts=[]; nspr=[]
