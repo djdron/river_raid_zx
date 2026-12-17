@@ -14,7 +14,7 @@ TS-Conf 移植自己的笔记（主板、代替 Copper 的中断、General Sound
 | $6000–$7FFF | 12 | sprite_list（`spr_deco`、`spr_obj`、`spr_pl`：315 字节），copper_list（256），ov_exp2/ov_exp4（一个字节的点加宽：hit_test），eg_*（每行水的空隙：draw_line、render_line、ds_edge_test、dh_pf），$7C00 处 DAC 的环；$7A00 处的 `dh_pf`（`P12_CODE`，启动时从第 7 页复制：第 6 页没有空间） |
 | $8000–$9FFF | 4 | 头部和帧循环、河流生成器、渲染、调色板、随机映射、play.asm（约 0.9K 空闲） |
 | $A000–$BFFF | 5 | 卡带（从 SD 卡加载；esxDOS F_OPEN/F_READ，先长文件名再 RIVER_~1.ROM；已检查：8192 字节，$BFFA = $A000） |
-| $C000–$DFFF | 6 | game.asm、display.asm、sprites.asm、render.asm、bank_colours.asm（约 1.5K空闲） |
+| $C000–$DFFF | 6 | game.asm、display.asm、sprites.asm、render.asm、bank_colours.asm（约 0.8K空闲），$DE00–$DFFF render.asm 按时钟的槽（`rl_slo`） |
 | $E000–$FFFF | 1 | 变量，edge_lo/hi，edge2_lo/hi，obj_head/obj_e，obj_pic，rnd_tab，bg_*（每行河岸的空隙：draw_line、render_line、dh_pf，4 页），栈 |
 
 页 7 只在启动时 `load_rom` 和 `panel_init` 运行期间映射到 $6000；`obj_pics` 紧随其后放在那里。NEX 只包含一个 16K bank，即 9（页 18–19，由加载器映射到 $C000：入口 bank；不用 7 或 8，那是 NextZXOS 的工作内存，`load_rom` 的重新挂载需要它）：`unpack.asm` 和汇编时打包的页 4–7、12–13（`lz_pack.lua`：类似 zx7 的 LZ，48K 压到约 14 400 字节）；`unpack` 把它们放回原处并跳到 `entry`。共 16 896 字节。
@@ -25,7 +25,7 @@ $8000 处的头部（供检查用，`src/next/tools/nxcheck.cpp`）：`jp start`
 `main_frame`（river_raid.asm）：显示内容的快照（滚动、边缘和水的颜色、玩家）、控制输入、CAPS + 1；然后 `prepare`、`display`（DLI）、`build_sprites`（精灵和 Copper 列表）、`main_loop`、`vbi`；或在复位期间（sub $B0F1 清除内存：NTSC 13 帧，PAL 8 帧）只做 display、精灵、清除两页 Layer 2 和 VBI，最后一帧做 `finish_reset`。清除从复位的第二帧开始（`l2_wait`：第一帧的图像是复位前做的，仍在显示），从那时到结束 `apply` 把 Layer 2 的裁剪窗口缩到面板的行（`l2_hidden`）：河流一下子变黑，就像 C++ 移植的屏幕，而不是在河岸仍是绿色的情况下被条带擦除好几帧。然后 `wait_frame`（扫描线 NTSC 208、PAL 220：在滚动字幕之下，所以绘制时屏幕上什么都不变）和 `apply`：Layer 2 的滚动和颜色、精灵属性、面板和滚动字幕、Copper 列表。
 
 ## Next 硬件的用法
-- **Layer 2** 320x256，8 位，按列存储（字节 x·256 + y，每个 8K 页 32 列）：河流的一行按它的数字来画（`render_line`：整行涂河岸颜色，然后是水的空隙和边缘，每一处都是沿列往下的一串写入，`rl_cols`）。垂直滚动 NR $17；河流 256 行的环每来一个新行就移动一行。裁剪窗口为第 40–199 行。索引 0 黑色，1 和 4–10 河岸颜色（每行的河岸用它自己的，`line_bank`），2 边缘，3 水（apply：桥闪烁时为红色，清屏时为黑色）。
+- **Layer 2** 320x256，8 位，按列存储（字节 x·256 + y，每个 8K 页 32 列）：河流的一行按它的数字来画（`render_line`：沿着行一遍写完，每个时钟只写一次，在每一段开始的地方换颜色：`rl_row`）。垂直滚动 NR $17；河流 256 行的环每来一个新行就移动一行。裁剪窗口为第 40–199 行。索引 0 黑色，1 和 4–10 河岸颜色（每行的河岸用它自己的，`line_bank`），2 边缘，3 水（apply：桥闪烁时为红色，清屏时为黑色）。
 - **调色板写入**用 NR $41：8 位；第九位（蓝色的最低位）变为 (b1 | b0)。颜色是 C++ 移植的 PAL 颜色（Altirra 的模型），经过 `src/next/tools/next_palette.h`（8 位，绝不用 $E3，全局透明色）。后备色 NR $4A 同样扩展。
 - **精灵**：图案 RAM 是 64 个 256 字节的槽（$303B）。物体（player 3）用 8 位图案，每字节是一个点的颜色索引：128 + Atari 颜色 / 2，精灵调色板 128–255 一次性设为 Atari 的颜色（`init_video`），0 透明；槽 12–61。其他 player 和 missile 用 4 位图案（128 字节；图案 p = 槽 p/2，$303B 的第 7 位选后半，属性 4 的第 6 位（N6）选半，第 7 位 = 4 位），用调色板偏移表示颜色：两组各 12 个轮流使用（0–11、12–23：槽 0–11）；124–127 固定：油量指针和标志。X 是 9 位，在 512 处回绕，所以精灵可以部分伸出左边缘。缩放位用于两倍和四倍宽。
 - **Copper**：模式 %11（每帧重启）。在要改变的行的前一行 WAIT h = 40（超过 320 个点）；Layer 2 的第 L 行是 v = L − 32。MOVE NR $43/$40/$41 改调色板项，$31/$30 改 tilemap 滚动。
@@ -154,7 +154,7 @@ nxcheck：`-wav FILE` 写出程序生成的样本，`-wavcpp FILE` 写出 C++ �
 
 在 14 MHz 下（Next 的其他速度：3.5、7、14、28；程序设置为 28；nxcheck `NXSPEED=2`），更远的桥（`NXBRIDGE=n NXGHOST=1 NXGAME=1`，各 3 000 帧），迟到帧：第 50 座桥：NTSC 29（1%），PAL 2；75：75、1；100：101（3.4%）、8；150：104（3.5%）、11（0.4%）；从不超过 2 个 Next 帧。工作量平均约 180 000–195 000 个 CPU 周期（同样的指令：14 MHz 下一个周期长一倍，一帧在 NTSC 下约 240 000 个，PAL 下约 283 000 个），最多约 350 000。此时声音让步：NTSC 下 3 000 帧中约 1 000 帧 DMA 超过了已生成的样本（PAL 下约 30 帧），这会听得出来。当时在 `NXSPEED` 下迟到按垂直同步计数；现在那里也按周期计数（周期 × 速度：在同步前约 4 行结束的 apply 在 14 MHz NTSC 下会产生假的成对结果，先 2 后 0，演示模式中每 4 帧一次），所以这些数字可能略多。现在从第 80 座桥到第 173 座（60 000 帧，`-stress`，NTSC，14 MHz）：没有迟到，平均约 101 000，最多约 140 500。
 
-CAPS + 3 轮换 28、14、7 和 3.5 MHz（`cpu_down`；nxcheck 的 `NXSPEED` 像按键一样设置它）。在 7 MHz 下（PAL，机器人 1，3 000 帧）有 10 帧迟到，生成采样每帧约 18 000 个周期，DMA 追上它们一次。在 3.5 MHz 下采样每帧要约 34 000，三分之二的帧会迟到；所以那里 `pokey_frame` 不生成采样（`pn_frame`：环静音，全部声音通过 `src/ay_one.asm` 和 `src/sound_ay_noise.asm` 在第一个 AY 上，与 Pentagon 相同；进入和离开时 AY 静音，`pn_leave`）：10 帧迟到，平均每帧约 46 000 个周期。河流的行只写一次并展开循环（`rl_unroll`），各 3 000 帧：全速一直开火（`-stress`）从第 1 座桥 10 帧（原为 200），从第 20 座桥 11 帧（547），从第 50 座桥 131 帧（1 555）；7 MHz 下从第 50 座桥 10 帧。nxcheck 在 3.5 MHz 下还发现大多数画面比 C++ 移植的画面晚一帧（它的画面检查期望它们在 apply 之后两帧出现）；在 Xpeccy+ 中画面看起来是正确的。
+CAPS + 3 轮换 28、14、7 和 3.5 MHz（`cpu_down`；nxcheck 的 `NXSPEED` 像按键一样设置它）。在 7 MHz 下（PAL，机器人 1，3 000 帧）有 10 帧迟到，生成采样每帧约 18 000 个周期，DMA 追上它们一次。在 3.5 MHz 下采样每帧要约 34 000，三分之二的帧会迟到；所以那里 `pokey_frame` 不生成采样（`pn_frame`：环静音，全部声音通过 `src/ay_one.asm` 和 `src/sound_ay_noise.asm` 在第一个 AY 上，与 Pentagon 相同；进入和离开时 AY 静音，`pn_leave`）：10 帧迟到，平均每帧约 42 700 个周期。河流的行沿着行一遍写完（`rl_row`），各 3 000 帧：全速一直开火（`-stress`）从第 1 座桥 10 帧（原为 200），从第 20 座桥 10 帧（547），从第 50 座桥 10 帧（1 555）；7 MHz 下从第 50 座桥 10 帧。nxcheck 在 3.5 MHz 下还发现大多数画面比 C++ 移植的画面晚一帧（它的画面检查期望它们在 apply 之后两帧出现）；在 Xpeccy+ 中画面看起来是正确的。
 
 迟到帧按周期计数：从一次 apply 到下一次超过一个 Next 帧（50 Hz 下 567 262 周期，60 Hz 下 481 546）。如果像加入声音之前那样按垂直同步计数，在同步附近结束的 apply 可能被算作迟到，下一个算作提前：之前各行的迟到帧数略多。有声音时，50 Hz 下 60 000 帧中没有；60 Hz 下约 140 帧中 1 帧（不做声音合成时 0.34%）。现在时间去向（平均，PAL，bot 1）：`display` 约 84 000，bm_draw 约 36 000，build_copper 约 24 000，channel 约 22 000，collide 约 22 000，pf_under 约 21 000，bm_events 约 20 000，emit_sprite 约 18 000，p3_channel 约 15 000，cl_get 约 9 000，render 约 8 000。按部分：DLI 模型约 134 000（42%），精灵和 Copper 列表约 81 000（25%），碰撞约 79 000（25%），游戏本身约 19 000（6%），Layer 2 中的河流行约 8 000（2%）。试过并放弃：跳过 Copper 列表中的空块（更慢），惰性前进的屏幕指针（比查表慢），把光束计数保存在 AF' 中（每帧约 700 个 op，太少）。
 

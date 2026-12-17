@@ -354,7 +354,9 @@ random_columns:
 	include "bank_colours.asm"
 
 	display "page 6 end: ",$
-	assert $ <= $E000		; page 6 is full
+	assert $ <= $DE00		; page 6 is full
+	org $DE00
+	RL_SLOTS			; (render.asm: the row's slots by clock)
 
 	mmu 3,INIT_PAGE
 	org $6000
@@ -429,7 +431,6 @@ l2_clip_y2:	ds 1			; Layer 2's clip window's last row (tv_setup)
 tv_toggle:	ds 1			; read_input: CAPS + 1 pressed
 tv_keys:	ds 1			; (it was down last frame)
 wait_line:	ds 1
-rl_page:	ds 1
 cs_sp:		ds 2
 ; the display without the DLI's cycles (display_simple.asm)
 DS_EVENTS	equ 32

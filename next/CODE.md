@@ -11,8 +11,8 @@ Times are the Next core's ticks at 28 MHz, per frame, averaged, from nxcheck's h
 frames), on the check's build (the game's code: there is no screen memory in either). Two
 runs:
 
-- **A**: PAL, bot 1, 3 000 frames from the start (the usual early game): ~68 100 a frame on average, ~159 200 at most;
-- **B**: `-stress` from bridge 80, PAL, 6 000 frames (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: all slots taken, full speed, always firing): ~104 200 on average, ~158 800 at most (NTSC ~100 900 / ~157 000; at 14 MHz PAL ~85 400 / ~141 500 of ~283 500, NTSC ~82 700 / ~139 900 of ~240 000, none late).
+- **A**: PAL, bot 1, 3 000 frames from the start (the usual early game): ~65 100 a frame on average, ~159 200 at most;
+- **B**: `-stress` from bridge 80, PAL, 6 000 frames (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: all slots taken, full speed, always firing): ~97 200 on average, ~158 800 at most (NTSC ~93 900 / ~157 000; at 14 MHz PAL ~79 800 / ~141 500 of ~283 500, NTSC ~77 100 / ~139 900 of ~240 000, none late).
 
 A frame has ~567 000 ticks on PAL and ~481 000 on NTSC (half that at 14 MHz). A frame's work is from the start of `apply` (after `wait_frame`) to `frame_done`: all but the wait. `apply` (and so `panel_frame`) is ~13 900 of it (`NXHISTAPPLY`), half of it the sprites' list (315 bytes); the histogram below starts after it. A routine's time is its own instructions only: the routines it calls are counted under their own names.
 
@@ -22,7 +22,7 @@ By part (A / B):
 |---|---|---|
 | the display: objects' placement and collisions (`display_simple`, `display_objs`, `display_hits`) | 16 000 | 32 000 |
 | sound (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 000 | 31 500 |
-| new river lines (`river_gen`, `render_line`, `rl_cols`, `rl_unroll`) | 10 400 | 24 300 |
+| new river lines (`river_gen`, `render_line`, `rl_row`) | 7 700 | 17 700 |
 | sprites and the Copper's list (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
 | the game logic and the rest (`prepare`, `main_loop`, `move_objects`, `random_step`, the panel's printing, …) | 10 200 | 10 700 |
 
@@ -31,10 +31,9 @@ The most expensive routines (A / B):
 | routine | A | B | file |
 |---|---|---|---|
 | `pk_noise` | 3 900 | 10 800 | sound_pulses |
-| `rl_unroll` | 3 900 | 8 800 | render |
+| `rl_row` | 4 800 | 10 600 | render |
 | `display` (own code) | 4 200 | 8 100 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
-| `rl_cols` | 3 600 | 8 500 | render |
 | `ds_obj` | 3 200 | 7 200 | display_objs |
 | `ds_edge_test` | 2 000 | 6 300 | display_simple |
 | `dh_pf` | 2 300 | 4 900 | dh_pf |
@@ -46,7 +45,7 @@ The most expensive routines (A / B):
 | `draw_line` | 500 | 1 200 | river_gen |
 | `ay_out` | 1 200 | 1 200 | sound_ay_run |
 | `pk_g4` | 0 | 1 200 (~11 000 in a frame when the missile sounds) | sound_pulses |
-| `render_line` (own code) | 600 | 1 500 | render |
+| `render_line` (own code) | 700 | 1 600 | render |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
 | `build_sprites` | 900 | 1 000 | sprites |
 | `obj_off` | 900 | 900 | sprites |
@@ -54,7 +53,7 @@ The most expensive routines (A / B):
 | `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-A heavy frame of B (~165 000, before the latest display and object work): the sound ~43 000 (the noise and the missile on the DAC: `pk_noise` ~10 600, `pk_g4` ~11 400), the river's new lines ~35 000 (`rl_cols` ~25 600), the placement and edge tests (`display`, `ds_obj`, `ds_edge_test`) ~36 000, the collisions (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. That was when `rl_cols` filled the whole row with the bank's colour and then the water over it; now each clock is written once, through `rl_unroll`, and the lines cost ~17 300 in B on average (was ~28 000).
+A heavy frame of B (~165 000, before the latest display and object work): the sound ~43 000 (the noise and the missile on the DAC: `pk_noise` ~10 600, `pk_g4` ~11 400), the river's new lines ~35 000 (`rl_cols` ~25 600), the placement and edge tests (`display`, `ds_obj`, `ds_edge_test`) ~36 000, the collisions (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. That was when `rl_cols` filled the whole row with the bank's colour and then the water over it; now the row is written in one pass (`rl_row`), ~10 600 in B on average (was ~28 000).
 
 (`prof.py` takes a routine's name from the nearest global label below the address, so a
 data label right in front of code can take its time; the symbols of page 12 at $6000-$7FFF
@@ -123,8 +122,8 @@ variables (`start_bridges_hi`, `snd_passed`, `test_ghost_on`).
 
 | routine | called | what and how | A / B |
 |---|---|---|---|
-| `render_line` | `line_done` | `line_bank` first. Colour clocks 20–179 (`WINDOW_FIRST`) of the line into Layer 2's row A, from its numbers: the bank's colour (its entry, `rl_sub`; on a flashing line, `bg_s2` = 224, the edge's) around the water's gaps (`.bank`: each clock written once), the water's gaps (`.gap`, colour 3), the edges (`.edges`: 4 clocks either side of each gap, colour 2), a small island's inside (one bank gap: colour 2). Each by `rl_cols` (colour A from clock B to clock C on row L). The decorations are sprites (sprites.asm). In page 6. | 600 / 1 500 |
-| `rl_cols` | `render_line` | Colour A over clocks B to C − 1 of row L: 2 columns a clock, written down the columns (Layer 2 is stored by columns, byte x·256 + y, 32 columns an 8K page; `inc h` the next column), page by page mapped into slot 2; a page's clocks by a jump into `rl_unroll` (16 clocks unrolled, entered at its end less 4 bytes a clock: 22 ticks a clock). | 3 600 / 8 500 |
+| `render_line` | `line_done` | `line_bank` first. Colour clocks 20–179 (`WINDOW_FIRST`) of the line into Layer 2's row A, from its numbers, in one pass (`rl_row`): where each run starts, its clock's slot made `ld a,r` for its colour (B the bank's: its entry, `rl_sub`, the edge's on a flashing line, `bg_s2` = 224; C the edge's, 2; D the water's, 3; E the bank's after the first gap, a small island's the edge's), the address from `rl_slo` by clock (before the row: its first; past it: its end); the slots are nops again after it (their addresses on the stack). The runs: the bank to 4 clocks before the first water gap, the edge 4 clocks, the water, the edge 4 clocks; with a second gap the same again, the island between; the bank to the row's end. The decorations are sprites (sprites.asm). In page 6. | 700 / 1 600 |
+| `rl_row` | `render_line` | The whole row, colour A: per 8K page of Layer 2 (`nextreg $52`, `ld h,$40`) 16 clocks, each a slot (`nop`, or `ld a,r`) and its 2 columns down (`ld (hl),a`, `inc h` twice: Layer 2 is stored by columns, byte x·256 + y). 26 ticks a clock. | 4 800 / 10 600 |
 | `line_bank` | `render_line` | As TS-Conf's (tsconf/CODE.md): the C++ port's `lineBankColour`, worked out only when it can change, by a bridge (`road_row`, kept by `place_object`, `restore_checkpoint` and `scroll_objects`); a new colour sets `rl_sub`, its entry: 1, then 4–10. In bank_colours.asm (page 6). | 50 (past a bridge: 30) |
 | `bank_init` | `start` (page 7, after `panel_init`) | The bank's colours, each once: $D2, $D6, the 20 road rows' (`bank_cols`, `bank_n`, at most 8), Layer 2's entries 1, then 4–10 (`bank_set`). | once |
 | `bank_set` | `bank_init`, `apply` | Layer 2's bank entries: their colours (E = 1) or black (E = 0, the colours off: `apply` when `show_bank` changes, `ap_bank_on`). | |

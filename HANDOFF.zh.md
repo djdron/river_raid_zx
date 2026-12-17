@@ -77,7 +77,7 @@ TS-Conf（ZX Evolution / Pentevo）的移植：它自己的文件、Makefile 和
 | `src/next/sprites.asm` | 精灵列表，始终是相同的精灵（装饰每个 6 个，物体每个槽位 2 个，玩家和导弹；隐藏的不可见），装饰（`deco_add`、`deco_frame`），玩家（`build_sprites`），Copper 的列表（面板部分），`apply`（整个列表上传），`panel_frame`（面板中改变的字符、滚动字幕的环和精灵、指针和标志） |
 | `src/spans.asm` | `spans_clear`（还没有行的数字）；每个河流行的数字，即它的水的空隙（`eg_*`）和河岸的空隙（`bg_*`），由 `draw_line` 直接从生成器写入 |
 | `src/next/load_rom.asm` | 启动时读取 `River_Raid.rom`（第 7 页） |
-| `src/next/render.asm` | 按河流行的数字把它画进 Layer 2：整行用河岸颜色（它的条目，`line_bank`），水的空隙，边缘，小岛的内部（`rl_cols`）；装饰是精灵 |
+| `src/next/render.asm` | 按河流行的数字一遍把它画进 Layer 2（`rl_row`）：河岸颜色（它的条目，`line_bank`），边缘，水的空隙，小岛的内部，每个时钟只写一次；装饰是精灵 |
 | `src/next/bank_colours.asm`、`src/next/copper_panels.asm` | 每个新行的河岸颜色条目（`line_bank`），Layer 2 中的河岸条目（`bank_set`），Copper 的列表（`build_copper`）；两种制式下面板那部分列表（第 7 页，由 `tv_setup` 复制） |
 | `src/next/panel_init.asm` | 8K 第 7 页，仅在启动时：字符集、图块、固定的精灵图案、调色板 |
 | `src/next/obj_pics.asm` | 第 7 页，只在启动时：物体的画面（`obj_pics`，以及按种类、类型和镜像的 `obj_pic`）、其他玩家和导弹的画面（`pl_pics`）和装饰的画面（`deco_pics`），作为 4 位精灵图案 |

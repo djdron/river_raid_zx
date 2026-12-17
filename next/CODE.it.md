@@ -11,8 +11,8 @@ nxcheck (`NXHISTALL=file`, poi `python3 src/next/tools/prof.py build/test.sym fi
 fotogrammi), sulla build del controllo (il codice del gioco: la memoria video non c'è in
 nessuna delle due). Due corse:
 
-- **A**: PAL, bot 1, 3 000 fotogrammi dall'inizio (la solita partita iniziale): ~68 100 a fotogramma in media, ~159 200 al massimo;
-- **B**: `-stress` dal ponte 80, PAL, 6 000 fotogrammi (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: tutti gli slot occupati, velocità piena, fuoco continuo): ~104 200 in media, ~158 800 al massimo (NTSC ~100 900 / ~157 000; a 14 MHz PAL ~85 400 / ~141 500 su ~283 500, NTSC ~82 700 / ~139 900 su ~240 000, nessuno in ritardo).
+- **A**: PAL, bot 1, 3 000 fotogrammi dall'inizio (la solita partita iniziale): ~65 100 a fotogramma in media, ~159 200 al massimo;
+- **B**: `-stress` dal ponte 80, PAL, 6 000 fotogrammi (`NXBRIDGE=80 NXGHOST=1 NXGAME=1`: tutti gli slot occupati, velocità piena, fuoco continuo): ~97 200 in media, ~158 800 al massimo (NTSC ~93 900 / ~157 000; a 14 MHz PAL ~79 800 / ~141 500 su ~283 500, NTSC ~77 100 / ~139 900 su ~240 000, nessuno in ritardo).
 
 Un fotogramma ha ~567 000 tick in PAL e ~481 000 in NTSC (la metà a 14 MHz). Il lavoro di un fotogramma va dall'inizio di `apply` (dopo `wait_frame`) a `frame_done`: tutto tranne l'attesa. `apply` (e quindi `panel_frame`) ne è ~13 900 (`NXHISTAPPLY`), metà la lista degli sprite (315 byte); l'istogramma sotto comincia dopo di esso. Il tempo di una routine sono solo le sue istruzioni: le routine che chiama sono contate sotto i loro nomi.
 
@@ -22,7 +22,7 @@ Per parti (A / B):
 |---|---|---|
 | la visualizzazione: piazzamento degli oggetti e collisioni (`display_simple`, `display_objs`, `display_hits`) | 16 000 | 32 000 |
 | suono (`pokey_frame`, `snd_*`, `pk_*`, `ay_*`, `sound_driver`) | 21 000 | 31 500 |
-| nuove righe del fiume (`river_gen`, `render_line`, `rl_cols`, `rl_unroll`) | 10 400 | 24 300 |
+| nuove righe del fiume (`river_gen`, `render_line`, `rl_row`) | 7 700 | 17 700 |
 | sprite e lista del Copper (`build_sprites`, `deco_frame`, `pl_*`, `build_copper`) | 2 900 | 3 300 |
 | la logica di gioco e il resto (`prepare`, `main_loop`, `move_objects`, `random_step`, la stampa del pannello, …) | 10 200 | 10 700 |
 
@@ -31,10 +31,9 @@ Le routine più costose (A / B):
 | routine | A | B | file |
 |---|---|---|---|
 | `pk_noise` | 3 900 | 10 800 | sound_pulses |
-| `rl_unroll` | 3 900 | 8 800 | render |
+| `rl_row` | 4 800 | 10 600 | render |
 | `display` (codice proprio) | 4 200 | 8 100 | display_simple |
 | `snd_sum` | 8 600 | 8 600 | sound |
-| `rl_cols` | 3 600 | 8 500 | render |
 | `ds_obj` | 3 200 | 7 200 | display_objs |
 | `ds_edge_test` | 2 000 | 6 300 | display_simple |
 | `dh_pf` | 2 300 | 4 900 | dh_pf |
@@ -46,7 +45,7 @@ Le routine più costose (A / B):
 | `draw_line` | 500 | 1 200 | river_gen |
 | `ay_out` | 1 200 | 1 200 | sound_ay_run |
 | `pk_g4` | 0 | 1 200 (~11 000 in un fotogramma quando suona il missile) | sound_pulses |
-| `render_line` (codice proprio) | 600 | 1 500 | render |
+| `render_line` (codice proprio) | 700 | 1 600 | render |
 | `dh_sprites` | 1 000 | 1 000 | display_hits |
 | `build_sprites` | 900 | 1 000 | sprites |
 | `obj_off` | 900 | 900 | sprites |
@@ -54,7 +53,7 @@ Le routine più costose (A / B):
 | `ay_frame` + `ay_c1`–`ay_c4` | 600 | 600 | ay_tones |
 | `deco_frame` | 400 | 400 | sprites |
 
-Il fotogramma più pesante di B (~165 000, prima delle ultime modifiche a display e oggetti): il suono ~43 000 (il rumore e il missile sul DAC: `pk_noise` ~10 600, `pk_g4` ~11 400), le nuove righe del fiume ~35 000 (`rl_cols` ~25 600), il posizionamento e i test del bordo (`display`, `ds_obj`, `ds_edge_test`) ~36 000, le collisioni (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. Questo quando `rl_cols` riempiva tutta la riga col colore della riva e poi l'acqua sopra; ora ogni clock è scritto una volta, tramite `rl_unroll`, e le righe costano in B ~17 300 in media (erano ~28 000).
+Il fotogramma più pesante di B (~165 000, prima delle ultime modifiche a display e oggetti): il suono ~43 000 (il rumore e il missile sul DAC: `pk_noise` ~10 600, `pk_g4` ~11 400), le nuove righe del fiume ~35 000 (`rl_cols` ~25 600), il posizionamento e i test del bordo (`display`, `ds_obj`, `ds_edge_test`) ~36 000, le collisioni (`dh_pf`, `dh_pair`, `dh_bits`, `dh_obj`) ~14 000. Questo quando `rl_cols` riempiva tutta la riga col colore della riva e poi l'acqua sopra; ora la riga è scritta in una sola passata (`rl_row`), in B ~10 600 in media (erano ~28 000).
 
 (`prof.py` prende il nome di una routine dall'etichetta globale più vicina sotto l'indirizzo,
 quindi un'etichetta di dati subito prima del codice può prenderne il tempo; i simboli della
@@ -128,8 +127,8 @@ Inoltre: la
 
 | routine | chiamata | cosa e come | A / B |
 |---|---|---|---|
-| `render_line` | `line_done` | Prima `line_bank`. I color clock 20–179 (`WINDOW_FIRST`) della riga nella riga A di Layer 2, dai suoi numeri: il colore della riva (la sua voce, `rl_sub`; in una riga lampeggiante, `bg_s2` = 224, quello del bordo) intorno ai vuoti dell'acqua (`.bank`: ogni clock scritto una volta), i vuoti dell'acqua (`.gap`, colore 3), i bordi (`.edges`: 4 clock da entrambi i lati di ogni vuoto, colore 2), l'interno di un'isola piccola (un solo vuoto della riva: colore 2). Ognuno con `rl_cols` (colore A dal clock B al clock C sulla riga L). Le decorazioni sono sprite (sprites.asm). Nella pagina 6. | 600 / 1 500 |
-| `rl_cols` | `render_line` | Colore A sui clock da B a C − 1 della riga L: 2 colonne per clock, scritte giù per le colonne (Layer 2 è memorizzato per colonne, byte x·256 + y, 32 colonne una pagina da 8K; `inc h` la colonna successiva), pagina per pagina nello slot 2; i clock di una pagina con un salto in `rl_unroll` (16 clock srotolati, entrando dalla sua fine meno 4 byte per clock: 22 cicli del processore per clock). | 3 600 / 8 500 |
+| `render_line` | `line_done` | Prima `line_bank`. I color clock 20–179 (`WINDOW_FIRST`) della riga nella riga A di Layer 2, dai suoi numeri, in una sola passata (`rl_row`): dove comincia ogni tratto, il posto del suo clock diventa `ld a,r` del suo colore (B quello della riva: la sua voce, `rl_sub`, in una riga lampeggiante, `bg_s2` = 224, quello del bordo; C quello del bordo, 2; D quello dell'acqua, 3; E quello della riva dopo il primo vuoto, in un'isola piccola quello del bordo), l'indirizzo da `rl_slo` per clock (prima della riga: il suo inizio; dopo: la sua fine); dopo la passata i posti tornano nop (i loro indirizzi sullo stack). I tratti: la riva fino a 4 clock prima del primo vuoto dell'acqua, il bordo 4 clock, l'acqua, il bordo 4 clock; con un secondo vuoto lo stesso ancora, l'isola in mezzo; la riva fino alla fine della riga. Le decorazioni sono sprite (sprites.asm). Nella pagina 6. | 700 / 1 600 |
+| `rl_row` | `render_line` | Tutta la riga, colore A: per ogni pagina da 8K di Layer 2 (`nextreg $52`, `ld h,$40`) 16 clock, ognuno con un posto (`nop` o `ld a,r`) e le sue 2 colonne in giù (`ld (hl),a`, `inc h` due volte: Layer 2 è memorizzato per colonne, byte x·256 + y). 26 cicli del processore per clock. | 4 800 / 10 600 |
 | `line_bank` | `render_line` | Come quello di TS-Conf (tsconf/CODE.it.md): `lineBankColour` del port C++, calcolato solo quando può cambiare, presso un ponte (`road_row`, tenuto da `place_object`, `restore_checkpoint` e `scroll_objects`); un nuovo colore imposta `rl_sub`, la sua voce: 1, poi 4–10. In bank_colours.asm (pagina 6). | 50 (dopo un ponte: 30) |
 | `bank_init` | `start` (pagina 7, dopo `panel_init`) | I colori della riva, ciascuno una volta: $D2, $D6, quelli delle 20 righe della strada (`bank_cols`, `bank_n`, al massimo 8), le voci 1, poi 4–10 di Layer 2 (`bank_set`). | una volta |
 | `bank_set` | `bank_init`, `apply` | Le voci della riva del Layer 2: i loro colori (E = 1) o nero (E = 0, i colori spenti: `apply`, quando cambia `show_bank`, `ap_bank_on`). | |

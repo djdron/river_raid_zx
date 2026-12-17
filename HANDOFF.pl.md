@@ -77,7 +77,7 @@ Port na Pentagona 128 (Z80 3,5 MHz, 128K, jeden AY, TR-DOS): własne pliki, Make
 | `src/next/sprites.asm` | lista sprite'ów, zawsze te same sprite'y (dekoracje po 6, obiekty po 2 na slot, gracze i rakiety; ukryte niewidoczne), dekoracje (`deco_add`, `deco_frame`), gracze (`build_sprites`), lista Coppera (część panelu), `apply` (lista wysyłana w całości), `panel_frame` (zmienione znaki panelu, pierścień i sprite przewijanego napisu, wskazówka i logo) |
 | `src/spans.asm` | `spans_clear` (jeszcze bez liczb wierszy); liczby każdego wiersza rzeki, przerwy wody (`eg_*`) i brzegu (`bg_*`), pisze `draw_line` wprost z generatora |
 | `src/next/load_rom.asm` | czytanie `River_Raid.rom` przy starcie (strona 7) |
-| `src/next/render.asm` | wiersz rzeki w Layer 2 według jego liczb: cały wiersz kolorem brzegu (jego wpis, `line_bank`), przerwy wody, krawędzie, środek małej wyspy (`rl_cols`); dekoracje to sprite'y |
+| `src/next/render.asm` | wiersz rzeki w Layer 2 według jego liczb jednym przejściem (`rl_row`): kolor brzegu (jego wpis, `line_bank`), krawędzie, przerwy wody, środek małej wyspy, każdy takt raz; dekoracje to sprite'y |
 | `src/next/bank_colours.asm`, `src/next/copper_panels.asm` | wpis koloru brzegu każdego nowego wiersza (`line_bank`), wpisy brzegu w Layer 2 (`bank_set`), lista Coppera (`build_copper`); część listy dla panelu w obu standardach (strona 7, kopiowana przez `tv_setup`) |
 | `src/next/panel_init.asm` | 8K strona 7, tylko przy starcie: zestawy znaków, kafelki, stałe wzory sprite'ów, palety |
 | `src/next/obj_pics.asm` | strona 7, tylko przy starcie: obrazy obiektów (`obj_pics` i `obj_pic` według rodzaju, typu i odbicia), pozostałych graczy i rakiet (`pl_pics`) i dekoracji (`deco_pics`) jako 4-bitowe wzory sprite'ów |
