@@ -99,6 +99,31 @@ Xpeccy+'s 128K (`PNMACHINE=ZX128`: its layout ULA.128, its contention), 27 route
 - The ULA's snow: with the IM 2 table at $5B00 (I $5B) every refresh read the slowed memory, 8.2
   million of them in a game; with the table at $9C00 none.
 
+## Faster than 3.5 MHz
+Xpeccy+'s Pentagon 1024 has a 7 MHz turbo (Alt+T): the processor twice as fast, the frame and
+the beam the same. Before, the program did not know: a cycle of 2 frames ended before the first
+INT, the HALT took that one, and the game ran up to 95 of its frames a second.
+
+A picture every frame does not fit in the old order (the picture, then the frame's work): behind
+the beam the river's last row can be written only after the beam has read it, ~107 000 of the
+processor's 143 360 ticks after the INT, so the picture ends at ~130 000 and the work (20 000-55
+000) passes the next INT. So in a cycle of 1 the work comes first and the picture after it: its
+start is then the work's time plus the wait, and the work grows with the sprites, so the wait is
+shorter by `PIC1_SPRITE` (2 750) a sprite. `PIC1_AT` and `PIC1_SPRITE` were fitted to `PNBEAM`
+(bridge 1 and `-stress` from bridge 50: every picture in its window with 1 500 ticks to spare,
+the fewest late). Where the work is heavy (`-stress` from bridge 50) a picture's window is only
+~7 000 ticks wide, the work varies by ~20 000: about one cycle of 1 in 17 is late, and `GF_TWO`
+(2) cycles of 2 follow; a longer stretch of them gave fewer pictures (16: 35.8 a second, 2:
+43.3).
+
+The speed cannot be told from a cycle's ticks: a cycle of 2 at 3.5 MHz and one of 1 at 7 have
+the same ticks to their INT, and the first INT of a cycle of 2 is lost in the picture (the
+interrupts off). So it is measured: a frame counted from one INT to the next, at the start
+(`int_init`), once in each reset (one frame lost, the screen black then) and after `GF_LATE` (3)
+late cycles of 2 running (the turbo off: seen in ~10 frames, `PNTURBOAT=500:1`). The turbo
+switched on mid-game is seen at the next crash (`PNTURBOAT=500:2`: at the crash 526 frames
+later).
+
 ## The river
 - **A line's picture** (`render_line`, at `push_line`): `rl_make` takes the line's numbers (its
   water and bank gaps, spans.asm, as TS-Conf's), its patterns by its shade and its place (the

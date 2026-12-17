@@ -29,6 +29,8 @@ funktioniert, für alle: [docs/HOW_IT_WORKS.de.md](../docs/HOW_IT_WORKS.de.md).
   1,5-mal so breit: ein Takt 2 Punkte, der nächste 1) und 160 Zeilen hoch; darunter 32 Zeilen
   Anzeige. Ein Bild alle 2 Spiel-Frames, 25 in der Sekunde, oder alle 3, solange 2 nicht reichen
   (16,7 in der Sekunde): das Spiel hält das Tempo des Atari.
+  Schneller als 3,5 MHz (der 7-MHz-Turbo des Pentagon 1024) ein Bild jeden Frame, 50 in der
+  Sekunde, und alle 2, solange 1 nicht reicht.
 - Kein zweiter Bildschirm: jedes Bild wird direkt in den gezeigten Bildschirm hinter dem Strahl
   gezeichnet (eine Zeile erst, nachdem der Strahl sie gelesen hat, und bevor er sie ein Bild
   später liest), mit abgeschalteten Interrupts: zuerst die Farbzeilen, dann die Flusszeilen,
@@ -75,6 +77,15 @@ Bilder gezeichnet. Über 24 Strecken der Brücken 1-20 (die Seeds 1-24 des erfun
 verloren; auf dem 128K 13 240 und 603. Von der Arbeit eines Zyklus ist der Code der Flusszeilen
 ein Viertel (~37 000 Takte), das Zeichnen der Sprites ~13 400.
 
+Bei 7 MHz (der Pentagon von Xpeccy+ mit eingeschaltetem Turbo, `PNTURBO=2`), je 3 000 Frames,
+Bilder pro Sekunde von 50: der Attract-Modus 50,0; der erfundene Spieler ab Brücke 1 49,8, ab
+Brücke 20 48,8; `-stress` ab Brücke 20 45,6, ab Brücke 50 43,3; das Spiel überall 48,6 (mit der
+Zeit des Starts); jedes Bild hinter dem Strahl. Das Tempo des Prozessors wird beim Start
+gemessen, noch einmal in jedem Reset (ein Absturz, ein neues Spiel) und wenn Zyklen von 2 immer
+wieder zu spät kommen: ein ausgeschalteter Turbo wird nach wenigen Frames bemerkt, ein
+eingeschalteter ab dem nächsten Absturz. Über 7 MHz (die 14 des ZX Evolution) wird es noch nicht
+behandelt.
+
 Speicher: $4000 Bildschirm A, Variablen und Stack; $6000 der RAM des Atari ($0000-$1FFF) mit den
 Tabellen des Ports in seinen Lücken; $8000 das Programm (Bank 2; Code, den der Start nicht
 braucht, wird am Ende des Starts über den Startcode kopiert, das Zeichnen der Sprites bei $A000,
@@ -114,6 +125,10 @@ schwarzweiß im Wechsel alle n Frames), PNLINES=file, PNWAV/PNWAVCPP=file (der T
 C++-Ports, zum Anhören), PNSPR (die Sprite-Einträge am Ende). `pncheck -trd disk build frames
 out.ppm` bootet eine Diskette. `PNMACHINE=ZX128` lässt alles auf dem 128K laufen; `pncheck -tap
 band build frames out.ppm` spielt dort ein Band ab.
+
+PNTURBO=2: der Turbo an (der Prozessor doppelt so schnell, der Frame derselbe); PNTURBOAT=f:m:
+auf m umgeschaltet beim Spiel-Frame f, das Tempo und die Zyklen, wie das Programm sie sieht, bei
+jeder Änderung ausgegeben.
 
 PNOVLO/PNOVHI (mehr Bilder in PNOVER), PNPHASE=1 (die Takte von PNOVER auch nach Teilen des
 Zyklus), PNSPRB=1, PNSND=1, PNSKIP=1 (was ein Weglassen von Arbeit bestenfalls brächte:

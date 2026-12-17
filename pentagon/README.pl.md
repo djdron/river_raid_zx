@@ -27,6 +27,8 @@ wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md).
   szerokości (160 taktów koloru Atari 1,5 raza szersze: takt to 2 punkty, następny 1) i 160 linii
   wysokości; pod nią 32 linie panelu. Obraz co 2 klatki gry, 25 na sekundę, albo co 3, dopóki w 2
   się nie mieści (16,7 na sekundę): gra trzyma tempo Atari.
+  Szybciej niż 3,5 MHz (turbo 7 MHz Pentagona 1024) obraz co klatkę, 50 na sekundę, i co 2,
+  dopóki w 1 się nie mieści.
 - Bez drugiego ekranu: każdy obraz jest rysowany prosto w pokazywany ekran za promieniem (linia
   dopiero gdy promień ją przeczytał, i zanim przeczyta ją klatkę później), z wyłączonymi
   przerwaniami: najpierw linie koloru, potem linie rzeki, potem sprite'y. Bez rwania, bez
@@ -69,6 +71,14 @@ jest dużo: gra trzyma tempo Atari, a obrazów rysuje się mniej. Na 24 trasach 
 w sumie stracone 173 klatki gry; na 128K 13 240 i 603. Z pracy cyklu kod linii rzeki to ćwierć
 (~37 000 taktów), rysowanie sprite'ów ~13 400.
 
+Przy 7 MHz (Pentagon w Xpeccy+ z włączonym turbo, `PNTURBO=2`), po 3 000 klatek, obrazów na
+sekundę z 50: tryb demonstracji 50,0; wymyślony gracz od mostu 1 49,8, od mostu 20 48,8;
+`-stress` od mostu 20 45,6, od mostu 50 43,3; gra wszędzie 48,6 (z czasem startu); każdy obraz
+za promieniem. Szybkość procesora jest mierzona na starcie, jeszcze raz w każdym resecie
+(rozbicie, nowa gra) i gdy cykle z 2 klatek raz po raz się spóźniają: wyłączone turbo jest
+zauważane po kilku klatkach, włączone od najbliższego rozbicia. Powyżej 7 MHz (14 w ZX
+Evolution) jeszcze nie jest obsługiwane.
+
 Pamięć: $4000 ekran A, zmienne i stos; $6000 RAM Atari ($0000-$1FFF) z tablicami portu w jego
 dziurach; $8000 program (bank 2; kod niepotrzebny startowi jest na końcu startu kopiowany na
 kod startu, rysowanie sprite'ów od $A000, kartridż na $A000-$BFFF, jego dane używane od $B48D);
@@ -105,6 +115,10 @@ promienia: `tools/beam.py`), PNCOLOUR=n (kolor i czarno-białe na zmianę co n k
 PNWAV/PNWAVCPP=file (dźwięk AY i portu w C++, do odsłuchania), PNSPR (wpisy sprite'ów na końcu).
 `pncheck -trd disk build frames out.ppm` bootuje dyskietkę. `PNMACHINE=ZX128` uruchamia to wszystko
 na 128K; `pncheck -tap taśma build ramki out.ppm` odtwarza tam taśmę.
+
+PNTURBO=2: turbo włączone (procesor dwa razy szybszy, klatka ta sama); PNTURBOAT=f:m:
+przełączone na m w klatce gry f, szybkość i cykle, jak je widzi program, wypisywane przy każdej
+zmianie.
 
 PNOVLO/PNOVHI (więcej obrazów w PNOVER), PNPHASE=1 (takty PNOVER także według części cyklu),
 PNSPRB=1, PNSND=1, PNSKIP=1 (ile w najlepszym razie dałoby pominięcie pracy: bajty sprite'ów nad

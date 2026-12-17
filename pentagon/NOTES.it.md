@@ -116,6 +116,32 @@ dal ponte 50:
 - La neve della ULA: con la tabella IM 2 a $5B00 (I $5B) ogni refresh leggeva la memoria
   rallentata, 8,2 milioni in una partita; con la tabella a $9C00 nessuno.
 
+## Oltre i 3,5 MHz
+Il Pentagon 1024 di Xpeccy+ ha un turbo a 7 MHz (Alt+T): il processore due volte più veloce, il
+fotogramma e il raggio gli stessi. Prima il programma non lo sapeva: un ciclo da 2 fotogrammi
+finiva prima del primo INT, l'HALT prendeva quello, e il gioco andava fino a 95 dei suoi
+fotogrammi al secondo.
+
+Un'immagine ogni fotogramma non entra nell'ordine vecchio (l'immagine, poi il lavoro del
+fotogramma): dietro il raggio l'ultima riga del fiume si può scrivere solo dopo che il raggio
+l'ha letta, ~107 000 dei 143 360 cicli del processore dopo l'INT, quindi l'immagine finisce a
+~130 000 e il lavoro (20 000-55 000) passa il prossimo INT. Perciò in un ciclo da 1 il lavoro
+viene prima e l'immagine dopo: il suo inizio è allora il tempo del lavoro più l'attesa, e il
+lavoro cresce con gli sprite, quindi l'attesa è più corta di `PIC1_SPRITE` (2 750) per sprite.
+`PIC1_AT` e `PIC1_SPRITE` sono stati adattati a `PNBEAM` (ponte 1 e `-stress` dal ponte 50: ogni
+immagine nella sua finestra con 1 500 cicli di margine, il minimo di ritardi). Dove il lavoro è
+pesante (`-stress` dal ponte 50) la finestra di un'immagine è larga solo ~7 000 cicli, il lavoro
+varia di ~20 000: circa un ciclo da 1 su 17 è in ritardo, e seguono `GF_TWO` (2) cicli da 2; un
+tratto più lungo di questi dava meno immagini (16: 35,8 al secondo, 2: 43,3).
+
+La velocità non si capisce dai cicli di un ciclo: un ciclo da 2 a 3,5 MHz e uno da 1 a 7 hanno
+gli stessi cicli fino al loro INT, e il primo INT di un ciclo da 2 si perde nell'immagine
+(interrupt spenti). Quindi si misura: un fotogramma contato da un INT al successivo, all'avvio
+(`int_init`), una volta in ogni reset (un fotogramma perso, lo schermo allora nero) e dopo
+`GF_LATE` (3) cicli da 2 in ritardo di fila (il turbo spento: visto in ~10 fotogrammi,
+`PNTURBOAT=500:1`). Il turbo acceso a metà partita si vede al prossimo schianto
+(`PNTURBOAT=500:2`: allo schianto 526 fotogrammi dopo).
+
 ## Il fiume
 - **L'immagine di una riga** (`render_line`, in `push_line`): `rl_make` prende i numeri della riga
   (gli intervalli d'acqua e di riva, spans.asm, come TS-Conf), i suoi motivi secondo tonalità e

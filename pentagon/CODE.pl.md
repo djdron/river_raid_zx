@@ -122,6 +122,19 @@ kończy się po ich drugim INT (`gf_fit`); cykl z 3 skończony przed swoim drugi
 niego (`EI`, `HALT`): gra nigdy szybsza niż na Atari. INT liczy się dopiero od logiki drugiej
 klatki: obraz może skończyć się przed pierwszym INT, a ten nie może się liczyć.
 
+Szybciej niż 3,5 MHz (`gf_fast`: liczenie `int_init` od jednego INT do następnego 5 900 lub
+więcej; przy 7 MHz u Pentagona 7 964, u 128K 7 878) cykle z 1 klatki (`gf_one`): `gf_pre` liczy
+całą klatkę z włączonymi przerwaniami (`gf_a`, `display`, `display_done`, `gf_b`, `pic_start`),
+potem czekanie (`PIC1_AT`, minus `PIC1_SPRITE` na sprite: praca klatki rośnie razem z nimi) i
+obraz tej klatki; `gf_mid` liczy do następnego INT (35 taktów na krok): INT przed obrazem albo 2
+200 kroków i więcej (ten INT to drugi) czynią cykl spóźnionym i następuje `GF_TWO` cykli z 2
+(ich obraz po pierwszej klatce, `PIC2_AT`; przerwania włączone wszędzie poza obrazem; spóźniony
+z INT przed obrazem albo dwoma po nim). Po `GF_LATE` spóźnionych z rzędu cyklach z 2 i raz w
+każdym resecie (`gf_calq`: jego klatki od 3 do 1) `gf_speed` mierzy szybkość od nowa: od jednego
+INT do następnego (~2 000 kroków przy 3,5 MHz, ~4 000 przy 7; granica 3 000), a cykl zaczyna się
+od tego INT. `pn_waits` ustawia czekania (`pic_at`, `pic_atb`, `pic_spr`) i dopełnienie czarnego
+obrazu (`pd_pad`: przy szybszych brak) według maszyny, szybkości i cyklu.
+
 ## Pliki wspólne (`src/`)
 
 Takie same dla wszystkich maszyn, poza miejscami pod `PNBUILD`:
@@ -147,12 +160,15 @@ Takie same dla wszystkich maszyn, poza miejscami pod `PNBUILD`:
 | procedura | skąd | co i jak |
 |---|---|---|
 | `start` | RIVERRAI.C, po `unpack` | `load_rom` (wersje na dyskietkę), DI, atrybuty ekranu A czarne, ramka czarna przy INT, stos, IM 2; `init_tables`, `screens_init`, `shapes_make`, `bd_make`, `pp_make`, `rl_masks`, `pn_init`, `pn_widen`, `pd_init`, `dk_gen`, `cq_roads`, `tk_make`, `zz_make`, `rl_cache`, `ay_tables`, `ay_off`, `at_install`, `ay_resend`, `at_init_slots`, `at_make_rows`, `at_clear`, ziarno RANDOM, potem `lt_install`. |
-| `lt_install` | koniec `start` | Późny kod (`render_late.asm`, trzymany w banku 4) na własny kod startu, potem `restart`. `int_init` (bank 0): tablica IM 2, I; maszyna po ramce (`PIC_AT_128`). |
+| `lt_install` | koniec `start` | Późny kod (`render_late.asm`, trzymany w banku 4) na własny kod startu, potem `restart`. `int_init` (bank 0): tablica IM 2, I; maszyna po ramce (`PIC_AT_128`; szybkość: `pn_speed`). |
 | `restart` | `lt_install`, reset | `tv_setup`, `img_clear`, zmienne, `start_attract`; przechodzi do `main_frame`. |
 | `main_frame` | — | Cykl wyżej. |
 | `gf_a`, `gf_b`, `gf_c` | `main_frame` | Klatka gry w trzech częściach (`main_frame` Nexta i TS-Conf bez ich obrazów): jej początek (`read_input`, `prepare`; wyświetlanie po nim wywołuje `main_frame`: `collide` albo `display`), pętla główna, reszta. `gf_busy`: droga resetu dla klatki, wybrana w `gf_a` i zachowana dla `gf_b`. |
 | `gf_extra` | `main_frame` | Środkowa klatka cyklu z 3, bez obrazu: `gf_a`, `collide`, `EI`, `gf_b`, `gf_c`; `gf_fit` = `ints`. |
-| `gf_mode` | `main_frame` | Na końcu cyklu, przerwania wyłączone: klatki następnego cyklu (`gf_three`), wyżej. |
+| `gf_mode` | `main_frame` | Na końcu cyklu, przerwania wyłączone: klatki następnego cyklu (`gf_three`; przy szybszych `gf_one`, `gf_two`), wyżej. |
+| `gf_pre`, `gf_mid` | `main_frame` | Przed obrazem, po nim: wyżej (cykl z 2 lub 3: `gf_a`, `collide`; `gf_b`, `gf_c`, `gf_extra`). |
+| `pn_speed`, `pn_waits` | `int_init`, `gf_speed`; `gf_mid`, `gf_mode` | Szybkość, przy szybszych cykl z 1 lub 2; czekania według nich (`pn_tab`). |
+| `gf_speed`, `gf_calq` | `gf_mid`, `gf_mode` | Szybkość zmierzona od nowa; czy już czas (w resecie). |
 | `irq` | INT | `ints` + 1, AF zachowany, `RET` (`irq_copy`, to samo: dla testów); przerwania zostają wyłączone. |
 | `clear_layer2_page` | `gf_b` w czasie `busy` | Dwie klatki czarnego obrazu TS-Conf, odliczane (`l2_clear`, `l2_wait`): `pic_start` rysuje je czarne. |
 | `BANK n`, `BANK_BC n`, `B4_CALL l` (makra) | wszędzie | Bank n od $C000: `LD A,n | ROM_48` / `LD BC,$7FFD` / `OUT (C),A` (BANK_BC zachowuje BC); B4_CALL: bank 4, wywołanie, z powrotem bank 0. |
@@ -301,7 +317,7 @@ rysowania: pocisk, rakieta, pocisk czołgu, 11 slotów, czołg, samolot.
 - `cycles.py`: dwa pliki `PNCYC` w porównaniu: klatki i praca cykli, wolne.
 - `beam.py`: obrazy `PNBEAM` względem promienia: okno każdego i jego własny start. (liczone od
   obsługi INT, 20-23 takty po INT; 17 989 promienia to układ Pentagona w Xpeccy+).
-  `PNMACHINE=ZX128`: 14 365 i 228 na linię dla 128K.
+  `PNMACHINE=ZX128`: 14 365 i 228 na linię dla 128K. `PNTURBO=2`: w taktach procesora, dwa razy więcej niż taktów promienia.
 - `routes.sh`: wolne obrazy na ziarnach 1-27 wymyślonego gracza od mostu 1 (FRAMES klatek gry:
   8 600 to mniej więcej do mostu 10, 18 500 mniej więcej do mostu 20), na każde ziarno, ich
   liczba, suma i najgorszy: zysk zmiany mierzy się na wszystkich, nie na jednej trasie.

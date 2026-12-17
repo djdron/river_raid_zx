@@ -29,6 +29,8 @@ routine: [CODE.md](CODE.md). How the game works on all the machines, for everyon
   then 1) and 160 rows high; the panel's 32 rows are under it. A picture every 2 of the game's
   frames, 25 a second, or every 3 while 2 do not fit (16.7 a second): the game keeps the Atari's
   speed.
+  Faster than 3.5 MHz (the Pentagon 1024's 7 MHz turbo) a picture every frame, 50 a second, and
+  every 2 while 1 does not fit.
 - No second screen: each picture is drawn into the screen shown, behind the beam (a row only
   after the beam has read it, and done before the beam reads it again a frame later), with the
   interrupts off: first the colours' rows, then the river's, then the sprites. No tearing, no
@@ -71,6 +73,14 @@ of bridges 1-20 (the made-up player's seeds 1-24, 18 500 frames each): on the Pe
 cycles of 3 of 220 211, 173 of the game's frames lost in all; on the 128K 13 240 and 603. Of a
 cycle's work the river's lines' code is a quarter (~37 000 ticks), drawing the sprites ~13 400.
 
+At 7 MHz (Xpeccy+'s Pentagon with the turbo on, `PNTURBO=2`), 3 000 frames each, pictures a
+second of 50: the attract mode 50.0; the made-up player from bridge 1 49.8, from bridge 20 48.8;
+`-stress` from bridge 20 45.6, from bridge 50 43.3; the game 48.6 in all (the start's time
+counted); every picture behind the beam. The speed is measured at the start, again once in each
+reset (a crash, a new game) and when cycles of 2 keep running late: the turbo switched off is
+seen within a few frames, switched on from the next crash. Above 7 MHz (the ZX Evolution's 14)
+it is not handled yet.
+
 Memory: $4000 screen A, the variables and the stack; $6000 the Atari's RAM ($0000-$1FFF of
 it) with the port's tables in its holes; $8000 the program (bank 2; the code the start does
 not need copied over the start's code at its end, the sprites' drawing at $A000, the cartridge
@@ -109,6 +119,10 @@ frames), PNLINES=file, PNWAV/PNWAVCPP=file (the AY's sound and the C++ port's, t
 (the sprites' entries at the end). `pncheck -trd disk build frames out.ppm` boots a disk.
 `PNMACHINE=ZX128` runs it all on the 128K; `pncheck -tap tape build frames out.ppm` plays a tape
 there.
+
+PNTURBO=2: the turbo on (the processor twice as fast, the frame the same); PNTURBOAT=f:m:
+switched to m at the game's frame f, the speed and the cycles as the program sees them printed
+when they change.
 
 PNOVLO/PNOVHI (more pictures in PNOVER), PNPHASE=1 (PNOVER's ticks by the cycle's part too),
 PNSPRB=1, PNSND=1, PNSKIP=1 (what leaving work out could save at best: the sprites' bytes over

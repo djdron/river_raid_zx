@@ -106,6 +106,30 @@ w Xpeccy+ (`PNMACHINE=ZX128`: jego układ ULA.128, jego contention), 27 tras od 
 - Śnieg ULA: z tablicą IM 2 pod $5B00 (I = $5B) każde odświeżanie czytało wolną pamięć, 8,2
   miliona w grze; z tablicą pod $9C00 ani jedno.
 
+## Szybciej niż 3,5 MHz
+Pentagon 1024 w Xpeccy+ ma turbo 7 MHz (Alt+T): procesor dwa razy szybszy, klatka i promień te
+same. Wcześniej program o tym nie wiedział: cykl z 2 klatek kończył się przed pierwszym INT,
+HALT łapał ten INT i gra szła do 95 swoich klatek na sekundę.
+
+Obraz co klatkę nie mieści się w starej kolejności (obraz, potem praca klatki): za promieniem
+ostatnią linię rzeki można pisać dopiero po tym, jak promień ją przeczytał, ~107 000 z 143 360
+taktów procesora po INT, więc obraz kończy się przy ~130 000, a praca (20 000–55 000) wychodzi
+za następny INT. Dlatego w cyklu z 1 praca idzie pierwsza, a obraz po niej: jego początek to
+czas pracy plus czekanie, a praca rośnie ze sprite'ami, więc czekanie jest krótsze o
+`PIC1_SPRITE` (2 750) na sprite. `PIC1_AT` i `PIC1_SPRITE` dobrano według `PNBEAM` (most 1 i
+`-stress` od mostu 50: każdy obraz w swoim oknie z zapasem 1 500 taktów, najmniej spóźnionych).
+Gdzie praca jest ciężka (`-stress` od mostu 50), okno obrazu ma tylko ~7 000 taktów, a praca
+waha się o ~20 000: mniej więcej co 17. cykl z 1 się spóźnia i następują `GF_TWO` (2) cykle z 2;
+dłuższy ich ciąg dawał mniej obrazów (16: 35,8 na sekundę, 2: 43,3).
+
+Po taktach cyklu szybkości nie poznać: cykl z 2 przy 3,5 MHz i cykl z 1 przy 7 mają tyle samo
+taktów do swojego INT, a pierwszy INT cyklu z 2 ginie w obrazie (przerwania wyłączone). Dlatego
+jest mierzona: klatka liczona od jednego INT do następnego, na starcie (`int_init`), raz w
+każdym resecie (traci się klatkę, ekran jest wtedy czarny) i po `GF_LATE` (3) spóźnionych z
+rzędu cyklach z 2 (turbo wyłączone: widać po ~10 klatkach, `PNTURBOAT=500:1`). Turbo włączone w
+trakcie gry jest zauważane przy najbliższym rozbiciu (`PNTURBOAT=500:2`: przy rozbiciu 526
+klatek później).
+
 ## Rzeka
 - **Obraz linii** (`render_line`, w `push_line`): `rl_make` bierze liczby linii (przerwy wody i
   brzegu, spans.asm, jak w TS-Conf), jej wzory według odcienia i miejsca (niewiele punktów

@@ -109,6 +109,8 @@
 在第二个 INT 之前完成的 3 帧循环会等它（`EI`、`HALT`）：游戏绝不会比 Atari 快。INT 只从第二帧
 的逻辑开始计数：画面可能在第一个 INT 之前结束，而那个 INT 不能算。
 
+比 3.5 MHz 快时（`gf_fast`：`int_init` 从一个 INT 到下一个的计数为 5 900 或更多；7 MHz 下 Pentagon 为 7 964，128K 为 7 878）用 1 帧的循环（`gf_one`）：`gf_pre` 在开中断的情况下算完整帧（`gf_a`、`display`、`display_done`、`gf_b`、`pic_start`），然后等待（`PIC1_AT`，每个精灵减 `PIC1_SPRITE`：帧的工作随精灵增加）并画这一帧的画面；`gf_mid` 数到下一个 INT（每次计数 35 个周期）：画面之前有 INT，或计数达到 2 200 以上（那个 INT 是第二个），循环就算迟到，接着是 `GF_TWO` 个 2 帧的循环（画面在第一帧之后，`PIC2_AT`；除画面外都开中断；画面前有 INT 或画面后有两个则算迟到）。连续 `GF_LATE` 个 2 帧的循环迟到时，以及每次重置时一次（`gf_calq`：其第 3 到第 1 帧），`gf_speed` 重新测速：从一个 INT 到下一个（3.5 MHz 约 2 000，7 MHz 约 4 000；界限 3 000），然后循环从那个 INT 开始。`pn_waits` 按机器、速度和循环设置等待（`pic_at`、`pic_atb`、`pic_spr`）和黑画面的填充（`pd_pad`：快时没有）。
+
 ## 共用文件（`src/`）
 
 所有机器相同，只有 `PNBUILD` 下的地方不同：
@@ -129,12 +131,15 @@
 | 例程 | 来自 | 做什么、怎么做 |
 |---|---|---|
 | `start` | RIVERRAI.C，`unpack` 之后 | `load_rom`（磁盘构建）、DI、屏幕 A 属性变黑、在 INT 时边框变黑、栈、IM 2；`init_tables`、`screens_init`、`shapes_make`、`bd_make`、`pp_make`、`rl_masks`、`pn_init`、`pn_widen`、`pd_init`、`dk_gen`、`cq_roads`、`tk_make`、`zz_make`、`rl_cache`、`ay_tables`、`ay_off`、`at_install`、`ay_resend`、`at_init_slots`、`at_make_rows`、`at_clear`、RANDOM 种子，然后 `lt_install`。 |
-| `lt_install` | `start` 末尾 | 把后期代码（`render_late.asm`，保存在 bank 4）复制到启动自身的代码之上，然后 `restart`。`int_init`（bank 0）：IM 2 表、I；按帧长认出机器（`PIC_AT_128`）。 |
+| `lt_install` | `start` 末尾 | 把后期代码（`render_late.asm`，保存在 bank 4）复制到启动自身的代码之上，然后 `restart`。`int_init`（bank 0）：IM 2 表、I；按帧长认出机器（`PIC_AT_128`；速度：`pn_speed`）。 |
 | `restart` | `lt_install`、重置 | `tv_setup`、`img_clear`、变量、`start_attract`；落入 `main_frame`。 |
 | `main_frame` | — | 上面的循环。 |
 | `gf_a`、`gf_b`、`gf_c` | `main_frame` | 分成三部分的游戏帧（Next 和 TS-Conf 的 `main_frame`，去掉它们的画面）：开始（`read_input`、`prepare`；之后的显示由 `main_frame` 调用：`collide` 或 `display`）、主循环、其余。`gf_busy`：这一帧的复位路径，在 `gf_a` 中选定并保留给 `gf_b`。 |
 | `gf_extra` | `main_frame` | 3 帧循环的中间一帧，没有画面：`gf_a`、`collide`、`EI`、`gf_b`、`gf_c`；`gf_fit` = `ints`。 |
-| `gf_mode` | `main_frame` | 循环结束时，中断关闭：下一个循环的帧数（`gf_three`），见上。 |
+| `gf_mode` | `main_frame` | 循环结束时，中断关闭：下一个循环的帧数（`gf_three`；快时 `gf_one`、`gf_two`），见上。 |
+| `gf_pre`、`gf_mid` | `main_frame` | 画面之前、之后：见上（2 或 3 帧的循环：`gf_a`、`collide`；`gf_b`、`gf_c`、`gf_extra`）。 |
+| `pn_speed`、`pn_waits` | `int_init`、`gf_speed`；`gf_mid`、`gf_mode` | 速度，快时 1 或 2 帧的循环；按它们设置等待（`pn_tab`）。 |
+| `gf_speed`、`gf_calq` | `gf_mid`、`gf_mode` | 重新测速；是否该测（重置中）。 |
 | `irq` | INT | `ints` + 1，保留 AF，`RET`（`irq_copy` 相同：用于检查）；中断保持关闭。 |
 | `clear_layer2_page` | `busy` 期间的 `gf_b` | TS-Conf 的两帧黑画面，计数（`l2_clear`、`l2_wait`）：`pic_start` 把它们画成黑色。 |
 | `BANK n`、`BANK_BC n`、`B4_CALL l`（宏） | 各处 | 把 bank n 放到 $C000：`LD A,n | ROM_48` / `LD BC,$7FFD` / `OUT (C),A`（BANK_BC 保留 BC）；B4_CALL：bank 4、调用、回到 bank 0。 |
@@ -274,6 +279,6 @@
 - `over.py`、`slow.py`、`symmap.py`：按例程统计 `PNOVER` / `PNSLOW`（`symmap.py`：地址和 $C000 处的
   bank 对应到例程名）。
 - `cycles.py`：比较两个 `PNCYC` 文件：各循环的帧数和工作量、慢的循环。
-- `beam.py`：`PNBEAM` 的画面相对光束的情况：每幅的窗口和它自己的开始时刻。 （从 INT 处理程序算起，比 INT 晚 20-23 个周期；射线的 17 989 是 Xpeccy+ 的 Pentagon 布局）。`PNMACHINE=ZX128`：128K 的 14 365 和每行 228。
+- `beam.py`：`PNBEAM` 的画面相对光束的情况：每幅的窗口和它自己的开始时刻。 （从 INT 处理程序算起，比 INT 晚 20-23 个周期；射线的 17 989 是 Xpeccy+ 的 Pentagon 布局）。`PNMACHINE=ZX128`：128K 的 14 365 和每行 228。 `PNTURBO=2`：以处理器周期计，是光束周期的两倍。
 - `routes.sh`：虚拟玩家从第 1 座桥起、种子 1-27 的慢画面（FRAMES 个游戏帧：8 600 大约到第 10 座桥，18 500 大约到第 20 座），按种子列出，以及总数、总和和最差的一幅：改动的收益要在全部路线上衡量，而不是一条。
 - `pncheck` 的测量选项：PNOVLO/PNOVHI（PNOVER 中更多画面），PNPHASE（它的周期按循环的各部分），PNSPRB、PNSND、PNSKIP（每幅画面一行：跳过某项工作最多能省多少：空字节上的精灵字节，POKEY 不变时的 AY，屏幕上已有的字）。

@@ -118,6 +118,33 @@ Brücke 50:
 - Der Schnee der ULA: mit der IM-2-Tabelle bei $5B00 (I $5B) las jeder Refresh den gebremsten
   Speicher, 8,2 Millionen in einem Spiel; mit der Tabelle bei $9C00 keiner.
 
+## Schneller als 3,5 MHz
+Der Pentagon 1024 von Xpeccy+ hat einen 7-MHz-Turbo (Alt+T): der Prozessor doppelt so schnell,
+Frame und Strahl dieselben. Früher wusste das Programm davon nichts: ein Zyklus von 2 Frames
+endete vor dem ersten INT, das HALT nahm diesen, und das Spiel lief mit bis zu 95 seiner Frames
+pro Sekunde.
+
+Ein Bild jeden Frame passt nicht in die alte Reihenfolge (das Bild, dann die Arbeit des Frames):
+hinter dem Strahl kann die letzte Zeile des Flusses erst geschrieben werden, nachdem der Strahl
+sie gelesen hat, ~107 000 der 143 360 Prozessortakte nach dem INT, also endet das Bild bei ~130
+000, und die Arbeit (20 000–55 000) geht über den nächsten INT. Darum kommt in einem Zyklus von
+1 die Arbeit zuerst und das Bild danach: sein Beginn ist dann die Zeit der Arbeit plus das
+Warten, und die Arbeit wächst mit den Sprites, also ist das Warten um `PIC1_SPRITE` (2 750) pro
+Sprite kürzer. `PIC1_AT` und `PIC1_SPRITE` wurden an `PNBEAM` angepasst (Brücke 1 und `-stress`
+ab Brücke 50: jedes Bild in seinem Fenster mit 1 500 Takten Reserve, die wenigsten verspätet).
+Wo die Arbeit schwer ist (`-stress` ab Brücke 50), ist das Fenster eines Bildes nur ~7 000 Takte
+breit, die Arbeit schwankt um ~20 000: etwa jeder 17. Zyklus von 1 ist verspätet, und es folgen
+`GF_TWO` (2) Zyklen von 2; eine längere Strecke davon gab weniger Bilder (16: 35,8 pro Sekunde,
+2: 43,3).
+
+Das Tempo lässt sich an den Takten eines Zyklus nicht ablesen: ein Zyklus von 2 bei 3,5 MHz und
+einer von 1 bei 7 haben gleich viele Takte bis zu ihrem INT, und der erste INT eines Zyklus von
+2 geht im Bild verloren (die Interrupts aus). Also wird es gemessen: ein Frame, gezählt von
+einem INT zum nächsten, beim Start (`int_init`), einmal in jedem Reset (ein Frame verloren, der
+Bildschirm dann schwarz) und nach `GF_LATE` (3) verspäteten Zyklen von 2 in Folge (der Turbo
+aus: nach ~10 Frames erkannt, `PNTURBOAT=500:1`). Ein mitten im Spiel eingeschalteter Turbo wird
+beim nächsten Absturz erkannt (`PNTURBOAT=500:2`: beim Absturz 526 Frames später).
+
 ## Der Fluss
 - **Das Bild einer Zeile** (`render_line`, in `push_line`): `rl_make` nimmt die Zahlen der Zeile
   (die Lücken von Wasser und Ufer, spans.asm, wie bei TS-Conf), ihre Muster nach Farbton und

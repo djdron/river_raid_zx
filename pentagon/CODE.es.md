@@ -128,6 +128,20 @@ segundo INT lo espera (`EI`, `HALT`): el juego nunca más rápido que el del Ata
 cuentan solo desde la lógica del segundo fotograma: una imagen puede terminar antes del primer
 INT, y ese no debe contar.
 
+Por encima de 3,5 MHz (`gf_fast`: la cuenta de `int_init` de un INT al siguiente 5 900 o más; a
+7 MHz en un Pentagon 7 964, en un 128K 7 878) ciclos de 1 fotograma (`gf_one`): `gf_pre` calcula
+todo el fotograma con las interrupciones activadas (`gf_a`, `display`, `display_done`, `gf_b`,
+`pic_start`), luego la espera (`PIC1_AT`, menos `PIC1_SPRITE` por sprite: el trabajo del
+fotograma crece con ellos) y la imagen de ese fotograma; `gf_mid` cuenta hasta el siguiente INT
+(35 ciclos por paso): un INT antes de la imagen, o 2 200 pasos o más (ese INT el segundo), hacen
+el ciclo tardío, y siguen `GF_TWO` ciclos de 2 (su imagen tras el primer fotograma, `PIC2_AT`;
+las interrupciones activadas salvo en la imagen; tardío con un INT antes de la imagen o dos
+después). Tras `GF_LATE` ciclos de 2 tardíos seguidos, y una vez en cada reinicio (`gf_calq`:
+sus fotogramas 3 a 1), `gf_speed` mide de nuevo la velocidad: de un INT al siguiente (~2 000
+pasos a 3,5 MHz, ~4 000 a 7; el límite 3 000), y el ciclo empieza en ese INT. `pn_waits` pone
+las esperas (`pic_at`, `pic_atb`, `pic_spr`) y el relleno de la imagen negra (`pd_pad`: ninguno
+si es más rápido) según la máquina, la velocidad y el ciclo.
+
 ## Los archivos compartidos (`src/`)
 
 Iguales para todas las máquinas, salvo los puntos bajo `PNBUILD`:
@@ -153,12 +167,15 @@ Iguales para todas las máquinas, salvo los puntos bajo `PNBUILD`:
 | rutina | desde | qué y cómo |
 |---|---|---|
 | `start` | RIVERRAI.C, después de `unpack` | `load_rom` (builds para disco), DI, los atributos de la pantalla A negros, el borde negro en el INT, pila, IM 2; `init_tables`, `screens_init`, `shapes_make`, `bd_make`, `pp_make`, `rl_masks`, `pn_init`, `pn_widen`, `pd_init`, `dk_gen`, `cq_roads`, `tk_make`, `zz_make`, `rl_cache`, `ay_tables`, `ay_off`, `at_install`, `ay_resend`, `at_init_slots`, `at_make_rows`, `at_clear`, la semilla de RANDOM, luego `lt_install`. |
-| `lt_install` | final de `start` | El código tardío (`render_late.asm`, guardado en el banco 4) sobre el código propio del arranque, luego `restart`. `int_init` (banco 0): la tabla IM 2, I; la máquina por su fotograma (`PIC_AT_128`). |
+| `lt_install` | final de `start` | El código tardío (`render_late.asm`, guardado en el banco 4) sobre el código propio del arranque, luego `restart`. `int_init` (banco 0): la tabla IM 2, I; la máquina por su fotograma (`PIC_AT_128`; la velocidad: `pn_speed`). |
 | `restart` | `lt_install`, reinicio | `tv_setup`, `img_clear`, variables, `start_attract`; sigue en `main_frame`. |
 | `main_frame` | — | El ciclo de arriba. |
 | `gf_a`, `gf_b`, `gf_c` | `main_frame` | Un fotograma del juego en tres partes (el `main_frame` del Next y de TS-Conf sin sus imágenes): su comienzo (`read_input`, `prepare`; la visualización tras él la llama `main_frame`: `collide` o `display`), el bucle principal, el resto. `gf_busy`: el camino del reinicio para el fotograma, elegido en `gf_a` y guardado para `gf_b`. |
 | `gf_extra` | `main_frame` | El fotograma del medio de un ciclo de 3, sin imagen: `gf_a`, `collide`, `EI`, `gf_b`, `gf_c`; `gf_fit` = `ints`. |
-| `gf_mode` | `main_frame` | Al final del ciclo, las interrupciones apagadas: los fotogramas del ciclo siguiente (`gf_three`), arriba. |
+| `gf_mode` | `main_frame` | Al final del ciclo, las interrupciones apagadas: los fotogramas del ciclo siguiente (`gf_three`; si es más rápido `gf_one`, `gf_two`), arriba. |
+| `gf_pre`, `gf_mid` | `main_frame` | Antes de la imagen, después: arriba (un ciclo de 2 o 3: `gf_a`, `collide`; `gf_b`, `gf_c`, `gf_extra`). |
+| `pn_speed`, `pn_waits` | `int_init`, `gf_speed`; `gf_mid`, `gf_mode` | La velocidad, si es más rápido el ciclo de 1 o 2; las esperas según ellos (`pn_tab`). |
+| `gf_speed`, `gf_calq` | `gf_mid`, `gf_mode` | La velocidad medida de nuevo; si toca (en un reinicio). |
 | `irq` | INT | `ints` + 1, AF conservado, `RET` (`irq_copy`, lo mismo: para las comprobaciones); las interrupciones siguen apagadas. |
 | `clear_layer2_page` | `gf_b` durante `busy` | Los dos fotogramas de imagen negra de TS-Conf, contados (`l2_clear`, `l2_wait`): `pic_start` los dibuja negros. |
 | `BANK n`, `BANK_BC n`, `B4_CALL l` (macros) | en todas partes | Banco n en $C000: `LD A,n | ROM_48` / `LD BC,$7FFD` / `OUT (C),A` (BANK_BC conserva BC); B4_CALL: banco 4, llamada, de nuevo banco 0. |
@@ -310,7 +327,7 @@ byte, desplazamiento (0-7), para la bala el suyo, ancho (3, 4, 7; 1: simple con 
 - `cycles.py`: dos archivos `PNCYC` comparados: fotogramas y trabajo de los ciclos, los lentos.
 - `beam.py`: las imágenes de `PNBEAM` respecto al haz: la ventana de cada una y su propio inicio.
   (contado desde el manejador del INT, 20-23 ciclos después del INT; los 17 989 del haz son la
-  disposición del Pentagon en Xpeccy+). `PNMACHINE=ZX128`: los 14 365 del 128K y 228 por línea.
+  disposición del Pentagon en Xpeccy+). `PNMACHINE=ZX128`: los 14 365 del 128K y 228 por línea. `PNTURBO=2`: en ciclos del procesador, el doble que los del haz.
 - `routes.sh`: las imágenes lentas en las semillas 1-27 del jugador inventado desde el puente 1
   (FRAMES fotogramas de juego: 8 600 llegan más o menos al puente 10, 18 500 más o menos al 20),
   por semilla, su número, la suma y la peor: la ganancia de un cambio se mide en todas, no en un

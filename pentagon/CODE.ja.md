@@ -114,6 +114,8 @@ Pentagon 移植版のコードを読みたい、あるいは速くしたい Z80 
 （`EI`、`HALT`）：ゲームが Atari より速くなることはない。INT は 2 フレーム目のロジックからしか
 数えない：画像が最初の INT より前に終わることがあり、それを数えてはいけないから。
 
+3.5 MHz より速いとき（`gf_fast`：`int_init` の INT から次の INT までのカウントが 5 900 以上；7 MHz で Pentagon は 7 964、128K は 7 878）は 1 フレームのサイクル（`gf_one`）：`gf_pre` が割り込みを許可したままフレーム全体を計算し（`gf_a`、`display`、`display_done`、`gf_b`、`pic_start`）、次に待ち（`PIC1_AT`、スプライト 1 つにつき `PIC1_SPRITE` 少なく：フレームの仕事はスプライトとともに増える）とそのフレームの画像；`gf_mid` は次の INT まで数える（1 カウント 35 クロック）：画像の前の INT、または 2 200 カウント以上（その INT は 2 つ目）でサイクルは遅れとなり、`GF_TWO` 個の 2 フレームのサイクルが続く（画像は最初のフレームの後、`PIC2_AT`；画像以外では割り込み許可；画像の前に INT、または後に 2 つで遅れ）。2 フレームのサイクルが `GF_LATE` 回続けて遅れたとき、そしてリセットごとに 1 度（`gf_calq`：その 3〜1 フレーム目）、`gf_speed` が速さを測り直す：INT から次の INT まで（3.5 MHz で約 2 000、7 で約 4 000；境界 3 000）、そしてサイクルはその INT から始まる。`pn_waits` はマシン、速さ、サイクルに応じて待ち（`pic_at`、`pic_atb`、`pic_spr`）と黒画像の詰め物（`pd_pad`：速いときはなし）を設定する。
+
 ## 共通ファイル（`src/`）
 
 すべてのマシンで同じで、`PNBUILD` の下の箇所だけが違います：
@@ -134,12 +136,15 @@ Pentagon 移植版のコードを読みたい、あるいは速くしたい Z80 
 | ルーチン | 呼び出し元 | 何をどうするか |
 |---|---|---|
 | `start` | RIVERRAI.C、`unpack` の後 | `load_rom`（ディスク用ビルド）、DI、画面 A のアトリビュートを黒、INT でボーダーを黒、スタック、IM 2；`init_tables`、`screens_init`、`shapes_make`、`bd_make`、`pp_make`、`rl_masks`、`pn_init`、`pn_widen`、`pd_init`、`dk_gen`、`cq_roads`、`tk_make`、`zz_make`、`rl_cache`、`ay_tables`、`ay_off`、`at_install`、`ay_resend`、`at_init_slots`、`at_make_rows`、`at_clear`、RANDOM の種、次に `lt_install`。 |
-| `lt_install` | `start` の最後 | 後期コード（`render_late.asm`、バンク 4 に保持）を起動自身のコードの上へ、次に `restart`。`int_init`（バンク 0）：IM 2 のテーブル、I；フレームでマシンを見分ける（`PIC_AT_128`）。 |
+| `lt_install` | `start` の最後 | 後期コード（`render_late.asm`、バンク 4 に保持）を起動自身のコードの上へ、次に `restart`。`int_init`（バンク 0）：IM 2 のテーブル、I；フレームでマシンを見分ける（`PIC_AT_128`；速さ：`pn_speed`）。 |
 | `restart` | `lt_install`、リセット | `tv_setup`、`img_clear`、変数、`start_attract`；`main_frame` へ落ちる。 |
 | `main_frame` | — | 上のサイクル。 |
 | `gf_a`、`gf_b`、`gf_c` | `main_frame` | 3 つに分けたゲームのフレーム（Next と TS-Conf の `main_frame` から画像を除いたもの）：始め（`read_input`、`prepare`；その後の表示は `main_frame` が呼ぶ：`collide` か `display`）、メインループ、残り。`gf_busy`：そのフレームのリセットの道筋、`gf_a` で選び `gf_b` のために残す。 |
 | `gf_extra` | `main_frame` | 3 フレームのサイクルの真ん中のフレーム、画像なし：`gf_a`、`collide`、`EI`、`gf_b`、`gf_c`；`gf_fit` = `ints`。 |
-| `gf_mode` | `main_frame` | サイクルの終わり、割り込みオフ：次のサイクルのフレーム数（`gf_three`）、上記。 |
+| `gf_mode` | `main_frame` | サイクルの終わり、割り込みオフ：次のサイクルのフレーム数（`gf_three`；速いとき `gf_one`、`gf_two`）、上記。 |
+| `gf_pre`、`gf_mid` | `main_frame` | 画像の前、後：上記（2 または 3 フレームのサイクル：`gf_a`、`collide`；`gf_b`、`gf_c`、`gf_extra`）。 |
+| `pn_speed`、`pn_waits` | `int_init`、`gf_speed`；`gf_mid`、`gf_mode` | 速さ、速いときの 1 または 2 フレームのサイクル；それに応じた待ち（`pn_tab`）。 |
+| `gf_speed`、`gf_calq` | `gf_mid`、`gf_mode` | 速さを測り直す；その時か（リセット中）。 |
 | `irq` | INT | `ints` + 1、AF は保つ、`RET`（`irq_copy` も同じ：チェック用）；割り込みはオフのまま。 |
 | `clear_layer2_page` | `busy` 中の `gf_b` | TS-Conf の黒画像 2 フレームを数える（`l2_clear`、`l2_wait`）：`pic_start` がそれを黒く描く。 |
 | `BANK n`、`BANK_BC n`、`B4_CALL l`（マクロ） | どこでも | $C000 にバンク n：`LD A,n | ROM_48` / `LD BC,$7FFD` / `OUT (C),A`（BANK_BC は BC を保存）；B4_CALL：バンク 4、呼び出し、バンク 0 に戻す。 |
@@ -283,6 +288,6 @@ OR）、`.b1`（弾：項目の 3 バイト、各ライン）。`.x3`、`.w3`、
 - `over.py`、`slow.py`、`symmap.py`：ルーチンごとの `PNOVER` / `PNSLOW`（`symmap.py`：アドレスと
   $C000 のバンクからルーチン名へ）。
 - `cycles.py`：2 つの `PNCYC` ファイルを比較：サイクルのフレーム数と処理量、遅いもの。
-- `beam.py`：ビームに対する `PNBEAM` の画像：各画像の窓とそれ自身の開始時刻。 （INT のハンドラから数える、INT の 20〜23 クロック後；ビームの 17 989 は Xpeccy+ の Pentagon の配置）。`PNMACHINE=ZX128`：128K の 14 365 と 1 ライン 228。
+- `beam.py`：ビームに対する `PNBEAM` の画像：各画像の窓とそれ自身の開始時刻。 （INT のハンドラから数える、INT の 20〜23 クロック後；ビームの 17 989 は Xpeccy+ の Pentagon の配置）。`PNMACHINE=ZX128`：128K の 14 365 と 1 ライン 228。 `PNTURBO=2`：プロセッサーのクロックで、ビームのクロックの 2 倍。
 - `routes.sh`：橋 1 からの仮想プレイヤーのシード 1-27 での遅い画像（FRAMES ゲームフレーム：8 600 でだいたい橋 10 まで、18 500 でだいたい橋 20 まで）、シードごと、その数、合計、最悪のもの：変更の効果は 1 ルートではなく全ルートで測る。
 - `pncheck` の計測オプション：PNOVLO/PNOVHI（PNOVER の画像を増やす）、PNPHASE（そのクロックをサイクルの部分ごとに）、PNSPRB、PNSND、PNSKIP（画像ごとに 1 行：処理を省いたら最大でどれだけ得か：空のバイトの上のスプライトのバイト、POKEY が変わらないときの AY、画面にすでにあるワード）。

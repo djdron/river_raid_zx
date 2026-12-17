@@ -29,6 +29,8 @@ todos: [docs/HOW_IT_WORKS.es.md](../docs/HOW_IT_WORKS.es.md).
   del Atari 1,5 veces más anchos: un reloj 2 puntos, el siguiente 1) y 160 líneas de alto; debajo,
   32 líneas de panel. Una imagen cada 2 fotogramas de juego, 25 por segundo, o cada 3 mientras 2 no
   bastan (16,7 por segundo): el juego mantiene la velocidad del Atari.
+  Por encima de 3,5 MHz (el turbo de 7 MHz del Pentagon 1024) una imagen cada fotograma, 50 por
+  segundo, y cada 2 mientras 1 no basta.
 - Sin segunda pantalla: cada imagen se dibuja directamente en la pantalla mostrada detrás del haz
   (una línea solo después de que el haz la ha leído, y antes de que la lea un fotograma después),
   con las interrupciones apagadas: primero las líneas de color, luego las líneas del río, luego
@@ -73,6 +75,15 @@ menos imágenes. En 24 recorridos de los puentes 1-20 (las semillas 1-24 del jug
 perdidos en total; en el 128K 13 240 y 603. Del trabajo de un ciclo el código de las líneas del
 río es una cuarta parte (~37 000 ciclos), dibujar los sprites ~13 400.
 
+A 7 MHz (el Pentagon de Xpeccy+ con el turbo encendido, `PNTURBO=2`), 3 000 fotogramas cada
+prueba, imágenes por segundo de 50: el modo attract 50,0; el jugador inventado desde el puente 1
+49,8, desde el puente 20 48,8; `-stress` desde el puente 20 45,6, desde el puente 50 43,3; el
+juego en todas 48,6 (contado el tiempo del arranque); cada imagen detrás del haz. La velocidad
+del procesador se mide en el arranque, otra vez una vez en cada reinicio (un choque, una partida
+nueva) y cuando los ciclos de 2 siguen llegando tarde: el turbo apagado se ve en pocos
+fotogramas, el encendido desde el próximo choque. Por encima de 7 MHz (los 14 del ZX Evolution)
+aún no se trata.
+
 Memoria: $4000 la pantalla A, las variables y la pila; $6000 la RAM del Atari ($0000-$1FFF) con
 las tablas del port en sus huecos; $8000 el programa (banco 2; el código que el arranque no
 necesita se copia al final del arranque sobre el código del arranque, el dibujo de los sprites en
@@ -112,6 +123,10 @@ alternados cada n fotogramas), PNLINES=file, PNWAV/PNWAVCPP=file (el sonido del 
 C++, para escucharlo), PNSPR (las entradas de los sprites al final). `pncheck -trd disk build
 frames out.ppm` arranca un disco. `PNMACHINE=ZX128` lo ejecuta todo en el 128K; `pncheck -tap cinta
 build fotogramas out.ppm` reproduce allí una cinta.
+
+PNTURBO=2: el turbo encendido (el procesador el doble de rápido, el fotograma el mismo);
+PNTURBOAT=f:m: cambiado a m en el fotograma de juego f, la velocidad y los ciclos tal como los
+ve el programa impresos cuando cambian.
 
 PNOVLO/PNOVHI (más imágenes en PNOVER), PNPHASE=1 (los ciclos de PNOVER también por partes de la
 vuelta), PNSPRB=1, PNSND=1, PNSKIP=1 (cuánto daría como mucho saltarse trabajo: bytes de los

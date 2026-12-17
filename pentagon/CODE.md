@@ -124,6 +124,19 @@ second INT (`gf_fit`); a cycle of 3 done before its second INT waits for it (`EI
 game never quicker than the Atari's. The INTs are counted only from the second frame's logic
 on: a picture can end before the first INT, which must not count.
 
+Faster than 3.5 MHz (`gf_fast`: `int_init`'s count from one INT to the next 5 900 or more; at 7
+MHz a Pentagon's 7 964, a 128K's 7 878) cycles of 1 frame (`gf_one`): `gf_pre` works the whole
+frame out with the interrupts on (`gf_a`, `display`, `display_done`, `gf_b`, `pic_start`), then
+the wait (`PIC1_AT`, less `PIC1_SPRITE` a sprite: the frame's work grows with them) and that
+frame's picture; `gf_mid` counts to the next INT (35 ticks a count): an INT before the picture,
+or 2 200 counts or more (that INT the second), makes the cycle late, and `GF_TWO` cycles of 2
+follow (their picture after the first frame, `PIC2_AT`; the interrupts on but in the picture;
+late with an INT before the picture or two after it). `GF_LATE` late cycles of 2 running, and
+once in each reset (`gf_calq`: its frames 3 to 1), `gf_speed` measures the speed again: from an
+INT to the next (~2 000 counts at 3.5 MHz, ~4 000 at 7; 3 000 the line), then the cycle starts
+at that INT. `pn_waits` sets the waits (`pic_at`, `pic_atb`, `pic_spr`) and the black picture's
+padding (`pd_pad`: none faster) by the machine, the speed and the cycle.
+
 ## The shared files (`src/`)
 
 The same for all the machines but where `PNBUILD` says:
@@ -149,12 +162,15 @@ The same for all the machines but where `PNBUILD` says:
 | routine | called | what and how |
 |---|---|---|
 | `start` | RIVERRAI.C, after `unpack` | `load_rom` (the disk builds), DI, screen A's attributes black, the border black at an INT, the stack, IM 2; `init_tables`, `screens_init`, `shapes_make`, `bd_make`, `pp_make`, `rl_masks`, `pn_init`, `pn_widen`, `pd_init`, `dk_gen`, `cq_roads`, `tk_make`, `zz_make`, `rl_cache`, `ay_tables`, `ay_off`, `at_install`, `ay_resend`, `at_init_slots`, `at_make_rows`, `at_clear`, RANDOM's seed, then `lt_install`. |
-| `lt_install` | `start`'s end | The late code (`render_late.asm`, kept in bank 4) over the start's own code, then `restart`. `int_init` (bank 0): the IM 2 table, I; the machine by its frame (`PIC_AT_128`). |
+| `lt_install` | `start`'s end | The late code (`render_late.asm`, kept in bank 4) over the start's own code, then `restart`. `int_init` (bank 0): the IM 2 table, I; the machine by its frame (`PIC_AT_128`; the speed: `pn_speed`). |
 | `restart` | `lt_install`, a reset | `tv_setup`, `img_clear`, the variables, `start_attract`; falls into `main_frame`. |
 | `main_frame` | — | The cycle above. |
 | `gf_a`, `gf_b`, `gf_c` | `main_frame` | A game's frame in three parts (the Next's and TS-Conf's `main_frame` but their pictures): its start (`read_input`, `prepare`; the display after it `main_frame`'s: `collide` or `display`), the main loop, the rest. `gf_busy`: the frame's reset path, taken in `gf_a` and kept for `gf_b`. |
 | `gf_extra` | `main_frame` | A cycle of 3's middle frame, with no picture: `gf_a`, `collide`, `EI`, `gf_b`, `gf_c`; `gf_fit` = `ints`. |
-| `gf_mode` | `main_frame` | At the cycle's end, the interrupts off: the next cycle's frames (`gf_three`), above. |
+| `gf_mode` | `main_frame` | At the cycle's end, the interrupts off: the next cycle's frames (`gf_three`; faster `gf_one`, `gf_two`), above. |
+| `gf_pre`, `gf_mid` | `main_frame` | Before the picture, after it: above (a cycle of 2 or 3: `gf_a`, `collide`; `gf_b`, `gf_c`, `gf_extra`). |
+| `pn_speed`, `pn_waits` | `int_init`, `gf_speed`; `gf_mid`, `gf_mode` | The speed, the cycle of 1 or 2 faster; the waits by them (`pn_tab`). |
+| `gf_speed`, `gf_calq` | `gf_mid`, `gf_mode` | The speed measured again; whether it is due (a reset's). |
 | `irq` | the INT | `ints` + 1, AF kept, `RET` (`irq_copy`, the same: for the checks); the interrupts left off. |
 | `clear_layer2_page` | `gf_b` during `busy` | TS-Conf's two frames of a black picture, counted down (`l2_clear`, `l2_wait`): `pic_start` draws them black. |
 | `BANK n`, `BANK_BC n`, `B4_CALL l` (macros) | everywhere | Bank n at $C000: `LD A,n | ROM_48` / `LD BC,$7FFD` / `OUT (C),A` (BANK_BC keeps BC); B4_CALL: bank 4 in, the call, bank 0 back. |
@@ -302,7 +318,7 @@ the order drawn: the bullet, the missile, the shell, the 11 slots, the tank, the
 - `cycles.py`: two `PNCYC` files compared: the cycles' frames and work, the slow ones.
 - `beam.py`: `PNBEAM`'s pictures against the beam: each one's window and its own start (counted
   from the INT's handler, 20-23 ticks after the INT; the beam's 17 989 is Xpeccy+'s Pentagon
-  layout). `PNMACHINE=ZX128`: the 128K's 14 365 and 228 a line.
+  layout). `PNMACHINE=ZX128`: the 128K's 14 365 and 228 a line. `PNTURBO=2`: in the processor's ticks, twice the beam's.
 - `routes.sh`: the slow pictures over the made-up player's seeds 1-27 from bridge 1 (FRAMES of
   the game's: 8 600 to about bridge 10, 18 500 to about 20), each seed's, their count, sum and
   worst: a change's gain is measured over all of them, not one route.
