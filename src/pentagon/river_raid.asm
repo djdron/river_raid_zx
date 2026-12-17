@@ -135,10 +135,10 @@ PIC_BLACK_PAD	equ 44000		; (render.asm: pic_draw)
 ; 128K's beam 7200 of them earlier): a cycle of 1 frame's picture after its frame's work
 ; (PIC1_AT), a cycle of 2's after its first frame (PIC2_AT); GF_TWO cycles of 2 after a cycle
 ; of 1 was late
-PIC1_AT		equ 79000
+PIC1_AT		equ 77000
 PIC1_SPRITE	equ 2250		; (its frame's work longer with more of them,
 PIC1_LINE	equ 6000		; and with each new river line: gf_pre)
-PIC1_128	equ PIC1_AT - 20200	; a 7 MHz 128K's frame: the Scorpion ZS 256 Turbo+'s (its
+PIC1_128	equ PIC1_AT - 19200	; a 7 MHz 128K's frame: the Scorpion ZS 256 Turbo+'s (its
 PIC1_128_SPRITE	equ 2500		; beam as the 128K's; its turbo waits on the ports, the AY's:
 PIC1_128_LINE	equ 7000		; PNMACHINE=SCORPTP)
 PIC2_AT		equ 80000

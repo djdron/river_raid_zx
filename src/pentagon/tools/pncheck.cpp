@@ -993,7 +993,8 @@ int main(int argc, char **argv) {
 						if (sf) std::fclose(sf);
 						std::sort(syms.begin(), syms.end());
 					}
-					if (symOut && (segSeen & (1 << 4)) && !(segSeen & (1 << 5))) {
+					static const bool symAll = std::getenv("PNLSYMALL") != nullptr;   // (PNLSYMALL: the whole work before the wait)
+					if (symOut && (symAll ? (segSeen & 1) && !(segSeen & (1 << 6)) : (segSeen & (1 << 4)) && !(segSeen & (1 << 5)))) {
 						auto it = std::upper_bound(syms.begin(), syms.end(), std::make_pair(pc0, std::string("\xff")));
 						if (it != syms.begin()) symT[int(std::prev(it) - syms.begin())] += comp->tickTotal - t0;
 					}

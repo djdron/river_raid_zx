@@ -130,7 +130,7 @@ y la imagen después: su inicio es entonces el tiempo del trabajo más la espera
 midió por partes (`PNLSEG`, `PNLSYM`): crece con los sprites (2 250 por sprite: `PIC1_SPRITE`) y
 con cada línea nueva del río (0-2 por fotograma, 6 000 cada una: `PIC1_LINE`); lo que queda
 varía ~2 600 ciclos (solo por los sprites ~3 300-4 000), repartido por las decoraciones del río.
-`PIC1_AT` (79 000) y estos se ajustaron con `PNBEAM` (puentes 1, 20 y 50, `-stress` y el jugador
+`PIC1_AT` (77 000) y estos se ajustaron con `PNBEAM` (puentes 1, 20 y 50, `-stress` y el jugador
 inventado: cada imagen en su ventana con ~1 800 ciclos de margen, los menos tardíos). Antes,
 solo por los sprites, con el jugador inventado desde el puente 50 97 imágenes de 2 790 empezaban
 antes de su ventana (rotas); ahora ninguna. Tras un ciclo de 1 tardío sigue `GF_TWO` (1) ciclo
@@ -139,6 +139,8 @@ ninguno: el juego se frenaba a 45 de sus fotogramas por segundo y la velocidad s
 vez).
 
 Donde los ciclos de 1 llegan tarde una y otra vez (el Scorpion ZS 256 Turbo+ del usuario a 7 MHz: 41 en cerca de pantalla y media), una imagen alternando cada fotograma y uno de cada dos tironea más que a 3,5 MHz. Por eso los ciclos de 2 tras uno tardío se duplican cada vez (hasta `GF_BACK`, 64) mientras desde la última serie llegaron a tiempo menos de `GF_OK` (32) ciclos de 1, y después vuelve `GF_TWO`. Pentagon 1024 a 7 MHz, el jugador simulado desde el puente 50: antes 97 tardíos, 196 cambios de ciclo, 48,4 imágenes por segundo; ahora 30, 88, 45,3. El Scorpion con su trabajo 6 000 ciclos más pesado, `-stress` desde el puente 50: antes 248, 498, 45,8; ahora 38, 133, 34,5.
+
+Luego el inicio se adelantó 2 000 ciclos (`PIC1_AT` 77 000; en el Scorpion 1 000: `PIC1_AT` menos 19 200). Lo que queda de la dispersión del trabajo tras los sprites y las líneas nuevas se reparte entre muchas rutinas (las cifras de la puntuación, las decoraciones del río, las colisiones, las orillas), ninguna con una décima parte, así que unos pocos contadores no dan una mejor estimación del trabajo; con tan pocas imágenes rotas (0,2%) el inicio no puede adelantarse más. Ciclos de 1 tardíos a 7 MHz, el jugador simulado desde el puente 50 (3 000 fotogramas): Pentagon 1024 30 → 17, Scorpion 19 → 14.
 
 La velocidad no se ve en los ciclos de reloj de un ciclo: un ciclo de 2 a 3,5 MHz y uno de 1 a 7
 tienen los mismos ciclos hasta su INT, y el primer INT de un ciclo de 2 se pierde en la imagen
@@ -162,7 +164,7 @@ turbo más rápido.
 El Scorpion ZS 256 Turbo+ (`PNMACHINE=SCORPTP`): 316 líneas por fotograma, su haz en pantalla 14
 404 ciclos tras el INT, como en el 128K (también su cuenta de INT a INT es la de un 128K: valen
 esas esperas). Su turbo espera en los puertos (las escrituras al AY, muchas por fotograma), así
-que el trabajo es más largo: un ajuste propio (`PIC1_128`: `PIC1_AT` menos 20 200; 2 500 por
+que el trabajo es más largo: un ajuste propio (`PIC1_128`: `PIC1_AT` menos 19 200; 2 500 por
 sprite, 7 000 por línea), 49,4-50,0 imágenes por segundo a 7 MHz, antes 35,9-45,5. Su turbo
 encendido antes de empezar una partida se ve en el reinicio de esa partida.
 

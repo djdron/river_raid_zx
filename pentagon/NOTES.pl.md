@@ -118,7 +118,7 @@ za następny INT. Dlatego w cyklu z 1 praca idzie pierwsza, a obraz po niej: jeg
 czas pracy plus czekanie. Pracę zmierzono po częściach (`PNLSEG`, `PNLSYM`): rośnie ze
 sprite'ami (2 250 na sprite: `PIC1_SPRITE`) i z każdą nową linią rzeki (0–2 na klatkę, po 6 000:
 `PIC1_LINE`); reszta waha się o ~2 600 taktów (według samych sprite'ów ~3 300–4 000), rozłożona
-na dekoracje rzeki. `PIC1_AT` (79 000) i te liczby dobrano według `PNBEAM` (mosty 1, 20 i 50,
+na dekoracje rzeki. `PIC1_AT` (77 000) i te liczby dobrano według `PNBEAM` (mosty 1, 20 i 50,
 `-stress` i wymyślony gracz: każdy obraz w swoim oknie z zapasem ~1 800 taktów, najmniej
 spóźnionych). Wcześniej, według samych sprite'ów, u wymyślonego gracza od mostu 50 97 obrazów z
 2 790 zaczynało się przed swoim oknem (z rozdarciem); teraz żaden. Po spóźnionym cyklu z 1 idzie
@@ -127,6 +127,8 @@ zupełnie bez nich gra zwalniała do 45 swoich klatek na sekundę i szybkość b
 nowa).
 
 Tam, gdzie cykle z 1 spóźniają się raz za razem (Scorpion ZS 256 Turbo+ użytkownika przy 7 MHz: 41 w około półtora ekranu), obraz na przemian co klatkę i co drugą klatkę szarpie bardziej niż przy 3,5 MHz. Dlatego cykle z 2 po spóźnionym są za każdym razem podwajane (do `GF_BACK`, 64), dopóki od ostatniej serii na czas przyszło mniej niż `GF_OK` (32) cykli z 1, a potem znów `GF_TWO`. Pentagon 1024 przy 7 MHz, umowny gracz od mostu 50: było 97 spóźnień, 196 zmian cyklu, 48,4 obrazu na sekundę; teraz 30, 88, 45,3. Scorpion z pracą cięższą o 6 000 taktów, `-stress` od mostu 50: było 248, 498, 45,8; teraz 38, 133, 34,5.
+
+Następnie początek przesunięto o 2 000 taktów wcześniej (`PIC1_AT` 77 000; w Scorpionie o 1 000: `PIC1_AT` minus 19 200). To, co ze rozrzutu pracy zostaje po sprite'ach i nowych liniach, dzieli się na wiele procedur (cyfry wyniku, dekoracje rzeki, zderzenia, brzegi), żadna nie daje nawet dziesiątej części, więc kilka liczników nie da lepszego oszacowania pracy; przy równie rzadkich rozdartych obrazach (0,2%) wcześniej zaczynać nie można. Spóźnione cykle z 1 przy 7 MHz, umowny gracz od mostu 50 (3 000 klatek): Pentagon 1024 30 → 17, Scorpion 19 → 14.
 
 Po taktach cyklu szybkości nie poznać: cykl z 2 przy 3,5 MHz i cykl z 1 przy 7 mają tyle samo
 taktów do swojego INT, a pierwszy INT cyklu z 2 ginie w obrazie (przerwania wyłączone). Dlatego
@@ -149,7 +151,7 @@ obsługi `int_init` i HALT pomiaru, więc ten sam INT był brany dwa razy i licz
 Scorpion ZS 256 Turbo+ (`PNMACHINE=SCORPTP`): 316 linii w klatce, promień na ekranie 14 404
 takty po INT, jak w 128K (i liczenie od INT do INT ma jak 128K: obowiązują jego czekania). Jego
 turbo czeka na portach (zapisy do AY, wiele na klatkę), więc praca jest dłuższa: własne
-dopasowanie (`PIC1_128`: `PIC1_AT` minus 20 200; 2 500 na sprite, 7 000 na linię), 49,4–50,0
+dopasowanie (`PIC1_128`: `PIC1_AT` minus 19 200; 2 500 na sprite, 7 000 na linię), 49,4–50,0
 obrazu na sekundę przy 7 MHz, wcześniej 35,9–45,5. Turbo włączone przed początkiem gry jest
 zauważane przy jej resecie.
 

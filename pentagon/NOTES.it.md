@@ -130,7 +130,7 @@ viene prima e l'immagine dopo: il suo inizio è allora il tempo del lavoro più 
 lavoro è stato misurato per parti (`PNLSEG`, `PNLSYM`): cresce con gli sprite (2 250 per sprite:
 `PIC1_SPRITE`) e con ogni nuova riga del fiume (0-2 per fotogramma, 6 000 ciascuna:
 `PIC1_LINE`); il resto varia di ~2 600 cicli (coi soli sprite ~3 300-4 000), sparso nelle
-decorazioni del fiume. `PIC1_AT` (79 000) e questi sono stati adattati a `PNBEAM` (ponti 1, 20 e
+decorazioni del fiume. `PIC1_AT` (77 000) e questi sono stati adattati a `PNBEAM` (ponti 1, 20 e
 50, `-stress` e il giocatore inventato: ogni immagine nella sua finestra con ~1 800 cicli di
 margine, il minimo di ritardi). Prima, coi soli sprite, col giocatore inventato dal ponte 50 97
 immagini su 2 790 cominciavano prima della loro finestra (strappate); ora nessuna. Dopo un ciclo
@@ -139,6 +139,8 @@ ponte 50, con 4: 45,6; senza: il gioco rallentava a 45 dei suoi fotogrammi al se
 velocità veniva misurata di nuovo).
 
 Dove i cicli da 1 sono in ritardo di continuo (lo Scorpion ZS 256 Turbo+ dell'utente a 7 MHz: 41 in circa uno schermo e mezzo), un'immagine alternata a ogni fotogramma e a fotogrammi alterni scatta più che a 3,5 MHz. Perciò i cicli da 2 dopo uno in ritardo raddoppiano ogni volta (fino a `GF_BACK`, 64) finché dall'ultima serie sono arrivati in tempo meno di `GF_OK` (32) cicli da 1, poi di nuovo `GF_TWO`. Pentagon 1024 a 7 MHz, il giocatore simulato dal ponte 50: prima 97 in ritardo, 196 cambi di ciclo, 48,4 immagini al secondo; ora 30, 88, 45,3. Lo Scorpion con il lavoro più pesante di 6 000 cicli, `-stress` dal ponte 50: prima 248, 498, 45,8; ora 38, 133, 34,5.
+
+Poi l'inizio è stato anticipato di 2 000 cicli (`PIC1_AT` 77 000; sullo Scorpion di 1 000: `PIC1_AT` meno 19 200). Quanto della variabilità del lavoro resta dopo gli sprite e le nuove linee si divide fra molte routine (le cifre del punteggio, le decorazioni del fiume, le collisioni, le rive), nessuna con un decimo, quindi pochi contatori non danno una stima migliore del lavoro; con altrettante poche immagini strappate (0,2%) l'inizio non può essere anticipato oltre. Cicli da 1 in ritardo a 7 MHz, il giocatore simulato dal ponte 50 (3 000 fotogrammi): Pentagon 1024 30 → 17, Scorpion 19 → 14.
 
 La velocità non si capisce dai cicli di un ciclo: un ciclo da 2 a 3,5 MHz e uno da 1 a 7 hanno
 gli stessi cicli fino al loro INT, e il primo INT di un ciclo da 2 si perde nell'immagine

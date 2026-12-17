@@ -111,7 +111,7 @@ processor's 143 360 ticks after the INT, so the picture ends at ~130 000 and the
 start is then the work's time plus the wait. The work was measured by part (`PNLSEG`, `PNLSYM`):
 it grows with the sprites (2 250 a sprite: `PIC1_SPRITE`) and with each new river line (0-2 a
 frame, 6 000 each: `PIC1_LINE`); what is left varies by ~2 600 ticks (by the sprites alone ~3
-300-4 000), spread over the river's decorations. `PIC1_AT` (79 000) and these were fitted to
+300-4 000), spread over the river's decorations. `PIC1_AT` (77 000) and these were fitted to
 `PNBEAM` (bridges 1, 20 and 50, `-stress` and the made-up player: every picture in its window
 with ~1 800 ticks to spare, the fewest late). Before, with the sprites alone, the made-up player
 from bridge 50 had 97 pictures of 2 790 start before their window (torn); none now. A late cycle
@@ -120,6 +120,8 @@ bridge 50, 4: 45.6; none at all: the game slowed to 45 of its frames a second an
 measured again).
 
 Where cycles of 1 are late again and again (the user's Scorpion ZS 256 Turbo+ at 7 MHz: 41 in about 1.5 screens) a picture every frame and every other in turn judders worse than 3.5 MHz. So the cycles of 2 after a late one are doubled each time (up to `GF_BACK`, 64) while fewer than `GF_OK` (32) cycles of 1 came on time since the last stretch, and back to `GF_TWO` after that. The Pentagon 1024 at 7 MHz, the made-up player from bridge 50: 97 late, 196 changes of the cycle, 48.4 pictures a second before; 30, 88, 45.3 now. The Scorpion with its work 6 000 ticks heavier, `-stress` from bridge 50: 248, 498, 45.8 before; 38, 133, 34.5 now.
+
+The start was then moved 2 000 ticks earlier (`PIC1_AT` 77 000; the Scorpion's 1 000: `PIC1_AT` less 19 200). What the sprites and the new lines leave of the work's spread is shared by many routines (the score's digits, the river's decorations, collisions, the banks), none of them a tenth of it, so a few counts give no better guess of the work; with as few torn pictures (0.2%) the start can be no earlier. Late cycles of 1 at 7 MHz, the made-up player from bridge 50 (3 000 frames): the Pentagon 1024 30 → 17, the Scorpion 19 → 14.
 
 The speed cannot be told from a cycle's ticks: a cycle of 2 at 3.5 MHz and one of 1 at 7 have
 the same ticks to their INT, and the first INT of a cycle of 2 is lost in the picture (the
@@ -142,7 +144,7 @@ at 7 MHz was made the sign of a faster turbo.
 The Scorpion ZS 256 Turbo+ (`PNMACHINE=SCORPTP`): 316 lines a frame, its beam on screen 14 404
 ticks after the INT, as the 128K's (its count from INT to INT is a 128K's: its waits are those).
 Its turbo waits on the ports (the AY's writes, many a frame), so the work is longer: its own fit
-(`PIC1_128`: `PIC1_AT` less 20 200; 2 500 a sprite, 7 000 a line), 49.4-50.0 pictures a second
+(`PIC1_128`: `PIC1_AT` less 19 200; 2 500 a sprite, 7 000 a line), 49.4-50.0 pictures a second
 at 7 MHz, before 35.9-45.5. Its turbo switched on before a game starts is taken at that game's
 reset.
 
