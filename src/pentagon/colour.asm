@@ -147,10 +147,12 @@ at_install:
 	ld de,AT_CODE
 	ld bc,ca_end - ca_image
 	ldir
+	ifdef PN_SPR_MOVED
 	ld hl,SD_FROM			; spr_draw (spr_draw.asm)
 	ld de,spr_draw
 	ld bc,spr_draw_end - spr_draw
 	ldir
+	endif
 	ld hl,AN_FROM			; ay_noise (sound_ay_noise.asm)
 	ld de,AY_NOISE_AT
 	ld bc,an_end - AY_NOISE_AT

@@ -24,6 +24,7 @@
 
 	device zxspectrum128
 	define PNBUILD			; (the code in src/ shared with the Next and TS-Conf)
+	include "cfg.inc"		; (the build's modules)
 	define ATARI_BASE $6000
 
 	include "vars.inc"
@@ -288,10 +289,12 @@ lt_install:
 	ld de,LATE_AT
 	ld bc,lt_end - lt_image
 	ldir
+	ifdef PN_FAST
 	ld hl,SB_FROM
 	ld de,SB_AT
 	ld bc,sb_end - sb_image
 	ldir
+	endif
 	BANK GAME_BANK
 	call int_init			; (bank 0's: page $8000 full)
 	jp restart
@@ -940,9 +943,11 @@ ca_image:
 	ent
 ca_end:
 sd_image:
+	ifdef PN_SPR_MOVED
 	disp SPR_DRAW_AT
 	include "spr_draw.asm"
 	ent
+	endif
 AY_NOISE_AT	equ ay_fntsc + 256	; (over the cartridge's 6502 code, not used: dk_tab after it)
 an_image:
 	disp AY_NOISE_AT
@@ -956,16 +961,20 @@ lt_late_end:
 	ent
 lt_end:
 sb_image:
+	ifdef PN_FAST
 	disp SB_AT
 	include "spr_rows.asm"		; (ahead of the beam: the sprites by their rows; past the IM 2
 sb_late_end:				; table)
 	ent
+	endif
 sb_end:
 b4_end:
 LT_FROM		equ B4_AT + lt_image - b4_image
 SB_AT		equ INT_TABLE + 257
 SB_FROM		equ B4_AT + sb_image - b4_image
+	ifdef PN_FAST
 	assert sb_late_end <= sd_rlo
+	endif
 	assert lt_late_end <= sd_rlo
 	assert lt_late_end <= INT_TABLE && INT_TABLE + 257 <= sd_rlo
 	display "late code end: ",lt_late_end
