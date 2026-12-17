@@ -1142,7 +1142,7 @@ pp_end	ld sp,(pc_sp)
 	ld a,(pc_black)			; all black: its rows ~32 000 ticks, made longer than a
 	or a				; frame, so it passes the next INT as the others do (the
 	jr z,2F				; cycle 2 frames, the game no quicker while it is black)
-	ld bc,PIC_BLACK_PAD / 26
+pd_pad	ld bc,PIC_BLACK_PAD / 26	; (pn_times': none in cycles of 1)
 1:	dec bc
 	ld a,b
 	or c

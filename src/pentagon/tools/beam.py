@@ -4,10 +4,12 @@
 # as drawn and with the sprites drawn by their rows; the pictures that start too early by their
 # sprites (P's fourth number) and those where the beam read a sprite's row with its river's
 # row written and the sprite not yet (the sprite missing that frame: it flickers). Usage:
-# tools/beam.py beam.txt (PNMACHINE=ZX128: the 128K's beam: 228 ticks a line)
+# tools/beam.py beam.txt (PNMACHINE=ZX128: the 128K's beam: 228 ticks a line; PNTURBO as pncheck's)
 import sys
 import os
 B0,L,F=(14365,228,70908) if os.environ.get('PNMACHINE')=='ZX128' else (17989,224,71680)
+T=int(os.environ.get('PNTURBO','1'))   # PNTURBO=2: the processor's ticks twice the beam's
+B0,L,F=B0*T,L*T,F*T
 pics=[]; cur=None; starts=[]; nspr=[]
 for l in open(sys.argv[1]):
     w=l.split()
@@ -20,7 +22,7 @@ def window(ws):
             r=row+i
             aa=a+(b-a)*i//rows; bb=a+(b-a)*(i+1)//rows
             Br=B0+L*r
-            lo=max(lo,Br+128-aa); hi=min(hi,F+Br-bb)
+            lo=max(lo,Br+128*T-aa); hi=min(hi,F+Br-bb)
     return lo,hi
 def ahead(ws):
     hi=10**9
@@ -53,7 +55,7 @@ for name,v in res.items():
     print(name,': window >= 0:',sum(1 for x in ok if x>=0),' >=5k:',sum(1 for x in ok if x>=5000),' >=10k:',sum(1 for x in ok if x>=10000),
       '| S from (max over pictures) %d, S until (min) %d; median window %d'%(los[-1],his[0],sorted(ok)[n//2]))
     # common S that works for most: count pictures where S in [lo,hi] for candidate S
-    best=max(range(15000,60000,500),key=lambda S:sum(1 for lo,hi in v if lo<=S<=hi))
+    best=max(range(15000*T,60000*T,500),key=lambda S:sum(1 for lo,hi in v if lo<=S<=hi))
     print('   best fixed S %d: fits %d of %d'%(best,sum(1 for lo,hi in v if lo<=best<=hi),n))
 
 # the pictures' own starts (P's second number: ticks from the INT to pic_draw): in their windows

@@ -63,7 +63,9 @@ constexpr int kCodeBank = 2, kGameBank = 0;
 // PNMACHINE=ZX128: the Sinclair 128K's core (its frame 70 908 ticks; the memory at $4000 and
 // banks 1, 3, 5, 7 contended) for the Pentagon's
 const bool kZx128 = std::getenv("PNMACHINE") && !std::strcmp(std::getenv("PNMACHINE"), "ZX128");
-const long kFrameTicks = kZx128 ? 70908 : 71680;   // the machine's frame
+// PNTURBO=2: the processor twice as fast (the Pentagon 1024's 7 MHz turbo), the frame the same
+int kTurbo = std::getenv("PNTURBO") ? std::atoi(std::getenv("PNTURBO")) : 1;
+long kFrameTicks = (kZx128 ? 70908 : 71680) * kTurbo;   // the machine's frame, in the processor's ticks
 const char *const kCore = kZx128 ? "ZX128" : "Pentagon";
 // The 128K's as Xpeccy+'s "ZX Spectrum 128K" (res/machines/zx128.conf): the ULA.128 layout
 // (res/layouts.conf), the memory and ports contended, its pattern, the early timing
@@ -291,6 +293,7 @@ int runDisk(int argc, char **argv) {
 	Computer *comp = compCreate();
 	if (!compSetHardware(comp, kCore)) { std::fprintf(stderr, "no %s core\n", kCore); return 1; }
 	compSetBaseFrq(comp, 3.5);
+	compSetTurbo(comp, kTurbo);
 	memSetSize(comp->mem, MEM_128K, MEM_64K);
 	setZx128(comp);
 	const char *roms[4] = {"128p-0.rom", "128p-1.rom", "gluk661.rom", "trdos504t.rom"};
@@ -402,6 +405,7 @@ int runTape(int argc, char **argv) {
 	Computer *comp = compCreate();
 	if (!compSetHardware(comp, "ZX128")) { std::fprintf(stderr, "no ZX128 core\n"); return 1; }
 	compSetBaseFrq(comp, 3.5);
+	compSetTurbo(comp, kTurbo);
 	memSetSize(comp->mem, MEM_128K, MEM_32K);
 	setZx128(comp, true);
 	const char *roms[2] = {"128-0.rom", "128-1.rom"};
@@ -493,6 +497,7 @@ int main(int argc, char **argv) {
 	Computer *comp = compCreate();
 	if (!compSetHardware(comp, kCore)) { std::fprintf(stderr, "no %s core\n", kCore); return 1; }
 	compSetBaseFrq(comp, 3.5);
+	compSetTurbo(comp, kTurbo);
 	memSetSize(comp->mem, MEM_128K, -1);
 	setZx128(comp);
 	compReset(comp, RES_DEFAULT);
@@ -824,6 +829,7 @@ int main(int argc, char **argv) {
 	static long long beamPadT = 0;
 	static int beamRow = -1, beamSprRow = 0, beamSprRows = 0;
 	static FILE *beamFile = beamPath ? std::fopen(beamPath, "w") : nullptr;
+	const uint16_t gfOneAt = symbol(dir, "gf_one");
 	const uint16_t cycleAt = symbol(dir, "main_frame.cycle");
 	// The Atari's variables a build may keep elsewhere than the Atari's RAM's place (the
 	// Pentagon: by SLOT_KIND, for display's IY): their symbols, their places in the Atari's RAM
@@ -928,7 +934,7 @@ int main(int argc, char **argv) {
 				}
 				else if (beamT0 >= 0 && pc == sdRetAt) {
 					sprEnd();
-					std::fprintf(beamFile, "P %d %d %d %d\n", curFrame, beamS, beamPad, beamSpr);
+					std::fprintf(beamFile, "P %d %d %d %d %d\n", curFrame, beamS, beamPad, beamSpr, ram[kGameBank * 0x4000 + (gfOneAt & 0x3FFF)]);   // (its cycle: of 1 or not; bank 0's)
 					for (const BeamW &w : beamW) std::fprintf(beamFile, "%c %d %d %lld %lld\n", w.spr ? 'S' : 'R', w.row, w.rows, w.a, w.b);
 					beamT0 = -1;
 				}
@@ -1015,8 +1021,21 @@ int main(int argc, char **argv) {
 	bot.stress = stressBot;
 	long games = 0, crashes = 0, gameOvers = 0, maxBridge = 0;
 	uint8_t lastState = 0xFF;
+	// PNTURBOAT=f:m: the turbo switched to m at the game's frame f (as Xpeccy+'s Alt+T); the
+	// cycles of 1 and the speed as the program sees them printed when they change
+	int turboAt = 0, turboTo = 1, lastFast = -1, lastOne = -1;
+	if (const char *ta = std::getenv("PNTURBOAT")) std::sscanf(ta, "%d:%d", &turboAt, &turboTo);
 	for (int f = 1; f <= frames; f++) {
 		curFrame = f;
+		if (f == turboAt) {
+			kFrameTicks = kFrameTicks / kTurbo * turboTo; kTurbo = turboTo; compSetTurbo(comp, kTurbo);
+			std::printf("frame %d: the turbo x%d\n", f, kTurbo);
+		}
+		if (turboAt) {
+			const int fast = ram[kGameBank * 0x4000 + (symbol(dir, "gf_fast") & 0x3FFF)], one = ram[kGameBank * 0x4000 + (symbol(dir, "gf_one") & 0x3FFF)];
+			if (fast != lastFast || one != lastOne) std::printf("frame %d: faster %d, cycles of 1 %d\n", f, fast != 0, one != 0);
+			lastFast = fast; lastOne = one;
+		}
 		rr::Input input;
 		if (botSeed) input = bot.next(game);
 		else input.start = f == startAt;
@@ -1041,7 +1060,7 @@ int main(int argc, char **argv) {
 		random.nextFrame();
 		if (wavPath) {   // this frame's time (the Pentagon's: 71 680 ticks at 3.5 MHz) of the AY's
 			const uint8_t *r = comp->ts->chipA->reg;   // registers as the program left them
-			wavPos += kWavRate * double(kFrameTicks) / 3500000.0;
+			wavPos += kWavRate * double(kFrameTicks) / (3500000.0 * kTurbo);
 			for (; wavPos >= 1; wavPos--) {
 				double v = 0;
 				for (int c = 0; c < 3; c++) {
@@ -1100,6 +1119,8 @@ int main(int argc, char **argv) {
 	std::printf("the work: %lld ticks a frame on average (of %ld); the game's frames waiting: at most %d (frame %d)\n",
 		firstShown >= 0 && lastShown > firstShown ? busyTicks * kFrameTicks / (comp->tickTotal) : 0, kFrameTicks, waitMax, waitMaxFrame);
 	std::printf("the game: %.1f of its frames a second (50: as fast as the Atari's)\n", frames * 50.0 * kFrameTicks / double(comp->tickTotal));
+	{ const uint16_t at = uint16_t(symbol(dir, "pic_at") + 1);   // (pn_times': by the machine and its speed)
+	  std::printf("the picture's wait: %d; cycles of 1: %s\n", readZ80(comp, at) | readZ80(comp, uint16_t(at + 1)) << 8, readZ80(comp, symbol(dir, "gf_one")) ? "yes" : "no"); }
 	std::printf("played: %ld games started, %ld crashes, %ld games over, up to bridge %ld\n", games, crashes, gameOvers, maxBridge);
 	std::printf("%d frames compared: %s\n", frames, errors ? "with differences" : "the same");
 	std::printf("the lines' code: %s; the longest %d bytes; a picture needed lines up to %d old; the youngest line whose code a new one\n"

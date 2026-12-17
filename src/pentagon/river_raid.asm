@@ -131,6 +131,14 @@ PIC_BASE	equ 8440
 PIC_SPRITE	equ 1100
 PIC_BLACK	equ 2500
 PIC_BLACK_PAD	equ 44000		; (render.asm: pic_draw)
+; Faster than 3.5 MHz (pn_waits; tools/beam.py with PNTURBO=2: the processor's ticks, the
+; 128K's beam 7200 of them earlier): a cycle of 1 frame's picture after its frame's work
+; (PIC1_AT), a cycle of 2's after its first frame (PIC2_AT); GF_TWO cycles of 2 after a cycle
+; of 1 was late
+PIC1_AT		equ 75000
+PIC1_SPRITE	equ 2750		; (its frame's work longer with more of them)
+PIC2_AT		equ 80000
+GF_TWO		equ 2
 main_frame:
 	ei
 	halt				; (irq: the interrupts off again)
@@ -139,8 +147,7 @@ main_frame:
 .cycle	ld a,(gf_due)			; (the checks: a cycle's end)			; the last picture's frame's rest
 	or a
 	call nz,gf_c
-	call gf_a
-	call collide			; (no picture: the game's part alone)
+	call gf_pre			; (gf_a, collide: the game's part alone; none in a cycle of 1)
 	ld a,(pic_phase)
 	cp PIC_READY
 	jp nz,1F
@@ -157,9 +164,9 @@ K = K + 1
 pic_at	ld hl,(PIC_AT - PIC_BASE) / 26	; (26 ticks a wait: less PIC_SPRITE a sprite; an all black
 	ld a,(pc_black)			; picture's rows quicker: PIC_BLACK more)
 	or a
-	jr z,5F
+	jr z,pic_spr
 pic_atb	ld hl,(PIC_AT + PIC_BLACK - PIC_BASE) / 26
-5:	ld de,-PIC_SPRITE / 26
+pic_spr	ld de,-PIC_SPRITE / 26		; (pn_waits': a cycle of 1's more)
 	ld a,(gf_busy)			; (a reset's frame: its display none of the sprites' work,
 	or a				; the players' entries left as they were)
 	jr nz,3F
@@ -177,12 +184,9 @@ pic_atb	ld hl,(PIC_AT + PIC_BLACK - PIC_BASE) / 26
 	ld a,h
 	or l
 	jr nz,6B
-4:	call pic_draw			; (render.asm)
-1:	call gf_b
-	call gf_c
-	ld a,(gf_three)			; (3 frames: one more without a picture)
-	or a
-	call nz,gf_extra
+4:	di				; (a cycle of 1's wait: the interrupts on)
+	call pic_draw			; (render.asm)
+1:	call gf_mid			; (gf_b, gf_c, gf_extra; a cycle of 1: the INTs from here counted)
 	call gf_a
 	call display			; (the picture's frame: its sprites' entries too)
 	call display_done		; (render.asm: what the picture shows)
@@ -436,6 +440,79 @@ gf_due:		ds 1			; a picture's frame's rest still to come (main_frame)
 gf_three:	ds 1			; cycles of 3 frames still to come (gf_mode; 0: of 2)
 gf_fit:		ds 1			; gf_extra's: the INTs by its end
 gf_busy:	ds 1			; the frame's reset's (gf_a, gf_b)
+gf_fast:	ds 1			; a processor faster than 3.5 MHz (pn_speed)
+gf_one:		ds 1			; cycles of 1 frame (faster: gf_mid, gf_mode)
+gf_two:		ds 1			; faster: cycles of 2 still to come, then of 1 again (gf_mode)
+gf_before:	ds 1			; faster, a cycle of 2: the INTs before its picture (gf_mid)
+gf_late:	ds 1			; faster: cycles of 2 late running (gf_mode)
+gf_cal:		ds 1			; the speed measured in this reset (gf_mode)
+pn_128:		ds 1			; a 128K's frame: 4 (int_init; pn_waits' entries)
+
+; A cycle's first frame, with no picture (main_frame's). Faster than 3.5 MHz (gf_fast) the
+; interrupts on till the picture (an INT before it: late). A cycle of 1 (gf_one): its frame
+; whole, its picture started, then main_frame draws it (none of this code with SP's tricks,
+; only pic_draw's)
+gf_pre:	ld a,(gf_fast)
+	or a
+	jr z,1F
+	ei
+1:	ld a,(gf_one)
+	or a
+	jr nz,.one
+	call gf_a
+	jp collide
+.one	call gf_a
+	call display
+	call display_done
+	call gf_b
+	jp pic_start
+; After the picture: the first frame's rest, a cycle of 3's middle frame. Faster than 3.5 MHz
+; the INTs counted from here (the first of a cycle of 2 may come in the picture: not
+; counted). A cycle of 1: its end, counted to the next INT (35 ticks a count): late if an
+; INT came before the picture, or the next was the second (the picture past the first: 2200
+; or more), then GF_TWO cycles of 2; a reset's: the speed again (gf_calq); the next cycle
+gf_mid:	ld a,(gf_one)
+	or a
+	jr z,.two
+	ld a,(ints)
+	ld b,a
+	ld hl,0
+	ei
+.count	inc hl
+	ld a,(ints)
+	cp b
+	jr z,.count
+	ld a,b
+	or a
+	jr nz,.late
+	ld de,-2200
+	add hl,de
+	jr nc,.next
+.late	xor a				; cycles of 2 for a while
+	ld (gf_one),a
+	ld a,GF_TWO
+	ld (gf_two),a
+	call pn_waits
+.next	call gf_calq
+	jp z,gf_speed
+	xor a
+	ld (ints),a
+	inc a
+	ld (gf_due),a
+	pop hl				; (main_frame's)
+	jp main_frame.cycle
+.two	ld a,(gf_fast)
+	or a
+	jr z,1F
+	ld a,(ints)			; (an INT before the picture: late)
+	ld (gf_before),a
+	ei
+1:	call gf_b
+	call gf_c
+	ld a,(gf_three)			; (3 frames: one more without a picture)
+	or a
+	ret z
+	jp gf_extra
 
 ; A cycle of 3 frames (gf_three): the frame between the picture's and the one it shows, with
 ; no picture (main_frame's: after the first's rest); gf_fit: the INTs by its end
@@ -474,14 +551,124 @@ int_init:
 .second	pop de				; (.count's)
 	ld de,irq
 	ld (INT_AT + 1),de
-	ld de,-3960
+	ld de,-5900			; 5900 or more: faster than 3.5 MHz (7 MHz: 7964, 7878)
 	add hl,de
-	ret c				; (the Pentagon's)
-	ld hl,(PIC_AT_128 - PIC_BASE) / 26
-	ld (pic_at + 1),hl
-	ld hl,(PIC_AT_128 + PIC_BLACK - PIC_BASE) / 26
-	ld (pic_atb + 1),hl
+	sbc a,a
+	ld b,a				; B: $FF faster
+	ld de,5900 - 3960
+	jr nc,1F
+	ld de,5900 - 7920
+1:	add hl,de			; (carry: at or above 3960 or 7920, the Pentagon's)
+	ld a,0
+	jr c,2F
+	ld a,4
+2:	ld (pn_128),a
+	ld a,b
+	jp pn_speed
+
+; The speed (A: 0 at 3.5 MHz, else faster: gf_fast): faster, cycles of 1 (gf_one) first;
+; then the pictures' times
+pn_speed:
+	ld (gf_fast),a
+	ld (gf_one),a
+	xor a
+	ld (gf_three),a
+	ld (gf_late),a
+	ld (gf_before),a
+; The pictures' times by the machine, the speed and the cycle (pn_tab): the wait before a
+; picture (pic_at, pic_atb: from the frame's INT, after a cycle of 1's frame or a cycle of 2's
+; first frame), an all black picture's padding (pd_pad: none faster than 3.5 MHz)
+pn_waits:
+	ld a,(gf_fast)
+	or a
+	jr z,1F
+	ld a,(gf_one)
+	or a
+	ld a,8
+	jr nz,1F
+	ld a,16
+1:	ld hl,pn_128
+	add a,(hl)
+	ld e,a
+	ld d,0
+	ld hl,pn_tab
+	add hl,de
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	ld (pic_at + 1),de
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	ld (pic_atb + 1),de
+	ld hl,-PIC_SPRITE / 26
+	ld a,(gf_one)
+	ld b,a
+	ld a,(gf_fast)
+	and b
+	jr z,3F
+	ld hl,-PIC1_SPRITE / 26
+3:	ld (pic_spr + 1),hl
+	ld hl,PIC_BLACK_PAD / 26
+	ld a,(gf_fast)
+	or a
+	jr z,2F
+	ld hl,1
+2:	ld (pd_pad + 1),hl
 	ret
+pn_tab:	dw (PIC_AT - PIC_BASE) / 26, (PIC_AT + PIC_BLACK - PIC_BASE) / 26
+	dw (PIC_AT_128 - PIC_BASE) / 26, (PIC_AT_128 + PIC_BLACK - PIC_BASE) / 26
+	dw (PIC1_AT - PIC_BASE) / 26, (PIC1_AT + PIC_BLACK - PIC_BASE) / 26
+	dw (PIC1_AT - 7200 - PIC_BASE) / 26, (PIC1_AT - 7200 + PIC_BLACK - PIC_BASE) / 26
+	dw (PIC2_AT - PIC_BASE) / 26, (PIC2_AT + PIC_BLACK - PIC_BASE) / 26
+	dw (PIC2_AT - 7200 - PIC_BASE) / 26, (PIC2_AT - 7200 + PIC_BLACK - PIC_BASE) / 26
+
+; Z: the speed to be measured again (a reset's frames 3 to 1, once a reset)
+gf_calq:
+	ld a,(gf_busy)
+	or a
+	jr nz,1F
+	ld (gf_cal),a
+	inc a
+	ret
+1:	cp 4
+	jr nc,2F
+	ld a,(gf_cal)
+	or a
+	ret nz
+	inc a
+	ld (gf_cal),a
+	xor a
+	ret
+2:	or a
+	ret
+
+; The processor's speed again (in a reset, once; or faster, cycles of 2 late GF_LATE times
+; running: the turbo may have been switched off): from an INT to the next, 35 ticks a count (3.5 MHz: ~2000,
+; 7 MHz: ~4000), then the cycle from that INT (main_frame's .cycle: the game a frame later)
+GF_LATE		equ 3
+gf_speed:
+	ei
+	halt				; (irq: the interrupts off)
+	xor a
+	ld (ints),a
+	ld hl,0
+	ei
+.count	inc hl
+	ld a,(ints)
+	or a
+	jr z,.count
+	ld de,-3000
+	add hl,de
+	sbc a,a
+	call pn_speed
+	xor a
+	ld (ints),a
+	inc a
+	ld (gf_due),a
+	pop hl				; (gf_mode's return: main_frame's)
+	jp main_frame.cycle
 
 
 ; The next cycle's frames (main_frame's, at its end; the interrupts off): 3 for GF_THREE cycles
@@ -491,7 +678,33 @@ int_init:
 GF_THREE	equ 16
 gf_mode:
 	di
-	ld a,(gf_three)
+	call gf_calq
+	jp z,gf_speed
+	ld a,(gf_fast)			; faster than 3.5 MHz: a cycle of 2 late if an INT came before
+	or a				; its picture or it passed its second (GF_LATE running: the
+	jr z,.slow			; speed again); GF_TWO of them, then cycles of 1 again
+	ld hl,gf_late
+	ld a,(gf_before)
+	or a
+	jr nz,.late
+	ld a,(ints)
+	cp 2
+	jr nc,.late
+	ld (hl),0
+	ld hl,gf_two
+	dec (hl)
+	ret nz
+	ld a,1
+	ld (gf_one),a
+	jp pn_waits
+.late	inc (hl)
+	ld a,(hl)
+	cp GF_LATE
+	jp nc,gf_speed
+	ld a,GF_TWO
+	ld (gf_two),a
+	ret
+.slow	ld a,(gf_three)
 	or a
 	ld a,(ints)			; (2 frames: an INT since the picture, its second: passed)
 	jr z,1F
