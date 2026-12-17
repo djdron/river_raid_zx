@@ -133,8 +133,8 @@ PIC_BLACK	equ 2500
 PIC_BLACK_PAD	equ 44000		; (render.asm: pic_draw)
 ; Faster than 3.5 MHz (pn_waits; tools/beam.py with PNTURBO=2: the processor's ticks, the
 ; 128K's beam 7200 of them earlier): a cycle of 1 frame's picture after its frame's work
-; (PIC1_AT), a cycle of 2's after its first frame (PIC2_AT); GF_TWO cycles of 2 after a cycle
-; of 1 was late
+; (PIC1_AT; a Pentagon's frame or 14 MHz: at its INT, ahead of the beam, gf_ahd), a cycle of 2's
+; after its first frame (PIC2_AT); GF_TWO cycles of 2 after a cycle of 1 was late
 PIC1_AT		equ 77000
 PIC1_SPRITE	equ 2250		; (its frame's work longer with more of them,
 PIC1_LINE	equ 6000		; and with each new river line: gf_pre)
@@ -148,7 +148,6 @@ PIC4_LINE	equ 0
 GF_TWO		equ 1
 GF_OK		equ 32
 GF_BACK		equ 64
-GF_ADV		equ 2500		; (after a late cycle of 1 alone: the next ones' pictures sooner)
 main_frame:
 	ei
 	halt				; (irq: the interrupts off again)
@@ -187,13 +186,7 @@ pic_spr	ld de,-PIC_SPRITE / 26		; (pn_waits': a cycle of 1's more)
 2:	add hl,de
 	jr nc,4F
 	djnz 2B
-3:	ld de,(gf_adv)			; (after a late one: sooner)
-	ld a,d
-	or e
-	jr z,5F
-	add hl,de
-	jr nc,4F
-5:	ld a,h				; (none left: no wait, not 65536 of them)
+3:	ld a,h				; (none left: no wait, not 65536 of them)
 	or l
 	jr z,4F
 6:	dec hl
@@ -201,7 +194,7 @@ pic_spr	ld de,-PIC_SPRITE / 26		; (pn_waits': a cycle of 1's more)
 	or l
 	jr nz,6B
 4:	di				; (a cycle of 1's wait: the interrupts on)
-	call pic_draw			; (render.asm)
+pic_now	call pic_draw			; (render.asm; sb_frame's: ahead of the beam, at the INT)
 1:	call gf_mid			; (gf_b, gf_c, gf_extra; a cycle of 1: the INTs from here counted)
 	call gf_a
 	call display			; (the picture's frame: its sprites' entries too)
@@ -294,6 +287,10 @@ lt_install:
 	ld hl,LT_FROM
 	ld de,LATE_AT
 	ld bc,lt_end - lt_image
+	ldir
+	ld hl,SB_FROM
+	ld de,SB_AT
+	ld bc,sb_end - sb_image
 	ldir
 	BANK GAME_BANK
 	call int_init			; (bank 0's: page $8000 full)
@@ -471,7 +468,8 @@ gf_n2:		ds 1			; measured, all along (wrapping: for a look from a debugger)
 gf_ns:		ds 1
 gf_ok:		ds 1			; cycles of 1 on time since the last cycles of 2 (gf_mid)
 gf_back:	ds 1			; the last cycles of 2's count (gf_mid)
-gf_adv:		dw 0			; the wait less (-GF_ADV / 26 or 0: gf_mid)
+gf_ahd:		ds 1			; cycles of 1 ahead of the beam (pn_waits; gf_pre, pic_draw)
+gf_lt:		ds 1			; such a cycle: the INTs in its work (gf_pre: late)
 
 ; A cycle's first frame, with no picture (main_frame's). Faster than 3.5 MHz (gf_fast) the
 ; interrupts on till the picture (an INT before it: late). A cycle of 1 (gf_one): its frame
@@ -486,7 +484,10 @@ gf_pre:	ld a,(gf_fast)
 	jr nz,.one
 	call gf_a
 	jp collide
-.one	ld a,(scroll)			; (the new river lines: line_done's, one each)
+.one	ld a,(gf_ahd)
+	or a
+	jp nz,sb_frame			; (ahead of the beam: spr_rows.asm)
+	ld a,(scroll)			; (the new river lines: line_done's, one each)
 	ld (gf_scr),a
 	call gf_a
 	call display
@@ -513,7 +514,14 @@ gf_pre:	ld a,(gf_fast)
 gf_mid:	ld a,(gf_one)
 	or a
 	jp z,.two
-	ld a,(ints)
+	ld a,(gf_ahd)			; (ahead of the beam: late if an INT came in its work)
+	or a
+	jr z,1F
+	ld a,(gf_lt)
+	or a
+	jr nz,.late
+	jr .ontime
+1:	ld a,(ints)
 	ld b,a
 	ld hl,0
 	ei
@@ -540,15 +548,10 @@ gf_mid:	ld a,(gf_one)
 	jr .late
 .ontime	xor a
 	ld (gf_late),a
-	ld hl,gf_ok			; (up to 255; GF_OK on time: no sooner)
+	ld hl,gf_ok			; (up to 255)
 	inc (hl)
-	jr nz,1F
-	dec (hl)
-1:	ld a,(hl)
-	cp GF_OK
 	jr nz,.next
-	ld hl,0
-	ld (gf_adv),hl
+	dec (hl)
 	jr .next
 .late	ld a,(gf_n1)
 	inc a
@@ -578,11 +581,7 @@ gf_mid:	ld a,(gf_one)
 3:	ld (gf_back),a
 	ld hl,gf_ok
 	ld (hl),0
-	ld hl,-GF_ADV / 26		; (alone: the next pictures sooner; else none)
 	or a
-	jr z,4F
-	ld hl,0
-4:	ld (gf_adv),hl
 	jr z,.next
 	ld (gf_two),a
 	xor a
@@ -679,8 +678,6 @@ pn_speed:
 	xor a
 	ld (gf_back),a
 	ld (gf_three),a
-	ld (gf_adv),a
-	ld (gf_adv + 1),a
 	ld (gf_late),a
 	ld (gf_before),a
 	dec a				; (the first late one alone)
@@ -716,6 +713,19 @@ pn_waits:
 	inc hl
 	ld d,(hl)
 	ld (pic_atb + 1),de
+	xor a				; gf_ahd: cycles of 1 ahead of the beam (a Pentagon's frame,
+	ld hl,gf_one			; the Pentagon 1024's 7 MHz; 14 MHz: the Scorpion ZS 256
+	cp (hl)				; Turbo+'s too slow for it), their pictures at the INT (sb_frame)
+	jr z,2F
+	ld a,(pn_128)
+	or a
+	ld a,(gf_fast)
+	jr z,1F
+	cp 2
+	ld a,0
+	jr nz,2F
+1:	inc a
+2:	ld (gf_ahd),a
 	ld hl,-PIC_SPRITE / 26
 	ld a,(gf_one)
 	or a
@@ -945,8 +955,17 @@ lt_image:
 lt_late_end:
 	ent
 lt_end:
+sb_image:
+	disp SB_AT
+	include "spr_rows.asm"		; (ahead of the beam: the sprites by their rows; past the IM 2
+sb_late_end:				; table)
+	ent
+sb_end:
 b4_end:
 LT_FROM		equ B4_AT + lt_image - b4_image
+SB_AT		equ INT_TABLE + 257
+SB_FROM		equ B4_AT + sb_image - b4_image
+	assert sb_late_end <= sd_rlo
 	assert lt_late_end <= sd_rlo
 	assert lt_late_end <= INT_TABLE && INT_TABLE + 257 <= sd_rlo
 	display "late code end: ",lt_late_end
@@ -960,7 +979,7 @@ sd_rlo		equ $9E00		; spr_draw's: a row's first byte's low, high (+ 256; past the
 at_rows		equ AT_CODE + ca_end - ca_image
 	assert at_rows + 8 * (CL_END - CL_TOP) / 8 <= AT_END
 	display "bank 4 code: ",b4_end - b4_image
-	assert b4_end - b4_image <= $1000
+	assert b4_end - b4_image <= $10000 - B4_AT
 
 ; The shared code's variables: in the Atari's RAM's page 4 (never used by the game: a scan
 ; of $6000-$7FFF in the checks' runs), outside the window the banks are switched in

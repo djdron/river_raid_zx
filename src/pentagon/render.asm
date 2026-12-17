@@ -1123,8 +1123,15 @@ pic_start:
 ; its line's code (HL: each line's code puts the next's there). Then the sprites
 pic_draw:
 	TM_COLOUR TM_APPLY
+	ld a,2				; (spr_draw's: all the sprites, at pp_end)
+	ld (spr_draw.lo + 1),a
+	ld a,(gf_ahd)			; (bank 0's) ahead of the beam (gf_pre): each sprite
+	push af				; after its last row (spr_rows.asm)
 	BANK RING_BANK			; (the lines' code at $C000)
+	pop af
 	ld (pc_sp),sp
+	or a
+	call nz,sb_patch
 	call at_pic			; (the cells' rows' colours: their stubs in, or out; colour_a.asm)
 pd_go	jp pd_rows			; (at_kind's: in colour the colours' rows first, at_go, then
 					; pd_rows: the rows and the sprites over them put sooner,

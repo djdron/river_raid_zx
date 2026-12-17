@@ -286,6 +286,10 @@ dirección de la primera línea según el bit 0 de la dirección de la imagen, e
 desde el primer byte de la línea: K de `SD_ROW`, `SD_NX`), `SD_ROW` una línea más abajo. Las
 interrupciones están apagadas: `POP` lee la imagen (`sd_sp` la pila).
 
+## spr_rows.asm: los sprites por sus filas (por delante del haz)
+
+En el INT, por delante del haz (`gf_ahd`: el fotograma de un Pentagon más rápido que 3,5 MHz); lt_install lo pone en `SB_AT` (tras la tabla IM 2, sobre el código del arranque). `sb_frame` (de gf_pre): el trabajo del fotograma, luego HALT, luego la imagen (`pic_now`). `sb_patch` (de pic_draw) apunta el LD IY de los bloques de las filas 31, 63, 95, 119 y 143 a `sd_stub`; este, hecha su fila, la halla por SP (H 010TTSSS, L LLLCCCCC), devuelve su bloque, dibuja los sprites que acaban desde la fila de `spr_draw.lo` hasta esta (la ventana de `spr_draw`: `.lo` 2 + la primera fila, `.span` las filas; 255 en `pp_end`: todos los que quedan) y sigue en el bloque de la fila siguiente (HL, BC, AF como los necesitan las filas).
+
 ## sprites.asm: las entradas de los sprites
 
 Una entrada (8 bytes, `SE_*`): su primera línea en el río ($FF: apagada), el número de líneas,

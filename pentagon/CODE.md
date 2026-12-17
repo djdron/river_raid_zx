@@ -278,6 +278,10 @@ first row's way by the picture's address's bit 0, 2 for 4 bytes); `SD_CNT` the r
 character's end, `SD_NX` the next character (as from the row's first byte: `SD_ROW`, `SD_NX`'s
 K), `SD_ROW` a line down. The interrupts are off: `POP` reads the picture (`sd_sp` the stack).
 
+## spr_rows.asm: the sprites by their rows (ahead of the beam)
+
+At the INT, ahead of the beam (`gf_ahd`: a Pentagon's frame faster than 3.5 MHz), lt_install puts this at `SB_AT` (past the IM 2 table, over the start's code). `sb_frame` (gf_pre's): the frame's work, then HALT, then the picture (`pic_now`). `sb_patch` (pic_draw's) points rows 31, 63, 95, 119 and 143's blocks' LD IY at `sd_stub`; that one, its row's line done, finds the row by SP (H 010TTSSS, L LLLCCCCC), puts its block back, draws the sprites that end from `spr_draw.lo`'s row to this one (`spr_draw`'s window: `.lo` 2 + the first row, `.span` the rows; 255 at `pp_end`: all left) and goes on at the next row's block (HL, BC, AF as the rows need them).
+
 ## sprites.asm: the sprites' entries
 
 An entry (8 bytes, `SE_*`): its first row on the river ($FF: off), its rows, its byte, its

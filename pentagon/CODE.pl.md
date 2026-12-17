@@ -277,6 +277,10 @@ obrazka, bitu 2 dla 4 bajtów); `SD_CNT` linie do końca komórki znaku, `SD_NX`
 (jak od pierwszego bajtu linii: K w `SD_ROW`, `SD_NX`), `SD_ROW` linia w dół. Przerwania są
 wyłączone: `POP` czyta obrazek (`sd_sp` stos).
 
+## spr_rows.asm: sprite'y według ich linii (przed wiązką)
+
+Przy INT, przed wiązką (`gf_ahd`: klatka Pentagona szybciej niż 3,5 MHz); lt_install kładzie to pod `SB_AT` (za tablicą IM 2, na kodzie startu). `sb_frame` (z gf_pre): praca klatki, potem HALT, potem obraz (`pic_now`). `sb_patch` (z pic_draw) kieruje LD IY bloków linii 31, 63, 95, 119 i 143 na `sd_stub`; ten, gdy linia jest narysowana, znajduje ją po SP (H 010TTSSS, L LLLCCCCC), przywraca jej blok, rysuje sprite'y kończące się od linii `spr_draw.lo` do tej (okno `spr_draw`: `.lo` 2 + pierwsza linia, `.span` liczba linii; 255 w `pp_end`: wszystkie pozostałe) i idzie dalej od bloku następnej linii (HL, BC, AF, jak ich potrzebują linie).
+
 ## sprites.asm: wpisy sprite'ów
 
 Wpis (8 bajtów, `SE_*`): jego pierwsza linia na rzece ($FF: wyłączony), liczba linii, bajt,

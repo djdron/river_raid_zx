@@ -235,6 +235,10 @@
 行的第一个字节算起：`SD_ROW`、`SD_NX` 的 K），`SD_ROW` 为下一行。中断关闭：`POP` 读取图像（`sd_sp`
 为栈）。
 
+## spr_rows.asm：按行画精灵（在光束之前）
+
+在 INT 处、光束之前（`gf_ahd`：比 3.5 MHz 快的 Pentagon 帧）；lt_install 把它放到 `SB_AT`（IM 2 表之后，覆盖启动代码）。`sb_frame`（gf_pre 调用）：帧的工作，然后 HALT，然后画面（`pic_now`）。`sb_patch`（pic_draw 调用）把第 31、63、95、119 和 143 行的块里的 LD IY 指向 `sd_stub`；它在该行画完后由 SP 求出行号（H 010TTSSS，L LLLCCCCC），把块恢复原样，画出从 `spr_draw.lo` 的行到这一行结束的精灵（`spr_draw` 的窗口：`.lo` 为 2 加第一行，`.span` 为行数；在 `pp_end` 为 255：剩下的全部），再从下一行的块继续（HL、BC、AF 按行的需要）。
+
 ## sprites.asm：精灵条目
 
 一个条目（8 字节，`SE_*`）：它在河流上的第一行（$FF：关闭）、行数、字节、移位（0-7，子弹为它自己的）、
