@@ -15,12 +15,13 @@
 ;                   the beam on a Pentagon's frame (spr_rows.asm)
 ; (only the 128K build's are whole yet: the turbo build's come one by one)
 
-	ifdef BUILD_TURBO
-	define PN_TWO_SCREENS
-	define PN_RING_8000
-	define PN_SPR_PLAIN
-	define PN_DECO_PLAIN
+	ifdef BUILD_TURBO		; (on its way: each module the 128K's till its own is done)
+	define PN_ONE_SCREEN
+	define PN_RING_C000
+	define PN_SPR_MOVED
+	define PN_DECO_MOVED
 	define PN_COLOUR
+	define PN_FAST
 	else
 	define PN_ONE_SCREEN
 	define PN_RING_C000

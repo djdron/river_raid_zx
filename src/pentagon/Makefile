@@ -28,6 +28,9 @@ SOURCES := $(wildcard ../*.asm ../*.inc ../*.lua *.asm *.inc)
 
 Z128 := build/tape/build
 Z128_ASM = $(SJASMPLUS) --nologo --msg=war -i. -i.. -DTAPE --outprefix=build/tape/
+# the turbo build (cfg.inc: BUILD_TURBO; 7/14 MHz, two screens, on its way)
+TURBO := build/turbo/build
+TURBO_ASM = $(SJASMPLUS) --nologo --msg=war -i. -i.. -DBUILD_TURBO --outprefix=build/turbo/
 
 all: build/river_raid.scl tap
 
@@ -70,7 +73,21 @@ check128: build/pn_page2.bin build/tools/pncheck tap-rom
 	PNMACHINE=ZX128 build/tools/pncheck $(ROM) build $(FRAMES) build/check128.ppm
 	build/tools/pncheck -tap build/river_raid_rom.tap $(Z128) 9000 build/check_tap.ppm
 
+# make turbo: the turbo build's disk (build/turbo/river_raid.scl) and its check's banks;
+# make check-turbo: its run on Xpeccy+'s Pentagon 1024 SL and Scorpion ZS 256 Turbo+ at 7 MHz
+turbo: $(TURBO)/pn_page2.bin
+	$(TURBO_ASM) --sym=$(TURBO)/game.sym river_raid.asm
+	python3 tools/mktrd.py $(TURBO) build/turbo/river_raid.scl
+
+$(TURBO)/pn_page2.bin: $(SOURCES)
+	@mkdir -p $(TURBO)
+	$(TURBO_ASM) -DTEST --sym=$(TURBO)/test.sym river_raid.asm
+
+check-turbo: $(TURBO)/pn_page2.bin build/tools/pncheck
+	PNMACHINE=P1024 PNTURBO=2 build/tools/pncheck $(ROM) $(TURBO) $(FRAMES) build/turbo/check_p1024.ppm
+	PNMACHINE=SCORPTP PNTURBO=2 build/tools/pncheck $(ROM) $(TURBO) $(FRAMES) build/turbo/check_scorp.ppm
+
 clean:
 	rm -rf build
 
-.PHONY: all trd-rom check tap tap-rom check128 clean
+.PHONY: all trd-rom check tap tap-rom check128 turbo check-turbo clean
