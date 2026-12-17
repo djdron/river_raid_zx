@@ -416,7 +416,6 @@ int runTape(int argc, char **argv) {
 	Computer *comp = compCreate();
 	if (!compSetHardware(comp, "ZX128")) { std::fprintf(stderr, "no ZX128 core\n"); return 1; }
 	compSetBaseFrq(comp, 3.5);
-	if (std::strcmp(kCore, "Pentagon") && !kZx128) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);   // (a board's own turbo: its waits)
 	memSetSize(comp->mem, MEM_128K, MEM_32K);
 	setZx128(comp, true);
 	const char *roms[2] = {"128-0.rom", "128-1.rom"};
@@ -431,7 +430,7 @@ int runTape(int argc, char **argv) {
 	if (loadTAP(comp, argv[2], 0) != ERR_OK) { std::fprintf(stderr, "cannot read %s\n", argv[2]); return 2; }
 	compReset(comp, RES_128);
 	comp->keyb->scanmask = 0;
-	const uint16_t shownAt = symbol(dir, "pic_draw"), loadAt = symbol(dir, "load_rom"), startAt = symbol(dir, "start");
+	const uint16_t shownAt = symbol(dir, "pic_draw"), loadAt = symbol(dir, "load_rom"), startAt = symbol(dir, "start"), ltAt = symbol(dir, "lt_install");
 	const long frames = std::atol(argv[4]);
 	const long long end = comp->tickTotal + frames * frameTicks;
 	long loads = 0, starts = 0, shows = 0, playing = 0, snow = 0, snowStart = 0;
@@ -450,6 +449,9 @@ int runTape(int argc, char **argv) {
 			std::printf("frame %ld: load_rom\n", fr);
 		if (ram8 && pc == startAt && comp->cpu->regSP < 0xC000 && !starts++ && std::getenv("PNTRDLOG")) std::printf("frame %ld: the program starts\n", fr);
 		if (ram8 && pc == shownAt) { if (!shows++) firstShown = comp->tickTotal; }
+		// PNTURBO with the tape: the turbo on once the cartridge is loaded (lt_install), as a
+		// loading trapped at any speed leaves it; ROM loading itself needs 3.5 MHz here
+		if (kTurbo > 1 && ram8 && pc == ltAt && comp->frqMul == 1) { compSetTurbo(comp, kTurbo); std::printf("frame %ld: the turbo x%d\n", fr, kTurbo); }
 		if (const char *shot = std::getenv("PNTAPSHOT")) {   // PNTAPSHOT=prefix: the screen shown every 100 frames, prefix<frame>_b<border>.ppm
 			static long last = -1;
 			if (fr % 100 == 0 && fr != last) {
