@@ -78,6 +78,15 @@ static const char *machineCore() {
 	return "Pentagon";
 }
 const char *const kCore = machineCore();
+// The Scorpion ZS 256 Turbo+ as Xpeccy+'s (res/machines/scorptp.conf): its ULA.ScorpionTP layout
+// (res/layouts.conf: 316 lines), not the Pentagon's that the core starts with
+void setScorpTP(Computer *comp) {
+	if (std::strcmp(kCore, "ScorpionTP")) return;
+	vLayout lay = {};
+	lay.full.x = 448; lay.full.y = 316; lay.bord.x = 56; lay.bord.y = 64; lay.blank.x = 80; lay.blank.y = 16;
+	lay.intSize = 64; lay.intpos.y = 16; lay.intpos.x = 128; lay.scr.x = 256; lay.scr.y = 192;
+	comp_set_layout(comp, &lay);
+}
 // The 128K's as Xpeccy+'s "ZX Spectrum 128K" (res/machines/zx128.conf): the ULA.128 layout
 // (res/layouts.conf), the memory and ports contended, its pattern, the early timing
 void setZx128(Computer *comp, bool on = kZx128) {
@@ -307,6 +316,7 @@ int runDisk(int argc, char **argv) {
 	if (std::strcmp(kCore, "Pentagon") && !kZx128) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);   // (a board's own turbo: its waits)
 	memSetSize(comp->mem, MEM_128K, MEM_64K);
 	setZx128(comp);
+	setScorpTP(comp);
 	const char *roms[4] = {"128p-0.rom", "128p-1.rom", "gluk661.rom", "trdos504t.rom"};
 	for (int i = 0; i < 4; i++) {
 		std::vector<uint8_t> r;
@@ -521,6 +531,7 @@ int main(int argc, char **argv) {
 	if (std::strcmp(kCore, "Pentagon") && !kZx128) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);   // (a board's own turbo: its waits)
 	memSetSize(comp->mem, MEM_128K, -1);
 	setZx128(comp);
+	setScorpTP(comp);
 	compReset(comp, RES_DEFAULT);
 	if (std::strcmp(kCore, "Pentagon") && !kZx128) compSetHwTurbo(comp, kTurbo);   // (the reset turns a board's turbo off)
 	uint8_t *ram = comp->mem->ramData;
