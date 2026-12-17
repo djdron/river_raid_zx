@@ -141,7 +141,9 @@ ustawia czekania (`pic_at`, `pic_atb`, `pic_spr`) i dopełnienie czarnego obrazu
 szybszych brak) według maszyny, szybkości i cyklu. Przy 7 MHz czekanie jest jeszcze krótsze o
 `PIC1_LINE` za każdą nową linię rzeki w klatce (`gf_pre`: młodszy bajt `scroll` przed klatką i
 po niej); klatka jak w 128K przy 7 MHz, klatka Scorpiona ZS 256 Turbo+, ma własne (`PIC1_128`,
-`PIC1_128_SPRITE`, `PIC1_128_LINE`).
+`PIC1_128_SPRITE`, `PIC1_128_LINE`). Spóźnione cykle z 1 i z 2 oraz pomiary szybkości są liczone
+cały czas (`gf_n1`, `gf_n2`, `gf_ns`, w kółko), do odczytu debuggerem (bank 0, `$3ACB`–`$3ACD`);
+`pncheck` je wypisuje.
 
 ## Pliki wspólne (`src/`)
 

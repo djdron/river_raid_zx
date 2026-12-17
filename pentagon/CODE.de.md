@@ -148,7 +148,10 @@ den nächsten genommen. `pn_waits` setzt die Wartezeiten (`pic_at`, `pic_atb`, `
 Auffüllen des schwarzen Bildes (`pd_pad`: schneller keines) nach Maschine, Tempo und Zyklus. Bei
 7 MHz ist das Warten außerdem um `PIC1_LINE` pro neuer Flusszeile des Frames kürzer (`gf_pre`:
 das untere Byte von `scroll` vor dem Frame und danach); ein 128K-artiger Frame bei 7 MHz, der
-des Scorpion ZS 256 Turbo+, hat eigene (`PIC1_128`, `PIC1_128_SPRITE`, `PIC1_128_LINE`).
+des Scorpion ZS 256 Turbo+, hat eigene (`PIC1_128`, `PIC1_128_SPRITE`, `PIC1_128_LINE`). Die
+verspäteten Zyklen von 1 und von 2 und die Messungen des Tempos werden durchgehend gezählt
+(`gf_n1`, `gf_n2`, `gf_ns`, umlaufend), zum Lesen mit einem Debugger (Bank 0, `$3ACB`–`$3ACD`);
+`pncheck` gibt sie aus.
 
 ## Die gemeinsamen Dateien (`src/`)
 

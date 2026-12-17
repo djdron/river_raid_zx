@@ -147,7 +147,9 @@ riempimento dell'immagine nera (`pd_pad`: nessuno se più veloce) per macchina, 
 A 7 MHz l'attesa è anche più corta di `PIC1_LINE` per ogni nuova riga del fiume del fotogramma
 (`gf_pre`: il byte basso di `scroll` prima del fotogramma e dopo); un fotogramma come quello del
 128K a 7 MHz, quello dello Scorpion ZS 256 Turbo+, ha le sue (`PIC1_128`, `PIC1_128_SPRITE`,
-`PIC1_128_LINE`).
+`PIC1_128_LINE`). I cicli da 1 e da 2 in ritardo e le misure della velocità si contano sempre
+(`gf_n1`, `gf_n2`, `gf_ns`, ricominciando da capo), da leggere con un debugger (banco 0,
+`$3ACB`-`$3ACD`); `pncheck` li stampa.
 
 ## I file condivisi (`src/`)
 

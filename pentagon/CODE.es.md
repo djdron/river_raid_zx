@@ -148,7 +148,9 @@ imagen negra (`pd_pad`: ninguno si es más rápido) según la máquina, la veloc
 MHz la espera es además más corta en `PIC1_LINE` por cada línea nueva del río del fotograma
 (`gf_pre`: el byte bajo de `scroll` antes del fotograma y después); un fotograma como el del
 128K a 7 MHz, el del Scorpion ZS 256 Turbo+, tiene las suyas (`PIC1_128`, `PIC1_128_SPRITE`,
-`PIC1_128_LINE`).
+`PIC1_128_LINE`). Los ciclos de 1 y de 2 tardíos y las mediciones de la velocidad se cuentan
+siempre (`gf_n1`, `gf_n2`, `gf_ns`, dando la vuelta), para leerlos con un depurador (banco 0,
+`$3ACB`-`$3ACD`); `pncheck` los imprime.
 
 ## Los archivos compartidos (`src/`)
 

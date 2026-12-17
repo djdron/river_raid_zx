@@ -517,7 +517,7 @@ int main(int argc, char **argv) {
 
 	Computer *comp = compCreate();
 	if (!compSetHardware(comp, kCore)) { std::fprintf(stderr, "no %s core\n", kCore); return 1; }
-	compSetBaseFrq(comp, 3.5);
+	compSetBaseFrq(comp, std::getenv("PNFRQ") ? std::atof(std::getenv("PNFRQ")) : 3.5);   // PNFRQ=7: the machine set to 7 MHz itself (its frame in twice the ticks: with PNTURBO=1 kFrameTicks is wrong)
 	if (std::strcmp(kCore, "Pentagon") && !kZx128) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);   // (a board's own turbo: its waits)
 	memSetSize(comp->mem, MEM_128K, -1);
 	setZx128(comp);
@@ -1181,7 +1181,8 @@ int main(int argc, char **argv) {
 		firstShown >= 0 && lastShown > firstShown ? busyTicks * kFrameTicks / (comp->tickTotal) : 0, kFrameTicks, waitMax, waitMaxFrame);
 	std::printf("the game: %.1f of its frames a second (50: as fast as the Atari's)\n", frames * 50.0 * kFrameTicks / double(comp->tickTotal));
 	{ const uint16_t at = uint16_t(symbol(dir, "pic_at") + 1);   // (pn_times': by the machine and its speed)
-	  std::printf("the picture's wait: %d; cycles of 1: %s; the speed's class %d; the frame a %s's\n", readZ80(comp, at) | readZ80(comp, uint16_t(at + 1)) << 8, readZ80(comp, symbol(dir, "gf_one")) ? "yes" : "no", readZ80(comp, symbol(dir, "gf_fast")), readZ80(comp, symbol(dir, "pn_128")) ? "128K" : "Pentagon"); }
+	  std::printf("the picture's wait: %d; cycles of 1: %s; the speed's class %d; the frame a %s's\n", readZ80(comp, at) | readZ80(comp, uint16_t(at + 1)) << 8, readZ80(comp, symbol(dir, "gf_one")) ? "yes" : "no", readZ80(comp, symbol(dir, "gf_fast")), readZ80(comp, symbol(dir, "pn_128")) ? "128K" : "Pentagon");
+	  std::printf("late: cycles of 1 %d, of 2 %d; the speed measured %d times (gf_n1, gf_n2, gf_ns: mod 256)\n", readZ80(comp, symbol(dir, "gf_n1")), readZ80(comp, symbol(dir, "gf_n2")), readZ80(comp, symbol(dir, "gf_ns"))); }
 	std::printf("played: %ld games started, %ld crashes, %ld games over, up to bridge %ld\n", games, crashes, gameOvers, maxBridge);
 	std::printf("%d frames compared: %s\n", frames, errors ? "with differences" : "the same");
 	std::printf("the lines' code: %s; the longest %d bytes; a picture needed lines up to %d old; the youngest line whose code a new one\n"

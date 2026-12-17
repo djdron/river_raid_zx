@@ -457,6 +457,9 @@ pn_at:		dw 0			; a cycle of 1's wait before its new lines' (pn_waits; gf_pre)
 pn_lw:		dw 0			; and less this a new line, in 26 ticks
 gf_cal:		ds 1			; the speed measured in this reset (gf_mode)
 pn_128:		ds 1			; a 128K's frame: 4 (int_init; pn_waits' entries)
+gf_n1:		ds 1			; faster: cycles of 1 late, cycles of 2 late, the speed
+gf_n2:		ds 1			; measured, all along (wrapping: for a look from a debugger)
+gf_ns:		ds 1
 
 ; A cycle's first frame, with no picture (main_frame's). Faster than 3.5 MHz (gf_fast) the
 ; interrupts on till the picture (an INT before it: late). A cycle of 1 (gf_one): its frame
@@ -526,7 +529,10 @@ gf_mid:	ld a,(gf_one)
 .ontime	xor a
 	ld (gf_late),a
 	jr .next
-.late	ld a,(gf_fast)			; 14 MHz: no cycles of 2, GF_LATE late running: the speed
+.late	ld a,(gf_n1)
+	inc a
+	ld (gf_n1),a
+	ld a,(gf_fast)			; 14 MHz: no cycles of 2, GF_LATE late running: the speed
 	cp 2				; again
 	if GF_TWO
 	jr nz,1F
@@ -728,6 +734,9 @@ gf_calq:
 ; 7 MHz: ~4000), then the cycle from that INT (main_frame's .cycle: the game a frame later)
 GF_LATE		equ 3
 gf_speed:
+	ld a,(gf_ns)
+	inc a
+	ld (gf_ns),a
 	ei
 	halt				; (irq: the interrupts off)
 	xor a
@@ -788,7 +797,10 @@ gf_mode:
 	ld a,1
 	ld (gf_one),a
 	jp pn_waits
-.late	inc (hl)
+.late	ld a,(gf_n2)
+	inc a
+	ld (gf_n2),a
+	inc (hl)
 	ld a,(hl)
 	cp GF_LATE
 	jp nc,gf_speed

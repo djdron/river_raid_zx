@@ -143,7 +143,9 @@ handler): under 256 counts it is not taken for the next. `pn_waits` sets the wai
 the speed and the cycle. At 7 MHz the wait is also shorter by `PIC1_LINE` for each new river
 line of the frame (`gf_pre`: `scroll`'s low byte before the frame and after it); a 7 MHz
 128K-like frame, the Scorpion ZS 256 Turbo+'s, has its own (`PIC1_128`, `PIC1_128_SPRITE`,
-`PIC1_128_LINE`).
+`PIC1_128_LINE`). The late cycles of 1 and of 2 and the speed's measurings are counted all along
+(`gf_n1`, `gf_n2`, `gf_ns`, wrapping), to be read from a debugger (bank 0, `$3ACB`-`$3ACD`);
+`pncheck` prints them.
 
 ## The shared files (`src/`)
 
