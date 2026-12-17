@@ -143,7 +143,7 @@ Jedes Bild (`river_raid.asm`):
    (`Game::prepare`). Der Next schreibt keinen Player-Missile-Speicher: Die Bilder der Sprites
    und die Zeilen der Kollisionen kommen aus den Formen im ROM.
 2. `src/display_simple.asm`, `src/display_hits.asm`: die Arbeit des DLI, ohne den DLI
-   (`Game::displayGeometry`, die einzige Anzeige des C++-Ports). Jedes Objekt steht auf der
+   (`Game::collide`, die einzige Anzeige des C++-Ports). Jedes Objekt steht auf der
    Höhe seines Slots, auf den Fluss zugeschnitten; seine zwei Sprites werden an den Platz
    seines Slots geschrieben (`ds_obj`). Die Kollisionen, die das Spiel liest, sind schlichte
    Geometrie: zuerst Rechtecke (gegen die Wasserlücken jeder Zeile, gegeneinander), dann die

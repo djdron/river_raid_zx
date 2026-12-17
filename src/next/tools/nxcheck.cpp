@@ -6,7 +6,7 @@
 //   - after every frame: the river generator's state (RiverGen::diffWithRam), the game's
 //     state (the fields of game_ram.cpp but the scrolling line's), the high scores and the
 //     panel's characters, screen memory, the bank's colour of each river line (its dots'
-//     entry in Layer 2, against Game::lineBank) and the objects as drawn (Game::drawn);
+//     entry in Layer 2, against Game::lineBank) and the objects as drawn (the C++ port's picture);
 //   - at the end, the picture of the last frame, pixel by pixel: Game::drawRiver in the
 //     Next's colours, black around the river.
 // It also reports whether every frame was ready in time on the Next.

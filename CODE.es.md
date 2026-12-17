@@ -107,7 +107,7 @@ dentro de un hueco no toca nada en la línea.
 
 ## display_simple.asm: los objetos colocados, sus colisiones
 
-Como `displayGeometry` del port en C++ (su única visualización, en la rama `oop`): sin DLI.
+Como `collide` del port en C++ (su única visualización, en la rama `main`): sin DLI.
 Cada objeto está en la y de su slot, recortado al río, y sus colisiones son geometría simple.
 Lo que deja: los dos sprites de cada objeto en el sitio de su slot (`ds_obj`), los resultados
 de las colisiones en HIT y las banderas de borde de los slots.

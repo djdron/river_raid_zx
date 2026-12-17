@@ -144,7 +144,7 @@ Ogni fotogramma (`river_raid.asm`):
    (`Game::prepare`). Il Next non scrive la memoria player-missile: le immagini degli sprite e
    le righe delle collisioni vengono dalle forme della ROM.
 2. `src/display_simple.asm`, `src/display_hits.asm`: il lavoro del DLI, senza il DLI
-   (`Game::displayGeometry`, l'unica visualizzazione del port C++). Ogni oggetto sta
+   (`Game::collide`, l'unica visualizzazione del port C++). Ogni oggetto sta
    all'altezza del suo slot, tagliato al fiume; i suoi due sprite si scrivono al posto del suo
    slot (`ds_obj`). Le collisioni che il gioco legge sono semplice geometria: prima i
    rettangoli (contro i vuoti d'acqua di ogni riga, tra di loro), poi i punti, ovunque si

@@ -107,7 +107,7 @@ sulla riga.
 
 ## display_simple.asm: gli oggetti piazzati, le loro collisioni
 
-Come `displayGeometry` del port C++ (la sua unica visualizzazione, sul ramo `oop`): niente DLI.
+Come `collide` del port C++ (la sua unica visualizzazione, sul ramo `main`): niente DLI.
 Ogni oggetto sta alla y del suo slot, tagliato al fiume, e le sue collisioni sono semplice
 geometria. Ciò che lascia: i due sprite di ogni oggetto al posto del suo slot (`ds_obj`), i
 risultati delle collisioni in HIT e i flag del bordo degli slot.

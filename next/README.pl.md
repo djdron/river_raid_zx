@@ -133,7 +133,7 @@ Każda klatka (`river_raid.asm`):
    życia, mosty i punkty do znaków panelu (`Game::prepare`). Next nie pisze pamięci
    player-missile: obrazy sprite'ów i wiersze kolizji pochodzą z kształtów w ROM-ie.
 2. `src/display_simple.asm`, `src/display_hits.asm`: praca DLI, bez DLI
-   (`Game::displayGeometry`, jedyne wyświetlanie portu C++). Każdy obiekt stoi na wysokości
+   (`Game::collide`, jedyne wyświetlanie portu C++). Każdy obiekt stoi na wysokości
    swojego slotu, przycięty do rzeki; jego dwa sprite'y zapisuje się na miejsce jego slotu
    (`ds_obj`). Kolizje, które czyta gra, to zwykła geometria: najpierw prostokąty (wobec przerw
    wody każdego wiersza, wobec siebie), potem punkty, gdziekolwiek się stykają. Oryginał czyta

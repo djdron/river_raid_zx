@@ -104,7 +104,7 @@ touches nothing on the line.
 
 ## display_simple.asm: the objects placed, their collisions
 
-As the C++ port's `displayGeometry` (its only display, on the branch `oop`): no DLI. Each
+As the C++ port's `collide` (its only display, on the branch `main`): no DLI. Each
 object stands at its slot's y, cut to the river, and its collisions are plain geometry. What
 it leaves: each object's two sprites in its slot's place (`ds_obj`), the collision results in
 HIT and the slots' edge flags.

@@ -104,7 +104,7 @@ dotyka.
 
 ## display_simple.asm: rozmieszczone obiekty, ich kolizje
 
-Jak `displayGeometry` portu C++ (jego jedyne wyświetlanie, na gałęzi `oop`): bez DLI. Każdy
+Jak `collide` portu C++ (jego jedyne wyświetlanie, na gałęzi `main`): bez DLI. Każdy
 obiekt stoi na y swojego slotu, przycięty do rzeki, a jego kolizje to zwykła geometria. Co
 zostawia: dwa sprite'y każdego obiektu na miejscu jego slotu (`ds_obj`), wyniki kolizji w HIT i
 flagi krawędzi slotów.

@@ -142,7 +142,7 @@ Each frame (`river_raid.asm`):
    Next writes no player-missile memory: the sprites' pictures and the collisions' rows
    come from the ROM's shapes.
 2. `src/display_simple.asm`, `src/display_hits.asm`: the DLI's work, without the DLI
-   (`Game::displayGeometry`, the C++ port's only display). Each object stands at its slot's
+   (`Game::collide`, the C++ port's only display). Each object stands at its slot's
    height, cut to the river; its two sprites are written into its slot's place (`ds_obj`).
    The collisions the game reads are plain geometry: boxes first (against each line's water
    gaps, against each other), then the dots, wherever they touch. The original reads them in
