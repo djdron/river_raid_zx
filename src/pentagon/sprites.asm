@@ -226,6 +226,7 @@ sp_set:
 	jr z,.mis
 	bit 1,a				; (the tank's: render.asm)
 	jp nz,sp_tk
+	ifdef PN_SPR_MOVED
 	and 4
 	add a,a
 	or (ix + SE_LO)
@@ -246,10 +247,23 @@ sp_set:
 	ld a,(bc)
 	ld d,a
 	add hl,de
+	else
+	and 4				; (PN_SPR_PLAIN: ppl + 2 k, the odd clock's + PL_N 2)
+	ld h,0
+	add hl,hl
+	ld de,ppl
+	add hl,de
+	jr z,1F
+	ld de,PL_N * 2
+	add hl,de
+1:
+	endif
 	ld (ix + SE_PTR),l
 	ld (ix + SE_PTR + 1),h
 	ret
-.mis	ld a,(ix + SE_LO)		; the missile's: pl_missile + 4 s
+.mis
+	ifdef PN_SPR_MOVED
+	ld a,(ix + SE_LO)		; the missile's: pl_missile + 4 s
 	add a,a
 	add a,a
 	add a,low pl_missile
@@ -257,4 +271,8 @@ sp_set:
 	ld a,high pl_missile
 	adc a,0
 	ld (ix + SE_PTR + 1),a
+	else
+	ld (ix + SE_PTR),low pmis	; (PN_SPR_PLAIN: not moved)
+	ld (ix + SE_PTR + 1),high pmis
+	endif
 	ret

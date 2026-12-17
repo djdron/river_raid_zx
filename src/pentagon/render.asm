@@ -886,8 +886,10 @@ sp_tank:
 ; sp_set's for the tank (A its H: + 4 the odd clock's, L its first row's t): TK_AT +
 ; (8 p + s) TK_N 6 + 6 t
 sp_tk:	and 4
+	ifdef PN_SPR_MOVED
 	add a,a
 	or (ix + SE_LO)
+	endif
 	ld b,a
 	ld e,l
 	ld d,0
@@ -898,10 +900,18 @@ sp_tk:	and 4
 	ld de,TK_AT
 	add hl,de
 	ld de,TK_N * 6
+	ifdef PN_SPR_MOVED
 	inc b
 	jr 2F
 1:	add hl,de
 2:	djnz 1B
+	else
+	inc b				; (PN_SPR_PLAIN: not moved; the odd clock's + TK_N 6)
+	dec b
+	jr z,1F
+	add hl,de
+1:
+	endif
 	ld (ix + SE_PTR),l
 	ld (ix + SE_PTR + 1),h
 	ret
@@ -1124,7 +1134,7 @@ pic_start:
 pic_draw:
 	TM_COLOUR TM_APPLY
 	ld a,2				; (spr_draw's: all the sprites, at pp_end)
-	ld (spr_draw.lo + 1),a
+	ld (SD_LO),a
 	ld a,(gf_ahd)			; (bank 0's) ahead of the beam (gf_pre): each sprite
 	push af				; after its last row (spr_rows.asm)
 	BANK RING_BANK			; (the lines' code at $C000)
@@ -1169,6 +1179,20 @@ pd_pad	ld bc,PIC_BLACK_PAD / 26	; (pn_times': none in cycles of 1)
 
 pd_af:	dw 0				; (pd_rows' AF)
 
+	ifdef PN_SPR_MOVED
+SD_LO		equ spr_draw.lo + 1	; (spr_draw's window: spr_rows.asm)
+SD_SPAN		equ spr_draw.span + 1
+	else
+SD_LO		equ sd_wlo
+SD_SPAN		equ sd_wspan
+sd_wlo:		db 2			; spr_draw7's window: 2 + its first row, its rows (255: all)
+sd_wspan:	db 255
+; (PN_SPR_PLAIN) spr_draw in bank 7 with the pictures (spr_plain.asm)
+spr_draw:
+	BANK SPR_BANK
+	jp spr_draw7
+	endif
+
 ; A black row's code (every row's while the picture is black; every line's at first)
 black_code:
 	rept ROW_BYTES / 2
@@ -1196,13 +1220,14 @@ O1_N		equ 168			; the objects' rows: singles,
 O2_N		equ 40			; doubles,
 O4_N		equ 80			; quadruples
 PL_N		equ 207			; the players' rows
+TK_N		equ 8 * 13		; (the tank's rows: 8 frames, 11 rows at most + 2)
+	ifdef PN_SPR_MOVED
 SPR_BANK	equ 7
 PL_BANK		equ 3
 SPR_DRAW_AT	equ $A000		; spr_draw (render_init.asm: put there at the start's end, over
 					; the cartridge's 6502 code, not used)
 TK_BANK		equ 4			; the tank's frames with their mask (tk_make)
 TK_AT		equ $C000
-TK_N		equ 8 * 13		; (its rows: 8 frames, 11 rows at most + 2)
 sm_map1		equ $C000
 sm_map2		equ sm_map1 + 256
 sm_map4		equ sm_map2 + 256
@@ -1214,6 +1239,29 @@ pn_wfont	equ $C000		; (bank PL_BANK) the panel's characters made wide (pn_widen)
 pl		equ pn_wfont + 64 * 16	; (block b: + b PL_N 3)
 pl_missile	equ pl + 16 * PL_N * 3	; (s: + 4 s)
 pn_wofont	equ pl_missile + 8 * 4	; (bank PL_BANK) pn_wfont's, the dots 4 on (pn_widen)
+	else
+; (PN_SPR_PLAIN: spr_plain_init.asm, spr_plain.asm) the pictures not moved, in bank 7 past
+; screen B: the maps as above (2 j, 3 j, 6 j), u1 (2 bytes a row: even, then the odd clock's
+; O1_N 2 on), u2 (3), u4 (6); the players' ppl (2, even then odd PL_N 2 on), the missile's
+; pmis (3); the tank's (TK_AT: 6 a row, even then odd TK_N 6 on); spr_draw's code past them.
+; The panel's characters in PL_BANK as above
+SPR_BANK	equ 7
+PL_BANK		equ 3
+TK_BANK		equ 7
+sm_map1		equ $DB00		; (screen B: $C000-$DAFF)
+sm_map2		equ sm_map1 + 256
+sm_map4		equ sm_map2 + 256
+sm_maph		equ sm_map4 + 256
+u1		equ sm_maph + 3 * 256
+u2		equ u1 + 2 * O1_N * 2
+u4		equ u2 + O2_N * 3
+ppl		equ u4 + O4_N * 6
+pmis		equ ppl + 2 * PL_N * 2
+TK_AT		equ pmis + 4
+SPR_DRAW_AT	equ TK_AT + 2 * TK_N * 6
+pn_wfont	equ $C000
+pn_wofont	equ pn_wfont + 64 * 16
+	endif
 S1_ODD		equ $A800		; (the start's only, till pn_widen: over the cartridge's 6502
 D3		equ $AA00		; code, not used, where cq_road's go later)
 S1_EVEN		equ $AD00
@@ -1222,7 +1270,9 @@ dk_tab		equ $A700		; dk_gen: per decoration's width 3-10 and its first dot's pla
 					; ($7FFD's), the first's place, their words (nw); 256 bytes over
 					; the cartridge's 6502 code too
 	assert dk_tab + 256 <= cq_road && low dk_tab == 0
+	ifdef PN_SPR_MOVED
 	assert o4 + 8 * O4_N * 7 <= $10000 && pn_wofont + 64 * 16 <= $10000 && (low pn_wfont & 15) == 0
+	endif
 	assert S1_EVEN + 512 <= $B48D	; (the cartridge's data from there)
 ; ------------------------------------------------------------------------------------------
 ; The panel (panel_pn.asm): a character, the needle into screen A
@@ -1398,7 +1448,9 @@ needle_off:
 ; ------------------------------------------------------------------------------------------
 ; The sprites' entries (sprites.asm) into screen A: spr_draw (render_init.asm) at SPR_DRAW_AT
 ; (bank 2, over the cartridge's 6502 code, before ay_fntsc)
+	ifdef PN_SPR_MOVED
 	assert spr_draw_end <= ay_fntsc
+	endif
 
 	align 256
 ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:

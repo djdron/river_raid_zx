@@ -454,6 +454,7 @@ cq_join:
 	pop hl
 	ret
 
+	ifdef PN_SPR_MOVED
 ; (spr_draw's .on) an object's picture's place: its map's (B: + 4 the odd clock's, C: its row)
 ; the row's offset (sm_map1, 2, 4 and their high bytes + 3 pages: 3 j, 4 j, 7 j), + sd_base's
 ; by the size, the parity and the shift (IXL: SE_LO): (B mod 8) 8 + s (here: no room by
@@ -485,6 +486,8 @@ pl_base:
 	dw pl + .n * PL_N * 3
 .n = .n + 1
 	edup
+
+	endif
 
 ; A piece's word under a decoration's row (cq_deco's cq_on 2): cq_body as cq_on 1, the
 ; row over it in cq_pieces' (now, or at the middle run: cq_bankb), its last jump to cq_fix

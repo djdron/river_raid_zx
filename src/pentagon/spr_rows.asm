@@ -86,22 +86,22 @@ sd_stub:
 	ld (hl),e
 	inc hl
 	ld (hl),d
-	ld a,(spr_draw.lo + 1)		; the rows from spr_draw.lo's to this one's
+	ld a,(SD_LO)		; the rows from spr_draw.lo's to this one's
 	sub 2
 	ld c,a
 	ld a,b
 	sub c
 	inc a
-	ld (spr_draw.span + 1),a
+	ld (SD_SPAN),a
 	push bc
 	call spr_draw
 sb_back:				; (the checks: its sprites drawn)
 	pop bc
 	ld a,b				; the next from the row after
 	add a,3
-	ld (spr_draw.lo + 1),a
+	ld (SD_LO),a
 	ld a,255			; (pp_end's: all those left)
-	ld (spr_draw.span + 1),a
+	ld (SD_SPAN),a
 	BANK RING_BANK
 	pop iy
 	pop af

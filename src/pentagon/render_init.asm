@@ -11,6 +11,7 @@ screens_init:
 	ld (hl),0
 	ldir
 	ret
+	ifdef PN_SPR_MOVED
 shapes_make:
 	BANK SPR_BANK
 	ld hl,S1_EVEN			; the tables: a byte's dots by the widths' list
@@ -398,6 +399,9 @@ shapes_make:
 	jr nz,1B
 	ret
 
+	else
+	include "spr_plain_init.asm"
+	endif
 ; C's 8 dots (bit 7 first), dot i as wide as byte i from HL says (24 in all at most), into B,
 ; D, E (bit 7 of B the first; the rest clear). A, C, HL spent
 stretch:
@@ -454,6 +458,7 @@ st_even:	db 2, 1, 2, 1, 2, 1, 2, 1
 st_odd:		db 1, 2, 1, 2, 1, 2, 1, 2
 st_three:	db 3, 3, 3, 3, 3, 3, 3, 3
 
+	ifdef PN_SPR_MOVED
 ; The players' frames (plane 0-9, tank 10-17, shell 18-24; the cartridge's by their shape
 ; pointers): their rows from the first not empty to the last made moved into pl (PL_BANK in),
 ; one after another from k = 0 (shapes_make's .single); in pl_trim (river_raid.asm) the first's
@@ -554,6 +559,7 @@ pl_make:
 
 ; rl_run's masks (river_raid.asm: rl_mask, rl_mask2) and dots (render.asm: rl_dots: clock k
 ; RL_CLOCK0 + k's k + (k + 1) / 2, k 0-160)
+	endif
 rl_masks:
 	ld hl,rl_dots
 1:	ld a,l
@@ -1066,6 +1072,7 @@ bd_make:
 	inc h
 	inc h
 	ld b,(hl)
+	ifdef PN_SPR_MOVED
 	ld hl,o4
 	add hl,bc
 	ld c,8				; each shift's
@@ -1081,6 +1088,16 @@ bd_make:
 	pop de
 	dec c
 	jr nz,2B
+	else
+	ld hl,u4			; (PN_SPR_PLAIN: 6 j, not moved)
+	add hl,bc
+	ld b,6
+3:	ld a,(hl)
+	and d
+	ld (hl),a
+	inc hl
+	djnz 3B
+	endif
 	ld a,d				; the next row's other pattern
 	xor $77 ^ $DD
 	ld d,a
@@ -1089,6 +1106,7 @@ bd_make:
 	djnz 1B
 	BANK GAME_BANK
 	ret
+	ifdef PN_SPR_MOVED
 
 ; The sprites' pictures their rows by turns left to right and back (spr_draw's .x3, .w3, .w4):
 ; each odd row (by its place: + 3 j, 4 j from an even start, 8 for 4) the other way round;
@@ -1323,3 +1341,4 @@ tk_n:		ds 1
 tk_b:		ds 1
 tk_d:		ds 3
 tk_buf:		ds 13 * 3 + 6
+	endif

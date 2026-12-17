@@ -12,7 +12,9 @@
 ; into its place, AT_CODE), and the start's code the page $8000 has no room for (B4_CALL)
 B4_BANK		equ 4
 B4_AT		equ $F000
+	ifdef PN_SPR_MOVED
 	assert TK_AT + 16 * TK_N * 6 <= B4_AT
+	endif
 AT_LAND		equ $20
 AT_MIXED	equ $28
 AT_WATER	equ $28

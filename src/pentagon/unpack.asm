@@ -15,6 +15,7 @@ UNPACKER	equ ATARI
 	lua pass3 ; luamc-ok
 	-- the streams (and the bytes they are of) packed before this file is put over them
 	PN_RANGES = {{0xC000, 0x10000}, {0x8000, _c("code_end")}, {_c("b4_image"), _c("b4_end")}}
+	if sj.get_define("PN_SPR_PLAIN") ~= nil then PN_RANGES[4] = {_c("sp_image"), _c("sp_end")} end
 	PN_OUT, PN_BYTES = {}, {}
 	for i, r in ipairs(PN_RANGES) do
 		PN_OUT[i] = lz_pack(r[1], r[2])
@@ -46,6 +47,16 @@ up_copy
 	ld de,B4_AT
 	ld bc,B4_AT + b4_end - b4_image
 	call lz_stream
+	ifdef PN_SPR_PLAIN
+	push hl				; (PN_SPR_PLAIN) bank 7's: spr_draw (spr_plain.asm)
+	ld a,SPR_BANK | ROM_48
+	ld bc,P7FFD
+	out (c),a
+	pop hl
+	ld de,SPR_DRAW_AT
+	ld bc,SPR_DRAW_AT + sp_end - sp_image
+	call lz_stream
+	endif
 	ld a,GAME_BANK | ROM_48
 	ld bc,P7FFD
 	out (c),a

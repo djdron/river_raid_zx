@@ -540,6 +540,12 @@ int main(int argc, char **argv) {
 	{ std::vector<uint8_t> b4;   // bank 4's code (colour.asm: at $F000)
 		if (!readFile(dir + "/pn_page4.bin", b4) || b4.size() != 0x1000) { std::fprintf(stderr, "cannot read %s/pn_page4.bin\n", dir.c_str()); return 2; }
 		std::memcpy(ram + 4 * 0x4000 + 0x3000, b4.data(), 0x1000); }
+	{ std::vector<uint8_t> b7;   // (a build with its sprites not moved, cfg.inc's PN_SPR_PLAIN) bank 7's spr_draw at SPR_DRAW_AT
+		if (readFile(dir + "/pn_page7.bin", b7)) {
+			const uint16_t at = symbol(dir, "SPR_DRAW_AT");
+			if (at < 0xC000 || at + b7.size() > 0x10000) { std::fprintf(stderr, "pn_page7.bin: SPR_DRAW_AT %04X\n", at); return 2; }
+			std::memcpy(ram + 7 * 0x4000 + (at - 0xC000), b7.data(), b7.size());
+		} }
 	std::memcpy(ram + kCodeBank * 0x4000 + 0x2000, romData.data(), 0x2000);   // the cartridge at $A000
 	std::memcpy(ram + kGameBank * 0x4000, game0.data(), 0x4000);
 	comp->cpu->regPC = 0x8000;
@@ -593,7 +599,7 @@ int main(int argc, char **argv) {
 	const bool sprOn = std::getenv("PNSPRB") != nullptr;
 	const uint16_t drawLineAt = symbol(dir, "draw_line");
 	long lnCnt = 0;   // the new river lines this cycle (PNOVER's picture line, last)
-	const uint16_t sdLo = symbol(dir, "spr_draw"), sdHi = symbol(dir, "spr_draw_end"), sdOnAt = symbol(dir, "spr_draw.drawn");   // (an entry drawn: past its rows' window, sb_patch's)
+	const uint16_t sdLo = symbol(dir, "spr_draw"), sdHi = symbol(dir, "spr_draw_end"), sdOnAt = symbol(dir, "spr_draw.drawn") ? symbol(dir, "spr_draw.drawn") : symbol(dir, "spr_draw7.drawn");   // (an entry drawn: past its rows' window, sb_patch's)
 	long long spB[2] = {0, 0}, spE[2] = {0, 0}, spN[2] = {0, 0}, spCleanN[2] = {0, 0}, spSave[2] = {0, 0}, spSaveByte[2] = {0, 0}, spMask[2] = {0, 0};
 	long long curB = 0, curE = 0, curS = 0, picB = 0, picE = 0, picN = 0, picCleanN = 0, picSave = 0, picSaveByte = 0, picMask = 0;
 	auto sprEntryEnd = [&] { if (curB) { picN++; picB += curB; picE += curE; if (curB == curE) { picCleanN++; picSave += curS; } } curB = curE = curS = 0; };
@@ -850,7 +856,7 @@ int main(int argc, char **argv) {
 	// by spr_draw's entries, their rows spread over the entry's time), against the beam: the
 	// row r read from kBeam0 + 224 r for 128 ticks after the INT (Pentagon: 80 lines, 69 dots)
 	const char *beamPath = std::getenv("PNBEAM");
-	const uint16_t ppRowsAt = symbol(dir, "pp_rows"), sdEntryAt = symbol(dir, "spr_draw.drawn"), sbStubAt = symbol(dir, "sd_stub"), sbBackAt = symbol(dir, "sb_back"), picDrawAt = symbol(dir, "pic_draw");
+	const uint16_t ppRowsAt = symbol(dir, "pp_rows"), sdEntryAt = symbol(dir, "spr_draw.drawn") ? symbol(dir, "spr_draw.drawn") : symbol(dir, "spr_draw7.drawn"), sbStubAt = symbol(dir, "sd_stub"), sbBackAt = symbol(dir, "sb_back"), picDrawAt = symbol(dir, "pic_draw");
 	uint16_t sdRetAt = 0;
 	for (uint16_t a = ppEndAt; a < ppEndAt + 64; a++)
 		if ((memAt(a) == 0xCD || memAt(a) == 0xCC) && (memAt(uint16_t(a + 1)) | memAt(uint16_t(a + 2)) << 8) == symbol(dir, "spr_draw")) { sdRetAt = uint16_t(a + 3); break; }

@@ -969,6 +969,14 @@ sb_late_end:				; table)
 	endif
 sb_end:
 b4_end:
+	ifdef PN_SPR_PLAIN
+sp_image:				; (bank 7's: unpack.asm)
+	disp SPR_DRAW_AT
+	include "spr_plain.asm"
+	ent
+sp_end:
+	assert spr_draw7_end <= $10000 && sp_end <= $C000
+	endif
 LT_FROM		equ B4_AT + lt_image - b4_image
 SB_AT		equ INT_TABLE + 257
 SB_FROM		equ B4_AT + sb_image - b4_image
@@ -980,7 +988,11 @@ SB_FROM		equ B4_AT + sb_image - b4_image
 	display "late code end: ",lt_late_end
 	assert an_end <= dk_tab
 AN_FROM		equ B4_AT + an_image - b4_image
+	ifdef PN_SPR_MOVED
 AT_CODE		equ spr_draw_end	; (colour_a.asm's place, past spr_draw)
+	else
+AT_CODE		equ $A000		; (spr_draw in bank 7: spr_plain.asm)
+	endif
 AT_CA_FROM	equ B4_AT + ca_image - b4_image
 SD_FROM		equ B4_AT + sd_image - b4_image
 sd_rlo		equ $9E00		; spr_draw's: a row's first byte's low, high (+ 256; past the
@@ -1002,6 +1014,9 @@ pokey_audc:	ds 4			; AUDC1-4 (the Next's, TS-Conf's: before snd_ch, sound.asm)
 	savebin "build/pn_page2.bin",$8000,$2000
 	savebin "build/pn_page0.bin",$C000,$4000
 	savebin "build/pn_page4.bin",b4_image,$1000
+	ifdef PN_SPR_PLAIN
+	savebin "build/pn_page7.bin",sp_image,sp_end - sp_image
+	endif
 	else
 	include "unpack.asm"		; (build/pn_packed.bin, tools/mktrd.py's RIVERRAI.C)
 	endif
