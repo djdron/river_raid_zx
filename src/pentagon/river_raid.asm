@@ -146,6 +146,8 @@ PIC4_AT		equ 190000		; 14 MHz (PNTURBO=4: cycles of 1 only; the 128K's beam 1440
 PIC4_SPRITE	equ 2750
 PIC4_LINE	equ 0
 GF_TWO		equ 1
+GF_OK		equ 32
+GF_BACK		equ 64
 main_frame:
 	ei
 	halt				; (irq: the interrupts off again)
@@ -460,6 +462,8 @@ pn_128:		ds 1			; a 128K's frame: 4 (int_init; pn_waits' entries)
 gf_n1:		ds 1			; faster: cycles of 1 late, cycles of 2 late, the speed
 gf_n2:		ds 1			; measured, all along (wrapping: for a look from a debugger)
 gf_ns:		ds 1
+gf_ok:		ds 1			; cycles of 1 on time since the last cycles of 2 (gf_mid)
+gf_back:	ds 1			; the last cycles of 2's count (gf_mid)
 
 ; A cycle's first frame, with no picture (main_frame's). Faster than 3.5 MHz (gf_fast) the
 ; interrupts on till the picture (an INT before it: late). A cycle of 1 (gf_one): its frame
@@ -500,7 +504,7 @@ gf_pre:	ld a,(gf_fast)
 ; or more), then GF_TWO cycles of 2; a reset's: the speed again (gf_calq); the next cycle
 gf_mid:	ld a,(gf_one)
 	or a
-	jr z,.two
+	jp z,.two
 	ld a,(ints)
 	ld b,a
 	ld hl,0
@@ -528,6 +532,10 @@ gf_mid:	ld a,(gf_one)
 	jr .late
 .ontime	xor a
 	ld (gf_late),a
+	ld hl,gf_ok			; (up to 255)
+	inc (hl)
+	jr nz,.next
+	dec (hl)
 	jr .next
 .late	ld a,(gf_n1)
 	inc a
@@ -543,10 +551,21 @@ gf_mid:	ld a,(gf_one)
 	cp GF_LATE
 	jp nc,gf_speed
 	jr .next
-1:	xor a				; cycles of 2 for a while
-	ld (gf_one),a
-	ld a,GF_TWO
+1:	ld a,(gf_ok)			; cycles of 2 for a while: GF_TWO, twice as many as last
+	cp GF_OK			; time if fewer than GF_OK cycles of 1 were on time since
+	ld a,(gf_back)			; (heavy work goes on), up to GF_BACK
+	jr nc,2F
+	add a,a
+	cp GF_BACK + 1
+	jr c,3F
+	ld a,GF_BACK
+	jr 3F
+2:	ld a,GF_TWO
+3:	ld (gf_back),a
 	ld (gf_two),a
+	xor a
+	ld (gf_one),a
+	ld (gf_ok),a
 	call pn_waits
 .next	call gf_calq
 	jp z,gf_speed
@@ -636,7 +655,10 @@ int_init:
 pn_speed:
 	ld (gf_fast),a
 	ld (gf_one),a
+	ld a,GF_TWO
+	ld (gf_back),a
 	xor a
+	ld (gf_ok),a
 	ld (gf_three),a
 	ld (gf_late),a
 	ld (gf_before),a

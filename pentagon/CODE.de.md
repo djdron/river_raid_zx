@@ -153,6 +153,8 @@ verspäteten Zyklen von 1 und von 2 und die Messungen des Tempos werden durchgeh
 (`gf_n1`, `gf_n2`, `gf_ns`, umlaufend), zum Lesen mit einem Debugger (Bank 0, `$3ACB`–`$3ACD`);
 `pncheck` gibt sie aus.
 
+Wo Zyklen von 1 immer wieder verspätet sind (der Scorpion ZS 256 Turbo+ des Nutzers bei 7 MHz: 41 in etwa 1,5 Bildschirmen), ruckelt ein Bild abwechselnd jeden und jeden zweiten Frame stärker als bei 3,5 MHz. Daher werden die Zyklen von 2 nach einem verspäteten jedes Mal verdoppelt (bis `GF_BACK`, 64), solange seit der letzten Folge weniger als `GF_OK` (32) Zyklen von 1 pünktlich waren, danach wieder `GF_TWO`. Pentagon 1024 bei 7 MHz, der gedachte Spieler ab Brücke 50: vorher 97 verspätet, 196 Zykluswechsel, 48,4 Bilder pro Sekunde; jetzt 30, 88, 45,3. Der Scorpion mit 6 000 Takten mehr Arbeit, `-stress` ab Brücke 50: vorher 248, 498, 45,8; jetzt 38, 133, 34,5.
+
 ## Die gemeinsamen Dateien (`src/`)
 
 Für alle Rechner gleich, bis auf die Stellen unter `PNBUILD`:

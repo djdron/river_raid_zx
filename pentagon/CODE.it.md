@@ -151,6 +151,8 @@ A 7 MHz l'attesa è anche più corta di `PIC1_LINE` per ogni nuova riga del fium
 (`gf_n1`, `gf_n2`, `gf_ns`, ricominciando da capo), da leggere con un debugger (banco 0,
 `$3ACB`-`$3ACD`); `pncheck` li stampa.
 
+Dove i cicli da 1 sono in ritardo di continuo (lo Scorpion ZS 256 Turbo+ dell'utente a 7 MHz: 41 in circa uno schermo e mezzo), un'immagine alternata a ogni fotogramma e a fotogrammi alterni scatta più che a 3,5 MHz. Perciò i cicli da 2 dopo uno in ritardo raddoppiano ogni volta (fino a `GF_BACK`, 64) finché dall'ultima serie sono arrivati in tempo meno di `GF_OK` (32) cicli da 1, poi di nuovo `GF_TWO`. Pentagon 1024 a 7 MHz, il giocatore simulato dal ponte 50: prima 97 in ritardo, 196 cambi di ciclo, 48,4 immagini al secondo; ora 30, 88, 45,3. Lo Scorpion con il lavoro più pesante di 6 000 cicli, `-stress` dal ponte 50: prima 248, 498, 45,8; ora 38, 133, 34,5.
+
 ## I file condivisi (`src/`)
 
 Uguali per tutte le macchine, tranne i punti sotto `PNBUILD`:

@@ -119,6 +119,8 @@ of 1 is followed by `GF_TWO` (1) cycle of 2 (2: 47.0 pictures a second with `-st
 bridge 50, 4: 45.6; none at all: the game slowed to 45 of its frames a second and the speed was
 measured again).
 
+Where cycles of 1 are late again and again (the user's Scorpion ZS 256 Turbo+ at 7 MHz: 41 in about 1.5 screens) a picture every frame and every other in turn judders worse than 3.5 MHz. So the cycles of 2 after a late one are doubled each time (up to `GF_BACK`, 64) while fewer than `GF_OK` (32) cycles of 1 came on time since the last stretch, and back to `GF_TWO` after that. The Pentagon 1024 at 7 MHz, the made-up player from bridge 50: 97 late, 196 changes of the cycle, 48.4 pictures a second before; 30, 88, 45.3 now. The Scorpion with its work 6 000 ticks heavier, `-stress` from bridge 50: 248, 498, 45.8 before; 38, 133, 34.5 now.
+
 The speed cannot be told from a cycle's ticks: a cycle of 2 at 3.5 MHz and one of 1 at 7 have
 the same ticks to their INT, and the first INT of a cycle of 2 is lost in the picture (the
 interrupts off). So it is measured: a frame counted from one INT to the next, at the start

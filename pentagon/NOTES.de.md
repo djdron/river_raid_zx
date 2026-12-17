@@ -140,6 +140,8 @@ keines. Auf einen verspäteten Zyklus von 1 folgt `GF_TWO` (1) Zyklus von 2 (bei
 pro Sekunde mit `-stress` ab Brücke 50, bei 4: 45,6; ganz ohne: das Spiel wurde auf 45 seiner
 Frames pro Sekunde langsamer und das Tempo wurde neu gemessen).
 
+Wo Zyklen von 1 immer wieder verspätet sind (der Scorpion ZS 256 Turbo+ des Nutzers bei 7 MHz: 41 in etwa 1,5 Bildschirmen), ruckelt ein Bild abwechselnd jeden und jeden zweiten Frame stärker als bei 3,5 MHz. Daher werden die Zyklen von 2 nach einem verspäteten jedes Mal verdoppelt (bis `GF_BACK`, 64), solange seit der letzten Folge weniger als `GF_OK` (32) Zyklen von 1 pünktlich waren, danach wieder `GF_TWO`. Pentagon 1024 bei 7 MHz, der gedachte Spieler ab Brücke 50: vorher 97 verspätet, 196 Zykluswechsel, 48,4 Bilder pro Sekunde; jetzt 30, 88, 45,3. Der Scorpion mit 6 000 Takten mehr Arbeit, `-stress` ab Brücke 50: vorher 248, 498, 45,8; jetzt 38, 133, 34,5.
+
 Das Tempo lässt sich an den Takten eines Zyklus nicht ablesen: ein Zyklus von 2 bei 3,5 MHz und
 einer von 1 bei 7 haben gleich viele Takte bis zu ihrem INT, und der erste INT eines Zyklus von
 2 geht im Bild verloren (die Interrupts aus). Also wird es gemessen: ein Frame, gezählt von

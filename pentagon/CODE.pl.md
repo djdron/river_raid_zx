@@ -145,6 +145,8 @@ po niej); klatka jak w 128K przy 7 MHz, klatka Scorpiona ZS 256 Turbo+, ma włas
 cały czas (`gf_n1`, `gf_n2`, `gf_ns`, w kółko), do odczytu debuggerem (bank 0, `$3ACB`–`$3ACD`);
 `pncheck` je wypisuje.
 
+Tam, gdzie cykle z 1 spóźniają się raz za razem (Scorpion ZS 256 Turbo+ użytkownika przy 7 MHz: 41 w około półtora ekranu), obraz na przemian co klatkę i co drugą klatkę szarpie bardziej niż przy 3,5 MHz. Dlatego cykle z 2 po spóźnionym są za każdym razem podwajane (do `GF_BACK`, 64), dopóki od ostatniej serii na czas przyszło mniej niż `GF_OK` (32) cykli z 1, a potem znów `GF_TWO`. Pentagon 1024 przy 7 MHz, umowny gracz od mostu 50: było 97 spóźnień, 196 zmian cyklu, 48,4 obrazu na sekundę; teraz 30, 88, 45,3. Scorpion z pracą cięższą o 6 000 taktów, `-stress` od mostu 50: było 248, 498, 45,8; teraz 38, 133, 34,5.
+
 ## Pliki wspólne (`src/`)
 
 Takie same dla wszystkich maszyn, poza miejscami pod `PNBUILD`:

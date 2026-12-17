@@ -147,6 +147,8 @@ line of the frame (`gf_pre`: `scroll`'s low byte before the frame and after it);
 (`gf_n1`, `gf_n2`, `gf_ns`, wrapping), to be read from a debugger (bank 0, `$3ACB`-`$3ACD`);
 `pncheck` prints them.
 
+Where cycles of 1 are late again and again (the user's Scorpion ZS 256 Turbo+ at 7 MHz: 41 in about 1.5 screens) a picture every frame and every other in turn judders worse than 3.5 MHz. So the cycles of 2 after a late one are doubled each time (up to `GF_BACK`, 64) while fewer than `GF_OK` (32) cycles of 1 came on time since the last stretch, and back to `GF_TWO` after that. The Pentagon 1024 at 7 MHz, the made-up player from bridge 50: 97 late, 196 changes of the cycle, 48.4 pictures a second before; 30, 88, 45.3 now. The Scorpion with its work 6 000 ticks heavier, `-stress` from bridge 50: 248, 498, 45.8 before; 38, 133, 34.5 now.
+
 ## The shared files (`src/`)
 
 The same for all the machines but where `PNBUILD` says:

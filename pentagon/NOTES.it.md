@@ -138,6 +138,8 @@ da 1 in ritardo segue `GF_TWO` (1) ciclo da 2 (con 2: 47,0 immagini al secondo c
 ponte 50, con 4: 45,6; senza: il gioco rallentava a 45 dei suoi fotogrammi al secondo e la
 velocità veniva misurata di nuovo).
 
+Dove i cicli da 1 sono in ritardo di continuo (lo Scorpion ZS 256 Turbo+ dell'utente a 7 MHz: 41 in circa uno schermo e mezzo), un'immagine alternata a ogni fotogramma e a fotogrammi alterni scatta più che a 3,5 MHz. Perciò i cicli da 2 dopo uno in ritardo raddoppiano ogni volta (fino a `GF_BACK`, 64) finché dall'ultima serie sono arrivati in tempo meno di `GF_OK` (32) cicli da 1, poi di nuovo `GF_TWO`. Pentagon 1024 a 7 MHz, il giocatore simulato dal ponte 50: prima 97 in ritardo, 196 cambi di ciclo, 48,4 immagini al secondo; ora 30, 88, 45,3. Lo Scorpion con il lavoro più pesante di 6 000 cicli, `-stress` dal ponte 50: prima 248, 498, 45,8; ora 38, 133, 34,5.
+
 La velocità non si capisce dai cicli di un ciclo: un ciclo da 2 a 3,5 MHz e uno da 1 a 7 hanno
 gli stessi cicli fino al loro INT, e il primo INT di un ciclo da 2 si perde nell'immagine
 (interrupt spenti). Quindi si misura: un fotogramma contato da un INT al successivo, all'avvio

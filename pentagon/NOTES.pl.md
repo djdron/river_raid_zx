@@ -126,6 +126,8 @@ spóźnionych). Wcześniej, według samych sprite'ów, u wymyślonego gracza od 
 zupełnie bez nich gra zwalniała do 45 swoich klatek na sekundę i szybkość była mierzona od
 nowa).
 
+Tam, gdzie cykle z 1 spóźniają się raz za razem (Scorpion ZS 256 Turbo+ użytkownika przy 7 MHz: 41 w około półtora ekranu), obraz na przemian co klatkę i co drugą klatkę szarpie bardziej niż przy 3,5 MHz. Dlatego cykle z 2 po spóźnionym są za każdym razem podwajane (do `GF_BACK`, 64), dopóki od ostatniej serii na czas przyszło mniej niż `GF_OK` (32) cykli z 1, a potem znów `GF_TWO`. Pentagon 1024 przy 7 MHz, umowny gracz od mostu 50: było 97 spóźnień, 196 zmian cyklu, 48,4 obrazu na sekundę; teraz 30, 88, 45,3. Scorpion z pracą cięższą o 6 000 taktów, `-stress` od mostu 50: było 248, 498, 45,8; teraz 38, 133, 34,5.
+
 Po taktach cyklu szybkości nie poznać: cykl z 2 przy 3,5 MHz i cykl z 1 przy 7 mają tyle samo
 taktów do swojego INT, a pierwszy INT cyklu z 2 ginie w obrazie (przerwania wyłączone). Dlatego
 jest mierzona: klatka liczona od jednego INT do następnego, na starcie (`int_init`), raz w
