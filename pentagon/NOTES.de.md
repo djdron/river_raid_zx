@@ -276,7 +276,7 @@ Register ausgegeben (`ay_out`, `ay_shown`).
 - **Das Band** (`tools/mktap.py`, gebaut mit `-DTAPE`): der BASIC-Lader (`CLEAR`,
   `LOAD "" CODE`, `RANDOMIZE USR`) und das gepackte Programm, wie auf der Diskette; das
   Cartridge vom Band (`load_tap.asm`: LD-BYTES des ROMs, der nächste Block 8192 Bytes lang, ein
-  Header davor übersprungen). `tools/rom2tap.py` hängt dein ROM an ein Band, `tools/rom2trd.py`
+  Header davor übersprungen). `tools/rom2tap.py` hängt dein ROM an ein Band, `tools/rom2trd.py` Während das Programm lädt, ist alles schwarz (`BORDER 0`, `PAPER 0`, `INK 0`, `CLS`, `POKE 23624,0`: auch das "Bytes:" unsichtbar); während es auf das Cartridge wartet, eine Meldung auf Blau ("Insert the cassette with the cartridge River_Raid.rom"), dann wieder schwarz bis zum ersten Bild (`PNTAPSHOT=Präfix` von `pncheck`: der Bildschirm alle 100 Frames).
   an eine Diskette (TRD oder SCL).
 - **Die Arbeit des Starts**: die Bilder der Sprites, die Zeichen der Anzeige, die verschobenen
   Dekorationen, die Frames des Panzers, die umgedrehten ungeraden Zeilen der Bilder, die

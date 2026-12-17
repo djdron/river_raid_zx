@@ -304,7 +304,7 @@ rysowania: pocisk, rakieta, pocisk czołgu, 11 slotów, czołg, samolot.
   dyskietki wraca przez `lr_derr` (wyjście TR-DOS do BASIC-a przechwycone: `lr_hook`); bez pliku
   `lr_msg` i klawisz.
 - `load_tap.asm` (`-DTAPE`, wersja na taśmę): kartridż z taśmy przez LD-BYTES z ROM-u: następny
-  blok długości 8192 bajtów (nagłówek przed nim pominięty).
+  blok długości 8192 bajtów (nagłówek przed nim pominięty). W tym czasie komunikat na niebieskim (`lr_msg`, bez czekania na klawisz: `LR_NO_KEYS`), ramka niebieska między paskami; po wczytaniu od razu czarno.
 - `unpack.asm`: rozpakowywacz RIVERRAI.C (kopiowany na $6000) i strumienie spakowane przez
   `lz_pack.lua` przy budowaniu: bank 0, program, kod banku 4.
 

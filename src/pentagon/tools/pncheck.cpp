@@ -439,6 +439,14 @@ int runTape(int argc, char **argv) {
 			std::printf("frame %ld: load_rom\n", fr);
 		if (ram8 && pc == startAt && comp->cpu->regSP < 0xC000 && !starts++ && std::getenv("PNTRDLOG")) std::printf("frame %ld: the program starts\n", fr);
 		if (ram8 && pc == shownAt) { if (!shows++) firstShown = comp->tickTotal; }
+		if (const char *shot = std::getenv("PNTAPSHOT")) {   // PNTAPSHOT=prefix: the screen shown every 100 frames, prefix<frame>_b<border>.ppm
+			static long last = -1;
+			if (fr % 100 == 0 && fr != last) {
+				last = fr;
+				const std::string path = std::string(shot) + std::to_string(fr) + "_b" + std::to_string(comp->vid->brdcol) + ".ppm";
+				writeScreen(comp->mem->ramData, (comp->p7FFD & 8) ? 7 : 5, path.c_str());
+			}
+		}
 		if (shows) snow += comp->snowHits;
 		else if (starts) snowStart += comp->snowHits;
 		comp->snowHits = 0;

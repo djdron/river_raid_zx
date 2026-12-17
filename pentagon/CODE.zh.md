@@ -265,7 +265,7 @@
   RIVERRAI.D（大小写均可）并读到 $A000；磁盘错误通过 `lr_derr` 返回（TR-DOS 返回 BASIC 的出口被截获：
   `lr_hook`）；没有文件时 `lr_msg` 并等待按键。
 - `load_tap.asm`（`-DTAPE`，磁带的构建）：用 ROM 的 LD-BYTES 从磁带读卡带：下一个 8192 字节的块
-  （其前面的文件头跳过）。
+  （其前面的文件头跳过）。等待时蓝底显示提示（`lr_msg`，不等按键：`LR_NO_KEYS`），条纹之间边框为蓝色；读完立即变黑。
 - `unpack.asm`：RIVERRAI.C 的解压器（复制到 $6000），以及构建时由 `lz_pack.lua` 压缩的数据流：bank 0、
   程序、bank 4 的代码。
 

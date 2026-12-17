@@ -274,7 +274,7 @@ cambiaron (`ay_out`, `ay_shown`).
 - **La cinta** (`tools/mktap.py`, compilada con `-DTAPE`): el cargador en BASIC (`CLEAR`,
   `LOAD "" CODE`, `RANDOMIZE USR`) y el programa empaquetado, como en el disco; el cartucho
   desde la cinta (`load_tap.asm`: LD-BYTES de la ROM, el bloque siguiente de 8192 bytes, una
-  cabecera antes de él se salta). `tools/rom2tap.py` añade tu ROM a una cinta, `tools/rom2trd.py`
+  cabecera antes de él se salta). `tools/rom2tap.py` añade tu ROM a una cinta, `tools/rom2trd.py` Mientras el programa carga todo está negro (`BORDER 0`, `PAPER 0`, `INK 0`, `CLS`, `POKE 23624,0`: tampoco se ve el "Bytes:"); mientras espera el cartucho, un mensaje sobre azul ("Insert the cassette with the cartridge River_Raid.rom"), luego negro otra vez hasta la primera imagen (`PNTAPSHOT=prefijo` de `pncheck`: la pantalla cada 100 fotogramas).
   a un disco (TRD o SCL).
 - **El trabajo del arranque**: las imágenes de los sprites, los caracteres del panel, las
   decoraciones desplazadas, los fotogramas del tanque, las líneas impares de las imágenes

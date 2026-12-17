@@ -4,7 +4,8 @@ its flag (0 a header, $FF data), its bytes, their XOR with the flag.
 
 usage: mktap.py <build dir> <out.tap> [River_Raid.rom]
 
-Its files: "RiverRaid" (BASIC, LINE 10: CLEAR 24575: LOAD "" CODE: RANDOMIZE USR unpack),
+Its files: "RiverRaid" (BASIC, LINE 10: CLEAR 24575: BORDER 0: POKE 23624,0: PAPER 0: INK 0:
+CLS: LOAD "" CODE: RANDOMIZE USR unpack: all black while the program loads, its "Bytes:" too),
 "RiverRaid" (CODE: the build dir's pn_packed.bin at game.sym's unpack: the program and the
 game packed, unpack.asm); with a ROM also "River_Raid" (CODE 40960,8192), which the program
 loads itself (load_tap.asm: the next block 8192 bytes long, with a header or without). A tape
@@ -27,7 +28,12 @@ def basic_line(num, body):
 
 def loader(start):
     CLEAR, RANDOMIZE, USR, LOAD, CODE = 0xFD, 0xF9, 0xC0, 0xEF, 0xAF
+    BORDER, POKE, PAPER, INK, CLS = 0xE7, 0xF4, 0xDA, 0xD9, 0xFB
+    zero = b"0" + basic_number(0)
     return basic_line(10, bytes([CLEAR]) + b"24575" + basic_number(24575) + b":"
+                      + bytes([BORDER]) + zero + b":"
+                      + bytes([POKE]) + b"23624" + basic_number(23624) + b"," + zero + b":"
+                      + bytes([PAPER]) + zero + b":" + bytes([INK]) + zero + b":" + bytes([CLS]) + b":"
                       + bytes([LOAD]) + b'""' + bytes([CODE]) + b":"
                       + bytes([RANDOMIZE, USR]) + str(start).encode() + basic_number(start))
 

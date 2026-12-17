@@ -312,7 +312,7 @@ byte, desplazamiento (0-7), para la bala el suyo, ancho (3, 4, 7; 1: simple con 
   $A000; un error del disco vuelve mediante `lr_derr` (la salida de TR-DOS al BASIC interceptada:
   `lr_hook`); sin el archivo, `lr_msg` y una tecla.
 - `load_tap.asm` (`-DTAPE`, la compilación de la cinta): el cartucho desde la cinta con LD-BYTES
-  de la ROM: el bloque siguiente de 8192 bytes (una cabecera antes de él se salta).
+  de la ROM: el bloque siguiente de 8192 bytes (una cabecera antes de él se salta). Mientras tanto el mensaje sobre azul (`lr_msg`, sin esperar una tecla: `LR_NO_KEYS`), el borde azul entre las franjas; cargado, negro enseguida.
 - `unpack.asm`: el descompresor de RIVERRAI.C (copiado a $6000) y los flujos comprimidos por
   `lz_pack.lua` en la compilación: banco 0, el programa, el código del banco 4.
 

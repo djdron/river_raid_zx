@@ -188,7 +188,7 @@ Xpeccy+ の Pentagon 1024 には 7 MHz ターボ（Alt+T）がある：プロセ
 - **テープ**（`tools/mktap.py`、`-DTAPE` でビルド）：BASIC のローダー（`CLEAR`、`LOAD "" CODE`、
   `RANDOMIZE USR`）とパックしたプログラム、ディスクと同じ；カートリッジはテープから
   （`load_tap.asm`：ROM の LD-BYTES、次の 8192 バイトのブロック、その前のヘッダーは飛ばす）。
-  `tools/rom2tap.py` は ROM をテープに、`tools/rom2trd.py` はディスク（TRD か SCL）に追加する。
+  `tools/rom2tap.py` は ROM をテープに、`tools/rom2trd.py` はディスク（TRD か SCL）に追加する。プログラムの読み込み中はすべて黒（`BORDER 0`、`PAPER 0`、`INK 0`、`CLS`、`POKE 23624,0`：「Bytes:」も見えない）；カートリッジを待つ間は青地にメッセージ（「Insert the cassette with the cartridge River_Raid.rom」）、その後最初の画像までまた黒（`pncheck` の `PNTAPSHOT=接頭辞`：100 フレームごとに画面）。
 - **起動の処理**：スプライトの画像、パネルの文字、ずらした装飾、戦車のフレーム、画像の奇数ラインの
   反転、ディザの橋；次にバンク 4 のコードを所定の場所に置き（`at_install`：`spr_draw`、色のコード、
   AY のノイズ）、最後に `lt_install` が起動に不要なコード（`render_late.asm`：単純なラインのコード、

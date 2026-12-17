@@ -313,7 +313,7 @@ Panzer, Flugzeug.
   $A000 gelesen; ein Diskettenfehler kommt über `lr_derr` zurück (der Rücksprung von TR-DOS ins
   BASIC abgefangen: `lr_hook`); ohne die Datei `lr_msg` und eine Taste.
 - `load_tap.asm` (`-DTAPE`, der Build fürs Band): das Cartridge vom Band über LD-BYTES des ROMs:
-  der nächste Block 8192 Bytes lang (ein Header davor übersprungen).
+  der nächste Block 8192 Bytes lang (ein Header davor übersprungen). Währenddessen die Meldung auf Blau (`lr_msg`, ohne auf eine Taste zu warten: `LR_NO_KEYS`), der Rand blau zwischen den Streifen; geladen, sofort schwarz.
 - `unpack.asm`: der Entpacker von RIVERRAI.C (nach $6000 kopiert) und die beim Build von
   `lz_pack.lua` gepackten Ströme: Bank 0, das Programm, der Code von Bank 4.
 

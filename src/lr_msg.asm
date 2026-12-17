@@ -1,7 +1,8 @@
 ; The lines at HL (each its row, then its text, 0; $FF the end) in the middle of screen A, as
 ; the Atari's text screen shows it: its OS font (font.inc), cyan on blue, the border blue too.
-; Then until a key is pressed (all of them up first). The port's lr_msg: HL pushed, the
-; ULA's screen shown, its border blue, then on here (lr_lines)
+; Then until a key is pressed (all of them up first; LR_NO_KEYS: not, the Pentagon's tape
+; loads on under it). The port's lr_msg: HL pushed, the ULA's screen shown, its border blue,
+; then on here (lr_lines)
 lr_lines:
 	ld hl,$4000			; the screen: paper, its attributes cyan on blue
 	ld de,$4001
@@ -14,7 +15,7 @@ lr_lines:
 	pop hl
 .line	ld a,(hl)			; its row (0-23), then its text, centred
 	cp $FF
-	jr z,.keys
+	jr z,lr_keys
 	inc hl
 	ld b,a
 	push hl
@@ -69,11 +70,15 @@ lr_lines:
 	inc e
 	pop hl
 	jr .char
-.keys	xor a				; all up, then one down
+lr_keys:
+	ifdef LR_NO_KEYS
+	ret
+	endif
+.up	xor a				; all up, then one down
 	in a,($FE)
 	cpl
 	and $1F
-	jr nz,.keys
+	jr nz,.up
 1:	xor a
 	in a,($FE)
 	cpl

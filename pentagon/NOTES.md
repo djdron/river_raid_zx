@@ -245,7 +245,7 @@ game's frames, only the registers that changed are put out (`ay_out`, `ay_shown`
 - **The tape** (`tools/mktap.py`, built with `-DTAPE`): the BASIC loader (`CLEAR`, `LOAD "" CODE`,
   `RANDOMIZE USR`) and the packed program, as on the disk; the cartridge from the tape
   (`load_tap.asm`: the ROM's LD-BYTES, the next block 8192 bytes long, a header before it passed
-  over). `tools/rom2tap.py` adds your ROM to a tape, `tools/rom2trd.py` to a disk (TRD or SCL).
+  over). `tools/rom2tap.py` adds your ROM to a tape, `tools/rom2trd.py` to a disk (TRD or SCL). While the program loads all is black (`BORDER 0`, `PAPER 0`, `INK 0`, `CLS`, `POKE 23624,0`: the "Bytes:" unseen too); while it waits for the cartridge, a message on blue ("Insert the cassette with the cartridge River_Raid.rom"), then black again till the first picture (`pncheck`'s `PNTAPSHOT=prefix`: the screen every 100 frames).
 - **The start's work**: the sprites' pictures, the panel's characters, the decorations made
   moved, the tank's frames, the pictures' odd rows turned, the bridge dithered; then bank 4's
   code is put in place (`at_install`: `spr_draw`, the colours' code, the AY's noise), and last

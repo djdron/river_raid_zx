@@ -272,7 +272,7 @@ rumore: un ronzio. Dopo ogni fotogramma di gioco escono solo i registri cambiati
 - **Il nastro** (`tools/mktap.py`, costruito con `-DTAPE`): il caricatore BASIC (`CLEAR`,
   `LOAD "" CODE`, `RANDOMIZE USR`) e il programma impacchettato, come sul disco; la cartuccia
   dal nastro (`load_tap.asm`: LD-BYTES della ROM, il blocco seguente lungo 8192 byte, un header
-  prima saltato). `tools/rom2tap.py` aggiunge la tua ROM a un nastro, `tools/rom2trd.py` a un
+  prima saltato). `tools/rom2tap.py` aggiunge la tua ROM a un nastro, `tools/rom2trd.py` a un Mentre il programma si carica tutto è nero (`BORDER 0`, `PAPER 0`, `INK 0`, `CLS`, `POKE 23624,0`: anche il "Bytes:" non si vede); mentre aspetta la cartuccia, un messaggio sul blu ("Insert the cassette with the cartridge River_Raid.rom"), poi di nuovo nero fino alla prima immagine (`PNTAPSHOT=prefisso` di `pncheck`: lo schermo ogni 100 fotogrammi).
   disco (TRD o SCL).
 - **Il lavoro dell'avvio**: le immagini degli sprite, i caratteri del pannello, le decorazioni
   spostate, i fotogrammi del carro, le righe dispari delle immagini rovesciate, il ponte retinato;

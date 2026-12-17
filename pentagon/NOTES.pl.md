@@ -252,7 +252,7 @@ więcej na tej samej wysokości co na Atari. Rakieta (4-bitowy licznik POKEY) to
 - **Taśma** (`tools/mktap.py`, budowana z `-DTAPE`): loader w BASIC-u (`CLEAR`, `LOAD "" CODE`,
   `RANDOMIZE USR`) i spakowany program, jak na dysku; kartridż z taśmy (`load_tap.asm`:
   LD-BYTES z ROM-u, następny blok długości 8192 bajtów, nagłówek przed nim pominięty).
-  `tools/rom2tap.py` dopisuje twój ROM na taśmę, `tools/rom2trd.py` na dysk (TRD lub SCL).
+  `tools/rom2tap.py` dopisuje twój ROM na taśmę, `tools/rom2trd.py` na dysk (TRD lub SCL). Gdy wczytuje się program, wszystko jest czarne (`BORDER 0`, `PAPER 0`, `INK 0`, `CLS`, `POKE 23624,0`: „Bytes:” też niewidoczne); gdy czeka na kartridż, komunikat na niebieskim („Insert the cassette with the cartridge River_Raid.rom”), potem znów czarno do pierwszego obrazu (`PNTAPSHOT=prefiks` w `pncheck`: ekran co 100 klatek).
 - **Praca startu**: obrazki sprite'ów, znaki panelu, przesunięte dekoracje, klatki czołgu,
   odwrócone nieparzyste linie obrazków, most z ditheringiem; potem kod banku 4 trafia na swoje
   miejsce (`at_install`: `spr_draw`, kod koloru, szum AY), a na końcu `lt_install` kopiuje kod

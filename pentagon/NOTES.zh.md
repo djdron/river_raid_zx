@@ -162,7 +162,7 @@ Xpeccy+ 的 Pentagon 1024 有 7 MHz 加速（Alt+T）：处理器快一倍，帧
 - **磁带**（`tools/mktap.py`，用 `-DTAPE` 构建）：BASIC 加载器（`CLEAR`、`LOAD "" CODE`、
   `RANDOMIZE USR`）和打包的程序，与磁盘上相同；卡带从磁带读取（`load_tap.asm`：ROM 的 LD-BYTES，
   下一个 8192 字节的块，其前面的文件头跳过）。`tools/rom2tap.py` 把你的 ROM 追加到磁带，
-  `tools/rom2trd.py` 追加到磁盘（TRD 或 SCL）。
+  `tools/rom2trd.py` 追加到磁盘（TRD 或 SCL）。程序读入时全黑（`BORDER 0`、`PAPER 0`、`INK 0`、`CLS`、`POKE 23624,0`：“Bytes:”也看不见）；等卡带时蓝底显示提示（“Insert the cassette with the cartridge River_Raid.rom”），之后再变黑直到第一幅画面（`pncheck` 的 `PNTAPSHOT=前缀`：每 100 帧存一次屏幕）。
 - **启动的工作**：精灵图像、面板字符、移位后的装饰、坦克的帧、图像奇数行的反转、抖动的桥；然后 bank 4
   的代码就位（`at_install`：`spr_draw`、颜色代码、AY 噪声），最后 `lt_install` 把启动不需要的代码
   （`render_late.asm`：简单行的代码、行上的装饰、`sd_base`、`pl_base`）复制到启动代码自身之上。屏幕

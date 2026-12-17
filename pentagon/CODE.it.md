@@ -311,7 +311,7 @@ aereo.
   errore del disco torna tramite `lr_derr` (l'uscita del TR-DOS al BASIC intercettata: `lr_hook`);
   senza il file `lr_msg` e un tasto.
 - `load_tap.asm` (`-DTAPE`, la build del nastro): la cartuccia dal nastro con LD-BYTES della ROM:
-  il blocco seguente lungo 8192 byte (un header prima saltato).
+  il blocco seguente lungo 8192 byte (un header prima saltato). Intanto il messaggio sul blu (`lr_msg`, senza attendere un tasto: `LR_NO_KEYS`), il bordo blu tra le strisce; caricato, subito nero.
 - `unpack.asm`: il decompressore di RIVERRAI.C (copiato a $6000) e i flussi compressi da
   `lz_pack.lua` nella compilazione: banco 0, il programma, il codice del banco 4.
 

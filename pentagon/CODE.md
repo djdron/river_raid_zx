@@ -305,7 +305,7 @@ the order drawn: the bullet, the missile, the shell, the 11 slots, the tank, the
   back through `lr_derr` (TR-DOS's way to BASIC hooked: `lr_hook`); without it `lr_msg` and a
   key.
 - `load_tap.asm` (`-DTAPE`, the tape's build): the cartridge from the tape by the ROM's LD-BYTES:
-  the next block 8192 bytes long (a header before it passed over).
+  the next block 8192 bytes long (a header before it passed over). Meanwhile the message on blue (`lr_msg`, no key waited for: `LR_NO_KEYS`), the border blue between the stripes; loaded, black at once.
 - `unpack.asm`: RIVERRAI.C's unpacker (copied to $6000) and the streams packed by
   `lz_pack.lua` while assembling: bank 0, the program, bank 4's code.
 
