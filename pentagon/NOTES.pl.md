@@ -130,6 +130,8 @@ Tam, gdzie cykle z 1 spóźniają się raz za razem (Scorpion ZS 256 Turbo+ uży
 
 Następnie początek przesunięto o 2 000 taktów wcześniej (`PIC1_AT` 77 000; w Scorpionie o 1 000: `PIC1_AT` minus 19 200). To, co ze rozrzutu pracy zostaje po sprite'ach i nowych liniach, dzieli się na wiele procedur (cyfry wyniku, dekoracje rzeki, zderzenia, brzegi), żadna nie daje nawet dziesiątej części, więc kilka liczników nie da lepszego oszacowania pracy; przy równie rzadkich rozdartych obrazach (0,2%) wcześniej zaczynać nie można. Spóźnione cykle z 1 przy 7 MHz, umowny gracz od mostu 50 (3 000 klatek): Pentagon 1024 30 → 17, Scorpion 19 → 14.
 
+Pojedynczy spóźniony cykl z 1 (`GF_OK` na czas od poprzedniego) nie włącza już cyklu z 2: cykle z 1 idą dalej od doliczonego INT (jego obraz pokazany o klatkę dłużej, nie o dwie), ich obrazy o `GF_ADV` (2 500) taktów wcześniej, aż znów `GF_OK` będzie na czas. Drugie spóźnienie w tym czasie: cykle z 2 jak dotąd. Obrazy co 3 klatki przy 7 MHz od mostu 50 (3 000 klatek, `-stress` / umowny gracz): Pentagon 1024 27 / 17 → 14 / 12, Scorpion 20 / 14 → 11 / 11; zaczętych przed swoim oknem 0,2–0,7%.
+
 Po taktach cyklu szybkości nie poznać: cykl z 2 przy 3,5 MHz i cykl z 1 przy 7 mają tyle samo
 taktów do swojego INT, a pierwszy INT cyklu z 2 ginie w obrazie (przerwania wyłączone). Dlatego
 jest mierzona: klatka liczona od jednego INT do następnego, na starcie (`int_init`), raz w

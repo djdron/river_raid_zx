@@ -144,6 +144,8 @@ Wo Zyklen von 1 immer wieder verspätet sind (der Scorpion ZS 256 Turbo+ des Nut
 
 Danach wurde der Beginn 2 000 Takte vorverlegt (`PIC1_AT` 77 000; beim Scorpion 1 000: `PIC1_AT` weniger 19 200). Was Sprites und neue Zeilen von der Streuung der Arbeit übrig lassen, verteilt sich auf viele Routinen (die Ziffern der Punkte, die Dekorationen des Flusses, Kollisionen, die Ufer), keine davon ein Zehntel, so dass einige Zähler keine bessere Schätzung der Arbeit geben; bei ebenso wenigen zerrissenen Bildern (0,2 %) kann der Beginn nicht früher liegen. Verspätete Zyklen von 1 bei 7 MHz, der gedachte Spieler ab Brücke 50 (3 000 Frames): Pentagon 1024 30 → 17, Scorpion 19 → 14.
 
+Ein einzelner verspäteter Zyklus von 1 (`GF_OK` pünktlich seit dem letzten) bringt keinen Zyklus von 2 mehr: Zyklen von 1 gehen vom gezählten INT an weiter (sein Bild einen Frame länger gezeigt, nicht zwei), ihre Bilder `GF_ADV` (2 500) Takte früher, bis wieder `GF_OK` pünktlich sind. Ein zweiter verspäteter in dieser Zeit: Zyklen von 2 wie bisher. Bilder 3 Frames auseinander bei 7 MHz ab Brücke 50 (3 000 Frames, `-stress` / der gedachte Spieler): Pentagon 1024 27 / 17 → 14 / 12, Scorpion 20 / 14 → 11 / 11; vor ihrem Fenster begonnen: 0,2–0,7 %.
+
 Das Tempo lässt sich an den Takten eines Zyklus nicht ablesen: ein Zyklus von 2 bei 3,5 MHz und
 einer von 1 bei 7 haben gleich viele Takte bis zu ihrem INT, und der erste INT eines Zyklus von
 2 geht im Bild verloren (die Interrupts aus). Also wird es gemessen: ein Frame, gezählt von

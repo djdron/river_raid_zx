@@ -123,6 +123,8 @@ Where cycles of 1 are late again and again (the user's Scorpion ZS 256 Turbo+ at
 
 The start was then moved 2 000 ticks earlier (`PIC1_AT` 77 000; the Scorpion's 1 000: `PIC1_AT` less 19 200). What the sprites and the new lines leave of the work's spread is shared by many routines (the score's digits, the river's decorations, collisions, the banks), none of them a tenth of it, so a few counts give no better guess of the work; with as few torn pictures (0.2%) the start can be no earlier. Late cycles of 1 at 7 MHz, the made-up player from bridge 50 (3 000 frames): the Pentagon 1024 30 → 17, the Scorpion 19 → 14.
 
+A late cycle of 1 alone (`GF_OK` on time since the last) brings no cycle of 2 any more: cycles of 1 go on from the INT counted (its picture shown one frame more, not two), their pictures `GF_ADV` (2 500) ticks sooner until `GF_OK` are on time again. A second late one in that time: cycles of 2 as before. Pictures 3 frames apart at 7 MHz from bridge 50 (3 000 frames, `-stress` / the made-up player): the Pentagon 1024 27 / 17 → 14 / 12, the Scorpion 20 / 14 → 11 / 11; started before their windows: 0.2-0.7%.
+
 The speed cannot be told from a cycle's ticks: a cycle of 2 at 3.5 MHz and one of 1 at 7 have
 the same ticks to their INT, and the first INT of a cycle of 2 is lost in the picture (the
 interrupts off). So it is measured: a frame counted from one INT to the next, at the start

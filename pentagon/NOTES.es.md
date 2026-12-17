@@ -142,6 +142,8 @@ Donde los ciclos de 1 llegan tarde una y otra vez (el Scorpion ZS 256 Turbo+ del
 
 Luego el inicio se adelantó 2 000 ciclos (`PIC1_AT` 77 000; en el Scorpion 1 000: `PIC1_AT` menos 19 200). Lo que queda de la dispersión del trabajo tras los sprites y las líneas nuevas se reparte entre muchas rutinas (las cifras de la puntuación, las decoraciones del río, las colisiones, las orillas), ninguna con una décima parte, así que unos pocos contadores no dan una mejor estimación del trabajo; con tan pocas imágenes rotas (0,2%) el inicio no puede adelantarse más. Ciclos de 1 tardíos a 7 MHz, el jugador simulado desde el puente 50 (3 000 fotogramas): Pentagon 1024 30 → 17, Scorpion 19 → 14.
 
+Un ciclo de 1 tardío aislado (`GF_OK` a tiempo desde el último) ya no trae un ciclo de 2: los ciclos de 1 siguen desde el INT contado (su imagen se muestra un fotograma más, no dos), sus imágenes `GF_ADV` (2 500) ciclos antes hasta que vuelvan a ser `GF_OK` a tiempo. Un segundo tardío en ese tiempo: ciclos de 2 como antes. Imágenes a 3 fotogramas a 7 MHz desde el puente 50 (3 000 fotogramas, `-stress` / el jugador simulado): Pentagon 1024 27 / 17 → 14 / 12, Scorpion 20 / 14 → 11 / 11; empezadas antes de su ventana: 0,2–0,7%.
+
 La velocidad no se ve en los ciclos de reloj de un ciclo: un ciclo de 2 a 3,5 MHz y uno de 1 a 7
 tienen los mismos ciclos hasta su INT, y el primer INT de un ciclo de 2 se pierde en la imagen
 (interrupciones desactivadas). Así que se mide: un fotograma contado de un INT al siguiente, en

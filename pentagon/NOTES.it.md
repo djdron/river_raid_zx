@@ -142,6 +142,8 @@ Dove i cicli da 1 sono in ritardo di continuo (lo Scorpion ZS 256 Turbo+ dell'ut
 
 Poi l'inizio è stato anticipato di 2 000 cicli (`PIC1_AT` 77 000; sullo Scorpion di 1 000: `PIC1_AT` meno 19 200). Quanto della variabilità del lavoro resta dopo gli sprite e le nuove linee si divide fra molte routine (le cifre del punteggio, le decorazioni del fiume, le collisioni, le rive), nessuna con un decimo, quindi pochi contatori non danno una stima migliore del lavoro; con altrettante poche immagini strappate (0,2%) l'inizio non può essere anticipato oltre. Cicli da 1 in ritardo a 7 MHz, il giocatore simulato dal ponte 50 (3 000 fotogrammi): Pentagon 1024 30 → 17, Scorpion 19 → 14.
 
+Un ciclo da 1 in ritardo isolato (`GF_OK` in tempo dall'ultimo) non porta più un ciclo da 2: i cicli da 1 proseguono dall'INT contato (la sua immagine mostrata un fotogramma in più, non due), le loro immagini `GF_ADV` (2 500) cicli prima finché `GF_OK` non sono di nuovo in tempo. Un secondo ritardo in quel tempo: cicli da 2 come prima. Immagini a 3 fotogrammi di distanza a 7 MHz dal ponte 50 (3 000 fotogrammi, `-stress` / il giocatore simulato): Pentagon 1024 27 / 17 → 14 / 12, Scorpion 20 / 14 → 11 / 11; iniziate prima della loro finestra: 0,2–0,7%.
+
 La velocità non si capisce dai cicli di un ciclo: un ciclo da 2 a 3,5 MHz e uno da 1 a 7 hanno
 gli stessi cicli fino al loro INT, e il primo INT di un ciclo da 2 si perde nell'immagine
 (interrupt spenti). Quindi si misura: un fotogramma contato da un INT al successivo, all'avvio

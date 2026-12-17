@@ -148,6 +148,7 @@ PIC4_LINE	equ 0
 GF_TWO		equ 1
 GF_OK		equ 32
 GF_BACK		equ 64
+GF_ADV		equ 2500		; (after a late cycle of 1 alone: the next ones' pictures sooner)
 main_frame:
 	ei
 	halt				; (irq: the interrupts off again)
@@ -186,7 +187,13 @@ pic_spr	ld de,-PIC_SPRITE / 26		; (pn_waits': a cycle of 1's more)
 2:	add hl,de
 	jr nc,4F
 	djnz 2B
-3:	ld a,h				; (none left: no wait, not 65536 of them)
+3:	ld de,(gf_adv)			; (after a late one: sooner)
+	ld a,d
+	or e
+	jr z,5F
+	add hl,de
+	jr nc,4F
+5:	ld a,h				; (none left: no wait, not 65536 of them)
 	or l
 	jr z,4F
 6:	dec hl
@@ -464,6 +471,7 @@ gf_n2:		ds 1			; measured, all along (wrapping: for a look from a debugger)
 gf_ns:		ds 1
 gf_ok:		ds 1			; cycles of 1 on time since the last cycles of 2 (gf_mid)
 gf_back:	ds 1			; the last cycles of 2's count (gf_mid)
+gf_adv:		dw 0			; the wait less (-GF_ADV / 26 or 0: gf_mid)
 
 ; A cycle's first frame, with no picture (main_frame's). Faster than 3.5 MHz (gf_fast) the
 ; interrupts on till the picture (an INT before it: late). A cycle of 1 (gf_one): its frame
@@ -532,10 +540,15 @@ gf_mid:	ld a,(gf_one)
 	jr .late
 .ontime	xor a
 	ld (gf_late),a
-	ld hl,gf_ok			; (up to 255)
+	ld hl,gf_ok			; (up to 255; GF_OK on time: no sooner)
 	inc (hl)
-	jr nz,.next
+	jr nz,1F
 	dec (hl)
+1:	ld a,(hl)
+	cp GF_OK
+	jr nz,.next
+	ld hl,0
+	ld (gf_adv),hl
 	jr .next
 .late	ld a,(gf_n1)
 	inc a
@@ -551,21 +564,29 @@ gf_mid:	ld a,(gf_one)
 	cp GF_LATE
 	jp nc,gf_speed
 	jr .next
-1:	ld a,(gf_ok)			; cycles of 2 for a while: GF_TWO, twice as many as last
-	cp GF_OK			; time if fewer than GF_OK cycles of 1 were on time since
-	ld a,(gf_back)			; (heavy work goes on), up to GF_BACK
-	jr nc,2F
+1:	ld a,(gf_ok)			; a late one alone (GF_OK cycles of 1 on time since the last):
+	cp GF_OK			; cycles of 1 on from the INT counted (its picture shown a
+	ld a,0				; frame more); else cycles of 2 for a while: GF_TWO, then
+	jr nc,3F			; twice as many as last time (heavy work goes on), up to
+	ld a,(gf_back)			; GF_BACK
 	add a,a
-	cp GF_BACK + 1
+	jr nz,2F
+	ld a,GF_TWO
+2:	cp GF_BACK + 1
 	jr c,3F
 	ld a,GF_BACK
-	jr 3F
-2:	ld a,GF_TWO
 3:	ld (gf_back),a
+	ld hl,gf_ok
+	ld (hl),0
+	ld hl,-GF_ADV / 26		; (alone: the next pictures sooner; else none)
+	or a
+	jr z,4F
+	ld hl,0
+4:	ld (gf_adv),hl
+	jr z,.next
 	ld (gf_two),a
 	xor a
 	ld (gf_one),a
-	ld (gf_ok),a
 	call pn_waits
 .next	call gf_calq
 	jp z,gf_speed
@@ -655,13 +676,15 @@ int_init:
 pn_speed:
 	ld (gf_fast),a
 	ld (gf_one),a
-	ld a,GF_TWO
-	ld (gf_back),a
 	xor a
-	ld (gf_ok),a
+	ld (gf_back),a
 	ld (gf_three),a
+	ld (gf_adv),a
+	ld (gf_adv + 1),a
 	ld (gf_late),a
 	ld (gf_before),a
+	dec a				; (the first late one alone)
+	ld (gf_ok),a
 ; The pictures' times by the machine, the speed and the cycle (pn_tab): the wait before a
 ; picture (pic_at, pic_atb: from the frame's INT, after a cycle of 1's frame or a cycle of 2's
 ; first frame), an all black picture's padding (pd_pad: none faster than 3.5 MHz)
