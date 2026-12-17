@@ -70,10 +70,10 @@ Sloty 8K ($0000, $2000, … $E000) i strony w nich:
 | 3 | $6000–$7FFF | 12: bufory (`sprite_list`: `spr_deco`, `spr_obj`, `spr_pl`; `copper_list`, `ov_exp2`/`ov_exp4` (punkty bajtu poszerzone, `dh_obj`), przerwy krawędzi `eg_*` (`ds_edge_test`), pierścień DAC pod $7C00); `dh_pf` pod $7A00 (`P12_CODE`, kopiowany przy starcie ze strony 7: brak miejsca w stronie 6) | tylko przy starcie: 7 (`panel_init`, `sound_init7`, `load_rom`). **Nigdy, gdy gra dźwięk**: DMA czyta pierścień przez ten slot |
 | 4 | $8000–$9FFF | 4: kod | — |
 | 5 | $A000–$BFFF | 5: kartridż, wczytany z River_Raid.rom | — |
-| 6 | $C000–$DFFF | 6: kod | — |
+| 6 | $C000–$DFFF | 6: kod; $DE00–$DFFF miejsca wiersza według taktu (`rl_slo`, render.asm) | — |
 | 7 | $E000–$FFFF | 1: zmienne, tablice (wśród nich przerwy brzegu `bg_*`), stos (od $0000 w dół, ponad $FF00) | — |
 
-Strona 4 kończy się pod ~$9B79 (z $A000), strona 6 pod ~$D4C0 (z $E000), strona 7 pod ~$6DDC
+Strona 4 kończy się pod ~$9A2C (z $A000), strona 6 pod ~$DAF4 (z $DE00), strona 7 pod ~$6DF5
 (budowanie je wypisuje): zniknięcie rozkładu DLI, pamięci ekranu i pamięci podręcznej sprite'ów
 zostawiło miejsce. Przenoszenie kodu między stronami to sposób, w jaki znajdowano miejsce
 wcześniej (`display_objs.asm` stał w luce przed wyrównaniem palety w stronie 4, teraz na jej

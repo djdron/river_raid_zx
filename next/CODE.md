@@ -70,10 +70,10 @@ stand for `panel_init` in page 7 at the same addresses, which runs once at the s
 | 3 | $6000–$7FFF | 12: buffers (`sprite_list`: `spr_deco`, `spr_obj`, `spr_pl`; `copper_list`, `ov_exp2`/`ov_exp4` (a byte's dots widened, `dh_obj`), the edge's gaps `eg_*` (`ds_edge_test`), the DAC's ring at $7C00); `dh_pf` at $7A00 (`P12_CODE`, copied from page 7 at the start: no room in page 6) | only at the start: 7 (`panel_init`, `sound_init7`, `load_rom`). **Never while the sound plays**: the DMA reads the ring through this slot |
 | 4 | $8000–$9FFF | 4: code | — |
 | 5 | $A000–$BFFF | 5: the cartridge, read from River_Raid.rom | — |
-| 6 | $C000–$DFFF | 6: code | — |
+| 6 | $C000–$DFFF | 6: code; $DE00–$DFFF the row's slots by clock (`rl_slo`, render.asm) | — |
 | 7 | $E000–$FFFF | 1: variables, tables (the bank's gaps `bg_*` among them), the stack (from $0000 down to above $FF00) | — |
 
-Page 4 ends at ~$9B79 (of $A000), page 6 at ~$D4C0 (of $E000), page 7 at ~$6DDC (the build
+Page 4 ends at ~$9A2C (of $A000), page 6 at ~$DAF4 (of $DE00), page 7 at ~$6DF5 (the build
 prints these): the DLI's schedule, screen memory and the sprites' cache gone left room. Moving code between pages is how room was
 found before (`display_objs.asm` sat in the gap before the palette's alignment in page 4, now at its end).
 

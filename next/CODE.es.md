@@ -71,10 +71,10 @@ Slots de 8K ($0000, $2000, … $E000) y las páginas que contienen:
 | 3 | $6000–$7FFF | 12: búferes (`sprite_list`: `spr_deco`, `spr_obj`, `spr_pl`; `copper_list`, `ov_exp2`/`ov_exp4` (los puntos de un byte ensanchados, `dh_obj`), los huecos del borde `eg_*` (`ds_edge_test`), el anillo del DAC en $7C00); `dh_pf` en $7A00 (`P12_CODE`, copiado de la página 7 al arrancar: sin sitio en la página 6) | solo al arrancar: 7 (`panel_init`, `sound_init7`, `load_rom`). **Nunca mientras suena el sonido**: el DMA lee el anillo a través de este slot |
 | 4 | $8000–$9FFF | 4: código | — |
 | 5 | $A000–$BFFF | 5: el cartucho, leído de River_Raid.rom | — |
-| 6 | $C000–$DFFF | 6: código | — |
+| 6 | $C000–$DFFF | 6: código; $DE00–$DFFF los huecos de la fila por reloj (`rl_slo`, render.asm) | — |
 | 7 | $E000–$FFFF | 1: variables, tablas (entre ellas los huecos de la orilla `bg_*`), la pila (desde $0000 hacia abajo hasta por encima de $FF00) | — |
 
-La página 4 acaba en ~$9B79 (de $A000), la página 6 en ~$D4C0 (de $E000), la página 7 en ~$6DDC
+La página 4 acaba en ~$9A2C (de $A000), la página 6 en ~$DAF4 (de $DE00), la página 7 en ~$6DF5
 (la compilación los imprime): la desaparición del horario del DLI, de la memoria de pantalla y
 de la caché de los sprites dejó sitio. Mover código entre páginas es como se encontraba sitio
 antes (`display_objs.asm` estaba en el hueco antes de la alineación de la paleta en la página

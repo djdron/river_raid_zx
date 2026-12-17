@@ -71,10 +71,10 @@ läuft.)
 | 3 | $6000–$7FFF | 12: Puffer (`sprite_list`: `spr_deco`, `spr_obj`, `spr_pl`; `copper_list`, `ov_exp2`/`ov_exp4` (die Punkte eines Bytes verbreitert, `dh_obj`), die Lücken des Randes `eg_*` (`ds_edge_test`), der Ring des DAC bei $7C00); `dh_pf` bei $7A00 (`P12_CODE`, beim Start aus Seite 7 kopiert: kein Platz in Seite 6) | nur beim Start: 7 (`panel_init`, `sound_init7`, `load_rom`). **Nie, während der Ton spielt**: der DMA liest den Ring über diesen Slot |
 | 4 | $8000–$9FFF | 4: Code | — |
 | 5 | $A000–$BFFF | 5: die Cartridge, aus River_Raid.rom gelesen | — |
-| 6 | $C000–$DFFF | 6: Code | — |
+| 6 | $C000–$DFFF | 6: Code; $DE00–$DFFF die Plätze der Zeile nach Takt (`rl_slo`, render.asm) | — |
 | 7 | $E000–$FFFF | 1: Variablen, Tabellen (darunter die Lücken des Ufers `bg_*`), der Stack (von $0000 abwärts bis über $FF00) | — |
 
-Seite 4 endet bei ~$9B79 (von $A000), Seite 6 bei ~$D4C0 (von $E000), Seite 7 bei ~$6DDC (der
+Seite 4 endet bei ~$9A2C (von $A000), Seite 6 bei ~$DAF4 (von $DE00), Seite 7 bei ~$6DF5 (der
 Build gibt sie aus): der Fahrplan des DLI, der Bildschirmspeicher und der Cache der Sprites,
 die weg sind, haben Platz gelassen. Code zwischen Seiten zu verschieben ist, wie früher Platz
 gefunden wurde (`display_objs.asm` stand in der Lücke vor der Ausrichtung der Palette in Seite

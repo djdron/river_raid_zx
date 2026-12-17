@@ -71,10 +71,10 @@ Slot da 8K ($0000, $2000, … $E000) e le pagine al loro interno:
 | 3 | $6000–$7FFF | 12: buffer (`sprite_list`: `spr_deco`, `spr_obj`, `spr_pl`; `copper_list`, `ov_exp2`/`ov_exp4` (i punti di un byte allargati, `dh_obj`), i vuoti del bordo `eg_*` (`ds_edge_test`), l'anello del DAC a $7C00); `dh_pf` a $7A00 (`P12_CODE`, copiato dalla pagina 7 all'avvio: niente spazio nella pagina 6) | solo all'avvio: 7 (`panel_init`, `sound_init7`, `load_rom`). **Mai mentre suona il suono**: il DMA legge l'anello attraverso questo slot |
 | 4 | $8000–$9FFF | 4: codice | — |
 | 5 | $A000–$BFFF | 5: la cartuccia, letta da River_Raid.rom | — |
-| 6 | $C000–$DFFF | 6: codice | — |
+| 6 | $C000–$DFFF | 6: codice; $DE00–$DFFF i posti della riga per clock (`rl_slo`, render.asm) | — |
 | 7 | $E000–$FFFF | 1: variabili, tabelle (tra cui i varchi della riva `bg_*`), lo stack (da $0000 in giù fin sopra $FF00) | — |
 
-La pagina 4 finisce a ~$9B79 (di $A000), la pagina 6 a ~$D4C0 (di $E000), la pagina 7 a ~$6DDC
+La pagina 4 finisce a ~$9A2C (di $A000), la pagina 6 a ~$DAF4 (di $DE00), la pagina 7 a ~$6DF5
 (la build li stampa): l'orario del DLI, la memoria video e la cache degli sprite andati via
 hanno lasciato spazio. Spostare codice tra le pagine è come si trovava spazio prima
 (`display_objs.asm` stava nel vuoto prima dell'allineamento della palette nella pagina 4, ora
