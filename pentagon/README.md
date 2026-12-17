@@ -74,14 +74,15 @@ cycles of 3 of 220 211, 173 of the game's frames lost in all; on the 128K 13 240
 cycle's work the river's lines' code is a quarter (~37 000 ticks), drawing the sprites ~13 400.
 
 At 7 MHz (Xpeccy+'s Pentagon with the turbo on, `PNTURBO=2`), 3 000 frames each, pictures a
-second of 50: the attract mode 50.0; the made-up player from bridge 1 49.8, from bridge 20 48.8;
-`-stress` from bridge 20 45.6, from bridge 50 43.2; the game 48.6 in all (the start's time
+second of 50: the attract mode 50.0; the made-up player from bridge 1 49.8, from bridge 20 49.3;
+`-stress` from bridge 20 49.2, from bridge 50 47.8; the game 48.6 in all (the start's time
 counted). At 14 MHz (`PNTURBO=4`) 50.0 on all of these, `-stress` from bridge 50 too (the
 made-up player's 49.8-49.9: a frame each reset to measure the speed); the game 49.1-49.3. Every
 picture behind the beam, on the 128K too. The speed is measured at the start, again once in each
 reset (a crash, a new game), when cycles of 2 (at 14 MHz cycles of 1) keep running late, and at
 7 MHz when a cycle of 1 is longer than its frame: the turbo switched down or from 7 to 14 is
-seen within a few frames, switched on from 3.5 MHz at the next crash.
+seen within a few frames, switched on from 3.5 MHz at the next crash. On Xpeccy+'s Scorpion ZS
+256 Turbo+ at 7 MHz (`PNMACHINE=SCORPTP`) 49.4-50.0 on all of these.
 
 Memory: $4000 screen A, the variables and the stack; $6000 the Atari's RAM ($0000-$1FFF of
 it) with the port's tables in its holes; $8000 the program (bank 2; the code the start does
@@ -124,7 +125,8 @@ there.
 
 PNTURBO=2: the turbo on (the processor twice as fast, the frame the same); PNTURBOAT=f:m:
 switched to m at the game's frame f, the speed and the cycles as the program sees them printed
-when they change.
+when they change. PNMACHINE=P1024 or SCORPTP: Xpeccy+'s Pentagon 1024 SL or Scorpion ZS 256
+Turbo+, their turbo the board's (set after the reset).
 
 PNOVLO/PNOVHI (more pictures in PNOVER), PNPHASE=1 (PNOVER's ticks by the cycle's part too),
 PNSPRB=1, PNSND=1, PNSKIP=1 (what leaving work out could save at best: the sprites' bytes over

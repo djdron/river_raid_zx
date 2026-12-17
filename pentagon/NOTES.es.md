@@ -126,13 +126,17 @@ Una imagen cada fotograma no cabe en el orden viejo (la imagen, luego el trabajo
 detrás del haz la última fila del río solo se puede escribir después de que el haz la lea, ~107
 000 de los 143 360 ciclos del procesador tras el INT, así que la imagen termina hacia ~130 000 y
 el trabajo (20 000-55 000) pasa el siguiente INT. Por eso en un ciclo de 1 el trabajo va primero
-y la imagen después: su inicio es entonces el tiempo del trabajo más la espera, y el trabajo
-crece con los sprites, así que la espera es más corta en `PIC1_SPRITE` (2 750) por sprite.
-`PIC1_AT` y `PIC1_SPRITE` se ajustaron con `PNBEAM` (puente 1 y `-stress` desde el puente 50:
-cada imagen en su ventana con 1 500 ciclos de margen, los menos tardíos). Donde el trabajo es
-pesado (`-stress` desde el puente 50) la ventana de una imagen mide solo ~7 000 ciclos y el
-trabajo varía ~20 000: más o menos uno de cada 17 ciclos de 1 llega tarde, y siguen `GF_TWO` (2)
-ciclos de 2; un tramo más largo de ellos daba menos imágenes (16: 35,8 por segundo, 2: 43,3).
+y la imagen después: su inicio es entonces el tiempo del trabajo más la espera. El trabajo se
+midió por partes (`PNLSEG`, `PNLSYM`): crece con los sprites (2 250 por sprite: `PIC1_SPRITE`) y
+con cada línea nueva del río (0-2 por fotograma, 6 000 cada una: `PIC1_LINE`); lo que queda
+varía ~2 600 ciclos (solo por los sprites ~3 300-4 000), repartido por las decoraciones del río.
+`PIC1_AT` (79 000) y estos se ajustaron con `PNBEAM` (puentes 1, 20 y 50, `-stress` y el jugador
+inventado: cada imagen en su ventana con ~1 800 ciclos de margen, los menos tardíos). Antes,
+solo por los sprites, con el jugador inventado desde el puente 50 97 imágenes de 2 790 empezaban
+antes de su ventana (rotas); ahora ninguna. Tras un ciclo de 1 tardío sigue `GF_TWO` (1) ciclo
+de 2 (con 2: 47,0 imágenes por segundo con `-stress` desde el puente 50, con 4: 45,6; sin
+ninguno: el juego se frenaba a 45 de sus fotogramas por segundo y la velocidad se medía otra
+vez).
 
 La velocidad no se ve en los ciclos de reloj de un ciclo: un ciclo de 2 a 3,5 MHz y uno de 1 a 7
 tienen los mismos ciclos hasta su INT, y el primer INT de un ciclo de 2 se pierde en la imagen
@@ -152,6 +156,13 @@ INT se tomaba dos veces y la cuenta salía ~0 (ahora por debajo de 256 pasos no 
 pasar de 7 a 14 MHz un ciclo de 1 salía "tardío" (su cuenta más de 2 200) y los ciclos de 2 iban
 luego a 2 fotogramas en 1, hasta que una cuenta de más de 4 400 a 7 MHz se volvió la señal de un
 turbo más rápido.
+
+El Scorpion ZS 256 Turbo+ (`PNMACHINE=SCORPTP`): 316 líneas por fotograma, su haz en pantalla 14
+404 ciclos tras el INT, como en el 128K (también su cuenta de INT a INT es la de un 128K: valen
+esas esperas). Su turbo espera en los puertos (las escrituras al AY, muchas por fotograma), así
+que el trabajo es más largo: un ajuste propio (`PIC1_128`: `PIC1_AT` menos 20 200; 2 500 por
+sprite, 7 000 por línea), 49,4-50,0 imágenes por segundo a 7 MHz, antes 35,9-45,5. Su turbo
+encendido antes de empezar una partida se ve en el reinicio de esa partida.
 
 ## El río
 - **La imagen de una línea** (`render_line`, en `push_line`): `rl_make` toma los números de la

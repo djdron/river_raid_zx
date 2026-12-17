@@ -129,13 +129,16 @@ hinter dem Strahl kann die letzte Zeile des Flusses erst geschrieben werden, nac
 sie gelesen hat, ~107 000 der 143 360 Prozessortakte nach dem INT, also endet das Bild bei ~130
 000, und die Arbeit (20 000–55 000) geht über den nächsten INT. Darum kommt in einem Zyklus von
 1 die Arbeit zuerst und das Bild danach: sein Beginn ist dann die Zeit der Arbeit plus das
-Warten, und die Arbeit wächst mit den Sprites, also ist das Warten um `PIC1_SPRITE` (2 750) pro
-Sprite kürzer. `PIC1_AT` und `PIC1_SPRITE` wurden an `PNBEAM` angepasst (Brücke 1 und `-stress`
-ab Brücke 50: jedes Bild in seinem Fenster mit 1 500 Takten Reserve, die wenigsten verspätet).
-Wo die Arbeit schwer ist (`-stress` ab Brücke 50), ist das Fenster eines Bildes nur ~7 000 Takte
-breit, die Arbeit schwankt um ~20 000: etwa jeder 17. Zyklus von 1 ist verspätet, und es folgen
-`GF_TWO` (2) Zyklen von 2; eine längere Strecke davon gab weniger Bilder (16: 35,8 pro Sekunde,
-2: 43,3).
+Warten. Die Arbeit wurde nach Teilen gemessen (`PNLSEG`, `PNLSYM`): sie wächst mit den Sprites
+(2 250 pro Sprite: `PIC1_SPRITE`) und mit jeder neuen Flusszeile (0–2 pro Frame, je 6 000:
+`PIC1_LINE`); der Rest schwankt um ~2 600 Takte (nach den Sprites allein ~3 300–4 000), verteilt
+auf die Dekorationen des Flusses. `PIC1_AT` (79 000) und diese wurden an `PNBEAM` angepasst
+(Brücken 1, 20 und 50, `-stress` und der erfundene Spieler: jedes Bild in seinem Fenster mit ~1
+800 Takten Reserve, die wenigsten verspätet). Vorher, nach den Sprites allein, begannen beim
+erfundenen Spieler ab Brücke 50 97 von 2 790 Bildern vor ihrem Fenster (zerrissen); jetzt
+keines. Auf einen verspäteten Zyklus von 1 folgt `GF_TWO` (1) Zyklus von 2 (bei 2: 47,0 Bilder
+pro Sekunde mit `-stress` ab Brücke 50, bei 4: 45,6; ganz ohne: das Spiel wurde auf 45 seiner
+Frames pro Sekunde langsamer und das Tempo wurde neu gemessen).
 
 Das Tempo lässt sich an den Takten eines Zyklus nicht ablesen: ein Zyklus von 2 bei 3,5 MHz und
 einer von 1 bei 7 haben gleich viele Takte bis zu ihrem INT, und der erste INT eines Zyklus von
@@ -155,6 +158,14 @@ also wurde derselbe INT zweimal genommen und die Zählung ergab ~0 (jetzt wird e
 Zählschritten nicht genommen); und von 7 auf 14 MHz kam ein Zyklus von 1 "verspätet" heraus
 (seine Zählung über 2 200), und Zyklen von 2 liefen dann 2 Frames in 1, bis eine Zählung über 4
 400 bei 7 MHz zum Zeichen eines schnelleren Turbos wurde.
+
+Der Scorpion ZS 256 Turbo+ (`PNMACHINE=SCORPTP`): 316 Zeilen pro Frame, sein Strahl auf dem
+Bildschirm 14 404 Takte nach dem INT, wie beim 128K (auch seine Zählung von INT zu INT ist die
+eines 128K: dessen Wartezeiten gelten). Sein Turbo wartet an den Ports (die Schreibzugriffe auf
+den AY, viele pro Frame), also ist die Arbeit länger: eine eigene Anpassung (`PIC1_128`:
+`PIC1_AT` weniger 20 200; 2 500 pro Sprite, 7 000 pro Zeile), 49,4–50,0 Bilder pro Sekunde bei 7
+MHz, vorher 35,9–45,5. Sein vor dem Spielbeginn eingeschalteter Turbo wird beim Reset dieses
+Spiels erkannt.
 
 ## Der Fluss
 - **Das Bild einer Zeile** (`render_line`, in `push_line`): `rl_make` nimmt die Zahlen der Zeile

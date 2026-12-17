@@ -138,7 +138,10 @@ kroków przy 3,5 MHz, ~4 000 przy 7, ~8 000 przy 14; granice 3 000 i 7 000), a c
 od tego INT. Szybciej niż 3,5 MHz pierwszy INT jeszcze trwa, gdy liczenie się zaczyna (jego
 impuls dłuższy niż procedura obsługi): poniżej 256 kroków nie jest brany za następny. `pn_waits`
 ustawia czekania (`pic_at`, `pic_atb`, `pic_spr`) i dopełnienie czarnego obrazu (`pd_pad`: przy
-szybszych brak) według maszyny, szybkości i cyklu.
+szybszych brak) według maszyny, szybkości i cyklu. Przy 7 MHz czekanie jest jeszcze krótsze o
+`PIC1_LINE` za każdą nową linię rzeki w klatce (`gf_pre`: młodszy bajt `scroll` przed klatką i
+po niej); klatka jak w 128K przy 7 MHz, klatka Scorpiona ZS 256 Turbo+, ma własne (`PIC1_128`,
+`PIC1_128_SPRITE`, `PIC1_128_LINE`).
 
 ## Pliki wspólne (`src/`)
 

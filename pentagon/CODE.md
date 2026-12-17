@@ -140,7 +140,10 @@ at 7, ~8 000 at 14; 3 000 and 7 000 the lines), then the cycle starts at that IN
 3.5 MHz the first INT is still held when the counting starts (its pulse longer than the
 handler): under 256 counts it is not taken for the next. `pn_waits` sets the waits (`pic_at`,
 `pic_atb`, `pic_spr`) and the black picture's padding (`pd_pad`: none faster) by the machine,
-the speed and the cycle.
+the speed and the cycle. At 7 MHz the wait is also shorter by `PIC1_LINE` for each new river
+line of the frame (`gf_pre`: `scroll`'s low byte before the frame and after it); a 7 MHz
+128K-like frame, the Scorpion ZS 256 Turbo+'s, has its own (`PIC1_128`, `PIC1_128_SPRITE`,
+`PIC1_128_LINE`).
 
 ## The shared files (`src/`)
 

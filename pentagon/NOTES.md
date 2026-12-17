@@ -108,13 +108,16 @@ A picture every frame does not fit in the old order (the picture, then the frame
 the beam the river's last row can be written only after the beam has read it, ~107 000 of the
 processor's 143 360 ticks after the INT, so the picture ends at ~130 000 and the work (20 000-55
 000) passes the next INT. So in a cycle of 1 the work comes first and the picture after it: its
-start is then the work's time plus the wait, and the work grows with the sprites, so the wait is
-shorter by `PIC1_SPRITE` (2 750) a sprite. `PIC1_AT` and `PIC1_SPRITE` were fitted to `PNBEAM`
-(bridge 1 and `-stress` from bridge 50: every picture in its window with 1 500 ticks to spare,
-the fewest late). Where the work is heavy (`-stress` from bridge 50) a picture's window is only
-~7 000 ticks wide, the work varies by ~20 000: about one cycle of 1 in 17 is late, and `GF_TWO`
-(2) cycles of 2 follow; a longer stretch of them gave fewer pictures (16: 35.8 a second, 2:
-43.3).
+start is then the work's time plus the wait. The work was measured by part (`PNLSEG`, `PNLSYM`):
+it grows with the sprites (2 250 a sprite: `PIC1_SPRITE`) and with each new river line (0-2 a
+frame, 6 000 each: `PIC1_LINE`); what is left varies by ~2 600 ticks (by the sprites alone ~3
+300-4 000), spread over the river's decorations. `PIC1_AT` (79 000) and these were fitted to
+`PNBEAM` (bridges 1, 20 and 50, `-stress` and the made-up player: every picture in its window
+with ~1 800 ticks to spare, the fewest late). Before, with the sprites alone, the made-up player
+from bridge 50 had 97 pictures of 2 790 start before their window (torn); none now. A late cycle
+of 1 is followed by `GF_TWO` (1) cycle of 2 (2: 47.0 pictures a second with `-stress` from
+bridge 50, 4: 45.6; none at all: the game slowed to 45 of its frames a second and the speed was
+measured again).
 
 The speed cannot be told from a cycle's ticks: a cycle of 2 at 3.5 MHz and one of 1 at 7 have
 the same ticks to their INT, and the first INT of a cycle of 2 is lost in the picture (the
@@ -133,6 +136,13 @@ INT), none late in any run measured. Two things showed only there: the INT's pul
 came out ~0 (now under 256 counts it is not taken); and from 7 to 14 MHz a cycle of 1 came out
 "late" (its count past 2 200) and cycles of 2 then ran 2 frames in 1, until a count over 4 400
 at 7 MHz was made the sign of a faster turbo.
+
+The Scorpion ZS 256 Turbo+ (`PNMACHINE=SCORPTP`): 316 lines a frame, its beam on screen 14 404
+ticks after the INT, as the 128K's (its count from INT to INT is a 128K's: its waits are those).
+Its turbo waits on the ports (the AY's writes, many a frame), so the work is longer: its own fit
+(`PIC1_128`: `PIC1_AT` less 20 200; 2 500 a sprite, 7 000 a line), 49.4-50.0 pictures a second
+at 7 MHz, before 35.9-45.5. Its turbo switched on before a game starts is taken at that game's
+reset.
 
 ## The river
 - **A line's picture** (`render_line`, at `push_line`): `rl_make` takes the line's numbers (its

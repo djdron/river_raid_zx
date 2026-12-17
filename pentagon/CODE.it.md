@@ -144,6 +144,10 @@ velocità: da un INT al successivo (~2 000 passi a 3,5 MHz, ~4 000 a 7, ~8 000 a
 quando il conteggio comincia (il suo impulso più lungo del gestore): sotto i 256 passi non viene
 preso per il successivo. `pn_waits` imposta le attese (`pic_at`, `pic_atb`, `pic_spr`) e il
 riempimento dell'immagine nera (`pd_pad`: nessuno se più veloce) per macchina, velocità e ciclo.
+A 7 MHz l'attesa è anche più corta di `PIC1_LINE` per ogni nuova riga del fiume del fotogramma
+(`gf_pre`: il byte basso di `scroll` prima del fotogramma e dopo); un fotogramma come quello del
+128K a 7 MHz, quello dello Scorpion ZS 256 Turbo+, ha le sue (`PIC1_128`, `PIC1_128_SPRITE`,
+`PIC1_128_LINE`).
 
 ## I file condivisi (`src/`)
 

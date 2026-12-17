@@ -145,7 +145,10 @@ Zählschritte bei 3,5 MHz, ~4 000 bei 7, ~8 000 bei 14; die Grenzen 3 000 und 7 
 beginnt der Zyklus mit diesem INT. Schneller als 3,5 MHz liegt der erste INT noch an, wenn das
 Zählen beginnt (sein Impuls länger als der Handler): unter 256 Zählschritten wird er nicht für
 den nächsten genommen. `pn_waits` setzt die Wartezeiten (`pic_at`, `pic_atb`, `pic_spr`) und das
-Auffüllen des schwarzen Bildes (`pd_pad`: schneller keines) nach Maschine, Tempo und Zyklus.
+Auffüllen des schwarzen Bildes (`pd_pad`: schneller keines) nach Maschine, Tempo und Zyklus. Bei
+7 MHz ist das Warten außerdem um `PIC1_LINE` pro neuer Flusszeile des Frames kürzer (`gf_pre`:
+das untere Byte von `scroll` vor dem Frame und danach); ein 128K-artiger Frame bei 7 MHz, der
+des Scorpion ZS 256 Turbo+, hat eigene (`PIC1_128`, `PIC1_128_SPRITE`, `PIC1_128_LINE`).
 
 ## Die gemeinsamen Dateien (`src/`)
 

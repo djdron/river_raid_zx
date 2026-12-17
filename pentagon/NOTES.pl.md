@@ -115,12 +115,16 @@ Obraz co klatkę nie mieści się w starej kolejności (obraz, potem praca klatk
 ostatnią linię rzeki można pisać dopiero po tym, jak promień ją przeczytał, ~107 000 z 143 360
 taktów procesora po INT, więc obraz kończy się przy ~130 000, a praca (20 000–55 000) wychodzi
 za następny INT. Dlatego w cyklu z 1 praca idzie pierwsza, a obraz po niej: jego początek to
-czas pracy plus czekanie, a praca rośnie ze sprite'ami, więc czekanie jest krótsze o
-`PIC1_SPRITE` (2 750) na sprite. `PIC1_AT` i `PIC1_SPRITE` dobrano według `PNBEAM` (most 1 i
-`-stress` od mostu 50: każdy obraz w swoim oknie z zapasem 1 500 taktów, najmniej spóźnionych).
-Gdzie praca jest ciężka (`-stress` od mostu 50), okno obrazu ma tylko ~7 000 taktów, a praca
-waha się o ~20 000: mniej więcej co 17. cykl z 1 się spóźnia i następują `GF_TWO` (2) cykle z 2;
-dłuższy ich ciąg dawał mniej obrazów (16: 35,8 na sekundę, 2: 43,3).
+czas pracy plus czekanie. Pracę zmierzono po częściach (`PNLSEG`, `PNLSYM`): rośnie ze
+sprite'ami (2 250 na sprite: `PIC1_SPRITE`) i z każdą nową linią rzeki (0–2 na klatkę, po 6 000:
+`PIC1_LINE`); reszta waha się o ~2 600 taktów (według samych sprite'ów ~3 300–4 000), rozłożona
+na dekoracje rzeki. `PIC1_AT` (79 000) i te liczby dobrano według `PNBEAM` (mosty 1, 20 i 50,
+`-stress` i wymyślony gracz: każdy obraz w swoim oknie z zapasem ~1 800 taktów, najmniej
+spóźnionych). Wcześniej, według samych sprite'ów, u wymyślonego gracza od mostu 50 97 obrazów z
+2 790 zaczynało się przed swoim oknem (z rozdarciem); teraz żaden. Po spóźnionym cyklu z 1 idzie
+`GF_TWO` (1) cykl z 2 (przy 2: 47,0 obrazu na sekundę w `-stress` od mostu 50, przy 4: 45,6;
+zupełnie bez nich gra zwalniała do 45 swoich klatek na sekundę i szybkość była mierzona od
+nowa).
 
 Po taktach cyklu szybkości nie poznać: cykl z 2 przy 3,5 MHz i cykl z 1 przy 7 mają tyle samo
 taktów do swojego INT, a pierwszy INT cyklu z 2 ginie w obrazie (przerwania wyłączone). Dlatego
@@ -139,6 +143,13 @@ obsługi `int_init` i HALT pomiaru, więc ten sam INT był brany dwa razy i licz
 (teraz poniżej 256 kroków nie jest brany); a przy przejściu z 7 na 14 MHz cykl z 1 wychodził
 „spóźniony” (liczenie ponad 2 200) i cykle z 2 szły potem po 2 klatki w 1, dopóki liczenie ponad
 4 400 przy 7 MHz nie stało się znakiem szybszego turbo.
+
+Scorpion ZS 256 Turbo+ (`PNMACHINE=SCORPTP`): 316 linii w klatce, promień na ekranie 14 404
+takty po INT, jak w 128K (i liczenie od INT do INT ma jak 128K: obowiązują jego czekania). Jego
+turbo czeka na portach (zapisy do AY, wiele na klatkę), więc praca jest dłuższa: własne
+dopasowanie (`PIC1_128`: `PIC1_AT` minus 20 200; 2 500 na sprite, 7 000 na linię), 49,4–50,0
+obrazu na sekundę przy 7 MHz, wcześniej 35,9–45,5. Turbo włączone przed początkiem gry jest
+zauważane przy jej resecie.
 
 ## Rzeka
 - **Obraz linii** (`render_line`, w `push_line`): `rl_make` bierze liczby linii (przerwy wody i

@@ -78,14 +78,15 @@ tutto; sul 128K 13 240 e 603. Del lavoro di un ciclo il codice delle righe del f
 
 A 7 MHz (il Pentagon di Xpeccy+ col turbo acceso, `PNTURBO=2`), 3 000 fotogrammi ciascuna prova,
 immagini al secondo su 50: la modalità attract 50,0; il giocatore inventato dal ponte 1 49,8,
-dal ponte 20 48,8; `-stress` dal ponte 20 45,6, dal ponte 50 43,2; il gioco ovunque 48,6
+dal ponte 20 49,3; `-stress` dal ponte 20 49,2, dal ponte 50 47,8; il gioco ovunque 48,6
 (contato il tempo dell'avvio). A 14 MHz (`PNTURBO=4`) 50,0 in tutte queste prove, anche
 `-stress` dal ponte 50 (col giocatore inventato 49,8-49,9: un fotogramma a ogni reset per
 misurare la velocità); il gioco 49,1-49,3. Ogni immagine dietro il raggio, anche sul 128K. La
 velocità del processore si misura all'avvio, di nuovo una volta in ogni reset (uno schianto, una
 nuova partita), quando i cicli da 2 (a 14 MHz da 1) continuano a fare tardi, e a 7 MHz quando un
 ciclo da 1 è più lungo del suo fotogramma: il turbo abbassato o passato da 7 a 14 si vede in
-pochi fotogrammi, quello acceso da 3,5 MHz al prossimo schianto.
+pochi fotogrammi, quello acceso da 3,5 MHz al prossimo schianto. Sullo Scorpion ZS 256 Turbo+ di
+Xpeccy+ a 7 MHz (`PNMACHINE=SCORPTP`) 49,4-50,0 in tutte queste prove.
 
 Memoria: $4000 lo schermo A, le variabili e lo stack; $6000 la RAM dell'Atari ($0000-$1FFF) con
 le tabelle del port nei suoi buchi; $8000 il programma (banco 2; il codice che all'avvio non
@@ -128,7 +129,8 @@ fotogrammi out.ppm` vi suona un nastro.
 
 PNTURBO=2: il turbo acceso (il processore due volte più veloce, il fotogramma lo stesso);
 PNTURBOAT=f:m: passato a m al fotogramma di gioco f, la velocità e i cicli come li vede il
-programma stampati quando cambiano.
+programma stampati quando cambiano. PNMACHINE=P1024 o SCORPTP: il Pentagon 1024 SL o lo Scorpion
+ZS 256 Turbo+ di Xpeccy+, il turbo quello della scheda (impostato dopo il reset).
 
 PNOVLO/PNOVHI (più immagini in PNOVER), PNPHASE=1 (i cicli di PNOVER anche per parti del giro),
 PNSPRB=1, PNSND=1, PNSKIP=1 (quanto darebbe al massimo saltare del lavoro: byte degli sprite sopra

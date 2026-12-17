@@ -72,14 +72,15 @@ w sumie stracone 173 klatki gry; na 128K 13 240 i 603. Z pracy cyklu kod linii r
 (~37 000 taktów), rysowanie sprite'ów ~13 400.
 
 Przy 7 MHz (Pentagon w Xpeccy+ z włączonym turbo, `PNTURBO=2`), po 3 000 klatek, obrazów na
-sekundę z 50: tryb demonstracji 50,0; wymyślony gracz od mostu 1 49,8, od mostu 20 48,8;
-`-stress` od mostu 20 45,6, od mostu 50 43,2; gra wszędzie 48,6 (z czasem startu). Przy 14 MHz
+sekundę z 50: tryb demonstracji 50,0; wymyślony gracz od mostu 1 49,8, od mostu 20 49,3;
+`-stress` od mostu 20 49,2, od mostu 50 47,8; gra wszędzie 48,6 (z czasem startu). Przy 14 MHz
 (`PNTURBO=4`) 50,0 we wszystkich tych przebiegach, także `-stress` od mostu 50 (u wymyślonego
 gracza 49,8–49,9: klatka w każdym resecie na pomiar szybkości); gra 49,1–49,3. Każdy obraz za
 promieniem, także na 128K. Szybkość procesora jest mierzona na starcie, jeszcze raz w każdym
 resecie (rozbicie, nowa gra), gdy cykle z 2 klatek (przy 14 MHz z 1) raz po raz się spóźniają, i
 przy 7 MHz, gdy cykl z 1 jest dłuższy niż jego klatka: turbo przełączone w dół albo z 7 na 14
-jest zauważane po kilku klatkach, włączone z 3,5 MHz przy najbliższym rozbiciu.
+jest zauważane po kilku klatkach, włączone z 3,5 MHz przy najbliższym rozbiciu. Na Scorpionie ZS
+256 Turbo+ w Xpeccy+ przy 7 MHz (`PNMACHINE=SCORPTP`) 49,4–50,0 we wszystkich tych przebiegach.
 
 Pamięć: $4000 ekran A, zmienne i stos; $6000 RAM Atari ($0000-$1FFF) z tablicami portu w jego
 dziurach; $8000 program (bank 2; kod niepotrzebny startowi jest na końcu startu kopiowany na
@@ -120,7 +121,8 @@ na 128K; `pncheck -tap taśma build ramki out.ppm` odtwarza tam taśmę.
 
 PNTURBO=2: turbo włączone (procesor dwa razy szybszy, klatka ta sama); PNTURBOAT=f:m:
 przełączone na m w klatce gry f, szybkość i cykle, jak je widzi program, wypisywane przy każdej
-zmianie.
+zmianie. PNMACHINE=P1024 albo SCORPTP: Pentagon 1024 SL albo Scorpion ZS 256 Turbo+ z Xpeccy+,
+turbo płyty (włączane po resecie).
 
 PNOVLO/PNOVHI (więcej obrazów w PNOVER), PNPHASE=1 (takty PNOVER także według części cyklu),
 PNSPRB=1, PNSND=1, PNSKIP=1 (ile w najlepszym razie dałoby pominięcie pracy: bajty sprite'ów nad

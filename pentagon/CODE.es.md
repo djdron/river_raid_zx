@@ -144,7 +144,11 @@ de un INT al siguiente (~2 000 pasos a 3,5 MHz, ~4 000 a 7, ~8 000 a 14; los lí
 000), y el ciclo empieza en ese INT. Por encima de 3,5 MHz el primer INT sigue activo cuando
 empieza la cuenta (su pulso más largo que el manejador): por debajo de 256 pasos no se toma por
 el siguiente. `pn_waits` pone las esperas (`pic_at`, `pic_atb`, `pic_spr`) y el relleno de la
-imagen negra (`pd_pad`: ninguno si es más rápido) según la máquina, la velocidad y el ciclo.
+imagen negra (`pd_pad`: ninguno si es más rápido) según la máquina, la velocidad y el ciclo. A 7
+MHz la espera es además más corta en `PIC1_LINE` por cada línea nueva del río del fotograma
+(`gf_pre`: el byte bajo de `scroll` antes del fotograma y después); un fotograma como el del
+128K a 7 MHz, el del Scorpion ZS 256 Turbo+, tiene las suyas (`PIC1_128`, `PIC1_128_SPRITE`,
+`PIC1_128_LINE`).
 
 ## Los archivos compartidos (`src/`)
 

@@ -79,14 +79,15 @@ ein Viertel (~37 000 Takte), das Zeichnen der Sprites ~13 400.
 
 Bei 7 MHz (der Pentagon von Xpeccy+ mit eingeschaltetem Turbo, `PNTURBO=2`), je 3 000 Frames,
 Bilder pro Sekunde von 50: der Attract-Modus 50,0; der erfundene Spieler ab Brücke 1 49,8, ab
-Brücke 20 48,8; `-stress` ab Brücke 20 45,6, ab Brücke 50 43,2; das Spiel überall 48,6 (mit der
+Brücke 20 49,3; `-stress` ab Brücke 20 49,2, ab Brücke 50 47,8; das Spiel überall 48,6 (mit der
 Zeit des Starts). Bei 14 MHz (`PNTURBO=4`) 50,0 in all diesen Läufen, auch `-stress` ab Brücke
 50 (beim erfundenen Spieler 49,8–49,9: ein Frame je Reset für die Messung des Tempos); das Spiel
 49,1–49,3. Jedes Bild hinter dem Strahl, auch auf dem 128K. Das Tempo des Prozessors wird beim
 Start gemessen, noch einmal in jedem Reset (ein Absturz, ein neues Spiel), wenn Zyklen von 2
 (bei 14 MHz von 1) immer wieder zu spät kommen, und bei 7 MHz, wenn ein Zyklus von 1 länger als
 sein Frame ist: ein heruntergeschalteter Turbo oder einer von 7 auf 14 wird nach wenigen Frames
-erkannt, einer von 3,5 MHz aus eingeschaltet beim nächsten Absturz.
+erkannt, einer von 3,5 MHz aus eingeschaltet beim nächsten Absturz. Auf dem Scorpion ZS 256
+Turbo+ von Xpeccy+ bei 7 MHz (`PNMACHINE=SCORPTP`) 49,4–50,0 in all diesen Läufen.
 
 Speicher: $4000 Bildschirm A, Variablen und Stack; $6000 der RAM des Atari ($0000-$1FFF) mit den
 Tabellen des Ports in seinen Lücken; $8000 das Programm (Bank 2; Code, den der Start nicht
@@ -130,7 +131,8 @@ band build frames out.ppm` spielt dort ein Band ab.
 
 PNTURBO=2: der Turbo an (der Prozessor doppelt so schnell, der Frame derselbe); PNTURBOAT=f:m:
 auf m umgeschaltet beim Spiel-Frame f, das Tempo und die Zyklen, wie das Programm sie sieht, bei
-jeder Änderung ausgegeben.
+jeder Änderung ausgegeben. PNMACHINE=P1024 oder SCORPTP: der Pentagon 1024 SL oder der Scorpion
+ZS 256 Turbo+ von Xpeccy+, ihr Turbo der der Platine (nach dem Reset gesetzt).
 
 PNOVLO/PNOVHI (mehr Bilder in PNOVER), PNPHASE=1 (die Takte von PNOVER auch nach Teilen des
 Zyklus), PNSPRB=1, PNSND=1, PNSKIP=1 (was ein Weglassen von Arbeit bestenfalls brächte:

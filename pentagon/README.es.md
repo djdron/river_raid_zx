@@ -77,14 +77,15 @@ río es una cuarta parte (~37 000 ciclos), dibujar los sprites ~13 400.
 
 A 7 MHz (el Pentagon de Xpeccy+ con el turbo encendido, `PNTURBO=2`), 3 000 fotogramas cada
 prueba, imágenes por segundo de 50: el modo attract 50,0; el jugador inventado desde el puente 1
-49,8, desde el puente 20 48,8; `-stress` desde el puente 20 45,6, desde el puente 50 43,2; el
+49,8, desde el puente 20 49,3; `-stress` desde el puente 20 49,2, desde el puente 50 47,8; el
 juego en todas 48,6 (contado el tiempo del arranque). A 14 MHz (`PNTURBO=4`) 50,0 en todas
 ellas, también `-stress` desde el puente 50 (con el jugador inventado 49,8-49,9: un fotograma en
 cada reinicio para medir la velocidad); el juego 49,1-49,3. Cada imagen detrás del haz, también
 en el 128K. La velocidad del procesador se mide en el arranque, otra vez una vez en cada
 reinicio (un choque, una partida nueva), cuando los ciclos de 2 (a 14 MHz de 1) siguen llegando
 tarde, y a 7 MHz cuando un ciclo de 1 dura más que su fotograma: el turbo bajado o pasado de 7 a
-14 se ve en pocos fotogramas, el encendido desde 3,5 MHz en el próximo choque.
+14 se ve en pocos fotogramas, el encendido desde 3,5 MHz en el próximo choque. En el Scorpion ZS
+256 Turbo+ de Xpeccy+ a 7 MHz (`PNMACHINE=SCORPTP`) 49,4-50,0 en todas ellas.
 
 Memoria: $4000 la pantalla A, las variables y la pila; $6000 la RAM del Atari ($0000-$1FFF) con
 las tablas del port en sus huecos; $8000 el programa (banco 2; el código que el arranque no
@@ -128,7 +129,8 @@ build fotogramas out.ppm` reproduce allí una cinta.
 
 PNTURBO=2: el turbo encendido (el procesador el doble de rápido, el fotograma el mismo);
 PNTURBOAT=f:m: cambiado a m en el fotograma de juego f, la velocidad y los ciclos tal como los
-ve el programa impresos cuando cambian.
+ve el programa impresos cuando cambian. PNMACHINE=P1024 o SCORPTP: el Pentagon 1024 SL o el
+Scorpion ZS 256 Turbo+ de Xpeccy+, el turbo el de la placa (puesto tras el reinicio).
 
 PNOVLO/PNOVHI (más imágenes en PNOVER), PNPHASE=1 (los ciclos de PNOVER también por partes de la
 vuelta), PNSPRB=1, PNSND=1, PNSKIP=1 (cuánto daría como mucho saltarse trabajo: bytes de los
