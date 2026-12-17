@@ -138,6 +138,8 @@ PIC_BLACK_PAD	equ 44000		; (render.asm: pic_draw)
 PIC1_AT		equ 75000
 PIC1_SPRITE	equ 2750		; (its frame's work longer with more of them)
 PIC2_AT		equ 80000
+PIC4_AT		equ 190000		; 14 MHz (PNTURBO=4: cycles of 1 only; the 128K's beam 14400 earlier)
+PIC4_SPRITE	equ 2750
 GF_TWO		equ 2
 main_frame:
 	ei
@@ -486,9 +488,32 @@ gf_mid:	ld a,(gf_one)
 	or a
 	jr nz,.late
 	ld de,-2200
+	ld a,(gf_fast)
+	cp 2
+	jr nz,1F
+	ld de,-4400			; (14 MHz: a frame twice the counts)
+1:	add hl,de
+	jr nc,.ontime
+	ld a,(gf_fast)			; (7 MHz: 4400 or more, longer than its frame: the turbo
+	cp 2				; up, the speed again)
+	jr z,.late
+	ld de,-2200
 	add hl,de
-	jr nc,.next
-.late	xor a				; cycles of 2 for a while
+	jp c,gf_speed
+	jr .late
+.ontime	xor a
+	ld (gf_late),a
+	jr .next
+.late	ld a,(gf_fast)			; 14 MHz: no cycles of 2, GF_LATE late running: the speed
+	cp 2				; again
+	jr nz,1F
+	ld hl,gf_late
+	inc (hl)
+	ld a,(hl)
+	cp GF_LATE
+	jp nc,gf_speed
+	jr .next
+1:	xor a				; cycles of 2 for a while
 	ld (gf_one),a
 	ld a,GF_TWO
 	ld (gf_two),a
@@ -549,16 +574,26 @@ int_init:
 .count	inc hl
 	jr .count
 .second	pop de				; (.count's)
-	ld de,irq
+	ld a,h				; (the first INT still held: faster than 3.5 MHz its pulse
+	or a				; outlasts .first; under 256 counts the same INT)
+	jr nz,1F
+	ei
+	jr .count
+1:	ld de,irq
 	ld (INT_AT + 1),de
-	ld de,-5900			; 5900 or more: faster than 3.5 MHz (7 MHz: 7964, 7878)
-	add hl,de
-	sbc a,a
-	ld b,a				; B: $FF faster
+	ld de,-5900			; B: 5900 or more 1 (7 MHz: 7964, 7878), 13900 or more 2
+	add hl,de			; (14 MHz: 15928, 15756), else 0
+	ld b,0
 	ld de,5900 - 3960
 	jr nc,1F
-	ld de,5900 - 7920
-1:	add hl,de			; (carry: at or above 3960 or 7920, the Pentagon's)
+	ld de,5900 - 13900
+	add hl,de
+	ld b,1
+	ld de,13900 - 7920
+	jr nc,1F
+	ld b,2
+	ld de,13900 - 15840
+1:	add hl,de			; (carry: at or above 3960, 7920 or 15840, the Pentagon's)
 	ld a,0
 	jr c,2F
 	ld a,4
@@ -566,7 +601,7 @@ int_init:
 	ld a,b
 	jp pn_speed
 
-; The speed (A: 0 at 3.5 MHz, else faster: gf_fast): faster, cycles of 1 (gf_one) first;
+; The speed (A: 0 at 3.5 MHz, 1 at 7, 2 at 14: gf_fast): faster, cycles of 1 (gf_one) first;
 ; then the pictures' times
 pn_speed:
 	ld (gf_fast),a
@@ -581,6 +616,9 @@ pn_speed:
 pn_waits:
 	ld a,(gf_fast)
 	or a
+	jr z,1F
+	cp 2
+	ld a,24				; (14 MHz: cycles of 1 only)
 	jr z,1F
 	ld a,(gf_one)
 	or a
@@ -604,11 +642,13 @@ pn_waits:
 	ld (pic_atb + 1),de
 	ld hl,-PIC_SPRITE / 26
 	ld a,(gf_one)
-	ld b,a
-	ld a,(gf_fast)
-	and b
+	or a
 	jr z,3F
 	ld hl,-PIC1_SPRITE / 26
+	ld a,(gf_fast)
+	cp 2
+	jr nz,3F
+	ld hl,-PIC4_SPRITE / 26
 3:	ld (pic_spr + 1),hl
 	ld hl,PIC_BLACK_PAD / 26
 	ld a,(gf_fast)
@@ -623,6 +663,8 @@ pn_tab:	dw (PIC_AT - PIC_BASE) / 26, (PIC_AT + PIC_BLACK - PIC_BASE) / 26
 	dw (PIC1_AT - 7200 - PIC_BASE) / 26, (PIC1_AT - 7200 + PIC_BLACK - PIC_BASE) / 26
 	dw (PIC2_AT - PIC_BASE) / 26, (PIC2_AT + PIC_BLACK - PIC_BASE) / 26
 	dw (PIC2_AT - 7200 - PIC_BASE) / 26, (PIC2_AT - 7200 + PIC_BLACK - PIC_BASE) / 26
+	dw (PIC4_AT - PIC_BASE) / 26, (PIC4_AT + PIC_BLACK - PIC_BASE) / 26
+	dw (PIC4_AT - 14400 - PIC_BASE) / 26, (PIC4_AT - 14400 + PIC_BLACK - PIC_BASE) / 26
 
 ; Z: the speed to be measured again (a reset's frames 3 to 1, once a reset)
 gf_calq:
@@ -659,10 +701,22 @@ gf_speed:
 	ld a,(ints)
 	or a
 	jr z,.count
-	ld de,-3000
+	ld a,h				; (under 256 counts: the first INT still held, faster than
+	or a				; 3.5 MHz)
+	jr nz,2F
+	ld (ints),a
+	ei
+	jr .count
+2:	ld de,-3000
 	add hl,de
-	sbc a,a
-	call pn_speed
+	ld a,0
+	jr nc,1F
+	inc a
+	ld de,-4000
+	add hl,de
+	jr nc,1F
+	inc a
+1:	call pn_speed
 	xor a
 	ld (ints),a
 	inc a
