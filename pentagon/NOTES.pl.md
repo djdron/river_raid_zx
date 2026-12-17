@@ -130,6 +130,16 @@ rzędu cyklach z 2 (turbo wyłączone: widać po ~10 klatkach, `PNTURBOAT=500:1`
 trakcie gry jest zauważane przy najbliższym rozbiciu (`PNTURBOAT=500:2`: przy rozbiciu 526
 klatek później).
 
+Przy 14 MHz (`PNTURBO=4`, turbo ZX Evolution) promień mija ostatnią linię rzeki dopiero ~214 000
+z 286 720 taktów klatki po INT, ale praca klatki i obraz (razem poniżej 130 000) mieszczą się po
+tym z zapasem: tylko cykle z 1, `PIC4_AT` dobrane jak wyżej (każdy obraz w swoim oknie z zapasem
+~8 800 taktów, ostatni kończy się ~11 000 przed następnym INT), w żadnym zmierzonym przebiegu
+ani jednego spóźnienia. Dwie rzeczy wyszły tylko tam: impuls INT trwa dłużej niż procedura
+obsługi `int_init` i HALT pomiaru, więc ten sam INT był brany dwa razy i liczenie dawało ~0
+(teraz poniżej 256 kroków nie jest brany); a przy przejściu z 7 na 14 MHz cykl z 1 wychodził
+„spóźniony” (liczenie ponad 2 200) i cykle z 2 szły potem po 2 klatki w 1, dopóki liczenie ponad
+4 400 przy 7 MHz nie stało się znakiem szybszego turbo.
+
 ## Rzeka
 - **Obraz linii** (`render_line`, w `push_line`): `rl_make` bierze liczby linii (przerwy wody i
   brzegu, spans.asm, jak w TS-Conf), jej wzory według odcienia i miejsca (niewiele punktów

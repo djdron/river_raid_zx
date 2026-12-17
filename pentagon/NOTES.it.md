@@ -142,6 +142,17 @@ gli stessi cicli fino al loro INT, e il primo INT di un ciclo da 2 si perde nell
 `PNTURBOAT=500:1`). Il turbo acceso a metà partita si vede al prossimo schianto
 (`PNTURBOAT=500:2`: allo schianto 526 fotogrammi dopo).
 
+A 14 MHz (`PNTURBO=4`, il turbo dello ZX Evolution) il raggio ha passato l'ultima riga del fiume
+solo ~214 000 dei 286 720 cicli del fotogramma dopo l'INT, ma il lavoro del fotogramma e
+l'immagine (insieme sotto i 130 000) ci stanno dopo con margine: solo cicli da 1, `PIC4_AT`
+adattato come sopra (ogni immagine nella sua finestra con ~8 800 cicli di margine, l'ultima
+finisce ~11 000 prima del prossimo INT), nessuno in ritardo in nessuna prova misurata. Due cose
+sono emerse solo lì: l'impulso dell'INT dura più del gestore di `int_init` e dell'HALT della
+misura, quindi lo stesso INT veniva preso due volte e il conteggio dava ~0 (ora sotto i 256
+passi non viene preso); e passando da 7 a 14 MHz un ciclo da 1 risultava "in ritardo" (il suo
+conteggio oltre 2 200) e i cicli da 2 andavano poi a 2 fotogrammi in 1, finché un conteggio
+oltre 4 400 a 7 MHz non è diventato il segno di un turbo più veloce.
+
 ## Il fiume
 - **L'immagine di una riga** (`render_line`, in `push_line`): `rl_make` prende i numeri della riga
   (gli intervalli d'acqua e di riva, spans.asm, come TS-Conf), i suoi motivi secondo tonalità e

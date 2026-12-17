@@ -124,6 +124,16 @@ late cycles of 2 running (the turbo off: seen in ~10 frames, `PNTURBOAT=500:1`).
 switched on mid-game is seen at the next crash (`PNTURBOAT=500:2`: at the crash 526 frames
 later).
 
+At 14 MHz (`PNTURBO=4`, the ZX Evolution's turbo) the beam has passed the river's last row only
+~214 000 of the frame's 286 720 ticks after the INT, but the frame's work and the picture
+(together under 130 000) fit after it with room: cycles of 1 only, `PIC4_AT` fitted as above
+(every picture in its window with ~8 800 ticks to spare, the last ending ~11 000 before the next
+INT), none late in any run measured. Two things showed only there: the INT's pulse outlasts
+`int_init`'s handler and the measuring's HALT, so the same INT was taken twice and the count
+came out ~0 (now under 256 counts it is not taken); and from 7 to 14 MHz a cycle of 1 came out
+"late" (its count past 2 200) and cycles of 2 then ran 2 frames in 1, until a count over 4 400
+at 7 MHz was made the sign of a faster turbo.
+
 ## The river
 - **A line's picture** (`render_line`, at `push_line`): `rl_make` takes the line's numbers (its
   water and bank gaps, spans.asm, as TS-Conf's), its patterns by its shade and its place (the

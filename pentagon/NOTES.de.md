@@ -145,6 +145,17 @@ Bildschirm dann schwarz) und nach `GF_LATE` (3) verspäteten Zyklen von 2 in Fol
 aus: nach ~10 Frames erkannt, `PNTURBOAT=500:1`). Ein mitten im Spiel eingeschalteter Turbo wird
 beim nächsten Absturz erkannt (`PNTURBOAT=500:2`: beim Absturz 526 Frames später).
 
+Bei 14 MHz (`PNTURBO=4`, der Turbo des ZX Evolution) hat der Strahl die letzte Zeile des Flusses
+erst ~214 000 der 286 720 Takte des Frames nach dem INT passiert, aber die Arbeit des Frames und
+das Bild (zusammen unter 130 000) passen danach mit Reserve hinein: nur Zyklen von 1, `PIC4_AT`
+wie oben angepasst (jedes Bild in seinem Fenster mit ~8 800 Takten Reserve, das letzte endet ~11
+000 vor dem nächsten INT), in keinem gemessenen Lauf eins verspätet. Zwei Dinge zeigten sich nur
+dort: der Impuls des INT dauert länger als der Handler von `int_init` und das HALT der Messung,
+also wurde derselbe INT zweimal genommen und die Zählung ergab ~0 (jetzt wird er unter 256
+Zählschritten nicht genommen); und von 7 auf 14 MHz kam ein Zyklus von 1 "verspätet" heraus
+(seine Zählung über 2 200), und Zyklen von 2 liefen dann 2 Frames in 1, bis eine Zählung über 4
+400 bei 7 MHz zum Zeichen eines schnelleren Turbos wurde.
+
 ## Der Fluss
 - **Das Bild einer Zeile** (`render_line`, in `push_line`): `rl_make` nimmt die Zahlen der Zeile
   (die Lücken von Wasser und Ufer, spans.asm, wie bei TS-Conf), ihre Muster nach Farbton und

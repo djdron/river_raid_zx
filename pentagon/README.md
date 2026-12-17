@@ -29,7 +29,7 @@ routine: [CODE.md](CODE.md). How the game works on all the machines, for everyon
   then 1) and 160 rows high; the panel's 32 rows are under it. A picture every 2 of the game's
   frames, 25 a second, or every 3 while 2 do not fit (16.7 a second): the game keeps the Atari's
   speed.
-  Faster than 3.5 MHz (the Pentagon 1024's 7 MHz turbo) a picture every frame, 50 a second, and
+  Faster than 3.5 MHz (the Pentagon 1024's 7 MHz turbo, the ZX Evolution's 14) a picture every frame, 50 a second, and
   every 2 while 1 does not fit.
 - No second screen: each picture is drawn into the screen shown, behind the beam (a row only
   after the beam has read it, and done before the beam reads it again a frame later), with the
@@ -75,11 +75,13 @@ cycle's work the river's lines' code is a quarter (~37 000 ticks), drawing the s
 
 At 7 MHz (Xpeccy+'s Pentagon with the turbo on, `PNTURBO=2`), 3 000 frames each, pictures a
 second of 50: the attract mode 50.0; the made-up player from bridge 1 49.8, from bridge 20 48.8;
-`-stress` from bridge 20 45.6, from bridge 50 43.3; the game 48.6 in all (the start's time
-counted); every picture behind the beam. The speed is measured at the start, again once in each
-reset (a crash, a new game) and when cycles of 2 keep running late: the turbo switched off is
-seen within a few frames, switched on from the next crash. Above 7 MHz (the ZX Evolution's 14)
-it is not handled yet.
+`-stress` from bridge 20 45.6, from bridge 50 43.2; the game 48.6 in all (the start's time
+counted). At 14 MHz (`PNTURBO=4`) 50.0 on all of these, `-stress` from bridge 50 too (the
+made-up player's 49.8-49.9: a frame each reset to measure the speed); the game 49.1-49.3. Every
+picture behind the beam, on the 128K too. The speed is measured at the start, again once in each
+reset (a crash, a new game), when cycles of 2 (at 14 MHz cycles of 1) keep running late, and at
+7 MHz when a cycle of 1 is longer than its frame: the turbo switched down or from 7 to 14 is
+seen within a few frames, switched on from 3.5 MHz at the next crash.
 
 Memory: $4000 screen A, the variables and the stack; $6000 the Atari's RAM ($0000-$1FFF of
 it) with the port's tables in its holes; $8000 the program (bank 2; the code the start does

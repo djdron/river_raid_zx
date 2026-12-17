@@ -127,19 +127,23 @@ aspetta (`EI`, `HALT`): il gioco mai più veloce di quello dell'Atari. Gli INT s
 dalla logica del secondo fotogramma: un'immagine può finire prima del primo INT, che non deve
 contare.
 
-Oltre i 3,5 MHz (`gf_fast`: il conteggio di `int_init` da un INT al successivo 5 900 o più; a 7
-MHz su un Pentagon 7 964, su un 128K 7 878) cicli da 1 fotogramma (`gf_one`): `gf_pre` calcola
-tutto il fotogramma con gli interrupt accesi (`gf_a`, `display`, `display_done`, `gf_b`,
-`pic_start`), poi l'attesa (`PIC1_AT`, meno `PIC1_SPRITE` per sprite: il lavoro del fotogramma
-cresce con loro) e l'immagine di quel fotogramma; `gf_mid` conta fino al prossimo INT (35 cicli
-per passo): un INT prima dell'immagine, o 2 200 passi e più (quell'INT il secondo), rendono il
-ciclo in ritardo, e seguono `GF_TWO` cicli da 2 (la loro immagine dopo il primo fotogramma,
+Oltre i 3,5 MHz (`gf_fast`: il conteggio di `int_init` da un INT al successivo 5 900 o più, 1: 7
+MHz, su un Pentagon 7 964, su un 128K 7 878; 13 900 o più, 2: 14 MHz, 15 928 e 15 756) cicli da
+1 fotogramma (`gf_one`): `gf_pre` calcola tutto il fotogramma con gli interrupt accesi (`gf_a`,
+`display`, `display_done`, `gf_b`, `pic_start`), poi l'attesa (`PIC1_AT` o `PIC4_AT`, meno
+`PIC1_SPRITE` o `PIC4_SPRITE` per sprite: il lavoro del fotogramma cresce con loro) e l'immagine
+di quel fotogramma; `gf_mid` conta fino al prossimo INT (35 cicli per passo): un INT prima
+dell'immagine, o 2 200 passi e più a 7 MHz, 4 400 a 14 (quell'INT il secondo), rendono il ciclo
+in ritardo. A 7 MHz seguono `GF_TWO` cicli da 2 (la loro immagine dopo il primo fotogramma,
 `PIC2_AT`; gli interrupt accesi tranne nell'immagine; in ritardo con un INT prima dell'immagine
-o due dopo). Dopo `GF_LATE` cicli da 2 in ritardo di fila, e una volta in ogni reset (`gf_calq`:
-i suoi fotogrammi da 3 a 1), `gf_speed` misura di nuovo la velocità: da un INT al successivo (~2
-000 passi a 3,5 MHz, ~4 000 a 7; il limite 3 000), poi il ciclo parte da quell'INT. `pn_waits`
-imposta le attese (`pic_at`, `pic_atb`, `pic_spr`) e il riempimento dell'immagine nera
-(`pd_pad`: nessuno se più veloce) per macchina, velocità e ciclo.
+o due dopo), e 4 400 passi o più (più lungo del suo fotogramma) vogliono dire che il turbo è
+salito; a 14 MHz solo cicli da 1. Dopo `GF_LATE` cicli in ritardo di fila (da 2, a 14 MHz da 1),
+e una volta in ogni reset (`gf_calq`: i suoi fotogrammi da 3 a 1), `gf_speed` misura di nuovo la
+velocità: da un INT al successivo (~2 000 passi a 3,5 MHz, ~4 000 a 7, ~8 000 a 14; i limiti 3
+000 e 7 000), poi il ciclo parte da quell'INT. Oltre i 3,5 MHz il primo INT è ancora attivo
+quando il conteggio comincia (il suo impulso più lungo del gestore): sotto i 256 passi non viene
+preso per il successivo. `pn_waits` imposta le attese (`pic_at`, `pic_atb`, `pic_spr`) e il
+riempimento dell'immagine nera (`pd_pad`: nessuno se più veloce) per macchina, velocità e ciclo.
 
 ## I file condivisi (`src/`)
 

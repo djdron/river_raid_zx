@@ -123,17 +123,22 @@ niego (`EI`, `HALT`): gra nigdy szybsza niż na Atari. INT liczy się dopiero od
 klatki: obraz może skończyć się przed pierwszym INT, a ten nie może się liczyć.
 
 Szybciej niż 3,5 MHz (`gf_fast`: liczenie `int_init` od jednego INT do następnego 5 900 lub
-więcej; przy 7 MHz u Pentagona 7 964, u 128K 7 878) cykle z 1 klatki (`gf_one`): `gf_pre` liczy
-całą klatkę z włączonymi przerwaniami (`gf_a`, `display`, `display_done`, `gf_b`, `pic_start`),
-potem czekanie (`PIC1_AT`, minus `PIC1_SPRITE` na sprite: praca klatki rośnie razem z nimi) i
-obraz tej klatki; `gf_mid` liczy do następnego INT (35 taktów na krok): INT przed obrazem albo 2
-200 kroków i więcej (ten INT to drugi) czynią cykl spóźnionym i następuje `GF_TWO` cykli z 2
-(ich obraz po pierwszej klatce, `PIC2_AT`; przerwania włączone wszędzie poza obrazem; spóźniony
-z INT przed obrazem albo dwoma po nim). Po `GF_LATE` spóźnionych z rzędu cyklach z 2 i raz w
-każdym resecie (`gf_calq`: jego klatki od 3 do 1) `gf_speed` mierzy szybkość od nowa: od jednego
-INT do następnego (~2 000 kroków przy 3,5 MHz, ~4 000 przy 7; granica 3 000), a cykl zaczyna się
-od tego INT. `pn_waits` ustawia czekania (`pic_at`, `pic_atb`, `pic_spr`) i dopełnienie czarnego
-obrazu (`pd_pad`: przy szybszych brak) według maszyny, szybkości i cyklu.
+więcej — 1: 7 MHz, u Pentagona 7 964, u 128K 7 878; 13 900 lub więcej — 2: 14 MHz, 15 928 i 15
+756) cykle z 1 klatki (`gf_one`): `gf_pre` liczy całą klatkę z włączonymi przerwaniami (`gf_a`,
+`display`, `display_done`, `gf_b`, `pic_start`), potem czekanie (`PIC1_AT` albo `PIC4_AT`, minus
+`PIC1_SPRITE` albo `PIC4_SPRITE` na sprite: praca klatki rośnie razem z nimi) i obraz tej
+klatki; `gf_mid` liczy do następnego INT (35 taktów na krok): INT przed obrazem albo 2 200
+kroków i więcej przy 7 MHz, 4 400 przy 14 (ten INT to drugi) czynią cykl spóźnionym. Przy 7 MHz
+następuje `GF_TWO` cykli z 2 (ich obraz po pierwszej klatce, `PIC2_AT`; przerwania włączone
+wszędzie poza obrazem; spóźniony z INT przed obrazem albo dwoma po nim), a 4 400 kroków i więcej
+(dłużej niż jego klatka) znaczy, że turbo podniesiono; przy 14 MHz tylko cykle z 1. Po `GF_LATE`
+spóźnionych z rzędu cyklach (z 2, przy 14 MHz z 1) i raz w każdym resecie (`gf_calq`: jego
+klatki od 3 do 1) `gf_speed` mierzy szybkość od nowa: od jednego INT do następnego (~2 000
+kroków przy 3,5 MHz, ~4 000 przy 7, ~8 000 przy 14; granice 3 000 i 7 000), a cykl zaczyna się
+od tego INT. Szybciej niż 3,5 MHz pierwszy INT jeszcze trwa, gdy liczenie się zaczyna (jego
+impuls dłuższy niż procedura obsługi): poniżej 256 kroków nie jest brany za następny. `pn_waits`
+ustawia czekania (`pic_at`, `pic_atb`, `pic_spr`) i dopełnienie czarnego obrazu (`pd_pad`: przy
+szybszych brak) według maszyny, szybkości i cyklu.
 
 ## Pliki wspólne (`src/`)
 

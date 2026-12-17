@@ -128,19 +128,23 @@ segundo INT lo espera (`EI`, `HALT`): el juego nunca más rápido que el del Ata
 cuentan solo desde la lógica del segundo fotograma: una imagen puede terminar antes del primer
 INT, y ese no debe contar.
 
-Por encima de 3,5 MHz (`gf_fast`: la cuenta de `int_init` de un INT al siguiente 5 900 o más; a
-7 MHz en un Pentagon 7 964, en un 128K 7 878) ciclos de 1 fotograma (`gf_one`): `gf_pre` calcula
-todo el fotograma con las interrupciones activadas (`gf_a`, `display`, `display_done`, `gf_b`,
-`pic_start`), luego la espera (`PIC1_AT`, menos `PIC1_SPRITE` por sprite: el trabajo del
-fotograma crece con ellos) y la imagen de ese fotograma; `gf_mid` cuenta hasta el siguiente INT
-(35 ciclos por paso): un INT antes de la imagen, o 2 200 pasos o más (ese INT el segundo), hacen
-el ciclo tardío, y siguen `GF_TWO` ciclos de 2 (su imagen tras el primer fotograma, `PIC2_AT`;
-las interrupciones activadas salvo en la imagen; tardío con un INT antes de la imagen o dos
-después). Tras `GF_LATE` ciclos de 2 tardíos seguidos, y una vez en cada reinicio (`gf_calq`:
-sus fotogramas 3 a 1), `gf_speed` mide de nuevo la velocidad: de un INT al siguiente (~2 000
-pasos a 3,5 MHz, ~4 000 a 7; el límite 3 000), y el ciclo empieza en ese INT. `pn_waits` pone
-las esperas (`pic_at`, `pic_atb`, `pic_spr`) y el relleno de la imagen negra (`pd_pad`: ninguno
-si es más rápido) según la máquina, la velocidad y el ciclo.
+Por encima de 3,5 MHz (`gf_fast`: la cuenta de `int_init` de un INT al siguiente 5 900 o más, 1:
+7 MHz, en un Pentagon 7 964, en un 128K 7 878; 13 900 o más, 2: 14 MHz, 15 928 y 15 756) ciclos
+de 1 fotograma (`gf_one`): `gf_pre` calcula todo el fotograma con las interrupciones activadas
+(`gf_a`, `display`, `display_done`, `gf_b`, `pic_start`), luego la espera (`PIC1_AT` o
+`PIC4_AT`, menos `PIC1_SPRITE` o `PIC4_SPRITE` por sprite: el trabajo del fotograma crece con
+ellos) y la imagen de ese fotograma; `gf_mid` cuenta hasta el siguiente INT (35 ciclos por
+paso): un INT antes de la imagen, o 2 200 pasos o más a 7 MHz, 4 400 a 14 (ese INT el segundo),
+hacen el ciclo tardío. A 7 MHz siguen `GF_TWO` ciclos de 2 (su imagen tras el primer fotograma,
+`PIC2_AT`; las interrupciones activadas salvo en la imagen; tardío con un INT antes de la imagen
+o dos después), y 4 400 pasos o más (más largo que su fotograma) significan que el turbo subió;
+a 14 MHz solo ciclos de 1. Tras `GF_LATE` ciclos tardíos seguidos (de 2, a 14 MHz de 1), y una
+vez en cada reinicio (`gf_calq`: sus fotogramas 3 a 1), `gf_speed` mide de nuevo la velocidad:
+de un INT al siguiente (~2 000 pasos a 3,5 MHz, ~4 000 a 7, ~8 000 a 14; los límites 3 000 y 7
+000), y el ciclo empieza en ese INT. Por encima de 3,5 MHz el primer INT sigue activo cuando
+empieza la cuenta (su pulso más largo que el manejador): por debajo de 256 pasos no se toma por
+el siguiente. `pn_waits` pone las esperas (`pic_at`, `pic_atb`, `pic_spr`) y el relleno de la
+imagen negra (`pd_pad`: ninguno si es más rápido) según la máquina, la velocidad y el ciclo.
 
 ## Los archivos compartidos (`src/`)
 

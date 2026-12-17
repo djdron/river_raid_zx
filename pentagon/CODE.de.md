@@ -129,19 +129,23 @@ Atari. Die INTs werden erst ab der Logik des zweiten Frames gezählt: ein Bild k
 ersten INT enden, und der darf nicht zählen.
 
 Schneller als 3,5 MHz (`gf_fast`: die Zählung von `int_init` von einem INT zum nächsten 5 900
-oder mehr; bei 7 MHz beim Pentagon 7 964, beim 128K 7 878) Zyklen von 1 Frame (`gf_one`):
-`gf_pre` rechnet den ganzen Frame mit eingeschalteten Interrupts aus (`gf_a`, `display`,
-`display_done`, `gf_b`, `pic_start`), dann das Warten (`PIC1_AT`, weniger `PIC1_SPRITE` pro
-Sprite: die Arbeit des Frames wächst mit ihnen) und das Bild dieses Frames; `gf_mid` zählt bis
-zum nächsten INT (35 Takte pro Zählschritt): ein INT vor dem Bild oder 2 200 Zählschritte und
-mehr (jener INT der zweite) machen den Zyklus verspätet, und es folgen `GF_TWO` Zyklen von 2
-(ihr Bild nach dem ersten Frame, `PIC2_AT`; die Interrupts an außer im Bild; verspätet mit einem
-INT vor dem Bild oder zweien danach). Nach `GF_LATE` verspäteten Zyklen von 2 in Folge und
-einmal in jedem Reset (`gf_calq`: seine Frames 3 bis 1) misst `gf_speed` das Tempo neu: von
-einem INT zum nächsten (~2 000 Zählschritte bei 3,5 MHz, ~4 000 bei 7; die Grenze 3 000), dann
-beginnt der Zyklus mit diesem INT. `pn_waits` setzt die Wartezeiten (`pic_at`, `pic_atb`,
-`pic_spr`) und das Auffüllen des schwarzen Bildes (`pd_pad`: schneller keines) nach Maschine,
-Tempo und Zyklus.
+oder mehr, 1: 7 MHz, beim Pentagon 7 964, beim 128K 7 878; 13 900 oder mehr, 2: 14 MHz, 15 928
+und 15 756) Zyklen von 1 Frame (`gf_one`): `gf_pre` rechnet den ganzen Frame mit eingeschalteten
+Interrupts aus (`gf_a`, `display`, `display_done`, `gf_b`, `pic_start`), dann das Warten
+(`PIC1_AT` oder `PIC4_AT`, weniger `PIC1_SPRITE` oder `PIC4_SPRITE` pro Sprite: die Arbeit des
+Frames wächst mit ihnen) und das Bild dieses Frames; `gf_mid` zählt bis zum nächsten INT (35
+Takte pro Zählschritt): ein INT vor dem Bild oder 2 200 Zählschritte und mehr bei 7 MHz, 4 400
+bei 14 (jener INT der zweite) machen den Zyklus verspätet. Bei 7 MHz folgen `GF_TWO` Zyklen von
+2 (ihr Bild nach dem ersten Frame, `PIC2_AT`; die Interrupts an außer im Bild; verspätet mit
+einem INT vor dem Bild oder zweien danach), und 4 400 Zählschritte oder mehr (länger als sein
+Frame) heißen, der Turbo wurde hochgeschaltet; bei 14 MHz nur Zyklen von 1. Nach `GF_LATE`
+verspäteten Zyklen in Folge (von 2, bei 14 MHz von 1) und einmal in jedem Reset (`gf_calq`:
+seine Frames 3 bis 1) misst `gf_speed` das Tempo neu: von einem INT zum nächsten (~2 000
+Zählschritte bei 3,5 MHz, ~4 000 bei 7, ~8 000 bei 14; die Grenzen 3 000 und 7 000), dann
+beginnt der Zyklus mit diesem INT. Schneller als 3,5 MHz liegt der erste INT noch an, wenn das
+Zählen beginnt (sein Impuls länger als der Handler): unter 256 Zählschritten wird er nicht für
+den nächsten genommen. `pn_waits` setzt die Wartezeiten (`pic_at`, `pic_atb`, `pic_spr`) und das
+Auffüllen des schwarzen Bildes (`pd_pad`: schneller keines) nach Maschine, Tempo und Zyklus.
 
 ## Die gemeinsamen Dateien (`src/`)
 

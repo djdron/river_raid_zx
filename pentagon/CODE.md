@@ -124,18 +124,23 @@ second INT (`gf_fit`); a cycle of 3 done before its second INT waits for it (`EI
 game never quicker than the Atari's. The INTs are counted only from the second frame's logic
 on: a picture can end before the first INT, which must not count.
 
-Faster than 3.5 MHz (`gf_fast`: `int_init`'s count from one INT to the next 5 900 or more; at 7
-MHz a Pentagon's 7 964, a 128K's 7 878) cycles of 1 frame (`gf_one`): `gf_pre` works the whole
-frame out with the interrupts on (`gf_a`, `display`, `display_done`, `gf_b`, `pic_start`), then
-the wait (`PIC1_AT`, less `PIC1_SPRITE` a sprite: the frame's work grows with them) and that
-frame's picture; `gf_mid` counts to the next INT (35 ticks a count): an INT before the picture,
-or 2 200 counts or more (that INT the second), makes the cycle late, and `GF_TWO` cycles of 2
-follow (their picture after the first frame, `PIC2_AT`; the interrupts on but in the picture;
-late with an INT before the picture or two after it). `GF_LATE` late cycles of 2 running, and
-once in each reset (`gf_calq`: its frames 3 to 1), `gf_speed` measures the speed again: from an
-INT to the next (~2 000 counts at 3.5 MHz, ~4 000 at 7; 3 000 the line), then the cycle starts
-at that INT. `pn_waits` sets the waits (`pic_at`, `pic_atb`, `pic_spr`) and the black picture's
-padding (`pd_pad`: none faster) by the machine, the speed and the cycle.
+Faster than 3.5 MHz (`gf_fast`: `int_init`'s count from one INT to the next 5 900 or more, 1: 7
+MHz, a Pentagon's 7 964, a 128K's 7 878; 13 900 or more, 2: 14 MHz, 15 928 and 15 756) cycles of
+1 frame (`gf_one`): `gf_pre` works the whole frame out with the interrupts on (`gf_a`,
+`display`, `display_done`, `gf_b`, `pic_start`), then the wait (`PIC1_AT` or `PIC4_AT`, less
+`PIC1_SPRITE` or `PIC4_SPRITE` a sprite: the frame's work grows with them) and that frame's
+picture; `gf_mid` counts to the next INT (35 ticks a count): an INT before the picture, or 2 200
+counts or more at 7 MHz, 4 400 at 14 (that INT the second), makes the cycle late. At 7 MHz
+`GF_TWO` cycles of 2 follow (their picture after the first frame, `PIC2_AT`; the interrupts on
+but in the picture; late with an INT before the picture or two after it), and 4 400 counts or
+more (longer than its frame) mean the turbo went up; at 14 MHz cycles of 1 only. `GF_LATE` late
+cycles running (of 2, at 14 MHz of 1), and once in each reset (`gf_calq`: its frames 3 to 1),
+`gf_speed` measures the speed again: from an INT to the next (~2 000 counts at 3.5 MHz, ~4 000
+at 7, ~8 000 at 14; 3 000 and 7 000 the lines), then the cycle starts at that INT. Faster than
+3.5 MHz the first INT is still held when the counting starts (its pulse longer than the
+handler): under 256 counts it is not taken for the next. `pn_waits` sets the waits (`pic_at`,
+`pic_atb`, `pic_spr`) and the black picture's padding (`pd_pad`: none faster) by the machine,
+the speed and the cycle.
 
 ## The shared files (`src/`)
 

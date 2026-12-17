@@ -29,7 +29,7 @@ funktioniert, für alle: [docs/HOW_IT_WORKS.de.md](../docs/HOW_IT_WORKS.de.md).
   1,5-mal so breit: ein Takt 2 Punkte, der nächste 1) und 160 Zeilen hoch; darunter 32 Zeilen
   Anzeige. Ein Bild alle 2 Spiel-Frames, 25 in der Sekunde, oder alle 3, solange 2 nicht reichen
   (16,7 in der Sekunde): das Spiel hält das Tempo des Atari.
-  Schneller als 3,5 MHz (der 7-MHz-Turbo des Pentagon 1024) ein Bild jeden Frame, 50 in der
+  Schneller als 3,5 MHz (der 7-MHz-Turbo des Pentagon 1024, die 14 des ZX Evolution) ein Bild jeden Frame, 50 in der
   Sekunde, und alle 2, solange 1 nicht reicht.
 - Kein zweiter Bildschirm: jedes Bild wird direkt in den gezeigten Bildschirm hinter dem Strahl
   gezeichnet (eine Zeile erst, nachdem der Strahl sie gelesen hat, und bevor er sie ein Bild
@@ -79,12 +79,14 @@ ein Viertel (~37 000 Takte), das Zeichnen der Sprites ~13 400.
 
 Bei 7 MHz (der Pentagon von Xpeccy+ mit eingeschaltetem Turbo, `PNTURBO=2`), je 3 000 Frames,
 Bilder pro Sekunde von 50: der Attract-Modus 50,0; der erfundene Spieler ab Brücke 1 49,8, ab
-Brücke 20 48,8; `-stress` ab Brücke 20 45,6, ab Brücke 50 43,3; das Spiel überall 48,6 (mit der
-Zeit des Starts); jedes Bild hinter dem Strahl. Das Tempo des Prozessors wird beim Start
-gemessen, noch einmal in jedem Reset (ein Absturz, ein neues Spiel) und wenn Zyklen von 2 immer
-wieder zu spät kommen: ein ausgeschalteter Turbo wird nach wenigen Frames bemerkt, ein
-eingeschalteter ab dem nächsten Absturz. Über 7 MHz (die 14 des ZX Evolution) wird es noch nicht
-behandelt.
+Brücke 20 48,8; `-stress` ab Brücke 20 45,6, ab Brücke 50 43,2; das Spiel überall 48,6 (mit der
+Zeit des Starts). Bei 14 MHz (`PNTURBO=4`) 50,0 in all diesen Läufen, auch `-stress` ab Brücke
+50 (beim erfundenen Spieler 49,8–49,9: ein Frame je Reset für die Messung des Tempos); das Spiel
+49,1–49,3. Jedes Bild hinter dem Strahl, auch auf dem 128K. Das Tempo des Prozessors wird beim
+Start gemessen, noch einmal in jedem Reset (ein Absturz, ein neues Spiel), wenn Zyklen von 2
+(bei 14 MHz von 1) immer wieder zu spät kommen, und bei 7 MHz, wenn ein Zyklus von 1 länger als
+sein Frame ist: ein heruntergeschalteter Turbo oder einer von 7 auf 14 wird nach wenigen Frames
+erkannt, einer von 3,5 MHz aus eingeschaltet beim nächsten Absturz.
 
 Speicher: $4000 Bildschirm A, Variablen und Stack; $6000 der RAM des Atari ($0000-$1FFF) mit den
 Tabellen des Ports in seinen Lücken; $8000 das Programm (Bank 2; Code, den der Start nicht

@@ -29,7 +29,7 @@ per routine: [CODE.it.md](CODE.it.md). Come funziona il gioco su tutte le macchi
   larghi: un clock 2 punti, il successivo 1) e alto 160 righe; sotto, 32 righe di pannello.
   Un'immagine ogni 2 fotogrammi di gioco, 25 al secondo, o ogni 3 finché 2 non bastano (16,7 al
   secondo): il gioco tiene la velocità dell'Atari.
-  Oltre i 3,5 MHz (il turbo a 7 MHz del Pentagon 1024) un'immagine ogni fotogramma, 50 al
+  Oltre i 3,5 MHz (il turbo a 7 MHz del Pentagon 1024, i 14 dello ZX Evolution) un'immagine ogni fotogramma, 50 al
   secondo, e ogni 2 finché 1 non basta.
 - Nessun secondo schermo: ogni immagine è disegnata direttamente nello schermo mostrato dietro il
   raggio (una riga solo dopo che il raggio l'ha letta, e prima che la legga un fotogramma dopo),
@@ -78,11 +78,14 @@ tutto; sul 128K 13 240 e 603. Del lavoro di un ciclo il codice delle righe del f
 
 A 7 MHz (il Pentagon di Xpeccy+ col turbo acceso, `PNTURBO=2`), 3 000 fotogrammi ciascuna prova,
 immagini al secondo su 50: la modalità attract 50,0; il giocatore inventato dal ponte 1 49,8,
-dal ponte 20 48,8; `-stress` dal ponte 20 45,6, dal ponte 50 43,3; il gioco ovunque 48,6
-(contato il tempo dell'avvio); ogni immagine dietro il raggio. La velocità del processore si
-misura all'avvio, di nuovo una volta in ogni reset (uno schianto, una nuova partita) e quando i
-cicli da 2 continuano a fare tardi: il turbo spento si vede in pochi fotogrammi, quello acceso
-dal prossimo schianto. Sopra i 7 MHz (i 14 dello ZX Evolution) non è ancora gestito.
+dal ponte 20 48,8; `-stress` dal ponte 20 45,6, dal ponte 50 43,2; il gioco ovunque 48,6
+(contato il tempo dell'avvio). A 14 MHz (`PNTURBO=4`) 50,0 in tutte queste prove, anche
+`-stress` dal ponte 50 (col giocatore inventato 49,8-49,9: un fotogramma a ogni reset per
+misurare la velocità); il gioco 49,1-49,3. Ogni immagine dietro il raggio, anche sul 128K. La
+velocità del processore si misura all'avvio, di nuovo una volta in ogni reset (uno schianto, una
+nuova partita), quando i cicli da 2 (a 14 MHz da 1) continuano a fare tardi, e a 7 MHz quando un
+ciclo da 1 è più lungo del suo fotogramma: il turbo abbassato o passato da 7 a 14 si vede in
+pochi fotogrammi, quello acceso da 3,5 MHz al prossimo schianto.
 
 Memoria: $4000 lo schermo A, le variabili e lo stack; $6000 la RAM dell'Atari ($0000-$1FFF) con
 le tabelle del port nei suoi buchi; $8000 il programma (banco 2; il codice che all'avvio non

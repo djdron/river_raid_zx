@@ -142,6 +142,17 @@ negra) y tras `GF_LATE` (3) ciclos de 2 tardíos seguidos (el turbo apagado: se 
 fotogramas, `PNTURBOAT=500:1`). El turbo encendido a mitad de partida se ve en el próximo choque
 (`PNTURBOAT=500:2`: en el choque 526 fotogramas después).
 
+A 14 MHz (`PNTURBO=4`, el turbo del ZX Evolution) el haz pasa la última fila del río solo ~214
+000 de los 286 720 ciclos del fotograma tras el INT, pero el trabajo del fotograma y la imagen
+(juntos menos de 130 000) caben después con margen: solo ciclos de 1, `PIC4_AT` ajustado como
+arriba (cada imagen en su ventana con ~8 800 ciclos de margen, la última termina ~11 000 antes
+del siguiente INT), ninguno tardío en ninguna prueba medida. Dos cosas salieron solo allí: el
+pulso del INT dura más que el manejador de `int_init` y el HALT de la medición, así que el mismo
+INT se tomaba dos veces y la cuenta salía ~0 (ahora por debajo de 256 pasos no se toma); y al
+pasar de 7 a 14 MHz un ciclo de 1 salía "tardío" (su cuenta más de 2 200) y los ciclos de 2 iban
+luego a 2 fotogramas en 1, hasta que una cuenta de más de 4 400 a 7 MHz se volvió la señal de un
+turbo más rápido.
+
 ## El río
 - **La imagen de una línea** (`render_line`, en `push_line`): `rl_make` toma los números de la
   línea (los huecos de agua y de orilla, spans.asm, como TS-Conf), sus patrones según tono y
