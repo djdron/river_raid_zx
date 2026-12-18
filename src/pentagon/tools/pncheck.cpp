@@ -19,7 +19,8 @@
 //   frame, the frames, its sprites by kind, 16 counts, then their rows, 16, then the new
 //   river lines made in its cycle: tools/kinds.py;
 //   PNOVLO, PNOVHI: the pictures from PNOVLO to PNOVHI as well, numbered by their count;
-//   PNPHASE=1: by the cycle's part too, a third number); PNSPRB=1, PNSND=1, PNSKIP=1: a line a picture (SPR, SND, SKIP)
+//   PNPHASE=1: by the cycle's part too, a third number); PNFRAMES, PNHEAVY, PNFRAMEPROF: each
+//   INT's frame's work (below); PNSPRB=1, PNSND=1, PNSKIP=1: a line a picture (SPR, SND, SKIP)
 //   on what leaving work out could save at best: spr_draw's bytes over empty ones, the AY's
 //   registers when POKEY's are as before, the lines' words on the screen already (each one's
 //   comment says its columns); PNLINES=file: each river line
@@ -626,6 +627,19 @@ int main(int argc, char **argv) {
 	const uint16_t sprTabAt = symbol(dir, "spr_tab");
 	FILE *overFile = overPath ? std::fopen(overPath, "w") : nullptr;
 	static long long slowCur[0x80000], slowSum[2][0x80000];   // (+ $10000 n: bank n's $C000-, n > 0)
+	// PNFRAMES=file: each frame's work (its ticks but the HALT's and gf_mid's wait for the INT),
+	// a line a frame, from frame to frame by the INT's frame; PNHEAVY=n: frames with n ticks of work
+	// or more apart in PNFRAMEPROF=file ("frames <normal> <heavy>", then each address: its ticks in
+	// the normal ones, in the heavy ones; as PNSLOW's, tools/heavy.py)
+	FILE *framesFile = std::getenv("PNFRAMES") ? std::fopen(std::getenv("PNFRAMES"), "w") : nullptr;
+	const char *frameProfPath = std::getenv("PNFRAMEPROF");
+	const long long heavyAt = std::getenv("PNHEAVY") ? std::atoll(std::getenv("PNHEAVY")) : 1LL << 60;
+	static long long fpCur[0x80000], fpSum[2][0x80000];
+	static std::vector<int> fpTouched;
+	long fpN[2] = {0, 0};
+	long long frameWork = 0;
+	long frameAt = -1;
+	const uint16_t waitLo = symbol(dir, "gf_mid.count"), waitHi = symbol(dir, "gf_mid.ontime");
 	static std::vector<int> slowTouched;
 	// PNPHASE=1: PNOVER's ticks by the cycle's part too (a third number a line): 0 the last
 	// frame's rest (gf_c), 1 the first frame's display (gf_a), 2 the wait and the picture, 3 its
@@ -988,6 +1002,29 @@ int main(int argc, char **argv) {
 				}
 			}
 			if (profPath) prof[pc0 + (pc0 >= 0xC000 ? bank0 * 0x10000 : 0)] += comp->tickTotal - t0;
+			if (framesFile || frameProfPath) {
+				const long fr = long(t0 / kFrameTicks);
+				if (fr != frameAt) {
+					if (frameAt >= 0) {
+						if (framesFile) std::fprintf(framesFile, "%lld\n", frameWork);
+						const int w = frameWork >= heavyAt;
+						fpN[w]++;
+						for (int i : fpTouched) { fpSum[w][i] += fpCur[i]; fpCur[i] = 0; }
+						fpTouched.clear();
+					}
+					frameAt = fr;
+					frameWork = 0;
+				}
+				if (!comp->cpu->flgHALT && !(bank0 == kGameBank && pc0 >= waitLo && pc0 < waitHi && waitLo)) {
+					const long long d = comp->tickTotal - t0;
+					frameWork += d;
+					if (frameProfPath) {
+						const int i = pc0 + (pc0 >= 0xC000 ? bank0 * 0x10000 : 0);
+						if (!fpCur[i]) fpTouched.push_back(i);
+						fpCur[i] += d;
+					}
+				}
+			}
 			if ((slowPath || overFile) && !comp->cpu->flgHALT) {
 				const int i = pc0 + (pc0 >= 0xC000 ? bank0 * 0x10000 : 0);
 				if (!slowCur[i]) slowTouched.push_back(i);
@@ -1285,6 +1322,13 @@ int main(int argc, char **argv) {
 		for (int a = 0; a < 0x80000; a++) if (slowSum[0][a] || slowSum[1][a]) std::fprintf(sf, "%05X %lld %lld\n", a, slowSum[0][a], slowSum[1][a]);
 		std::fclose(sf);
 	}
+	if (frameProfPath) {
+		FILE *ff = std::fopen(frameProfPath, "w");
+		std::fprintf(ff, "frames %ld %ld\n", fpN[0], fpN[1]);
+		for (int i = 0; i < 0x80000; i++) if (fpSum[0][i] || fpSum[1][i]) std::fprintf(ff, "%05X %lld %lld\n", i, fpSum[0][i], fpSum[1][i]);
+		std::fclose(ff);
+	}
+	if (framesFile) std::fclose(framesFile);
 	if (profPath) {
 		FILE *pf = std::fopen(profPath, "w");
 		for (int a = 0; a < 0x80000; a++) if (prof[a]) std::fprintf(pf, "%05X %lld\n", a, prof[a]);
