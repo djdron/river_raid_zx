@@ -19,8 +19,12 @@ ROW_BYTES	equ 30			; a river row's bytes
 LN_MAX		equ 15 * 4 + 3 + 2	; a line's code at most
 ; The ring of the lines' code: bank RING_BANK at $C000 (in while cl_line makes a line's, and
 ; while pic_draw runs them: the screen at $4000)
+	ifndef PN_RING_8000
 RING_BANK	equ 6			; (the 128K's banks 1, 3, 5, 7 slow while the beam is on the
 					; screen: the lines' code run from an even one)
+	else
+RING_BANK	equ 7			; (PN_RING_8000: the ring in page $8000; bank 7 pic_draw's
+	endif				; with the sprites, the colours' code and blocks)
 	ifndef PN_RING_8000
 ln_ring		equ $C000
 ln_ring_end	equ pp_rows		; (pic_draw's blocks past it, colour.asm's blocks' rows' code)
@@ -34,7 +38,11 @@ ln_ring_end	equ AT_V		; late code's; bank RING_BANK pic_draw's blocks, the colou
 ; to the ring's bank at its end (run there: the 128K's $4000-$7FFF slowed by the screen)
 PP_BUILD	equ ATARI + $0B00
 	assert PP_BUILD + 8 * RIVER_LINES <= ATARI + $1000
+	ifndef PN_RING_8000
 pp_rows		equ AT_SLOTS - 8 * RIVER_LINES	; (RING_BANK)
+	else
+pp_rows		equ PP_BUILD		; (PN_RING_8000: where made: the turbo machines' $4000-$7FFF
+	endif				; as fast as the rest)
 CL_TOP		equ 16			; in colour (colour_on): rows CL_TOP to CL_END - 1 only, their
 CL_END		equ RIVER_LINES		; colours' rows 2-19 (the rest black: its attributes 0; the
 					; player's plane at the bottom whole)

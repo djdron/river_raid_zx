@@ -20,8 +20,12 @@ AT_MIXED	equ $28
 AT_WATER	equ $28
 AT_ROAD		equ $38
 AT_END		equ $A500		; (colour_a.asm's code, at_rows before it)
+	ifndef PN_RING_8000
 AT_SLOT		equ 80			; (15 LD DE,nn and PUSH DE, LD HL,nn, JP (IY) at most)
 AT_SLOTS	equ $FF00 - 32 * AT_SLOT	; (bank RING_BANK) 32 blocks' rows' code
+	else
+AT_SLOT		equ 15 * 4 + 3 + 2	; (PN_RING_8000: bank 7's, river_raid.asm's past spr_draw7)
+	endif
 AT_V		equ $B400		; (over the cartridge's 6502 code, before its data)
 at_buf		equ AT_V + 32		; at_make's: the row (ROW_BYTES)
 at_top		equ AT_V + 64		; the line's number,

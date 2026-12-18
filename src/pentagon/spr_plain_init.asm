@@ -5,9 +5,6 @@
 
 shapes_make:
 	BANK SPR_BANK
-	ifdef PN_RING_8000
-	call sd_make
-	endif
 	ld hl,S1_EVEN			; the tables: a byte's dots by the widths' list
 	ld de,st_even
 	call .table2
@@ -626,30 +623,3 @@ tk_buf:		ds 17 * 3
 ; (the moved pictures' rows by turns: none here)
 zz_make:	ret
 
-	ifdef PN_RING_8000
-; spr_draw7's rows' first bytes (SPR_BANK in; colour.asm's at_install's in page $8000 else):
-; sd_rlo, sd_rhi (+ 256) by the row: (y5y4y3 000, 010y7y6 0y2y1y0)
-sd_make:
-	ld hl,sd_rlo
-1:	ld a,l
-	and $38
-	add a,a
-	add a,a
-	ld (hl),a
-	inc h
-	ld a,l
-	and $C0
-	rrca
-	rrca
-	rrca
-	ld b,a
-	ld a,l
-	and 7
-	or b
-	or $40
-	ld (hl),a
-	dec h
-	inc l
-	jr nz,1B
-	ret
-	endif

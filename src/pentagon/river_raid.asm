@@ -338,12 +338,14 @@ start:
 	call shapes_make		; the cartridge's shapes made wide (render_init.asm)
 	call bd_make			; (render_init.asm: the bridge's dithered)
 	B4_CALL pp_make			; pic_draw's blocks (colour.asm)
+	ifndef PN_RING_8000
 	BANK RING_BANK			; (where they run)
 	ld hl,PP_BUILD
 	ld de,pp_rows
 	ld bc,8 * RIVER_LINES
 	ldir
 	BANK GAME_BANK
+	endif
 	call rl_masks
 	call pn_init			; the panel's characters (panel_pn.asm)
 	call pn_widen			; (render_init.asm)
@@ -963,6 +965,26 @@ b4_end:
 sp_image:				; (bank 7's: unpack.asm)
 	disp SPR_DRAW_AT
 	include "spr_plain.asm"
+	ifdef PN_RING_8000
+AT_CODE:				; (PN_RING_8000) the colours' code, their blocks past it
+	include "colour_a.asm"
+at_rows:				; (at_make_rows' made at the start else) the colours' rows 2-19
+K = 0					; as the river's (pp_make's): LD SP, the row's end; LD IY, the
+	dup (CL_END - CL_TOP) / 8	; next (past the last: pd_rows); JP (HL)
+	db $31
+	dw $5800 + 32 * CL_TOP / 8 + 31 + 32 * K
+	db $FD, $21
+	if K == (CL_END - CL_TOP) / 8 - 1
+	dw pd_rows
+	else
+	dw at_rows + 8 * (K + 1)
+	endif
+	db $E9
+K = K + 1
+	edup
+AT_SLOTS:				; (32 blocks' rows' code: at_init_slots' at the start)
+	assert AT_SLOTS + 32 * AT_SLOT <= $10000
+	endif
 	ent
 sp_end:
 	assert spr_draw7_end <= $10000 && sp_end <= $C000
@@ -988,28 +1010,6 @@ cq_road		equ (lm_late_end + 255) & $FF00	; (PN_RING_8000: bank 4's, past the lin
 dk_tab		equ cq_road + 12 * 256		; cq_roads', dk_gen's: DK_BUILD's)
 DK_BUILD	equ $A700
 	assert dk_tab + 256 <= B4_AT && lm_end <= $C000
-ca6_image:				; (bank RING_BANK's: unpack.asm) the colours' code
-	disp AT_CODE
-	include "colour_a.asm"
-at_rows:				; (at_make_rows' made at the start else) the colours' rows 2-19
-K = 0					; as the river's (pp_make's): LD SP, the row's end; LD IY, the
-	dup (CL_END - CL_TOP) / 8	; next (past the last: pd_rows); JP (HL)
-	db $31
-	dw $5800 + 32 * CL_TOP / 8 + 31 + 32 * K
-	db $FD, $21
-	if K == (CL_END - CL_TOP) / 8 - 1
-	dw pd_rows
-	else
-	dw at_rows + 8 * (K + 1)
-	endif
-	db $E9
-K = K + 1
-	edup
-ca6_late_end:
-	ent
-ca6_end:
-AT_CODE		equ $C000
-	assert ca6_late_end <= pp_rows && ca6_end <= $C000
 	display "bank 4's line builder: ",LM_AT,"-",lm_late_end
 p3_image:				; (bank 3's: unpack.asm) the panel's code by its glyphs
 	disp P3_AT
@@ -1044,8 +1044,7 @@ AT_CA_FROM	equ B4_AT + ca_image - b4_image
 	endif
 SD_FROM		equ B4_AT + sd_image - b4_image
 	ifdef PN_RING_8000
-sd_rlo		equ $FE00		; (bank 7, past spr_draw7: spr_plain_init.asm's sd_make)
-	assert spr_draw7_end <= sd_rlo
+sd_rlo		equ $FFFF		; (PN_RING_8000: none, spr_draw7 works its rows out)
 	else
 sd_rlo		equ $9E00		; spr_draw's: a row's first byte's low, high (+ 256; past the
 					; program's end, colour.asm's at_install)
@@ -1075,7 +1074,6 @@ pokey_audc:	ds 4			; AUDC1-4 (the Next's, TS-Conf's: before snd_ch, sound.asm)
 	ifdef PN_RING_8000
 	savebin "build/pn_bank3_C800.bin",p3_image,p3_end - p3_image
 	savebin "build/pn_bank4_C000.bin",lm_image,lm_end - lm_image
-	savebin "build/pn_bank6_C000.bin",ca6_image,ca6_end - ca6_image
 	endif
 	else
 	include "unpack.asm"		; (build/pn_packed.bin, tools/mktrd.py's RIVERRAI.C)

@@ -149,7 +149,9 @@ spr_draw7:
 	jr 1B
 .on	add a,SE_SIZE
 	ld (sd_next),a
-.drawn	ld e,(hl)			; SE_ROW: DE its row's first byte (sd_rlo, sd_rhi) + SE_COL
+.drawn
+	ifndef PN_RING_8000
+	ld e,(hl)			; SE_ROW: DE its row's first byte (sd_rlo, sd_rhi) + SE_COL
 	ld d,high sd_rlo
 	inc l
 	ld a,(hl)			; SE_ROWS
@@ -162,6 +164,32 @@ spr_draw7:
 	ld a,(de)
 	ld d,a
 	ld e,c
+	else
+	ld a,(hl)			; SE_ROW y: DE its row's first byte, (y5y4y3 000 + SE_COL,
+	ld c,a				; 010y7y6 0y2y1y0)
+	and $38
+	add a,a
+	add a,a
+	ld e,a
+	ld a,c
+	and 7
+	ld d,a
+	ld a,c
+	and $C0
+	rrca
+	rrca
+	rrca
+	or d
+	or $40
+	ld d,a
+	inc l
+	ld a,(hl)			; SE_ROWS
+	ld iyh,a
+	inc l
+	ld a,e
+	add a,(hl)			; SE_COL
+	ld e,a
+	endif
 	inc l
 	ld a,(hl)			; SE_LO: the shift (the bullet's: its first byte)
 	ld (sp_s),a
