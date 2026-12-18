@@ -841,6 +841,8 @@ int main(int argc, char **argv) {
 				}
 			}
 			const int rdTop = memAt(rdTopAt), end = 160;
+			static const uint16_t ptHiAt = symbol(dir, "pt_hi");
+			const bool scrB = ptHiAt >= 0xC000 && ram[7 * 0x4000 + (ptHiAt & 0x3FFF)] == 0x80;
 			oldestDrawn = std::max(oldestDrawn, int(uint8_t(rdTop + 159 - memAt(spanTopAt))));   // the bottom row's line
 			const bool black = memAt(pcBlackAt) != 0;
 			const bool colour = memAt(pcColourAt) != 0;   // (in colour: rows CL_TOP to CL_END only)
@@ -849,10 +851,10 @@ int main(int argc, char **argv) {
 				for (int i = 0; i < 30; i++) {
 					const uint8_t want = black ? 0xFF : lineBytes[uint8_t(rdTop + r)][i];
 					const uint16_t a = uint16_t(row + i);
-					const uint8_t have = ram[5 * 0x4000 + (a & 0x3FFF)];   // (screen A)
+					const uint8_t have = ram[(scrB ? 7 : 5) * 0x4000 + (a & 0x3FFF)];   // (screen A; a two screens' build's pt_hi $80: B)
 					if (have != want) {
 						char b[96];
-						std::snprintf(b, sizeof b, "the picture's row %d byte %d: %02X, its line's %02X", r, i, have, want);
+						std::snprintf(b, sizeof b, "the picture's row %d byte %d: %02X, its line's %02X%s", r, i, have, want, scrB ? " (screen B)" : "");
 						slotError(b);
 						r = end;
 						break;
@@ -1128,6 +1130,10 @@ int main(int argc, char **argv) {
 		if (botSeed) input = bot.next(game);
 		else input.start = f == startAt;
 		putInput(ram + kCodeBank * 0x4000 + 12, input);
+		if (const char *shot = std::getenv("PNSHOT"); shot && f % (std::getenv("PNSHOTN") ? std::atoi(std::getenv("PNSHOTN")) : 100) == 0) {   // PNSHOT=prefix: the screen shown every PNSHOTN frames (100), prefix<frame>.ppm
+			static const uint16_t at7 = symbol(dir, "pn_7ffd");
+			writeScreen(ram, at7 && (readZ80(comp, at7) & 8) ? 7 : 5, (std::string(shot) + std::to_string(f) + ".ppm").c_str());
+		}
 		if (colourEvery > 0) ram[(colourOnAt < 0xC000 ? kCodeBank : kGameBank) * 0x4000 + (colourOnAt & 0x3FFF)] = uint8_t(f / colourEvery & 1);   // in_stick, in_trig, in_console, in_key
 		if (!runTo(stepHook)) { std::printf("frame %d: the program never got to step_done (PC %04X)\n", f, comp->cpu->regPC); return 1; }
 		if (const int w = readZ80(comp, intsAt); w > waitMax) { waitMax = w; waitMaxFrame = f; }
@@ -1293,6 +1299,9 @@ int main(int argc, char **argv) {
 	};
 	if (wavPath) writeWav(wavPath, wavAy);
 	if (wavCppPath) writeWav(wavCppPath, wavCpp);
-	if (ppm) writeScreen(ram, 5, ppm);   // (screen A)
+	if (ppm) {   // the screen shown (a two screens' build's pn_7ffd bit 3: B), else A
+		const uint16_t at = symbol(dir, "pn_7ffd");
+		writeScreen(ram, at && (readZ80(comp, at) & 8) ? 7 : 5, ppm);
+	}
 	return errors ? 1 : 0;
 }

@@ -44,7 +44,22 @@ TM_PANEL	equ 4			; green: the panel
 ; Bank n at $C000: $7FFD put out (the 48K ROM in, screen A shown). A, BC spent (BANK_BC: BC
 ; kept)
 	macro BANK n
+	ifdef PN_TWO_SCREENS
+	ld a,(pn_7ffd)			; (the screen shown, the 48K ROM)
+	or n
+	else
 	ld a,n | ROM_48
+	endif
+	ld bc,P7FFD
+	out (c),a
+	endm
+; A's bank (n | ROM_48) put in (BC spent)
+	macro BANK_A
+	ifdef PN_TWO_SCREENS
+	ld b,a
+	ld a,(pn_7ffd)
+	or b
+	endif
 	ld bc,P7FFD
 	out (c),a
 	endm
@@ -54,7 +69,12 @@ TM_PANEL	equ 4			; green: the panel
 	BANK GAME_BANK
 	endm
 	macro BANK_BC n
+	ifdef PN_TWO_SCREENS
+	ld a,(pn_7ffd)
+	or n
+	else
 	ld a,n | ROM_48
+	endif
 	push bc
 	ld bc,P7FFD
 	out (c),a
@@ -157,6 +177,9 @@ GF_BACK		equ 64
 main_frame:
 	ei
 	halt				; (irq: the interrupts off again)
+	ifdef PN_TWO_SCREENS
+	call pic_flip
+	endif
 	xor a				; (the INTs counted from the second frame's logic: gf_mode)
 	ld (ints),a
 .cycle	ld a,(gf_due)			; (the checks: a cycle's end)			; the last picture's frame's rest
@@ -166,6 +189,9 @@ main_frame:
 	ld a,(pic_phase)
 	cp PIC_READY
 	jp nz,1F
+	ifdef PN_TWO_SCREENS
+	call pic_draw			; (render.asm: into the screen not shown, no wait)
+	else
 .wait	ld c,0				; C: the sprites on
 K = 0
 	dup SLOTS + 5			; (SPR_N)
@@ -201,6 +227,7 @@ pic_spr	ld de,-PIC_SPRITE / 26		; (pn_waits': a cycle of 1's more)
 	jr nz,6B
 4:	di				; (a cycle of 1's wait: the interrupts on)
 pic_now	call pic_draw			; (render.asm)
+	endif
 1:	call gf_mid			; (gf_b, gf_c, gf_extra; a cycle of 1: the INTs from here counted)
 	call gf_a
 	call display			; (the picture's frame: its sprites' entries too)
@@ -334,7 +361,19 @@ start:
 	ld (INT_AT + 1),hl
 	im 2
 	call init_tables
+	ifdef PN_TWO_SCREENS
+	ld a,ROM_48			; (screen A shown; B's a copy of A's, its picture first)
+	ld (pn_7ffd),a
+	endif
 	call screens_init		; screen A: its bitmap clear (its attributes black)
+	ifdef PN_TWO_SCREENS
+	BANK 7
+	ld hl,$4000
+	ld de,$C000
+	ld bc,6912
+	ldir
+	BANK GAME_BANK
+	endif
 	call shapes_make		; the cartridge's shapes made wide (render_init.asm)
 	call bd_make			; (render_init.asm: the bridge's dithered)
 	B4_CALL pp_make			; pic_draw's blocks (colour.asm)
@@ -390,6 +429,11 @@ start:
 	inc a				; (in colour; screen A's attributes black until the first
 	ld (colour_on),a		; picture)
 	ld (shown_scr),a
+	ifdef PN_TWO_SCREENS
+	ld (pn_dirty_b),a
+	xor a
+	ld (pic_show),a
+	endif
 	jp lt_install
 	include "render_init.asm"
 code_end:				; (unpack.asm: RIVERRAI.C from there)
@@ -521,7 +565,10 @@ gf_pre:	ld a,(gf_fast)
 	jr z,2F
 	add hl,de
 	jr 1B
-2:	ld (pic_at + 1),hl
+2:
+	ifndef PN_TWO_SCREENS
+	ld (pic_at + 1),hl
+	endif
 	jp pic_start
 ; After the picture: the first frame's rest, a cycle of 3's middle frame. Faster than 3.5 MHz
 ; the INTs counted from here (the first of a cycle of 2 may come in the picture: not
@@ -542,6 +589,10 @@ gf_mid:	ld a,(gf_one)
 	ld a,b
 	or a
 	jr nz,.late
+	ifdef PN_TWO_SCREENS
+	call pic_flip			; (the INT just come; no INT missed: the interrupts on
+	jr .ontime			; in the picture, pic_two.asm)
+	endif
 	ld de,-2200
 	ld a,(gf_fast)
 	cp 2
@@ -717,12 +768,16 @@ pn_waits:
 	inc hl
 	ld d,(hl)
 	inc hl
+	ifndef PN_TWO_SCREENS
 	ld (pic_at + 1),de
+	endif
 	ld (pn_at),de
 	ld e,(hl)
 	inc hl
 	ld d,(hl)
+	ifndef PN_TWO_SCREENS
 	ld (pic_atb + 1),de
+	endif
 	ld hl,-PIC_SPRITE / 26
 	ld a,(gf_one)
 	or a
@@ -744,13 +799,19 @@ pn_waits:
 	ld hl,-PIC4_LINE / 26
 	ld (pn_lw),hl
 	ld hl,-PIC4_SPRITE / 26
-3:	ld (pic_spr + 1),hl
+3:
+	ifndef PN_TWO_SCREENS
+	ld (pic_spr + 1),hl
+	endif
 	ld hl,PIC_BLACK_PAD / 26
 	ld a,(gf_fast)
 	or a
 	jr z,2F
 	ld hl,1
-2:	ld (pd_pad + 1),hl
+2:
+	ifndef PN_TWO_SCREENS
+	ld (pd_pad + 1),hl
+	endif
 	ret
 pn_tab:	dw (PIC_AT - PIC_BASE) / 26, (PIC_AT + PIC_BLACK - PIC_BASE) / 26
 	dw (PIC_AT_128 - PIC_BASE) / 26, (PIC_AT_128 + PIC_BLACK - PIC_BASE) / 26
@@ -901,6 +962,11 @@ rl_buf:		ds ROW_BYTES + 1	; the line being made (render.asm; its decoration may 
 	assert high rl_buf == high (rl_buf + ROW_BYTES)	; past; in a page: cl_line's DEC E)
 ints:		ds 1			; frame INTs not yet worked out (main_frame)
 shown_scr:	ds 1			; screen A's attributes still black (pic_draw)
+	ifdef PN_TWO_SCREENS
+pn_7ffd:	ds 1			; $7FFD's but the bank: ROM_48, the screen shown (8: B)
+pic_show:	ds 1			; a picture drawn, to be shown at the next INT (main_frame)
+pn_dirty_b:	ds 1			; the panel changed since screen B's copy (pic_two.asm)
+	endif
 pic_phase:	ds 1			; the picture: PIC_NEED, PIC_READY
 ay_regs:	ds AYR			; ay_frame: the AY's tones (ay_out's order; sound_ay.asm)
 ay_mask:	ds 1			; (ay_tones.asm's: the channels on the AY)
@@ -982,6 +1048,9 @@ K = 0					; as the river's (pp_make's): LD SP, the row's end; LD IY, the
 	db $E9
 K = K + 1
 	edup
+	ifdef PN_TWO_SCREENS
+	include "pic_two.asm"
+	endif
 AT_SLOTS:				; (32 blocks' rows' code: at_init_slots' at the start)
 	assert AT_SLOTS + 32 * AT_SLOT <= $10000
 	endif

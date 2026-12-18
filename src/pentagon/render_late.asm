@@ -125,8 +125,7 @@ pn_deco:
 dk_putbx:
 	call dk_putb
 	ld a,(dk_bank)
-	ld bc,P7FFD
-	out (c),a
+	BANK_A
 	ld a,(cq_w0)
 	ld b,a
 	ld a,(cq_ovk)
@@ -167,8 +166,7 @@ dk_putbx:
 ; AND its $FF's (its mask OR its picture)
 dk_put:
 	ld a,(dk_bank)
-	ld bc,P7FFD
-	out (c),a
+	BANK_A
 	ld a,(cq_w0)
 	add a,a
 	add a,low rl_buf

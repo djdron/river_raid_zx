@@ -12,11 +12,30 @@ at_pic:
 	ld a,(pc_colour)
 	add a,2
 1:	ld hl,at_state
+	ifndef PN_TWO_SCREENS
 	cp (hl)
 	call nz,at_kind
 	ld a,(at_state)
 	cp 3
 	ret nz
+	else
+	ld c,a				; (PN_TWO_SCREENS: the screen's own, at_state + 1 B's)
+	ld a,(pt_hi)
+	rlca
+	add a,l
+	ld l,a
+	ld a,c
+	cp (hl)
+	push af
+	call nz,at_kind
+	pop af
+	cp 3				; in colour the colours' rows first (at_go), else the rows
+	ld hl,pd_rows			; (each picture: the screens' kinds may differ)
+	jr nz,2F
+	ld hl,at_go
+2:	ld (pd_go + 1),hl
+	ret nz
+	endif
 	ld a,(rd_top)
 	rrca
 	rrca
@@ -44,7 +63,14 @@ at_kind:
 	jr nz,3F
 	ld c,$38			; (screen_attrs')
 3:	push af
+	ifndef PN_TWO_SCREENS
 	ld hl,$5800 + 1
+	else
+	ld a,(pt_hi)			; (the picture's screen)
+	or $58
+	ld h,a
+	ld l,1
+	endif
 	ld b,RIVER_LINES / 8
 2:	push bc
 	ld d,h
@@ -165,4 +191,7 @@ K = 0
 	dw AT_SLOTS + AT_SLOT * K
 K = K + 1
 	edup
+	ifdef PN_TWO_SCREENS
+	ds 2				; (at_go's stack: an INT's return)
+	endif
 at_af:	dw AT_WATER * $101		; (at_go's AF)

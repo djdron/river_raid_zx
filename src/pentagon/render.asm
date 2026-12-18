@@ -156,8 +156,7 @@ cl_done:				; (the checks: a line's code made)
 ; the bank's pattern each byte AND its mask, OR its picture
 dk_putb:
 	ld a,1 | ROM_48			; (dk_gen's bank)
-	ld bc,P7FFD
-	out (c),a
+	BANK_A
 	ld de,(dk_de)
 	ld hl,(dk_m)			; its baked row by the bank's pattern (dk_gen's: $FF, 0, $DD,
 	ld bc,(dk_ps)			; $77, $AA): a copy
@@ -331,7 +330,12 @@ pic_start:
 	jr z,1F
 	ld de,pp_rows + 8 * CL_TOP
 	add a,CL_TOP
-1:	ld (pd_jp + 1),de
+1:
+	ifndef PN_TWO_SCREENS
+	ld (pd_jp + 1),de
+	else
+	ld (pd_jpv),de			; (pic_two.asm's: bank 7's not in now)
+	endif
 	ld l,a
 	ld h,high ln_lo
 	ld a,(hl)
@@ -349,6 +353,7 @@ pic_start:
 
 
 
+	ifndef PN_TWO_SCREENS
 ; The picture into screen A (main_frame: behind the beam, the interrupts off), RING_BANK in:
 ; rows 0-159 from the top down, a block each
 ; (pp_rows): the stack at its end, back there at the next block (IY; past the last, pp_end),
@@ -393,6 +398,32 @@ pd_pad	ld bc,PIC_BLACK_PAD / 26	; (pn_times': none in cycles of 1)
 	assert RIVER_TOP == 0
 
 pd_af:	dw 0				; (pd_rows' AF)
+	else
+; (PN_TWO_SCREENS) the picture into the screen not shown: bank 7's (pic_two.asm)
+pic_draw:
+	BANK RING_BANK
+	call pic_draw7
+	BANK GAME_BANK
+	ret
+; The picture drawn shown (main_frame's, gf_mid's: the INT just come, the beam above the
+; screen): the screens swapped
+pic_flip:
+	ld a,(pic_show)
+	or a
+	ret z
+	xor a
+	ld (pic_show),a
+	ld a,(pn_7ffd)
+	xor 8
+	ld (pn_7ffd),a
+	or GAME_BANK
+	ld bc,P7FFD
+	out (c),a
+	ret
+	ds 2				; (pd_rows' stack: an INT's return)
+pd_af:	dw 0				; pd_rows' AF (pic_two.asm's: put each picture),
+pd_jpv:	dw pp_rows			; its first row's block (pic_start's)
+	endif
 
 	ifdef PN_SPR_PLAIN
 ; (PN_SPR_PLAIN) spr_draw in bank 7 with the pictures (spr_plain.asm)
@@ -500,11 +531,14 @@ needle_off:
 1:	push af
 	ld a,PL_BANK | ROM_48
 	push bc
-	ld bc,P7FFD
-	out (c),a
+	BANK_A
 	pop bc
 	pop af
 	call 2F
+	ifdef PN_TWO_SCREENS
+	ld a,1				; (screen B's copy: pic_two.asm)
+	ld (pn_dirty_b),a
+	endif
 	BANK GAME_BANK
 	ret
 2:	push de

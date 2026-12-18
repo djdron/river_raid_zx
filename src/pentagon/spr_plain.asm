@@ -181,6 +181,9 @@ spr_draw7:
 	rrca
 	or d
 	or $40
+	ifdef PN_TWO_SCREENS
+.scr	or 0				; (pic_two.asm's: B $80)
+	endif
 	ld d,a
 	inc l
 	ld a,(hl)			; SE_ROWS

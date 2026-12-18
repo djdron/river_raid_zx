@@ -145,6 +145,9 @@ at_clear:
 	ld (at_done),a
 	xor a
 	ld (at_state),a
+	ifdef PN_TWO_SCREENS
+	ld (at_state + 1),a		; (screen B's)
+	endif
 	ret
 
 ; colour_a.asm's code into AT_CODE, spr_draw (spr_draw.asm) into SPR_DRAW_AT (the start's tables done
