@@ -401,9 +401,19 @@ pd_af:	dw 0				; (pd_rows' AF)
 	else
 ; (PN_TWO_SCREENS) the picture into the screen not shown: bank 7's (pic_two.asm)
 pic_draw:
+	TM_COLOUR TM_APPLY
 	BANK RING_BANK
 	call pic_draw7
 	BANK GAME_BANK
+	TM_COLOUR TM_IDLE
+	ret
+; The next picture's blocks to its screen (gf_mid's, in the wait for the INT: pic_two.asm)
+pic_next:
+	push bc
+	BANK RING_BANK
+	call pt_next
+	BANK GAME_BANK
+	pop bc
 	ret
 ; The picture drawn shown (main_frame's, gf_mid's: the INT just come, the beam above the
 ; screen): the screens swapped

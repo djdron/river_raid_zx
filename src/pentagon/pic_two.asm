@@ -102,6 +102,19 @@ pp_end	ld sp,(pc_sp)
 	assert RIVER_LINES == 160	; (the panel: the bottom third's rows 4-7)
 
 
+; The blocks to the screen shown now (the next picture's once the INT shows this one: gf_mid's
+; wait, pic_next)
+pt_next:
+	ld a,(pn_7ffd)
+	and 8
+	rlca
+	rlca
+	rlca
+	rlca
+	ld c,a
+	ld a,(pp_hi)
+	cp c
+	ret z
 ; The blocks' (pp_rows', at_rows') stack to the other screen (C: its high bit)
 pt_swap:
 	ld a,c

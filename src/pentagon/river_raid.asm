@@ -584,6 +584,10 @@ gf_mid:	ld a,(gf_one)
 	ld b,a
 	ld hl,0
 	ei
+	ifdef PN_TWO_SCREENS
+	or a				; (on time: the next picture's blocks to its screen now, in
+	call z,pic_next			; the wait, not in its cycle: render.asm)
+	endif
 .count	inc hl
 	ld a,(ints)
 	cp b
