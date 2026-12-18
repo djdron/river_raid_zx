@@ -46,6 +46,31 @@
 	ld (de),a
 	dec e
 	endm
+; (PN_TWO_SCREENS) the place DE changed, its rows 8 (or 10: N $80), noted for B's copy
+; (pic_two.asm's pp_end); past PN_DMAX the panel whole; A, F lost
+	macro PN_NOTE n
+	ifdef PN_TWO_SCREENS
+	push hl
+	ld a,(pn_dn)
+	cp PN_DMAX
+	jr nc,.full@@
+	inc a
+	ld (pn_dn),a
+	add a,a
+	add a,low pn_dl - 2
+	ld l,a
+	ld h,high pn_dl
+	ld (hl),e
+	inc l
+	ld a,d
+	or n
+	ld (hl),a
+	jr .done@@
+.full@@	ld a,1
+	ld (pn_dirty_b),a
+.done@@	pop hl
+	endif
+	endm
 	ifdef PN_RING_8000
 pc_char:
 	else
@@ -76,6 +101,7 @@ char_put:
 	ld a,e
 	add a,c
 	ld e,a
+	PN_NOTE 0
 	ifndef PN_RING_8000
 	BANK PL_BANK			; (the characters)
 	endif
@@ -165,6 +191,7 @@ needle_put:
 	add a,e
 	ld e,a
 	ld (pn_uaddr),de
+	PN_NOTE $80
 	pop bc				; B, C: its dots
 	ld hl,pn_under
 	ld ixl,10
@@ -181,6 +208,7 @@ pc_noff:
 needle_off:
 	endif
 	ld de,(pn_uaddr)
+	PN_NOTE $80
 	ld hl,pn_under
 	ld b,10
 .row	NO_ROW

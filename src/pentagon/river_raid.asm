@@ -987,7 +987,7 @@ shown_scr:	ds 1			; screen A's attributes still black (pic_draw)
 	ifdef PN_TWO_SCREENS
 pn_7ffd:	ds 1			; $7FFD's but the bank: ROM_48, the screen shown (8: B)
 pic_show:	ds 1			; a picture drawn, to be shown at the next INT (main_frame)
-pn_dirty_b:	ds 1			; the panel changed since screen B's copy (pic_two.asm)
+pn_dirty_b:	ds 1			; the panel to be copied to B whole (pic_two.asm)
 	endif
 pic_phase:	ds 1			; the picture: PIC_NEED, PIC_READY
 ay_regs:	ds AYR			; ay_frame: the AY's tones (ay_out's order; sound_ay.asm)

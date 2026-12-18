@@ -79,9 +79,58 @@ pp_end	ld sp,(pc_sp)
 	ret z
 	ld a,(pn_dirty_b)
 	or a
+	jr nz,.whole
+	ld a,(pn_dn)			; else its places changed (PN_NOTE's), 2 bytes wide each
+	or a
 	ret z
+	ld b,a
 	xor a
+	ld (pn_dn),a
+	ld ix,pn_dl
+.place	ld l,(ix + 0)			; HL: A's byte, DE: B's ($8000 on), C: the rows
+	ld a,(ix + 1)
+	ld c,8
+	or a
+	jp p,2F
+	ld c,10
+	and $7F
+2:	ld h,a
+	ld e,l
+	add a,$80
+	ld d,a
+.row	ld a,(hl)
+	ld (de),a
+	inc l
+	inc e
+	ld a,(hl)
+	ld (de),a
+	dec l
+	dec e
+	inc h				; (the next row's: PN_DOWN's)
+	inc d
+	ld a,h
+	and 7
+	jr nz,1F
+	ld a,l
+	add a,32
+	ld l,a
+	ld e,a
+	jr c,1F
+	ld a,h
+	sub 8
+	ld h,a
+	ld a,d
+	sub 8
+	ld d,a
+1:	dec c
+	jr nz,.row
+	inc ix
+	inc ix
+	djnz .place
+	ret
+.whole	xor a
 	ld (pn_dirty_b),a
+	ld (pn_dn),a
 	ld hl,$4000 + 2 * $0800 + 32 * (RIVER_LINES / 8 - 16)
 	ld de,$C000 + 2 * $0800 + 32 * (RIVER_LINES / 8 - 16)
 	ld a,8

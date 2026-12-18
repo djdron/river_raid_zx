@@ -544,10 +544,6 @@ needle_off:
 	pop bc
 	pop af
 	call 2F
-	ifdef PN_TWO_SCREENS
-	ld a,1				; (screen B's copy: pic_two.asm)
-	ld (pn_dirty_b),a
-	endif
 	BANK GAME_BANK
 	ret
 2:	push de
@@ -625,6 +621,12 @@ rl_edge:	ds 1			; the edge's
 rd_top:		ds 1			; the display's span_top
 pn_uaddr:	ds 2			; needle_put: its first row's byte,
 pn_under:	ds 20			; the bytes under it (2 a row)
+	ifdef PN_TWO_SCREENS
+PN_DMAX		equ 16
+pn_dn:		ds 1			; the panel's places changed since B's copy: their count, each
+pn_dl:		ds 2 * PN_DMAX		; its first row's byte in A, 2 bytes wide, its rows 8 (10: the
+	assert high pn_dl == high (pn_dl + 2 * PN_DMAX - 1)	; high byte's bit 7 on; PN_NOTE)
+	endif
 pd_on:		ds 1			; a decoration's row on the line being made (pn_deco),
 pd_byte:	ds 1			; its byte,
 pd_width:	ds 1			; its width,
