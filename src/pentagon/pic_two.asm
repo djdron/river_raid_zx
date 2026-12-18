@@ -100,57 +100,6 @@ pp_end	ld sp,(pc_sp)
 	ld bc,32 * (24 - RIVER_LINES / 8)
 	ldir
 	ret
-; The panel's places changed since B's copy (PN_NOTE's, 2 bytes wide each) from A into B (pp_end;
-; pic_flip's: those since, before B is shown)
-pn_copy:
-	ld a,(pn_dn)
-	or a
-	ret z
-	ld b,a
-	xor a
-	ld (pn_dn),a
-	ld ix,pn_dl
-.place	ld l,(ix + 0)			; HL: A's byte, DE: B's ($8000 on), C: the rows
-	ld a,(ix + 1)
-	ld c,8
-	or a
-	jp p,2F
-	ld c,10
-	and $7F
-2:	ld h,a
-	ld e,l
-	add a,$80
-	ld d,a
-.row	ld a,(hl)
-	ld (de),a
-	inc l
-	inc e
-	ld a,(hl)
-	ld (de),a
-	dec l
-	dec e
-	inc h				; (the next row's: PN_DOWN's)
-	inc d
-	ld a,h
-	and 7
-	jr nz,1F
-	ld a,l
-	add a,32
-	ld l,a
-	ld e,a
-	jr c,1F
-	ld a,h
-	sub 8
-	ld h,a
-	ld a,d
-	sub 8
-	ld d,a
-1:	dec c
-	jr nz,.row
-	inc ix
-	inc ix
-	djnz .place
-	ret
 	assert RIVER_LINES == 160	; (the panel: the bottom third's rows 4-7)
 
 

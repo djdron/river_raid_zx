@@ -571,6 +571,84 @@ needle_off:
 	ifdef PN_SPR_MOVED
 	assert spr_draw_end <= ay_fntsc
 	endif
+	ifdef PN_SPR_PLAIN
+; (in ov_exp2's page's padding, seen with bank 7 in: spr_draw7's tables and variables
+; (spr_plain.asm), pic_two.asm's pn_copy; in its page)
+pad_at:
+; an object's picture by its map (B mod 8: 0 single, 4 its odd clock's, 1 double, 2 quadruple)
+sp_base:	dw u1, u2, u4, 0, u1 + O1_N * 2, u2, u4, 0
+sp_r3:		dw spr_draw7.d0, spr_draw7.d1, spr_draw7.d2, spr_draw7.d3
+	dw spr_draw7.d4, spr_draw7.d5, spr_draw7.d6, spr_draw7.d7
+sp_r2or:	dw spr_draw7.or0, spr_draw7.or1, spr_draw7.or2, spr_draw7.or3
+	dw spr_draw7.or4, spr_draw7.or5, spr_draw7.or6, spr_draw7.or7
+sp_r2xor:	dw spr_draw7.xor0, spr_draw7.xor1, spr_draw7.xor2, spr_draw7.xor3
+	dw spr_draw7.xor4, spr_draw7.xor5, spr_draw7.xor6, spr_draw7.xor7
+	assert high sp_base == high $
+	assert high sp_base == high (sp_base + 15)
+sp_s:		ds 1			; the entry's shift (the bullet's first byte),
+sp_h:		ds 1			; its SE_HI,
+sp_w:		ds 1			; its width
+sp_n:		ds 1			; an object past the right edge (.redge): its bytes past it;
+sp_o:		ds 1			; the tank past an edge (.tke): its bytes in sp_tb from here,
+sp_k:		ds 1			; their count,
+		db 0			; (sp_k's high byte: LDIR's BC)
+sp_tb:		ds 4			; its row made
+	assert high sp_tb == high (sp_tb + 3)
+	ifdef PN_TWO_SCREENS
+; The panel's places changed since B's copy (PN_NOTE's, 2 bytes wide each) from A into B (pp_end;
+; pic_flip's: those since, before B is shown)
+pn_copy:
+	ld a,(pn_dn)
+	or a
+	ret z
+	ld b,a
+	xor a
+	ld (pn_dn),a
+	ld ix,pn_dl
+.place	ld l,(ix + 0)			; HL: A's byte, DE: B's ($8000 on), C: the rows
+	ld a,(ix + 1)
+	ld c,8
+	or a
+	jp p,2F
+	ld c,10
+	and $7F
+2:	ld h,a
+	ld e,l
+	add a,$80
+	ld d,a
+.row	ld a,(hl)
+	ld (de),a
+	inc l
+	inc e
+	ld a,(hl)
+	ld (de),a
+	dec l
+	dec e
+	inc h				; (the next row's: PN_DOWN's)
+	inc d
+	ld a,h
+	and 7
+	jr nz,1F
+	ld a,l
+	add a,32
+	ld l,a
+	ld e,a
+	jr c,1F
+	ld a,h
+	sub 8
+	ld h,a
+	ld a,d
+	sub 8
+	ld d,a
+1:	dec c
+	jr nz,.row
+	inc ix
+	inc ix
+	djnz .place
+	ret
+	endif
+	assert high $ == high pad_at	; (ov_exp2 where it was: none past the padding)
+	endif
 
 	align 256
 ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:

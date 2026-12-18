@@ -492,8 +492,20 @@ spr_draw7:
 	ld e,low sp_tb
 5:	ld (sp_o),de			; (sp_o, sp_k)
 	jp .tke
-.mk	call .tkrow
-	SP_DOWN 0, .mk
+.mk	ld iyl,0			; (.tkrow's, in line)
+	SP_MBYTE
+	SP_MBYTE
+	SP_MBYTE
+	SP_MLAST
+	ld a,l
+	sub 3
+	ld l,a
+	ld iyl,0
+	SP_BYTE or
+	SP_BYTE or
+	SP_BYTE or
+	SP_LAST or
+	SP_DOWN 3, .mk
 ; The tank's row (HL's): its mask's 3 bytes (AND NOT), then its picture's (OR); HL kept
 .tkrow	ld iyl,0
 	SP_MBYTE
@@ -575,29 +587,3 @@ spr_draw7:
 	ret
 
 spr_draw7_end:
-
-; spr_draw7's tables and variables (river_raid.asm: past pic_two.asm, in a page)
-	macro SPR_PLAIN_TABLES
-	if low $ > $100 - 96
-	ds $100 - low $
-	endif
-; an object's picture by its map (B mod 8: 0 single, 4 its odd clock's, 1 double, 2 quadruple)
-sp_base:	dw u1, u2, u4, 0, u1 + O1_N * 2, u2, u4, 0
-sp_r3:		dw spr_draw7.d0, spr_draw7.d1, spr_draw7.d2, spr_draw7.d3
-	dw spr_draw7.d4, spr_draw7.d5, spr_draw7.d6, spr_draw7.d7
-sp_r2or:	dw spr_draw7.or0, spr_draw7.or1, spr_draw7.or2, spr_draw7.or3
-	dw spr_draw7.or4, spr_draw7.or5, spr_draw7.or6, spr_draw7.or7
-sp_r2xor:	dw spr_draw7.xor0, spr_draw7.xor1, spr_draw7.xor2, spr_draw7.xor3
-	dw spr_draw7.xor4, spr_draw7.xor5, spr_draw7.xor6, spr_draw7.xor7
-	assert high sp_base == high $
-	assert high sp_base == high (sp_base + 15)
-sp_s:		ds 1			; the entry's shift (the bullet's first byte),
-sp_h:		ds 1			; its SE_HI,
-sp_w:		ds 1			; its width
-sp_n:		ds 1			; an object past the right edge (.redge): its bytes past it;
-sp_o:		ds 1			; the tank past an edge (.tke): its bytes in sp_tb from here,
-sp_k:		ds 1			; their count,
-		db 0			; (sp_k's high byte: LDIR's BC)
-sp_tb:		ds 4			; its row made
-	assert high sp_tb == high (sp_tb + 3)
-	endm
