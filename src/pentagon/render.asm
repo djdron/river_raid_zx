@@ -423,7 +423,22 @@ pic_flip:
 	ret z
 	xor a
 	ld (pic_show),a
-	ld a,(pn_7ffd)
+	ld a,(pn_7ffd)			; to B: the panel's changes since its copy too (pn_copy)
+	and 8
+	jr nz,1F
+	ld a,(pn_dn)
+	or a
+	jr z,1F
+	push de
+	push hl
+	push ix
+	BANK RING_BANK
+	call pn_copy
+	BANK GAME_BANK
+	pop ix
+	pop hl
+	pop de
+1:	ld a,(pn_7ffd)
 	xor 8
 	ld (pn_7ffd),a
 	or GAME_BANK

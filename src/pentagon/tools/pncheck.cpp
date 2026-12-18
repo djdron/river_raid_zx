@@ -952,6 +952,10 @@ int main(int argc, char **argv) {
 		const int want = hook >= hkB7Lo && hook < hkB7Hi ? 7 : hkB4Lo && hook >= hkB4Lo && hook < hkB4Hi ? 4 : hkB3Lo && hook >= hkB3Lo && hook < hkB3Hi ? 3 : -1;
 		return bank == (want < 0 ? kGameBank : want);
 	};
+	// (PN_TWO_SCREENS) spr_draw7's stores past a sprite's place, B's panel unlike A's when shown
+	const uint16_t sprPlace = symbol(dir, "spr_draw7"), sprPlaceEnd = symbol(dir, "spr_draw7_end"), sprPlaceAt = symbol(dir, "spr_draw7.drawn"),
+		sdNextAt = symbol(dir, "sd_next"), pn7ffdAt = symbol(dir, "pn_7ffd");
+	long sprOutside = 0, panelUnlike = 0;
 	auto runTo = [&](uint16_t hook) {
 		for (long n = 0; n < 50000000L; n++) {
 			const uint16_t pc0 = comp->cpu->regPC;
@@ -976,6 +980,28 @@ int main(int argc, char **argv) {
 				const uint8_t op = memAt(pc0);
 				const uint16_t hl = comp->cpu->regHL;
 				if ((op == 0xB6 || op == 0xAE || op == 0xA6) && hl >= 0x4000 && hl < 0x5800) skTouched[1][skRow(hl)] = true;
+			}
+			if (sprPlace) {   // (spr_draw7: its stores to the screen in the sprite's place, none past its edges)
+				static int eRow, eRows, eCol, eW;
+				if (bank0 == 7 && pc0 == sprPlaceAt) { const uint16_t e = uint16_t(sprTabAt + memAt(sdNextAt) - 8); eRow = memAt(e); eRows = memAt(uint16_t(e + 1)); eCol = memAt(uint16_t(e + 2)); eW = memAt(uint16_t(e + 5)); }
+				if (bank0 == 7 && pc0 >= sprPlace && pc0 < sprPlaceEnd && ram[7 * 0x4000 + (pc0 & 0x3FFF)] == 0x77) {
+					const uint16_t a = comp->cpu->regHL & 0x7FFF;
+					if (a >= 0x4000 && a < 0x5800) {
+						const int y = ((a >> 8) & 7) | ((a >> 2) & 0x38) | ((a >> 5) & 0xC0), c = a & 31;
+						if (!(y >= eRow - 1 && y <= eRow + eRows && c >= eCol - 1 && c <= eCol + (eW == 7 ? 7 : 4) && y < 160) && ++sprOutside < 6)
+							std::printf("ERROR: a sprite's store past its place: SE_W %d, row %d, rows %d, column %d: row %d, column %d (frame %ld)\n", eW, eRow, eRows, eCol, y, c, long(comp->tickTotal / kFrameTicks));
+					}
+				}
+				static uint8_t shownWas = 0;
+				const uint8_t shownNow = memAt(pn7ffdAt) & 8;
+				const bool toB = shownNow && !shownWas;
+				shownWas = shownNow;
+				if (toB) {   // (B shown from now: its panel A's)
+					int bad = 0;
+					for (int l = 0; l < 8; l++) for (int o = 0x80; o < 0x100; o++) bad += ram[5 * 0x4000 + 0x1000 + l * 256 + o] != ram[7 * 0x4000 + 0x1000 + l * 256 + o];
+					for (int o = 0x1A80; o < 0x1B00; o++) bad += ram[5 * 0x4000 + o] != ram[7 * 0x4000 + o];
+					if (bad && ++panelUnlike < 6) std::printf("ERROR: screen B's panel unlike A's at its showing: %d bytes (frame %ld)\n", bad, long(comp->tickTotal / kFrameTicks));
+				}
 			}
 			if (on(pc0, drawLineAt, bank0) && (comp->mem->map[0xC0].num >> 6) == kGameBank) lnCnt++;
 			if (sprOn && pc0 >= sdLo && pc0 < sdHi) {
@@ -1312,6 +1338,10 @@ int main(int argc, char **argv) {
 	if (slotErrors) errors++;
 	std::printf("the cells' rows' code: %s (%ld made)\n", atErrors ? "ERRORS" : "right", atChecked);
 	if (atErrors || !atAfter) errors++;
+	if (sprPlace) {
+		std::printf("the sprites' stores: %s; screen B's panel: %s\n", sprOutside ? "ERRORS (past their places)" : "in their places", panelUnlike ? "ERRORS (unlike A's)" : "A's");
+		if (sprOutside || panelUnlike) errors++;
+	}
 	if (overFile) {
 		std::fclose(overFile);
 		static const char *kn[16] = {"explosion", "jet", "helicopter", "helicopter", "shooter", "shooter", "balloon", "ship", "bridge", "fuel",

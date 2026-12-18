@@ -79,8 +79,31 @@ pp_end	ld sp,(pc_sp)
 	ret z
 	ld a,(pn_dirty_b)
 	or a
-	jr nz,.whole
-	ld a,(pn_dn)			; else its places changed (PN_NOTE's), 2 bytes wide each
+	jp z,pn_copy
+	xor a
+	ld (pn_dirty_b),a
+	ld (pn_dn),a
+	ld hl,$4000 + 2 * $0800 + 32 * (RIVER_LINES / 8 - 16)
+	ld de,$C000 + 2 * $0800 + 32 * (RIVER_LINES / 8 - 16)
+	ld a,8
+3:	ld bc,32 * (24 - RIVER_LINES / 8)
+	ldir
+	ld bc,256 - 32 * (24 - RIVER_LINES / 8)
+	add hl,bc
+	ex de,hl
+	add hl,bc
+	ex de,hl
+	dec a
+	jr nz,3B
+	ld hl,$5800 + 32 * (RIVER_LINES / 8)
+	ld de,$D800 + 32 * (RIVER_LINES / 8)
+	ld bc,32 * (24 - RIVER_LINES / 8)
+	ldir
+	ret
+; The panel's places changed since B's copy (PN_NOTE's, 2 bytes wide each) from A into B (pp_end;
+; pic_flip's: those since, before B is shown)
+pn_copy:
+	ld a,(pn_dn)
 	or a
 	ret z
 	ld b,a
@@ -127,26 +150,6 @@ pp_end	ld sp,(pc_sp)
 	inc ix
 	inc ix
 	djnz .place
-	ret
-.whole	xor a
-	ld (pn_dirty_b),a
-	ld (pn_dn),a
-	ld hl,$4000 + 2 * $0800 + 32 * (RIVER_LINES / 8 - 16)
-	ld de,$C000 + 2 * $0800 + 32 * (RIVER_LINES / 8 - 16)
-	ld a,8
-3:	ld bc,32 * (24 - RIVER_LINES / 8)
-	ldir
-	ld bc,256 - 32 * (24 - RIVER_LINES / 8)
-	add hl,bc
-	ex de,hl
-	add hl,bc
-	ex de,hl
-	dec a
-	jr nz,3B
-	ld hl,$5800 + 32 * (RIVER_LINES / 8)
-	ld de,$D800 + 32 * (RIVER_LINES / 8)
-	ld bc,32 * (24 - RIVER_LINES / 8)
-	ldir
 	ret
 	assert RIVER_LINES == 160	; (the panel: the bottom third's rows 4-7)
 

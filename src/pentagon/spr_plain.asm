@@ -4,7 +4,8 @@
 ; each row's bytes moved right by the entry's shift as they are put: a byte's dots by
 ; display_hits' tables (HT_LO + s: the byte moved, HT_HI + s: what it leaves for the next; s 0:
 ; HT_IDENT, HT_ZERO), the spill in IYL, by OR (the jets by XOR; the tank: its mask by AND NOT,
-; then its picture by OR). IX, IY spent
+; then its picture by OR). Nothing past the screen's edges: an object past the right one by
+; .redge, the tank past either by .tke, the bullet's by .rbe. IX, IY spent
 
 ; a byte from BC moved (IXH's page) with the spill before it by op into the screen (HL), then
 ; its own spill (IXL's page) into IYL
@@ -331,7 +332,43 @@ spr_draw7:
 	ld a,(de)
 	adc a,ixh
 	ld b,a
-.pic	ld a,(sp_w)			; a single's (2 bytes a row), a double's (3): its shift's own
+.pic	ld a,l				; past the screen's right edge (from column 26 on; its bytes
+	and 31				; a row: 2 a single's, 3 a double's, else 6, one more moved):
+	cp 26				; .redge
+	jr c,.fits
+	ld a,(sp_w)
+	ld d,2
+	cp 4
+	jr nz,1F
+	ld d,3
+1:	cp 7
+	jr nz,1F
+	ld d,6
+1:	ld a,(sp_s)
+	cp 1
+	ccf
+	ld a,d
+	adc a,0
+	ld e,a
+	ld a,l
+	and 31
+	add a,e
+	cp 33
+	jr c,.fits
+	ld a,l				; (.redge: its bytes past the edge, by OR, a jet's by XOR)
+	or $E0
+	add a,d
+	ld (sp_n),a
+	ld a,(sp_w)
+	cp 1
+	ld a,$B6			; (OR (HL))
+	jr nz,1F
+	ld a,$AE			; (XOR (HL))
+1:	ld (.rop),a
+	ld a,(sp_s)
+	call .pages
+	jp .redge
+.fits	ld a,(sp_w)			; a single's (2 bytes a row), a double's (3): its shift's own
 	ld de,sp_r2or			; code (by OR; the jets by XOR: seen on the bank, the bridge)
 	cp 3
 	jr z,1F
@@ -388,6 +425,10 @@ spr_draw7:
 	ld d,a				; SE_PTR), every row's
 	ld a,(sp_h)
 	ld e,a
+	ld a,l				; past the screen's right edge (its column 30, 31): those on it
+	and 31				; only (B: 0 its first byte only)
+	cp 30
+	jr nc,.rbe
 .rb	ld a,d
 	or (hl)
 	ld (hl),a
@@ -402,6 +443,20 @@ spr_draw7:
 	dec l
 	dec l
 	SP_DOWN 0, .rb
+.rbe	sub 31
+	ld b,a
+.rbr	ld a,d
+	or (hl)
+	ld (hl),a
+	ld a,b
+	or a
+	jr z,1F
+	inc l
+	ld a,e
+	or (hl)
+	ld (hl),a
+	dec l
+1:	SP_DOWN 0, .rbr
 .tk	ld a,h				; the tank (tk_make's: a row above its picture's, SE_ROW
 	dec h				; its picture's; its rows a dot right: the shift less 1, 7 a
 	and 7				; byte left)
@@ -413,13 +468,34 @@ spr_draw7:
 	ld a,h
 	add a,8
 	ld h,a
-1:	ld a,(sp_s)
+1:	ld a,l				; E: its first byte's column (255: left of the screen)
+	and 31
+	ld e,a
+	ld a,(sp_s)
 	dec a
 	jp p,2F
+	dec e
 	ld a,7
 	dec l
 2:	call .pages
-.mk	ld iyl,0			; its mask's 3 bytes (AND NOT), then its picture's (OR)
+	ld a,e				; past the screen's edges (its 4 bytes a row: columns -1 to
+	cp 29				; 31 on it): those on it only (.tke)
+	jr c,.mk
+	inc a				; (left: HL back at column 0, sp_tb's last 3)
+	ld de,3 * 256 + low sp_tb + 1
+	jr nz,4F
+	inc l
+	jr 5F
+4:	cpl				; (right: its first 32 - its column)
+	add a,33
+	ld d,a
+	ld e,low sp_tb
+5:	ld (sp_o),de			; (sp_o, sp_k)
+	jp .tke
+.mk	call .tkrow
+	SP_DOWN 0, .mk
+; The tank's row (HL's): its mask's 3 bytes (AND NOT), then its picture's (OR); HL kept
+.tkrow	ld iyl,0
 	SP_MBYTE
 	SP_MBYTE
 	SP_MBYTE
@@ -432,7 +508,60 @@ spr_draw7:
 	SP_BYTE or
 	SP_BYTE or
 	SP_LAST or
-	SP_DOWN 3, .mk
+	ld a,l
+	sub 3
+	ld l,a
+	ret
+; The tank past an edge: each row made in sp_tb (.tkrow), sp_k bytes of it (from sp_o) from the
+; screen and back
+.tke	push hl
+	push bc
+	ld a,(sp_o)
+	ld e,a
+	ld d,high sp_tb
+	ld bc,(sp_k)			; (sp_k, 0)
+	ldir
+	pop bc
+	ld hl,sp_tb
+	call .tkrow
+	pop hl
+	push hl
+	push bc
+	ex de,hl
+	ld a,(sp_o)
+	ld l,a
+	ld h,high sp_tb
+	ld bc,(sp_k)
+	ldir
+	pop bc
+	pop hl
+	SP_DOWN 0, .tke
+; An object past the screen's right edge: each row's bytes (SP_BYTE's by the op) up to its last
+; column, sp_n bytes not
+.redge	push hl
+	ld iyl,0
+.rx	ld a,(bc)
+	inc bc
+	ld e,a
+	ld d,ixh
+	ld a,(de)
+	or iyl
+.rop	or (hl)
+	ld (hl),a
+	inc l
+	ld d,ixl
+	ld a,(de)
+	ld iyl,a
+	ld a,l
+	and 31
+	jr nz,.rx
+	pop hl
+	ld a,(sp_n)
+	add a,c
+	ld c,a
+	jr nc,1F
+	inc b
+1:	SP_DOWN 0, .redge
 ; IXH, IXL: shift A's pages (0: the byte as it is, nothing left)
 .pages	or a
 	jr nz,1F
@@ -461,4 +590,10 @@ sp_r2xor:	dw spr_draw7.xor0, spr_draw7.xor1, spr_draw7.xor2, spr_draw7.xor3
 sp_s:		ds 1			; the entry's shift (the bullet's first byte),
 sp_h:		ds 1			; its SE_HI,
 sp_w:		ds 1			; its width
+sp_n:		ds 1			; an object past the right edge (.redge): its bytes past it;
+sp_o:		ds 1			; the tank past an edge (.tke): its bytes in sp_tb from here,
+sp_k:		ds 1			; their count,
+		db 0			; (sp_k's high byte: LDIR's BC)
+sp_tb:		ds 4			; its row made
+	assert high sp_tb == high (sp_tb + 3)
 spr_draw7_end:
