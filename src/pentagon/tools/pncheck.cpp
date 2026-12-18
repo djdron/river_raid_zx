@@ -627,17 +627,19 @@ int main(int argc, char **argv) {
 	const uint16_t sprTabAt = symbol(dir, "spr_tab");
 	FILE *overFile = overPath ? std::fopen(overPath, "w") : nullptr;
 	static long long slowCur[0x80000], slowSum[2][0x80000];   // (+ $10000 n: bank n's $C000-, n > 0)
-	// PNFRAMES=file: each frame's work (its ticks but the HALT's and gf_mid's wait for the INT),
-	// a line a frame, from frame to frame by the INT's frame; PNHEAVY=n: frames with n ticks of work
-	// or more apart in PNFRAMEPROF=file ("frames <normal> <heavy>", then each address: its ticks in
+	// PNFRAMES=file: each frame's work (its ticks but the HALT's and gf_mid's wait for the INT), of it the lines'
+	// code's (ln_ring-AT_V), pic_draw's calls, main_frame's cycles: a line a frame, from frame to frame by the INT's frame; PNHEAVY=n: frames with n ticks of work
+	// or more apart in PNFRAMEPROF=file (from frame PNFRAMEFROM=n on; "frames <normal> <heavy>", then each address: its ticks in
 	// the normal ones, in the heavy ones; as PNSLOW's, tools/heavy.py)
 	FILE *framesFile = std::getenv("PNFRAMES") ? std::fopen(std::getenv("PNFRAMES"), "w") : nullptr;
 	const char *frameProfPath = std::getenv("PNFRAMEPROF");
+	const long frameFrom = std::getenv("PNFRAMEFROM") ? std::atol(std::getenv("PNFRAMEFROM")) : 0;   // (PNFRAMEPROF from this frame on)
 	const long long heavyAt = std::getenv("PNHEAVY") ? std::atoll(std::getenv("PNHEAVY")) : 1LL << 60;
 	static long long fpCur[0x80000], fpSum[2][0x80000];
 	static std::vector<int> fpTouched;
 	long fpN[2] = {0, 0};
-	long long frameWork = 0;
+	long long frameWork = 0, frameRing = 0;
+	int framePics = 0, frameCycles = 0;
 	long frameAt = -1;
 	const uint16_t waitLo = symbol(dir, "gf_mid.count"), waitHi = symbol(dir, "gf_mid.ontime");
 	static std::vector<int> slowTouched;
@@ -912,6 +914,7 @@ int main(int argc, char **argv) {
 	// row r read from kBeam0 + 224 r for 128 ticks after the INT (Pentagon: 80 lines, 69 dots)
 	const char *beamPath = std::getenv("PNBEAM");
 	const uint16_t ppRowsAt = symbol(dir, "pp_rows"), sdEntryAt = symbol(dir, "spr_draw.drawn") ? symbol(dir, "spr_draw.drawn") : symbol(dir, "spr_draw7.drawn"), picDrawAt = symbol(dir, "pic_draw");
+	const uint16_t frRingLo = symbol(dir, "ln_ring"), frRingHi = symbol(dir, "AT_V"), frPicAt = picDrawAt, frCycleAt = symbol(dir, "main_frame.cycle");   // (PNFRAMES: the lines' code, pictures, cycles)
 	uint16_t sdRetAt = 0;
 	for (uint16_t a = ppEndAt; a < ppEndAt + 64; a++)
 		if ((memAt(a) == 0xCD || memAt(a) == 0xCC) && (memAt(uint16_t(a + 1)) | memAt(uint16_t(a + 2)) << 8) == symbol(dir, "spr_draw")) { sdRetAt = uint16_t(a + 3); break; }
@@ -1006,18 +1009,23 @@ int main(int argc, char **argv) {
 				const long fr = long(t0 / kFrameTicks);
 				if (fr != frameAt) {
 					if (frameAt >= 0) {
-						if (framesFile) std::fprintf(framesFile, "%lld\n", frameWork);
+						if (framesFile) std::fprintf(framesFile, "%lld %lld %d %d\n", frameWork, frameRing, framePics, frameCycles);
 						const int w = frameWork >= heavyAt;
-						fpN[w]++;
-						for (int i : fpTouched) { fpSum[w][i] += fpCur[i]; fpCur[i] = 0; }
+						const bool from = frameAt >= frameFrom;
+						if (from) fpN[w]++;
+						for (int i : fpTouched) { if (from) fpSum[w][i] += fpCur[i]; fpCur[i] = 0; }
 						fpTouched.clear();
 					}
 					frameAt = fr;
-					frameWork = 0;
+					frameWork = frameRing = 0;
+					framePics = frameCycles = 0;
 				}
 				if (!comp->cpu->flgHALT && !(bank0 == kGameBank && pc0 >= waitLo && pc0 < waitHi && waitLo)) {
 					const long long d = comp->tickTotal - t0;
 					frameWork += d;
+					if (pc0 >= frRingLo && pc0 < frRingHi) frameRing += d;
+					if (on(pc0, frPicAt, bank0)) framePics++;
+					if (on(pc0, frCycleAt, bank0)) frameCycles++;
 					if (frameProfPath) {
 						const int i = pc0 + (pc0 >= 0xC000 ? bank0 * 0x10000 : 0);
 						if (!fpCur[i]) fpTouched.push_back(i);
