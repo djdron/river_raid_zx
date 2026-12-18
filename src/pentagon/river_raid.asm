@@ -174,6 +174,8 @@ PIC4_LINE	equ 0
 GF_TWO		equ 1
 GF_OK		equ 32
 GF_BACK		equ 64
+GF_STAY		equ 255			; (two screens: past GF_TWOS, cycles of 2 for good)
+GF_TWOS		equ 8
 main_frame:
 	ei
 	halt				; (irq: the interrupts off again)
@@ -636,9 +638,15 @@ gf_mid:	ld a,(gf_one)
 	add a,a
 	jr nz,2F
 	ld a,GF_TWO
+	ifndef PN_TWO_SCREENS
 2:	cp GF_BACK + 1
 	jr c,3F
 	ld a,GF_BACK
+	else
+2:	cp GF_TWOS + 1			; (two screens: late that often, cycles of 1 don't fit:
+	jr c,3F				; cycles of 2 from now on, a steady 25)
+	ld a,GF_STAY
+	endif
 3:	ld (gf_back),a
 	ld hl,gf_ok
 	ld (hl),0
@@ -905,6 +913,11 @@ gf_mode:
 	jr nc,.late
 	ld (hl),0
 	ld hl,gf_two
+	ifdef PN_TWO_SCREENS
+	ld a,(hl)			; (GF_STAY: for good)
+	cp GF_STAY
+	ret z
+	endif
 	dec (hl)
 	ret nz
 	ld a,1
@@ -917,6 +930,11 @@ gf_mode:
 	ld a,(hl)
 	cp GF_LATE
 	jp nc,gf_speed
+	ifdef PN_TWO_SCREENS
+	ld a,(gf_two)
+	cp GF_STAY
+	ret z
+	endif
 	ld a,GF_TWO
 	ld (gf_two),a
 	ret
