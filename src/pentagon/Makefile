@@ -38,11 +38,15 @@ build/pn_packed.bin: $(SOURCES)
 	@mkdir -p build
 	$(SJASMPLUS) --nologo --msg=war -i. -i.. --sym=build/game.sym river_raid.asm
 
-build/river_raid.scl: build/pn_packed.bin tools/mktrd.py
-	python3 tools/mktrd.py build $@
+build/river_raid.scl: build/pn_packed.bin $(TURBO)/pn_packed.bin tools/mktrd.py tools/pndetect.py
+	python3 tools/mktrd.py build $(TURBO) $@
 
-trd-rom: build/pn_packed.bin tools/mktrd.py $(ROM)
-	python3 tools/mktrd.py build build/river_raid_rom.trd $(ROM)
+trd-rom: build/pn_packed.bin $(TURBO)/pn_packed.bin tools/mktrd.py tools/pndetect.py $(ROM)
+	python3 tools/mktrd.py build $(TURBO) build/river_raid_rom.trd $(ROM)
+
+$(TURBO)/pn_packed.bin: $(SOURCES)
+	@mkdir -p $(TURBO)
+	$(TURBO_ASM) --sym=$(TURBO)/game.sym river_raid.asm
 
 $(Z128)/pn_packed.bin: $(SOURCES)
 	@mkdir -p $(Z128)
@@ -73,11 +77,10 @@ check128: build/pn_page2.bin build/tools/pncheck tap-rom
 	PNMACHINE=ZX128 build/tools/pncheck $(ROM) build $(FRAMES) build/check128.ppm
 	build/tools/pncheck -tap build/river_raid_rom.tap $(Z128) 9000 build/check_tap.ppm
 
-# make turbo: the turbo build's disk (build/turbo/river_raid.scl) and its check's banks;
+# make turbo: the turbo build (on make's disk too: RIVERRAT, loaded at 7 MHz or more) and its
+# check's banks;
 # make check-turbo: its run on Xpeccy+'s Pentagon 1024 SL and Scorpion ZS 256 Turbo+ at 7 MHz
-turbo: $(TURBO)/pn_page2.bin
-	$(TURBO_ASM) --sym=$(TURBO)/game.sym river_raid.asm
-	python3 tools/mktrd.py $(TURBO) build/turbo/river_raid.scl
+turbo: $(TURBO)/pn_page2.bin $(TURBO)/pn_packed.bin
 
 $(TURBO)/pn_page2.bin: $(SOURCES)
 	@mkdir -p $(TURBO)

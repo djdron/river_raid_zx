@@ -345,6 +345,7 @@ int runDisk(int argc, char **argv) {
 	}
 	fdcFlag |= FDC_FAST;   // Xpeccy+'s "Fast disk access": no seeks' and turns' delays
 	compReset(comp, RES_48);
+	if (std::strcmp(kCore, "Pentagon") && !kZx128) compSetHwTurbo(comp, kTurbo);   // (the reset turns a board's turbo off: on again, as switched on before the disk is booted)
 	comp->keyb->scanmask = 0;
 	// the keys typed (map row: 0 Space-B (A15) ... 7 Caps-V (A8); the key's bit)
 	auto key = [](char c) -> std::pair<int, int> {
