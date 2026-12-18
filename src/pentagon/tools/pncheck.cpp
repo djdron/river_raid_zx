@@ -19,7 +19,8 @@
 //   frame, the frames, its sprites by kind, 16 counts, then their rows, 16, then the new
 //   river lines made in its cycle: tools/kinds.py;
 //   PNOVLO, PNOVHI: the pictures from PNOVLO to PNOVHI as well, numbered by their count;
-//   PNPHASE=1: by the cycle's part too, a third number); PNFRAMES, PNHEAVY, PNFRAMEPROF: each
+//   PNPHASE=1: by the cycle's part too, a third number); PNLONG=n: for PNSLOW, PNOVER the cycles
+//   longer than n frames, not 2 (1: the turbo's late ones); PNFRAMES, PNHEAVY, PNFRAMEPROF: each
 //   INT's frame's work (below); PNSPRB=1, PNSND=1, PNSKIP=1: a line a picture (SPR, SND, SKIP)
 //   on what leaving work out could save at best: spr_draw's bytes over empty ones, the AY's
 //   registers when POKEY's are as before, the lines' words on the screen already (each one's
@@ -1152,7 +1153,8 @@ int main(int argc, char **argv) {
 				if (sndOn && lastCycle >= 0) std::printf("SND %d %d %lld %lld %lld %lld\n", curFrame, k, sndN, sndSameN, sndTicks, sndSameTicks);
 				sndN = sndSameN = sndTicks = sndSameTicks = 0;
 				if ((slowPath || overFile) && lastCycle >= 0) {
-					const int w = k > 2;
+					static const int longer = std::getenv("PNLONG") ? std::atoi(std::getenv("PNLONG")) : 2;
+					const int w = k > longer;
 					slowN[w]++;
 					for (int k2 = 0; k2 < 16; k2++) { sprSum[w][k2][0] += sprCur[k2][0]; sprSum[w][k2][1] += sprCur[k2][1]; }
 					static long cn = 0;   // (PNOVLO, PNOVHI: the pictures cn of them too, the longer or
