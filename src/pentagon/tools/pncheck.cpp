@@ -37,6 +37,7 @@
 //        pncheck -tap <game.tap> <build dir> <frames> <picture.ppm>: the 128K's tape (make tap-rom)
 //                played on the ZX Spectrum 128K (its ROMs, the 128 menu's Tape Loader); the
 //                other modes with PNMACHINE=ZX128: on the 128K (its frame, its contention)
+#include <filesystem>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -546,6 +547,14 @@ int main(int argc, char **argv) {
 			if (at < 0xC000 || at + b7.size() > 0x10000) { std::fprintf(stderr, "pn_page7.bin: SPR_DRAW_AT %04X\n", at); return 2; }
 			std::memcpy(ram + 7 * 0x4000 + (at - 0xC000), b7.data(), b7.size());
 		} }
+	for (const auto &f : std::filesystem::directory_iterator(dir)) {   // pn_bank<n>_<at, hex>.bin: bank n's image at $at ($C000-$FFFF)
+		unsigned bk, at;
+		char tail[8];
+		if (std::sscanf(f.path().filename().string().c_str(), "pn_bank%u_%4X.%3s", &bk, &at, tail) != 3 || std::strcmp(tail, "bin") || bk > 7 || at < 0xC000) continue;
+		std::vector<uint8_t> b;
+		if (!readFile(f.path().string(), b) || at + b.size() > 0x10000) { std::fprintf(stderr, "%s: wrong\n", f.path().string().c_str()); return 2; }
+		std::memcpy(ram + bk * 0x4000 + (at - 0xC000), b.data(), b.size());
+	}
 	std::memcpy(ram + kCodeBank * 0x4000 + 0x2000, romData.data(), 0x2000);   // the cartridge at $A000
 	std::memcpy(ram + kGameBank * 0x4000, game0.data(), 0x4000);
 	comp->cpu->regPC = 0x8000;

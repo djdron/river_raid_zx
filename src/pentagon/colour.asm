@@ -165,6 +165,7 @@ at_install:
 	ld b,$BF
 	ld a,31
 	out (c),a
+	ifndef PN_RING_8000
 	ld hl,sd_rlo			; its rows' first bytes: (y5y4y3 000, 010y7y6 0y2y1y0)
 1:	ld a,l
 	and $38
@@ -186,6 +187,7 @@ at_install:
 	dec h
 	inc l
 	jr nz,1B
+	endif
 	ld hl,sx_dot			; sp_set's: clock X's dot on the screen, k = X - RL_CLOCK0:
 2:	ld a,l				; 8 + k + (k + 1) / 2 ($FF: off the screen's left, right)
 	cp RL_CLOCK0 - 5

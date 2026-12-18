@@ -73,8 +73,13 @@ L2_PAGES	equ 2			; the picture "cleared" in two frames, as TS-Conf's (black)
 SCREEN_COL	equ 1			; the river's first byte in a row (240 dots: 30 bytes)
 ; The IM 2 table: I $9C, $9C00-$9D00 (257 bytes, whatever the bus has: past the late code, over
 ; the start's code). Not in $4000-$7FFF: I there makes the 128K's ULA snow (the refresh read
-; from the slowed memory)
+; from the slowed memory). PN_RING_8000 (the turbo machines: no snow): $5B00-$5C00, page $8000
+; the ring's
+	ifdef PN_RING_8000
+INT_TABLE	equ $5B00
+	else
 INT_TABLE	equ $9C00
+	endif
 INT_AT		equ $5C5C
 STACK_TOP	equ $6000
 ov_exp4		equ ATARI + $0600	; dh_obj's and spr_draw's: a byte's dots quadrupled (4 pages;
@@ -373,7 +378,7 @@ start:
 	include "render_init.asm"
 code_end:				; (unpack.asm: RIVERRAI.C from there)
 	display "page $8000 end: ",$
-	assert $ <= AT_END && $ <= sd_rlo	; (the cartridge from $A000; spr_draw from SPR_DRAW_AT, put
+	assert $ <= AT_END && ($ <= sd_rlo || sd_rlo >= $C000)	; (the cartridge from $A000; spr_draw from SPR_DRAW_AT, put
 					; at the start's end; ay_fntsc, dk_tab past it)
 ay_fntsc	equ AT_END		; (NTSC's, made by ay_tables but not used:
 sx_dot		equ ay_fntsc		; over it sp_set's, colour.asm's at_install after ay_tables)
@@ -938,9 +943,25 @@ sp_image:				; (bank 7's: unpack.asm)
 sp_end:
 	assert spr_draw7_end <= $10000 && sp_end <= $C000
 	endif
+	ifdef PN_RING_8000
+p3_image:				; (bank 3's: unpack.asm) the panel's code by its glyphs
+	disp P3_AT
+	include "panel_put.asm"
+p3_late_end:
+	ent
+p3_end:
+P3_AT		equ pn_wofont + 64 * 16
+	assert p3_late_end <= $10000 && p3_end <= $C000
+	endif
 LT_FROM		equ B4_AT + lt_image - b4_image
+	ifndef PN_RING_8000
 	assert lt_late_end <= sd_rlo
+	endif
+	ifndef PN_RING_8000
 	assert lt_late_end <= INT_TABLE && INT_TABLE + 257 <= sd_rlo
+	else
+	assert INT_TABLE + 257 <= rl_mask2
+	endif
 	display "late code end: ",lt_late_end
 	assert an_end <= dk_tab
 AN_FROM		equ B4_AT + an_image - b4_image
@@ -951,8 +972,13 @@ AT_CODE		equ $A000		; (spr_draw in bank 7: spr_plain.asm)
 	endif
 AT_CA_FROM	equ B4_AT + ca_image - b4_image
 SD_FROM		equ B4_AT + sd_image - b4_image
+	ifdef PN_RING_8000
+sd_rlo		equ $FE00		; (bank 7, past spr_draw7: spr_plain_init.asm's sd_make)
+	assert spr_draw7_end <= sd_rlo
+	else
 sd_rlo		equ $9E00		; spr_draw's: a row's first byte's low, high (+ 256; past the
 					; program's end, colour.asm's at_install)
+	endif
 at_rows		equ AT_CODE + ca_end - ca_image
 	assert at_rows + 8 * (CL_END - CL_TOP) / 8 <= AT_END
 	display "bank 4 code: ",b4_end - b4_image
@@ -972,6 +998,9 @@ pokey_audc:	ds 4			; AUDC1-4 (the Next's, TS-Conf's: before snd_ch, sound.asm)
 	savebin "build/pn_page4.bin",b4_image,$1000
 	ifdef PN_SPR_PLAIN
 	savebin "build/pn_page7.bin",sp_image,sp_end - sp_image
+	endif
+	ifdef PN_RING_8000
+	savebin "build/pn_bank3_C800.bin",p3_image,p3_end - p3_image
 	endif
 	else
 	include "unpack.asm"		; (build/pn_packed.bin, tools/mktrd.py's RIVERRAI.C)

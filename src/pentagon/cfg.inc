@@ -15,7 +15,7 @@
 
 	ifdef BUILD_TURBO		; (on its way: each module the 128K's till its own is done)
 	define PN_ONE_SCREEN
-	define PN_RING_C000
+	define PN_RING_8000		; (on its way: page $8000 made room in, the ring still bank 6's)
 	define PN_SPR_PLAIN
 	define PN_DECO_MOVED
 	define PN_COLOUR
