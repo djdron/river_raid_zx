@@ -19,6 +19,7 @@ UNPACKER	equ ATARI
 	if sj.get_define("PN_RING_8000") ~= nil then
 		PN_RANGES[#PN_RANGES + 1] = {_c("p3_image"), _c("p3_end")}
 		PN_RANGES[#PN_RANGES + 1] = {_c("lm_image"), _c("lm_end")}
+		PN_RANGES[#PN_RANGES + 1] = {_c("ca6_image"), _c("ca6_end")}
 	end
 	PN_OUT, PN_BYTES = {}, {}
 	for i, r in ipairs(PN_RANGES) do
@@ -77,6 +78,14 @@ up_copy
 	pop hl
 	ld de,LM_AT
 	ld bc,LM_AT + lm_end - lm_image
+	call lz_stream
+	push hl				; bank RING_BANK's colours' code (ca6_image)
+	ld a,RING_BANK | ROM_48
+	ld bc,P7FFD
+	out (c),a
+	pop hl
+	ld de,AT_CODE
+	ld bc,AT_CODE + ca6_end - ca6_image
 	call lz_stream
 	endif
 	ld a,GAME_BANK | ROM_48

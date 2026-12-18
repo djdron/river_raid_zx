@@ -852,7 +852,11 @@ dg_entry:
 	ld h,0
 	add hl,hl
 	add hl,hl
+	ifndef PN_RING_8000
 	ld de,dk_tab
+	else
+	ld de,DK_BUILD
+	endif
 	add hl,de
 	ld a,(dg_bank)
 	or ROM_48

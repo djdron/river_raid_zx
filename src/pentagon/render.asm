@@ -21,8 +21,13 @@ LN_MAX		equ 15 * 4 + 3 + 2	; a line's code at most
 ; while pic_draw runs them: the screen at $4000)
 RING_BANK	equ 6			; (the 128K's banks 1, 3, 5, 7 slow while the beam is on the
 					; screen: the lines' code run from an even one)
+	ifndef PN_RING_8000
 ln_ring		equ $C000
 ln_ring_end	equ pp_rows		; (pic_draw's blocks past it, colour.asm's blocks' rows' code)
+	else
+ln_ring		equ lt_late_end		; (PN_RING_8000: in page $8000 past the resident code, the
+ln_ring_end	equ AT_V		; late code's; bank RING_BANK pic_draw's blocks, the colours')
+	endif
 ; Rows 0-159's blocks (pic_draw's; made at the start, render_init.asm: pp_make), 8 bytes each:
 ; LD SP with the row's end (screen A at $4000), LD IY with the next block (the last row's:
 ; pp_end), JP (HL) (the row's line's code); made in the Atari's RAM's free $0B00-$0FFF, moved
@@ -110,12 +115,21 @@ render_line:
 	ld (at_road),a
 	BANK B4_BANK
 	call at_make
+	ifndef PN_RING_8000
 	BANK GAME_BANK
+	endif
 1:	ld a,(span_top)			; (its number)
 	ld e,a
+	ifndef PN_RING_8000
 	BANK RING_BANK
 	ld a,e
 	call cl_line
+	else
+	BANK B4_BANK			; (PN_RING_8000: cl_line bank 4's, the ring here; the
+	ld a,e				; colours' blocks bank RING_BANK's)
+	call cl_line
+	BANK RING_BANK
+	endif
 	ld a,(at_done)			; (at_make's) its cells' rows' code (colour_a.asm)
 	cp $FF
 	jr z,1F
@@ -184,246 +198,9 @@ dk_putb:
 	ifndef PN_RING_8000
 	include "lm_drot.asm"
 	endif
-; The newest line's code (in the ring after the line before's): rl_buf's 15 words from the
-; right, LD DE,nn (a word unlike the one before it) and PUSH DE each, then LD HL with the line
-; before's place, JP (IY) (IX spent)
-cl_line:
-	ld c,a				; (A: its number)
-	ld hl,(cl_ptr)			; HL: its place (where the longest fits)
-	ld de,-(ln_ring_end - LN_MAX + 1)
-	add hl,de
-	ld hl,(cl_ptr)
-	jr nc,1F
-	ld hl,ln_ring
-1:	ld e,c
-	ld d,high ln_lo
-	ex de,hl
-	ld (hl),e
-	inc h
-	ld (hl),d
-	ex de,hl
-	push hl
-	ld a,(cq_on)			; by its shores (rl_make), else from its runs, or rl_buf's
-	dec a
-	jp z,cq_bodyp			; (cq_body if a decoration's row on it)
-	dec a
-	jp z,cq_bodyx			; (2: a piece's word under a decoration's row)
-	jp p,cq_bodyj			; (3: a narrow island's)
-	ld bc,$FFFF			; BC: the word in DE ($FFFF: none yet, DE never loaded so)
-	ld a,(rl_deco)
-	or a
-	jp z,cr_body
-	ld de,rl_buf + ROW_BYTES - 1	; DE: the word's D (its E before it)
-	ld ixl,ROW_BYTES / 2
-.w	ld a,(de)
-	or a				; ($0000: PUSH AF, pic_draw's AF)
-	jr z,.aa
-.w1	dec e
-	cp b
-	jr nz,.d
-	ld a,(de)
-	cp c
-	jr nz,.e
-	inc a				; ($FFFF as in BC: DE not loaded yet, PUSH BC)
-	jr z,.ff
-.push	ld (hl),$D5			; PUSH DE: the word in DE
-.next	inc hl
-	dec e
-	dec ixl
-	jp nz,.w
-.end	ld (hl),$21			; LD HL,nn
-	inc hl
-	ld de,(cl_prev)
-	ld (hl),e
-	inc hl
-	ld (hl),d
-	inc hl
-	ld (hl),$FD			; JP (IY)
-	inc hl
-	ld (hl),$E9
-	inc hl
-	ld (cl_ptr),hl
-	pop hl				; (the next line's line before)
-	ld (cl_prev),hl
-	ret
-.d	inc a				; D unlike: $FFFF (PUSH BC: pic_draw's BC $FFFF), or
-	jr nz,1F			; LD DE,nn and PUSH DE
-	ld a,(de)
-	inc a
-	jr nz,2F
-.bc	ld (hl),$C5
-	jr .next
-1:	dec a
-	ld b,a
-	ld a,(de)
-	jr .ld
-2:	ld b,$FF
-	dec a
-	jr .ld
-.e	inc a				; E unlike (D as in DE): the same
-	jr nz,1F
-	ld a,b
-	inc a
-	jr z,.bc
-	ld a,$FF
-	jr .ld
-1:	dec a
-.ld	ld c,a
-	ld (hl),$11
-	inc hl
-	ld (hl),c
-	inc hl
-	ld (hl),b
-	inc hl
-	jr .push
-.ff	ld a,b
-	inc a
-	jr z,.bc
-	jr .push
-.aa	dec e
-	ld a,(de)
-	inc e
-	or a
-	ld a,0
-	jr nz,.w1
-	dec e
-	ld (hl),$F5
-	jr .next
-	assert ROW_BYTES == 30
-
-; The line rl_n into DE (30 bytes) in one pass from the left: its runs of bank, edge, water
-; in order, each to its end: the bank (the edge's on a flashing line: its bank gap to the
-; end), the 4 dots of edge either side of each water's gap, a small island's inside (two water
-; gaps, one bank gap) the edge's; where they meet the later from the earlier's end, the water
-; up to the next gap's edge (TS-Conf's render.asm: the water's gaps over the bank, the edges
-; over them)
-; The line's code from its runs (rr_make; as the original's line, $AA8C, from runs of whole
-; bytes and the edge's pieces where they meet): from the right, the whole words up to the
-; next run's end one LD DE,nn (unless DE has it) and a PUSH DE each (PUSH BC: $FFFF); a word
-; with runs' ends in it its right run's pattern, at each end x the left one's put in from x
-; on the left (XOR the two's difference under cr_masks' dots before x). In the second
-; registers HL the run's end (rr_end; rr_end - 1: 0, the line's start), C the pattern on its
-; right, B the dot reached (from 240 down), E the word's first dot; IX the word being made
-cr_body:
-	exx
-	ld a,(rr_last)
-	ld l,a
-	ld h,high rr_pat
-	ld c,(hl)			; the last run's pattern
-	add a,RR_END - 1		; the end before it
-	ld l,a
-	ld b,ROW_BYTES * 8
-.w	ld a,b
-	or a
-	jr z,.done
-	sub 16
-	ld e,a
-	ld a,(hl)
-	sub e
-	jr z,.whole
-	jr nc,.part
-.whole	ld a,(hl)			; to the run's end: the whole words
-	add a,15
-	and $F0
-	ld d,a
-	ld a,b
-	sub d
-	ld b,d
-	rrca
-	rrca
-	rrca
-	rrca
-	ex af,af'
-	ld a,c
-	exx
-	ld d,a
-	ld e,a
-	call cw_emit
-	ex af,af'
-	dec a
-	jr z,2F
-	dec hl				; the rest: as the first's PUSH
-	ld d,(hl)
-	inc hl
-1:	ld (hl),d
-	inc hl
-	dec a
-	jr nz,1B
-2:	exx
-	jr .w
-.part	ld d,c				; (A: the end in the word)
-	ld ixl,d
-	ld ixh,d
-.end	ld d,a				; the left run's pattern from the end x on the left
-	res 4,l
-	ld a,(hl)
-	set 4,l
-	xor c
-	push hl
-	ld h,high cr_masks
-	ld l,d
-	ld d,a
-	ld a,(hl)
-	and d
-	xor ixl
-	ld ixl,a
-	set 5,l
-	ld a,(hl)
-	and d
-	xor ixh
-	ld ixh,a
-	pop hl
-	ld a,d
-	xor c
-	ld c,a
-	dec l				; the end before it: in the word too?
-	ld a,(hl)
-	sub e
-	jr z,1F
-	jr nc,.end
-1:	ld b,e
-	push ix
-	exx
-	pop de
-	call cw_emit
-	exx
-	jr .w
-.done	exx
-	jp cl_line.end
-
-; The word DE's code at HL: PUSH BC ($FFFF), PUSH AF (0), else PUSH DE, after LD DE,nn unless DE has it
-; already (BC: the word in DE)
-cw_emit:
-	ld a,d
-	and e
-	inc a
-	jr z,.bc
-	ld a,d
-	or e
-	jr z,.af
-	ld a,e
-	cp c
-	jr nz,.ld
-	ld a,d
-	cp b
-	jr z,.push
-.ld	ld (hl),$11
-	inc hl
-	ld (hl),e
-	inc hl
-	ld (hl),d
-	inc hl
-	ld b,d
-	ld c,e
-.push	ld (hl),$D5
-	inc hl
-	ret
-.bc	ld (hl),$C5
-	inc hl
-	ret
-.af	ld (hl),$F5
-	inc hl
-	ret
+	ifndef PN_RING_8000
+	include "lm_emit.asm"
+	endif
 
 	ifndef PN_RING_8000
 	include "lm_runs.asm"
@@ -688,11 +465,13 @@ pn_wofont	equ pn_wfont + 64 * 16
 S1_ODD		equ $A800		; (the start's only, till pn_widen: over the cartridge's 6502
 D3		equ $AA00		; code, not used, where cq_road's go later)
 S1_EVEN		equ $AD00
+	ifndef PN_RING_8000
 dk_tab		equ $A700		; dk_gen: per decoration's width 3-10 and its first dot's place
 					; in its word (8: 6 k mod 16), its rows' blocks: their bank
 					; ($7FFD's), the first's place, their words (nw); 256 bytes over
 					; the cartridge's 6502 code too
 	assert dk_tab + 256 <= cq_road && low dk_tab == 0
+	endif
 	ifdef PN_SPR_MOVED
 	assert o4 + 8 * O4_N * 7 <= $10000 && pn_wofont + 64 * 16 <= $10000 && (low pn_wfont & 15) == 0
 	endif
@@ -734,53 +513,14 @@ needle_off:
 	align 256
 ov_exp2:	ds 2 * 256		; dh_obj's and spr_draw's: a byte's dots doubled (2 bytes:
 					; pages; ov_exp4: quadrupled, in the Atari's RAM's $0600-)
-	align 64
-cr_masks:				; cr_body's: a word's dots before b (E; D at + 32)
-	assert low cr_masks == 0		; (cr_body's: L the dot itself, + 32 by SET 5: from a
-					; page's start, not just in one)
-	db $00, $80, $C0, $E0, $F0, $F8, $FC, $FE, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
-	ds 15
-	db $00, $00, $00, $00, $00, $00, $00, $00, $00, $80, $C0, $E0, $F0, $F8, $FC, $FE, $FF
-; The shores' pieces (cq_body): for the patterns (drot's 0 and 2, 1, 3), the bank on
-; the left then on the right, the edge's first dot o in its word: its word's code (o 0-10;
-; LD DE,nn and PUSH DE), or its next word's then its word's (o 11-15)
-	align 256
-cq_pieces:
-	lua allpass ; luamc-ok
-	local sets = {{0xFF, 0xAA, 0x00}, {0xDD, 0x55, 0x00}, {0x77, 0x55, 0x00}}
-	local function word(a, e, b, o, base)
-		local lo, hi = 0, 0
-		for k = 0, 15 do
-			local f = base + k
-			local p = (f < o) and a or ((f < o + 6) and e or b)
-			local bit = (p >> (7 - k % 8)) & 1
-			if k < 8 then lo = lo | (bit << (7 - k)) else hi = hi | (bit << (15 - k)) end
-		end
-		return lo, hi
-	end
-	for s = 1, 3 do
-		local bank, edge, water = sets[s][1], sets[s][2], sets[s][3]
-		for side = 0, 1 do
-			local a, b = bank, water
-			if side == 1 then a, b = water, bank end
-			for o = 0, 15 do
-				local code
-				if o <= 10 then
-					local lo, hi = word(a, edge, b, o, 0)
-					code = {0x11, lo, hi, 0xD5, 0, 0, 0, 0}
-				else
-					local lo1, hi1 = word(a, edge, b, o, 16)
-					local lo, hi = word(a, edge, b, o, 0)
-					code = {0x11, lo1, hi1, 0xD5, 0x11, lo, hi, 0xD5}
-				end
-				for _, v in ipairs(code) do sj.add_byte(v) end
-			end
-		end
-	end
-	endlua
+	ifndef PN_RING_8000
+	include "lm_tables.asm"
+	endif
+	ifndef PN_RING_8000
 cq_road		equ $A800		; cq_pieces with the bank rd_pats' brightness 2, 3, 4, 6 (3
 					; pages each: rl_banks' rl_road 1-4), over the cartridge's 6502
 					; code, not used (cq_roads; after dk_gen's DG_SH)
+	endif
 cq_x:		ds 4			; cq_make: the shores' edges' first dots,
 cq_k:		ds 1			; how many (2, 4),
 cq_hi:		ds 1			; the patterns' pieces,
@@ -850,6 +590,9 @@ st_w:		ds 2			; shapes_make: the widths,
 st_left:	ds 1			; stretch: the dots still to go,
 	ifdef PN_RING_8000
 rl_bcol:	ds 1			; the bank's colour (render_line's, for rl_banks)
+	align 256
+sx_dot:		ds 256			; (PN_RING_8000: sp_set's, colour.asm's at_install's; ay_tables'
+ay_noise_room:	ds AN_ROOM		; ay_fntsc first; ay_noise: at_install's)
 	endif
 st_dot:		ds 1			; the dot
 	display "page $8000 data end: ",$

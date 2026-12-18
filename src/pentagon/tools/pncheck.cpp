@@ -714,7 +714,7 @@ int main(int argc, char **argv) {
 	int atBlock = -1, atErrors = 0;
 	long atChecked = 0;
 	auto checkAt = [&] {
-		const uint16_t slot = uint16_t(memAt(uint16_t(atSlotAt + 2 * (atBlock & 31))) | memAt(uint16_t(atSlotAt + 2 * (atBlock & 31) + 1)) << 8);
+		const uint16_t slot = uint16_t(codeAt(uint16_t(atSlotAt + 2 * (atBlock & 31))) | codeAt(uint16_t(atSlotAt + 2 * (atBlock & 31) + 1)) << 8);   // (at_slot: colour_a.asm's, page $8000's or PN_RING_8000's bank RING_BANK)
 		uint16_t p = slot, de = 0;
 		bool ok = true, loaded = false;
 		for (int w = 0; w < 15 && ok; w++) {

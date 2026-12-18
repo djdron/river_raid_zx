@@ -349,6 +349,14 @@ start:
 	call pn_widen			; (render_init.asm)
 	call pd_init
 	call dk_gen			; the decorations made moved (render_init.asm)
+	ifdef PN_RING_8000
+	BANK B4_BANK			; (PN_RING_8000: dk_tab bank 4's, made in page $8000)
+	ld hl,DK_BUILD
+	ld de,dk_tab
+	ld bc,256
+	ldir
+	BANK GAME_BANK
+	endif
 	B4_CALL cq_roads
 	call tk_make			; the tank's frames with a mask (render_init.asm)
 	call zz_make			; (render_init.asm: the rows by turns left to right and back)
@@ -365,7 +373,9 @@ start:
 	BANK RING_BANK
 	call at_init_slots
 	BANK GAME_BANK
+	ifndef PN_RING_8000
 	B4_CALL at_make_rows
+	endif
 	B4_CALL at_clear
 	RND_START
 	ld a,1				; PAL: the Pentagon's frame is 50 Hz
@@ -382,10 +392,14 @@ start:
 	include "render_init.asm"
 code_end:				; (unpack.asm: RIVERRAI.C from there)
 	display "page $8000 end: ",$
-	assert $ <= AT_END && ($ <= sd_rlo || sd_rlo >= $C000)	; (the cartridge from $A000; spr_draw from SPR_DRAW_AT, put
+	assert ($ <= AT_END || AT_END >= $C000) && ($ <= sd_rlo || sd_rlo >= $C000)	; (the cartridge from $A000; spr_draw from SPR_DRAW_AT, put
 					; at the start's end; ay_fntsc, dk_tab past it)
+	ifndef PN_RING_8000
 ay_fntsc	equ AT_END		; (NTSC's, made by ay_tables but not used:
 sx_dot		equ ay_fntsc		; over it sp_set's, colour.asm's at_install after ay_tables)
+	else
+ay_fntsc	equ sx_dot		; (PN_RING_8000: render.asm's room)
+	endif
 	assert low sx_dot == 0
 
 ; ------------------------------------------------------------------------------------------
@@ -915,11 +929,13 @@ b4_image:
 	disp B4_AT
 	include "colour.asm"
 	ent
+	ifndef PN_RING_8000
 ca_image:
 	disp AT_CODE
 	include "colour_a.asm"
 	ent
 ca_end:
+	endif
 sd_image:
 	ifdef PN_SPR_MOVED
 	disp SPR_DRAW_AT
@@ -927,6 +943,10 @@ sd_image:
 	ent
 	endif
 AY_NOISE_AT	equ ay_fntsc + 256	; (over the cartridge's 6502 code, not used: dk_tab after it)
+AN_ROOM		equ 168
+	ifdef PN_RING_8000
+	assert an_end - an_image <= AN_ROOM
+	endif
 an_image:
 	disp AY_NOISE_AT
 	include "sound_ay_noise.asm"	; (there: bank 0 and page $8000 full)
@@ -956,11 +976,40 @@ lm_image:				; (bank 4's: unpack.asm) the line builder but its code's makers
 	include "lm_draw.asm"
 	include "late_cq.asm"
 	include "late_deco.asm"
+	include "lm_emit.asm"
+	include "late_emit.asm"
+	align 256
+	include "lm_tables.asm"
 lm_late_end:
 	ent
 lm_end:
 LM_AT		equ $C000
-	assert lm_late_end <= B4_AT && lm_end <= $C000
+cq_road		equ (lm_late_end + 255) & $FF00	; (PN_RING_8000: bank 4's, past the line builder;
+dk_tab		equ cq_road + 12 * 256		; cq_roads', dk_gen's: DK_BUILD's)
+DK_BUILD	equ $A700
+	assert dk_tab + 256 <= B4_AT && lm_end <= $C000
+ca6_image:				; (bank RING_BANK's: unpack.asm) the colours' code
+	disp AT_CODE
+	include "colour_a.asm"
+at_rows:				; (at_make_rows' made at the start else) the colours' rows 2-19
+K = 0					; as the river's (pp_make's): LD SP, the row's end; LD IY, the
+	dup (CL_END - CL_TOP) / 8	; next (past the last: pd_rows); JP (HL)
+	db $31
+	dw $5800 + 32 * CL_TOP / 8 + 31 + 32 * K
+	db $FD, $21
+	if K == (CL_END - CL_TOP) / 8 - 1
+	dw pd_rows
+	else
+	dw at_rows + 8 * (K + 1)
+	endif
+	db $E9
+K = K + 1
+	edup
+ca6_late_end:
+	ent
+ca6_end:
+AT_CODE		equ $C000
+	assert ca6_late_end <= pp_rows && ca6_end <= $C000
 	display "bank 4's line builder: ",LM_AT,"-",lm_late_end
 p3_image:				; (bank 3's: unpack.asm) the panel's code by its glyphs
 	disp P3_AT
@@ -986,9 +1035,13 @@ AN_FROM		equ B4_AT + an_image - b4_image
 	ifdef PN_SPR_MOVED
 AT_CODE		equ spr_draw_end	; (colour_a.asm's place, past spr_draw)
 	else
+	ifndef PN_RING_8000
 AT_CODE		equ $A000		; (spr_draw in bank 7: spr_plain.asm)
 	endif
+	endif
+	ifndef PN_RING_8000
 AT_CA_FROM	equ B4_AT + ca_image - b4_image
+	endif
 SD_FROM		equ B4_AT + sd_image - b4_image
 	ifdef PN_RING_8000
 sd_rlo		equ $FE00		; (bank 7, past spr_draw7: spr_plain_init.asm's sd_make)
@@ -997,8 +1050,10 @@ sd_rlo		equ $FE00		; (bank 7, past spr_draw7: spr_plain_init.asm's sd_make)
 sd_rlo		equ $9E00		; spr_draw's: a row's first byte's low, high (+ 256; past the
 					; program's end, colour.asm's at_install)
 	endif
+	ifndef PN_RING_8000
 at_rows		equ AT_CODE + ca_end - ca_image
 	assert at_rows + 8 * (CL_END - CL_TOP) / 8 <= AT_END
+	endif
 	display "bank 4 code: ",b4_end - b4_image
 	assert b4_end - b4_image <= $10000 - B4_AT
 
@@ -1020,6 +1075,7 @@ pokey_audc:	ds 4			; AUDC1-4 (the Next's, TS-Conf's: before snd_ch, sound.asm)
 	ifdef PN_RING_8000
 	savebin "build/pn_bank3_C800.bin",p3_image,p3_end - p3_image
 	savebin "build/pn_bank4_C000.bin",lm_image,lm_end - lm_image
+	savebin "build/pn_bank6_C000.bin",ca6_image,ca6_end - ca6_image
 	endif
 	else
 	include "unpack.asm"		; (build/pn_packed.bin, tools/mktrd.py's RIVERRAI.C)

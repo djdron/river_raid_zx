@@ -145,10 +145,12 @@ at_clear:
 
 ; colour_a.asm's code into AT_CODE, spr_draw (spr_draw.asm) into SPR_DRAW_AT (the start's tables done
 at_install:
+	ifndef PN_RING_8000
 	ld hl,AT_CA_FROM
 	ld de,AT_CODE
 	ld bc,ca_end - ca_image
 	ldir
+	endif
 	ifdef PN_SPR_MOVED
 	ld hl,SD_FROM			; spr_draw (spr_draw.asm)
 	ld de,spr_draw
@@ -359,6 +361,7 @@ cr_pat:		ds 1
 ; at_rows (after at_install: past AT_CODE's), 8 bytes each, the colours' rows 2-19 (CL_TOP /
 ; 8 to CL_END / 8 - 1) as the river's rows (pp_make's): LD SP, the row's end; LD IY, the
 ; next (past the last: pp_end); JP (HL) (each block's code puts the next's in HL)
+	ifndef PN_RING_8000
 at_make_rows:
 	ld hl,at_rows
 	ld de,$5800 + 32 * CL_TOP / 8 + 31	; DE: the row's end
@@ -397,3 +400,4 @@ at_make_rows:
 	inc d
 3:	djnz 1B
 	ret
+	endif
