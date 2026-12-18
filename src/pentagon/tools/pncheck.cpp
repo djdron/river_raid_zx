@@ -34,7 +34,7 @@
 //                machine's frames, then where
 //                the program is (PNTRDB=disk: drive B's, blank: one not formatted; PNTRDKEY=n: Space pressed at frame n;
 //                PNTRDLOG=1: where it is every 25 frames)
-//        pncheck -tap <game.tap> <build dir> <frames> <picture.ppm>: the 128K's tape (make tap-rom)
+//        pncheck -tap <game.tap> <build dir> <frames> <picture.ppm>: the 128K's tape (make tap-rom); PNTAPEFLASH=1: its blocks read at once (an emulator's fast loading: LD-BYTES at $0556 answered), PNTURBO on from the start
 //                played on the ZX Spectrum 128K (its ROMs, the 128 menu's Tape Loader); the
 //                other modes with PNMACHINE=ZX128: on the 128K (its frame, its contention)
 #include <filesystem>
@@ -442,6 +442,17 @@ int runTape(int argc, char **argv) {
 	if (loadTAP(comp, argv[2], 0) != ERR_OK) { std::fprintf(stderr, "cannot read %s\n", argv[2]); return 2; }
 	compReset(comp, RES_128);
 	comp->keyb->scanmask = 0;
+	// PNTAPEFLASH: the ROM's loading trapped (an emulator's fast loading: the blocks read at
+	// once), the turbo (PNTURBO) on from the start: the tape's speed test sees it
+	const bool flash = std::getenv("PNTAPEFLASH") != nullptr;
+	std::vector<std::vector<uint8_t>> flashBlocks;   // (the .tap's blocks: flag, bytes, parity)
+	size_t flashNext = 0;
+	if (flash) {
+		compSetTurbo(comp, kTurbo);
+		std::vector<uint8_t> t;
+		readFile(argv[2], t);
+		for (size_t i = 0; i + 2 <= t.size();) { const size_t n = t[i] | t[i + 1] << 8; flashBlocks.emplace_back(t.begin() + long(i + 2), t.begin() + long(std::min(t.size(), i + 2 + n))); i += 2 + n; }
+	}
 	const uint16_t shownAt = symbol(dir, "pic_draw"), loadAt = symbol(dir, "load_rom"), startAt = symbol(dir, "start"), ltAt = symbol(dir, "lt_install");
 	const long frames = std::atol(argv[4]);
 	const long long end = comp->tickTotal + frames * frameTicks;
@@ -457,13 +468,31 @@ int runTape(int argc, char **argv) {
 		compExec(comp);
 		const uint16_t pc = comp->cpu->regPC;
 		const bool ram8 = comp->mem->map[0x80].type == MEM_RAM;
+		if (flash && pc == 0x0556 && (comp->mem->map[0].num >> 6) == 1 && flashNext < flashBlocks.size()) {   // LD-BYTES (the 48 BASIC's ROM): the next block at once
+			const std::vector<uint8_t> &b = flashBlocks[flashNext++];
+			if (std::getenv("PNTRDLOG")) std::printf("frame %ld: LD-BYTES A %02X DE %u IX %04X: block %zu (flag %02X, %zu bytes)\n", fr, comp->cpu->regA, comp->cpu->regDE, comp->cpu->regIX, flashNext - 1, b.empty() ? 0 : b[0], b.size() - 2);
+			bool ok = !b.empty() && b[0] == comp->cpu->regA;
+			if (ok) {
+				const size_t have = b.size() - 2, want = comp->cpu->regDE, n = std::min(have, want);
+				for (size_t k = 0; k < n; k++) memWr(comp->mem, uint16_t(comp->cpu->regIX + k), b[1 + k]);
+				comp->cpu->regIX = uint16_t(comp->cpu->regIX + n);
+				comp->cpu->regDE = uint16_t(want - n);
+				ok = have == want;
+			}
+			comp->cpu->flgC = ok ? 1 : 0;   // (the core keeps its flags apart)
+			const uint16_t sp = comp->cpu->regSP;
+			comp->cpu->regPC = uint16_t(readZ80(comp, sp) | readZ80(comp, uint16_t(sp + 1)) << 8);
+			comp->cpu->regSP = uint16_t(sp + 2);
+			comp->cpu->flgIFF1 = comp->cpu->flgIFF2 = 1;
+			continue;
+		}
 		if (ram8 && pc == loadAt && (comp->mem->map[0xC0].num >> 6) == kGameBank && !loads++ && std::getenv("PNTRDLOG"))
 			std::printf("frame %ld: load_rom\n", fr);
 		if (ram8 && pc == startAt && comp->cpu->regSP < 0xC000 && !starts++ && std::getenv("PNTRDLOG")) std::printf("frame %ld: the program starts\n", fr);
 		if (ram8 && pc == shownAt) { if (!shows++) firstShown = comp->tickTotal; }
 		// PNTURBO with the tape: the turbo on once the cartridge is loaded (lt_install), as a
 		// loading trapped at any speed leaves it; ROM loading itself needs 3.5 MHz here
-		if (kTurbo > 1 && ram8 && pc == ltAt && comp->frqMul == 1) { compSetTurbo(comp, kTurbo); std::printf("frame %ld: the turbo x%d\n", fr, kTurbo); }
+		if (!flash && kTurbo > 1 && ram8 && pc == ltAt && comp->frqMul == 1) { compSetTurbo(comp, kTurbo); std::printf("frame %ld: the turbo x%d\n", fr, kTurbo); }
 		if (const char *shot = std::getenv("PNTAPSHOT")) {   // PNTAPSHOT=prefix: the screen shown every 100 frames, prefix<frame>_b<border>.ppm
 			static long last = -1;
 			if (fr % 100 == 0 && fr != last) {

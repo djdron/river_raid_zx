@@ -8,7 +8,8 @@
 #                 only, keep it to yourself (tools/rom2trd.py River_Raid.rom disk.trd | disk.scl:
 #                 the ROM added to a disk)
 # make check      runs it on Xpeccy+'s Pentagon and compares it with the C++ port, then boots
-#                 the disk with your ROM on it (Xpeccy+'s Pentagon ROMs and TR-DOS 5.04T): needs
+#                 the disk with your ROM on it (Xpeccy+'s Pentagon ROMs and TR-DOS 5.04T; then
+#                 on the Pentagon 1024 SL at 7 MHz: the turbo build's): needs
 #                 your ROM at ../../rom/River_Raid.rom; FRAMES=... how many (the game's), 3000
 #                 by default
 # make tap        build/river_raid.tap: the same game on tape (-DTAPE: its loader
@@ -19,7 +20,8 @@
 # make tap-rom    build/river_raid_rom.tap: the same with your ROM on it: yours only
 #                 (tools/rom2tap.py River_Raid.rom river_raid.tap: the ROM added to a tape)
 # make check128   check's run on Xpeccy+'s ZX Spectrum 128K (its contention), then the tape with
-#                 your ROM played there (its 128K ROMs)
+#                 your ROM played there (its 128K ROMs), then fast loaded at 7 MHz (the turbo
+#                 build's)
 
 SJASMPLUS ?= ../../deps/sjasmplus/sjasmplus
 ROM ?= ../../rom/River_Raid.rom
@@ -31,6 +33,8 @@ Z128_ASM = $(SJASMPLUS) --nologo --msg=war -i. -i.. -DTAPE --outprefix=build/tap
 # the turbo build (cfg.inc: BUILD_TURBO; 7/14 MHz, two screens, on its way)
 TURBO := build/turbo/build
 TURBO_ASM = $(SJASMPLUS) --nologo --msg=war -i. -i.. -DBUILD_TURBO --outprefix=build/turbo/
+TURBO_TAPE := build/turbo_tape/build
+TURBO_TAPE_ASM = $(SJASMPLUS) --nologo --msg=war -i. -i.. -DTAPE -DBUILD_TURBO --outprefix=build/turbo_tape/
 
 all: build/river_raid.scl tap
 
@@ -52,11 +56,15 @@ $(Z128)/pn_packed.bin: $(SOURCES)
 	@mkdir -p $(Z128)
 	$(Z128_ASM) --sym=$(Z128)/game.sym river_raid.asm
 
-tap: $(Z128)/pn_packed.bin tools/mktap.py
-	python3 tools/mktap.py $(Z128) build/river_raid.tap
+tap: $(Z128)/pn_packed.bin $(TURBO_TAPE)/pn_packed.bin tools/mktap.py tools/pndetect.py
+	python3 tools/mktap.py $(Z128) $(TURBO_TAPE) build/river_raid.tap
 
-tap-rom: $(Z128)/pn_packed.bin tools/mktap.py $(ROM)
-	python3 tools/mktap.py $(Z128) build/river_raid_rom.tap $(ROM)
+tap-rom: $(Z128)/pn_packed.bin $(TURBO_TAPE)/pn_packed.bin tools/mktap.py tools/pndetect.py $(ROM)
+	python3 tools/mktap.py $(Z128) $(TURBO_TAPE) build/river_raid_rom.tap $(ROM)
+
+$(TURBO_TAPE)/pn_packed.bin: $(SOURCES)
+	@mkdir -p $(TURBO_TAPE)
+	$(TURBO_TAPE_ASM) --sym=$(TURBO_TAPE)/game.sym river_raid.asm
 
 # the check's build: the program's banks (the check puts the cartridge in and starts it)
 build/pn_page2.bin: $(SOURCES)
@@ -72,10 +80,12 @@ build/tools/pncheck: tools/*.cpp tools/CMakeLists.txt ../tsconf/tools/*.h \
 check: build/pn_page2.bin build/tools/pncheck trd-rom
 	build/tools/pncheck $(ROM) build $(FRAMES) build/check.ppm
 	build/tools/pncheck -trd build/river_raid_rom.trd build 1000 build/check_trd.ppm
+	PNMACHINE=P1024 PNTURBO=2 build/tools/pncheck -trd build/river_raid_rom.trd $(TURBO) 1000 build/check_trd_turbo.ppm
 
 check128: build/pn_page2.bin build/tools/pncheck tap-rom
 	PNMACHINE=ZX128 build/tools/pncheck $(ROM) build $(FRAMES) build/check128.ppm
-	build/tools/pncheck -tap build/river_raid_rom.tap $(Z128) 9000 build/check_tap.ppm
+	build/tools/pncheck -tap build/river_raid_rom.tap $(Z128) 16000 build/check_tap.ppm
+	PNTAPEFLASH=1 PNTURBO=2 build/tools/pncheck -tap build/river_raid_rom.tap $(TURBO_TAPE) 1500 build/check_tap_turbo.ppm
 
 # make turbo: the turbo build (on make's disk too: RIVERRAT, loaded at 7 MHz or more) and its
 # check's banks;
