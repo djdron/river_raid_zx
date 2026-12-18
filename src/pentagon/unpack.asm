@@ -16,7 +16,10 @@ UNPACKER	equ ATARI
 	-- the streams (and the bytes they are of) packed before this file is put over them
 	PN_RANGES = {{0xC000, 0x10000}, {0x8000, _c("code_end")}, {_c("b4_image"), _c("b4_end")}}
 	if sj.get_define("PN_SPR_PLAIN") ~= nil then PN_RANGES[#PN_RANGES + 1] = {_c("sp_image"), _c("sp_end")} end
-	if sj.get_define("PN_RING_8000") ~= nil then PN_RANGES[#PN_RANGES + 1] = {_c("p3_image"), _c("p3_end")} end
+	if sj.get_define("PN_RING_8000") ~= nil then
+		PN_RANGES[#PN_RANGES + 1] = {_c("p3_image"), _c("p3_end")}
+		PN_RANGES[#PN_RANGES + 1] = {_c("lm_image"), _c("lm_end")}
+	end
 	PN_OUT, PN_BYTES = {}, {}
 	for i, r in ipairs(PN_RANGES) do
 		PN_OUT[i] = lz_pack(r[1], r[2])
@@ -66,6 +69,14 @@ up_copy
 	pop hl
 	ld de,P3_AT
 	ld bc,P3_AT + p3_end - p3_image
+	call lz_stream
+	push hl				; bank 4's line builder (lm_image)
+	ld a,B4_BANK | ROM_48
+	ld bc,P7FFD
+	out (c),a
+	pop hl
+	ld de,LM_AT
+	ld bc,LM_AT + lm_end - lm_image
 	call lz_stream
 	endif
 	ld a,GAME_BANK | ROM_48

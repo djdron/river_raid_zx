@@ -1042,6 +1042,11 @@ dg_r:		ds 1
 dg_d:		ds 1
 dg_j:		ds 1
 dg_c:		ds 1
+	ifdef PN_RING_8000
+	if low $ > $FA			; (in a page)
+	ds $100 - low $
+	endif
+	endif
 dg_pats:	db $FF, $00, $DD, $77, $AA	; (dk_putb's: the bank's patterns; $FF's the mask OR the
 					; picture, $00's the picture: dk_put's)
 	assert high dg_pats == high (dg_pats + 5)

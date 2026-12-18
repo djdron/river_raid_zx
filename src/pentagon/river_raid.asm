@@ -353,7 +353,11 @@ start:
 	call tk_make			; the tank's frames with a mask (render_init.asm)
 	call zz_make			; (render_init.asm: the rows by turns left to right and back)
 	xor a				; (the lines' colour's patterns: rl_banks)
+	ifndef PN_RING_8000
 	call rl_cache
+	else
+	B4_CALL rl_cache
+	endif
 	call ay_tables			; the AY's tones (sound_ay.asm), quiet
 	call ay_off
 	B4_CALL at_install		; (colour.asm: spr_draw, the river's colours)
@@ -944,6 +948,20 @@ sp_end:
 	assert spr_draw7_end <= $10000 && sp_end <= $C000
 	endif
 	ifdef PN_RING_8000
+lm_image:				; (bank 4's: unpack.asm) the line builder but its code's makers
+	disp LM_AT
+	include "lm_rl.asm"
+	include "lm_drot.asm"
+	include "lm_runs.asm"
+	include "lm_draw.asm"
+	include "late_cq.asm"
+	include "late_deco.asm"
+lm_late_end:
+	ent
+lm_end:
+LM_AT		equ $C000
+	assert lm_late_end <= B4_AT && lm_end <= $C000
+	display "bank 4's line builder: ",LM_AT,"-",lm_late_end
 p3_image:				; (bank 3's: unpack.asm) the panel's code by its glyphs
 	disp P3_AT
 	include "panel_put.asm"
@@ -1001,6 +1019,7 @@ pokey_audc:	ds 4			; AUDC1-4 (the Next's, TS-Conf's: before snd_ch, sound.asm)
 	endif
 	ifdef PN_RING_8000
 	savebin "build/pn_bank3_C800.bin",p3_image,p3_end - p3_image
+	savebin "build/pn_bank4_C000.bin",lm_image,lm_end - lm_image
 	endif
 	else
 	include "unpack.asm"		; (build/pn_packed.bin, tools/mktrd.py's RIVERRAI.C)
