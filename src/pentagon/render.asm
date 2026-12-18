@@ -1133,15 +1133,8 @@ pic_start:
 ; its line's code (HL: each line's code puts the next's there). Then the sprites
 pic_draw:
 	TM_COLOUR TM_APPLY
-	ld a,2				; (spr_draw's: all the sprites, at pp_end)
-	ld (SD_LO),a
-	ld a,(gf_ahd)			; (bank 0's) ahead of the beam (gf_pre): each sprite
-	push af				; after its last row (spr_rows.asm)
 	BANK RING_BANK			; (the lines' code at $C000)
-	pop af
 	ld (pc_sp),sp
-	or a
-	call nz,sb_patch
 	call at_pic			; (the cells' rows' colours: their stubs in, or out; colour_a.asm)
 pd_go	jp pd_rows			; (at_kind's: in colour the colours' rows first, at_go, then
 					; pd_rows: the rows and the sprites over them put sooner,
@@ -1179,14 +1172,7 @@ pd_pad	ld bc,PIC_BLACK_PAD / 26	; (pn_times': none in cycles of 1)
 
 pd_af:	dw 0				; (pd_rows' AF)
 
-	ifdef PN_SPR_MOVED
-SD_LO		equ spr_draw.lo + 1	; (spr_draw's window: spr_rows.asm)
-SD_SPAN		equ spr_draw.span + 1
-	else
-SD_LO		equ sd_wlo
-SD_SPAN		equ sd_wspan
-sd_wlo:		db 2			; spr_draw7's window: 2 + its first row, its rows (255: all)
-sd_wspan:	db 255
+	ifdef PN_SPR_PLAIN
 ; (PN_SPR_PLAIN) spr_draw in bank 7 with the pictures (spr_plain.asm)
 spr_draw:
 	BANK SPR_BANK

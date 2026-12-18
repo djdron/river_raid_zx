@@ -11,8 +11,6 @@
 ;   PN_DECO_MOVED   the decorations made moved, their patterns baked (bank 1: render_init.asm)
 ;   PN_DECO_PLAIN   the decorations as they are
 ;   PN_COLOUR       the river's colours by the attributes (colour.asm, colour_a.asm)
-;   PN_FAST         faster than 3.5 MHz on one screen: cycles of 1 (gf_pre, gf_mid), ahead of
-;                   the beam on a Pentagon's frame (spr_rows.asm)
 ; (only the 128K build's are whole yet: the turbo build's come one by one)
 
 	ifdef BUILD_TURBO		; (on its way: each module the 128K's till its own is done)
@@ -21,12 +19,10 @@
 	define PN_SPR_PLAIN
 	define PN_DECO_MOVED
 	define PN_COLOUR
-	define PN_FAST
 	else
 	define PN_ONE_SCREEN
 	define PN_RING_C000
 	define PN_SPR_MOVED
 	define PN_DECO_MOVED
 	define PN_COLOUR
-	define PN_FAST
 	endif

@@ -111,14 +111,6 @@ spr_draw:
 	jr 1B
 .on	add a,SE_SIZE
 	ld (sd_next),a
-	inc l				; only those whose last row is in the rows drawn now (sd_stub's,
-	ld a,(hl)			; spr_rows.asm: a cycle of 1's, by their rows): SE_ROWS
-	dec l				; + SE_ROW + 1, less 2 and the first of them
-	add a,c
-.lo	sub 2
-	jr c,.entry
-.span	cp 255				; (their count; 255: all)
-	jr nc,.entry
 .drawn
 	ld e,(hl)			; SE_ROW: DE its row's first byte (sd_rlo, sd_rhi) + SE_COL
 	ld d,high sd_rlo

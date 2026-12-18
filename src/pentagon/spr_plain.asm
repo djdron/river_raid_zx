@@ -149,22 +149,6 @@ spr_draw7:
 	jr 1B
 .on	add a,SE_SIZE
 	ld (sd_next),a
-	inc l				; only those whose last row is in the rows drawn now (spr_rows.asm's
-	ld a,(hl)			; window, as spr_draw.asm's)
-	dec l
-	add a,c
-	ld c,a
-	ld a,(sd_wlo)			; (its window in bank 2: pic_draw and sd_stub set it with bank 7
-	ld b,a				; not in)
-	ld a,c
-	sub b
-	jr c,.entry
-	ld c,a
-	ld a,(sd_wspan)
-	ld b,a
-	ld a,c
-	cp b
-	jr nc,.entry
 .drawn	ld e,(hl)			; SE_ROW: DE its row's first byte (sd_rlo, sd_rhi) + SE_COL
 	ld d,high sd_rlo
 	inc l

@@ -286,10 +286,6 @@ Zeilen bis zum Ende einer Zeichenzelle, `SD_NX` die nächste Zeichenzelle (wie v
 Zeile aus: K von `SD_ROW`, `SD_NX`), `SD_ROW` eine Zeile tiefer. Die Interrupts sind aus: `POP`
 liest das Bild (`sd_sp` der Stack).
 
-## spr_rows.asm: die Sprites nach ihren Zeilen (vor dem Strahl)
-
-Beim INT, vor dem Strahl (`gf_ahd`: der Frame eines Pentagon schneller als 3,5 MHz); lt_install legt dies nach `SB_AT` (hinter der IM-2-Tabelle, über den Code des Starts). `sb_frame` (aus gf_pre): die Arbeit des Frames, dann HALT, dann das Bild (`pic_now`). `sb_patch` (aus pic_draw) richtet das LD IY der Blöcke der Zeilen 31, 63, 95, 119 und 143 auf `sd_stub`; dieses findet nach seiner Zeile die Zeile über SP (H 010TTSSS, L LLLCCCCC), setzt ihren Block zurück, zeichnet die Sprites, die von der Zeile von `spr_draw.lo` bis zu dieser enden (das Fenster von `spr_draw`: `.lo` 2 + die erste Zeile, `.span` die Zeilen; 255 bei `pp_end`: alle übrigen), und macht beim Block der nächsten Zeile weiter (HL, BC, AF, wie die Zeilen sie brauchen).
-
 ## sprites.asm: die Sprite-Einträge
 
 Ein Eintrag (8 Bytes, `SE_*`): seine erste Zeile auf dem Fluss ($FF: aus), die Zahl der Zeilen,

@@ -284,10 +284,6 @@ fino alla fine di una cella di carattere, `SD_NX` la cella successiva (come dal 
 riga: K di `SD_ROW`, `SD_NX`), `SD_ROW` una riga più in basso. Gli interrupt sono spenti: `POP`
 legge l'immagine (`sd_sp` lo stack).
 
-## spr_rows.asm: gli sprite per le loro righe (davanti al raggio)
-
-All'INT, davanti al raggio (`gf_ahd`: il fotogramma di un Pentagon più veloce di 3,5 MHz); lt_install lo mette a `SB_AT` (dopo la tabella IM 2, sul codice dell'avvio). `sb_frame` (da gf_pre): il lavoro del fotogramma, poi HALT, poi l'immagine (`pic_now`). `sb_patch` (da pic_draw) punta l'LD IY dei blocchi delle righe 31, 63, 95, 119 e 143 su `sd_stub`; questo, finita la sua riga, la trova da SP (H 010TTSSS, L LLLCCCCC), rimette il suo blocco, disegna gli sprite che finiscono dalla riga di `spr_draw.lo` a questa (la finestra di `spr_draw`: `.lo` 2 + la prima riga, `.span` le righe; 255 a `pp_end`: tutti i rimasti) e prosegue dal blocco della riga dopo (HL, BC, AF come servono alle righe).
-
 ## sprites.asm: le voci degli sprite
 
 Una voce (8 byte, `SE_*`): la sua prima riga sul fiume ($FF: spenta), il numero di righe, byte,

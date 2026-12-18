@@ -599,7 +599,7 @@ int main(int argc, char **argv) {
 	const bool sprOn = std::getenv("PNSPRB") != nullptr;
 	const uint16_t drawLineAt = symbol(dir, "draw_line");
 	long lnCnt = 0;   // the new river lines this cycle (PNOVER's picture line, last)
-	const uint16_t sdLo = symbol(dir, "spr_draw"), sdHi = symbol(dir, "spr_draw_end"), sdOnAt = symbol(dir, "spr_draw.drawn") ? symbol(dir, "spr_draw.drawn") : symbol(dir, "spr_draw7.drawn");   // (an entry drawn: past its rows' window, sb_patch's)
+	const uint16_t sdLo = symbol(dir, "spr_draw"), sdHi = symbol(dir, "spr_draw_end"), sdOnAt = symbol(dir, "spr_draw.drawn") ? symbol(dir, "spr_draw.drawn") : symbol(dir, "spr_draw7.drawn");   // (an entry drawn)
 	long long spB[2] = {0, 0}, spE[2] = {0, 0}, spN[2] = {0, 0}, spCleanN[2] = {0, 0}, spSave[2] = {0, 0}, spSaveByte[2] = {0, 0}, spMask[2] = {0, 0};
 	long long curB = 0, curE = 0, curS = 0, picB = 0, picE = 0, picN = 0, picCleanN = 0, picSave = 0, picSaveByte = 0, picMask = 0;
 	auto sprEntryEnd = [&] { if (curB) { picN++; picB += curB; picE += curE; if (curB == curE) { picCleanN++; picSave += curS; } } curB = curE = curS = 0; };
@@ -856,7 +856,7 @@ int main(int argc, char **argv) {
 	// by spr_draw's entries, their rows spread over the entry's time), against the beam: the
 	// row r read from kBeam0 + 224 r for 128 ticks after the INT (Pentagon: 80 lines, 69 dots)
 	const char *beamPath = std::getenv("PNBEAM");
-	const uint16_t ppRowsAt = symbol(dir, "pp_rows"), sdEntryAt = symbol(dir, "spr_draw.drawn") ? symbol(dir, "spr_draw.drawn") : symbol(dir, "spr_draw7.drawn"), sbStubAt = symbol(dir, "sd_stub"), sbBackAt = symbol(dir, "sb_back"), picDrawAt = symbol(dir, "pic_draw");
+	const uint16_t ppRowsAt = symbol(dir, "pp_rows"), sdEntryAt = symbol(dir, "spr_draw.drawn") ? symbol(dir, "spr_draw.drawn") : symbol(dir, "spr_draw7.drawn"), picDrawAt = symbol(dir, "pic_draw");
 	uint16_t sdRetAt = 0;
 	for (uint16_t a = ppEndAt; a < ppEndAt + 64; a++)
 		if ((memAt(a) == 0xCD || memAt(a) == 0xCC) && (memAt(uint16_t(a + 1)) | memAt(uint16_t(a + 2)) << 8) == symbol(dir, "spr_draw")) { sdRetAt = uint16_t(a + 3); break; }
@@ -966,8 +966,6 @@ int main(int argc, char **argv) {
 				if (pc == picDrawAt) { beamSpr = int(comp->cpu->regBC & 0xFF); beamPad = int(t - beamPadT); beamW.clear(); beamT0 = t; beamS = int(t - beamIntT); beamW.push_back({0, 1, 0, 0, false}); }
 				else if (beamT0 >= 0 && pc >= ppRowsAt && pc < ppRowsAt + 8 * 160 && (pc - ppRowsAt) % 8 == 0) { rowEnd(); beamRow = (pc - ppRowsAt) / 8; beamRowT = t; }
 				else if (beamT0 >= 0 && pc == ppEndAt) rowEnd();
-				else if (beamT0 >= 0 && pc == sbStubAt) rowEnd();   // (a cycle of 1's: its row's sprites next, sd_stub)
-				else if (beamT0 >= 0 && pc == sbBackAt) sprEnd();
 				else if (beamT0 >= 0 && pc == sdEntryAt) {
 					sprEnd();
 					const uint16_t e = uint16_t(comp->cpu->regHL);
