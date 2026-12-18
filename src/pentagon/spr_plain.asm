@@ -574,6 +574,10 @@ spr_draw7:
 	ld ixl,a
 	ret
 
+spr_draw7_end:
+
+; spr_draw7's tables and variables (river_raid.asm: past pic_two.asm, in a page)
+	macro SPR_PLAIN_TABLES
 	if low $ > $100 - 96
 	ds $100 - low $
 	endif
@@ -596,4 +600,4 @@ sp_k:		ds 1			; their count,
 		db 0			; (sp_k's high byte: LDIR's BC)
 sp_tb:		ds 4			; its row made
 	assert high sp_tb == high (sp_tb + 3)
-spr_draw7_end:
+	endm

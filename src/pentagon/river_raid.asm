@@ -1078,6 +1078,7 @@ K = K + 1
 	ifdef PN_TWO_SCREENS
 	include "pic_two.asm"
 	endif
+	SPR_PLAIN_TABLES
 AT_SLOTS:				; (32 blocks' rows' code: at_init_slots' at the start)
 	assert AT_SLOTS + 32 * AT_SLOT <= $10000
 	endif
