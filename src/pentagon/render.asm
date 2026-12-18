@@ -487,11 +487,10 @@ pn_wofont	equ pl_missile + 8 * 4	; (bank PL_BANK) pn_wfont's, the dots 4 on (pn_
 SPR_BANK	equ 7
 PL_BANK		equ 3
 TK_BANK		equ 7
-sm_map1		equ $DB00		; (screen B: $C000-$DAFF)
-sm_map2		equ sm_map1 + 256
-sm_map4		equ sm_map2 + 256
-sm_maph		equ sm_map4 + 256
-u1		equ sm_maph + 3 * 256
+sm_map1		equ $DB00		; (screen B: $C000-$DAFF; plain: a map's v, the row's
+sm_map2		equ sm_map1 + 256	; offset 2 v in o1's, v in o2's (3 j), 2 v in o4's (3 j):
+sm_map4		equ sm_map2 + 256	; spr_draw7)
+u1		equ sm_map4 + 256
 u2		equ u1 + 2 * O1_N * 2
 u4		equ u2 + O2_N * 3
 ppl		equ u4 + O4_N * 6

@@ -991,8 +991,13 @@ bl_tab:		ds 16 * 3		; the bullet's row moved right 0-7 dots, even, odd (render_i
 	assert $ <= STACK_TOP - 256
 
 ; ------------------------------------------------------------------------------------------
-; Bank 4's code (colour.asm): assembled past the program's place (unpack.asm: into bank 4)
+; Bank 4's code (colour.asm): assembled past the program's place (unpack.asm: into bank 4;
+; PN_RING_8000: right past it, for its other banks' images)
+	ifdef PN_RING_8000
+	org code_end
+	else
 	org $A000
+	endif
 b4_image:
 	disp B4_AT
 	include "colour.asm"

@@ -894,14 +894,24 @@ int main(int argc, char **argv) {
 	// game, cycle by cycle, for two builds (tools/cycles.py)
 	FILE *cycFile = std::getenv("PNCYC") ? std::fopen(std::getenv("PNCYC"), "w") : nullptr;
 	long cycN = 0; long long cycWork = 0, cycWaitT = -1, cycWait = 0;
+	// A hook at $C000- counts in its own bank only (the turbo build's code in banks 3, 4, 7 at
+	// addresses bank 0's code has too): by the build's images' places, else bank 0's
+	const uint16_t hkB7Lo = symbol(dir, "AT_CODE") >= 0xC000 ? symbol(dir, "SPR_DRAW_AT") : 0, hkB7Hi = hkB7Lo ? uint16_t(std::min(0xFFFF, symbol(dir, "AT_SLOTS") + 32 * 65)) : 0;
+	const uint16_t hkB4Lo = symbol(dir, "LM_AT"), hkB4Hi = symbol(dir, "lm_late_end"), hkB3Lo = symbol(dir, "P3_AT"), hkB3Hi = symbol(dir, "p3_late_end");
+	auto on = [&](uint16_t pcNow, uint16_t hook, int bank) {
+		if (pcNow != hook) return false;
+		if (hook < 0xC000) return true;
+		const int want = hook >= hkB7Lo && hook < hkB7Hi ? 7 : hkB4Lo && hook >= hkB4Lo && hook < hkB4Hi ? 4 : hkB3Lo && hook >= hkB3Lo && hook < hkB3Hi ? 3 : -1;
+		return bank == (want < 0 ? kGameBank : want);
+	};
 	auto runTo = [&](uint16_t hook) {
 		for (long n = 0; n < 50000000L; n++) {
 			const uint16_t pc0 = comp->cpu->regPC;
 			const long long t0 = comp->tickTotal;
 			const int bank0 = comp->mem->map[0xC0].num >> 6;   // (the bank at $C000 it ran in)
 			if (skipOn) {
-				if (pc0 == skRenderAt) skNew++;
-				if (pc0 == picDrawAt) skPic = true;
+				if (on(pc0, skRenderAt, bank0)) skNew++;
+				if (on(pc0, picDrawAt, bank0)) skPic = true;
 				else if (pc0 == sdLo) { skLineEnd(); skPic = false; }
 				else if (skPic) {
 					const uint8_t op = pc0 >= 0xC000 ? ram[bank0 * 0x4000 + (pc0 & 0x3FFF)] : memAt(pc0);
@@ -919,7 +929,7 @@ int main(int argc, char **argv) {
 				const uint16_t hl = comp->cpu->regHL;
 				if ((op == 0xB6 || op == 0xAE || op == 0xA6) && hl >= 0x4000 && hl < 0x5800) skTouched[1][skRow(hl)] = true;
 			}
-			if (pc0 == drawLineAt && (comp->mem->map[0xC0].num >> 6) == kGameBank) lnCnt++;
+			if (on(pc0, drawLineAt, bank0) && (comp->mem->map[0xC0].num >> 6) == kGameBank) lnCnt++;
 			if (sprOn && pc0 >= sdLo && pc0 < sdHi) {
 				const uint8_t op = memAt(pc0);
 				if (op == 0xB6 || op == 0xAE) {
@@ -953,17 +963,18 @@ int main(int argc, char **argv) {
 				if (!slowCur[i]) slowTouched.push_back(i);
 				slowCur[i] += comp->tickTotal - t0;
 				if (phaseOn) {
-					if (pc0 == gfaAt) phase = phA++ ? 5 : 1;
-					else if (pc0 == phWaitAt) phase = 2;
-					else if (pc0 == gfbAt) phase = phB++ ? 6 : 3;
-					else if (pc0 == gfcAt && phA) phase = 4;
-					else if (pc0 == picStartAt) phase = 7;
+					if (on(pc0, gfaAt, bank0)) phase = phA++ ? 5 : 1;
+					else if (on(pc0, phWaitAt, bank0)) phase = 2;
+					else if (on(pc0, gfbAt, bank0)) phase = phB++ ? 6 : 3;
+					else if (on(pc0, gfcAt, bank0) && phA) phase = 4;
+					else if (on(pc0, picStartAt, bank0)) phase = 7;
 					const int j = i + phase * 0x80000;
 					if (!phCur[j]) phTouched.push_back(j);
 					phCur[j] += comp->tickTotal - t0;
 				}
 			}
 			const uint16_t pc = comp->cpu->regPC;
+			const int bankNow = comp->mem->map[0xC0].num >> 6;
 			// (the INT's return to a hook is not a second visit: an INT that came just as the
 			// program got there)
 			const bool fromInt = (pc0 >= irqAt && pc0 < irqAt + 32) || (pc0 >= irqCopyAt && pc0 < irqCopyAt + 32);
@@ -973,16 +984,16 @@ int main(int argc, char **argv) {
 				auto rowEnd = [&] { if (beamRow >= 0) beamW.push_back({beamRow, 1, beamRowT - beamT0, t - beamT0, false}); beamRow = -1; };
 				auto sprEnd = [&] { if (beamSprT >= 0 && beamSprRows > 0) beamW.push_back({beamSprRow, beamSprRows, beamSprT - beamT0, t - beamT0, true}); beamSprT = -1; };
 				if (pc == 0x5C5C && beamT0 < 0) beamIntT = t;   // (INT_AT: the INT's JP)
-				if (pc == waitAt) beamPadT = t;
-				if (pc == picDrawAt) { beamSpr = int(comp->cpu->regBC & 0xFF); beamPad = int(t - beamPadT); beamW.clear(); beamT0 = t; beamS = int(t - beamIntT); beamW.push_back({0, 1, 0, 0, false}); }
+				if (on(pc, waitAt, bankNow)) beamPadT = t;
+				if (on(pc, picDrawAt, bankNow)) { beamSpr = int(comp->cpu->regBC & 0xFF); beamPad = int(t - beamPadT); beamW.clear(); beamT0 = t; beamS = int(t - beamIntT); beamW.push_back({0, 1, 0, 0, false}); }
 				else if (beamT0 >= 0 && pc >= ppRowsAt && pc < ppRowsAt + 8 * 160 && (pc - ppRowsAt) % 8 == 0) { rowEnd(); beamRow = (pc - ppRowsAt) / 8; beamRowT = t; }
-				else if (beamT0 >= 0 && pc == ppEndAt) rowEnd();
-				else if (beamT0 >= 0 && pc == sdEntryAt) {
+				else if (beamT0 >= 0 && on(pc, ppEndAt, bankNow)) rowEnd();
+				else if (beamT0 >= 0 && on(pc, sdEntryAt, bankNow)) {
 					sprEnd();
 					const uint16_t e = uint16_t(comp->cpu->regHL);
 					if (memAt(e) != 0xFF) { beamSprRow = memAt(e); beamSprRows = memAt(uint16_t(e + 1)); beamSprT = t; }
 				}
-				else if (beamT0 >= 0 && pc == sdRetAt) {
+				else if (beamT0 >= 0 && on(pc, sdRetAt, bankNow)) {
 					sprEnd();
 					std::fprintf(beamFile, "P %d %d %d %d %d\n", curFrame, beamS, beamPad, beamSpr, ram[kGameBank * 0x4000 + (gfOneAt & 0x3FFF)]);   // (its cycle: of 1 or not; bank 0's)
 					for (const BeamW &w : beamW) std::fprintf(beamFile, "%c %d %d %lld %lld\n", w.spr ? 'S' : 'R', w.row, w.rows, w.a, w.b);
@@ -997,7 +1008,7 @@ int main(int argc, char **argv) {
 				static long long seg0 = -1, segT[7];
 				static int segSeen = 0, segN[4];
 				static const uint16_t cnt[4] = {symbol(dir, "render_line"), symbol(dir, "ds_obj"), symbol(dir, "draw_line"), symbol(dir, "pk_noise")};
-				if (pc == cycAt) { seg0 = comp->tickTotal; segSeen = 0; for (int &x : segN) x = 0; }
+				if (on(pc, cycAt, bankNow)) { seg0 = comp->tickTotal; segSeen = 0; for (int &x : segN) x = 0; }
 				else if (seg0 >= 0) {
 					for (int k = 0; k < 4; k++) if (pc == cnt[k]) segN[k]++;
 					// (PNLSYM=file: gf_b's ticks by routine, the nearest label before the PC)
@@ -1015,13 +1026,13 @@ int main(int argc, char **argv) {
 						auto it = std::upper_bound(syms.begin(), syms.end(), std::make_pair(pc0, std::string("\xff")));
 						if (it != syms.begin()) symT[int(std::prev(it) - syms.begin())] += comp->tickTotal - t0;
 					}
-					if (symOut && pc == pdAt) {
+					if (symOut && on(pc, pdAt, bankNow)) {
 						std::fprintf(symOut, "%d", curFrame);
 						for (auto &kv : symT) std::fprintf(symOut, " %s:%lld", syms[size_t(kv.first)].second.c_str(), kv.second);
 						std::fprintf(symOut, "\n"); symT.clear();
 					}
 					for (int k = 0; k < 7; k++) if (pc == marks[k] && !(segSeen & (1 << k))) { segSeen |= 1 << k; segT[k] = comp->tickTotal - seg0; }
-					if (pc == pdAt) {
+					if (on(pc, pdAt, bankNow)) {
 						std::fprintf(segFile, "%d %d", curFrame, int(comp->cpu->regBC & 0xFF));
 						for (int k = 0; k < 7; k++) std::fprintf(segFile, " %lld", (segSeen & (1 << k)) ? segT[k] : -1LL);
 						std::fprintf(segFile, " %lld %d %d %d %d %d\n", comp->tickTotal - seg0, ram[kGameBank * 0x4000 + (gfOneAt & 0x3FFF)], segN[0], segN[1], segN[2], segN[3]);
@@ -1031,15 +1042,15 @@ int main(int argc, char **argv) {
 			}
 			if (!comp->cpu->flgHALT) { busyTicks += comp->tickTotal - t0; cycWork += comp->tickTotal - t0; }
 			if (cycFile) {   // (PNCYC) the wait before the picture is not work
-				if (pc == waitAt) cycWaitT = comp->tickTotal;
-				else if (pc == picDrawAt && cycWaitT >= 0) { cycWork -= comp->tickTotal - cycWaitT; cycWait += comp->tickTotal - cycWaitT; cycWaitT = -1; }
+				if (on(pc, waitAt, bankNow)) cycWaitT = comp->tickTotal;
+				else if (on(pc, picDrawAt, bankNow) && cycWaitT >= 0) { cycWork -= comp->tickTotal - cycWaitT; cycWait += comp->tickTotal - cycWaitT; cycWaitT = -1; }
 			}
 			if (pc == shownHook) {   // a picture drawn
 				if (firstShown < 0) firstShown = comp->tickTotal;
 				lastShown = comp->tickTotal;
 				pictures++;
 			}
-			if (pc == cycleAt) {   // a cycle's end (the INT its HALT waited for): its frames
+			if (on(pc, cycleAt, bankNow)) {   // a cycle's end (the INT its HALT waited for): its frames
 				const long long t = comp->tickTotal;
 				const int k = lastCycle >= 0 ? int((t - lastCycle + kFrameTicks / 2) / kFrameTicks) : 0;
 				if (lastCycle >= 0) tvFrames[std::min(k, 15)]++;
@@ -1090,8 +1101,8 @@ int main(int argc, char **argv) {
 				lastCycle = t; lnCnt = 0;
 			}
 			if (pc == lineHook) linesNow++;
-			if (pc == clDoneAt || pc == imgClearAt || pc == ppEndAt) checkSlots(pc);
-			if (pc == atBuildAt) atBlock = comp->cpu->regA;
+			if (on(pc, clDoneAt, bankNow) || on(pc, imgClearAt, bankNow) || on(pc, ppEndAt, bankNow)) checkSlots(pc);
+			if (on(pc, atBuildAt, bankNow)) atBlock = comp->cpu->regA;
 			else if (pc == atAfter && atBlock >= 0) { checkAt(); atBlock = -1; }
 			if (pc == hook) return true;
 		}

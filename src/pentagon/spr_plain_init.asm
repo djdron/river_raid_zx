@@ -78,14 +78,11 @@ shapes_make:
 	ld hl,sm_map4
 	ld bc,.s4
 	call .map
-	ld hl,sm_map1			; then each j its row's offset (2 j, 3 j, 6 j: spr_draw's),
-	ld c,2				; the high bytes 3 pages on
-	call .words
-	ld hl,sm_map2
+	ld hl,sm_map2			; then each j its v (o1's j; o2's, o4's 3 j: spr_draw7's)
 	ld c,3
 	call .words
 	ld hl,sm_map4
-	ld c,6
+	ld c,3
 	call .words
 	call pl_make			; the players'
 	ld bc,$C0 | high D3 << 8	; the missile: missile 0's 2 bits, double
@@ -213,17 +210,10 @@ shapes_make:
 	ex de,hl
 	pop hl
 	ld (hl),e
-	inc h
-	inc h
-	inc h
-	ld (hl),d
-	dec h
-	dec h
-	dec h
 2:	inc l
 	jr nz,.words
 	ret
-	assert sm_maph == sm_map1 + 3 * 256
+	assert 3 * (O4_N - 1) < 256 && 3 * (O2_N - 1) < 256 && O1_N <= 255
 ; single j: u1 + 2 j, even, then the odd clock's O1_N 2 on
 .s1	cp O1_N
 	ret nc

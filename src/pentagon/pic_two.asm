@@ -106,18 +106,36 @@ pp_end	ld sp,(pc_sp)
 pt_swap:
 	ld a,c
 	ld (pp_hi),a
-	ld hl,pp_rows + 2		; (LD SP,nn: its high byte)
-	ld b,RIVER_LINES
-	call 1F
+	ld c,$80
+	ld hl,pp_rows + 2		; (LD SP,nn: its high byte; 8 blocks a time, 32 a page)
+	ld b,RIVER_LINES / 8
+1:	rept 7
+	ld a,(hl)
+	xor c
+	ld (hl),a
+	ld a,l
+	add a,8
+	ld l,a
+	endr
+	ld a,(hl)
+	xor c
+	ld (hl),a
+	ld a,l
+	add a,8
+	ld l,a
+	jr nc,2F
+	inc h
+2:	djnz 1B
 	ld hl,at_rows + 2
 	ld b,(CL_END - CL_TOP) / 8
-1:	ld de,8
-2:	ld a,(hl)
-	xor $80
+	ld de,8
+3:	ld a,(hl)
+	xor c
 	ld (hl),a
 	add hl,de
-	djnz 2B
+	djnz 3B
 	ret
+	assert low pp_rows == 0 && RIVER_LINES % 8 == 0
 
 ; The INT in the picture's rows (the stack may be in the screen): counted, nothing pushed but
 ; its return (AF' spent: none of the picture's), the interrupts left off

@@ -133,6 +133,99 @@
 	endif
 	endm
 
+; a double's row (3 bytes from BC) moved right by n (0..7) by OR into the screen (HL), 4
+; bytes: its first 2 as a single's (D, E, A: AF' keeps the third's part), then the third
+; (E, A right; A, D left by 8 - n), the next row at lbl while there are (IYH)
+	macro SP_ROW3 n, lbl
+	ld a,(bc)
+	inc bc
+	if n == 0
+	or (hl)
+	ld (hl),a
+	inc l
+	ld a,(bc)
+	inc bc
+	or (hl)
+	ld (hl),a
+	inc l
+	ld a,(bc)
+	inc bc
+	or (hl)
+	ld (hl),a
+	SP_DOWN 2, lbl
+	else
+	ld d,a
+	ld a,(bc)
+	inc bc
+	ld e,a
+	xor a
+	if n < 5
+	rept n
+	srl d
+	rr e
+	rra
+	endr
+	ex af,af'
+	ld a,d
+	or (hl)
+	ld (hl),a
+	inc l
+	ld a,e
+	or (hl)
+	ld (hl),a
+	inc l
+	ld a,(bc)
+	inc bc
+	ld e,a
+	xor a
+	rept n
+	srl e
+	rra
+	endr
+	ld d,a
+	ex af,af'
+	or e
+	else
+	rept 8 - n
+	sla e
+	rl d
+	rla
+	endr
+	or (hl)
+	ld (hl),a
+	inc l
+	ld a,d
+	or (hl)
+	ld (hl),a
+	inc l
+	ld a,(bc)
+	inc bc
+	ld d,0
+	rept 8 - n
+	add a,a
+	rl d
+	endr
+	ex af,af'
+	ld a,e
+	or d
+	ld d,a
+	ex af,af'
+	ld e,a
+	ld a,d
+	endif
+	or (hl)
+	ld (hl),a
+	inc l
+	ld a,e
+	if n < 5
+	ld a,d
+	endif
+	or (hl)
+	ld (hl),a
+	SP_DOWN 3, lbl
+	endif
+	endm
+
 spr_draw7:
 	xor a
 	ld (sd_next),a
@@ -223,13 +316,14 @@ spr_draw7:
 	and 3
 	add a,high sm_map1
 	ld b,a
-	ld a,(bc)			; its row's offset: the map's, its high byte 3 pages on
+	ld a,(bc)			; its row's offset: the map's v, 2 v in o1's and o4's
 	ld ixl,a
+	ld ixh,0
 	ld a,b
-	add a,3
-	ld b,a
-	ld a,(bc)
-	ld ixh,a
+	cp high sm_map2
+	jr z,1F
+	add ix,ix
+1:
 	ld a,(de)			; + the base by the map
 	add a,ixl
 	ld c,a
@@ -237,9 +331,12 @@ spr_draw7:
 	ld a,(de)
 	adc a,ixh
 	ld b,a
-.pic	ld a,(sp_w)			; a single's (2 bytes a row): its shift's own code (by OR;
-	ld de,sp_r2or			; the jets by XOR: seen on the bank, the bridge)
+.pic	ld a,(sp_w)			; a single's (2 bytes a row), a double's (3): its shift's own
+	ld de,sp_r2or			; code (by OR; the jets by XOR: seen on the bank, the bridge)
 	cp 3
+	jr z,1F
+	ld de,sp_r3
+	cp 4
 	jr z,1F
 	cp 1
 	jr nz,2F
@@ -256,9 +353,6 @@ spr_draw7:
 	jp (ix)
 2:	ld a,(sp_s)			; the others by the shift's pages
 	call .pages
-	ld a,(sp_w)
-	cp 4
-	jp z,.w3
 	jp .w6
 .or0	SP_ROW2 or, 0, .or0
 .or1	SP_ROW2 or, 1, .or1
@@ -276,12 +370,14 @@ spr_draw7:
 .xor5	SP_ROW2 xor, 5, .xor5
 .xor6	SP_ROW2 xor, 6, .xor6
 .xor7	SP_ROW2 xor, 7, .xor7
-.w3	ld iyl,0			; double: 3
-	SP_BYTE or
-	SP_BYTE or
-	SP_BYTE or
-	SP_LAST or
-	SP_DOWN 3, .w3
+.d0	SP_ROW3 0, .d0
+.d1	SP_ROW3 1, .d1
+.d2	SP_ROW3 2, .d2
+.d3	SP_ROW3 3, .d3
+.d4	SP_ROW3 4, .d4
+.d5	SP_ROW3 5, .d5
+.d6	SP_ROW3 6, .d6
+.d7	SP_ROW3 7, .d7
 .w6	ld iyl,0			; quadruple: 6
 	rept 6
 	SP_BYTE or
@@ -349,11 +445,13 @@ spr_draw7:
 	ld ixl,a
 	ret
 
-	if low $ > $100 - 80
+	if low $ > $100 - 96
 	ds $100 - low $
 	endif
 ; an object's picture by its map (B mod 8: 0 single, 4 its odd clock's, 1 double, 2 quadruple)
-sp_base:	dw u1, u2, u4, 0, u1 + O1_N * 2, 0, 0, 0
+sp_base:	dw u1, u2, u4, 0, u1 + O1_N * 2, u2, u4, 0
+sp_r3:		dw spr_draw7.d0, spr_draw7.d1, spr_draw7.d2, spr_draw7.d3
+	dw spr_draw7.d4, spr_draw7.d5, spr_draw7.d6, spr_draw7.d7
 sp_r2or:	dw spr_draw7.or0, spr_draw7.or1, spr_draw7.or2, spr_draw7.or3
 	dw spr_draw7.or4, spr_draw7.or5, spr_draw7.or6, spr_draw7.or7
 sp_r2xor:	dw spr_draw7.xor0, spr_draw7.xor1, spr_draw7.xor2, spr_draw7.xor3

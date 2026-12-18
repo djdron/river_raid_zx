@@ -1076,11 +1076,17 @@ bd_make:
 	cpl
 	ld l,a
 	ld h,high sm_map4
-	ld c,(hl)			; (its place: 7 j)
+	ld c,(hl)			; (its place: 7 j; PN_SPR_PLAIN: 3 j, 2 of it)
+	ifdef PN_SPR_MOVED
 	inc h
 	inc h
 	inc h
 	ld b,(hl)
+	else
+	ld b,0
+	sla c
+	rl b
+	endif
 	ifdef PN_SPR_MOVED
 	ld hl,o4
 	add hl,bc
