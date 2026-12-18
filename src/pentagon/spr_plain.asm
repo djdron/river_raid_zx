@@ -71,6 +71,67 @@
 	jp nz,lbl
 	jp .entry
 	endm
+; a single's row (2 bytes from BC) moved right by n (0..7) by op into the screen (HL): its 16
+; dots with a third byte turned (DE, A), right (n < 5: O0 D, O1 E, O2 A) or left by 8 - n (A,
+; D, E), the next row at lbl while there are (IYH)
+	macro SP_ROW2 op, n, lbl
+	ld a,(bc)
+	if n
+	ld d,a
+	inc bc
+	ld a,(bc)
+	ld e,a
+	inc bc
+	xor a
+	if n < 5
+	rept n
+	srl d
+	rr e
+	rra
+	endr
+	inc l				; (the third first: it is in A)
+	inc l
+	op (hl)
+	ld (hl),a
+	dec l
+	ld a,e
+	op (hl)
+	ld (hl),a
+	dec l
+	ld a,d
+	op (hl)
+	ld (hl),a
+	SP_DOWN 0, lbl
+	else
+	rept 8 - n
+	sla e
+	rl d
+	rla
+	endr
+	op (hl)
+	ld (hl),a
+	inc l
+	ld a,d
+	op (hl)
+	ld (hl),a
+	inc l
+	ld a,e
+	op (hl)
+	ld (hl),a
+	SP_DOWN 2, lbl
+	endif
+	else
+	inc bc
+	op (hl)
+	ld (hl),a
+	inc l
+	ld a,(bc)
+	inc bc
+	op (hl)
+	ld (hl),a
+	SP_DOWN 1, lbl
+	endif
+	endm
 
 spr_draw7:
 	xor a
@@ -161,25 +222,45 @@ spr_draw7:
 	ld a,(de)
 	adc a,ixh
 	ld b,a
-.pic	ld a,(sp_s)			; the shift's pages
+.pic	ld a,(sp_w)			; a single's (2 bytes a row): its shift's own code (by OR;
+	ld de,sp_r2or			; the jets by XOR: seen on the bank, the bridge)
+	cp 3
+	jr z,1F
+	cp 1
+	jr nz,2F
+	ld de,sp_r2xor
+1:	ld a,(sp_s)
+	add a,a
+	add a,e
+	ld e,a
+	ld a,(de)
+	ld ixl,a
+	inc e
+	ld a,(de)
+	ld ixh,a
+	jp (ix)
+2:	ld a,(sp_s)			; the others by the shift's pages
 	call .pages
 	ld a,(sp_w)
-	cp 3
-	jp z,.w2
 	cp 4
 	jp z,.w3
-	cp 7
-	jp z,.w6
-.x2	ld iyl,0			; single by XOR (the jets: seen on the bank, the bridge)
-	SP_BYTE xor
-	SP_BYTE xor
-	SP_LAST xor
-	SP_DOWN 2, .x2
-.w2	ld iyl,0			; single: 2 bytes a row
-	SP_BYTE or
-	SP_BYTE or
-	SP_LAST or
-	SP_DOWN 2, .w2
+	jp .w6
+.or0	SP_ROW2 or, 0, .or0
+.or1	SP_ROW2 or, 1, .or1
+.or2	SP_ROW2 or, 2, .or2
+.or3	SP_ROW2 or, 3, .or3
+.or4	SP_ROW2 or, 4, .or4
+.or5	SP_ROW2 or, 5, .or5
+.or6	SP_ROW2 or, 6, .or6
+.or7	SP_ROW2 or, 7, .or7
+.xor0	SP_ROW2 xor, 0, .xor0
+.xor1	SP_ROW2 xor, 1, .xor1
+.xor2	SP_ROW2 xor, 2, .xor2
+.xor3	SP_ROW2 xor, 3, .xor3
+.xor4	SP_ROW2 xor, 4, .xor4
+.xor5	SP_ROW2 xor, 5, .xor5
+.xor6	SP_ROW2 xor, 6, .xor6
+.xor7	SP_ROW2 xor, 7, .xor7
 .w3	ld iyl,0			; double: 3
 	SP_BYTE or
 	SP_BYTE or
@@ -253,11 +334,16 @@ spr_draw7:
 	ld ixl,a
 	ret
 
-	if low $ > $F0
+	if low $ > $100 - 80
 	ds $100 - low $
 	endif
 ; an object's picture by its map (B mod 8: 0 single, 4 its odd clock's, 1 double, 2 quadruple)
 sp_base:	dw u1, u2, u4, 0, u1 + O1_N * 2, 0, 0, 0
+sp_r2or:	dw spr_draw7.or0, spr_draw7.or1, spr_draw7.or2, spr_draw7.or3
+	dw spr_draw7.or4, spr_draw7.or5, spr_draw7.or6, spr_draw7.or7
+sp_r2xor:	dw spr_draw7.xor0, spr_draw7.xor1, spr_draw7.xor2, spr_draw7.xor3
+	dw spr_draw7.xor4, spr_draw7.xor5, spr_draw7.xor6, spr_draw7.xor7
+	assert high sp_base == high $
 	assert high sp_base == high (sp_base + 15)
 sp_s:		ds 1			; the entry's shift (the bullet's first byte),
 sp_h:		ds 1			; its SE_HI,
