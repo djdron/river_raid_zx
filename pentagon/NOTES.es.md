@@ -20,9 +20,9 @@ sonido) es código común a todos los ports, en `src/`: lo que se aprendió de �
   fotogramas del tanque, código copiado al arrancar), 1 (las decoraciones). Un banco se enciende
   escribiendo en el sitio todo el valor de $7FFD (`BANK n`: ROM 48K, pantalla A, banco n): qué
   banco está encendido no se guarda en ninguna parte.
-- **Pantalla**: solo la pantalla A. La pantalla B (banco 7) nunca se muestra: en su memoria están
-  los sprites.
-- **Interrupciones**: IM 2 (tabla en $9C00, un JP en $5C5C). Apagadas salvo en el `EI` / `HALT` que
+- **Pantalla**: la compilación de 128K solo la pantalla A: la pantalla B (banco 7) nunca se
+  muestra, en su memoria están los sprites. La turbo ambas (*La compilación turbo*, abajo).
+- **Interrupciones**: IM 2 (tabla en $9C00, la de la compilación turbo en $5B00; un JP en $5C5C). Apagadas salvo en el `EI` / `HALT` que
   empieza cada ciclo y desde la lógica del segundo fotograma hasta el final del ciclo, donde `irq`
   las cuenta (`ints`, para `gf_mode`). La tabla (257 bytes de $5C) se pone tras el arranque, sobre
   su código (`int_init`); hasta entonces I queda como lo dejó el BASIC (las interrupciones están
@@ -117,6 +117,9 @@ desde el puente 50:
   8,2 millones en una partida; con la tabla en $9C00 ninguno.
 
 ## Por encima de 3,5 MHz
+En las máquinas turbo el disco y la cinta cargan la compilación turbo (*La compilación turbo*,
+abajo); la de 128K aun así se sostiene cuando el turbo se enciende bajo ella, como cuenta esta
+sección.
 El Pentagon 1024 de Xpeccy+ tiene un turbo de 7 MHz (Alt+T): el procesador el doble de rápido,
 el fotograma y el haz los mismos. Antes el programa no lo sabía: un ciclo de 2 fotogramas
 terminaba antes del primer INT, el HALT tomaba ese, y el juego iba hasta 95 de sus fotogramas
@@ -142,8 +145,6 @@ Donde los ciclos de 1 llegan tarde una y otra vez (el Scorpion ZS 256 Turbo+ del
 
 Luego el inicio se adelantó 2 000 ciclos (`PIC1_AT` 77 000; en el Scorpion 1 000: `PIC1_AT` menos 19 200). Lo que queda de la dispersión del trabajo tras los sprites y las líneas nuevas se reparte entre muchas rutinas (las cifras de la puntuación, las decoraciones del río, las colisiones, las orillas), ninguna con una décima parte, así que unos pocos contadores no dan una mejor estimación del trabajo; con tan pocas imágenes rotas (0,2%) el inicio no puede adelantarse más. Ciclos de 1 tardíos a 7 MHz, el jugador simulado desde el puente 50 (3 000 fotogramas): Pentagon 1024 30 → 17, Scorpion 19 → 14.
 
-Con el fotograma de un Pentagon (Pentagon 1024 SL a 7 MHz) y a 14 MHz un ciclo de 1 dibuja ahora su imagen en su INT, por delante del haz (`gf_ahd`; `sb_frame`: primero el trabajo del fotograma, luego HALT): las filas de arriba abajo van más rápidas que el haz (~250 ciclos por fila frente a sus 448), y los sprites se dibujan por sus filas: las filas 31, 63, 95, 119 y 143 saltan a `sd_stub` (`sb_patch`: el LD IY de sus bloques), que dibuja los que acaban hasta ahí (la ventana de `spr_draw`: `.lo`, `.span`), el resto en `pp_end`. No hay espera que adivinar, el trabajo tras la imagen cabe holgadamente en el fotograma. Un ciclo tardío (un INT en su trabajo) espera el INT siguiente; uno aislado (`GF_OK` a tiempo desde el último) no trae ciclos de 2, un segundo en ese tiempo ciclos de 2 como antes (`GF_ADV` se quita). El Scorpion ZS 256 Turbo+ sigue con el ciclo detrás del haz: las esperas de memoria de su turbo hacen la imagen tan lenta como el haz. A 7 MHz desde el puente 50 (3 000 fotogramas, `-stress` / el jugador simulado) el Pentagon 1024: 50,0 / 50,0 imágenes por segundo, ningún ciclo tardío (eran 48,1 / 47,7 con 27 / 22), cada imagen al menos 8 300 ciclos por delante del haz; en color (`PNCOLOUR=1`, sus filas de color ~14 000 ciclos al principio) `-stress` 49,3 con 15 tardíos, en ~1% de las imágenes un sprite dibujado después de que el haz llegara a su primera fila.
-
 La velocidad no se ve en los ciclos de reloj de un ciclo: un ciclo de 2 a 3,5 MHz y uno de 1 a 7
 tienen los mismos ciclos hasta su INT, y el primer INT de un ciclo de 2 se pierde en la imagen
 (interrupciones desactivadas). Así que se mide: un fotograma contado de un INT al siguiente, en
@@ -163,12 +164,103 @@ pasar de 7 a 14 MHz un ciclo de 1 salía "tardío" (su cuenta más de 2 200) y l
 luego a 2 fotogramas en 1, hasta que una cuenta de más de 4 400 a 7 MHz se volvió la señal de un
 turbo más rápido.
 
-El Scorpion ZS 256 Turbo+ (`PNMACHINE=SCORPTP`): 316 líneas por fotograma, su haz en pantalla 14
-404 ciclos tras el INT, como en el 128K (también su cuenta de INT a INT es la de un 128K: valen
-esas esperas). Su turbo espera en los puertos (las escrituras al AY, muchas por fotograma), así
-que el trabajo es más largo: un ajuste propio (`PIC1_128`: `PIC1_AT` menos 19 200; 2 500 por
-sprite, 7 000 por línea), 49,4-50,0 imágenes por segundo a 7 MHz, antes 35,9-45,5. Su turbo
-encendido antes de empezar una partida se ve en el reinicio de esa partida.
+El Scorpion ZS 256 Turbo+ (`PNMACHINE=SCORPTP`): 316 líneas por fotograma, su haz en pantalla
+14 404 ciclos después de la INT, como el del 128K (su cuenta de INT a INT es la de un 128K: valen
+esas esperas). Su turbo espera en cada acceso a la RAM mientras el haz está en la pantalla (*Las
+esperas de memoria*, abajo), así que el trabajo es más largo: un ajuste propio (`PIC1_128`:
+`PIC1_AT` menos 19 200; 2 500 por sprite, 7 000 por línea), 49,4–50,0 imágenes por segundo a
+7 MHz, antes 35,9–45,5. Su turbo encendido antes de que empiece una partida se ve en el reinicio
+de esa partida.
+
+## La compilación turbo (dos pantallas)
+Detrás del haz, con una imagen cada fotograma a 7 MHz, la última línea del río solo puede
+escribirse ~107 000 de los 143 360 ciclos del fotograma después de la INT, y el comienzo de la
+imagen hay que adivinarlo por el trabajo anterior. La compilación turbo (`BUILD_TURBO`, `cfg.inc`:
+`PN_TWO_SCREENS`, `PN_RING_8000`, `PN_SPR_PLAIN`) dibuja en la pantalla no mostrada (la pantalla B,
+banco 7 en $C000, mientras se muestra A, luego A) y la muestra desde la siguiente INT (`pic_flip`,
+en la espera de `gf_mid`): sin haz, sin espera, una imagen en cualquier momento del fotograma,
+nunca cortada.
+
+- **Espacio.** La pantalla B es el banco 7, visible solo en $C000, donde la compilación de 128K
+  guarda el código de las líneas (banco 6) y las imágenes de los sprites (bancos 7, 3, 4: ~27 KB, ya
+  desplazadas). Así que todo lo que una imagen necesita se fue a otro sitio: el anillo de las líneas
+  a la página $8000 ($8A77-$B3FF, 10 633 bytes, sobre el código del arranque; la tabla IM 2 a $5B00:
+  las máquinas turbo no tienen nieve), el constructor de líneas al banco 4 (`lm_*.asm`,
+  `late_*.asm`), el código del panel al banco 3 (`panel_put.asm`), el código de color
+  (`colour_a.asm`, `AT_SLOTS` 32 × 65) y el dibujo de los sprites (`spr_draw7`) al banco 7 tras la
+  pantalla B. Banco 7: la pantalla B $C000-$DAFF, los mapas $DB00, las imágenes sin desplazar
+  (`u1`, `u2`, `u4`, `ppl`, `pmis`), los fotogramas del tanque, `spr_draw7` ($EB18), el código de
+  color, ~200 bytes libres.
+- **Las líneas del río** se escriben a través de $C000 para ambas pantallas: `pd_rows` (en la
+  página $8000) pone el banco 5, la pantalla A, en $C000 para las líneas de A y deja el banco 7 para
+  las de B; los `LD SP` de los bloques son de $C000 en adelante; el último bloque va a `pd_end`
+  (otra vez el banco 7, `pp_end`). Por pantalla solo se cambian los 18 bloques de las líneas de color
+  (`pt_swap`, ~5 300 ciclos por ciclo menos que los 178). Las interrupciones en las líneas están
+  encendidas: `irq_pic` solo mete en la pila su retorno, en la línea que se escribe, y el borde de
+  las líneas de color se vuelve a poner negro después.
+- **Los sprites** se guardan tal cual y se desplazan al dibujarlos (`spr_plain.asm`, las
+  interrupciones apagadas en él, `POP` sobre las imágenes): la línea de uno simple (2 bytes, también
+  la de los jets) con `POP DE`, desplazada en E, D, A (a la derecha n < 5, si no a la izquierda
+  8 − n), la de uno doble (3) con `POP DE`, `DEC SP`, `POP AF` (AF' la parte del tercero), la de uno
+  cuádruple (6) con 3 `POP BC` a través de las tablas de desplazamiento (`HT`), la del tanque (máscara
+  e imagen, 3 bytes cada una) con `POP`, desplazada en E, D, C, A por una cadena de pasos a la que se
+  entra según el desplazamiento, AND NOT, luego OR. Las líneas bajan con `INC H` y se cuentan por
+  carácter (`DJNZ`, `.nx` en su final). Nada más allá de los bordes de la pantalla: un objeto pasado
+  el derecho `.redge`, el tanque solo con sus bytes en pantalla (sus escrituras empezadas y dejadas
+  donde está el borde: `.tktab`), la bala `.rbe`. `spr_draw7` con el jugador a toda velocidad desde
+  el puente 50: 29 400 ciclos por imagen con las tablas de desplazamiento, ahora 26 300.
+- **El panel** se dibuja en la pantalla A (`panel_put.asm`, ambas compilaciones: las líneas de un
+  carácter con `INC D`, los sitios de las líneas constantes); las posiciones cambiadas se marcan en
+  `pn_bits` (8 bytes, un bit cada una; la aguja un bit de `pn_any`) y `pn_copy` (banco 7) las copia a
+  B antes de que se muestre B (`pic_flip`). Copiar el panel entero (~24 500 ciclos) era la mayor
+  parte de los ciclos tardíos.
+- **El ciclo**: el trabajo del fotograma, la imagen, luego `gf_mid` espera la INT con `HALT`
+  (mientras, los bloques de la próxima imagen a su pantalla: `pic_next`) y muestra la imagen. A un
+  ciclo de 1 tardío le siguen ciclos de 2 (cada vez más mientras siguen llegando tardíos: el
+  retroceso); tras `GF_TWOS` (8) de ellos, ciclos de 2 para siempre (`GF_STAY`): 25 imágenes por
+  segundo constantes donde 50 no caben, no 50 y 25 alternados. Una nueva medida de la velocidad
+  empieza de cero.
+- **Los fotogramas pesados** (el jugador a toda velocidad desde el puente 80, 60 000 fotogramas;
+  trabajo de 130 000 ciclos o más frente al resto): +27 000 ciclos, de ellos los sprites +10 400
+  (14-16 en pantalla frente a 10, el tanque en casi todos, a menudo en el borde), las entradas y
+  pruebas de los objetos +4 800, las nuevas líneas del río +3 300 (dos por fotograma, ambas con
+  decoración), las líneas de color +1 500. Un tanque cuesta ~5 200 ciclos (~10 líneas en pantalla,
+  ~440 cada una: sus escrituras ~270, su desplazamiento ~130); en el borde sus líneas pasaban por un
+  búfer (+268 por línea), ahora solo sus bytes en pantalla: el fotograma más pesado 141 500 →
+  139 700 ciclos. Los tramos de orilla de las líneas decoradas (~140 ciclos por línea en balde a
+  través de `cq_bank`) y `ds_obj` (~370 por hueco) dejan ~0,2K cada uno por ganar.
+- **En el Pentagon 1024 SL a 7 MHz** ningún ciclo tardío en 110 000 fotogramas desde el puente 80 a
+  toda velocidad; 50,0 imágenes por segundo en cada prueba medida (README.es.md), también a 14 MHz.
+
+## Las esperas de memoria en las máquinas turbo
+«7 MHz» va tan rápido como lo deja su memoria:
+
+- **Pentagon 1024 SL** (el de Xpeccy+): sin esperas a 7 MHz.
+- **Scorpion ZS 256 Turbo+**: su memoria (41256, la pantalla incluida) se comparte con el vídeo, 4
+  ciclos de memoria cada 8 puntos. El PLD de su turbo (`turbo.jed`, TURBO 15.3, en
+  [romychs/Scorpion256TPlus](https://github.com/romychs/Scorpion256TPlus)) hace ir al procesador
+  con el reloj de puntos de 7 MHz y mantiene WAIT en un acceso a la RAM (no a la ROM) hasta que
+  `RAS_` está en su fase libre, y en las líneas de la pantalla también `H1`: un punto de cada cuatro
+  allí, uno de cada dos en el borde; cada acceso de E/S también espera, y mientras INT está alta el
+  turbo está apagado. A 3,5 MHz los accesos del procesador caen solos en las fases libres. Xpeccy+
+  lo modela a partir de ese repositorio (`hardware/scorpion.c`, `scotp_cont`). El trabajo de la
+  turbo allí es un ~12% mayor que en el Pentagon 1024 y el fotograma 70 784 × 2 ciclos: 47,5
+  imágenes por segundo desde el puente 80.
+- **ATM Turbo 2+** (el esquema v7.10): su memoria es de 16 bits de ancho (dos filas de 8 565RU7,
+  `WE0`, `WE1`, sus datos retenidos en D40-D44), un ciclo cada 4 ciclos de 14 MHz (D15 desde `F1`),
+  el reloj del procesador (`FZ`) del mismo registro. En turbo un acceso a la RAM (`RAMCS`, no un
+  refresco) pone D69, que mantiene WAIT; la petición se toma en el límite del ciclo siguiente (D68
+  con `R`), ese ciclo es del procesador (`DIS`), y `WRES` (`R` OR `DIS`) la borra; los refrescos van
+  al vídeo. Así que solo espera el siguiente ciclo de su memoria, 0-1 ciclos o 1-2 (deciden los
+  retardos de las puertas; una polaridad se tomó por lo que el circuito debe hacer). El fotograma
+  es 69 888 × 2 ciclos. Medido sobre el núcleo del Pentagon con su fotograma y sus esperas
+  (`PNMACHINE=ATMTP`, el jugador a toda velocidad desde el puente 80, 20 000 fotogramas): sin
+  esperas 50,0 imágenes por segundo; 0-1 ciclos (0,34 por acceso, 8% de los ciclos) 29,7, el
+  programa eligió al arrancar ciclos de 2; con el vídeo guardando además un ciclo de cada cuatro
+  46,5; 1-2 ciclos (29%) ~24, la velocidad tomada por una clase más lenta y el juego demasiado rápido
+  (69-73 de sus fotogramas por segundo). La medida de la velocidad no es estable con esperas de
+  memoria: para más adelante. El ATM Turbo 2+ de Xpeccy+ no tiene esperas de turbo. El programa no
+  enciende ningún turbo: lo hace el usuario antes de cargar.
 
 ## El río
 - **La imagen de una línea** (`render_line`, en `push_line`): `rl_make` toma los números de la
@@ -256,7 +348,9 @@ encendido antes de empezar una partida se ve en el reinicio de esa partida.
 tras un reinicio todas, 10 por fotograma; `char_put` pone un carácter de 12 puntos de ancho en su
 sitio de la pantalla A, 8 líneas sin bucle: uno par desde un byte (`pn_wfont`, ensanchado al
 arrancar en el banco 3, `pn_widen`, cada punto por 2, 1, 2, 1…), uno impar desde la mitad de un
-byte (`pn_wofont`: lo mismo desplazado 4 puntos al arrancar): ~1 000 ciclos, antes ~1 900.
+byte (`pn_wofont`: lo mismo desplazado 4 puntos al arrancar): cada línea suya la siguiente con `INC D`, el final del carácter en su sitio conocido
+(`panel_put.asm`, `PN_CROSS`; los sitios de las líneas constantes): ~820 ciclos (~950 con la
+dirección de la línea calculada, ~1 900 antes de los caracteres ensanchados).
 `needle_put` pone la aguja del combustible con OR, guardando los 20 bytes de debajo
 (`pn_under`); cuando se mueve, `needle_off` los devuelve (antes se redibujaban los caracteres de
 la escala: ~1 200 ciclos menos por movimiento, ~3 400 en el borde de un carácter). La aguja se
@@ -277,9 +371,14 @@ misma altura que en el Atari. El misil (el contador de 4 bits del POKEY) es un t
 cambiaron (`ay_out`, `ay_shown`).
 
 ## Arranque y disco
-- **El disco** (`tools/mktrd.py`): `RIVERRAI.B` (BASIC: carga el archivo siguiente y lo arranca),
-  `RIVERRAI.C` (el programa, el banco 0 y el código del banco 4, comprimidos por `lz_pack.lua`), y
-  con tu ROM `RIVERRAI.D`. `.scl` o `.trd`.
+- **El disco** (`tools/mktrd.py`): `RIVERRAI.B` (BASIC), `RIVERRAS` (la prueba de velocidad,
+  `tools/pndetect.py`: un fotograma contado en $8000, 35 ciclos por cuenta), `RIVERRAI.C` (la
+  compilación de 128K: el programa, el banco 0 y el código del banco 4 comprimidos por
+  `lz_pack.lua`), `RIVERRAT` (la turbo, comprimida igual) y con tu ROM `RIVERRAI.D`. El BASIC hace
+  la prueba: una cuenta de 3 000 o más (7 MHz y más) carga `RIVERRAT`, si no `RIVERRAI.C`. `.scl`
+  o `.trd`. En la cinta lo mismo: "Speed" (la prueba), la de 128K, luego la turbo (`-DTAPE
+  -DBUILD_TURBO`), cargada encima a 7 MHz o más, si no saltada por la carga del cartucho de la de
+  128K.
 - **Descompresión** (`unpack.asm`): RIVERRAI.C se carga por debajo del final del programa; el
   descompresor se copia a $6000 y descomprime primero el banco 0, luego el programa sobre el
   archivo.
@@ -375,7 +474,8 @@ los sprites en `dh_lists` desenrollados.
 ## Probado y descartado
 - **Dos pantallas** (dibujar en B mientras se muestra A, cambio en el INT): así era antes el port.
   Desde el puente 5: 23,1 imágenes y 45,9 fotogramas de juego por segundo; una pantalla entonces:
-  23,2 y 46,1.
+  23,2 y 46,1. Eso era a 3,5 MHz; la
+  compilación turbo tiene dos pantallas (arriba): a 7 MHz cuesta más el haz.
 - **Dibujar en el INT** tras una espera fija de ~25 000 ciclos: 21,8 y 43,4.
 - **Hacer el código de las líneas nuevas durante la espera**: una línea toma 4 000-9 500 ciclos, y
   nada dice cuánto ha pasado, así que caben como mucho 2 líneas, y ~10 000 se esperan igual.

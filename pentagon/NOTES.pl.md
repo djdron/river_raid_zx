@@ -18,9 +18,9 @@ własne Pentagona (`src/pentagon/`). Procedury po kolei: [CODE.pl.md](CODE.pl.md
   znaki panelu), 4 (klatki czołgu, kod kopiowany przy starcie), 1 (dekoracje). Bank włącza się
   zapisem całej wartości $7FFD na miejscu (`BANK n`: ROM 48K, ekran A, bank n): który bank jest
   włączony, nigdzie nie jest zapisane.
-- **Ekran**: tylko ekran A. Ekran B (bank 7) nigdy nie jest pokazywany: w jego pamięci są
-  sprite'y.
-- **Przerwania**: IM 2 (tablica od $9C00, JP pod $5C5C). Wyłączone poza `EI` / `HALT` na początku
+- **Ekran**: wersja 128K tylko ekran A: ekran B (bank 7) nigdy nie jest pokazywany, w jego pamięci
+  są sprite'y. Wersja turbo oba (*Wersja turbo*, niżej).
+- **Przerwania**: IM 2 (tablica od $9C00, w wersji turbo od $5B00; JP pod $5C5C). Wyłączone poza `EI` / `HALT` na początku
   każdego cyklu i od logiki drugiej klatki do końca cyklu, gdzie `irq` je liczy (`ints`, dla
   `gf_mode`). Tablica (257 bajtów $5C) jest wstawiana po starcie, na jego kod (`int_init`); do tego
   czasu I zostaje takie, jak zostawił je BASIC (przerwania są wyłączone): I z $40-$7F daje na 128K
@@ -107,6 +107,8 @@ w Xpeccy+ (`PNMACHINE=ZX128`: jego układ ULA.128, jego contention), 27 tras od 
   miliona w grze; z tablicą pod $9C00 ani jedno.
 
 ## Szybciej niż 3,5 MHz
+Na maszynach z turbo dyskietka i taśma wczytują wersję turbo (*Wersja turbo*, niżej); wersja
+128K i tak sobie radzi, gdy turbo włączy się pod nią, jak opisuje ta część.
 Pentagon 1024 w Xpeccy+ ma turbo 7 MHz (Alt+T): procesor dwa razy szybszy, klatka i promień te
 same. Wcześniej program o tym nie wiedział: cykl z 2 klatek kończył się przed pierwszym INT,
 HALT łapał ten INT i gra szła do 95 swoich klatek na sekundę.
@@ -130,8 +132,6 @@ Tam, gdzie cykle z 1 spóźniają się raz za razem (Scorpion ZS 256 Turbo+ uży
 
 Następnie początek przesunięto o 2 000 taktów wcześniej (`PIC1_AT` 77 000; w Scorpionie o 1 000: `PIC1_AT` minus 19 200). To, co ze rozrzutu pracy zostaje po sprite'ach i nowych liniach, dzieli się na wiele procedur (cyfry wyniku, dekoracje rzeki, zderzenia, brzegi), żadna nie daje nawet dziesiątej części, więc kilka liczników nie da lepszego oszacowania pracy; przy równie rzadkich rozdartych obrazach (0,2%) wcześniej zaczynać nie można. Spóźnione cykle z 1 przy 7 MHz, umowny gracz od mostu 50 (3 000 klatek): Pentagon 1024 30 → 17, Scorpion 19 → 14.
 
-Z klatką Pentagona (Pentagon 1024 SL przy 7 MHz) i przy 14 MHz cykl z 1 rysuje teraz obraz przy swoim INT, przed wiązką (`gf_ahd`; `sb_frame`: najpierw praca klatki, potem HALT): linie z góry na dół idą szybciej niż wiązka (~250 taktów na linię wobec jej 448), a sprite'y rysowane są według swoich linii: linie 31, 63, 95, 119 i 143 skaczą do `sd_stub` (`sb_patch`: LD IY ich bloków), który rysuje te, które do tego miejsca się kończą (okno `spr_draw`: `.lo`, `.span`), resztę w `pp_end`. Nie trzeba zgadywać oczekiwania, praca po obrazie z zapasem mieści się w klatce. Spóźniony cykl (INT w czasie pracy) czeka na następny INT; pojedynczy (`GF_OK` na czas od poprzedniego) nie włącza cyklu z 2, drugi w tym czasie — cykle z 2 jak dotąd (`GF_ADV` usunięty). Scorpion ZS 256 Turbo+ zostaje przy cyklu za wiązką: przez oczekiwania pamięci w jego turbo obraz rysuje się tak wolno, jak idzie wiązka. Przy 7 MHz od mostu 50 (3 000 klatek, `-stress` / umowny gracz) Pentagon 1024: 50,0 / 50,0 obrazu na sekundę, żadnego spóźnienia (było 48,1 / 47,7 i 27 / 22), każdy obraz co najmniej 8 300 taktów przed wiązką; w kolorze (`PNCOLOUR=1`, linie koloru ~14 000 taktów na początku) `-stress` 49,3 i 15 spóźnień, w ~1% obrazów sprite narysowany już po tym, jak wiązka doszła do jego pierwszej linii.
-
 Po taktach cyklu szybkości nie poznać: cykl z 2 przy 3,5 MHz i cykl z 1 przy 7 mają tyle samo
 taktów do swojego INT, a pierwszy INT cyklu z 2 ginie w obrazie (przerwania wyłączone). Dlatego
 jest mierzona: klatka liczona od jednego INT do następnego, na starcie (`int_init`), raz w
@@ -150,12 +150,93 @@ obsługi `int_init` i HALT pomiaru, więc ten sam INT był brany dwa razy i licz
 „spóźniony” (liczenie ponad 2 200) i cykle z 2 szły potem po 2 klatki w 1, dopóki liczenie ponad
 4 400 przy 7 MHz nie stało się znakiem szybszego turbo.
 
-Scorpion ZS 256 Turbo+ (`PNMACHINE=SCORPTP`): 316 linii w klatce, promień na ekranie 14 404
-takty po INT, jak w 128K (i liczenie od INT do INT ma jak 128K: obowiązują jego czekania). Jego
-turbo czeka na portach (zapisy do AY, wiele na klatkę), więc praca jest dłuższa: własne
-dopasowanie (`PIC1_128`: `PIC1_AT` minus 19 200; 2 500 na sprite, 7 000 na linię), 49,4–50,0
-obrazu na sekundę przy 7 MHz, wcześniej 35,9–45,5. Turbo włączone przed początkiem gry jest
-zauważane przy jej resecie.
+Scorpion ZS 256 Turbo+ (`PNMACHINE=SCORPTP`): 316 linii na klatkę, jego promień na ekranie 14 404
+takty po INT, jak w 128K (jego liczenie od INT do INT jest jak w 128K: jego oczekiwania obowiązują).
+Jego turbo czeka przy każdym dostępie do RAM, gdy promień jest na ekranie (*Oczekiwania pamięci*,
+niżej), więc praca jest dłuższa: własne dopasowanie (`PIC1_128`: `PIC1_AT` minus 19 200; 2 500 na
+sprite, 7 000 na linię), 49,4–50,0 obrazu na sekundę przy 7 MHz, wcześniej 35,9–45,5. Jego turbo
+włączone przed początkiem gry jest zauważane przy resecie tej gry.
+
+## Wersja turbo (dwa ekrany)
+Za promieniem, przy obrazie co klatkę przy 7 MHz, ostatnią linię rzeki można zapisać dopiero
+~107 000 ze 143 360 taktów klatki po INT, a początek obrazu trzeba zgadywać z pracy przed nim.
+Wersja turbo (`BUILD_TURBO`, `cfg.inc`: `PN_TWO_SCREENS`, `PN_RING_8000`, `PN_SPR_PLAIN`) rysuje w
+niepokazywany ekran (ekran B, bank 7 pod $C000, gdy pokazany jest A, potem A) i pokazuje go od
+następnego INT (`pic_flip`, w oczekiwaniu `gf_mid`): bez promienia, bez oczekiwania, obraz w
+dowolnej chwili klatki, nigdy nie rozdarty.
+
+- **Miejsce.** Ekran B to bank 7, widoczny tylko pod $C000, gdzie wersja 128K trzyma kod linii
+  (bank 6) i obrazki sprite'ów (banki 7, 3, 4: ~27 KB, przesunięte z góry). Więc wszystko, czego
+  obraz potrzebuje, przeniosło się: pierścień linii na stronę $8000 ($8A77-$B3FF, 10 633 bajty, na
+  kod startu; tablica IM 2 pod $5B00: maszyny z turbo nie mają śniegu), budowniczy linii do banku 4
+  (`lm_*.asm`, `late_*.asm`), kod panelu do banku 3 (`panel_put.asm`), kod koloru (`colour_a.asm`,
+  `AT_SLOTS` 32 × 65) i rysowanie sprite'ów (`spr_draw7`) do banku 7 za ekranem B. Bank 7: ekran B
+  $C000-$DAFF, mapy $DB00, nieprzesunięte obrazki (`u1`, `u2`, `u4`, `ppl`, `pmis`), klatki czołgu,
+  `spr_draw7` ($EB18), kod koloru, ~200 bajtów wolnych.
+- **Linie rzeki** są wypisywane przez $C000 dla obu ekranów: `pd_rows` (na stronie $8000) wstawia
+  pod $C000 bank 5, ekran A, dla linii A i zostawia bank 7 dla linii B; `LD SP` bloków to $C000 i
+  wyżej; ostatni blok idzie do `pd_end` (znów bank 7, `pp_end`). Według ekranu przełączanych jest
+  tylko 18 bloków linii koloru (`pt_swap`, ~5 300 taktów na cykl mniej niż wszystkie 178).
+  Przerwania w liniach są włączone: `irq_pic` odkłada tylko swój adres powrotu, w wypisywaną linię,
+  a ramkę linii koloru potem znów robi się czarną.
+- **Sprite'y** są trzymane takie, jakie są, i przesuwane podczas rysowania (`spr_plain.asm`,
+  przerwania w nim wyłączone, `POP` na obrazkach): linia pojedynczego (2 bajty, odrzutowców też)
+  przez `POP DE`, przesuwana w E, D, A (w prawo o n < 5, inaczej w lewo o 8 − n), podwójnego (3)
+  przez `POP DE`, `DEC SP`, `POP AF` (AF' część trzeciego), poczwórnego (6) przez 3 `POP BC` przez
+  tablice przesunięć (`HT`), czołgu (maska i obrazek, po 3 bajty) przez `POP`, przesuwana w E, D, C, A
+  łańcuchem kroków, do którego wchodzi się według przesunięcia, AND NOT, potem OR. Linie idą w dół
+  przez `INC H` i są liczone według pola znaku (`DJNZ`, `.nx` na jego końcu). Nic poza krawędzie
+  ekranu: obiekt za prawą `.redge`, czołg tylko swoimi bajtami na ekranie (jego zapis zaczyna się i
+  kończy tam, gdzie krawędź: `.tktab`), pocisk `.rbe`. `spr_draw7` u gracza na pełnej szybkości od
+  mostu 50: 29 400 taktów na obraz z tablicami przesunięć, teraz 26 300.
+- **Panel** jest rysowany w ekran A (`panel_put.asm`, obie wersje: linie znaku przez `INC D`,
+  miejsca linii to stałe); zmienione pozycje są zaznaczane w `pn_bits` (8 bajtów, po bicie; igła to
+  bit `pn_any`) i kopiowane do B przez `pn_copy` (bank 7), zanim B zostanie pokazany (`pic_flip`).
+  Kopiowanie całego panelu (~24 500 taktów) dawało większość spóźnień.
+- **Cykl**: praca klatki, obraz, potem `gf_mid` czeka na INT przez `HALT` (w tym czasie bloki
+  następnego obrazu na jego ekran: `pic_next`) i pokazuje obraz. Po spóźnionym cyklu z 1 idą cykle z
+  2 (coraz więcej, dopóki spóźnienia wracają: wycofanie); po `GF_TWOS` (8) z nich cykle z 2 na stałe
+  (`GF_STAY`): równe 25 obrazów na sekundę tam, gdzie 50 się nie mieści, a nie 50 i 25 na zmianę.
+  Nowy pomiar szybkości zaczyna od nowa.
+- **Ciężkie klatki** (gracz na pełnej szybkości od mostu 80, 60 000 klatek; praca od 130 000 taktów
+  wobec reszty): +27 000 taktów, z tego sprite'y +10 400 (14-16 na ekranie wobec 10, czołg w prawie
+  wszystkich, często przy krawędzi), wpisy i testy obiektów +4 800, nowe linie rzeki +3 300 (dwie na
+  klatkę, obie z dekoracją), linie koloru +1 500. Czołg kosztuje ~5 200 taktów (~10 linii na
+  ekranie, po ~440: zapis ~270, przesuwanie ~130); przy krawędzi jego linie szły przez bufor (+268
+  na linię), teraz tylko jego bajty na ekranie: najcięższa klatka 141 500 → 139 700 taktów. Odcinki
+  brzegu w liniach z dekoracją (~140 taktów na linię na darmo przez `cq_bank`) i `ds_obj` (~370 na
+  slot) zostawiają do wygrania po ~0,2K.
+- **Na Pentagonie 1024 SL przy 7 MHz** żaden cykl się nie spóźnia w 110 000 klatek od mostu 80 na
+  pełnej szybkości; 50,0 obrazu na sekundę w każdym zmierzonym przebiegu (README.pl.md), przy
+  14 MHz też.
+
+## Oczekiwania pamięci na maszynach z turbo
+„7 MHz” działa tak szybko, jak pozwala pamięć:
+
+- **Pentagon 1024 SL** (ten z Xpeccy+): przy 7 MHz bez oczekiwań.
+- **Scorpion ZS 256 Turbo+**: jego pamięć (41256, ekran też w niej) jest dzielona z wideo, 4 cykle
+  pamięci na 8 punktów. PLD jego turbo (`turbo.jed`, TURBO 15.3, w
+  [romychs/Scorpion256TPlus](https://github.com/romychs/Scorpion256TPlus)) taktuje procesor zegarem
+  punktów 7 MHz i trzyma WAIT przy dostępie do RAM (nie do ROM), aż `RAS_` jest w wolnej fazie, a na
+  liniach ekranu także `H1`: jeden punkt z czterech tam, jeden z dwóch na ramce; każdy dostęp do
+  portów też czeka, a gdy INT jest w górze, turbo jest wyłączone. Przy 3,5 MHz dostępy procesora same
+  trafiają w wolne fazy. Xpeccy+ odwzorowuje to według tego samego repozytorium
+  (`hardware/scorpion.c`, `scotp_cont`). Praca wersji turbo jest tam ~12% większa niż na Pentagonie
+  1024, a klatka to 70 784 × 2 takty: 47,5 obrazu na sekundę od mostu 80.
+- **ATM Turbo 2+** (schemat v7.10): jego pamięć ma 16 bitów szerokości (dwa rzędy po 8 565RU7,
+  `WE0`, `WE1`, ich dane zatrzaskiwane w D40-D44), cykl co 4 takty 14 MHz (D15 z `F1`), zegar
+  procesora (`FZ`) z tego samego rejestru. W turbo dostęp do RAM (`RAMCS`, nie odświeżanie)
+  ustawia D69, który trzyma WAIT; żądanie jest przejmowane na granicy następnego cyklu (D68 przez
+  `R`), ten cykl należy do procesora (`DIS`), a `WRES` (`R` LUB `DIS`) je kasuje; odświeżania idą
+  do wideo. Czeka więc tylko na następny cykl swojej pamięci, 0-1 takt albo 1-2 (decydują
+  opóźnienia bramek; jedną polaryzację przyjęto według tego, co układ musi robić). Klatka to
+  69 888 × 2 takty. Zmierzone na rdzeniu Pentagona z jego klatką i oczekiwaniami
+  (`PNMACHINE=ATMTP`, gracz na pełnej szybkości od mostu 80, 20 000 klatek): bez oczekiwań 50,0
+  obrazu na sekundę; 0-1 takt (0,34 na dostęp, 8% taktów) 29,7, program przy starcie wybrał cykle z
+  2; gdy wideo dodatkowo trzyma jeden cykl z czterech 46,5; 1-2 takty (29%) ~24, szybkość wzięta za
+  wolniejszą klasę, a gra za szybka (69-73 jej klatki na sekundę). Pomiar szybkości przy
+  oczekiwaniach pamięci nie jest stabilny: na później. ATM Turbo 2+ w Xpeccy+ nie ma oczekiwań
+  turbo. Program nie włącza żadnego turbo: włącza je użytkownik przed wczytaniem.
 
 ## Rzeka
 - **Obraz linii** (`render_line`, w `push_line`): `rl_make` bierze liczby linii (przerwy wody i
@@ -237,7 +318,9 @@ zauważane przy jej resecie.
 wszystkie po 10 na klatkę; `char_put` stawia znak szerokości 12 punktów na jego miejscu w ekranie
 A, 8 linii bez pętli: parzysty od bajtu (`pn_wfont`, poszerzony przy starcie w banku 3,
 `pn_widen`, każdy punkt po 2, 1, 2, 1…), nieparzysty od środka bajtu (`pn_wofont`: to samo
-przesunięte o 4 punkty przy starcie): ~1 000 taktów, wcześniej ~1 900. `needle_put` stawia
+przesunięte o 4 punkty przy starcie): każda jego linia to następna przez `INC D`, koniec pola znaku w znanym miejscu (`panel_put.asm`,
+`PN_CROSS`; miejsca linii to stałe): ~820 taktów (~950 z wyliczanym adresem linii, ~1 900 przed
+rozciągniętymi znakami). `needle_put` stawia
 wskazówkę paliwa przez OR, zapamiętując 20 bajtów pod nią (`pn_under`); gdy się przesuwa,
 `needle_off` je oddaje (wcześniej rysowano od nowa znaki skali: ~1 200 taktów mniej na ruch,
 ~3 400 na krawędzi znaku). Wskazówka jest rysowana od nowa tylko gdy się przesunęła i po
@@ -256,9 +339,13 @@ więcej na tej samej wysokości co na Atari. Rakieta (4-bitowy licznik POKEY) to
 `ay_shown`).
 
 ## Start i dyskietka
-- **Dyskietka** (`tools/mktrd.py`): `RIVERRAI.B` (BASIC: ładuje następny plik i go uruchamia),
-  `RIVERRAI.C` (program, bank 0 i kod banku 4, spakowane przez `lz_pack.lua`), a z twoim ROM-em
-  `RIVERRAI.D`. `.scl` albo `.trd`.
+- **Dyskietka** (`tools/mktrd.py`): `RIVERRAI.B` (BASIC), `RIVERRAS` (test szybkości,
+  `tools/pndetect.py`: klatka liczona pod $8000, 35 taktów na krok), `RIVERRAI.C` (wersja 128K:
+  program, bank 0 i kod banku 4 spakowane przez `lz_pack.lua`), `RIVERRAT` (wersja turbo, spakowana
+  tak samo) i z twoim ROM `RIVERRAI.D`. BASIC uruchamia test: licznik 3 000 lub więcej (7 MHz i
+  wyżej) wczytuje `RIVERRAT`, w przeciwnym razie `RIVERRAI.C`. `.scl` lub `.trd`. Na taśmie to samo:
+  "Speed" (test), wersja 128K, potem wersja turbo (`-DTAPE -DBUILD_TURBO`), wczytywana na nią przy
+  7 MHz lub więcej, w przeciwnym razie przeskakiwana przez wczytywanie kartridża wersji 128K.
 - **Rozpakowanie** (`unpack.asm`): RIVERRAI.C ładuje się poniżej końca programu; rozpakowywacz
   kopiuje się na $6000 i rozpakowuje najpierw bank 0, potem program na plik.
 - **Kartridż** (`load_rom.asm`): przez TR-DOS (#3D13): stacja A, potem B, czytanie katalogu,
@@ -344,7 +431,8 @@ linii koloru przez DJNZ; końce sprite'ów w `dh_lists` rozwinięte.
 
 ## Wypróbowane i odrzucone
 - **Dwa ekrany** (rysowanie w B, póki pokazywany jest A, przełączanie przy INT): tak było w porcie
-  wcześniej. Od mostu 5: 23,1 obrazu i 45,9 klatki gry na sekundę; jeden ekran wtedy: 23,2 i 46,1.
+  wcześniej. Od mostu 5: 23,1 obrazu i 45,9 klatki gry na sekundę; jeden ekran wtedy: 23,2 i 46,1. To było przy 3,5 MHz; wersja
+  turbo ma dwa ekrany (wyżej): przy 7 MHz więcej kosztuje promień.
 - **Rysowanie w INT** po stałym czekaniu ~25 000 taktów: 21,8 i 43,4.
 - **Robienie kodu nowych linii w czasie czekania**: linia zajmuje 4 000-9 500 taktów, a nic nie
   mówi, ile minęło, więc mieszczą się najwyżej 2 linie, a ~10 000 i tak się czeka.

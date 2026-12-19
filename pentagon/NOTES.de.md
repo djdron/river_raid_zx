@@ -20,9 +20,9 @@ Soundtreiber) ist Code, den alle Ports teilen, in `src/`: was man darüber geler
   Frames des Panzers, beim Start kopierter Code), 1 (die Dekorationen). Eine Bank wird durch
   Schreiben des ganzen $7FFD-Werts an Ort und Stelle eingeschaltet (`BANK n`: ROM 48K,
   Bildschirm A, Bank n): welche Bank an ist, wird nirgends gespeichert.
-- **Bildschirm**: nur Bildschirm A. Bildschirm B (Bank 7) wird nie gezeigt: in seinem Speicher
-  liegen die Sprites.
-- **Interrupts**: IM 2 (Tabelle bei $9C00, ein JP bei $5C5C). Aus außer beim `EI` / `HALT` am
+- **Bildschirm**: der 128K-Build nur Bildschirm A: Bildschirm B (Bank 7) wird nie gezeigt, in seinem
+  Speicher liegen Sprites. Der Turbo-Build beide (*Der Turbo-Build*, unten).
+- **Interrupts**: IM 2 (Tabelle bei $9C00, beim Turbo-Build bei $5B00; ein JP bei $5C5C). Aus außer beim `EI` / `HALT` am
   Anfang jedes Zyklus und von der Logik des zweiten Frames bis zum Ende des Zyklus, wo `irq` sie
   zählt (`ints`, für `gf_mode`). Die Tabelle (257 Bytes $5C) wird nach dem Start eingesetzt, über
   seinen Code (`int_init`); bis dahin bleibt I, wie BASIC es ließ (die Interrupts sind aus): ein I
@@ -119,6 +119,9 @@ Brücke 50:
   Speicher, 8,2 Millionen in einem Spiel; mit der Tabelle bei $9C00 keiner.
 
 ## Schneller als 3,5 MHz
+Auf den Turbo-Rechnern laden Diskette und Band den Turbo-Build (*Der Turbo-Build*, unten); der
+128K-Build kommt trotzdem mit, wenn der Turbo unter ihm eingeschaltet wird, wie dieser Abschnitt
+erzählt.
 Der Pentagon 1024 von Xpeccy+ hat einen 7-MHz-Turbo (Alt+T): der Prozessor doppelt so schnell,
 Frame und Strahl dieselben. Früher wusste das Programm davon nichts: ein Zyklus von 2 Frames
 endete vor dem ersten INT, das HALT nahm diesen, und das Spiel lief mit bis zu 95 seiner Frames
@@ -144,8 +147,6 @@ Wo Zyklen von 1 immer wieder verspätet sind (der Scorpion ZS 256 Turbo+ des Nut
 
 Danach wurde der Beginn 2 000 Takte vorverlegt (`PIC1_AT` 77 000; beim Scorpion 1 000: `PIC1_AT` weniger 19 200). Was Sprites und neue Zeilen von der Streuung der Arbeit übrig lassen, verteilt sich auf viele Routinen (die Ziffern der Punkte, die Dekorationen des Flusses, Kollisionen, die Ufer), keine davon ein Zehntel, so dass einige Zähler keine bessere Schätzung der Arbeit geben; bei ebenso wenigen zerrissenen Bildern (0,2 %) kann der Beginn nicht früher liegen. Verspätete Zyklen von 1 bei 7 MHz, der gedachte Spieler ab Brücke 50 (3 000 Frames): Pentagon 1024 30 → 17, Scorpion 19 → 14.
 
-Mit dem Frame eines Pentagon (Pentagon 1024 SL bei 7 MHz) und bei 14 MHz zeichnet ein Zyklus von 1 sein Bild jetzt bei seinem INT, vor dem Strahl (`gf_ahd`; `sb_frame`: erst die Arbeit des Frames, dann HALT): die Zeilen von oben nach unten sind schneller als der Strahl (~250 Takte pro Zeile gegen seine 448), und die Sprites werden nach ihren Zeilen gezeichnet: die Zeilen 31, 63, 95, 119 und 143 springen zu `sd_stub` (`sb_patch`: das LD IY ihrer Blöcke), das die bis dahin endenden zeichnet (das Fenster von `spr_draw`: `.lo`, `.span`), den Rest bei `pp_end`. Keine Wartezeit zu schätzen, die Arbeit nach dem Bild gut innerhalb des Frames. Ein verspäteter Zyklus (ein INT in seiner Arbeit) wartet auf den nächsten INT; ein einzelner (`GF_OK` pünktlich seit dem letzten) bringt keinen Zyklus von 2, ein zweiter in dieser Zeit Zyklen von 2 wie bisher (`GF_ADV` entfällt). Der Scorpion ZS 256 Turbo+ behält den Zyklus hinter dem Strahl: die Speicherwartezeiten seines Turbos machen das Bild so langsam wie den Strahl. Bei 7 MHz ab Brücke 50 (3 000 Frames, `-stress` / der gedachte Spieler) der Pentagon 1024: 50,0 / 50,0 Bilder pro Sekunde, kein verspäteter Zyklus (vorher 48,1 / 47,7 mit 27 / 22), jedes Bild mindestens 8 300 Takte vor dem Strahl; in Farbe (`PNCOLOUR=1`, ihre Farbzeilen ~14 000 Takte vorweg) `-stress` 49,3 mit 15 verspäteten, bei ~1 % der Bilder ein Sprite gezeichnet, nachdem der Strahl seine erste Zeile erreicht hat.
-
 Das Tempo lässt sich an den Takten eines Zyklus nicht ablesen: ein Zyklus von 2 bei 3,5 MHz und
 einer von 1 bei 7 haben gleich viele Takte bis zu ihrem INT, und der erste INT eines Zyklus von
 2 geht im Bild verloren (die Interrupts aus). Also wird es gemessen: ein Frame, gezählt von
@@ -166,12 +167,104 @@ Zählschritten nicht genommen); und von 7 auf 14 MHz kam ein Zyklus von 1 "versp
 400 bei 7 MHz zum Zeichen eines schnelleren Turbos wurde.
 
 Der Scorpion ZS 256 Turbo+ (`PNMACHINE=SCORPTP`): 316 Zeilen pro Frame, sein Strahl auf dem
-Bildschirm 14 404 Takte nach dem INT, wie beim 128K (auch seine Zählung von INT zu INT ist die
-eines 128K: dessen Wartezeiten gelten). Sein Turbo wartet an den Ports (die Schreibzugriffe auf
-den AY, viele pro Frame), also ist die Arbeit länger: eine eigene Anpassung (`PIC1_128`:
-`PIC1_AT` weniger 19 200; 2 500 pro Sprite, 7 000 pro Zeile), 49,4–50,0 Bilder pro Sekunde bei 7
-MHz, vorher 35,9–45,5. Sein vor dem Spielbeginn eingeschalteter Turbo wird beim Reset dieses
-Spiels erkannt.
+Bildschirm 14 404 Takte nach dem INT, wie beim 128K (seine Zählung von INT zu INT ist die eines
+128K: dessen Wartezeiten gelten). Sein Turbo wartet bei jedem RAM-Zugriff, solange der Strahl auf
+dem Bildschirm ist (*Speicherwartezeiten*, unten), also ist die Arbeit länger: eine eigene
+Anpassung (`PIC1_128`: `PIC1_AT` minus 19 200; 2 500 pro Sprite, 7 000 pro Zeile), 49,4–50,0
+Bilder pro Sekunde bei 7 MHz, vorher 35,9–45,5. Sein Turbo, eingeschaltet bevor ein Spiel
+beginnt, wird beim Reset dieses Spiels erkannt.
+
+## Der Turbo-Build (zwei Bildschirme)
+Hinter dem Strahl kann bei einem Bild jeden Frame bei 7 MHz die letzte Flusszeile erst ~107 000
+der 143 360 Takte des Frames nach dem INT geschrieben werden, und der Beginn des Bildes muss aus
+der Arbeit davor geschätzt werden. Der Turbo-Build (`BUILD_TURBO`, `cfg.inc`: `PN_TWO_SCREENS`,
+`PN_RING_8000`, `PN_SPR_PLAIN`) zeichnet in den nicht gezeigten Bildschirm (Bildschirm B, Bank 7
+bei $C000, solange A gezeigt wird, dann A) und zeigt ihn ab dem nächsten INT (`pic_flip`, in der
+Wartezeit von `gf_mid`): kein Strahl, keine Wartezeit, ein Bild zu jeder Zeit im Frame, nie
+zerrissen.
+
+- **Platz.** Bildschirm B ist Bank 7, nur bei $C000 sichtbar, wo der 128K-Build den Code der Zeilen
+  (Bank 6) und die Bilder der Sprites hält (Bänke 7, 3, 4: ~27 KB, vorab verschoben). Also zog alles,
+  was ein Bild braucht, um: der Ring der Zeilen in die Seite $8000 ($8A77-$B3FF, 10 633 Bytes, über
+  den Startcode; die IM-2-Tabelle nach $5B00: die Turbo-Rechner haben keinen Schnee), der
+  Zeilenbauer in Bank 4 (`lm_*.asm`, `late_*.asm`), der Code der Anzeige in Bank 3
+  (`panel_put.asm`), der Farbcode (`colour_a.asm`, `AT_SLOTS` 32 × 65) und das Zeichnen der Sprites
+  (`spr_draw7`) in Bank 7 hinter Bildschirm B. Bank 7: Bildschirm B $C000-$DAFF, die Karten $DB00,
+  die unverschobenen Bilder (`u1`, `u2`, `u4`, `ppl`, `pmis`), die Frames des Panzers, `spr_draw7`
+  ($EB18), der Farbcode, ~200 Bytes frei.
+- **Die Flusszeilen** werden für beide Bildschirme über $C000 geschrieben: `pd_rows` (in der Seite
+  $8000) legt Bank 5, Bildschirm A, für die Zeilen von A nach $C000 und lässt Bank 7 für die von B;
+  das `LD SP` der Blöcke ist $C000 und höher; der letzte Block geht nach `pd_end` (wieder Bank 7,
+  `pp_end`). Nach dem Bildschirm umgeschaltet werden nur die 18 Blöcke der Farbzeilen (`pt_swap`,
+  ~5 300 Takte pro Zyklus weniger als alle 178). Die Interrupts sind in den Zeilen an: `irq_pic`
+  legt nur seine Rücksprungadresse ab, in die gerade geschriebene Zeile, und der Rand der
+  Farbzeilen wird danach wieder schwarz.
+- **Die Sprites** bleiben, wie sie sind, und werden beim Zeichnen verschoben (`spr_plain.asm`, die
+  Interrupts darin aus, `POP` auf den Bildern): die Zeile eines einfachen (2 Bytes, die der Jets
+  auch) per `POP DE`, in E, D, A verschoben (rechts um n < 5, sonst links um 8 − n), die eines
+  doppelten (3) per `POP DE`, `DEC SP`, `POP AF` (AF' der Teil des dritten), die eines vierfachen
+  (6) per 3 `POP BC` über die Schiebetabellen (`HT`), die des Panzers (Maske und Bild, je 3 Bytes)
+  per `POP`, in E, D, C, A verschoben von einer Schrittkette, die bei seiner Verschiebung betreten
+  wird, AND NOT, dann OR. Die Zeilen gehen per `INC H` nach unten und werden nach dem Zeichenfeld
+  gezählt (`DJNZ`, `.nx` an seinem Ende). Nichts über die Ränder des Bildschirms hinaus: ein Objekt
+  über den rechten `.redge`, der Panzer nur mit seinen Bytes auf dem Bildschirm (sein Schreiben
+  betreten und verlassen, wo der Rand ist: `.tktab`), das Geschoss `.rbe`. `spr_draw7` beim
+  Spieler mit voller Geschwindigkeit ab Brücke 50: 29 400 Takte pro Bild mit den Schiebetabellen,
+  jetzt 26 300.
+- **Die Anzeige** wird in Bildschirm A gezeichnet (`panel_put.asm`, beide Builds: die Zeilen eines
+  Zeichens per `INC D`, die Plätze der Zeilen Konstanten); die geänderten Positionen werden in
+  `pn_bits` markiert (8 Bytes, je ein Bit; die Nadel ein Bit von `pn_any`) und von `pn_copy` (Bank 7)
+  nach B kopiert, bevor B gezeigt wird (`pic_flip`). Das Kopieren der ganzen Anzeige (~24 500
+  Takte) war der größte Teil der verspäteten Zyklen.
+- **Der Zyklus**: die Arbeit des Frames, das Bild, dann wartet `gf_mid` per `HALT` auf den INT
+  (inzwischen die Blöcke des nächsten Bildes auf seinen Bildschirm: `pic_next`) und zeigt das Bild.
+  Auf einen verspäteten Zyklus von 1 folgen Zyklen von 2 (immer mehr, solange wieder verspätete
+  kommen: das Zurückweichen); nach `GF_TWOS` (8) davon für immer Zyklen von 2 (`GF_STAY`):
+  gleichmäßige 25 Bilder pro Sekunde, wo 50 nicht passen, nicht 50 und 25 im Wechsel. Eine neue
+  Messung des Tempos beginnt von vorn.
+- **Schwere Frames** (der Spieler mit voller Geschwindigkeit ab Brücke 80, 60 000 Frames; Arbeit
+  von 130 000 Takten oder mehr gegenüber dem Rest): +27 000 Takte, davon die Sprites +10 400
+  (14-16 auf dem Bildschirm gegen 10, der Panzer in fast allen, oft am Rand), die Einträge und Tests
+  der Objekte +4 800, die neuen Flusszeilen +3 300 (zwei pro Frame, beide mit einer Dekoration), die
+  Farbzeilen +1 500. Ein Panzer kostet ~5 200 Takte (~10 Zeilen auf dem Bildschirm, je ~440: sein
+  Schreiben ~270, sein Verschieben ~130); am Rand gingen seine Zeilen durch einen Puffer (+268 pro
+  Zeile), jetzt nur seine Bytes auf dem Bildschirm: der schwerste Frame 141 500 → 139 700 Takte. Die
+  Uferläufe der dekorierten Zeilen (~140 Takte pro Zeile umsonst durch `cq_bank`) und `ds_obj`
+  (~370 pro Slot) lassen je ~0,2K zu gewinnen.
+- **Auf dem Pentagon 1024 SL bei 7 MHz** kein verspäteter Zyklus in 110 000 Frames ab Brücke 80 bei
+  voller Geschwindigkeit; 50,0 Bilder pro Sekunde in jedem gemessenen Lauf (README.de.md), bei
+  14 MHz auch.
+
+## Speicherwartezeiten auf den Turbo-Rechnern
+„7 MHz“ läuft so schnell, wie der Speicher es zulässt:
+
+- **Pentagon 1024 SL** (der von Xpeccy+): bei 7 MHz keine Wartezyklen.
+- **Scorpion ZS 256 Turbo+**: sein Speicher (41256, der Bildschirm darin) wird mit dem Video
+  geteilt, 4 Speicherzyklen auf 8 Punkte. Das PLD seines Turbos (`turbo.jed`, TURBO 15.3, in
+  [romychs/Scorpion256TPlus](https://github.com/romychs/Scorpion256TPlus)) taktet den Prozessor vom
+  7-MHz-Punkttakt und hält WAIT bei einem RAM-Zugriff (nicht beim ROM), bis `RAS_` in seiner freien
+  Phase ist, und auf den Zeilen des Bildschirms auch `H1`: ein Punkt von vier dort, einer von zwei
+  auf dem Rand; jeder I/O-Zugriff wartet auch, und solange INT anliegt, ist der Turbo aus. Bei
+  3,5 MHz fallen die Zugriffe des Prozessors von selbst in die freien Phasen. Xpeccy+ bildet das
+  nach demselben Repository nach (`hardware/scorpion.c`, `scotp_cont`). Die Arbeit des Turbo-Builds
+  ist dort ~12% größer als auf dem Pentagon 1024 und der Frame 70 784 × 2 Takte: 47,5 Bilder pro
+  Sekunde ab Brücke 80.
+- **ATM Turbo 2+** (Schaltplan v7.10): sein Speicher ist 16 Bit breit (zwei Reihen zu 8 565RU7,
+  `WE0`, `WE1`, ihre Daten in D40-D44 gelatcht), ein Zyklus alle 4 Takte von 14 MHz (D15 aus `F1`),
+  der Takt des Prozessors (`FZ`) aus demselben Register. Im Turbo setzt ein RAM-Zugriff (`RAMCS`,
+  kein Refresh) D69, das WAIT hält; die Anforderung wird an der Grenze des nächsten Zyklus
+  übernommen (D68 per `R`), dieser Zyklus gehört dem Prozessor (`DIS`), und `WRES` (`R` ODER `DIS`)
+  löscht sie; Refreshes gehen an das Video. Er wartet also nur auf den nächsten Zyklus seines
+  Speichers, 0-1 Takte oder 1-2 (die Verzögerungen der Gatter entscheiden; eine Polarität wurde
+  danach angenommen, was die Schaltung tun muss). Der Frame ist 69 888 × 2 Takte. Gemessen auf dem
+  Kern des Pentagon mit seinem Frame und seinen Wartezyklen (`PNMACHINE=ATMTP`, der Spieler mit
+  voller Geschwindigkeit ab Brücke 80, 20 000 Frames): ohne Wartezyklen 50,0 Bilder pro Sekunde;
+  0-1 Takte (0,34 pro Zugriff, 8% der Takte) 29,7, das Programm wählte beim Start Zyklen von 2;
+  wenn das Video zusätzlich einen Zyklus von vier behält 46,5; 1-2 Takte (29%) ~24, das Tempo für
+  eine langsamere Klasse gehalten und das Spiel zu schnell (69-73 seiner Frames pro Sekunde). Die
+  Messung des Tempos ist bei Speicherwartezyklen nicht stabil: für später. Der ATM Turbo 2+ von
+  Xpeccy+ hat keine Turbo-Wartezyklen. Das Programm schaltet keinen Turbo ein: das tut der
+  Benutzer vor dem Laden.
 
 ## Der Fluss
 - **Das Bild einer Zeile** (`render_line`, in `push_line`): `rl_make` nimmt die Zahlen der Zeile
@@ -259,7 +352,9 @@ Spiels erkannt.
 Breite an seine Stelle in Bildschirm A, 8 Zeilen ohne Schleife: ein gerades ab einem Byte
 (`pn_wfont`, beim Start in Bank 3 breit gemacht, `pn_widen`, jeder Punkt zu 2, 1, 2, 1…), ein
 ungerades ab der Mitte eines Bytes (`pn_wofont`: dasselbe, beim Start um 4 Punkte verschoben):
-~1 000 Takte, vorher ~1 900. `needle_put` setzt die Tankanzeige-Nadel per OR und merkt sich die
+jede seiner Zeilen die nächste per `INC D`, das Ende des Zeichenfelds an seiner bekannten Stelle
+(`panel_put.asm`, `PN_CROSS`; die Plätze der Zeilen Konstanten): ~820 Takte (~950 mit
+berechneter Zeilenadresse, ~1 900 vor den gestreckten Zeichen). `needle_put` setzt die Tankanzeige-Nadel per OR und merkt sich die
 20 Bytes darunter (`pn_under`); bewegt sie sich, setzt `needle_off` sie zurück (vorher wurden die
 Zeichen der Skala neu gezeichnet: ~1 200 Takte weniger je Bewegung, ~3 400 am Rand eines
 Zeichens). Die Nadel wird nur neu gezeichnet, wenn sie sich bewegt hat und nachdem das ganze
@@ -279,9 +374,14 @@ derselben Höhe brummt wie beim Atari. Die Rakete (der 4-Bit-Zähler des POKEY) 
 Register ausgegeben (`ay_out`, `ay_shown`).
 
 ## Start und Diskette
-- **Die Diskette** (`tools/mktrd.py`): `RIVERRAI.B` (BASIC: lädt die nächste Datei und startet
-  sie), `RIVERRAI.C` (das Programm, Bank 0 und der Code von Bank 4, gepackt von `lz_pack.lua`),
-  und mit deinem ROM `RIVERRAI.D`. `.scl` oder `.trd`.
+- **Die Diskette** (`tools/mktrd.py`): `RIVERRAI.B` (BASIC), `RIVERRAS` (der Tempotest,
+  `tools/pndetect.py`: ein Frame, bei $8000 gezählt, 35 Takte pro Zählschritt), `RIVERRAI.C` (der
+  128K-Build: das Programm, Bank 0 und der Code von Bank 4, gepackt von `lz_pack.lua`), `RIVERRAT`
+  (der Turbo-Build, ebenso gepackt) und mit deinem ROM `RIVERRAI.D`. BASIC startet den Test: ein
+  Zählerstand von 3 000 oder mehr (7 MHz und darüber) lädt `RIVERRAT`, sonst `RIVERRAI.C`. `.scl`
+  oder `.trd`. Auf dem Band dasselbe: "Speed" (der Test), der 128K-Build, dann der Turbo-Build
+  (`-DTAPE -DBUILD_TURBO`), bei 7 MHz oder mehr darüber geladen, sonst vom Laden des Cartridges
+  des 128K-Builds übersprungen.
 - **Entpacken** (`unpack.asm`): RIVERRAI.C wird unterhalb des Programmendes geladen; der
   Entpacker kopiert sich nach $6000 und entpackt zuerst Bank 0, dann das Programm über die Datei.
 - **Das Cartridge** (`load_rom.asm`): über TR-DOS (#3D13): Laufwerk A, dann B, das Verzeichnis
@@ -377,7 +477,8 @@ der Sprites in `dh_lists` ausgerollt.
 ## Versucht und verworfen
 - **Zwei Bildschirme** (in B zeichnen, während A gezeigt wird, Umschalten beim INT): so war der
   Port früher. Ab Brücke 5: 23,1 Bilder und 45,9 Spiel-Frames in der Sekunde; ein Bildschirm
-  damals: 23,2 und 46,1.
+  damals: 23,2 und 46,1. Das war bei 3,5 MHz; der
+  Turbo-Build hat zwei Bildschirme (oben): bei 7 MHz kostet der Strahl mehr.
 - **Zeichnen im INT** nach einem festen Warten von ~25 000 Takten: 21,8 und 43,4.
 - **Den Code neuer Zeilen während des Wartens machen**: eine Zeile braucht 4 000-9 500 Takte,
   und nichts sagt, wie viel vergangen ist, also passen höchstens 2 Zeilen, und ~10 000 werden
