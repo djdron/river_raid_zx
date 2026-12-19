@@ -30,7 +30,7 @@ SOURCES := $(wildcard ../*.asm ../*.inc ../*.lua *.asm *.inc)
 
 Z128 := build/tape/build
 Z128_ASM = $(SJASMPLUS) --nologo --msg=war -i. -i.. -DTAPE --outprefix=build/tape/
-# the turbo build (cfg.inc: BUILD_TURBO; 7/14 MHz, two screens, on its way)
+# the turbo build (cfg.inc: BUILD_TURBO; 7/14 MHz, two screens)
 TURBO := build/turbo/build
 TURBO_ASM = $(SJASMPLUS) --nologo --msg=war -i. -i.. -DBUILD_TURBO --outprefix=build/turbo/
 TURBO_TAPE := build/turbo_tape/build

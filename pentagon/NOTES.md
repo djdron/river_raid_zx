@@ -20,8 +20,9 @@ routines one by one are in [CODE.md](CODE.md).
   characters), 4 (the tank's frames, the code copied at the start), 1 (the decorations). A bank
   is put in by writing its whole $7FFD value in place (`BANK n`: the 48K ROM, screen A, bank n):
   nothing remembers which bank is in.
-- **The screen**: only screen A. Screen B (bank 7) is never shown: its memory holds sprites.
-- **Interrupts**: IM 2 (the table at $9C00, a JP at $5C5C). Off but at the `EI` / `HALT` that
+- **The screen**: the 128K build only screen A: screen B (bank 7) is never shown, its memory holds
+  sprites. The turbo build both (*The turbo build*, below).
+- **Interrupts**: IM 2 (the table at $9C00, the turbo build's at $5B00; a JP at $5C5C). Off but at the `EI` / `HALT` that
   starts each cycle and from the second frame's logic to the cycle's end, where `irq` counts them
   (`ints`, for `gf_mode`). The table (257 bytes of $5C) is put in after the start, over its code
   (`int_init`); till then I stays as BASIC left it (the interrupts are off): an I of $40-$7F makes
@@ -100,6 +101,8 @@ Xpeccy+'s 128K (`PNMACHINE=ZX128`: its layout ULA.128, its contention), 27 route
   million of them in a game; with the table at $9C00 none.
 
 ## Faster than 3.5 MHz
+On the turbo machines the disk and the tape load the turbo build (*The turbo build*, below); the
+128K build still keeps up when the turbo is switched on under it, as this section tells.
 Xpeccy+'s Pentagon 1024 has a 7 MHz turbo (Alt+T): the processor twice as fast, the frame and
 the beam the same. Before, the program did not know: a cycle of 2 frames ended before the first
 INT, the HALT took that one, and the game ran up to 95 of its frames a second.
@@ -123,8 +126,6 @@ Where cycles of 1 are late again and again (the user's Scorpion ZS 256 Turbo+ at
 
 The start was then moved 2 000 ticks earlier (`PIC1_AT` 77 000; the Scorpion's 1 000: `PIC1_AT` less 19 200). What the sprites and the new lines leave of the work's spread is shared by many routines (the score's digits, the river's decorations, collisions, the banks), none of them a tenth of it, so a few counts give no better guess of the work; with as few torn pictures (0.2%) the start can be no earlier. Late cycles of 1 at 7 MHz, the made-up player from bridge 50 (3 000 frames): the Pentagon 1024 30 → 17, the Scorpion 19 → 14.
 
-With a Pentagon's frame (the Pentagon 1024 SL at 7 MHz) and at 14 MHz a cycle of 1 now draws its picture at its INT, ahead of the beam (`gf_ahd`; `sb_frame`: the frame's work first, then HALT): the rows from the top down are quicker than the beam (~250 ticks a row against its 448), and the sprites are drawn by their rows: rows 31, 63, 95, 119 and 143 jump to `sd_stub` (`sb_patch`: their blocks' LD IY), which draws those that end by then (`spr_draw`'s window: `.lo`, `.span`), the rest at `pp_end`. No wait to guess, the work after the picture well inside the frame. A late cycle (an INT in its work) waits for the next INT; one alone (`GF_OK` on time since the last) brings no cycle of 2, a second within them cycles of 2 as before (`GF_ADV` is gone). The Scorpion ZS 256 Turbo+ keeps the cycle behind the beam: its turbo's memory waits make the picture as slow as the beam. At 7 MHz from bridge 50 (3 000 frames, `-stress` / the made-up player) the Pentagon 1024: 50.0 / 50.0 pictures a second, no late cycle (were 48.1 / 47.7 with 27 / 22), every picture ahead of the beam by 8 300 ticks at least; in colour (`PNCOLOUR=1`, its colours' rows ~14 000 ticks more) `-stress` 49.3 with 15 late, ~1% of the pictures with a sprite drawn after the beam reached its first row.
-
 The speed cannot be told from a cycle's ticks: a cycle of 2 at 3.5 MHz and one of 1 at 7 have
 the same ticks to their INT, and the first INT of a cycle of 2 is lost in the picture (the
 interrupts off). So it is measured: a frame counted from one INT to the next, at the start
@@ -145,10 +146,92 @@ at 7 MHz was made the sign of a faster turbo.
 
 The Scorpion ZS 256 Turbo+ (`PNMACHINE=SCORPTP`): 316 lines a frame, its beam on screen 14 404
 ticks after the INT, as the 128K's (its count from INT to INT is a 128K's: its waits are those).
-Its turbo waits on the ports (the AY's writes, many a frame), so the work is longer: its own fit
+Its turbo waits on every RAM access while the beam is on the screen (*Memory waits*, below), so
+the work is longer: its own fit
 (`PIC1_128`: `PIC1_AT` less 19 200; 2 500 a sprite, 7 000 a line), 49.4-50.0 pictures a second
 at 7 MHz, before 35.9-45.5. Its turbo switched on before a game starts is taken at that game's
 reset.
+
+## The turbo build (two screens)
+Behind the beam a picture every frame at 7 MHz has its river's last row written only ~107 000 of
+the frame's 143 360 ticks after the INT, and the start of the picture must be guessed from the
+work before it. The turbo build (`BUILD_TURBO`, `cfg.inc`: `PN_TWO_SCREENS`, `PN_RING_8000`,
+`PN_SPR_PLAIN`) draws into the screen not shown (screen B, bank 7 at $C000, while A is shown,
+then A) and shows it from the next INT (`pic_flip`, in `gf_mid`'s wait): no beam, no wait, a
+picture any time in the frame, never torn.
+
+- **Room.** Screen B is bank 7, seen only at $C000, where the 128K build keeps the lines' code
+  (bank 6) and the sprites' pictures (banks 7, 3, 4: ~27 KB made moved). So whatever a picture
+  needs went elsewhere: the lines' ring to the page $8000 ($8A77-$B3FF, 10 633 bytes, over the
+  start's code; the IM 2 table to $5B00: the turbo machines have no snow), the line builder to
+  bank 4 (`lm_*.asm`, `late_*.asm`), the panel's code to bank 3 (`panel_put.asm`), the colours'
+  code (`colour_a.asm`, `AT_SLOTS` 32 × 65) and the sprites' drawing (`spr_draw7`) into bank 7
+  past screen B. Bank 7: screen B $C000-$DAFF, the maps $DB00, the pictures unmoved (`u1`, `u2`,
+  `u4`, `ppl`, `pmis`), the tank's frames, `spr_draw7` ($EB18), the colours' code, ~200 bytes
+  free.
+- **The river's rows** are pushed through $C000 for both screens: `pd_rows` (in the page $8000)
+  puts bank 5, screen A, at $C000 for A's rows and keeps bank 7 for B's; the blocks' `LD SP` are
+  $C000 and on; the last block goes to `pd_end` (bank 7 again, `pp_end`). Only the colours'
+  rows' 18 blocks are switched by the screen (`pt_swap`, ~5 300 ticks a cycle less than all 178).
+  The interrupts are on in the rows: `irq_pic` pushes only its return, into the row being pushed,
+  and the colours' rows' border is made black again after.
+- **The sprites** are kept as they are and moved while drawn (`spr_plain.asm`, the interrupts off
+  in it, `POP` on the pictures): a single's row (2 bytes, the jets' too) by `POP DE` moved in E,
+  D, A (right by n < 5, else left by 8 − n), a double's (3) by `POP DE`, `DEC SP`, `POP AF`
+  (AF' the third's part), a quadruple's (6) by 3 `POP BC` through the shift tables (`HT`), the
+  tank's (its mask and picture, 3 bytes each) by `POP`, moved in E, D, C, A by a step chain
+  entered at its shift, AND NOT then OR. The rows go down by `INC H` and are counted by the
+  character (`DJNZ`, `.nx` at its end). Nothing past the screen's edges: an object past the
+  right one `.redge`, the tank by its bytes on the screen only (its row's stores entered and left
+  where the edge is: `.tktab`), the bullet `.rbe`. `spr_draw7` with the full-speed player from
+  bridge 50: 29 400 ticks a picture with the shift tables, 26 300 now.
+- **The panel** is drawn into screen A (`panel_put.asm`, both builds: each character's rows by
+  `INC D`, the rows' places constants); the positions changed are marked in `pn_bits` (8 bytes,
+  a bit each; the needle a bit of `pn_any`) and copied to B by `pn_copy` (bank 7), before B is
+  shown (`pic_flip`). Copying the whole panel (~24 500 ticks) was most of the late cycles.
+- **The cycle**: the frame's work, the picture, then `gf_mid` waits for the INT by `HALT` (the next
+  picture's blocks to its screen meanwhile: `pic_next`) and shows the picture. A late cycle of 1
+  is followed by cycles of 2 (more and more of them while late ones come again: the back-off);
+  past `GF_TWOS` (8) of them cycles of 2 for good (`GF_STAY`): a steady 25 pictures a second
+  where 50 do not fit, not 50 and 25 in turn. The speed measured again starts over.
+- **Heavy frames** (the full-speed made-up player from bridge 80, 60 000 frames; work of 130 000
+  ticks or more against the rest): +27 000 ticks, of it the sprites +10 400 (14-16 on the screen
+  against 10, the tank in nearly all of them, often past an edge), the objects' entries and tests
+  +4 800, the new river lines +3 300 (two a frame, both with a decoration), the colours' rows
+  +1 500. A tank costs ~5 200 ticks (~10 rows on the screen, ~440 each: its stores ~270, its
+  moving ~130); past an edge its rows went through a buffer (+268 a row), now its bytes on the
+  screen only: the heaviest frame 141 500 → 139 700 ticks. The decorated lines' runs (~140 ticks
+  a line through `cq_bank` for nothing) and `ds_obj` (~370 a slot) leave ~0.2K each to win.
+- **On the Pentagon 1024 SL at 7 MHz** no cycle late in 110 000 frames from bridge 80 at full
+  speed; 50.0 pictures a second in every run measured (README.md), at 14 MHz too.
+
+## Memory waits on the turbo machines
+"7 MHz" runs as fast as its memory lets it:
+
+- **Pentagon 1024 SL** (Xpeccy+'s): no waits at 7 MHz.
+- **Scorpion ZS 256 Turbo+**: its memory (41256, screen included) is shared with the video,
+  4 cycles of the memory to 8 dots. Its turbo's PLD (`turbo.jed`, TURBO 15.3, in
+  [romychs/Scorpion256TPlus](https://github.com/romychs/Scorpion256TPlus)) runs the processor
+  off the 7 MHz dot clock and holds WAIT on a RAM access (not the ROM's) till `RAS_` is in its
+  free phase, and on the screen's lines `H1` too: one dot in four there, one in two on the border;
+  each I/O access waits too, and while INT is up the turbo is off. At 3.5 MHz the processor's
+  accesses fall into its free phases by themselves. Xpeccy+ models it from that repository
+  (`hardware/scorpion.c`, `scotp_cont`). The turbo build's work there is ~12% more than on the
+  Pentagon 1024 and the frame 70 784 × 2 ticks: 47.5 pictures a second from bridge 80.
+- **ATM Turbo 2+** (v7.10's schematic): its memory is 16 bits wide (two rows of 8 565RU7, `WE0`,
+  `WE1`, their data latched by D40-D44), a cycle every 4 ticks of 14 MHz (D15 from `F1`), the
+  processor's clock (`FZ`) from the same register. In turbo a RAM access (`RAMCS`, not a refresh)
+  sets D69, which holds WAIT; the request is taken at the next cycle's boundary (D68 by `R`), that
+  cycle is the processor's (`DIS`), and `WRES` (`R` OR `DIS`) clears it; refreshes go to the video.
+  So it waits only for its memory's next cycle, 0-1 ticks or 1-2 (the gates' delays decide; one
+  polarity was taken by what the circuit must do). The frame is 69 888 × 2 ticks. Measured on the
+  Pentagon's core with its frame and waits (`PNMACHINE=ATMTP`, the full-speed player from bridge
+  80, 20 000 frames): no waits 50.0 pictures a second; 0-1 ticks (0.34 an access, 8% of the
+  ticks) 29.7, the program choosing cycles of 2 at its start; the video keeping one cycle in four
+  besides 46.5; 1-2 ticks (29%) ~24, the speed taken for a slower class and the game too quick
+  (69-73 of its frames a second). The speed's measuring is not steady with memory waits: for
+  later. Xpeccy+'s ATM Turbo 2+ has no turbo waits. The program does not switch any turbo on:
+  the user does, before loading.
 
 ## The river
 - **A line's picture** (`render_line`, at `push_line`): `rl_make` takes the line's numbers (its
@@ -230,7 +313,9 @@ reset.
 all of them 10 a frame after a reset; `char_put` puts a character 12 dots wide at its place in
 screen A, 8 rows without a loop: an even one from a byte (`pn_wfont`, made wide at the start in
 bank 3, `pn_widen`, each dot by 2, 1, 2, 1…), an odd one from a byte's middle (`pn_wofont`: the
-same moved 4 dots at the start): ~1 000 ticks, ~1 900 before. `needle_put` the fuel's needle by
+same moved 4 dots at the start), each of its rows the next by `INC D`, the character row's end
+at its known place (`panel_put.asm`, `PN_CROSS`; the rows' places constants): ~820 ticks (~950
+with a row's address worked out, ~1 900 before the characters were made wide). `needle_put` the fuel's needle by
 OR, keeping the 20 bytes under it (`pn_under`); when it moves `needle_off` puts them back (the
 gauge's characters were drawn again before: ~1 200 ticks a move less, ~3 400 at a character's
 edge). The needle is drawn again only when it moves and after all the panel is drawn (taken
@@ -249,9 +334,11 @@ only while the tone is high, so it rumbles at about the pitch the Atari's does. 
 game's frames, only the registers that changed are put out (`ay_out`, `ay_shown`).
 
 ## The start and the disk
-- **The disk** (`tools/mktrd.py`): `RIVERRAI.B` (BASIC: loads the next file and starts it),
-  `RIVERRAI.C` (the program, bank 0 and bank 4's code packed by `lz_pack.lua`), and with your
-  ROM `RIVERRAI.D`. `.scl` or `.trd`.
+- **The disk** (`tools/mktrd.py`): `RIVERRAI.B` (BASIC), `RIVERRAS` (the speed test,
+  `tools/pndetect.py`: a frame counted at $8000, 35 ticks a count), `RIVERRAI.C` (the 128K
+  build: the program, bank 0 and bank 4's code packed by `lz_pack.lua`), `RIVERRAT` (the turbo
+  build, packed the same way), and with your ROM `RIVERRAI.D`. BASIC runs the test: a count of
+  3 000 or more (7 MHz and up) loads `RIVERRAT`, else `RIVERRAI.C`. `.scl` or `.trd`.
 - **Unpacking** (`unpack.asm`): RIVERRAI.C is loaded below the program's end; the unpacker
   copies itself to $6000 and unpacks bank 0 first, then the program over the file.
 - **The cartridge** (`load_rom.asm`): through TR-DOS (#3D13): drive A, then B, the catalog read,
@@ -259,7 +346,9 @@ game's frames, only the registers that changed are put out (`ay_out`, `ay_shown`
   TR-DOS's question (its way to BASIC hooked). Without it: a message, then again after a key.
   The OS font it needs is loaded over tables filled only once the river runs.
 - **The tape** (`tools/mktap.py`, built with `-DTAPE`): the BASIC loader (`CLEAR`, `LOAD "" CODE`,
-  `RANDOMIZE USR`) and the packed program, as on the disk; the cartridge from the tape
+  `RANDOMIZE USR`), "Speed" (the test), the 128K build's packed program, the turbo build's
+  (`-DTAPE -DBUILD_TURBO`), loaded over it at 7 MHz or more, else passed over by the 128K
+  build's cartridge loading; the cartridge from the tape
   (`load_tap.asm`: the ROM's LD-BYTES, the next block 8192 bytes long, a header before it passed
   over). `tools/rom2tap.py` adds your ROM to a tape, `tools/rom2trd.py` to a disk (TRD or SCL). While the program loads all is black (`BORDER 0`, `PAPER 0`, `INK 0`, `CLS`, `POKE 23624,0`: the "Bytes:" unseen too); while it waits for the cartridge, a message on blue ("Insert the cassette with the cartridge River_Raid.rom"), then black again till the first picture (`pncheck`'s `PNTAPSHOT=prefix`: the screen every 100 frames).
 - **The start's work**: the sprites' pictures, the panel's characters, the decorations made
@@ -336,9 +425,9 @@ words by `PUSH AF` (0); the panel's numbers checked against what is shown before
 the colours' rows' loop by DJNZ; `dh_lists`' sprites' ends unrolled.
 
 ## Tried and dropped
-- **Two screens** (drawn into B while A is shown, swapped at an INT): what the port had
+- **Two screens at 3.5 MHz** (drawn into B while A is shown, swapped at an INT): what the port had
   before. From bridge 5: 23.1 pictures and 45.9 game frames a second; one screen then: 23.2 and
-  46.1.
+  46.1. The turbo build has them (above): at 7 MHz the beam is the bigger cost.
 - **Drawing in the INT** after a fixed wait of ~25 000 ticks: 21.8 and 43.4.
 - **Making the new lines' code in the wait**: a line takes 4 000-9 500 ticks, and nothing tells
   how many have passed, so at most 2 lines fit with ~10 000 still waited.

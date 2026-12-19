@@ -9,13 +9,24 @@ TS-Conf's ports in `src/` ([the main page](../README.md)), shown the Pentagon's 
 Spectrum's own screen, in colour (by the attributes) or black and white. 50 Hz: the machine's
 frame.
 
-One disk, `river_raid.scl` (TR-DOS): `RUN "RIVERRAI"`. The program finds your cartridge itself:
-the file `RIVERRAI.D` on drive A or B (below).
+Two builds of it: the 128K build (3.5 MHz: the Pentagon 128, the ZX Spectrum 128K and +2) draws
+its picture into the one screen behind the beam; the turbo build (7 or 14 MHz: the Pentagon 1024
+SL, the Scorpion ZS 256 Turbo+, the ZX Evolution) draws into the screen not shown and shows it at
+the next INT, a picture every frame (below). Both are on the disk and on the tape: a speed test
+at the start loads the one that fits. Switch the turbo on before you load.
 
-One tape, `river_raid.tap`, for the ZX Spectrum 128K and +2 (the 128 menu's Tape Loader): the
-same program, which tells the machine at the start by its frame's length and draws the picture
-by its beam. The cartridge goes on the tape after the game as a CODE file (`tools/rom2tap.py`
-adds it; `tools/rom2trd.py` puts it on a disk).
+One disk, `river_raid.scl` (TR-DOS): `RUN "RIVERRAI"`. BASIC loads `RIVERRAS`, the speed test
+(a frame counted at $8000), and then `RIVERRAT` (the turbo build) at 7 MHz or more, else
+`RIVERRAI` (the 128K build). The program finds your cartridge itself: the file `RIVERRAI.D` on
+drive A or B (below).
+
+One tape, `river_raid.tap`, for the ZX Spectrum 128K and +2 (the 128 menu's Tape Loader) and the
+turbo machines: the speed test first, then the 128K build, then the turbo build, loaded over it
+at 7 MHz or more (an emulator's fast loading, or a board loading with its turbo on); at 3.5 MHz
+the 128K build passes the turbo build's block over (on a real 128K about 100 s more of tape). The
+128K build tells the machine at the start by its frame's length and draws the picture by its
+beam. The cartridge goes on the tape after the game as a CODE file (`tools/rom2tap.py` adds it;
+`tools/rom2trd.py` puts it on a disk).
 
 How it is done and what was found, with numbers: [NOTES.md](NOTES.md). The source routine by
 routine: [CODE.md](CODE.md). How the game works on all the machines, for everyone:
@@ -28,20 +39,25 @@ routine: [CODE.md](CODE.md). How the game works on all the machines, for everyon
   The river is 240 dots wide (the Atari's 160 colour clocks 1.5 times as wide: a clock 2 dots,
   then 1) and 160 rows high; the panel's 32 rows are under it. A picture every 2 of the game's
   frames, 25 a second, or every 3 while 2 do not fit (16.7 a second): the game keeps the Atari's
-  speed.
-  Faster than 3.5 MHz (the Pentagon 1024's 7 MHz turbo, the ZX Evolution's 14) a picture every frame, 50 a second, and
-  every 2 while 1 does not fit.
-- No second screen: each picture is drawn into the screen shown, behind the beam (a row only
-  after the beam has read it, and done before the beam reads it again a frame later), with the
-  interrupts off: first the colours' rows, then the river's, then the sprites. No tearing, no
-  flicker.
+  speed. The turbo build: a picture every frame, 50 a second, and every 2 where 1 does not fit
+  (where cycles of 1 keep being late, cycles of 2 for good: a steady 25).
+- The 128K build has no second screen: each picture is drawn into the screen shown, behind the
+  beam (a row only after the beam has read it, and done before the beam reads it again a frame
+  later), with the interrupts off: first the colours' rows, then the river's, then the sprites.
+  No tearing, no flicker.
+- The turbo build has two: the picture goes into the one not shown (screen B, bank 7, while A is
+  shown, then A), the same order, and is shown from the next INT; no wait for the beam. The
+  panel is drawn into A and copied to B by the characters that changed.
 - The river: each line is made once, when the game makes it, into code that pushes its 30 bytes
-  (`LD DE,nn` / `PUSH DE`, black by `PUSH BC`), kept in a ring in bank 6. A picture runs the 160
-  lines' code, one row each. The colours' rows (8 lines each) are code made the same way.
+  (`LD DE,nn` / `PUSH DE`, black by `PUSH BC`), kept in a ring (bank 6; the turbo build's in the
+  page $8000, seen whichever screen is at $C000). A picture runs the 160 lines' code, one row
+  each. The colours' rows (8 lines each) are code made the same way.
 - The objects, the plane, its bullet, the tank and the missiles go over the river by OR (the
-  jets by XOR, the tank by its mask: seen on any pattern). Their pictures are made at the start,
-  already wide and moved right 0-7 dots (banks 7, 3 and 4), and drawn row by row, left to right
-  and back in turn. The fuel depot and the plane always by their thicker picture, the balloon by
+  jets by XOR, the tank by its mask: seen on any pattern). Their pictures are made wide at the
+  start; the 128K build makes them moved right 0-7 dots too (banks 7, 3 and 4) and draws them row
+  by row, left to right and back in turn; the turbo build keeps them unmoved by screen B in bank 7
+  and moves each row while drawing it (in registers, read by `POP`), nothing past the screen's
+  edges. The fuel depot and the plane always by their thicker picture, the balloon by
   one with thin ropes on both sides, the bullet always 2 dots wide, the bridge dithered (darker
   than the road), not black.
 - The decorations (houses, roads, mountains) are in the river line's picture itself.
@@ -54,17 +70,17 @@ routine: [CODE.md](CODE.md). How the game works on all the machines, for everyon
 - The controls: Q A O P, Space or M to fire, Enter START, G SELECT, H pause, C colour or black
   and white, T the frame's work on the border; a Kempston joystick (port $1F).
 
-Speed, on Xpeccy+'s Pentagon and ZX Spectrum 128K, in colour (the game's frames a second, of the
-Atari's 50; pictures a second, of 25; the start's time counts in the first two; the made-up
-player cannot crash):
+Speed of the 128K build, on Xpeccy+'s Pentagon and ZX Spectrum 128K, in colour (the game's
+frames a second, of the Atari's 50; pictures a second, of 25; the start's time counts in the
+first two; the made-up player cannot crash):
 
 | run | Pentagon: game | pictures | 128K: game | pictures |
 |---|---|---|---|---|
 | the attract mode, 3 000 frames | 47.5 | 24.8 | 47.3 | 24.9 |
-| full speed, always firing, from the start (`-stress`), 3 000 frames | 47.5 | 24.7 | 47.3 | 24.7 |
-| the made-up player from bridge 1, 9 000 frames | 49.1 | 24.9 | 49.0 | 24.6 |
-| the made-up player from bridge 5, 15 000 frames | 49.4 | 24.7 | 49.3 | 24.1 |
-| the made-up player from bridge 80, 30 000 frames | 49.6 | 23.1 | 49.5 | 21.4 |
+| full speed, always firing, from the start (`-stress`), 3 000 frames | 47.4 | 24.7 | 47.1 | 24.1 |
+| the made-up player from bridge 1, 9 000 frames | 49.1 | 24.8 | 49.0 | 24.6 |
+| the made-up player from bridge 5, 15 000 frames | 49.4 | 24.7 | 49.3 | 23.9 |
+| the made-up player from bridge 80, 30 000 frames | 49.6 | 23.1 | 49.5 | 21.1 |
 | `-stress` from bridge 80, 30 000 frames | 49.3 | 19.5 | 49.5 | 17.6 |
 
 When a picture's work does not fit into 2 frames, the next cycles take 3 frames each while the
@@ -73,39 +89,69 @@ of bridges 1-20 (the made-up player's seeds 1-24, 18 500 frames each): on the Pe
 cycles of 3 of 220 211, 173 of the game's frames lost in all; on the 128K 13 240 and 603. Of a
 cycle's work the river's lines' code is a quarter (~37 000 ticks), drawing the sprites ~13 400.
 
-At 7 MHz (Xpeccy+'s Pentagon with the turbo on, `PNTURBO=2`), 3 000 frames each, pictures a
-second of 50: the attract mode 50.0; the made-up player from bridge 1 49.8, from bridge 20 49.3;
-`-stress` from bridge 20 49.2, from bridge 50 47.8; the game 48.6 in all (the start's time
-counted). At 14 MHz (`PNTURBO=4`) 50.0 on all of these, `-stress` from bridge 50 too (the
-made-up player's 49.8-49.9: a frame each reset to measure the speed); the game 49.1-49.3. Every
-picture behind the beam, on the 128K too. The speed is measured at the start, again once in each
-reset (a crash, a new game), when cycles of 2 (at 14 MHz cycles of 1) keep running late, and at
-7 MHz when a cycle of 1 is longer than its frame: the turbo switched down or from 7 to 14 is
-seen within a few frames, switched on from 3.5 MHz at the next crash. On Xpeccy+'s Scorpion ZS
-256 Turbo+ at 7 MHz (`PNMACHINE=SCORPTP`) 49.4-50.0 on all of these.
+The turbo build (pictures a second, of 50; the made-up player cannot crash; 3 000 frames, the
+start's time counted in the game's 49.1-49.5; from bridge 80 20 000 frames):
 
-Memory: $4000 screen A, the variables and the stack; $6000 the Atari's RAM ($0000-$1FFF of
-it) with the port's tables in its holes; $8000 the program (bank 2; the code the start does
-not need copied over the start's code at its end, the sprites' drawing at $A000, the cartridge
-at $A000-$BFFF, its data used from $B48D); at $C000 the game (bank 0), the river lines' code
-and the colours' rows (bank 6), the sprites' pictures (banks 7 and 3), the tank's frames and
-the code copied at the start (bank 4), the decorations (bank 1).
+| run | Pentagon 1024 SL, 7 MHz | at 14 MHz | Scorpion ZS 256 Turbo+, 7 MHz |
+|---|---|---|---|
+| the attract mode | 50.0 | 50.0 | 50.0 |
+| the made-up player from bridge 1 | 50.0 | 50.0 | 50.0 |
+| the made-up player from bridge 20 | 50.0 | 50.0 | 49.9 |
+| `-stress` from bridge 20 | 50.0 | 50.0 | 49.8 |
+| `-stress` from bridge 50 | 50.0 | 50.0 | 45.2 |
+| the made-up player from bridge 80 | 50.0 | 50.0 | 47.5 |
+
+On the Pentagon 1024 SL at 7 MHz no cycle is late: a frame's work is ~82 000-107 000 ticks of
+143 360 on average, the heaviest of 60 000 frames at full speed from bridge 80 (to bridge 136)
+139 700. The Scorpion's turbo waits on every RAM access while the beam is on the screen (its
+PLD: below), so its work is ~12% heavier and its heaviest frames do not fit: 97 late cycles of 1
+in 20 000 frames from bridge 80. Its late cycle's INT can also come while the sprites are drawn
+with the interrupts off, and is lost: the game's frames a second 44.6 with `-stress` from bridge
+50 (for later).
+
+The speed is measured at the start, again once in each reset (a crash, a new game), when cycles
+of 2 (at 14 MHz cycles of 1) keep running late: the turbo switched down or from 7 to 14 is seen
+within a few frames, switched on from 3.5 MHz at the next crash. Where cycles of 1 keep being
+late the turbo build goes to cycles of 2 for good (a steady 25 pictures a second rather than 50
+and 25 in turn).
+
+"7 MHz" is not the same on every machine: the Pentagon 1024 SL (as Xpeccy+ has it) runs its turbo
+with no waits; the Scorpion ZS 256 Turbo+ (its PLD `turbo.jed`, 15.3) holds WAIT on a RAM access
+till the video leaves the memory free: one dot in four on the screen's lines, one in two on the
+border; the ATM Turbo 2+ (v7.10's schematic) waits for its memory's next cycle (every 2 dots),
+how many ticks the gates' delays decide (`PNMACHINE=ATMTP`, below); its frame is also the
+shortest, 69 888 ticks at 3.5 MHz. The frames: the Pentagon 71 680, the Scorpion Turbo+ 70 784
+(316 lines).
+
+Memory (the 128K build): $4000 screen A, the variables and the stack; $6000 the Atari's RAM
+($0000-$1FFF of it) with the port's tables in its holes; $8000 the program (bank 2; the code the
+start does not need copied over the start's code at its end, the sprites' drawing at $A000, the
+cartridge at $A000-$BFFF, its data used from $B48D); at $C000 the game (bank 0), the river lines'
+code and the colours' rows (bank 6), the sprites' pictures (banks 7 and 3), the tank's frames and
+the code copied at the start (bank 4), the decorations (bank 1). The turbo build: the IM 2 table
+at $5B00; the river lines' ring in the page $8000 ($8A77-$B3FF) beside the program; bank 7 screen
+B, the sprites' pictures and maps, the tank's frames, the sprites' drawing, the colours' code;
+bank 4 the line builder, bank 3 the panel's code and characters, bank 1 the decorations.
 
 These commands run in `src/pentagon/` (from the top: `make -C src/pentagon …`; `make deps` at
 the top):
 
-    make            build/river_raid.scl: the game on a TR-DOS disk image (RUN "RIVERRAI"),
-                    no cartridge on it
+    make            build/river_raid.scl: the game on a TR-DOS disk image (RUN "RIVERRAI"), both
+                    builds and the speed test, no cartridge on it; and make tap's tape
     make trd-rom    build/river_raid_rom.trd: the same with your ROM on it (RIVERRAI.D): yours
                     only, keep it to yourself
     make check      runs the test build on Xpeccy+'s Pentagon and compares it with the C++
                     port after every frame (FRAMES=... how many, 3000 by default), then boots
-                    the disk with your ROM on it (Xpeccy+'s Pentagon ROMs and TR-DOS 5.04T)
-    make tap        build/river_raid.tap: the game on tape (the ZX Spectrum 128K, +2), no
-                    cartridge on it
+                    the disk with your ROM on it (Xpeccy+'s Pentagon ROMs and TR-DOS 5.04T), on
+                    the Pentagon and on the Pentagon 1024 SL at 7 MHz (the turbo build's)
+    make tap        build/river_raid.tap: the game on tape (the ZX Spectrum 128K, +2, and the
+                    turbo machines), no cartridge on it
     make tap-rom    build/river_raid_rom.tap: the same with your ROM on it: yours only
     make check128   the test build on Xpeccy+'s ZX Spectrum 128K against the C++ port, then
-                    the tape with your ROM played there (its 128K ROMs)
+                    the tape with your ROM played there (its 128K ROMs), then fast loaded at
+                    7 MHz (the turbo build's)
+    make turbo      the turbo build alone and its test build (build/turbo/build)
+    make check-turbo  its run on Xpeccy+'s Pentagon 1024 SL and Scorpion ZS 256 Turbo+ at 7 MHz
 
 The .scl is also built on GitHub (the workflow `build`: its artifact). The cartridge: put
 River_Raid.rom (8192 bytes) on the disk in drive A or B as the file `RIVERRAI.D` (its name and
@@ -115,18 +161,29 @@ again. Until the first picture the screen is black.
 
 `build/tools/pncheck` also plays: `-bot N` (the made-up player), `-stress`, `-start N`; PNBRIDGE=n
 (every game from bridge n), PNGHOST=1 (the plane cannot crash), NXGAME=n; PNPROF, PNSLOW,
-PNOVER=file (where the time goes: `tools/slow.py`, `tools/over.py`), PNCYC=file (each cycle's
-frames and work: `tools/cycles.py` compares two builds cycle by cycle), PNBEAM=file (each picture's
-writes against the beam: `tools/beam.py`), PNCOLOUR=n (colour and black and white in turn every n
-frames), PNLINES=file, PNWAV/PNWAVCPP=file (the AY's sound and the C++ port's, to listen to), PNSPR
-(the sprites' entries at the end). `pncheck -trd disk build frames out.ppm` boots a disk.
-`PNMACHINE=ZX128` runs it all on the 128K; `pncheck -tap tape build frames out.ppm` plays a tape
-there.
+PNOVER=file (where the time goes: `tools/slow.py`, `tools/over.py`; PNLONG=n: the cycles longer
+than n frames, 1 for the turbo build), PNCYC=file (each cycle's frames and work: `tools/cycles.py`
+compares two builds cycle by cycle), PNBEAM=file (each picture's writes against the beam:
+`tools/beam.py`), PNCOLOUR=n (colour and black and white in turn every n frames), PNLINES=file,
+PNWAV/PNWAVCPP=file (the AY's sound and the C++ port's, to listen to), PNSPR (the sprites' entries
+at the end). `pncheck -trd disk build frames out.ppm` boots a disk. `PNMACHINE=ZX128` runs it all
+on the 128K; `pncheck -tap tape build frames out.ppm` plays a tape there (PNTAPEFLASH=1: loaded
+at once, the turbo on from the start).
 
-PNTURBO=2: the turbo on (the processor twice as fast, the frame the same); PNTURBOAT=f:m:
-switched to m at the game's frame f, the speed and the cycles as the program sees them printed
-when they change. PNMACHINE=P1024 or SCORPTP: Xpeccy+'s Pentagon 1024 SL or Scorpion ZS 256
-Turbo+, their turbo the board's (set after the reset).
+PNTURBO=2: the turbo on (the processor twice as fast, the frame the same; 4: 14 MHz);
+PNTURBOAT=f:m: switched to m at the game's frame f, the speed and the cycles as the program sees
+them printed when they change. PNMACHINE=P1024 or SCORPTP: Xpeccy+'s Pentagon 1024 SL or Scorpion
+ZS 256 Turbo+, their turbo the board's (set after the reset); PNMACHINE=ATMTP: the ATM Turbo 2+'s
+frame and turbo waits on the Pentagon's core (PNATMWAIT=bv: b 0 or 1 waits more an access, v 1
+the video keeping one cycle in four on the screen's lines; n none). With the turbo build pncheck
+also checks that every sprite's store is in its place and that screen B's panel is A's when it is
+shown.
+
+Each frame's work: PNFRAMES=file (a line a frame: the work, the lines' code's ticks, pictures,
+cycles; PNCOUNT=name@bank,...: the calls of each too), PNHEAVY=n with PNFRAMEPROF=file (the ticks
+at each address in the frames of n or more apart from the rest; PNFRAMEFROM=n from frame n on).
+The screens: PNSHOT=prefix (the screen shown every PNSHOTN frames), PNSHOTHASH=file (each frame
+its hash; PNHASH31=1: but column 31, under black), PNTAPSHOT=prefix (while a tape loads).
 
 PNOVLO/PNOVHI (more pictures in PNOVER), PNPHASE=1 (PNOVER's ticks by the cycle's part too),
 PNSPRB=1, PNSND=1, PNSKIP=1 (what leaving work out could save at best: the sprites' bytes over

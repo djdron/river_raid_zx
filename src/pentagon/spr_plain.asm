@@ -1,11 +1,14 @@
 ; The sprites over the river with their pictures not moved (cfg.inc's PN_SPR_PLAIN; bank 7 at
 ; SPR_DRAW_AT, past the pictures: river_raid.asm unpacks it there; render.asm's spr_draw puts
 ; bank 7 in and comes here): spr_tab's entries that are on, in its order, as spr_draw.asm's,
-; each row's bytes moved right by the entry's shift as they are put: a byte's dots by
-; display_hits' tables (HT_LO + s: the byte moved, HT_HI + s: what it leaves for the next; s 0:
-; HT_IDENT, HT_ZERO), the spill in IYL, by OR (the jets by XOR; the tank: its mask by AND NOT,
-; then its picture by OR). Nothing past the screen's edges: an object past the right one by
-; .redge, the tank past either by its bytes on the screen only, the bullet's by .rbe. IX, IY spent
+; each row moved right by the entry's shift as it is put, the interrupts off, SP on the
+; picture (POP): a single's and a jet's row (2 bytes) and a double's (3) moved in registers
+; (SP_ROW2, SP_ROW3), a quadruple's (6) by display_hits' tables (HT_LO + s: the byte moved,
+; HT_HI + s: what it leaves for the next; the spill in IYL: SP_BYTE, SP_QB), the tank's (its
+; mask, its picture) in registers by its step chains; by OR (the jets by XOR; the tank: its mask
+; by AND NOT, then its picture by OR). Nothing past the screen's edges: an object past the right
+; one by .redge, the tank past either by its bytes on the screen only, the bullet's by .rbe.
+; IX, IY spent
 
 ; a byte from BC moved (IXH's page) with the spill before it by op into the screen (HL), then
 ; its own spill (IXL's page) into IYL
