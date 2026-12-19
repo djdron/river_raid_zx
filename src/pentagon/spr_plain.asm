@@ -386,8 +386,10 @@ spr_draw7:
 	ld b,d
 	ld c,e
 	jp (ix)
-2:	ld a,(sp_s)			; the others by the shift's pages
+2:	ld a,(sp_s)			; the others by the shift's pages, their rows by POP
 	call .pages
+	ld (.w6sp + 1),bc
+.w6sp	ld sp,0
 	jp .w6
 .or0	SP_ROW2 or, 0, .or0
 .or1	SP_ROW2 or, 1, .or1
@@ -413,12 +415,43 @@ spr_draw7:
 .d5	SP_ROW3 5, .d5
 .d6	SP_ROW3 6, .d6
 .d7	SP_ROW3 7, .d7
-.w6	ld iyl,0			; quadruple: 6
-	rept 6
-	SP_BYTE or
+	macro SP_QB r			; (.w6's) SP_BYTE's from R
+	ld e,r
+	ld d,ixh
+	ld a,(de)
+	or iyl
+	or (hl)
+	ld (hl),a
+	inc l
+	ld d,ixl
+	ld a,(de)
+	ld iyl,a
+	endm
+.w6	ld iyl,0			; quadruple: 6 (by POP BC)
+	rept 3
+	pop bc
+	SP_QB c
+	SP_QB b
 	endr
 	SP_LAST or
-	SP_DOWN 6, .w6
+	ld a,l
+	sub 6
+	ld l,a
+	inc h
+	ld a,h
+	and 7
+	jr nz,1F
+	ld a,l
+	add a,32
+	ld l,a
+	jr c,1F
+	ld a,h
+	sub 8
+	ld h,a
+1:	dec iyh
+	jp nz,.w6
+	ld sp,(sd_sp)
+	jp .entry
 .bl	ld a,(sp_s)			; the bullet (SE_W 2): its row's 3 bytes made (SE_LO, SE_HI,
 	ld d,a				; SE_PTR), every row's
 	ld a,(sp_h)
