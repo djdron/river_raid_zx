@@ -72,6 +72,17 @@
 	jp nz,lbl
 	jp .entry
 	endm
+; (singles', doubles') back N bytes, a line down: the next row at lbl while the character's
+; (IYH), else .nx (the next character's: IYL rows more)
+	macro SP_NEXT n, lbl
+	rept n
+	dec l
+	endr
+	inc h
+	dec iyh
+	jp nz,lbl
+	jp .nx
+	endm
 ; a single's row (2 bytes from BC) moved right by n (0..7) by op into the screen (HL): its 16
 ; dots with a third byte turned (DE, A), right (n < 5: O0 D, O1 E, O2 A) or left by 8 - n (A,
 ; D, E), the next row at lbl while there are (IYH)
@@ -102,7 +113,7 @@
 	ld a,d
 	op (hl)
 	ld (hl),a
-	SP_DOWN 0, lbl
+	SP_NEXT 0, lbl
 	else
 	rept 8 - n
 	sla e
@@ -119,7 +130,7 @@
 	ld a,e
 	op (hl)
 	ld (hl),a
-	SP_DOWN 2, lbl
+	SP_NEXT 2, lbl
 	endif
 	else
 	inc bc
@@ -130,7 +141,7 @@
 	inc bc
 	op (hl)
 	ld (hl),a
-	SP_DOWN 1, lbl
+	SP_NEXT 1, lbl
 	endif
 	endm
 
@@ -153,7 +164,7 @@
 	inc bc
 	or (hl)
 	ld (hl),a
-	SP_DOWN 2, lbl
+	SP_NEXT 2, lbl
 	else
 	ld d,a
 	ld a,(bc)
@@ -223,7 +234,7 @@
 	endif
 	or (hl)
 	ld (hl),a
-	SP_DOWN 3, lbl
+	SP_NEXT 3, lbl
 	endif
 	endm
 
@@ -387,6 +398,18 @@ spr_draw7:
 	inc e
 	ld a,(de)
 	ld ixh,a
+	ld (.nxj + 1),ix		; (.nx: on there)
+	ld a,h				; IYH: its rows in the first character (to its end: 8 - H
+	or $F8				; mod 8, or all), IYL: those after
+	neg
+	ld e,a
+	ld a,iyh
+	sub e
+	jr c,3F
+	ld iyl,a
+	ld iyh,e
+	jp (ix)
+3:	ld iyl,0
 	jp (ix)
 2:	ld a,(sp_s)			; the others by the shift's pages
 	call .pages
@@ -574,6 +597,28 @@ spr_draw7:
 	jr nc,1F
 	inc b
 1:	SP_DOWN 0, .redge
+; (SP_NEXT's) the next character's rows: up to 8 of IYL's (none: the next entry), on at the
+; entry's code (.nxj: the dispatch's)
+.nx	ld a,iyl
+	or a
+	jp z,.entry
+	ld a,l
+	add a,32
+	ld l,a
+	jr c,1F
+	ld a,h
+	sub 8
+	ld h,a
+1:	ld a,iyl
+	sub 8
+	jr c,2F
+	ld iyl,a
+	ld iyh,8
+	jr .nxj
+2:	add a,8
+	ld iyh,a
+	ld iyl,0
+.nxj	jp 0
 ; IXH, IXL: shift A's pages (0: the byte as it is, nothing left)
 .pages	or a
 	jr nz,1F
