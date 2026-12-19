@@ -582,12 +582,24 @@ gf_mid:	ld a,(gf_one)
 	jp z,.two
 	ld a,(ints)
 	ld b,a
-	ld hl,0
-	ei
 	ifdef PN_TWO_SCREENS
+	ei
 	or a				; (on time: the next picture's blocks to its screen now, in
 	call z,pic_next			; the wait, not in its cycle: render.asm)
-	endif
+	di				; the next INT (EI, HALT: none missed between)
+	ld a,(ints)
+	cp b
+	jr nz,1F
+	ei
+	halt
+1:	ld a,b
+	or a
+	jr nz,.late
+	call pic_flip			; (the INT just come; no INT missed: the interrupts on
+	jr .ontime			; in the picture, pic_two.asm)
+	else
+	ld hl,0
+	ei
 .count	inc hl
 	ld a,(ints)
 	cp b
@@ -595,10 +607,6 @@ gf_mid:	ld a,(gf_one)
 	ld a,b
 	or a
 	jr nz,.late
-	ifdef PN_TWO_SCREENS
-	call pic_flip			; (the INT just come; no INT missed: the interrupts on
-	jr .ontime			; in the picture, pic_two.asm)
-	endif
 	ld de,-2200
 	ld a,(gf_fast)
 	cp 2
@@ -613,6 +621,7 @@ gf_mid:	ld a,(gf_one)
 	add hl,de
 	jp c,gf_speed
 	jr .late
+	endif
 .ontime	xor a
 	ld (gf_late),a
 	ld hl,gf_ok			; (up to 255)
