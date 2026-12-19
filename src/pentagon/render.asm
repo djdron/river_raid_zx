@@ -212,37 +212,9 @@ dk_putb:
 	ifndef PN_RING_8000
 	include "lm_runs.asm"
 	endif
-; The tank's entry (sprites.asm's spr_players, bank 0; A its kind's frame 0-7): its frame
-; with its mask (tk_make's in TK_BANK: a row more above and below), drawn by it (SE_W 5)
-sp_tank:
-	ld e,a				; E: its frame's first row in TK_BANK (t)
-	ld d,0
-	ld hl,tk_t0
-	add hl,de
-	ld e,(hl)
-	push de
-	add a,10
-	call spr_players.frame
-	pop hl				; (L: t; the flags kept)
-	ret z
-	ld d,a
-	ld a,(TANK_Y)
-	add a,d
-	dec a
-	ld d,a
-	inc b
-	inc b
-	ld h,$82			; (sp_set: sp_tk's)
-	ld c,3
-	ld a,(TANK_X)
-	ld e,a
-	call sp_set
-	ld a,(ix + SE_ROW)		; (off: $FF)
-	inc a
-	ret z
-	ld (ix + SE_ROW),a		; (its row its picture's, a row below its mask's; spr_draw a row
-	ld (ix + SE_W),5		; up)
-	ret
+	ifndef PN_TWO_SCREENS		; (else in bank 0: river_raid.asm)
+	include "sp_tank.asm"
+	endif
 ; sp_set's for the tank (A its H: + 4 the odd clock's, L its first row's t): TK_AT +
 ; (8 p + s) TK_N 6 + 6 t
 sp_tk:	and 4
@@ -645,6 +617,32 @@ pn_copy:
 	inc ix
 	inc ix
 	djnz .place
+	ret
+	endif
+	ifdef PN_TWO_SCREENS
+; The picture's rows (pic_two.asm's at_pic, at_go: bank 7 in): screen A's through bank 5 at
+; $C000 too (the blocks' stack $C000 on: pp_make's), none of the blocks swapped; in them bank
+; 7's code not seen: here, and their end (pd_end: bank 7 again, then pp_end)
+pd_rows	ld a,(pt_hi)			; (bank 7's: $80 B, 0 A)
+	or a
+	jr nz,1F
+	BANK 5
+1:	ld hl,(pc_code)
+	ld bc,$FFFF			; (the lines' PUSH BC: black; PUSH AF: 0, the water's)
+	ld sp,pd_af
+	pop af
+	ret				; (pd_jpv: pic_start's first row's block)
+pd_end	ld sp,pd_af			; (an INT's return there, not in a screen: pd_af's guard)
+	BANK RING_BANK
+	jp pp_end
+; The INT in the picture's rows (the stack may be in the screen): counted, nothing pushed but
+; its return (AF' spent: none of the picture's), the interrupts left off
+irq_pic:
+	ex af,af'
+	ld a,(ints)
+	inc a
+	ld (ints),a
+	ex af,af'
 	ret
 	endif
 	assert high $ == high pad_at	; (ov_exp2 where it was: none past the padding)

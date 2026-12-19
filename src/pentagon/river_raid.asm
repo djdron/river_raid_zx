@@ -966,6 +966,9 @@ gf_mode:
 collide:
 	DS_LOOP 0
 	include "ds_obj.asm"		; (display's: bank 0 in)
+	ifdef PN_TWO_SCREENS
+	include "sp_tank.asm"		; (render.asm's: bank 0 in only)
+	endif
 	display "bank 0 end: ",$
 	assert $ <= $10000
 

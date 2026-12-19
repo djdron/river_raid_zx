@@ -237,7 +237,13 @@ pp_make:
 	add a,ROW_BYTES
 	ld (hl),a
 	inc hl
+	ifdef PN_TWO_SCREENS
+	ld a,d
+	or $80				; ($C000 on: both screens', render.asm's pd_rows)
+	ld (hl),a
+	else
 	ld (hl),d
+	endif
 	inc hl
 	ld (hl),$FD			; LD IY,nn: the next block, or pp_end
 	inc hl
@@ -246,7 +252,11 @@ pp_make:
 	ld a,c
 	inc a
 	cp RIVER_LINES
+	ifdef PN_TWO_SCREENS
+	ld de,pd_end			; (bank 7 again: render.asm's)
+	else
 	ld de,pp_end
+	endif
 	jr z,2F
 	push hl				; (the next block where it runs: pp_rows's)
 	ld de,pp_rows - PP_BUILD + 3

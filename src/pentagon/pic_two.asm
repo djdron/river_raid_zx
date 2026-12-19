@@ -33,11 +33,7 @@ pic_draw7:
 	ld (INT_AT + 1),hl
 	ei
 pd_go	jp pd_rows			; (at_pic's: in colour the colours' rows first, at_go, then
-pd_rows	ld hl,(pc_code)			; pd_rows)
-	ld bc,$FFFF			; (the lines' PUSH BC: black; PUSH AF: 0, the water's)
-	ld sp,pd_af
-	pop af
-	ret				; (pd_jpv: pic_start's first row's block)
+					; pd_rows: render.asm's)
 pp_end	ld sp,(pc_sp)
 	di
 	ld hl,irq
@@ -116,30 +112,12 @@ pt_next:
 	ld a,(pp_hi)
 	cp c
 	ret z
-; The blocks' (pp_rows', at_rows') stack to the other screen (C: its high bit)
+; The colours' rows' blocks' (at_rows') stack to the other screen (C: its high bit; pp_rows'
+; the same for both: render.asm's pd_rows)
 pt_swap:
 	ld a,c
 	ld (pp_hi),a
 	ld c,$80
-	ld hl,pp_rows + 2		; (LD SP,nn: its high byte; 8 blocks a time, 32 a page)
-	ld b,RIVER_LINES / 8
-1:	rept 7
-	ld a,(hl)
-	xor c
-	ld (hl),a
-	ld a,l
-	add a,8
-	ld l,a
-	endr
-	ld a,(hl)
-	xor c
-	ld (hl),a
-	ld a,l
-	add a,8
-	ld l,a
-	jr nc,2F
-	inc h
-2:	djnz 1B
 	ld hl,at_rows + 2
 	ld b,(CL_END - CL_TOP) / 8
 	ld de,8
@@ -149,17 +127,7 @@ pt_swap:
 	add hl,de
 	djnz 3B
 	ret
-	assert low pp_rows == 0 && RIVER_LINES % 8 == 0
 
-; The INT in the picture's rows (the stack may be in the screen): counted, nothing pushed but
-; its return (AF' spent: none of the picture's), the interrupts left off
-irq_pic:
-	ex af,af'
-	ld a,(ints)
-	inc a
-	ld (ints),a
-	ex af,af'
-	ret
 
 pp_hi:		db 0			; the blocks' screen: $80 B, 0 A (pp_make's: A)
 pt_hi:		db 0			; the picture's
