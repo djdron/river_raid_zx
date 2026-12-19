@@ -72,33 +72,28 @@
 	jp nz,lbl
 	jp .entry
 	endm
-; (singles', doubles') back N bytes, a line down: the next row at lbl while the character's
-; (IYH), else .nx (the next character's: IYL rows more)
+; (singles', doubles': their pictures by POP, SP on them, the interrupts off) back N bytes, a
+; line down: the next row at lbl while the character's (B), else .nx (the next character's: C
+; rows more)
 	macro SP_NEXT n, lbl
 	rept n
 	dec l
 	endr
 	inc h
-	dec iyh
-	jp nz,lbl
+	djnz lbl
 	jp .nx
 	endm
-; a single's row (2 bytes from BC) moved right by n (0..7) by op into the screen (HL): its 16
-; dots with a third byte turned (DE, A), right (n < 5: O0 D, O1 E, O2 A) or left by 8 - n (A,
-; D, E), the next row at lbl while there are (IYH)
+; a single's row (2 bytes by POP: E the left, D the right) moved right by n (0..7) by op into
+; the screen (HL): its 16 dots with a third byte turned (E, D, A), right (n < 5: O0 E, O1 D, O2
+; A) or left by 8 - n (A, E, D), the next row at lbl while there are
 	macro SP_ROW2 op, n, lbl
-	ld a,(bc)
+	pop de
 	if n
-	ld d,a
-	inc bc
-	ld a,(bc)
-	ld e,a
-	inc bc
 	xor a
 	if n < 5
 	rept n
-	srl d
-	rr e
+	srl e
+	rr d
 	rra
 	endr
 	inc l				; (the third first: it is in A)
@@ -106,131 +101,122 @@
 	op (hl)
 	ld (hl),a
 	dec l
-	ld a,e
+	ld a,d
 	op (hl)
 	ld (hl),a
 	dec l
-	ld a,d
+	ld a,e
 	op (hl)
 	ld (hl),a
 	SP_NEXT 0, lbl
 	else
 	rept 8 - n
-	sla e
-	rl d
+	sla d
+	rl e
 	rla
 	endr
-	op (hl)
-	ld (hl),a
-	inc l
-	ld a,d
 	op (hl)
 	ld (hl),a
 	inc l
 	ld a,e
 	op (hl)
 	ld (hl),a
+	inc l
+	ld a,d
+	op (hl)
+	ld (hl),a
 	SP_NEXT 2, lbl
 	endif
 	else
-	inc bc
+	ld a,e
 	op (hl)
 	ld (hl),a
 	inc l
-	ld a,(bc)
-	inc bc
+	ld a,d
 	op (hl)
 	ld (hl),a
 	SP_NEXT 1, lbl
 	endif
 	endm
 
-; a double's row (3 bytes from BC) moved right by n (0..7) by OR into the screen (HL), 4
-; bytes: its first 2 as a single's (D, E, A: AF' keeps the third's part), then the third
-; (E, A right; A, D left by 8 - n), the next row at lbl while there are (IYH)
+; a double's row (3 bytes: E, D by POP, then A by DEC SP, POP AF) moved right by n (0..7) by OR
+; into the screen (HL), 4 bytes: its first 2 as a single's (AF' keeps the third's part), then
+; the third, the next row at lbl while there are
 	macro SP_ROW3 n, lbl
-	ld a,(bc)
-	inc bc
+	pop de
 	if n == 0
-	or (hl)
-	ld (hl),a
-	inc l
-	ld a,(bc)
-	inc bc
-	or (hl)
-	ld (hl),a
-	inc l
-	ld a,(bc)
-	inc bc
-	or (hl)
-	ld (hl),a
-	SP_NEXT 2, lbl
-	else
-	ld d,a
-	ld a,(bc)
-	inc bc
-	ld e,a
-	xor a
-	if n < 5
-	rept n
-	srl d
-	rr e
-	rra
-	endr
-	ex af,af'
-	ld a,d
-	or (hl)
-	ld (hl),a
-	inc l
 	ld a,e
 	or (hl)
 	ld (hl),a
 	inc l
-	ld a,(bc)
-	inc bc
+	ld a,d
+	or (hl)
+	ld (hl),a
+	inc l
+	dec sp
+	pop af
+	or (hl)
+	ld (hl),a
+	SP_NEXT 2, lbl
+	else
+	xor a
+	if n < 5
+	rept n
+	srl e
+	rr d
+	rra
+	endr
+	ex af,af'			; (O2's left part)
+	ld a,e
+	or (hl)
+	ld (hl),a
+	inc l
+	ld a,d
+	or (hl)
+	ld (hl),a
+	inc l
+	dec sp
+	pop af				; (the third)
 	ld e,a
 	xor a
 	rept n
 	srl e
 	rra
 	endr
-	ld d,a
+	ld d,a				; (O3)
 	ex af,af'
 	or e
+	or (hl)
+	ld (hl),a
+	inc l
+	ld a,d
 	else
 	rept 8 - n
-	sla e
-	rl d
+	sla d
+	rl e
 	rla
 	endr
 	or (hl)
 	ld (hl),a
 	inc l
-	ld a,d
+	ld a,e
 	or (hl)
 	ld (hl),a
 	inc l
-	ld a,(bc)
-	inc bc
-	ld d,0
+	dec sp
+	pop af				; (the third)
+	ld e,0
 	rept 8 - n
 	add a,a
-	rl d
+	rl e
 	endr
-	ex af,af'
-	ld a,e
-	or d
-	ld d,a
-	ex af,af'
-	ld e,a
+	ex af,af'			; (O3)
 	ld a,d
-	endif
+	or e
 	or (hl)
 	ld (hl),a
 	inc l
-	ld a,e
-	if n < 5
-	ld a,d
+	ex af,af'
 	endif
 	or (hl)
 	ld (hl),a
@@ -239,13 +225,20 @@
 	endm
 
 spr_draw7:
+	ld a,i				; (the interrupts off: the pictures by POP; on again at the
+	ld a,$FB			; end if they were: EI, else NOP)
+	jp pe,1F
+	xor a
+1:	ld (.ei),a
+	di
+	ld (sd_sp),sp
 	xor a
 	ld (sd_next),a
 .entry	ld a,(sd_next)			; the next (spr_tab's order), those on
 	ld l,a
 	ld h,high spr_tab
 1:	cp low (spr_tab + SPR_N * SE_SIZE)
-	ret z
+	jp z,.ei
 	ld c,(hl)			; (off: SE_ROW $FF)
 	inc c
 	jr nz,.on
@@ -399,17 +392,21 @@ spr_draw7:
 	ld a,(de)
 	ld ixh,a
 	ld (.nxj + 1),ix		; (.nx: on there)
-	ld a,h				; IYH: its rows in the first character (to its end: 8 - H
-	or $F8				; mod 8, or all), IYL: those after
+	ld a,h				; B: its rows in the first character (to its end: 8 - H
+	or $F8				; mod 8, or all), C: those after; SP: its picture (BC)
 	neg
-	ld e,a
+	ld d,a
 	ld a,iyh
-	sub e
-	jr c,3F
-	ld iyl,a
-	ld iyh,e
-	jp (ix)
-3:	ld iyl,0
+	sub d
+	jr nc,3F
+	ld d,iyh
+	xor a
+3:	ld e,a
+	ld iyl,c
+	ld iyh,b
+	ld sp,iy
+	ld b,d
+	ld c,e
 	jp (ix)
 2:	ld a,(sp_s)			; the others by the shift's pages
 	call .pages
@@ -599,9 +596,9 @@ spr_draw7:
 1:	SP_DOWN 0, .redge
 ; (SP_NEXT's) the next character's rows: up to 8 of IYL's (none: the next entry), on at the
 ; entry's code (.nxj: the dispatch's)
-.nx	ld a,iyl
+.nx	ld a,c
 	or a
-	jp z,.entry
+	jr z,.nxe
 	ld a,l
 	add a,32
 	ld l,a
@@ -609,16 +606,20 @@ spr_draw7:
 	ld a,h
 	sub 8
 	ld h,a
-1:	ld a,iyl
+1:	ld a,c
 	sub 8
 	jr c,2F
-	ld iyl,a
-	ld iyh,8
-	jr .nxj
-2:	add a,8
-	ld iyh,a
-	ld iyl,0
+	ld c,a
+	ld b,8
 .nxj	jp 0
+2:	add a,8
+	ld b,a
+	ld c,0
+	jr .nxj
+.nxe	ld sp,(sd_sp)			; (its last row: the stack back)
+	jp .entry
+.ei	ei				; (spr_draw7's: EI or NOP)
+	ret
 ; IXH, IXL: shift A's pages (0: the byte as it is, nothing left)
 .pages	or a
 	jr nz,1F
