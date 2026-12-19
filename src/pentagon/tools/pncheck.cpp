@@ -70,7 +70,11 @@ constexpr int kCodeBank = 2, kGameBank = 0;
 const bool kZx128 = std::getenv("PNMACHINE") && !std::strcmp(std::getenv("PNMACHINE"), "ZX128");
 // PNTURBO=2: the processor twice as fast (the Pentagon 1024's 7 MHz turbo), the frame the same
 int kTurbo = std::getenv("PNTURBO") ? std::atoi(std::getenv("PNTURBO")) : 1;
-long kFrameTicks = (kZx128 ? 70908 : (std::getenv("PNMACHINE") && !std::strcmp(std::getenv("PNMACHINE"), "SCORPTP")) ? 70784 : 71680) * kTurbo;   // the machine's frame, in the processor's ticks
+// PNMACHINE=ATMTP: the ATM Turbo 2+'s timing (v7.10's schematic) on the Pentagon's core: its frame
+// 312 lines of 224 ticks, its turbo's waits (atmCont); PNATMWAIT=bv: b extra waits each RAM access
+// besides the RAS grid's (0 or 1: the gates' delays), v=1 the video's cycle one in four on the screen
+const bool kAtm = std::getenv("PNMACHINE") && !std::strcmp(std::getenv("PNMACHINE"), "ATMTP");
+long kFrameTicks = (kZx128 ? 70908 : kAtm ? 69888 : (std::getenv("PNMACHINE") && !std::strcmp(std::getenv("PNMACHINE"), "SCORPTP")) ? 70784 : 71680) * kTurbo;   // the machine's frame, in the processor's ticks
 // PNMACHINE=P1024: Xpeccy+'s Pentagon 1024 SL core (its turbo: PNTURBO=2 as the board's, port $EFF7);
 // PNMACHINE=SCORPTP: its Scorpion ZS 256 Turbo+ (the frame 316 lines: kFrameTicks 70784)
 static const char *machineCore() {
@@ -89,6 +93,37 @@ void setScorpTP(Computer *comp) {
 	lay.full.x = 448; lay.full.y = 316; lay.bord.x = 56; lay.bord.y = 64; lay.blank.x = 80; lay.blank.y = 16;
 	lay.intSize = 64; lay.intpos.y = 16; lay.intpos.x = 128; lay.scr.x = 256; lay.scr.y = 192;
 	comp_set_layout(comp, &lay);
+}
+// The ATM Turbo 2+ (v7.10): its memory 16 bits wide (two rows of 565RU7, WE0/WE1), a RAS cycle every
+// 4 ticks of 14 MHz (D15 from F1): 2 dots. In turbo a RAM access (RAMCS, not the refresh: D69) holds
+// WAIT till a cycle is the processor's (WRES = R | DIS: D98, D68); the ROM does not wait. Which
+// cycles the video keeps and the gates' delays are not read from the schematic: PNATMWAIT
+long long atmWaits = 0, atmAccesses = 0;
+int atmBase = 0, atmVideo = 1; bool atmNone = false;   // (PNATMWAIT=n: no waits, the frame only)
+void atmCont(Computer *comp, int mreq) {
+	if (!mreq || comp->hwMul < 2 || atmNone) return;
+	if (mem_get_page(comp->mem, comp->cpu->adr)->type != MEM_RAM) return;
+	Video *vid = comp->vid;
+	vid_unlazy(vid);
+	const int d = vid->ray.x - vid->bord.x + 1;   // (WAIT sampled in T2)
+	int w = d & 1;   // to the grid (a cycle: 2 dots)
+	if (atmVideo && !(vid->hbrd || vid->vbrd) && ((d + w) & 7) == 0) w += 2;   // the video's cycle: the next
+	w += atmBase;   // (the gates' delays: a wait more)
+	comp->cpu->t += w;
+	atmWaits += w; atmAccesses++;
+}
+HardWare atmHw;
+void setAtm(Computer *comp) {
+	if (!kAtm) return;
+	if (const char *w = std::getenv("PNATMWAIT")) { atmBase = w[0] - '0'; atmVideo = w[0] && w[1] == '1'; atmNone = w[0] == 'n'; }
+	vLayout lay = {};
+	lay.full.x = 448; lay.full.y = 312; lay.bord.x = 64; lay.bord.y = 56; lay.blank.x = 64; lay.blank.y = 16;
+	lay.intSize = 64; lay.intpos.y = 8; lay.intpos.x = 32; lay.scr.x = 256; lay.scr.y = 192;
+	comp_set_layout(comp, &lay);
+	atmHw = *comp->hw;
+	atmHw.cont = atmCont;
+	comp->hw = &atmHw;
+	comp_set_cont(comp, comp->flgCNTM);
 }
 // The 128K's as Xpeccy+'s "ZX Spectrum 128K" (res/machines/zx128.conf): the ULA.128 layout
 // (res/layouts.conf), the memory and ports contended, its pattern, the early timing
@@ -316,7 +351,7 @@ int runDisk(int argc, char **argv) {
 	Computer *comp = compCreate();
 	if (!compSetHardware(comp, kCore)) { std::fprintf(stderr, "no %s core\n", kCore); return 1; }
 	compSetBaseFrq(comp, 3.5);
-	if (std::strcmp(kCore, "Pentagon") && !kZx128) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);   // (a board's own turbo: its waits)
+	if ((std::strcmp(kCore, "Pentagon") || kAtm) && !kZx128) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);   // (a board's own turbo: its waits)
 	memSetSize(comp->mem, MEM_128K, MEM_64K);
 	setZx128(comp);
 	setScorpTP(comp);
@@ -347,7 +382,7 @@ int runDisk(int argc, char **argv) {
 	}
 	fdcFlag |= FDC_FAST;   // Xpeccy+'s "Fast disk access": no seeks' and turns' delays
 	compReset(comp, RES_48);
-	if (std::strcmp(kCore, "Pentagon") && !kZx128) compSetHwTurbo(comp, kTurbo);   // (the reset turns a board's turbo off: on again, as switched on before the disk is booted)
+	if ((std::strcmp(kCore, "Pentagon") || kAtm) && !kZx128) compSetHwTurbo(comp, kTurbo);   // (the reset turns a board's turbo off: on again, as switched on before the disk is booted)
 	comp->keyb->scanmask = 0;
 	// the keys typed (map row: 0 Space-B (A15) ... 7 Caps-V (A8); the key's bit)
 	auto key = [](char c) -> std::pair<int, int> {
@@ -561,12 +596,14 @@ int main(int argc, char **argv) {
 	Computer *comp = compCreate();
 	if (!compSetHardware(comp, kCore)) { std::fprintf(stderr, "no %s core\n", kCore); return 1; }
 	compSetBaseFrq(comp, std::getenv("PNFRQ") ? std::atof(std::getenv("PNFRQ")) : 3.5);   // PNFRQ=7: the machine set to 7 MHz itself (its frame in twice the ticks: with PNTURBO=1 kFrameTicks is wrong)
-	if (std::strcmp(kCore, "Pentagon") && !kZx128) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);   // (a board's own turbo: its waits)
+	if ((std::strcmp(kCore, "Pentagon") || kAtm) && !kZx128) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);   // (a board's own turbo: its waits)
 	memSetSize(comp->mem, MEM_128K, -1);
 	setZx128(comp);
 	setScorpTP(comp);
+	setAtm(comp);
 	compReset(comp, RES_DEFAULT);
-	if (std::strcmp(kCore, "Pentagon") && !kZx128) compSetHwTurbo(comp, kTurbo);   // (the reset turns a board's turbo off)
+	if ((std::strcmp(kCore, "Pentagon") || kAtm) && !kZx128) compSetHwTurbo(comp, kTurbo);   // (the reset turns a board's turbo off)
+	if (kAtm) comp_set_cont(comp, comp->flgCNTM);
 	uint8_t *ram = comp->mem->ramData;
 	std::memset(ram, 0, MEM_128K);
 	std::memcpy(ram + kCodeBank * 0x4000, code.data(), 0x2000);
@@ -1251,7 +1288,7 @@ int main(int argc, char **argv) {
 	for (int f = 1; f <= frames; f++) {
 		curFrame = f;
 		if (f == turboAt) {
-			kFrameTicks = kFrameTicks / kTurbo * turboTo; kTurbo = turboTo; if (std::strcmp(kCore, "Pentagon")) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);
+			kFrameTicks = kFrameTicks / kTurbo * turboTo; kTurbo = turboTo; if (std::strcmp(kCore, "Pentagon") || kAtm) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);
 			std::printf("frame %d: the turbo x%d\n", f, kTurbo);
 		}
 		if (turboAt) {
@@ -1357,6 +1394,7 @@ int main(int argc, char **argv) {
 	{ const uint16_t at = uint16_t(symbol(dir, "pic_at") + 1);   // (pn_times': by the machine and its speed)
 	  std::printf("the picture's wait: %d; cycles of 1: %s; the speed's class %d; the frame a %s's\n", readZ80(comp, at) | readZ80(comp, uint16_t(at + 1)) << 8, readZ80(comp, symbol(dir, "gf_one")) ? "yes" : "no", readZ80(comp, symbol(dir, "gf_fast")), readZ80(comp, symbol(dir, "pn_128")) ? "128K" : "Pentagon");
 	  std::printf("late: cycles of 1 %d, of 2 %d; the speed measured %d times (gf_n1, gf_n2, gf_ns: mod 256)\n", readZ80(comp, symbol(dir, "gf_n1")), readZ80(comp, symbol(dir, "gf_n2")), readZ80(comp, symbol(dir, "gf_ns"))); }
+	if (kAtm && atmAccesses) std::printf("ATM waits: %.2f ticks a RAM access, %.1f%% of the ticks\n", double(atmWaits) / atmAccesses, 100.0 * atmWaits / double(comp->tickTotal));
 	std::printf("played: %ld games started, %ld crashes, %ld games over, up to bridge %ld\n", games, crashes, gameOvers, maxBridge);
 	std::printf("%d frames compared: %s\n", frames, errors ? "with differences" : "the same");
 	std::printf("the lines' code: %s; the longest %d bytes; a picture needed lines up to %d old; the youngest line whose code a new one\n"
