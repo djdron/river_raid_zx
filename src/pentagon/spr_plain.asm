@@ -28,28 +28,6 @@
 	op (hl)
 	ld (hl),a
 	endm
-; (the tank's mask: its dots off)
-	macro SP_MBYTE
-	ld a,(bc)
-	inc bc
-	ld e,a
-	ld d,ixh
-	ld a,(de)
-	or iyl
-	cpl
-	and (hl)
-	ld (hl),a
-	inc l
-	ld d,ixl
-	ld a,(de)
-	ld iyl,a
-	endm
-	macro SP_MLAST
-	ld a,iyl
-	cpl
-	and (hl)
-	ld (hl),a
-	endm
 ; back N bytes, a line down (the screen's), the next row at lbl while there are (IYH)
 	macro SP_DOWN n, lbl
 	if n
@@ -512,8 +490,14 @@ spr_draw7:
 	ld d,a
 	ld e,low sp_tb
 5:	ld (sp_o),de			; (sp_o, sp_k)
-	jp .tke
-.mk	ld (.tksp + 1),bc		; its rows by POP (mask m0 m1 m2, picture p0 p1 p2 a row),
+	ld de,.tkeb			; (its rows' end: .tkeb's, each made in sp_tb; IYL 1)
+	ld iyl,1
+	jr .tkm
+.mk	ld de,.tkd			; (its rows' end: .tkd's)
+	ld iyl,0
+.tkm	ld (.tkre + 1),de
+	ld (.tkle + 1),de
+	ld (.tksp + 1),bc		; its rows by POP (mask m0 m1 m2, picture p0 p1 p2 a row),
 	ld a,(sp_s)			; moved right by n < 5 (.tkr: the shift's steps from .tsrm,
 	cp 5				; .tsrp: 7 bytes each, 4 - n of them skipped), else left by
 	jr nc,2F			; 8 - n (.tkl: .tslm, .tslp, n - 5 skipped)
@@ -546,10 +530,16 @@ spr_draw7:
 	ld (.tklp + 1),a
 	ld de,.tkl
 3:	ld (.tkj + 1),de
+	ld (.tkej + 1),de
 	push de
 	pop ix
+	ld a,iyl			; (past an edge: .tke)
+	or a
+	jr z,.tksp
+	ld ix,.tke
 .tksp	ld sp,0
 	jp (ix)
+
 	macro TK_MASK r			; (the tank's mask: its dots off)
 	ld a,r
 	cpl
@@ -595,7 +585,7 @@ spr_draw7:
 	TK_PIC d
 	dec l
 	TK_PIC e
-	jp .tkd
+.tkre	jp .tkd
 .tkl	pop de
 	pop bc
 	xor a
@@ -624,6 +614,7 @@ spr_draw7:
 	TK_PIC e
 	dec l
 	TK_PIC b
+.tkle	jp .tkd
 .tkd	inc h				; the next row while there are (IYH)
 	ld a,h
 	and 7
@@ -640,6 +631,9 @@ spr_draw7:
 	sub 8
 	ld h,a
 	jr 2B
+	if low $ > 256 - 110		; (the step chains in a page: their entries by the low byte)
+	ds 256 - low $
+	endif
 .tsrm	rept 4
 	srl e
 	rr d
@@ -670,48 +664,39 @@ spr_draw7:
 	jp .tklq
 	assert high .tsrm == high (.tsrm + 28) && high .tsrp == high (.tsrp + 28)
 	assert high .tslm == high (.tslm + 21) && high .tslp == high (.tslp + 21)
-; The tank's row (HL's): its mask's 3 bytes (AND NOT), then its picture's (OR); HL kept
-.tkrow	ld iyl,0
-	SP_MBYTE
-	SP_MBYTE
-	SP_MBYTE
-	SP_MLAST
-	ld a,l
-	sub 3
-	ld l,a
-	ld iyl,0
-	SP_BYTE or
-	SP_BYTE or
-	SP_BYTE or
-	SP_LAST or
-	ld a,l
-	sub 3
-	ld l,a
-	ret
-; The tank past an edge: each row made in sp_tb (.tkrow), sp_k bytes of it (from sp_o) from the
-; screen and back
-.tke	push hl
-	push bc
+; The tank past an edge: each row made in sp_tb by its row's code (.tkr, .tkl: their end
+; .tkeb's), sp_k bytes of it (from sp_o) from the screen and back (no stack: SP on its rows)
+.tke	ld (.tkes + 1),hl
 	ld a,(sp_o)
 	ld e,a
 	ld d,high sp_tb
 	ld bc,(sp_k)			; (sp_k, 0)
 	ldir
-	pop bc
 	ld hl,sp_tb
-	call .tkrow
-	pop hl
-	push hl
-	push bc
-	ex de,hl
-	ld a,(sp_o)
+.tkej	jp 0				; (.tkr or .tkl)
+.tkeb	ld a,(sp_o)
 	ld l,a
 	ld h,high sp_tb
+	ld de,(.tkes + 1)
 	ld bc,(sp_k)
 	ldir
-	pop bc
-	pop hl
-	SP_DOWN 0, .tke
+.tkes	ld hl,0				; (the screen's row)
+	inc h				; the next row while there are (IYH)
+	ld a,h
+	and 7
+	jr z,1F
+2:	dec iyh
+	jp nz,.tke
+	ld sp,(sd_sp)
+	jp .entry
+1:	ld a,l
+	add a,32
+	ld l,a
+	jr c,2B
+	ld a,h
+	sub 8
+	ld h,a
+	jr 2B
 ; An object past the screen's right edge: each row's bytes (SP_BYTE's by the op) up to its last
 ; column, sp_n bytes not
 .redge	push hl
