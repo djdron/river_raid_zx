@@ -17,13 +17,13 @@ Gry w nim nie ma: program w czasie działania czyta twój własny obraz kartrid�
 
 | | [ZX Spectrum Next](next/README.pl.md) | [TS-Conf](tsconf/README.pl.md) (ZX Evolution / Pentevo) | [Pentagon 128 / ZX Spectrum 128K](pentagon/README.pl.md) |
 |---|---|---|---|
-| Plik | `river_raid.nex` (otwierany w Browserze) | `river_raid.spg` (uruchamiany z Wild Commandera) | `river_raid.scl`, dyskietka TR-DOS (`RUN "RIVERRAI"`); `river_raid.tap` na 128K (Tape Loader) |
+| Plik | `river_raid.nex` (otwierany w Browserze) | `river_raid.spg` (uruchamiany z Wild Commandera) | `river_raid.scl`, dyskietka TR-DOS (`RUN "RIVERRAI"`); `river_raid.tap` na 128K (Tape Loader); oba zawierają build 128K i build turbo, wybiera test szybkości |
 | ROM | `River_Raid.rom` w tym samym folderze co .nex | `River_Raid.rom` gdziekolwiek na karcie SD (FAT16/32) | `RIVERRAI.D` na dyskietce w stacji A lub B; na taśmie plik CODE po grze |
-| Rzeka | Layer 2, punkty brzegu każdej linii rysowane wpisem jej koloru (jedna paleta) | tryb 16 kolorów przewijany sprzętowo, punkty brzegu każdej linii rysowane wpisem jej koloru (jedna paleta) | ekran Spectrum, w kolorze atrybutami (albo czarno-biały, C): każda linia raz zamieniana w kod, który ją wypisuje; obraz co 2 klatki (co 3, dopóki w 2 się nie mieści) rysowany za promieniem |
-| Wrogowie, samolot, pociski | sprite'y | sprite'y | rysowane na rzece (ich obrazy robione przy starcie, już przesunięte) |
+| Rzeka | Layer 2, punkty brzegu każdej linii rysowane wpisem jej koloru (jedna paleta) | tryb 16 kolorów przewijany sprzętowo, punkty brzegu każdej linii rysowane wpisem jej koloru (jedna paleta) | ekran Spectrum, w kolorze atrybutami (albo czarno-biały, C): każda linia raz zamieniana w kod, który ją wypisuje; obraz co 2 klatki (co 3, dopóki w 2 się nie mieści) rysowany za promieniem; w buildzie turbo w każdej klatce, w niewyświetlany ekran |
+| Wrogowie, samolot, pociski | sprite'y | sprite'y | rysowane na rzece (ich obrazy robione przy starcie; build 128K robi je już przesunięte, build turbo przesuwa je przy rysowaniu) |
 | Panel, przewijany napis | tilemap | warstwa kafelków 1 (jak tilemap Nexta), sprite'y | znaki panelu; bez przewijanego napisu i logo |
 | Dźwięk | POKEY emulowany przez program do DAC (zxnDMA), czyste tony na AY | czyste tony na AY, reszta (szum, wybuchy, rakieta) na General Sound, jeśli jest (POKEY emuluje własny Z80 karty), inaczej na Covox (główny procesor, jak na karcie); mono | wszystko na AY: czyste tony, szumy szumem AY przez niski ton |
-| Procesor | 28 MHz (mieści się i w 14, prawie w 7; przy 3,5 cały dźwięk na pierwszym AY, jak u Pentagona) | 14 MHz (na Covoxie mieści się i w 7, z General Sound i w 3,5; na Covoxie przy 3,5 cały dźwięk na pierwszym AY, jak u Pentagona) | 3,5 MHz: 25 obrazów na sekundę, 21–24 w najbardziej obciążonych miejscach (od mostu 80) |
+| Procesor | 28 MHz (mieści się i w 14, prawie w 7; przy 3,5 cały dźwięk na pierwszym AY, jak u Pentagona) | 14 MHz (na Covoxie mieści się i w 7, z General Sound i w 3,5; na Covoxie przy 3,5 cały dźwięk na pierwszym AY, jak u Pentagona) | 3,5 MHz: 25 obrazów na sekundę, 21–24 w najbardziej obciążonych miejscach (od mostu 80); build turbo przy 7 lub 14 MHz (Pentagon 1024 SL, Scorpion ZS 256 Turbo+, ZX Evolution): dwa ekrany, 50 obrazów na sekundę |
 | TV | PAL 50 Hz lub NTSC 60 Hz (CAPS + 1) | PAL 50 Hz | PAL 50 Hz |
 | Szczegóły | [next/README.pl.md](next/README.pl.md) | [tsconf/README.pl.md](tsconf/README.pl.md) | [pentagon/README.pl.md](pentagon/README.pl.md) |
 
