@@ -5,7 +5,7 @@
 ; display_hits' tables (HT_LO + s: the byte moved, HT_HI + s: what it leaves for the next; s 0:
 ; HT_IDENT, HT_ZERO), the spill in IYL, by OR (the jets by XOR; the tank: its mask by AND NOT,
 ; then its picture by OR). Nothing past the screen's edges: an object past the right one by
-; .redge, the tank past either by .tke, the bullet's by .rbe. IX, IY spent
+; .redge, the tank past either by its bytes on the screen only, the bullet's by .rbe. IX, IY spent
 
 ; a byte from BC moved (IXH's page) with the spill before it by op into the screen (HL), then
 ; its own spill (IXL's page) into IYL
@@ -509,67 +509,88 @@ spr_draw7:
 	ld a,7
 	dec l
 2:	ld (sp_s),a
-	call .pages
 	ld a,e				; past the screen's edges (its 4 bytes a row: columns -1 to
-	cp 29				; 31 on it): those on it only (.tke)
-	jp c,.mk
-	inc a				; (left: HL back at column 0, sp_tb's last 3)
-	ld de,3 * 256 + low sp_tb + 1
+	cp 29				; 31 on it): its bytes on it only (D: its row in .tktab, 0 all
+	ld d,0				; on it, 8 left of it: HL at column 0, its bytes 1-3; 16, 24,
+	jr c,3F				; 32 right: 1, 2, 3 on it, L at column 31)
+	inc a
 	jr nz,4F
 	inc l
-	jr 5F
-4:	cpl				; (right: its first 32 - its column)
-	add a,33
+	ld d,8
+	jr 3F
+4:	cpl				; (34 - (column + 1)) 8
+	add a,35
+	add a,a
+	add a,a
+	add a,a
 	ld d,a
-	ld e,low sp_tb
-5:	ld (sp_o),de			; (sp_o, sp_k)
-	ld de,.tkeb			; (its rows' end: .tkeb's, each made in sp_tb; IYL 1)
-	ld iyl,1
-	jr .tkm
-.mk	ld de,.tkd			; (its rows' end: .tkd's)
-	ld iyl,0
-.tkm	ld (.tkre + 1),de
-	ld (.tkle + 1),de
-	ld (.tksp + 1),bc		; its rows by POP (mask m0 m1 m2, picture p0 p1 p2 a row),
-	ld a,(sp_s)			; moved right by n < 5 (.tkr: the shift's steps from .tsrm,
-	cp 5				; .tsrp: 7 bytes each, 4 - n of them skipped), else left by
-	jr nc,2F			; 8 - n (.tkl: .tslm, .tslp, n - 5 skipped)
+	ld a,l
+	or 31
+	ld l,a
+3:	ld (.tksp + 1),bc		; its rows by POP (mask m0 m1 m2, picture p0 p1 p2 a row),
+	ld a,d				; moved right by n < 5 (.tkr: the shift's steps from .tsrm,
+	add a,low .tktab		; .tsrp: 7 bytes each, 4 - n of them skipped), else left by
+	ld e,a				; 8 - n (.tkl: .tslm, .tslp, n - 5 skipped); the steps' ends
+	ld d,high .tktab		; to the stores by D (.tktab's)
+	ld a,(sp_s)
+	cp 5
+	jr nc,2F
 	cpl
 	add a,5
-	ld e,a
+	ld c,a
 	add a,a
 	add a,a
 	add a,a
-	sub e
-	ld e,a
+	sub c
+	ld c,a
 	add a,low .tsrm
 	ld (.tkrc + 1),a
-	ld a,e
+	ld a,c
 	add a,low .tsrp
 	ld (.tkrp + 1),a
-	ld de,.tkr
+	push hl
+	ex de,hl
+	ld e,(hl)
+	inc l
+	ld d,(hl)
+	inc l
+	ld (.tsrmj + 1),de
+	ld e,(hl)
+	inc l
+	ld d,(hl)
+	ld (.tsrpj + 1),de
+	pop hl
+	ld ix,.tkr
 	jr 3F
 2:	sub 5
-	ld e,a
+	ld c,a
 	add a,a
 	add a,a
 	add a,a
-	sub e
-	ld e,a
+	sub c
+	ld c,a
 	add a,low .tslm
 	ld (.tklc + 1),a
-	ld a,e
+	ld a,c
 	add a,low .tslp
 	ld (.tklp + 1),a
-	ld de,.tkl
-3:	ld (.tkj + 1),de
-	ld (.tkej + 1),de
-	push de
-	pop ix
-	ld a,iyl			; (past an edge: .tke)
-	or a
-	jr z,.tksp
-	ld ix,.tke
+	push hl
+	ex de,hl
+	ld a,l
+	add a,4
+	ld l,a
+	ld e,(hl)
+	inc l
+	ld d,(hl)
+	inc l
+	ld (.tslmj + 1),de
+	ld e,(hl)
+	inc l
+	ld d,(hl)
+	ld (.tslpj + 1),de
+	pop hl
+	ld ix,.tkl
+3:	ld (.tkj + 1),ix
 .tksp	ld sp,0
 	jp (ix)
 
@@ -600,7 +621,7 @@ spr_draw7:
 	TK_MASK d
 	dec l
 	TK_MASK e
-	ld a,b				; E, D, C: p0, p1, p2
+.tkrt	ld a,b				; E, D, C: p0, p1, p2
 	pop de
 	ld c,d
 	ld d,e
@@ -618,7 +639,7 @@ spr_draw7:
 	TK_PIC d
 	dec l
 	TK_PIC e
-.tkre	jp .tkd
+	jp .tkd
 .tkl	pop de
 	pop bc
 	xor a
@@ -632,7 +653,7 @@ spr_draw7:
 	TK_MASK d
 	inc l
 	TK_MASK c
-	ld a,b
+.tklt	ld a,b
 	pop de
 	ld c,d
 	ld d,e
@@ -647,7 +668,6 @@ spr_draw7:
 	TK_PIC e
 	dec l
 	TK_PIC b
-.tkle	jp .tkd
 .tkd	inc h				; the next row while there are (IYH)
 	ld a,h
 	and 7
@@ -673,63 +693,123 @@ spr_draw7:
 	rr c
 	rra
 	endr
-	jp .tkrm
+.tsrmj	jp .tkrm
 .tsrp	rept 4
 	srl e
 	rr d
 	rr c
 	rra
 	endr
-	jp .tkrq
+.tsrpj	jp .tkrq
 .tslm	rept 3
 	sla c
 	rl d
 	rl e
 	rla
 	endr
-	jp .tklm
+.tslmj	jp .tklm
 .tslp	rept 3
 	sla c
 	rl d
 	rl e
 	rla
 	endr
-	jp .tklq
+.tslpj	jp .tklq
 	assert high .tsrm == high (.tsrm + 28) && high .tsrp == high (.tsrp + 28)
 	assert high .tslm == high (.tslm + 21) && high .tslp == high (.tslp + 21)
-; The tank past an edge: each row made in sp_tb by its row's code (.tkr, .tkl: their end
-; .tkeb's), sp_k bytes of it (from sp_o) from the screen and back (no stack: SP on its rows)
-.tke	ld (.tkes + 1),hl
-	ld a,(sp_o)
-	ld e,a
-	ld d,high sp_tb
-	ld bc,(sp_k)			; (sp_k, 0)
-	ldir
-	ld hl,sp_tb
-.tkej	jp 0				; (.tkr or .tkl)
-.tkeb	ld a,(sp_o)
+; The tank past an edge: its rows' bytes on the screen only. Right of it (L at column 31):
+; from the last one on it back; left (HL at column 0): bytes 1-3
+.rrm3	TK_MASK c			; (moved right: A, C, D, E its bytes 3-0)
+	dec l
+.rrm2	TK_MASK d
+	dec l
+.rrm1	TK_MASK e
+	ld a,l
+	or 31
 	ld l,a
-	ld h,high sp_tb
-	ld de,(.tkes + 1)
-	ld bc,(sp_k)
-	ldir
-.tkes	ld hl,0				; (the screen's row)
-	inc h				; the next row while there are (IYH)
-	ld a,h
-	and 7
-	jr z,1F
-2:	dec iyh
-	jp nz,.tke
-	ld sp,(sd_sp)
-	jp .entry
-1:	ld a,l
-	add a,32
+	jp .tkrt
+.rrp3	TK_PIC c
+	dec l
+.rrp2	TK_PIC d
+	dec l
+.rrp1	TK_PIC e
+	ld a,l
+	or 31
 	ld l,a
-	jr c,2B
-	ld a,h
-	sub 8
-	ld h,a
-	jr 2B
+	jp .tkd
+.rlm	inc l
+	inc l
+	cpl
+	and (hl)
+	ld (hl),a
+	dec l
+	TK_MASK c
+	dec l
+	TK_MASK d
+	jp .tkrt
+.rlp	inc l
+	inc l
+	or (hl)
+	ld (hl),a
+	dec l
+	TK_PIC c
+	dec l
+	TK_PIC d
+	jp .tkd
+.lrm3	ld ixl,a			; (moved left: A, E, D, C its bytes 0-3)
+	TK_MASK d
+	dec l
+	jr 1F
+.lrm2	ld ixl,a
+1:	TK_MASK e
+	dec l
+	ld a,ixl
+.lrm1	cpl
+	and (hl)
+	ld (hl),a
+	ld a,l
+	or 31
+	ld l,a
+	jp .tklt
+.lrp3	ld b,a
+	TK_PIC d
+	dec l
+	jr 1F
+.lrp2	ld b,a
+1:	TK_PIC e
+	dec l
+	ld a,b
+.lrp1	or (hl)
+	ld (hl),a
+	ld a,l
+	or 31
+	ld l,a
+	jp .tkd
+.llm	TK_MASK e
+	inc l
+	TK_MASK d
+	inc l
+	TK_MASK c
+	dec l
+	dec l
+	jp .tklt
+.llp	TK_PIC e
+	inc l
+	TK_PIC d
+	inc l
+	TK_PIC c
+	dec l
+	dec l
+	jp .tkd
+	if high $ != high ($ + 39)	; (.tktab in a page)
+	ds 256 - low $
+	endif
+.tktab					; the steps' ends by the tank's place (.tk's D): moved right
+	dw .tkrm, .tkrq, .tklm, .tklq	; (mask, picture), moved left; all on the screen,
+	dw .rlm, .rlp, .llm, .llp	; left of it, right of it: 1, 2, 3 bytes on it
+	dw .rrm1, .rrp1, .lrm1, .lrp1
+	dw .rrm2, .rrp2, .lrm2, .lrp2
+	dw .rrm3, .rrp3, .lrm3, .lrp3
 ; An object past the screen's right edge: each row's bytes (SP_BYTE's by the op) up to its last
 ; column, sp_n bytes not
 .redge	push hl

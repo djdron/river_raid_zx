@@ -561,11 +561,6 @@ sp_s:		ds 1			; the entry's shift (the bullet's first byte),
 sp_h:		ds 1			; its SE_HI,
 sp_w:		ds 1			; its width
 sp_n:		ds 1			; an object past the right edge (.redge): its bytes past it;
-sp_o:		ds 1			; the tank past an edge (.tke): its bytes in sp_tb from here,
-sp_k:		ds 1			; their count,
-		db 0			; (sp_k's high byte: LDIR's BC)
-sp_tb:		ds 4			; its row made
-	assert high sp_tb == high (sp_tb + 3)
 	ifdef PN_TWO_SCREENS
 	endif
 	ifdef PN_TWO_SCREENS

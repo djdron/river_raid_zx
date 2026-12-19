@@ -1267,6 +1267,14 @@ int main(int argc, char **argv) {
 			static const uint16_t at7 = symbol(dir, "pn_7ffd");
 			writeScreen(ram, at7 && (readZ80(comp, at7) & 8) ? 7 : 5, (std::string(shot) + std::to_string(f) + ".ppm").c_str());
 		}
+		if (const char *hp = std::getenv("PNSHOTHASH")) {   // PNSHOTHASH=file: each frame the screen shown's dots' hash (a line each; PNHASH31=1: but column 31's, under black)
+			static FILE *hf = std::fopen(hp, "w");
+			static const uint16_t at7 = symbol(dir, "pn_7ffd");
+			const uint8_t *scr = ram + (at7 && (readZ80(comp, at7) & 8) ? 7 : 5) * 0x4000;
+			uint32_t h = 2166136261u;
+			for (int i = 0; i < 6144; i++) if (!std::getenv("PNHASH31") || (i & 31) != 31) h = (h ^ scr[i]) * 16777619u;
+			std::fprintf(hf, "%d %08X\n", f, h);
+		}
 		if (colourEvery > 0) ram[(colourOnAt < 0xC000 ? kCodeBank : kGameBank) * 0x4000 + (colourOnAt & 0x3FFF)] = uint8_t(f / colourEvery & 1);   // in_stick, in_trig, in_console, in_key
 		if (!runTo(stepHook)) { std::printf("frame %d: the program never got to step_done (PC %04X)\n", f, comp->cpu->regPC); return 1; }
 		if (const int w = readZ80(comp, intsAt); w > waitMax) { waitMax = w; waitMaxFrame = f; }
