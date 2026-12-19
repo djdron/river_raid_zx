@@ -78,7 +78,14 @@ pp_end	ld sp,(pc_sp)
 	jp z,pn_copy
 	xor a
 	ld (pn_dirty_b),a
-	ld (pn_dn),a
+	ld (pn_any),a
+	ld hl,pn_bits			; (all of it: none of them left, the needle's place B's)
+	ld b,8
+1:	ld (hl),a
+	inc l
+	djnz 1B
+	ld hl,(pn_uaddr)
+	ld (pn_bwas),hl
 	ld hl,$4000 + 2 * $0800 + 32 * (RIVER_LINES / 8 - 16)
 	ld de,$C000 + 2 * $0800 + 32 * (RIVER_LINES / 8 - 16)
 	ld a,8
@@ -97,6 +104,114 @@ pp_end	ld sp,(pc_sp)
 	ldir
 	ret
 	assert RIVER_LINES == 160	; (the panel: the bottom third's rows 4-7)
+; The panel's changes since B's copy from A into B (pp_end; pic_flip's: those since, before B
+; is shown): the needle's old place and its new one, the characters' positions in pn_bits
+pn_copy:
+	ld a,(pn_any)
+	or a
+	ret z
+	ld c,a
+	xor a
+	ld (pn_any),a
+	bit 1,c
+	jr z,.chars
+	ld hl,(pn_bwas)			; the needle moved: its place in B then (unless none or the
+	ld de,(pn_uaddr)		; same), its place now
+	ld (pn_bwas),de
+	push de
+	ld a,h
+	or a
+	jr z,1F
+	sbc hl,de
+	jr z,1F
+	add hl,de
+	ld bc,3 * 256 + 7		; (3 rows, the character row's end, 7)
+	call pn_cp2
+1:	pop hl
+	ld bc,3 * 256 + 7
+	call pn_cp2
+.chars	ld hl,pn_bits
+	ld e,0				; (E: the byte's first position)
+.byte	ld a,(hl)
+	or a
+	jr z,.next
+	ld (hl),0
+	push hl
+	ld d,8
+1:	rrca
+	jr nc,2F
+	push af
+	push de
+	call pn_char2
+	pop de
+	pop af
+2:	inc e
+	dec d
+	jr nz,1B
+	pop hl
+	jr 3F
+.next	ld a,e
+	add a,8
+	ld e,a
+3:	inc l
+	ld a,l
+	cp low (pn_bits + 8)
+	jr nz,.byte
+	ret
+; Position E's character from A into B (its row's place as pc_char's: panel_put.asm)
+pn_char2:
+	ld a,e
+	ld hl,PN_AT0
+	ld bc,4 * 256 + 4		; (row 0: 4 rows, the character row's end, 4)
+	cp 20
+	jr c,1F
+	sub 20
+	ld hl,PN_AT1
+	ld bc,8 * 256 + 0		; (rows 1, 2: 8, none)
+	cp 20
+	jr c,1F
+	sub 20
+	ld hl,PN_AT2
+1:	ld d,a
+	srl a
+	add a,d
+	add a,l
+	ld l,a
+; B rows of 2 bytes from A's HL into B ($8000 on), the character row's end, C rows more
+	macro PN_CPB
+	ld a,(hl)
+	ld (de),a
+	inc l
+	inc e
+	ld a,(hl)
+	ld (de),a
+	dec l
+	dec e
+	inc h
+	inc d
+	endm
+pn_cp2:	ld a,h
+	add a,$80
+	ld d,a
+	ld e,l
+1:	PN_CPB
+	djnz 1B
+	ld a,c
+	or a
+	ret z
+	ld b,c
+	ld a,l
+	add a,32
+	ld l,a
+	ld e,a
+	ld a,h
+	sub 8
+	ld h,a
+	add a,$80
+	ld d,a
+2:	PN_CPB
+	djnz 2B
+	ret
 
 
 ; The blocks to the screen shown now (the next picture's once the INT shows this one: gf_mid's

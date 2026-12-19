@@ -398,7 +398,7 @@ pic_flip:
 	ld a,(pn_7ffd)			; to B: the panel's changes since its copy too (pn_copy)
 	and 8
 	jr nz,1F
-	ld a,(pn_dn)
+	ld a,(pn_any)
 	or a
 	jr z,1F
 	push de
@@ -567,57 +567,6 @@ sp_k:		ds 1			; their count,
 sp_tb:		ds 4			; its row made
 	assert high sp_tb == high (sp_tb + 3)
 	ifdef PN_TWO_SCREENS
-; The panel's places changed since B's copy (PN_NOTE's, 2 bytes wide each) from A into B (pp_end;
-; pic_flip's: those since, before B is shown)
-pn_copy:
-	ld a,(pn_dn)
-	or a
-	ret z
-	ld b,a
-	xor a
-	ld (pn_dn),a
-	ld ix,pn_dl
-.place	ld l,(ix + 0)			; HL: A's byte, DE: B's ($8000 on), C: the rows
-	ld a,(ix + 1)
-	ld c,8
-	or a
-	jp p,2F
-	ld c,10
-	and $7F
-2:	ld h,a
-	ld e,l
-	add a,$80
-	ld d,a
-.row	ld a,(hl)
-	ld (de),a
-	inc l
-	inc e
-	ld a,(hl)
-	ld (de),a
-	dec l
-	dec e
-	inc h				; (the next row's: PN_DOWN's)
-	inc d
-	ld a,h
-	and 7
-	jr nz,1F
-	ld a,l
-	add a,32
-	ld l,a
-	ld e,a
-	jr c,1F
-	ld a,h
-	sub 8
-	ld h,a
-	ld a,d
-	sub 8
-	ld d,a
-1:	dec c
-	jr nz,.row
-	inc ix
-	inc ix
-	djnz .place
-	ret
 	endif
 	ifdef PN_TWO_SCREENS
 ; The picture's rows (pic_two.asm's at_pic, at_go: bank 7 in): screen A's through bank 5 at
@@ -713,10 +662,10 @@ rd_top:		ds 1			; the display's span_top
 pn_uaddr:	ds 2			; needle_put: its first row's byte,
 pn_under:	ds 20			; the bytes under it (2 a row)
 	ifdef PN_TWO_SCREENS
-PN_DMAX		equ 16
-pn_dn:		ds 1			; the panel's places changed since B's copy: their count, each
-pn_dl:		ds 2 * PN_DMAX		; its first row's byte in A, 2 bytes wide, its rows 8 (10: the
-	assert high pn_dl == high (pn_dl + 2 * PN_DMAX - 1)	; high byte's bit 7 on; PN_NOTE)
+pn_any:		ds 1			; the panel changed since B's copy (pn_copy): its characters'
+pn_bits:	ds 8			; positions (bit n of byte m: 8 m + n), the needle's place in
+pn_bwas:	ds 2			; B then (0: none)
+	assert high pn_bits == high (pn_bits + 7)
 	endif
 pd_on:		ds 1			; a decoration's row on the line being made (pn_deco),
 pd_byte:	ds 1			; its byte,

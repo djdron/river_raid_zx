@@ -2,21 +2,6 @@
 ; bank 3's, PL_BANK's, with its glyphs at $C800: river_raid.asm's p3_image, render.asm's
 ; char_put, needle_put, needle_off its way in)
 
-; The next row's place after DE's (in the screen: the character's rows, the third's)
-	macro PN_DOWN
-	inc d
-	ld a,d
-	and 7
-	jr nz,.d@@
-	ld a,e
-	add a,32
-	ld e,a
-	jr c,.d@@
-	ld a,d
-	sub 8
-	ld d,a
-.d@@
-	endm
 
 ; Panel position A's character, glyph L, 1.5 times as wide as the river: its 8 clocks (from an
 ; even one) 12 dots, character c from the river's dot 12 c: an even one from a byte's start
@@ -46,29 +31,58 @@
 	ld (de),a
 	dec e
 	endm
-; (PN_TWO_SCREENS) the place DE changed, its rows 8 (or 10: N $80), noted for B's copy
-; (pic_two.asm's pp_end); past PN_DMAX the panel whole; A, F lost
-	macro PN_NOTE n
+; The panel's rows in the screen (its first row's byte: SCREEN_COL's on; row y's: 010y7y6
+; 0y2y1y0, y5y4y3 + the column), each row of a character's 8 (the needle's 10) the next by
+; INC D, the character row's end in a known place (PN_CROSS): row 0's after its 4th (its
+; first row a character row's 4th), rows 1, 2 none, the needle's after its 3rd
+PN_AT0		equ ($4000 | ((PN_ROW0 & $C0) << 5) | ((PN_ROW0 & 7) << 8) | ((PN_ROW0 & $38) << 2)) + SCREEN_COL
+PN_AT1		equ ($4000 | ((PN_ROW1 & $C0) << 5) | ((PN_ROW1 & 7) << 8) | ((PN_ROW1 & $38) << 2)) + SCREEN_COL
+PN_AT2		equ ($4000 | ((PN_ROW2 & $C0) << 5) | ((PN_ROW2 & 7) << 8) | ((PN_ROW2 & $38) << 2)) + SCREEN_COL
+PN_ATN		equ ($4000 | ((PN_NEEDLE & $C0) << 5) | ((PN_NEEDLE & 7) << 8) | ((PN_NEEDLE & $38) << 2))
+	assert (PN_ROW0 & 7) == 4 && (PN_ROW1 & 7) == 0 && (PN_ROW2 & 7) == 0 && (PN_NEEDLE & 7) == 5
+	assert PN_ROW0 / 64 == 2 && PN_NEEDLE / 64 == 2	; (no third's end in them)
+	macro PN_CROSS			; DE (after INC D past the character row's last): its next
+	ld a,e
+	add a,32
+	ld e,a
+	ld a,d
+	sub 8
+	ld d,a
+	endm
+; (PN_TWO_SCREENS) position A's character changed: its bit in pn_bits for B's copy (pic_two.asm's
+; pp_end, render.asm's pic_flip: pn_copy); B, C lost
+	macro PN_MARK
 	ifdef PN_TWO_SCREENS
 	push hl
-	ld a,(pn_dn)
-	cp PN_DMAX
-	jr nc,.full@@
-	inc a
-	ld (pn_dn),a
-	add a,a
-	add a,low pn_dl - 2
+	push af
+	ld c,a
+	and 7
+	add a,low pn_masks
 	ld l,a
-	ld h,high pn_dl
-	ld (hl),e
-	inc l
-	ld a,d
-	or n
+	ld h,high pn_masks
+	ld b,(hl)
+	ld a,c
+	rrca
+	rrca
+	rrca
+	and 7
+	add a,low pn_bits
+	ld l,a
+	ld h,high pn_bits
+	ld a,(hl)
+	or b
 	ld (hl),a
-	jr .done@@
-.full@@	ld a,1
-	ld (pn_dirty_b),a
-.done@@	pop hl
+	ld hl,pn_any			; (bit 0: a character's)
+	set 0,(hl)
+	pop af
+	pop hl
+	endif
+	endm
+	macro PN_ANY			; (PN_TWO_SCREENS) the needle moved: B's copy to look (pn_copy;
+	ifdef PN_TWO_SCREENS		; bit 1: the needle's; its dots may be new in the same bytes)
+	ld a,(pn_any)
+	or 2
+	ld (pn_any),a
 	endif
 	endm
 	ifdef PN_RING_8000
@@ -76,53 +90,72 @@ pc_char:
 	else
 char_put:
 	endif
+	PN_MARK
 	ld h,0				; HL: its rows (2 bytes each), from the glyph's
 	add hl,hl
 	add hl,hl
 	add hl,hl
 	add hl,hl
-	ld b,PN_ROW0			; B: its first row, A: its place in the row
+	ld de,PN_AT0			; DE: its row's first byte, B: 1 a character row's end in
+	ld b,1				; it (row 0's), 2 none
 	cp 20
 	jr c,1F
 	sub 20
-	ld b,PN_ROW1
+	ld de,PN_AT1
+	inc b
 	cp 20
 	jr c,1F
 	sub 20
-	ld b,PN_ROW2
-1:	ld c,a				; C: its byte (from the river's): c + c / 2; odd: the half
+	ld de,PN_AT2
+1:	ld c,a				; its byte (from the river's): c + c / 2; odd: the half
 	srl a
 	push af
 	add a,c
-	ld c,a
-	push hl
-	call row_addr			; DE: its first row's byte
-	pop hl
-	ld a,e
-	add a,c
+	add a,e
 	ld e,a
-	PN_NOTE 0
 	ifndef PN_RING_8000
-	BANK PL_BANK			; (the characters)
+	BANK PL_BANK			; (the characters; B, C lost: B again)
+	ld b,1
+	ld a,d
+	cp high PN_AT0
+	jr z,2F
+	inc b
+2:
 	endif
 	pop af
 	jp c,.odd
+	push bc
 	ld bc,pn_wfont
 	add hl,bc
-	dup 7
+	pop bc
+	dup 4
 	CP_EVEN
-	PN_DOWN
+	inc d
+	edup
+	djnz 3F				; (rows 1, 2: none)
+	PN_CROSS
+3:	dup 3
+	CP_EVEN
+	inc d
 	edup
 	CP_EVEN
 	ifndef PN_RING_8000
 	BANK GAME_BANK
 	endif
 	ret
-.odd	ld bc,pn_wofont
+.odd	push bc
+	ld bc,pn_wofont
 	add hl,bc
-	dup 7
+	pop bc
+	dup 4
 	CP_ODD
-	PN_DOWN
+	inc d
+	edup
+	djnz 3F
+	PN_CROSS
+3:	dup 3
+	CP_ODD
+	inc d
 	edup
 	CP_ODD
 	ifndef PN_RING_8000
@@ -130,6 +163,10 @@ char_put:
 	endif
 	ret
 	assert (low pn_wfont & 15) == 0 && (low pn_wofont & 15) == 0
+	ifdef PN_TWO_SCREENS
+pn_masks:	db 1, 2, 4, 8, 16, 32, 64, 128	; (PN_MARK's: bit n's)
+	assert high pn_masks == high (pn_masks + 7)
+	endif
 
 	macro NP_ROW			; needle_put's row: the bytes kept, the needle's dots over them
 	ld a,(de)
@@ -177,28 +214,30 @@ needle_put:
 1:	srl h
 	rr l
 	djnz 1B
-2:	push hl
-	ld a,c
+2:	ld a,c				; DE: its first row's byte
 	rrca
 	rrca
 	rrca
 	and 31
-	sub SCREEN_COL
-	ld c,a
-	ld b,PN_NEEDLE			; DE: its first row's byte
-	call row_addr
-	ld a,c
-	add a,e
+	add a,low PN_ATN
 	ld e,a
+	ld d,high PN_ATN
 	ld (pn_uaddr),de
-	PN_NOTE $80
-	pop bc				; B, C: its dots
+	PN_ANY
+	ld b,h				; B, C: its dots
+	ld c,l
 	ld hl,pn_under
-	ld ixl,10
+	ld ixl,3			; (its rows: 3, the character row's end, 7)
 .row	NP_ROW
-	PN_DOWN
+	inc d
 	dec ixl
 	jr nz,.row
+	PN_CROSS
+	ld ixl,7
+.row2	NP_ROW
+	inc d
+	dec ixl
+	jr nz,.row2
 	ret
 	assert high pn_under == high (pn_under + 19)
 ; The needle off: the bytes it was over back
@@ -208,11 +247,16 @@ pc_noff:
 needle_off:
 	endif
 	ld de,(pn_uaddr)
-	PN_NOTE $80
+	PN_ANY
 	ld hl,pn_under
-	ld b,10
+	ld b,3				; (its rows: 3, the character row's end, 7)
 .row	NO_ROW
-	PN_DOWN
+	inc d
 	djnz .row
+	PN_CROSS
+	ld b,7
+.row2	NO_ROW
+	inc d
+	djnz .row2
 	ret
 
