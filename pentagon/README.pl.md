@@ -8,11 +8,22 @@ panelu, sterownik dźwięku) to kod wspólny z portami na ZX Spectrum Next i TS-
 ([strona główna](../README.pl.md)), pokazany po pentagonowemu: na zwykłym ekranie Spectrum, w
 kolorze (atrybutami) albo czarno-biało. 50 Hz: klatka maszyny.
 
-Jedna dyskietka, `river_raid.scl` (TR-DOS): `RUN "RIVERRAI"`. Program sam znajduje twój
-kartridż: plik `RIVERRAI.D` w stacji A lub B (niżej).
+Są dwie wersje: wersja 128K (3,5 MHz: Pentagon 128, ZX Spectrum 128K i +2) rysuje obraz w jedyny
+ekran za promieniem; wersja turbo (7 lub 14 MHz: Pentagon 1024 SL, Scorpion ZS 256 Turbo+, ZX
+Evolution) rysuje w niepokazywany ekran i pokazuje go od następnego INT, obraz co klatkę (niżej).
+Obie są na dyskietce i na taśmie: test szybkości przy starcie wczytuje tę, która pasuje. Włącz
+turbo przed wczytaniem.
 
-Jedna taśma, `river_raid.tap`, dla ZX Spectrum 128K i +2 (Tape Loader w menu 128): ten sam
-program, który przy starcie rozpoznaje maszynę po długości ramki i rysuje obraz według jej
+Jedna dyskietka, `river_raid.scl` (TR-DOS): `RUN "RIVERRAI"`. BASIC wczytuje `RIVERRAS`, test
+szybkości (klatka liczona pod $8000), a potem przy 7 MHz lub więcej `RIVERRAT` (wersję turbo), w
+przeciwnym razie `RIVERRAI` (wersję 128K). Program sam znajduje twój kartridż: plik `RIVERRAI.D`
+w stacji A lub B (niżej).
+
+Jedna taśma, `river_raid.tap`, dla ZX Spectrum 128K i +2 (Tape Loader w menu 128) i dla maszyn z
+turbo: najpierw test szybkości, potem wersja 128K, potem wersja turbo, wczytywana na nią przy
+7 MHz lub więcej (szybkie wczytywanie emulatora albo płyta wczytująca z włączonym turbo); przy
+3,5 MHz wersja 128K przeskakuje blok wersji turbo (na prawdziwym 128K około 100 s taśmy więcej).
+Wersja 128K przy starcie rozpoznaje maszynę po długości ramki i rysuje obraz według jej
 promienia. Kartridż idzie na taśmę po grze jako plik CODE (`tools/rom2tap.py` go dopisuje;
 `tools/rom2trd.py` kładzie go na dysk).
 
@@ -20,26 +31,32 @@ Jak to zrobiono i co wyszło po drodze, z liczbami: [NOTES.pl.md](NOTES.pl.md). 
 procedura po procedurze: [CODE.pl.md](CODE.pl.md). Jak gra działa na wszystkich maszynach, dla
 wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md).
 
-- Obraz: jeden ekran (A). Punkty są te same w kolorze i czarno-biało: na brzegu niewiele punktów
-  (według jego odcienia), krawędź co drugi punkt, woda pusta. W kolorze (przełącza C; program
-  startuje w kolorze) atrybuty dają papier: pola brzegu zielone, pola z wodą błękitne, droga mostu
-  biała, atrament czarny; bez BRIGHT; górne 16 linii rzeki zostaje czarne. Rzeka ma 240 punktów
+- Obraz: punkty są te same w kolorze i czarno-biało: na brzegu niewiele punktów (według jego
+  odcienia), krawędź co drugi punkt, woda pusta. W kolorze (przełącza C; program startuje w
+  kolorze) atrybuty dają papier: pola brzegu zielone, pola z wodą błękitne, droga mostu biała,
+  atrament czarny; bez BRIGHT; górne 16 linii rzeki zostaje czarne. Rzeka ma 240 punktów
   szerokości (160 taktów koloru Atari 1,5 raza szersze: takt to 2 punkty, następny 1) i 160 linii
   wysokości; pod nią 32 linie panelu. Obraz co 2 klatki gry, 25 na sekundę, albo co 3, dopóki w 2
-  się nie mieści (16,7 na sekundę): gra trzyma tempo Atari.
-  Szybciej niż 3,5 MHz (turbo 7 MHz Pentagona 1024, 14 w ZX Evolution) obraz co klatkę, 50 na sekundę, i co 2,
-  dopóki w 1 się nie mieści.
-- Bez drugiego ekranu: każdy obraz jest rysowany prosto w pokazywany ekran za promieniem (linia
-  dopiero gdy promień ją przeczytał, i zanim przeczyta ją klatkę później), z wyłączonymi
-  przerwaniami: najpierw linie koloru, potem linie rzeki, potem sprite'y. Bez rwania, bez
-  migotania.
+  się nie mieści (16,7 na sekundę): gra trzyma tempo Atari. Wersja turbo: obraz co klatkę, 50 na
+  sekundę, i co 2, gdzie w 1 się nie mieści (gdzie cykle z 1 raz po raz się spóźniają, cykle z 2
+  na stałe: równe 25).
+- Wersja 128K nie ma drugiego ekranu: każdy obraz jest rysowany prosto w pokazywany ekran za
+  promieniem (linia dopiero gdy promień ją przeczytał, i zanim przeczyta ją klatkę później), z
+  wyłączonymi przerwaniami: najpierw linie koloru, potem linie rzeki, potem sprite'y. Bez rwania,
+  bez migotania.
+- Wersja turbo ma dwa: obraz idzie w niepokazywany (ekran B, bank 7, gdy pokazany jest A, potem A),
+  w tej samej kolejności, i jest pokazywany od następnego INT; bez czekania na promień. Panel jest
+  rysowany w A i kopiowany do B po zmienionych znakach.
 - Rzeka: każda linia raz, gdy gra ją robi, zamienia się w kod, który wypisuje jej 30 bajtów
-  (`LD DE,nn` / `PUSH DE`, czarne `PUSH BC`); leży w pierścieniu w banku 6. Obraz to 160 takich
-  kodów, jeden na linię ekranu. Linie koloru (jedna na 8 linii) to kod tego samego rodzaju.
+  (`LD DE,nn` / `PUSH DE`, czarne `PUSH BC`); leży w pierścieniu (w banku 6; w wersji turbo na
+  stronie $8000, widocznej, jakikolwiek ekran jest pod $C000). Obraz to 160 takich kodów, jeden na
+  linię ekranu. Linie koloru (jedna na 8 linii) to kod tego samego rodzaju.
 - Obiekty, samolot, jego pocisk, czołg i rakiety nakładane są na rzekę przez OR (odrzutowce
-  przez XOR, czołg przez maskę: widoczny na każdym wzorze). Ich obrazki robione są przy starcie,
-  już rozciągnięte i przesunięte w prawo o 0-7 punktów (banki 7, 3 i 4), i rysowane linia po
-  linii, na zmianę od lewej do prawej i z powrotem. Skład paliwa i samolot zawsze w grubszej
+  przez XOR, czołg przez maskę: widoczny na każdym wzorze). Ich obrazki robione są przy starcie
+  rozciągnięte; wersja 128K robi je też przesunięte w prawo o 0-7 punktów (banki 7, 3 i 4) i rysuje
+  linia po linii, na zmianę od lewej do prawej i z powrotem; wersja turbo trzyma je
+  nieprzesunięte obok ekranu B w banku 7 i przesuwa każdą linię podczas rysowania (w rejestrach,
+  czytaną przez `POP`), nic poza krawędzie ekranu. Skład paliwa i samolot zawsze w grubszej
   wersji, balon z cienkimi linkami po obu stronach, pocisk zawsze 2 punkty szerokości, most z
   ditheringiem (ciemniejszy niż droga) zamiast czarnego.
 - Dekoracje (domy, drogi, góry) są po prostu w obrazie linii rzeki.
@@ -52,79 +69,120 @@ wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md).
 - Sterowanie: Q A O P, spacja lub M ogień, Enter START, G SELECT, H pauza, C kolor albo
   czarno-biało, T praca klatki na ramce; joystick Kempston (port $1F).
 
-Szybkość na Pentagonie i ZX Spectrum 128K w Xpeccy+, w kolorze (klatki gry na sekundę, z 50 u Atari;
-obrazy na sekundę, z 25; czas startu liczy się w pierwszych dwóch wierszach; wymyślony gracz się
-nie rozbija):
+Szybkość wersji 128K na Pentagonie i ZX Spectrum 128K w Xpeccy+, w kolorze (klatki gry na
+sekundę, z 50 u Atari; obrazy na sekundę, z 25; czas startu liczy się w pierwszych dwóch
+wierszach; wymyślony gracz się nie rozbija):
 
 | przebieg | Pentagon: gra | obrazy | 128K: gra | obrazy |
 |---|---|---|---|---|
-| tryb demonstracji, 3 000 klatek | 47,5 | 24,8 | 47,3 | 24,9 |
-| pełna prędkość, ciągle strzelając, od startu (`-stress`), 3 000 klatek | 47,5 | 24,7 | 47,3 | 24,7 |
-| wymyślony gracz od mostu 1, 9 000 klatek | 49,1 | 24,9 | 49,0 | 24,6 |
-| wymyślony gracz od mostu 5, 15 000 klatek | 49,4 | 24,7 | 49,3 | 24,1 |
-| wymyślony gracz od mostu 80, 30 000 klatek | 49,6 | 23,1 | 49,5 | 21,4 |
+| tryb demonstracyjny, 3 000 klatek | 47,5 | 24,8 | 47,3 | 24,9 |
+| pełna szybkość, ciągle strzelając, od startu (`-stress`), 3 000 klatek | 47,4 | 24,7 | 47,1 | 24,1 |
+| wymyślony gracz od mostu 1, 9 000 klatek | 49,1 | 24,8 | 49,0 | 24,6 |
+| wymyślony gracz od mostu 5, 15 000 klatek | 49,4 | 24,7 | 49,3 | 23,9 |
+| wymyślony gracz od mostu 80, 30 000 klatek | 49,6 | 23,1 | 49,5 | 21,1 |
 | `-stress` od mostu 80, 30 000 klatek | 49,3 | 19,5 | 49,5 | 17,6 |
 
 Gdy praca obrazu nie mieści się w 2 klatkach, następne cykle trwają po 3 klatki, dopóki pracy
-jest dużo: gra trzyma tempo Atari, a obrazów rysuje się mniej. Na 24 trasach mostów 1-20
-(ziarna wymyślonego gracza 1-24, po 18 500 klatek): na Pentagonie 3 828 cykli po 3 z 220 211,
-w sumie stracone 173 klatki gry; na 128K 13 240 i 603. Z pracy cyklu kod linii rzeki to ćwierć
-(~37 000 taktów), rysowanie sprite'ów ~13 400.
+jest dużo: gra trzyma tempo Atari, a obrazów rysuje się mniej. Na 24 trasach mostów 1-20 (ziarna
+wymyślonego gracza 1-24, po 18 500 klatek): na Pentagonie 3 828 cykli z 3 z 220 211, łącznie 173
+klatki gry stracone; na 128K 13 240 i 603. Z pracy cyklu kod linii rzeki to ćwierć (~37 000
+taktów), rysowanie sprite'ów ~13 400.
 
-Przy 7 MHz (Pentagon w Xpeccy+ z włączonym turbo, `PNTURBO=2`), po 3 000 klatek, obrazów na
-sekundę z 50: tryb demonstracji 50,0; wymyślony gracz od mostu 1 49,8, od mostu 20 49,3;
-`-stress` od mostu 20 49,2, od mostu 50 47,8; gra wszędzie 48,6 (z czasem startu). Przy 14 MHz
-(`PNTURBO=4`) 50,0 we wszystkich tych przebiegach, także `-stress` od mostu 50 (u wymyślonego
-gracza 49,8–49,9: klatka w każdym resecie na pomiar szybkości); gra 49,1–49,3. Każdy obraz za
-promieniem, także na 128K. Szybkość procesora jest mierzona na starcie, jeszcze raz w każdym
-resecie (rozbicie, nowa gra), gdy cykle z 2 klatek (przy 14 MHz z 1) raz po raz się spóźniają, i
-przy 7 MHz, gdy cykl z 1 jest dłuższy niż jego klatka: turbo przełączone w dół albo z 7 na 14
-jest zauważane po kilku klatkach, włączone z 3,5 MHz przy najbliższym rozbiciu. Na Scorpionie ZS
-256 Turbo+ w Xpeccy+ przy 7 MHz (`PNMACHINE=SCORPTP`) 49,4–50,0 we wszystkich tych przebiegach.
+Wersja turbo (obrazy na sekundę, z 50; wymyślony gracz się nie rozbija; po 3 000 klatek, gra z
+czasem startu 49,1–49,5; od mostu 80 20 000 klatek):
 
-Pamięć: $4000 ekran A, zmienne i stos; $6000 RAM Atari ($0000-$1FFF) z tablicami portu w jego
-dziurach; $8000 program (bank 2; kod niepotrzebny startowi jest na końcu startu kopiowany na
-kod startu, rysowanie sprite'ów od $A000, kartridż na $A000-$BFFF, jego dane używane od $B48D);
-od $C000 gra (bank 0), kod linii rzeki i linii koloru (bank 6), obrazki sprite'ów (banki 7 i 3),
-klatki czołgu i kod kopiowany przy starcie (bank 4), dekoracje (bank 1).
+| przebieg | Pentagon 1024 SL, 7 MHz | przy 14 MHz | Scorpion ZS 256 Turbo+, 7 MHz |
+|---|---|---|---|
+| tryb demonstracyjny | 50,0 | 50,0 | 50,0 |
+| wymyślony gracz od mostu 1 | 50,0 | 50,0 | 50,0 |
+| wymyślony gracz od mostu 20 | 50,0 | 50,0 | 49,9 |
+| `-stress` od mostu 20 | 50,0 | 50,0 | 49,8 |
+| `-stress` od mostu 50 | 50,0 | 50,0 | 45,2 |
+| wymyślony gracz od mostu 80 | 50,0 | 50,0 | 47,5 |
+
+Na Pentagonie 1024 SL przy 7 MHz żaden cykl się nie spóźnia: praca klatki średnio ~82 000–107 000
+taktów ze 143 360, najcięższa z 60 000 klatek przy pełnej szybkości od mostu 80 (do mostu 136)
+139 700. Turbo Scorpiona czeka przy każdym dostępie do RAM, gdy promień jest na ekranie (jego PLD:
+niżej), więc praca jest tam ~12% większa i najcięższe klatki się nie mieszczą: 97 spóźnionych
+cykli z 1 na 20 000 klatek od mostu 80. Poza tym INT spóźnionego cyklu może przyjść, gdy sprite'y
+są rysowane z wyłączonymi przerwaniami, i przepaść: 44,6 klatki gry na sekundę w `-stress` od
+mostu 50 (na później).
+
+Szybkość procesora jest mierzona przy starcie, jeszcze raz w każdym resecie (katastrofa, nowa
+gra) i gdy cykle z 2 klatek (przy 14 MHz z 1) raz po raz się spóźniają: turbo przełączone w dół
+lub z 7 na 14 jest zauważane po kilku klatkach, włączone od 3,5 MHz przy najbliższej katastrofie.
+Gdzie cykle z 1 raz po raz się spóźniają, wersja turbo przechodzi na stałe na cykle z 2 (równe 25
+obrazów na sekundę zamiast 50 i 25 na zmianę).
+
+„7 MHz” to nie to samo na każdej maszynie: Pentagon 1024 SL (taki, jaki ma Xpeccy+) działa w turbo
+bez oczekiwań; Scorpion ZS 256 Turbo+ (jego PLD `turbo.jed`, 15.3) trzyma WAIT przy dostępie do
+RAM, aż wideo zwolni pamięć: jeden punkt z czterech na liniach ekranu, jeden z dwóch na ramce;
+ATM Turbo 2+ (według schematu v7.10) czeka na następny cykl swojej pamięci (co 2 punkty), ile
+taktów — decydują opóźnienia bramek (`PNMACHINE=ATMTP`, niżej); jego klatka jest też najkrótsza,
+69 888 taktów przy 3,5 MHz. Klatki: Pentagon 71 680, Scorpion Turbo+ 70 784 (316 linii).
+
+Pamięć (wersja 128K): $4000 ekran A, zmienne i stos; $6000 RAM Atari ($0000-$1FFF) z tablicami
+portu w jego dziurach; $8000 program (bank 2; kod, którego start nie potrzebuje, kopiowany jest
+na końcu startu na kod startu, rysowanie sprite'ów pod $A000, kartridż pod $A000-$BFFF, jego
+dane używane od $B48D); pod $C000 gra (bank 0), kod linii rzeki i linii koloru (bank 6), obrazki
+sprite'ów (banki 7 i 3), klatki czołgu i kod kopiowany przy starcie (bank 4), dekoracje (bank 1).
+Wersja turbo: tablica IM 2 pod $5B00; pierścień linii rzeki na stronie $8000 ($8A77-$B3FF) obok
+programu; bank 7 ekran B, obrazki sprite'ów i ich mapy, klatki czołgu, rysowanie sprite'ów, kod
+koloru; bank 4 budowniczy linii, bank 3 kod i znaki panelu, bank 1 dekoracje.
 
 Te polecenia działają w `src/pentagon/` (z góry: `make -C src/pentagon …`; `make deps` w
 katalogu głównym):
 
-    make            build/river_raid.scl: gra na obrazie dyskietki TR-DOS (RUN "RIVERRAI"),
-                    bez kartridża
-    make trd-rom    build/river_raid_rom.trd: to samo z twoim ROM-em na dyskietce
-                    (RIVERRAI.D): tylko twoje, nie rozdawaj
-    make check      uruchamia testową wersję na Pentagonie w Xpeccy+ i porównuje ją z portem w
+    make            build/river_raid.scl: gra na obrazie dyskietki TR-DOS (RUN "RIVERRAI"), obie
+                    wersje i test szybkości, bez kartridża; i taśma make tap
+    make trd-rom    build/river_raid_rom.trd: to samo z twoim ROM na dyskietce (RIVERRAI.D):
+                    tylko twoje, nie rozdawaj
+    make check      uruchamia wersję testową na Pentagonie w Xpeccy+ i porównuje ją z portem
                     C++ po każdej klatce (FRAMES=... ile, domyślnie 3000), potem bootuje
-                    dyskietkę z twoim ROM-em (ROM Pentagona z Xpeccy+ i TR-DOS 5.04T)
-    make tap        build/river_raid.tap: gra na taśmie (ZX Spectrum 128K, +2), bez
-                    kartridża
-    make tap-rom    build/river_raid_rom.tap: to samo z twoim ROM-em: tylko dla ciebie
-    make check128   testowa wersja na ZX Spectrum 128K w Xpeccy+ wobec portu C++, potem
-                    taśma z twoim ROM-em odtworzona tamże (jego ROM-y 128K)
+                    dyskietkę z twoim ROM (ROM-y Pentagona z Xpeccy+ i TR-DOS 5.04T), na
+                    Pentagonie i na Pentagonie 1024 SL przy 7 MHz (wersja turbo)
+    make tap        build/river_raid.tap: gra na taśmie (ZX Spectrum 128K, +2 i maszyny z turbo),
+                    bez kartridża
+    make tap-rom    build/river_raid_rom.tap: to samo z twoim ROM: tylko dla ciebie
+    make check128   wersja testowa na ZX Spectrum 128K w Xpeccy+ wobec portu C++, potem taśma z
+                    twoim ROM odtworzona tam (jego ROM-y 128K), potem szybko wczytana przy
+                    7 MHz (wersja turbo)
+    make turbo      sama wersja turbo i jej wersja testowa (build/turbo/build)
+    make check-turbo  jej przebieg na Pentagonie 1024 SL i Scorpionie ZS 256 Turbo+ z Xpeccy+ przy 7 MHz
 
 .scl jest budowany też na GitHubie (workflow `build`: jego artefakt). Kartridż: połóż
-River_Raid.rom (8192 bajty) na dyskietce w stacji A lub B jako plik `RIVERRAI.D` (nazwa i typ
-dowolną wielkością liter; robi to `make trd-rom`). Bez niego komunikat ("Put the cartridge file
-River_Raid.rom onto disk A or B as RIVERRAI.D"), a po klawiszu stacje są przeszukiwane znowu.
-Do pierwszego obrazu ekran jest czarny.
+River_Raid.rom (8192 bajty) na dyskietce w stacji A lub B jako plik `RIVERRAI.D` (nazwa i typ w
+dowolnej wielkości liter; robi to `make trd-rom`). Bez niego komunikat ("Put the cartridge file
+River_Raid.rom onto disk A or B as RIVERRAI.D"), a po klawiszu stacje są przeglądane ponownie. Do
+pierwszego obrazu ekran jest czarny.
 
-`build/tools/pncheck` też gra: `-bot N` (wymyślony gracz), `-stress`, `-start N`; PNBRIDGE=n (każda
-gra od mostu n), PNGHOST=1 (samolot się nie rozbija), NXGAME=n; PNPROF, PNSLOW, PNOVER=file (dokąd
-idzie czas: `tools/slow.py`, `tools/over.py`), PNCYC=file (klatki i praca każdego cyklu:
-`tools/cycles.py` porównuje dwie wersje cykl po cyklu), PNBEAM=file (zapisy każdego obrazu względem
-promienia: `tools/beam.py`), PNCOLOUR=n (kolor i czarno-białe na zmianę co n klatek), PNLINES=file,
-PNWAV/PNWAVCPP=file (dźwięk AY i portu w C++, do odsłuchania), PNSPR (wpisy sprite'ów na końcu).
-`pncheck -trd disk build frames out.ppm` bootuje dyskietkę. `PNMACHINE=ZX128` uruchamia to wszystko
-na 128K; `pncheck -tap taśma build ramki out.ppm` odtwarza tam taśmę.
+`build/tools/pncheck` także gra: `-bot N` (wymyślony gracz), `-stress`, `-start N`; PNBRIDGE=n
+(każda gra od mostu n), PNGHOST=1 (samolot się nie rozbija), NXGAME=n; PNPROF, PNSLOW, PNOVER=file
+(dokąd idzie czas: `tools/slow.py`, `tools/over.py`; PNLONG=n: cykle dłuższe niż n klatek, 1 dla
+wersji turbo), PNCYC=file (klatki i praca każdego cyklu: `tools/cycles.py` porównuje dwie wersje
+cykl po cyklu), PNBEAM=file (zapisy każdego obrazu względem promienia: `tools/beam.py`),
+PNCOLOUR=n (kolor i czarno-biało na zmianę co n klatek), PNLINES=file, PNWAV/PNWAVCPP=file (dźwięk
+AY i portu C++, do posłuchania), PNSPR (wpisy sprite'ów na końcu).
+`pncheck -trd disk build frames out.ppm` bootuje dyskietkę. `PNMACHINE=ZX128` uruchamia to
+wszystko na 128K; `pncheck -tap taśma build klatki out.ppm` odtwarza tam taśmę (PNTAPEFLASH=1:
+wczytana od razu, turbo włączone od początku).
 
-PNTURBO=2: turbo włączone (procesor dwa razy szybszy, klatka ta sama); PNTURBOAT=f:m:
-przełączone na m w klatce gry f, szybkość i cykle, jak je widzi program, wypisywane przy każdej
-zmianie. PNMACHINE=P1024 albo SCORPTP: Pentagon 1024 SL albo Scorpion ZS 256 Turbo+ z Xpeccy+,
-turbo płyty (włączane po resecie).
+PNTURBO=2: turbo włączone (procesor dwa razy szybszy, klatka ta sama; 4: 14 MHz); PNTURBOAT=f:m:
+przełączone na m przy klatce gry f, szybkość i cykle, jak je widzi program, wypisywane przy każdej
+zmianie. PNMACHINE=P1024 lub SCORPTP: Pentagon 1024 SL lub Scorpion ZS 256 Turbo+ z Xpeccy+, ich
+turbo to turbo płyty (ustawiane po resecie); PNMACHINE=ATMTP: klatka ATM Turbo 2+ i oczekiwania
+jego turbo na rdzeniu Pentagona (PNATMWAIT=bv: b 0 lub 1 oczekiwanie więcej na dostęp, v 1: wideo
+zatrzymuje jeden cykl z czterech na liniach ekranu; n bez oczekiwań). Z wersją turbo pncheck
+sprawdza też, czy każdy zapis sprite'a trafia na jego miejsce i czy panel ekranu B jest taki jak
+w A, gdy jest pokazywany.
+
+Praca każdej klatki: PNFRAMES=file (wiersz na klatkę: praca, takty kodu linii rzeki, obrazy,
+cykle; PNCOUNT=nazwa@bank,...: także wywołania każdego), PNHEAVY=n z PNFRAMEPROF=file (takty pod
+każdym adresem w klatkach od n taktów osobno od reszty; PNFRAMEFROM=n od klatki n). Ekrany:
+PNSHOT=prefiks (pokazany ekran co PNSHOTN klatek), PNSHOTHASH=file (jego hash co klatkę;
+PNHASH31=1: bez kolumny 31, pod czernią), PNTAPSHOT=prefiks (podczas wczytywania taśmy).
 
 PNOVLO/PNOVHI (więcej obrazów w PNOVER), PNPHASE=1 (takty PNOVER także według części cyklu),
 PNSPRB=1, PNSND=1, PNSKIP=1 (ile w najlepszym razie dałoby pominięcie pracy: bajty sprite'ów nad
 pustymi, AY przy niezmienionym POKEY, słowa, które już są na ekranie); `tools/routes.sh`
-(FRAMES=n) gra ziarnami 1-27 wymyślonego gracza od mostu 1 i liczy wolne obrazy na wszystkich.
+(FRAMES=n) gra ziarnami 1-27 wymyślonego gracza od mostu 1 i liczy wolne obrazy ze wszystkich.
