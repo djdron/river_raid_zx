@@ -21,7 +21,7 @@
 //   PNOVLO, PNOVHI: the pictures from PNOVLO to PNOVHI as well, numbered by their count;
 //   PNPHASE=1: by the cycle's part too, a third number); PNLONG=n: for PNSLOW, PNOVER the cycles
 //   longer than n frames, not 2 (1: the turbo's late ones); PNFRAMES, PNHEAVY, PNFRAMEPROF: each
-//   INT's frame's work (below); PNSPRB=1, PNSND=1, PNSKIP=1: a line a picture (SPR, SND, SKIP)
+//   INT's frame's work (below; PNCOUNT=name@bank,...: its calls of each too); PNSPRB=1, PNSND=1, PNSKIP=1: a line a picture (SPR, SND, SKIP)
 //   on what leaving work out could save at best: spr_draw's bytes over empty ones, the AY's
 //   registers when POKEY's are as before, the lines' words on the screen already (each one's
 //   comment says its columns); PNLINES=file: each river line
@@ -915,6 +915,19 @@ int main(int argc, char **argv) {
 	// row r read from kBeam0 + 224 r for 128 ticks after the INT (Pentagon: 80 lines, 69 dots)
 	const char *beamPath = std::getenv("PNBEAM");
 	const uint16_t ppRowsAt = symbol(dir, "pp_rows"), sdEntryAt = symbol(dir, "spr_draw.drawn") ? symbol(dir, "spr_draw.drawn") : symbol(dir, "spr_draw7.drawn"), picDrawAt = symbol(dir, "pic_draw");
+	// PNCOUNT=name@bank,...: PNFRAMES's more columns, each frame's calls of each (bank: $C000's, for one there)
+	std::vector<std::pair<uint16_t, int>> frCountAt;
+	if (const char *pc = std::getenv("PNCOUNT")) {
+		std::string all(pc);
+		for (size_t i = 0; i < all.size();) {
+			size_t j = all.find(',', i); if (j == std::string::npos) j = all.size();
+			std::string one = all.substr(i, j - i), nm = one; int bk = -1;
+			const size_t at = one.find('@'); if (at != std::string::npos) { nm = one.substr(0, at); bk = std::atoi(one.c_str() + at + 1); }
+			frCountAt.push_back({symbol(dir, nm.c_str()), bk});
+			i = j + 1;
+		}
+	}
+	std::vector<int> frCount(frCountAt.size());
 	const uint16_t frRingLo = symbol(dir, "ln_ring"), frRingHi = symbol(dir, "AT_V"), frPicAt = picDrawAt, frCycleAt = symbol(dir, "main_frame.cycle");   // (PNFRAMES: the lines' code, pictures, cycles)
 	uint16_t sdRetAt = 0;
 	for (uint16_t a = ppEndAt; a < ppEndAt + 64; a++)
@@ -1036,7 +1049,11 @@ int main(int argc, char **argv) {
 				const long fr = long(t0 / kFrameTicks);
 				if (fr != frameAt) {
 					if (frameAt >= 0) {
-						if (framesFile) std::fprintf(framesFile, "%lld %lld %d %d\n", frameWork, frameRing, framePics, frameCycles);
+						if (framesFile) {
+							std::fprintf(framesFile, "%lld %lld %d %d", frameWork, frameRing, framePics, frameCycles);
+							for (int &c : frCount) { std::fprintf(framesFile, " %d", c); c = 0; }
+							std::fprintf(framesFile, "\n");
+						}
 						const int w = frameWork >= heavyAt;
 						const bool from = frameAt >= frameFrom;
 						if (from) fpN[w]++;
@@ -1053,6 +1070,8 @@ int main(int argc, char **argv) {
 					if (pc0 >= frRingLo && pc0 < frRingHi) frameRing += d;
 					if (on(pc0, frPicAt, bank0)) framePics++;
 					if (on(pc0, frCycleAt, bank0)) frameCycles++;
+					for (size_t k = 0; k < frCountAt.size(); k++)
+						if (pc0 == frCountAt[k].first && (frCountAt[k].second < 0 || pc0 < 0xC000 || bank0 == frCountAt[k].second)) frCount[k]++;
 					if (frameProfPath) {
 						const int i = pc0 + (pc0 >= 0xC000 ? bank0 * 0x10000 : 0);
 						if (!fpCur[i]) fpTouched.push_back(i);
