@@ -8,6 +8,8 @@
 河流行的代码、颜色、精灵、面板、从 TR-DOS 磁盘启动），这里逐个例程描述，并给出开销。概要见
 [README.zh.md](README.zh.md)，原因见 [NOTES.zh.md](NOTES.zh.md)。
 
+这些文件由两个构建共用（`cfg.inc` 选择模块）：128K 构建（一个屏幕，跟在光束之后）和加速构建（`BUILD_TURBO`：两个屏幕，7/14 MHz；见下文 *加速构建自己的文件*）。
+
 ## Pentagon 与 Next 和 TS-Conf 对比
 
 | | ZX Spectrum Next / TS-Conf | Pentagon 128 |
@@ -21,7 +23,7 @@
 | 面板 | tilemap / tile 层 1、滚动文字、标志 | 屏幕第 160-191 行的 3 行字符，变化时写入；没有滚动文字和标志 |
 | 声音 | 模拟 POKEY（DAC、General Sound、Covox），音调在 AY 上 | 全部在一个 AY 上：音调，噪声通过低音（`src/ay_one.asm`、`src/sound_ay_noise.asm`） |
 | 卡带 | esxDOS / SD 卡 | TR-DOS：A 或 B 驱动器上的 RIVERRAI.D；磁带：下一个块（`load_tap.asm`） |
-| 工具 | `nxcheck`、`tscheck` | `pncheck`（Xpeccy+ 的 Pentagon 核心）、`tools/over.py`、`tools/slow.py`、`tools/cycles.py`、`tools/beam.py`；`PNMACHINE=ZX128`、`-tap`：在 Xpeccy+ 的 128K 上 |
+| 工具 | `nxcheck`、`tscheck` | `pncheck`（Xpeccy+ 的 Pentagon 核心）、`tools/over.py`、`tools/slow.py`、`tools/cycles.py`、`tools/beam.py`；`PNMACHINE=ZX128`、`-tap`：在 Xpeccy+ 的 128K 上；`P1024`、`SCORPTP`、`ATMTP`：加速机器 |
 
 ## 数据
 
@@ -60,7 +62,7 @@
 
 `PNOVLO`/`PNOVHI` 把更多画面计入 PNOVER，`PNPHASE=1` 把它的周期按循环的各部分拆开（每帧的 display、逻辑和其余，画面）；`tools/routes.sh` 统计虚拟玩家种子 1-27 的慢画面：一条路线只显示它自己的。
 
-## 代码运行时的内存
+## 代码运行时的内存（128K 构建）
 
 | 地址 | bank | 内容 |
 |---|---|---|
@@ -69,9 +71,9 @@
 | $5C01-$5EBF | 5 | `rl_mask2`、`rl_mask`（在 `rl_buf` 的页上）、`rl_buf`、变量、`ay_regs`、`ay_fpal`、`pl_trim`、`spr_tab`（在 $5E00）、`bl_tab` |
 | $5F00-$5FFF | 5 | 栈 |
 | $6000-$7FFF | 5 | Atari 的 RAM（它的 $0000-$1FFF）；在它的空隙里有 `ln_lo`、`ln_hi`（$0100、$0200），`rl_dots`（$0300），共用代码的变量（`vars_shared.asm`，$0400-$04BF），`ov_exp4`（$0600），碰撞表（HT，$0A00，$1000-$1FFF），`PP_BUILD`（$0B00-$0FFF） |
-| $8000-$93F7 | 2 | 程序：帧、画面、行、变量；`ov_exp2`（$8D00），`cq_pieces`（$9000） |
-| $93F8-$9BDA | 2 | 后期代码（`render_late.asm`，启动结束时从 bank 4 复制过来） |
-| $93F8-$9DE1 | 2 | 启动的代码和表（直到后期代码覆盖上去） |
+| $8000-$92F7 | 2 | 程序：帧、画面、行、变量；`ov_exp2`（$8C00），`cq_pieces`（$8F00） |
+| $92F8-$9ADA | 2 | 后期代码（`render_late.asm`，启动结束时从 bank 4 复制过来） |
+| $92F8-$9CE1 | 2 | 启动的代码和表（直到后期代码覆盖上去） |
 | $9C00-$9D00 | 2 | IM 2 表（257 个 $5C 字节），启动后放入（`int_init`） |
 | $9E00-$9FFF | 2 | `sd_rlo`、`sd_rhi`：每个屏幕行的第一个字节 |
 | $A000-$A333 | 2 | `spr_draw`，然后是颜色代码（`colour_a.asm`）和 `at_rows`（$A45E），到 $A4FF |
@@ -79,12 +81,35 @@
 | $A800-$B3FF | 2 | `cq_road`：按河岸色调的岸线块（之前是启动的表） |
 | $B400-$B48C | 2 | 颜色的变量和它们的栈、`ay_shown` |
 | $B48D-$BFFF | 2 | 卡带的数据 |
-| $C000-$FD53 | 0 | 先放行表，bank 里没有空间浪费在对齐上（`eg_*`，启动时其下是 OS 字体；`bg_*`；`edge_*`，其下是 `load_rom`；`rnd_tab`；`pd_*`，启动时其下是 `pn_font`），从 $D000 起是游戏，然后是变量、`int_init`（$FAD3）、`collide`（$FB35）、`ds_obj`（$FCA1） |
+| $C000-$FFCA | 0 | 先放行表，bank 里没有空间浪费在对齐上（`eg_*`，启动时其下是 OS 字体；`bg_*`；`edge_*`，其下是 `load_rom`；`rnd_tab`；`pd_*`，启动时其下是 `pn_font`），从 $D000 起是游戏，然后是变量、`int_init`（$FBDF）、`collide`（$FDAC）、`ds_obj`（$FF18） |
 | $C000-$FEFF | 6 | 河流行的代码（环形缓冲，到 $EFFF）、`pp_rows`（$F000）、颜色行的代码（`AT_SLOTS`，$F500） |
 | $C000-$FBFF | 7 | `sm_map1/2/4`、物体图像 `o1`、`o2`、`o4` |
 | $C000-$EEEF | 3 | `pn_wfont`（面板的拉宽字符），玩家图像 `pl`、`pl_missile`，`pn_wofont`（移位 4 个点的字符） |
-| $C000-$E6FF、$F000-$FF8B | 4 | 带掩码的坦克帧；启动时分发的代码（`colour.asm` 以及 `spr_draw`、颜色代码、`ay_noise`、后期代码的映像） |
+| $C000-$E6FF、$F000-$FF41 | 4 | 带掩码的坦克帧；启动时分发的代码（`colour.asm` 以及 `spr_draw`、颜色代码、`ay_noise`、后期代码的映像） |
 | $C000-$F91B | 1 | 移位好的装饰，叠加在 5 种河岸图案上（`dk_gen`） |
+
+## 代码运行时的内存（加速构建）
+
+| 地址 | bank | 内容 |
+|---|---|---|
+| $4000-$5AFF | 5 | 屏幕 A |
+| $5B00-$5C00 | 5 | IM 2 表（加速机器没有雪花）；INT 的 JP 在 $5C5C |
+| $5C01-$5FFF | 5 | 变量和栈，与 128K 构建相同 |
+| $6000-$7FFF | 5 | Atari 的 RAM，空洞与 128K 构建相同；`pp_rows` 在 $6B00 生成并运行（它的 $0B00-$0FFF） |
+| $8000-$89CD | 2 | 程序：`char_put`（$83D9）、`pic_next`（$8356）、`pic_flip`（$8370）、`pd_rows`（$844A）、`pd_end`、`irq_pic`；`ov_exp2`（$8500）；`pn_bits`、`sd_sp` 和 `spr_draw7` 的表（$87C4）；`sx_dot`（$8800）、`ay_noise`（$8900） |
+| $89CE-$8A76 | 2 | 后期代码 |
+| $8A77-$B3FF | 2 | 河流行的代码（环，`ln_ring`，10 633 字节）；之前这里是启动的代码和表（$89CE-$9344） |
+| $B400-$B48C | 2 | 颜色的变量（`AT_V`） |
+| $B48D-$BFFF | 2 | 卡带的数据 |
+| $C000-$FFCB | 0 | 游戏，与 128K 构建相同：`gf_mid`（$FAFD）、`int_init`（$FBB3）、`collide`（$FD7C）、`ds_obj`（$FEE8）、`sp_tank`（$FF9B） |
+| $C000-$DAFF | 7 | 屏幕 B |
+| $DB00-$EB17 | 7 | `sm_map1/2/4`（每行的 v），未移位的图像：`u1`（$DE00）、`u2`、`u4`、`ppl`、`pmis`，坦克的帧（`TK_AT`，$E638：每行 6 字节，两种奇偶） |
+| $EB18-$FF37 | 7 | `spr_draw7`（`spr_plain.asm`）、颜色的代码（`AT_CODE` $F3A9、`at_rows`）、`pic_draw7`（$F57C，`pp_end`）、`pn_copy`（$F648）、`pt_swap`（$F701）、`AT_SLOTS`（$F718，32 × 65） |
+| $C000-$DDFF, $F000- | 4 | 行构造器（`lm_*.asm`、`late_*.asm`：`cl_line` $C61A、`cq_pieces` $CE00、`cq_road` $D100、`dk_tab` $DD00）；颜色和启动的代码（`at_make` $F000） |
+| $C000- | 3 | `pn_wfont`、`pn_wofont`、面板的代码（`panel_put.asm`：`pc_char` $C800） |
+| $C000-$F91B | 1 | 装饰，与 128K 构建相同 |
+
+在加速构建（两个屏幕）中，循环是帧的工作，然后把画面画进未显示的屏幕（`pic_draw7`，bank 7），然后是 `gf_mid`：`LD B,(ints)`、`EI`，循环准时时把下一画面的块写到它的屏幕（`pic_next`），`DI`、检查 INT、`EI`、`HALT`；然后 `pic_flip` 显示画面（先把面板中改变的字符复制到 B：`pn_copy`），如果 INT 在 `HALT` 之前到来，循环就迟了。一个迟到的 1 帧循环之后是 2 帧循环（迟到不断出现时每次更多：退避），超过 `GF_TWOS`（8）次后永久如此（`GF_STAY`）。数到 INT 以及它的速度检查只属于单屏构建。
 
 ## 循环
 
@@ -165,11 +190,11 @@
 | `dk_putbx` | `rl_make` | `dk_putb`，然后同样把它下面岸边片段的字（`cq_ovw`）写入 `cq_ovm`，并把这个字从河岸段中去掉（移动 `cq_w0` 或 `cq_w1`）。 | |
 | `cl_line` | `render_line` | 行代码放在环的下一个位置（最长的放不下就从头开始），它的位置按编号存入 `ln_lo` / `ln_hi`。由 `cq_body`（简单行）、`cr_body`（按段）或按 `rl_buf` 的字（上面有装饰）生成：从右到左，字在 DE 中：`PUSH DE`；$FFFF：`PUSH BC`；0（水）：`PUSH AF`；否则 `LD DE,nn` / `PUSH DE`；然后 `LD HL` 为上一行的代码，`JP (IY)`。 | 1 200 |
 | `sp_tank`、`sp_tk` | `spr_players`、`sp_set` | 坦克的条目：它带掩码的帧（bank 4），通过掩码绘制（SE_W 5）。 | |
-| `row_addr` | 面板、`pp_make` | 第 B 行在屏幕 A 中河流的第一个字节。 | |
+| `row_addr` | `pp_make` | 第 B 行在屏幕 A 中河流的第一个字节。 | |
 | `pic_start` | `main_frame` | 是否全黑（`pc_black`：重置的两帧），是否彩色（`pc_colour`）；`pc_code` 为顶行的代码（`rd_top` 处的 `ln_lo` 或 `black_code`）；`PIC_READY`。 | |
 | `pic_draw` | `main_frame` | bank 6；`at_pic`；它的第一个跳转（`pd_go`，由 `at_kind` 设置）：彩色时 `at_go`（颜色行，然后 `pd_rows`），否则 `pd_rows`：HL 为顶行的代码，BC $FFFF，AF 0（`pd_af` 经 POP），`JP pp_rows`；到 `pp_end` 时恢复栈，`spr_draw`（全黑画面上不画），bank 0。第一幅画面设置屏幕 A 的属性（`screen_attrs`）。全黑画面之后循环到帧结束（`PIC_BLACK_PAD`），让它也越过下一个 INT。 | 43 000 |
 | `black_code` | `pic_draw` | 15 个 `PUSH BC`、`JP (IY)`：黑行。 | |
-| `char_put` | `pn_char` | 面板位置 A 的字符，字形 L：它每行 12 点放到屏幕 A 的对应字节，8 行不用循环（`CP_EVEN`：从 `pn_wfont` 取一个字节和下一字节的左半；`CP_ODD`：从 `pn_wofont`（启动时右移 4 点的字形）取一个字节的右半和下一字节；bank 3）。 | |
+| `char_put` | `pn_char` | 面板位置 A 的字符，字形 L（`panel_put.asm`，其代码包含在这里；加速构建的在 bank 3，`pc_char`，这里是它的入口）：它每行 12 个点写在屏幕 A 中它的字节处，8 行不用循环，每行用 `INC D` 到下一行，字符行的结尾在已知位置（`PN_CROSS`；各行的位置是常量 `PN_AT0`-`PN_AT2`、`PN_ATN`）（`CP_EVEN`：从 `pn_wfont` 取一个字节和下一个的左半；`CP_ODD`：从 `pn_wofont` 取一个字节的右半和下一个，字形在启动时移了 4 个点；切入 bank 3）。加速构建在 `pn_bits` 中标记该位置（`PN_MARK`）。 | ~820 |
 | `needle_put` | `pn_frame` | 燃料指针（3 点，10 行）在时钟 A 处用 OR 画，并保存其下的 20 字节（`pn_under`，从 `pn_uaddr` 起）。 | |
 | `needle_off` | `pn_frame` | 取下指针：把它下面的字节放回。 | |
 | `screen_attrs` | `pic_draw` | 从 HL 起 B 行的属性：河流和面板的列白纸黑墨，其余黑色（第一幅画面：面板各行；河流各行由 `at_kind` 设置）。 | |
@@ -271,16 +296,31 @@
 - `unpack.asm`：RIVERRAI.C 的解压器（复制到 $6000），以及构建时由 `lz_pack.lua` 压缩的数据流：bank 0、
   程序、bank 4 的代码。
 
+## 加速构建自己的文件
+
+| 文件 | 内容 |
+|---|---|
+| `cfg.inc` | 构建的模块：`PN_ONE_SCREEN` / `PN_TWO_SCREENS`、`PN_RING_C000` / `PN_RING_8000`、`PN_SPR_MOVED` / `PN_SPR_PLAIN`、`PN_DECO_MOVED`、`PN_COLOUR`；`BUILD_TURBO` 选择加速构建的那些。 |
+| `pic_two.asm`（bank 7） | `pic_draw7`：把画面画进未显示的屏幕（显示 A 时为 B，否则为 A）：按屏幕设定 `pt_hi` 和 `spr_draw7.scr`，屏幕改变时 `pt_swap`（按它设定颜色行 18 个块的栈），`at_pic`，`irq_pic` 作为 INT 的处理程序，`EI`，各行（`pd_rows`）；在 `pp_end` 把颜色行的边框恢复为黑色，`spr_draw7`，`pic_show`。`pic_next`（在 `gf_mid` 的等待中），`pic_flip`（在 INT 时：`pn_copy`，用 `pn_7ffd` 切换显示的屏幕）。`pn_copy`、`pn_char2`、`pn_cp2`：指针在 B 中当时（`pn_bwas`）和现在的位置，被标记的位置，每个用围绕字符行结尾的两个简单循环从 A 复制到 B。 |
+| `render.asm`（`PN_RING_8000`） | `pd_rows`（$8000 页）：屏幕 A 的行把 bank 5 放到 $C000，B 的行保留 bank 7；`pd_end`（最后一块的：它的栈是守卫 `pd_af`，bank 7，`pp_end`）；`irq_pic`（行中的 INT：只压入它的返回地址，`ints` + 1）。 |
+| `spr_plain.asm`（bank 7，`SPR_DRAW_AT`） | `spr_draw7`：`spr_tab` 的条目，图像未移位，中断关闭（`.ei`：恢复原状），SP 保存在 `sd_sp`。`.scr`：所画屏幕中该行的第一个字节；`.fits`：按宽度和移位选代码，B 和 C 是到字符结尾及之后的行数，SP 指向图像。单个和喷气机 `SP_ROW2`（`POP DE`，在 E、D、A 中移位：n < 5 右移 n，否则左移 8 − n），双倍 `SP_ROW3`（`POP DE`、`DEC SP`、`POP AF`；AF' 存第三个的一部分），四倍 `.w6`（3 次 `POP BC`，每个字节经 `HT` 按 `SP_QB`），行用 `INC H`、`DJNZ`，`.nx`（下一个字符，经 `.nxj` 返回），`.nxe` 恢复栈。坦克 `.tk`：它的行用 `POP` 读（遮罩 m0-m2，图像 p0-p2），向右（`.tkr`）或向左（`.tkl`）经步骤链 `.tsrm`、`.tsrp`、`.tslm`、`.tslp`（每步 7 字节，一页，按低字节进入），它们的结尾（`.tsrmj` …）按它的位置跳到写入（`.tktab`：全在屏幕上；越过左边缘时字节 1-3；越过右边缘时从第 31 列往回 1-3 个字节）；`.tkd` 下一行。`.redge` 越过右边缘的物体，`.rbe` 子弹的。每个画面约 26 300 周期（全速玩家，从第 50 座桥开始）。 |
+| `spr_plain_init.asm` | 启动时把图像加宽 1.5 倍，不移位：`shapes_make`、`pl_make`（到 `u1`、`u2`、`u4`、`ppl`、`pmis`）、`tk_make`（每行 6 字节：遮罩和图像，两种奇偶，右移一个点），地图的 v。 |
+| `sp_tank.asm`（bank 0） | `sp_tank`：坦克的条目（它的帧在 bank 7）。 |
+| `panel_put.asm` | `char_put`（`pc_char`）、`needle_put`（`pc_needle`）、`needle_off`（`pc_noff`）：两个构建都用；加速构建的在 bank 3，带它的字形，位置标记在 `pn_bits`，指针在 `pn_any`。 |
+| `lm_rl.asm`、`lm_drot.asm`、`lm_runs.asm`、`lm_draw.asm`、`lm_emit.asm`、`lm_tables.asm`、`late_cq.asm`、`late_deco.asm`、`late_emit.asm` | 按部分拆开的行构造器，每部分包含在它在 128K 构建中原来的位置（该构建逐字节相同）；加速构建把它们汇编到 bank 4 的 $C000（`lm_image`），`render_line` 是它的入口。 |
+
 ## 工具（`src/pentagon/tools/`）
 
 - `pncheck.cpp`：在 Xpeccy+ 的 Pentagon 上运行测试构建（`-DTEST`），与 C++ 移植版并行：每帧之后比较
   游戏状态、河流生成器和面板；每条河流行的代码被解码，并与生成它的行比较，每幅画面的行与它的行比较；
   环形缓冲从不占用画面仍需要的行。它的选项在文件开头。
-- `mktrd.py`：带 RIVERRAI.B、RIVERRAI.C 以及（有 ROM 时）RIVERRAI.D 的磁盘（TRD 或 SCL）。
-- `mktap.py`：带 BASIC 加载器、程序以及（给出 ROM 时）卡带的磁带；`rom2tap.py`、`rom2trd.py`：把你的 ROM 追加到磁带、磁盘。
+- `mktrd.py`：带 RIVERRAI.B、RIVERRAS（速度测试）、RIVERRAI.C（128K 构建）、RIVERRAT（加速构建）以及（有 ROM 时）RIVERRAI.D 的磁盘（TRD 或 SCL）。
+- `mktap.py`：带 BASIC 加载器、"Speed"、128K 构建、加速构建以及（给出 ROM 时）卡带的磁带；`rom2tap.py`、`rom2trd.py`：把你的 ROM 追加到磁带、磁盘。
+- `pndetect.py`：速度测试（在 $8000 计数一帧，每计数 35 周期；3 000 及以上：7 MHz 及以上），用于磁盘和磁带。
 - `over.py`、`slow.py`、`symmap.py`：按例程统计 `PNOVER` / `PNSLOW`（`symmap.py`：地址和 $C000 处的
   bank 对应到例程名）。
 - `cycles.py`：比较两个 `PNCYC` 文件：各循环的帧数和工作量、慢的循环。
 - `beam.py`：`PNBEAM` 的画面相对光束的情况：每幅的窗口和它自己的开始时刻。 （从 INT 处理程序算起，比 INT 晚 20-23 个周期；射线的 17 989 是 Xpeccy+ 的 Pentagon 布局）。`PNMACHINE=ZX128`：128K 的 14 365 和每行 228。 `PNTURBO=2`：以处理器周期计，是光束周期的两倍。
 - `routes.sh`：虚拟玩家从第 1 座桥起、种子 1-27 的慢画面（FRAMES 个游戏帧：8 600 大约到第 10 座桥，18 500 大约到第 20 座），按种子列出，以及总数、总和和最差的一幅：改动的收益要在全部路线上衡量，而不是一条。
+- 加速构建下的 `pncheck`：PNMACHINE=P1024、SCORPTP、ATMTP（PNATMWAIT）；检查精灵的写入是否在其位置，显示 B 时 B 的面板是否等于 A 的；PNFRAMES（PNCOUNT）、PNHEAVY 加 PNFRAMEPROF（PNFRAMEFROM）、PNLONG、PNSHOT/PNSHOTN、PNSHOTHASH（PNHASH31）。
 - `pncheck` 的测量选项：PNOVLO/PNOVHI（PNOVER 中更多画面），PNPHASE（它的周期按循环的各部分），PNSPRB、PNSND、PNSKIP（每幅画面一行：跳过某项工作最多能省多少：空字节上的精灵字节，POKEY 不变时的 AY，屏幕上已有的字）。

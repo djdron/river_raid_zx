@@ -9,6 +9,8 @@ Pentagon 移植版のコードを読みたい、あるいは速くしたい Z80 
 スプライト、パネル、TR-DOS ディスクからの起動）にあり、ここでルーチンごとにコスト付きで説明します。
 概要は [README.ja.md](README.ja.md)、理由は [NOTES.ja.md](NOTES.ja.md) にあります。
 
+これらのファイルは 2 つのビルドで共有します（`cfg.inc` がモジュールを選ぶ）：128K ビルド（画面 1 枚、ビームの後ろ）とターボビルド（`BUILD_TURBO`：画面 2 枚、7/14 MHz；下の *ターボビルド専用のファイル*）。
+
 ## Next、TS-Conf と並べた Pentagon
 
 | | ZX Spectrum Next / TS-Conf | Pentagon 128 |
@@ -22,7 +24,7 @@ Pentagon 移植版のコードを読みたい、あるいは速くしたい Z80 
 | パネル | タイルマップ / タイルレイヤー 1、スクロール文字、ロゴ | 画面ライン 160-191 に文字 3 行、変化時に書く；スクロール文字とロゴなし |
 | 音 | POKEY をエミュレート（DAC、General Sound、Covox）、純音は AY | すべて AY 1 個：純音、ノイズは低い音を通して（`src/ay_one.asm`、`src/sound_ay_noise.asm`） |
 | カートリッジ | esxDOS / SD カード | TR-DOS：ドライブ A か B の RIVERRAI.D；テープ：次のブロック（`load_tap.asm`） |
-| ツール | `nxcheck`、`tscheck` | `pncheck`（Xpeccy+ の Pentagon コア）、`tools/over.py`、`tools/slow.py`、`tools/cycles.py`、`tools/beam.py`；`PNMACHINE=ZX128`、`-tap`：Xpeccy+ の 128K で |
+| ツール | `nxcheck`、`tscheck` | `pncheck`（Xpeccy+ の Pentagon コア）、`tools/over.py`、`tools/slow.py`、`tools/cycles.py`、`tools/beam.py`；`PNMACHINE=ZX128`、`-tap`：Xpeccy+ の 128K で；`P1024`、`SCORPTP`、`ATMTP`：ターボ機 |
 
 ## 数値
 
@@ -62,7 +64,7 @@ Pentagon 移植版のコードを読みたい、あるいは速くしたい Z80 
 
 `PNOVLO`/`PNOVHI` は PNOVER に入れる画像を増やし、`PNPHASE=1` はそのクロックをサイクルの部分ごとに分けます（各フレームの display、ロジック、残り、画像）；`tools/routes.sh` は仮想プレイヤーのシード 1-27 で遅い画像を数えます：1 つのルートは自分のものしか見せません。
 
-## 実行中のメモリ
+## 実行中のメモリ（128K ビルド）
 
 | アドレス | バンク | 内容 |
 |---|---|---|
@@ -71,9 +73,9 @@ Pentagon 移植版のコードを読みたい、あるいは速くしたい Z80 
 | $5C01-$5EBF | 5 | `rl_mask2`、`rl_mask`（`rl_buf` のページ上）、`rl_buf`、変数、`ay_regs`、`ay_fpal`、`pl_trim`、`spr_tab`（$5E00）、`bl_tab` |
 | $5F00-$5FFF | 5 | スタック |
 | $6000-$7FFF | 5 | Atari の RAM（その $0000-$1FFF）；その空きに `ln_lo`、`ln_hi`（$0100、$0200）、`rl_dots`（$0300）、共通コードの変数（`vars_shared.asm`、$0400-$04BF）、`ov_exp4`（$0600）、衝突の表（HT、$0A00、$1000-$1FFF）、`PP_BUILD`（$0B00-$0FFF） |
-| $8000-$93F7 | 2 | プログラム：フレーム、画像、ライン、変数；`ov_exp2`（$8D00）、`cq_pieces`（$9000） |
-| $93F8-$9BDA | 2 | 後期コード（`render_late.asm`、起動の終わりにバンク 4 からコピー） |
-| $93F8-$9DE1 | 2 | 起動のコードと表（後期コードが上に来るまで） |
+| $8000-$92F7 | 2 | プログラム：フレーム、画像、ライン、変数；`ov_exp2`（$8C00）、`cq_pieces`（$8F00） |
+| $92F8-$9ADA | 2 | 後期コード（`render_late.asm`、起動の終わりにバンク 4 からコピー） |
+| $92F8-$9CE1 | 2 | 起動のコードと表（後期コードが上に来るまで） |
 | $9C00-$9D00 | 2 | IM 2 のテーブル（$5C が 257 バイト）、起動の後に置く（`int_init`） |
 | $9E00-$9FFF | 2 | `sd_rlo`、`sd_rhi`：画面の各ラインの最初のバイト |
 | $A000-$A333 | 2 | `spr_draw`、その後に色のコード（`colour_a.asm`）と `at_rows`（$A45E）、$A4FF まで |
@@ -81,12 +83,35 @@ Pentagon 移植版のコードを読みたい、あるいは速くしたい Z80 
 | $A800-$B3FF | 2 | `cq_road`：岸の色合いごとの岸の断片（その前は起動のテーブル） |
 | $B400-$B48C | 2 | 色の変数とそのスタック、`ay_shown` |
 | $B48D-$BFFF | 2 | カートリッジのデータ |
-| $C000-$FD53 | 0 | まずラインの表、整列でバンクを無駄にしない（`eg_*`、起動時はその下に OS のフォント；`bg_*`；`edge_*`、その下に `load_rom`；`rnd_tab`；`pd_*`、起動時はその下に `pn_font`）、$D000 からゲーム、変数、`int_init`（$FAD3）、`collide`（$FB35）、`ds_obj`（$FCA1） |
+| $C000-$FFCA | 0 | まずラインの表、整列でバンクを無駄にしない（`eg_*`、起動時はその下に OS のフォント；`bg_*`；`edge_*`、その下に `load_rom`；`rnd_tab`；`pd_*`、起動時はその下に `pn_font`）、$D000 からゲーム、変数、`int_init`（$FBDF）、`collide`（$FDAC）、`ds_obj`（$FF18） |
 | $C000-$FEFF | 6 | 川のラインのコード（リング、$EFFF まで）、`pp_rows`（$F000）、色のラインのコード（`AT_SLOTS`、$F500） |
 | $C000-$FBFF | 7 | `sm_map1/2/4`、物体の画像 `o1`、`o2`、`o4` |
 | $C000-$EEEF | 3 | `pn_wfont`（パネルの横長の文字）、プレイヤーの絵 `pl`、`pl_missile`、`pn_wofont`（4 点ずらした文字） |
-| $C000-$E6FF、$F000-$FF8B | 4 | マスク付きの戦車のフレーム；起動時に配るコード（`colour.asm` と、`spr_draw`、色のコード、`ay_noise`、後期コードのイメージ） |
+| $C000-$E6FF、$F000-$FF41 | 4 | マスク付きの戦車のフレーム；起動時に配るコード（`colour.asm` と、`spr_draw`、色のコード、`ay_noise`、後期コードのイメージ） |
 | $C000-$F91B | 1 | 岸の 5 つの模様に重ねたずらした装飾（`dk_gen`） |
+
+## 実行中のメモリ（ターボビルド）
+
+| アドレス | バンク | 内容 |
+|---|---|---|
+| $4000-$5AFF | 5 | 画面 A |
+| $5B00-$5C00 | 5 | IM 2 テーブル（ターボ機にスノーはない）；INT の JP は $5C5C |
+| $5C01-$5FFF | 5 | 変数とスタック、128K ビルドと同じ |
+| $6000-$7FFF | 5 | Atari の RAM、その穴は 128K ビルドと同じ；`pp_rows` は $6B00 で作られ実行される（その $0B00-$0FFF） |
+| $8000-$89CD | 2 | プログラム：`char_put`（$83D9）、`pic_next`（$8356）、`pic_flip`（$8370）、`pd_rows`（$844A）、`pd_end`、`irq_pic`；`ov_exp2`（$8500）；`pn_bits`、`sd_sp` と `spr_draw7` の表（$87C4）；`sx_dot`（$8800）、`ay_noise`（$8900） |
+| $89CE-$8A76 | 2 | 後期コード |
+| $8A77-$B3FF | 2 | 川のラインのコード（リング、`ln_ring`、10 633 バイト）；その前はここに起動のコードと表（$89CE-$9344） |
+| $B400-$B48C | 2 | 色の変数（`AT_V`） |
+| $B48D-$BFFF | 2 | カートリッジのデータ |
+| $C000-$FFCB | 0 | ゲーム、128K ビルドと同じ：`gf_mid`（$FAFD）、`int_init`（$FBB3）、`collide`（$FD7C）、`ds_obj`（$FEE8）、`sp_tank`（$FF9B） |
+| $C000-$DAFF | 7 | 画面 B |
+| $DB00-$EB17 | 7 | `sm_map1/2/4`（各行の v）、ずらしていない画像：`u1`（$DE00）、`u2`、`u4`、`ppl`、`pmis`、戦車のフレーム（`TK_AT`、$E638：1 行 6 バイト、両方の偶奇） |
+| $EB18-$FF37 | 7 | `spr_draw7`（`spr_plain.asm`）、色のコード（`AT_CODE` $F3A9、`at_rows`）、`pic_draw7`（$F57C、`pp_end`）、`pn_copy`（$F648）、`pt_swap`（$F701）、`AT_SLOTS`（$F718、32 × 65） |
+| $C000-$DDFF, $F000- | 4 | ライン組み立て（`lm_*.asm`、`late_*.asm`：`cl_line` $C61A、`cq_pieces` $CE00、`cq_road` $D100、`dk_tab` $DD00）；色と起動のコード（`at_make` $F000） |
+| $C000- | 3 | `pn_wfont`、`pn_wofont`、パネルのコード（`panel_put.asm`：`pc_char` $C800） |
+| $C000-$F91B | 1 | 装飾、128K ビルドと同じ |
+
+ターボビルド（画面 2 枚）のサイクルは、フレームの仕事、次に表示していない画面への画像（`pic_draw7`、バンク 7）、次に `gf_mid`：`LD B,(ints)`、`EI`、サイクルが間に合っていれば次の画像のブロックをその画面へ（`pic_next`）、`DI`、INT の確認、`EI`、`HALT`；それから `pic_flip` が画像を表示し（先にパネルの変わった文字を B へコピー：`pn_copy`）、`HALT` より前に INT が来ていればサイクルは遅れ。遅れた 1 フレームのサイクルの後は 2 フレームのサイクル（遅れが続く間は毎回増やす：バックオフ）、`GF_TWOS`（8）回を超えると以後ずっと（`GF_STAY`）。INT までのカウントとその速さの確認は画面 1 枚のビルドだけのもの。
 
 ## サイクル
 
@@ -170,11 +195,11 @@ Pentagon 移植版のコードを読みたい、あるいは速くしたい Z80 
 | `dk_putbx` | `rl_make` | `dk_putb`、続いてその下の岸のピースのワード（`cq_ovw`）を同様に `cq_ovm` へ、そのワードは岸の区間から外す（`cq_w0` か `cq_w1` を動かす）。 | |
 | `cl_line` | `render_line` | リングの次の場所にラインのコード（最長のものが入らなければ先頭から）、その場所を番号で `ln_lo` / `ln_hi` へ。作るのは `cq_body`（単純なライン）、`cr_body`（区間ごと）、または `rl_buf` のワード（装飾が乗っている）：右から左へ、DE のワード：`PUSH DE`；$FFFF：`PUSH BC`；0（水）：`PUSH AF`；それ以外は `LD DE,nn` / `PUSH DE`；そのあと前のラインのコードを `LD HL`、`JP (IY)`。 | 1 200 |
 | `sp_tank`、`sp_tk` | `spr_players`、`sp_set` | 戦車の項目：マスク付きのフレーム（バンク 4）、マスクを通して描く（SE_W 5）。 | |
-| `row_addr` | パネル、`pp_make` | 画面 A でのライン B の川の最初のバイト。 | |
+| `row_addr` | `pp_make` | 画面 A でのライン B の川の最初のバイト。 | |
 | `pic_start` | `main_frame` | 全部黒か（`pc_black`：リセットの 2 フレーム）、カラーか（`pc_colour`）；`pc_code` は最上ラインのコード（`rd_top` の `ln_lo` または `black_code`）；`PIC_READY`。 | |
 | `pic_draw` | `main_frame` | バンク 6；`at_pic`；最初の飛び先（`pd_go`、`at_kind` が設定）：カラーなら `at_go`（色のライン、次に `pd_rows`）、そうでなければ `pd_rows`：HL は一番上のラインのコード、BC $FFFF、AF 0（POP で `pd_af`）、`JP pp_rows`；`pp_end` でスタックを戻し、`spr_draw`（真っ黒な画像の上には描かない）、バンク 0。最初の画像は画面 A の属性を設定（`screen_attrs`）。真っ黒な画像のあとはフレームの終わりまでループ（`PIC_BLACK_PAD`）、それも次の INT を越えるように。 | 43 000 |
 | `black_code` | `pic_draw` | `PUSH BC` 15 個、`JP (IY)`：黒いライン。 | |
-| `char_put` | `pn_char` | パネル位置 A の文字、グリフ L：12 点の各ラインを画面 A のそのバイトへ、8 ラインをループなしで（`CP_EVEN`：`pn_wfont` からバイトと次のバイトの左半分；`CP_ODD`：`pn_wofont`（起動時に 4 点ずらしたグリフ）からバイトの右半分と次のバイト；バンク 3）。 | |
+| `char_put` | `pn_char` | パネル位置 A の文字、グリフ L（`panel_put.asm`、そのコードをここに含む；ターボビルドではバンク 3 の `pc_char`、これはその入口）：12 点の各行を画面 A のその位置のバイトに、ループなしで 8 行、各行は `INC D` で次へ、文字行の終わりは既知の位置（`PN_CROSS`；行の位置は定数 `PN_AT0`-`PN_AT2`、`PN_ATN`）（`CP_EVEN`：`pn_wfont` から 1 バイトと次の左半分；`CP_ODD`：`pn_wofont` から 1 バイトの右半分と次、グリフは起動時に 4 点ずらしたもの；バンク 3 を入れる）。ターボビルドは位置を `pn_bits` に印を付ける（`PN_MARK`）。 | ~820 |
 | `needle_put` | `pn_frame` | 燃料の針（3 点、10 ライン）をクロック A に OR で、その下の 20 バイトを保持（`pn_under`、`pn_uaddr` から）。 | |
 | `needle_off` | `pn_frame` | 針を外す：その下にあったバイトを戻す。 | |
 | `screen_attrs` | `pic_draw` | HL から B ライン分のアトリビュート：川とパネルの列は白い紙に黒いインク、残りは黒（最初の画像：パネルのライン；川のラインは `at_kind`）。 | |
@@ -279,17 +304,32 @@ OR）、`.b1`（弾：項目の 3 バイト、各ライン）。`.x3`、`.w3`、
 - `unpack.asm`：RIVERRAI.C の展開ルーチン（$6000 へコピー）と、ビルド時に `lz_pack.lua` で圧縮した
   ストリーム：バンク 0、プログラム、バンク 4 のコード。
 
+## ターボビルド専用のファイル
+
+| ファイル | 内容 |
+|---|---|
+| `cfg.inc` | ビルドのモジュール：`PN_ONE_SCREEN` / `PN_TWO_SCREENS`、`PN_RING_C000` / `PN_RING_8000`、`PN_SPR_MOVED` / `PN_SPR_PLAIN`、`PN_DECO_MOVED`、`PN_COLOUR`；`BUILD_TURBO` がターボビルドのものを選ぶ。 |
+| `pic_two.asm`（バンク 7） | `pic_draw7`：表示していない画面への画像（A を表示中は B、そうでなければ A）：画面に合わせて `pt_hi` と `spr_draw7.scr`、画面が変わったら `pt_swap`（それに合わせて色の行の 18 ブロックのスタック）、`at_pic`、INT ハンドラーとして `irq_pic`、`EI`、行（`pd_rows`）；`pp_end` で色の行のボーダーを再び黒に、`spr_draw7`、`pic_show`。`pic_next`（`gf_mid` の待ちの中で）、`pic_flip`（INT で：`pn_copy`、表示する画面は `pn_7ffd` で）。`pn_copy`、`pn_char2`、`pn_cp2`：B での針の前の位置（`pn_bwas`）と今の位置、印の付いた位置、それぞれを文字行の終わりをはさむ 2 つの単純なループで A から B へ。 |
+| `render.asm`（`PN_RING_8000`） | `pd_rows`（$8000 のページ）：画面 A の行にはバンク 5 を $C000 に、B の行にはバンク 7 のまま；`pd_end`（最後のブロックの：そのスタックは番兵 `pd_af`、バンク 7、`pp_end`）；`irq_pic`（行の中の INT：戻りアドレスだけを積む、`ints` + 1）。 |
+| `spr_plain.asm`（バンク 7、`SPR_DRAW_AT`） | `spr_draw7`：`spr_tab` の項目、画像はずらしていない、割り込みオフ（`.ei`：元どおりに戻す）、SP は `sd_sp` に保存。`.scr`：描く画面での行の最初のバイト；`.fits`：幅とずらし量でコードを選ぶ、B と C は文字の終わりまでとその後の行数、SP は画像。シングルとジェット機は `SP_ROW2`（`POP DE`、E、D、A の中でずらす：n < 5 なら右へ n、そうでなければ左へ 8 − n）、ダブルは `SP_ROW3`（`POP DE`、`DEC SP`、`POP AF`；AF' に 3 バイト目の一部）、4 倍は `.w6`（3 回の `POP BC`、各バイトは `SP_QB` で `HT` を通す）、行は `INC H`、`DJNZ`、`.nx`（次の文字、`.nxj` から戻る）、`.nxe` がスタックを戻す。戦車 `.tk`：その行を `POP` で（マスク m0-m2、画像 p0-p2）、右へ（`.tkr`）か左へ（`.tkl`）ステップの連鎖 `.tsrm`、`.tsrp`、`.tslm`、`.tslp` で（1 ステップ 7 バイト、1 ページ、下位バイトで入る）、その終わり（`.tsrmj` …）は位置に応じた書き込みへ（`.tktab`：全部画面上；左端の外ならバイト 1-3；右端の外なら列 31 から戻って 1-3 バイト）；`.tkd` は次の行。`.redge` は右端を越える物体、`.rbe` は弾。画像 1 枚約 26 300 クロック（橋 50 から全速のプレイヤー）。 |
+| `spr_plain_init.asm` | 起動時に 1.5 倍の幅にした画像、ずらさない：`shapes_make`、`pl_make`（`u1`、`u2`、`u4`、`ppl`、`pmis` へ）、`tk_make`（1 行 6 バイト：マスクと画像、両方の偶奇、1 点右）、マップの v。 |
+| `sp_tank.asm`（バンク 0） | `sp_tank`：戦車の項目（そのフレームはバンク 7）。 |
+| `panel_put.asm` | `char_put`（`pc_char`）、`needle_put`（`pc_needle`）、`needle_off`（`pc_noff`）：両方のビルド；ターボビルドではバンク 3 にそのグリフと共に、位置は `pn_bits` に、針は `pn_any` に印を付ける。 |
+| `lm_rl.asm`、`lm_drot.asm`、`lm_runs.asm`、`lm_draw.asm`、`lm_emit.asm`、`lm_tables.asm`、`late_cq.asm`、`late_deco.asm`、`late_emit.asm` | 部分ごとに分けたライン組み立て、それぞれ 128K ビルドで元あった場所に含める（そのビルドはバイト単位で同じ）；ターボビルドはバンク 4 の $C000 にアセンブルする（`lm_image`）、`render_line` がその入口。 |
+
 ## ツール（`src/pentagon/tools/`）
 
 - `pncheck.cpp`：Xpeccy+ の Pentagon でテストビルド（`-DTEST`）を C++ 版と並べて動かす：各フレームの
   後にゲームの状態、川の生成器、パネル；川の各ラインのコードを解読して元のラインと比較し、各画像の
   ラインをそのラインと比較；リングは画像がまだ必要とするラインを決して使わない。オプションはファイル
   の冒頭にあります。
-- `mktrd.py`：RIVERRAI.B、RIVERRAI.C、ROM があれば RIVERRAI.D を入れたディスク（TRD か SCL）。
-- `mktap.py`：BASIC のローダー、プログラム、ROM を与えればカートリッジも入れたテープ；`rom2tap.py`、`rom2trd.py`：自分の ROM をテープ、ディスクに追加。
+- `mktrd.py`：RIVERRAI.B、RIVERRAS（速度テスト）、RIVERRAI.C（128K ビルド）、RIVERRAT（ターボビルド）、ROM があれば RIVERRAI.D を入れたディスク（TRD か SCL）。
+- `mktap.py`：BASIC のローダー、"Speed"、128K ビルド、ターボビルド、ROM を与えればカートリッジも入れたテープ；`rom2tap.py`、`rom2trd.py`：自分の ROM をテープ、ディスクに追加。
+- `pndetect.py`：速度テスト（$8000 で 1 フレームを数える、1 カウント 35 クロック；3 000 以上は 7 MHz 以上）、ディスクとテープ用。
 - `over.py`、`slow.py`、`symmap.py`：ルーチンごとの `PNOVER` / `PNSLOW`（`symmap.py`：アドレスと
   $C000 のバンクからルーチン名へ）。
 - `cycles.py`：2 つの `PNCYC` ファイルを比較：サイクルのフレーム数と処理量、遅いもの。
 - `beam.py`：ビームに対する `PNBEAM` の画像：各画像の窓とそれ自身の開始時刻。 （INT のハンドラから数える、INT の 20〜23 クロック後；ビームの 17 989 は Xpeccy+ の Pentagon の配置）。`PNMACHINE=ZX128`：128K の 14 365 と 1 ライン 228。 `PNTURBO=2`：プロセッサーのクロックで、ビームのクロックの 2 倍。
 - `routes.sh`：橋 1 からの仮想プレイヤーのシード 1-27 での遅い画像（FRAMES ゲームフレーム：8 600 でだいたい橋 10 まで、18 500 でだいたい橋 20 まで）、シードごと、その数、合計、最悪のもの：変更の効果は 1 ルートではなく全ルートで測る。
+- ターボビルドでの `pncheck`：PNMACHINE=P1024、SCORPTP、ATMTP（PNATMWAIT）；スプライトの書き込みがその位置にあるか、B の表示中に B のパネルが A と同じかを確かめる；PNFRAMES（PNCOUNT）、PNHEAVY と PNFRAMEPROF（PNFRAMEFROM）、PNLONG、PNSHOT/PNSHOTN、PNSHOTHASH（PNHASH31）。
 - `pncheck` の計測オプション：PNOVLO/PNOVHI（PNOVER の画像を増やす）、PNPHASE（そのクロックをサイクルの部分ごとに）、PNSPRB、PNSND、PNSKIP（画像ごとに 1 行：処理を省いたら最大でどれだけ得か：空のバイトの上のスプライトのバイト、POKEY が変わらないときの AY、画面にすでにあるワード）。

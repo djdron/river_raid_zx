@@ -11,6 +11,10 @@ der Flusszeilen, die Farbe, die Sprites, die Anzeige, der Start von einer TR-DOS
 hier Routine für Routine beschrieben, mit seinen Kosten. Der Überblick steht in
 [README.de.md](README.de.md), das Warum in [NOTES.de.md](NOTES.de.md).
 
+Zwei Builds teilen sich diese Dateien (`cfg.inc` wählt die Module): der 128K-Build (ein Bildschirm,
+hinter dem Strahl) und der Turbo-Build (`BUILD_TURBO`: zwei Bildschirme, 7/14 MHz; *Die eigenen
+Dateien des Turbo-Builds*, unten).
+
 ## Der Pentagon neben dem Next und TS-Conf
 
 | | ZX Spectrum Next / TS-Conf | Pentagon 128 |
@@ -24,7 +28,7 @@ hier Routine für Routine beschrieben, mit seinen Kosten. Der Überblick steht i
 | Die Anzeige | Tilemap / Tile-Schicht 1, Laufschrift, Logo | 3 Zeichenzeilen in den Bildschirmzeilen 160-191, bei Änderung geschrieben; ohne Laufschrift und Logo |
 | Ton | POKEY emuliert (DAC, General Sound, Covox), die Töne auf dem AY | alles auf einem AY: die Töne, die Geräusche über einen tiefen Ton (`src/ay_one.asm`, `src/sound_ay_noise.asm`) |
 | Cartridge | esxDOS / SD-Karte | TR-DOS: RIVERRAI.D in Laufwerk A oder B; das Band: der nächste Block (`load_tap.asm`) |
-| Werkzeuge | `nxcheck`, `tscheck` | `pncheck` (der Pentagon-Kern aus Xpeccy+), `tools/over.py`, `tools/slow.py`, `tools/cycles.py`, `tools/beam.py`; `PNMACHINE=ZX128`, `-tap`: auf Xpeccy+s 128K |
+| Werkzeuge | `nxcheck`, `tscheck` | `pncheck` (der Pentagon-Kern aus Xpeccy+), `tools/over.py`, `tools/slow.py`, `tools/cycles.py`, `tools/beam.py`; `PNMACHINE=ZX128`, `-tap`: auf Xpeccy+s 128K; `P1024`, `SCORPTP`, `ATMTP`: die Turbo-Maschinen |
 
 ## Zahlen
 
@@ -72,7 +76,7 @@ Zyklen, ihre Arbeit, was jede Änderung gespart hat.
 Zyklus (display, Logik und Rest jedes Frames, das Bild); `tools/routes.sh` zählt die langsamen
 Bilder über die Seeds 1-27 des erfundenen Spielers: eine Route zeigt nur ihre eigenen.
 
-## Der Speicher im Lauf
+## Der Speicher im Lauf (der 128K-Build)
 
 | Adresse | Bank | was |
 |---|---|---|
@@ -81,9 +85,9 @@ Bilder über die Seeds 1-27 des erfundenen Spielers: eine Route zeigt nur ihre e
 | $5C01-$5EBF | 5 | `rl_mask2`, `rl_mask` (auf der Seite von `rl_buf`), `rl_buf`, Variablen, `ay_regs`, `ay_fpal`, `pl_trim`, `spr_tab` (bei $5E00), `bl_tab` |
 | $5F00-$5FFF | 5 | der Stack |
 | $6000-$7FFF | 5 | das RAM des Atari (sein $0000-$1FFF); in seinen Lücken `ln_lo`, `ln_hi` ($0100, $0200), `rl_dots` ($0300), die Variablen des gemeinsamen Codes (`vars_shared.asm`, $0400-$04BF), `ov_exp4` ($0600), Kollisionstabellen (HT, $0A00, $1000-$1FFF), `PP_BUILD` ($0B00-$0FFF) |
-| $8000-$93F7 | 2 | das Programm: Frame, Bild, Zeilen, Variablen; `ov_exp2` ($8D00), `cq_pieces` ($9000) |
-| $93F8-$9BDA | 2 | später Code (`render_late.asm`, am Ende des Starts aus Bank 4 kopiert) |
-| $93F8-$9DE1 | 2 | Code und Tabellen des Starts (bis der späte Code darüber kommt) |
+| $8000-$92F7 | 2 | das Programm: Frame, Bild, Zeilen, Variablen; `ov_exp2` ($8C00), `cq_pieces` ($8F00) |
+| $92F8-$9ADA | 2 | später Code (`render_late.asm`, am Ende des Starts aus Bank 4 kopiert) |
+| $92F8-$9CE1 | 2 | Code und Tabellen des Starts (bis der späte Code darüber kommt) |
 | $9C00-$9D00 | 2 | die IM-2-Tabelle (257 Bytes $5C), nach dem Start eingesetzt (`int_init`) |
 | $9E00-$9FFF | 2 | `sd_rlo`, `sd_rhi`: das erste Byte jeder Bildschirmzeile |
 | $A000-$A333 | 2 | `spr_draw`, dann der Farbcode (`colour_a.asm`) und `at_rows` ($A45E) bis $A4FF |
@@ -91,12 +95,42 @@ Bilder über die Seeds 1-27 des erfundenen Spielers: eine Route zeigt nur ihre e
 | $A800-$B3FF | 2 | `cq_road`: die Uferstücke nach dem Farbton des Ufers (vorher Tabellen des Starts) |
 | $B400-$B48C | 2 | die Variablen der Farbe und ihr Stack, `ay_shown` |
 | $B48D-$BFFF | 2 | die Daten des Cartridge |
-| $C000-$FD53 | 0 | zuerst die Tabellen der Zeilen, nichts von der Bank fürs Ausrichten verloren (`eg_*` mit dem Font des OS darunter beim Start, `bg_*`, `edge_*` mit `load_rom` darunter, `rnd_tab`, `pd_*` mit `pn_font` darunter beim Start), das Spiel ab $D000, die Variablen, `int_init` ($FAD3), `collide` ($FB35), `ds_obj` ($FCA1) |
+| $C000-$FFCA | 0 | zuerst die Tabellen der Zeilen, nichts von der Bank fürs Ausrichten verloren (`eg_*` mit dem Font des OS darunter beim Start, `bg_*`, `edge_*` mit `load_rom` darunter, `rnd_tab`, `pd_*` mit `pn_font` darunter beim Start), das Spiel ab $D000, die Variablen, `int_init` ($FBDF), `collide` ($FDAC), `ds_obj` ($FF18) |
 | $C000-$FEFF | 6 | der Code der Flusszeilen (der Ring, bis $EFFF), `pp_rows` ($F000), der Code der Farbzeilen (`AT_SLOTS`, $F500) |
 | $C000-$FBFF | 7 | `sm_map1/2/4`, die Bilder der Objekte `o1`, `o2`, `o4` |
 | $C000-$EEEF | 3 | `pn_wfont` (gestreckte Zeichen der Leiste), Spielerbilder `pl`, `pl_missile`, `pn_wofont` (um 4 Punkte verschobene Zeichen) |
-| $C000-$E6FF, $F000-$FF8B | 4 | Frames des Panzers mit Maske; Code, der beim Start verteilt wird (`colour.asm` und die Abbilder von `spr_draw`, Farbcode, `ay_noise`, spätem Code) |
+| $C000-$E6FF, $F000-$FF41 | 4 | Frames des Panzers mit Maske; Code, der beim Start verteilt wird (`colour.asm` und die Abbilder von `spr_draw`, Farbcode, `ay_noise`, spätem Code) |
 | $C000-$F91B | 1 | verschobene Dekorationen, auf 5 Ufermuster gelegt (`dk_gen`) |
+
+## Der Speicher im Lauf (der Turbo-Build)
+
+| Adresse | Bank | was |
+|---|---|---|
+| $4000-$5AFF | 5 | Bildschirm A |
+| $5B00-$5C00 | 5 | die IM-2-Tabelle (kein Schnee auf den Turbo-Maschinen); das JP des INT bei $5C5C |
+| $5C01-$5FFF | 5 | die Variablen und der Stack, wie im 128K-Build |
+| $6000-$7FFF | 5 | das RAM des Atari, seine Lücken wie im 128K-Build; `pp_rows` gebaut und ausgeführt bei $6B00 (sein $0B00-$0FFF) |
+| $8000-$89CD | 2 | das Programm: `char_put` ($83D9), `pic_next` ($8356), `pic_flip` ($8370), `pd_rows` ($844A), `pd_end`, `irq_pic`; `ov_exp2` ($8500); `pn_bits`, `sd_sp` und die Tabellen von `spr_draw7` ($87C4); `sx_dot` ($8800), `ay_noise` ($8900) |
+| $89CE-$8A76 | 2 | der späte Code |
+| $8A77-$B3FF | 2 | der Code der Flusszeilen (der Ring, `ln_ring`, 10 633 Bytes); davor dort Code und Tabellen des Starts ($89CE-$9344) |
+| $B400-$B48C | 2 | die Variablen der Farbe (`AT_V`) |
+| $B48D-$BFFF | 2 | die Daten des Moduls |
+| $C000-$FFCB | 0 | das Spiel, wie im 128K-Build: `gf_mid` ($FAFD), `int_init` ($FBB3), `collide` ($FD7C), `ds_obj` ($FEE8), `sp_tank` ($FF9B) |
+| $C000-$DAFF | 7 | Bildschirm B |
+| $DB00-$EB17 | 7 | `sm_map1/2/4` (das v jeder Zeile), die nicht verschobenen Bilder: `u1` ($DE00), `u2`, `u4`, `ppl`, `pmis`, die Frames des Panzers (`TK_AT`, $E638: 6 Bytes je Zeile, beide Paritäten) |
+| $EB18-$FF37 | 7 | `spr_draw7` (`spr_plain.asm`), der Code der Farbe (`AT_CODE` $F3A9, `at_rows`), `pic_draw7` ($F57C, `pp_end`), `pn_copy` ($F648), `pt_swap` ($F701), `AT_SLOTS` ($F718, 32 × 65) |
+| $C000-$DDFF, $F000- | 4 | der Zeilenbauer (`lm_*.asm`, `late_*.asm`: `cl_line` $C61A, `cq_pieces` $CE00, `cq_road` $D100, `dk_tab` $DD00); der Code der Farbe und des Starts (`at_make` $F000) |
+| $C000- | 3 | `pn_wfont`, `pn_wofont`, der Code der Anzeige (`panel_put.asm`: `pc_char` $C800) |
+| $C000-$F91B | 1 | die Dekorationen, wie im 128K-Build |
+
+Im Turbo-Build (zwei Bildschirme) ist der Zyklus die Arbeit des Frames, dann das Bild in den nicht
+gezeigten Bildschirm (`pic_draw7`, Bank 7), dann `gf_mid`: `LD B,(ints)`, `EI`, die Blöcke des
+nächsten Bildes auf seinen Bildschirm, wenn der Zyklus rechtzeitig ist (`pic_next`), `DI`, die INTs
+geprüft, `EI`, `HALT`; dann zeigt `pic_flip` das Bild (vorher die geänderten Zeichen der Anzeige nach
+B kopiert: `pn_copy`), und der Zyklus ist verspätet, wenn ein INT vor dem `HALT` kam. Auf einen
+verspäteten Zyklus von 1 folgen Zyklen von 2 (jedes Mal mehr, solange Verspätungen wiederkommen:
+der Rückzug), nach `GF_TWOS` (8) davon für immer (`GF_STAY`). Das Zählen bis zum INT und seine
+Geschwindigkeitsprüfung gehören nur den Builds mit einem Bildschirm.
 
 ## Der Zyklus
 
@@ -212,11 +246,11 @@ Für alle Rechner gleich, bis auf die Stellen unter `PNBUILD`:
 | `dk_putbx` | `rl_make` | `dk_putb`, dann ebenso das Wort des Uferstücks darunter (`cq_ovw`) nach `cq_ovm`, dieses Wort aus dem Uferstück genommen (`cq_w0` oder `cq_w1` verschoben). | |
 | `cl_line` | `render_line` | Der Code der Zeile an der nächsten Stelle des Rings (von vorn, wenn der längste nicht passt), sein Platz in `ln_lo` / `ln_hi` nach Nummer. Ihn bauen `cq_body` (eine einfache Zeile), `cr_body` (nach Abschnitten) oder nach den Wörtern von `rl_buf` (eine Dekoration darauf): von rechts nach links, das Wort in DE: `PUSH DE`; $FFFF: `PUSH BC`; 0 (Wasser): `PUSH AF`; sonst `LD DE,nn` / `PUSH DE`; dann `LD HL` mit dem Code der vorigen Zeile, `JP (IY)`. | 1 200 |
 | `sp_tank`, `sp_tk` | `spr_players`, `sp_set` | Der Eintrag des Panzers: sein Frame mit Maske (Bank 4), durch sie gezeichnet (SE_W 5). | |
-| `row_addr` | Anzeige, `pp_make` | Das erste Flussbyte der Zeile B in Bildschirm A. | |
+| `row_addr` | `pp_make` | Das erste Flussbyte der Zeile B in Bildschirm A. | |
 | `pic_start` | `main_frame` | Alles schwarz (`pc_black`: die zwei Frames eines Resets) oder nicht, in Farbe oder nicht (`pc_colour`); `pc_code` der Code der obersten Zeile (`ln_lo` bei `rd_top` oder `black_code`); `PIC_READY`. | |
 | `pic_draw` | `main_frame` | Bank 6; `at_pic`; sein erster Sprung (`pd_go`, setzt `at_kind`): in Farbe `at_go` (die Farbzeilen, dann `pd_rows`), sonst `pd_rows`: HL der Code der obersten Zeile, BC $FFFF, AF 0 (`pd_af` per POP), `JP pp_rows`; bei `pp_end` der Stack zurück, `spr_draw` (nicht über einem ganz schwarzen Bild), Bank 0. Das erste Bild setzt die Attribute von Bildschirm A (`screen_attrs`). Nach einem ganz schwarzen Bild eine Schleife bis zum Ende des Frames (`PIC_BLACK_PAD`), damit auch es den nächsten INT passiert. | 43 000 |
 | `black_code` | `pic_draw` | 15 `PUSH BC`, `JP (IY)`: eine schwarze Zeile. | |
-| `char_put` | `pn_char` | Das Zeichen der Panel-Position A, Glyphe L: seine Zeilen zu 12 Punkten an sein Byte in Bildschirm A, 8 Zeilen ohne Schleife (`CP_EVEN`: ein Byte und die linke Hälfte des nächsten aus `pn_wfont`; `CP_ODD`: die rechte Hälfte eines Bytes und das nächste aus `pn_wofont`, den beim Start um 4 Punkte verschobenen Glyphen; Bank 3). | |
+| `char_put` | `pn_char` | Das Zeichen der Panel-Position A, Glyphe L (`panel_put.asm`, sein Code hier eingebunden; beim Turbo-Build in Bank 3, `pc_char`, dies sein Eingang): die 12 Punkte seiner Zeilen an seinem Byte in Bildschirm A, 8 Zeilen ohne Schleife, jede die nächste per `INC D`, das Ende der Zeichenzeile an bekannter Stelle (`PN_CROSS`; die Stellen der Zeilen Konstanten `PN_AT0`-`PN_AT2`, `PN_ATN`) (`CP_EVEN`: ein Byte und die linke Hälfte des nächsten aus `pn_wfont`; `CP_ODD`: die rechte Hälfte eines Bytes und das nächste aus `pn_wofont`, die Glyphen beim Start um 4 Punkte verschoben; Bank 3 eingeblendet). Der Turbo-Build markiert die Position in `pn_bits` (`PN_MARK`). | ~820 |
 | `needle_put` | `pn_frame` | Die Tank-Nadel (3 Punkte, 10 Zeilen) bei Takt A per OR, die 20 Bytes darunter gemerkt (`pn_under`, ab `pn_uaddr`). | |
 | `needle_off` | `pn_frame` | Die Nadel abnehmen: die Bytes, über denen sie lag, zurück. | |
 | `screen_attrs` | `pic_draw` | Die Attribute von B Zeilen ab HL: die Spalten von Fluss und Panel weißes Papier, schwarze Tinte, der Rest schwarz (das erste Bild: die Zeilen des Panels; die des Flusses `at_kind`). | |
@@ -325,6 +359,19 @@ Panzer, Flugzeug.
 - `unpack.asm`: der Entpacker von RIVERRAI.C (nach $6000 kopiert) und die beim Build von
   `lz_pack.lua` gepackten Ströme: Bank 0, das Programm, der Code von Bank 4.
 
+## Die eigenen Dateien des Turbo-Builds
+
+| Datei | was |
+|---|---|
+| `cfg.inc` | Die Module des Builds: `PN_ONE_SCREEN` / `PN_TWO_SCREENS`, `PN_RING_C000` / `PN_RING_8000`, `PN_SPR_MOVED` / `PN_SPR_PLAIN`, `PN_DECO_MOVED`, `PN_COLOUR`; `BUILD_TURBO` wählt die des Turbo-Builds. |
+| `pic_two.asm` (Bank 7) | `pic_draw7`: das Bild in den nicht gezeigten Bildschirm (B, solange A gezeigt wird, sonst A): `pt_hi` und `spr_draw7.scr` nach dem Bildschirm, `pt_swap` (der Stack der 18 Blöcke der Farbzeilen danach), wenn er wechselte, `at_pic`, `irq_pic` als Handler des INT, `EI`, die Zeilen (`pd_rows`); bei `pp_end` der Rand der Farbzeilen wieder schwarz, `spr_draw7`, `pic_show`. `pic_next` (im Warten von `gf_mid`), `pic_flip` (beim INT: `pn_copy`, der gezeigte Bildschirm per `pn_7ffd`). `pn_copy`, `pn_char2`, `pn_cp2`: die Stelle der Nadel in B damals (`pn_bwas`) und jetzt, die markierten Positionen, jede aus A nach B in zwei einfachen Schleifen um das Ende der Zeichenzeile. |
+| `render.asm` (`PN_RING_8000`) | `pd_rows` (die Seite $8000): Bank 5 bei $C000 für die Zeilen von Bildschirm A, Bank 7 bleibt für die von B; `pd_end` (der des letzten Blocks: sein Stack der Wächter `pd_af`, Bank 7, `pp_end`); `irq_pic` (der INT in den Zeilen: nur seine Rücksprungadresse gepusht, `ints` + 1). |
+| `spr_plain.asm` (Bank 7, `SPR_DRAW_AT`) | `spr_draw7`: die Einträge von `spr_tab`, die Bilder nicht verschoben, die Interrupts aus (`.ei`: wie sie waren zurückgesetzt), SP in `sd_sp` gesichert. `.scr`: das erste Byte der Zeile im gezeichneten Bildschirm; `.fits`: der Code nach Breite und Verschiebung, B und C die Zeilen bis zum Ende des Zeichens und danach, SP das Bild. Einzelne und Jets `SP_ROW2` (`POP DE`, verschoben in E, D, A: rechts um n < 5, links um 8 − n), Doppelte `SP_ROW3` (`POP DE`, `DEC SP`, `POP AF`; AF' ein Teil des dritten), Vierfache `.w6` (3 `POP BC`, jedes Byte über `HT` per `SP_QB`), die Zeilen per `INC H`, `DJNZ`, `.nx` (das nächste Zeichen, zurück über `.nxj`), `.nxe` stellt den Stack zurück. Der Panzer `.tk`: seine Zeilen per `POP` (Maske m0-m2, Bild p0-p2), rechts (`.tkr`) oder links (`.tkl`) über die Schrittketten `.tsrm`, `.tsrp`, `.tslm`, `.tslp` (7 Bytes je Schritt, eine Seite, über ihr Low-Byte betreten), ihre Enden (`.tsrmj` …) zu den Schreibzugriffen nach seiner Stelle (`.tktab`: alles auf dem Bildschirm; jenseits des linken Rands die Bytes 1-3; jenseits des rechten 1-3 Bytes ab Spalte 31 rückwärts); `.tkd` die nächste Zeile. `.redge` ein Objekt jenseits des rechten Rands, `.rbe` das der Kugel. ~26 300 Takte je Bild (der Spieler mit voller Geschwindigkeit ab Brücke 50). |
+| `spr_plain_init.asm` | Die Bilder beim Start 1,5-mal so breit gemacht, nicht verschoben: `shapes_make`, `pl_make` (nach `u1`, `u2`, `u4`, `ppl`, `pmis`), `tk_make` (6 Bytes je Zeile: seine Maske und sein Bild, beide Paritäten, einen Punkt nach rechts), das v der Karten. |
+| `sp_tank.asm` (Bank 0) | `sp_tank`: der Eintrag des Panzers (sein Frame in Bank 7). |
+| `panel_put.asm` | `char_put` (`pc_char`), `needle_put` (`pc_needle`), `needle_off` (`pc_noff`): beide Builds; beim Turbo-Build in Bank 3 mit seinen Glyphen, die Positionen in `pn_bits` markiert, die Nadel in `pn_any`. |
+| `lm_rl.asm`, `lm_drot.asm`, `lm_runs.asm`, `lm_draw.asm`, `lm_emit.asm`, `lm_tables.asm`, `late_cq.asm`, `late_deco.asm`, `late_emit.asm` | Der Zeilenbauer in Teile zerlegt, jeder dort eingebunden, wo er im 128K-Build stand (dieser Build Byte für Byte derselbe); der Turbo-Build assembliert sie in Bank 4 bei $C000 (`lm_image`), `render_line` sein Eingang. |
+
 ## Werkzeuge (`src/pentagon/tools/`)
 
 - `pncheck.cpp`: startet den Test-Build (`-DTEST`) auf dem Pentagon aus Xpeccy+ neben dem
@@ -332,9 +379,12 @@ Panzer, Flugzeug.
   jeder Flusszeile wird dekodiert und mit der Zeile verglichen, aus der er gemacht ist, die
   Zeilen jedes Bildes mit ihren Zeilen; der Ring belegt nie eine Zeile, die ein Bild noch
   braucht. Seine Optionen stehen im Kopf der Datei.
-- `mktrd.py`: die Diskette (TRD oder SCL) mit RIVERRAI.B, RIVERRAI.C und, mit dem ROM, RIVERRAI.D.
-- `mktap.py`: das Band mit dem BASIC-Lader, dem Programm und, mit einem ROM, dem Cartridge;
-  `rom2tap.py`, `rom2trd.py`: dein ROM an ein Band, an eine Diskette angehängt.
+- `mktrd.py`: die Diskette (TRD oder SCL) mit RIVERRAI.B, RIVERRAS (der Geschwindigkeitstest),
+  RIVERRAI.C (der 128K-Build), RIVERRAT (der Turbo-Build) und, mit einem ROM, RIVERRAI.D.
+- `mktap.py`: das Band mit dem BASIC-Lader, "Speed", dem 128K-Build, dem Turbo-Build und, mit einem
+  ROM, dem Modul; `rom2tap.py`, `rom2trd.py`: Ihr ROM auf ein Band, auf eine Diskette gebracht.
+- `pndetect.py`: der Geschwindigkeitstest (ein Frame bei $8000 gezählt, 35 Takte je Zählschritt;
+  3 000 oder mehr: 7 MHz und darüber), für Diskette und Band.
 - `over.py`, `slow.py`, `symmap.py`: `PNOVER` / `PNSLOW` nach Routinen (`symmap.py`: Adresse und
   Bank bei $C000 zum Namen einer Routine).
 - `cycles.py`: zwei `PNCYC`-Dateien im Vergleich: Frames und Arbeit der Zyklen, die langsamen.
@@ -344,6 +394,9 @@ Panzer, Flugzeug.
 - `routes.sh`: die langsamen Bilder über die Seeds 1-27 des erfundenen Spielers ab Brücke 1 (FRAMES
   Spiel-Frames: 8 600 bis etwa Brücke 10, 18 500 bis etwa Brücke 20), je Seed, ihre Zahl, Summe
   und das schlimmste: den Gewinn einer Änderung misst man über alle, nicht über eine Route.
+- `pncheck` mit dem Turbo-Build: PNMACHINE=P1024, SCORPTP, ATMTP (PNATMWAIT); die Schreibzugriffe
+  der Sprites werden auf ihre Stellen geprüft, die Anzeige von B auf die von A, wenn B gezeigt wird;
+  PNFRAMES (PNCOUNT), PNHEAVY mit PNFRAMEPROF (PNFRAMEFROM), PNLONG, PNSHOT/PNSHOTN, PNSHOTHASH (PNHASH31).
 - Die Messoptionen von `pncheck`: PNOVLO/PNOVHI (mehr Bilder in PNOVER), PNPHASE (seine Takte nach
   Teilen des Zyklus), PNSPRB, PNSND, PNSKIP (eine Zeile je Bild: was ein Weglassen von Arbeit
   bestenfalls brächte: Sprite-Bytes über leeren, AY bei unverändertem POKEY, Wörter, die schon auf
