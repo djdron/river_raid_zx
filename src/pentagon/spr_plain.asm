@@ -497,10 +497,11 @@ spr_draw7:
 	dec e
 	ld a,7
 	dec l
-2:	call .pages
+2:	ld (sp_s),a
+	call .pages
 	ld a,e				; past the screen's edges (its 4 bytes a row: columns -1 to
 	cp 29				; 31 on it): those on it only (.tke)
-	jr c,.mk
+	jp c,.mk
 	inc a				; (left: HL back at column 0, sp_tb's last 3)
 	ld de,3 * 256 + low sp_tb + 1
 	jr nz,4F
@@ -512,20 +513,163 @@ spr_draw7:
 	ld e,low sp_tb
 5:	ld (sp_o),de			; (sp_o, sp_k)
 	jp .tke
-.mk	ld iyl,0			; (.tkrow's, in line)
-	SP_MBYTE
-	SP_MBYTE
-	SP_MBYTE
-	SP_MLAST
-	ld a,l
-	sub 3
+.mk	ld (.tksp + 1),bc		; its rows by POP (mask m0 m1 m2, picture p0 p1 p2 a row),
+	ld a,(sp_s)			; moved right by n < 5 (.tkr: the shift's steps from .tsrm,
+	cp 5				; .tsrp: 7 bytes each, 4 - n of them skipped), else left by
+	jr nc,2F			; 8 - n (.tkl: .tslm, .tslp, n - 5 skipped)
+	cpl
+	add a,5
+	ld e,a
+	add a,a
+	add a,a
+	add a,a
+	sub e
+	ld e,a
+	add a,low .tsrm
+	ld (.tkrc + 1),a
+	ld a,e
+	add a,low .tsrp
+	ld (.tkrp + 1),a
+	ld de,.tkr
+	jr 3F
+2:	sub 5
+	ld e,a
+	add a,a
+	add a,a
+	add a,a
+	sub e
+	ld e,a
+	add a,low .tslm
+	ld (.tklc + 1),a
+	ld a,e
+	add a,low .tslp
+	ld (.tklp + 1),a
+	ld de,.tkl
+3:	ld (.tkj + 1),de
+	push de
+	pop ix
+.tksp	ld sp,0
+	jp (ix)
+	macro TK_MASK r			; (the tank's mask: its dots off)
+	ld a,r
+	cpl
+	and (hl)
+	ld (hl),a
+	endm
+	macro TK_PIC r
+	ld a,r
+	or (hl)
+	ld (hl),a
+	endm
+.tkr	pop de				; E, D: m0, m1; C: m2; B: p0
+	pop bc
+	xor a
+.tkrc	jp .tsrm
+.tkrm	inc l				; (A, C, D, E: its bytes 3-0)
+	inc l
+	inc l
+	cpl
+	and (hl)
+	ld (hl),a
+	dec l
+	TK_MASK c
+	dec l
+	TK_MASK d
+	dec l
+	TK_MASK e
+	ld a,b				; E, D, C: p0, p1, p2
+	pop de
+	ld c,d
+	ld d,e
+	ld e,a
+	xor a
+.tkrp	jp .tsrp
+.tkrq	inc l
+	inc l
+	inc l
+	or (hl)
+	ld (hl),a
+	dec l
+	TK_PIC c
+	dec l
+	TK_PIC d
+	dec l
+	TK_PIC e
+	jp .tkd
+.tkl	pop de
+	pop bc
+	xor a
+.tklc	jp .tslm
+.tklm	cpl				; (A, E, D, C: its bytes 0-3)
+	and (hl)
+	ld (hl),a
+	inc l
+	TK_MASK e
+	inc l
+	TK_MASK d
+	inc l
+	TK_MASK c
+	ld a,b
+	pop de
+	ld c,d
+	ld d,e
+	ld e,a
+	xor a
+.tklp	jp .tslp
+.tklq	ld b,a				; (from byte 3 back)
+	TK_PIC c
+	dec l
+	TK_PIC d
+	dec l
+	TK_PIC e
+	dec l
+	TK_PIC b
+.tkd	inc h				; the next row while there are (IYH)
+	ld a,h
+	and 7
+	jr z,1F
+2:	dec iyh
+.tkj	jp nz,0
+	ld sp,(sd_sp)
+	jp .entry
+1:	ld a,l
+	add a,32
 	ld l,a
-	ld iyl,0
-	SP_BYTE or
-	SP_BYTE or
-	SP_BYTE or
-	SP_LAST or
-	SP_DOWN 3, .mk
+	jr c,2B
+	ld a,h
+	sub 8
+	ld h,a
+	jr 2B
+.tsrm	rept 4
+	srl e
+	rr d
+	rr c
+	rra
+	endr
+	jp .tkrm
+.tsrp	rept 4
+	srl e
+	rr d
+	rr c
+	rra
+	endr
+	jp .tkrq
+.tslm	rept 3
+	sla c
+	rl d
+	rl e
+	rla
+	endr
+	jp .tklm
+.tslp	rept 3
+	sla c
+	rl d
+	rl e
+	rla
+	endr
+	jp .tklq
+	assert high .tsrm == high (.tsrm + 28) && high .tsrp == high (.tsrp + 28)
+	assert high .tslm == high (.tslm + 21) && high .tslp == high (.tslp + 21)
 ; The tank's row (HL's): its mask's 3 bytes (AND NOT), then its picture's (OR); HL kept
 .tkrow	ld iyl,0
 	SP_MBYTE
