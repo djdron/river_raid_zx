@@ -1365,7 +1365,10 @@ int main(int argc, char **argv) {
 				static const long long line = kZx128 ? 228 : 224, frame = kFrameTicks;
 				const long long t = comp->tickTotal;
 				if (on(pc, irqAt, bankNow)) intT = t;
-				if (on(pc, picDrawAt, bankNow)) nb = 0;
+				static long long sprDone[16]; static int sprCur = -1;   // each sprite's end (spr_draw7: .drawn to .entry or .ei)
+				if (on(pc, picDrawAt, bankNow)) { nb = 0; for (long long &d : sprDone) d = -1; sprCur = -1; }
+				if ((on(pc, sdEntry7At, bankNow) || on(pc, sdEiAt, bankNow)) && sprCur >= 0) { sprDone[sprCur] = t; sprCur = -1; }
+				if (on(pc, sdDrawnAt, bankNow)) sprCur = (comp->cpu->regHL & 0xFF) / 8;
 				if (on(pc, rvStartAt, bankNow) && nb < 200) ta[nb] = t;
 				if (on(pc, rvBandAt, bankNow) && nb < 200) { tr[nb] = t; r0s[nb] = memAt(rvR0At); r1s[nb] = rvR1Fixed ? std::min(r0s[nb] + rvR1Fixed, 160) : memAt(uint16_t(rvR0At + 1)); }
 				if (on(pc, rvBendAt, bankNow) && nb < 200) te[nb++] = t;
@@ -1384,7 +1387,8 @@ int main(int argc, char **argv) {
 						if (row == 0xFF || !rows) continue;
 						const int last = std::min(row + rows - 1, 159);
 						int b = 0; while (b < nb - 1 && r1s[b] <= last) b++;
-						for (int r = std::max(row - 1, 0); r <= last; r++) s[r] = std::max(s[r], te[b]);
+						const long long done = sprDone[k] >= 0 ? sprDone[k] : te[b];
+						for (int r = std::max(row - 1, 0); r <= last; r++) s[r] = std::max(s[r], done);
 					}
 					bool bad = false, tear = false; int firstF = -1;
 					for (int r = 0; r < 160; r++) {
@@ -1399,7 +1403,8 @@ int main(int argc, char **argv) {
 					}
 					if (bad) bmBad++;
 					bmFromMin = std::min(bmFromMin, ta[0] - intT); bmFromMax = std::max(bmFromMax, ta[0] - intT);
-					bmLenMax = std::max(bmLenMax, te[nb - 1] - ta[0]); bmLenSum += double(te[nb - 1] - ta[0]);
+					long long endT = te[nb - 1]; for (long long d : sprDone) endT = std::max(endT, d);
+					bmLenMax = std::max(bmLenMax, endT - ta[0]); bmLenSum += double(endT - ta[0]);
 					bmBands += nb;
 					nb = 0;
 				}
