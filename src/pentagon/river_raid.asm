@@ -184,16 +184,20 @@ main_frame:
 	endif
 	xor a				; (the INTs counted from the second frame's logic: gf_mode)
 	ld (ints),a
-.cycle	ld a,(gf_due)			; (the checks: a cycle's end)			; the last picture's frame's rest
+.cycle
+	ifdef PN_TWO_SCREENS		; two screens: the picture first, the INT just come (a whole
+	ld a,(pic_phase)		; frame for it, no INT in it), of the cycle before's frame;
+	cp PIC_READY			; shown at the next cycle's INT
+	call z,pic_draw			; (render.asm: into the screen not shown, no wait)
+	endif
+	ld a,(gf_due)			; (the checks: a cycle's end)			; the last picture's frame's rest
 	or a
 	call nz,gf_c
 	call gf_pre			; (gf_a, collide: the game's part alone; none in a cycle of 1)
+	ifndef PN_TWO_SCREENS
 	ld a,(pic_phase)
 	cp PIC_READY
 	jp nz,1F
-	ifdef PN_TWO_SCREENS
-	call pic_draw			; (render.asm: into the screen not shown, no wait)
-	else
 .wait	ld c,0				; C: the sprites on
 K = 0
 	dup SLOTS + 5			; (SPR_N)
@@ -229,8 +233,9 @@ pic_spr	ld de,-PIC_SPRITE / 26		; (pn_waits': a cycle of 1's more)
 	jr nz,6B
 4:	di				; (a cycle of 1's wait: the interrupts on)
 pic_now	call pic_draw			; (render.asm)
+1:
 	endif
-1:	call gf_mid			; (gf_b, gf_c, gf_extra; a cycle of 1: the INTs from here counted)
+	call gf_mid			; (gf_b, gf_c, gf_extra; a cycle of 1: the INTs from here counted)
 	call gf_a
 	call display			; (the picture's frame: its sprites' entries too)
 	call display_done		; (render.asm: what the picture shows)
@@ -677,7 +682,11 @@ gf_mid:	ld a,(gf_one)
 .two	ld a,(gf_fast)
 	or a
 	jr z,1F
+	ifndef PN_TWO_SCREENS
 	ld a,(ints)			; (an INT before the picture: late)
+	else
+	xor a				; (two screens: the picture first, no INT lost in it)
+	endif
 	ld (gf_before),a
 	ei
 1:	call gf_b
@@ -921,6 +930,13 @@ gf_mode:
 	ld a,(ints)
 	cp 2
 	jr nc,.late
+	ifdef PN_TWO_SCREENS
+	or a				; (done before its first INT, as one after a late cycle of 1
+	jr nz,4F			; may be: waits for it, the game never quicker than the
+	ei				; Atari's)
+	halt				; (irq: the interrupts off again)
+4:
+	endif
 	ld (hl),0
 	ld hl,gf_two
 	ifdef PN_TWO_SCREENS
