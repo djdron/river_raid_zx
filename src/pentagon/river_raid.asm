@@ -422,6 +422,7 @@ start:
 	call ay_tables			; the AY's tones (sound_ay.asm), quiet
 	call ay_off
 	call ay_resend
+	call sx_make			; sp_set's clocks' dots (over ay_tables' ay_fntsc)
 	RND_START
 	ld a,1				; PAL
 	ld (tv_pal),a
@@ -434,6 +435,34 @@ start:
 	ld (colour_on),a
 	ld (shown_scr),a
 	jp lt_install
+; sp_set's: clock X's dot on the screen, k = X - RL_CLOCK0: 8 + k + (k + 1) / 2 ($FF: off the
+; screen's left, right; colour.asm's at_install's on the 128K)
+sx_make:
+	ld hl,sx_dot
+2:	ld a,l
+	cp RL_CLOCK0 - 5
+	jr c,.off
+	sub RL_CLOCK0
+	ld c,a
+	jr c,.left
+	inc a
+	srl a
+	add a,c
+	jr c,.off
+	add a,8
+	jr c,.off
+	cp 248
+	jr c,.put
+.off	ld a,$FF
+	jr .put
+.left	inc a				; (-5 to -1)
+	sra a
+	add a,c
+	add a,8
+.put	ld (hl),a
+	inc l
+	jr nz,2B
+	ret
 	include "render_init.asm"
 S1_ODD		equ $4800		; (shapes_make's, pn_widen's: the start's only, in the screen,
 D3		equ S1_ODD + 2 * 256	; black then; its rows cleared after: img_clear, the panel's

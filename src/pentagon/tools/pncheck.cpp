@@ -1450,6 +1450,9 @@ int main(int argc, char **argv) {
 	  std::printf("late: cycles of 1 %d, of 2 %d; the speed measured %d times (gf_n1, gf_n2, gf_ns: mod 256)\n", readZ80(comp, symbol(dir, "gf_n1")), readZ80(comp, symbol(dir, "gf_n2")), readZ80(comp, symbol(dir, "gf_ns"))); }
 	if (kAtm && atmAccesses) std::printf("ATM waits: %.2f ticks a RAM access, %.1f%% of the ticks\n", double(atmWaits) / atmAccesses, 100.0 * atmWaits / double(comp->tickTotal));
 	std::printf("played: %ld games started, %ld crashes, %ld games over, up to bridge %ld\n", games, crashes, gameOvers, maxBridge);
+	if (const char *d = std::getenv("PNDUMP")) {   // PNDUMP=file: the 64K the processor sees at the end
+		if (FILE *f = std::fopen(d, "wb")) { for (int i = 0; i < 0x10000; i++) std::fputc(readZ80(comp, uint16_t(i)), f); std::fclose(f); }
+	}
 	std::printf("%d frames compared: %s\n", frames, errors ? "with differences" : "the same");
 	std::printf("the lines' code: %s; the longest %d bytes; a picture needed lines up to %d old; the youngest line whose code a new one\n"
 		"  took the place of: %d old (the ring: %d bytes)\n", slotErrors ? "ERRORS" : "right", codeMax, oldestDrawn, youngestTaken, ringSize);
