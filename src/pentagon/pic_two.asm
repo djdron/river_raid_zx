@@ -1,9 +1,9 @@
 ; The picture into the screen not shown (cfg.inc's PN_TWO_SCREENS; bank 7's, by the sprites:
 ; render.asm's pic_draw puts it in and comes here): screen B (bank 7 at $C000) while A is shown,
 ; else A; shown from the next INT (main_frame: pic_show). As render.asm's one-screen pic_draw
-; (rows 0-159 from the top down, a block each: pp_rows; then the sprites), with the interrupts
-; on in its rows (irq_pic: the INT's return the only thing pushed, into the row being pushed
-; or its first byte's left, the border's black; the colours' rows' border put back after).
+; (rows 0-159 from the top down, a block each: pp_rows; then the sprites), the interrupts off
+; in all of it: drawn first in the cycle, the INT just come (main_frame), done long before the
+; next.
 ; The colours' rows' blocks by the screen (at_rows, at_rows_b: at_go's jump); the sprites'
 ; rows by it (spr_draw7.scr); the panel (render.asm's in screen A) copied to B when changed
 ; (pn_dirty_b)
@@ -27,32 +27,10 @@ pic_draw7:
 1:	ld (at_go.to + 1),hl
 	ld (pc_sp),sp
 	call at_pic			; (the cells' rows' colours: colour_a.asm)
-	ld hl,0				; (pd_af, at_af: an INT's return may be there after)
-	ld (pd_af),hl
-	ld hl,AT_WATER * $101
-	ld (at_af),hl
-	ld hl,irq_pic
-	ld (INT_AT + 1),hl
-	ei
+	di				; (the interrupts off in all of it: the INT just come)
 pd_go	jp pd_rows			; (at_pic's: in colour the colours' rows first, at_go, then
 					; pd_rows: render.asm's)
 pp_end	ld sp,(pc_sp)
-	di
-	ld hl,irq
-	ld (INT_AT + 1),hl
-	ei				; (the INTs counted: gf_mid)
-	ld a,(pt_hi)			; the colours' rows' border black (an INT's return there)
-	or $58
-	ld h,a
-	ld l,32 * CL_TOP / 8
-	ld de,31
-	ld b,(CL_END - CL_TOP) / 8
-	xor a
-1:	ld (hl),a
-	add hl,de
-	ld (hl),a
-	inc hl
-	djnz 1B
 	ld a,(pc_black)			; the sprites over it (none over black)
 	or a
 	call z,spr_draw7

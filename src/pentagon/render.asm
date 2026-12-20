@@ -571,18 +571,9 @@ pd_rows	ld a,(pt_hi)			; (bank 7's: $80 B, 0 A)
 	ld sp,pd_af
 	pop af
 	ret				; (pd_jpv: pic_start's first row's block)
-pd_end	ld sp,pd_af			; (an INT's return there, not in a screen: pd_af's guard)
+pd_end	ld sp,pd_af			; (out of the screen)
 	BANK RING_BANK
 	jp pp_end
-; The INT in the picture's rows (the stack may be in the screen): counted, nothing pushed but
-; its return (AF' spent: none of the picture's), the interrupts left off
-irq_pic:
-	ex af,af'
-	ld a,(ints)
-	inc a
-	ld (ints),a
-	ex af,af'
-	ret
 	endif
 	assert high $ == high pad_at	; (ov_exp2 where it was: none past the padding)
 	endif

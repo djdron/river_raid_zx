@@ -188,7 +188,8 @@ main_frame:
 	ifdef PN_TWO_SCREENS		; two screens: the picture first, the INT just come (a whole
 	ld a,(pic_phase)		; frame for it, no INT in it), of the cycle before's frame;
 	cp PIC_READY			; shown at the next cycle's INT
-	call z,pic_draw			; (render.asm: into the screen not shown, no wait)
+	call z,pic_draw			; (render.asm: into the screen not shown, no wait; the
+	ei				; interrupts off in it); the INTs from here counted
 	endif
 	ld a,(gf_due)			; (the checks: a cycle's end)			; the last picture's frame's rest
 	or a
