@@ -796,7 +796,7 @@ int main(int argc, char **argv) {
 	const uint16_t sdStartAt = symbol(dir, "spr_draw7"), sdDrawnAt = symbol(dir, "spr_draw7.drawn"), sdEntry7At = symbol(dir, "spr_draw7.entry"),
 		sdEiAt = symbol(dir, "spr_draw7.ei"), sdEndAt = uint16_t(symbol(dir, "spr_draw7.ei") + 1), rvDrawAt = symbol(dir, "rv_draw");
 	double sprKindT[10] = {}, sprKindSet[10] = {}, sprKindRows[10] = {}; long sprKindN[10] = {}, sprCalls = 0, sprLists = 0; double sprCallOwn = 0, sprListT = 0;
-	long bmPics = 0, bmBad = 0, bmTear = 0, bmTearFrame = -1; int bmTearRow = -1; double bmTearRowSum = 0; long bmBadFrame = -1, bmRowN = 0; int bmBadRow = -1; double bmRowSum = 0; double bmSprSum = 0, bmLenSum = 0; long long bmRowMax = 0, bmFromMin = 1 << 30, bmFromMax = 0, bmLenMax = 0;
+	long bmBands = 0, bmPics = 0, bmBad = 0, bmTear = 0, bmTearFrame = -1; int bmTearRow = -1; double bmTearRowSum = 0; long bmBadFrame = -1, bmRowN = 0; int bmBadRow = -1; double bmRowSum = 0; double bmSprSum = 0, bmLenSum = 0; long long bmRowMax = 0, bmFromMin = 1 << 30, bmFromMax = 0, bmLenMax = 0;
 	const uint16_t pcBlackAt = symbol(dir, "pc_black"), blackCodeAt = symbol(dir, "black_code");
 	const uint16_t pcColourAt = symbol(dir, "pc_colour"), colourOnAt = symbol(dir, "colour_on");
 	const int clTop = symbol(dir, "CL_TOP"), clEnd = symbol(dir, "CL_END");
@@ -969,7 +969,7 @@ int main(int argc, char **argv) {
 		else if (pc == ppEndAt || (rvBandAt && pc == rvBandAt)) {   // the river drawn (the 48K's: a band of it, rv_band)
 			const bool band = rvBandAt && pc == rvBandAt;
 			int rFrom = 0, rTo = 160;
-			if (band) { rFrom = memAt(rvR0At); rTo = std::min(rFrom + int(symbol(dir, "RV_BAND")), 160); }
+			if (band) { rFrom = memAt(rvR0At); rTo = std::min(symbol(dir, "rv_r1") ? int(memAt(uint16_t(rvR0At + 1))) : rFrom + int(symbol(dir, "RV_BAND")), 160); }   // (rv_r0, rv_r1)
 			else if (rvBandAt) rTo = 0;   // (the 48K's: its rows checked by bands, the sprites over them now)
 			if (overFile && !band) {   // the sprites drawn after it: by kind, their rows
 				std::memset(sprCur, 0, sizeof sprCur);
@@ -1354,10 +1354,11 @@ int main(int argc, char **argv) {
 				if (on(pc, rvDrawAt, bankNow)) tRv = t;
 				if (on(pc, rvStartAt, bankNow) && tRv >= 0) { sprListT += t - tRv; sprLists++; tRv = -1; }
 			}
-			if (rvStartAt) {   // the 48K's beam: each band's rows changed from its start to the next band's sprites' end (theirs
-				// may reach into it); the beam (row r from row0 + line r ticks after the INT, 128 of them) not on them then
-				static long long intT = -1, ta[16], tr[16], te[16]; static int nb = 0;
-				static const int bandRows = symbol(dir, "RV_BAND"), bands = (160 + bandRows - 1) / bandRows;
+			if (rvStartAt) {   // the 48K's beam: each band's rows (rv_r0 to rv_r1) written from its start to its sprites'; a
+				// row's done once the sprites over it are (each sprite drawn after the band its last row is in); the
+				// beam (row r from row0 + line r ticks after the INT, 128 of them) not on it in between
+				static const int rvR1Fixed = symbol(dir, "rv_r1") ? 0 : int(symbol(dir, "RV_BAND"));   // (fixed bands: RV_BAND rows)
+				static long long intT = -1, ta[200], tr[200], te[200]; static int r0s[200], r1s[200]; static int nb = 0;
 				// the screen's row 0 after the INT, a line: the core's layout (res/layouts.conf: the border's,
 				// the blank's less the INT's place, two dots a tick)
 				static const long long row0 = kZx48 ? 14340 : kZx128 ? 14366 : !std::strcmp(kCore, "Pentagon") ? 17987 : 14340;
@@ -1365,35 +1366,43 @@ int main(int argc, char **argv) {
 				const long long t = comp->tickTotal;
 				if (on(pc, irqAt, bankNow)) intT = t;
 				if (on(pc, picDrawAt, bankNow)) nb = 0;
-				if (on(pc, rvStartAt, bankNow) && nb < 16) ta[nb] = t;
-				if (on(pc, rvBandAt, bankNow) && nb < 16) tr[nb] = t;
-				if (on(pc, rvBendAt, bankNow) && nb < 16 && ++nb == bands && intT >= 0) {
-					te[nb - 1] = t;
+				if (on(pc, rvStartAt, bankNow) && nb < 200) ta[nb] = t;
+				if (on(pc, rvBandAt, bankNow) && nb < 200) { tr[nb] = t; r0s[nb] = memAt(rvR0At); r1s[nb] = rvR1Fixed ? std::min(r0s[nb] + rvR1Fixed, 160) : memAt(uint16_t(rvR0At + 1)); }
+				if (on(pc, rvBendAt, bankNow) && nb < 200) te[nb++] = t;
+				if (on(pc, ppEndAt, bankNow) && nb > 0 && intT >= 0) {
 					bmPics++;
-					// each row: its river written from w0 to w1, its sprites (the next band's too: theirs may reach up
-					// into it) by s; the beam on it in between: changed as it was shown; the frame it is first shown
-					// whole (the first pass after s) unlike the others': a tear
+					long long w0[160], s[160];
+					for (int b = 0; b < nb; b++) {
+						const int n = r1s[b] - r0s[b];
+						bmRowSum += double(tr[b] - ta[b]); bmSprSum += double(te[b] - tr[b]); bmRowN += n;
+						if (n > 0) bmRowMax = std::max(bmRowMax, (tr[b] - ta[b]) / n);
+						for (int r = r0s[b]; r < r1s[b] && r < 160; r++) { w0[r] = ta[b] + (tr[b] - ta[b]) * (r - r0s[b]) / std::max(n, 1); s[r] = ta[b] + (tr[b] - ta[b]) * (r + 1 - r0s[b]) / std::max(n, 1); }
+					}
+					for (int k = 0; k < 16; k++) {   // each sprite on: its rows done once its band's sprites are
+						const uint16_t e = uint16_t(0x5D00 + 8 * k);
+						const int row = memAt(e), rows = memAt(uint16_t(e + 1));
+						if (row == 0xFF || !rows) continue;
+						const int last = std::min(row + rows - 1, 159);
+						int b = 0; while (b < nb - 1 && r1s[b] <= last) b++;
+						for (int r = std::max(row - 1, 0); r <= last; r++) s[r] = std::max(s[r], te[b]);
+					}
 					bool bad = false, tear = false; int firstF = -1;
-					for (int b = 0; b < bands; b++) {
-						const int r0 = bandRows * b, r1 = std::min(r0 + bandRows, 160);
-						const long long rc = (tr[b] - ta[b]) / (r1 - r0);
-						bmRowSum += double(tr[b] - ta[b]); bmSprSum += double(te[b] - tr[b]); bmRowN += r1 - r0; bmRowMax = std::max(bmRowMax, rc);
-						for (int r = r0; r < r1; r++) {
-							const long long w0 = ta[b] + rc * (r - r0), s = te[std::min(b + 1, bands - 1)];
-							long long p = intT + row0 + line * r;
-							while (p + 128 <= w0) p += frame;
-							if (p <= s && !bad) { bad = true; if (bmBadFrame < 0) { bmBadFrame = curFrame; bmBadRow = r; } }
-							while (p < s) p += frame;
-							const int f = int((p - intT) / frame);
-							if (firstF < 0) firstF = f;
-							else if (f != firstF && !tear) { tear = true; bmTear++; bmTearRowSum += r; if (bmTearFrame < 0) { bmTearFrame = curFrame; bmTearRow = r; } }
-						}
+					for (int r = 0; r < 160; r++) {
+						long long p = intT + row0 + line * r;
+						while (p + 128 <= w0[r]) p += frame;
+						if (p <= s[r] && !bad) { bad = true; if (bmBadFrame < 0) { bmBadFrame = curFrame; bmBadRow = r; } }
+						if (p <= s[r] && std::getenv("PNBMDBG") && bmBadFrame == curFrame && r == bmBadRow) { std::printf("bad row %d: w0 %lld s %lld p %lld (from the INT); bands:", r, w0[r] - intT, s[r] - intT, p - intT); for (int b = 0; b < nb; b++) std::printf(" [%d-%d %lld %lld %lld]", r0s[b], r1s[b], ta[b] - intT, tr[b] - intT, te[b] - intT); std::printf("\n"); }
+						while (p < s[r]) p += frame;
+						const int f = int((p - intT) / frame);
+						if (firstF < 0) firstF = f;
+						else if (f != firstF && !tear) { tear = true; bmTear++; bmTearRowSum += r; if (bmTearFrame < 0) { bmTearFrame = curFrame; bmTearRow = r; } }
 					}
 					if (bad) bmBad++;
 					bmFromMin = std::min(bmFromMin, ta[0] - intT); bmFromMax = std::max(bmFromMax, ta[0] - intT);
-					bmLenMax = std::max(bmLenMax, te[bands - 1] - ta[0]); bmLenSum += double(te[bands - 1] - ta[0]);
+					bmLenMax = std::max(bmLenMax, te[nb - 1] - ta[0]); bmLenSum += double(te[nb - 1] - ta[0]);
+					bmBands += nb;
+					nb = 0;
 				}
-				if (on(pc, rvBendAt, bankNow) && nb > 0 && nb < bands) te[nb - 1] = t;
 			}
 			if (const char *w = std::getenv("PNWATCH")) {   // PNWATCH=hex: each change of that byte, the PC before it
 				static const uint16_t wa = uint16_t(std::strtoul(w, nullptr, 16)); static int wv = -1; static int wn = 0;
@@ -1551,7 +1560,7 @@ int main(int argc, char **argv) {
 		for (int k = 0; k < 10; k++) if (sprKindN[k]) std::printf("  %s: %ld, %.0f ticks each (%.0f before its first row), %.1f rows, %.0f a row\n", names[k][0] ? names[k] : ("width " + std::to_string(k - 3)).c_str(), sprKindN[k], sprKindT[k] / sprKindN[k], sprKindSet[k] / sprKindN[k], sprKindRows[k] / sprKindN[k], (sprKindT[k] - sprKindSet[k]) / std::max(sprKindRows[k], 1.));
 	}
 	if (bmPics) std::printf("the beam (by bands): %ld pictures, %ld torn (the bottom from row %.0f on average, shown a frame later%s), %ld with a row changed as the beam showed it%s;\n  a row %.0f ticks on average, a band's up to %lld a row;\n"
-		"  the picture from %lld-%lld ticks after the INT, %.0f long on average (the sprites' %.0f), up to %lld\n", bmPics, bmTear, bmTear ? bmTearRowSum / bmTear : 0., bmTear ? ("; the first: frame " + std::to_string(bmTearFrame) + ", row " + std::to_string(bmTearRow)).c_str() : "", bmBad, bmBad ? (" (the first: frame " + std::to_string(bmBadFrame) + ", row " + std::to_string(bmBadRow) + ")").c_str() : "", bmRowSum / std::max(bmRowN, 1L), bmRowMax, bmFromMin, bmFromMax, bmLenSum / bmPics, bmSprSum / bmPics, bmLenMax);
+		"  the picture from %lld-%lld ticks after the INT, %.0f long on average (the sprites' %.0f), up to %lld; %.1f bands a picture\n", bmPics, bmTear, bmTear ? bmTearRowSum / bmTear : 0., bmTear ? ("; the first: frame " + std::to_string(bmTearFrame) + ", row " + std::to_string(bmTearRow)).c_str() : "", bmBad, bmBad ? (" (the first: frame " + std::to_string(bmBadFrame) + ", row " + std::to_string(bmBadRow) + ")").c_str() : "", bmRowSum / std::max(bmRowN, 1L), bmRowMax, bmFromMin, bmFromMax, bmLenSum / bmPics, bmSprSum / bmPics, bmLenMax, double(bmBands) / bmPics);
 	if (youngestTaken <= oldestDrawn) std::printf("the lines' ring: too small (a line still needed taken over)\n"), errors++;
 	if (slotErrors) errors++;
 	std::printf("the cells' rows' code: %s (%ld made)\n", atErrors ? "ERRORS" : "right", atChecked);
