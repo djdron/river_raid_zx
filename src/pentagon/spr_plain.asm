@@ -205,6 +205,16 @@
 	endif
 	endm
 
+	ifdef PN_48K
+; HL's entry (on) alone, the interrupts off (render48.asm's rv_draw)
+spr_one:
+	ld (sd_sp),sp
+	ld a,l
+	add a,SE_SIZE
+	ld (sd_next),a
+	ld (sd_end),a
+	jp spr_draw7.drawn
+	endif
 spr_draw7:
 	ld a,i				; (the interrupts off: the pictures by POP; on again at the
 	ld a,$FB			; end if they were: EI, else NOP)
@@ -213,20 +223,34 @@ spr_draw7:
 1:	ld (.ei),a
 	di
 	ld (sd_sp),sp
-	ifdef PN_48K			; (the 48K's: the band's list from sd_next, render48.asm's
-.entry	ld a,(sd_next)			; rv_draw's: sd_link)
-	cp $FF
+	ifdef PN_48K			; (the 48K's: from sd_next to sd_end, those on whose keys (last
+.entry	ld a,(sd_end)			; row + 2) are below sd_lim; the first not: stops, sd_next
+	ld b,a				; there; render48.asm's rv_draw)
+	ld a,(sd_next)
+	ld h,high spr_tab
+1:	cp b
 	jp z,.ei
 	ld l,a
-	rrca
-	rrca
-	rrca
-	add a,low sd_link
-	ld e,a
-	ld d,high sd_link
-	ld a,(de)
+	ld a,(hl)
+	inc a
+	jr z,2F
+	inc l
+	add a,(hl)
+	dec l
+	ld c,a
+	ld a,(sd_lim)
+	cp c
+	jp c,.ei
+	jp z,.ei
+	ld a,l
+	add a,SE_SIZE
 	ld (sd_next),a
-	ld h,high spr_tab
+	jr 3F
+2:	ld a,l
+	add a,SE_SIZE
+	ld (sd_next),a
+	jr 1B
+3:
 	else
 	xor a
 	ld (sd_next),a
@@ -883,7 +907,11 @@ spr_draw7:
 	jr .nxj
 .nxe	ld sp,(sd_sp)			; (its last row: the stack back)
 	jp .entry
+	ifdef PN_48K
+.ei	nop				; (spr_draw7's: EI or NOP; spr_one's: NOP)
+	else
 .ei	ei				; (spr_draw7's: EI or NOP)
+	endif
 	ret
 ; IXH, IXL: shift A's pages (0: the byte as it is, nothing left)
 .pages	or a

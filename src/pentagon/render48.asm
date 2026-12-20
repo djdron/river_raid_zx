@@ -11,8 +11,6 @@ RL_CLOCK0	equ 48			; the line's clock 0 (the Atari's 160 in the middle)
 ROW_BYTES	equ 30			; a river row's bytes
 CL_TOP		equ 16			; (colour.asm's: the colours' rows 2-19)
 CL_END		equ RIVER_LINES
-RV_BAND		equ 16			; rv_draw's band's rows
-RV_BANDS	equ RIVER_LINES / RV_BAND
 RV_SLOT		equ 32			; a slot (32-aligned): the row's bytes 0-13, 2 spare, 14-29
 RV_LOW		equ $5B00		; the ring's slots: past the screen,
 RV_LN		equ 256 / RV_SLOT
@@ -68,35 +66,8 @@ img_clear:
 	pop hl
 	ret
 
-; rv_draw's sprites' lists (the low variables' room past bl_tab, below the stack): sd_band's a
-; sprite's last row + 2's band's head (sd_head's low), sd_head each band's first sprite (spr_draw7
-; from sd_next), sd_link each sprite's next in its band's list ($FF: none)
-sd_band		equ $5E00
-sd_head		equ sd_band + 192
-sd_link		equ sd_head + 16
-	assert sd_link + SPR_N <= STACK_TOP - 256 && low sd_band == 0
-
-; The ring's slots from the first (the start), rv_draw's sd_band
+; The ring's slots from the first (the start)
 rv_init:
-	ld hl,sd_band
-1:	ld a,l
-	sub 2
-	jr nc,2F
-	xor a
-2:	cp RIVER_LINES
-	jr c,3F
-	ld a,RIVER_LINES - 1
-3:	rrca
-	rrca
-	rrca
-	rrca
-	and $0F
-	add a,low sd_head
-	ld (hl),a
-	inc l
-	ld a,l
-	cp 192
-	jr nz,1B
 	ld hl,rv_regs
 	ld (rv_reg),hl
 	call rv_next
@@ -543,55 +514,160 @@ river_attrs:
 	jr nz,1B
 	ret
 
-; The river's rows (row r the line rd_top + r: its slot, black_row if none: img_clear) in bands of RV_BAND
-; rows from the top down, each by POP from its slot and PUSH into the screen (IY: the row's
-; byte 14, IX: its end), the sprites whose last row is in the band (sd_head's list, in
-; spr_tab's order: sd_link) right after it
+; The river's rows (row r the line rd_top + r: its slot, black_row if none: img_clear) from the
+; top down, to each sprite's last row, it right after them (spr_one): the objects' slots in
+; spr_tab's order (from the top down: an empty one, the next), the bullet, the missile, the shell
+; and the tank among them by their last rows (rv_xo: in that order, the same rows first: as in
+; spr_tab); then the rest, the plane. A sprite's key: its last row + 2
 rv_draw:
 	push ix
 	push iy
-	ld hl,sd_head			; the bands' sprites: none
-	ld a,$FF
-	rept RV_BANDS
-	ld (hl),a
-	inc l
-	endr
-	ld hl,spr_tab + (SPR_N - 1) * SE_SIZE	; each on (from the last): at its band's list's head
-	ld bc,sd_link + SPR_N - 1	; (BC: its link)
-	ld d,high sd_band
-2:	ld a,(hl)
-	inc a
-	jr z,4F
-	inc l
-	add a,(hl)			; (its last row + 2: sd_band's its band's head)
-	dec l
-	ld e,a
-	ld a,(de)
-	ld e,a
-	ld a,(de)
-	ld (bc),a
-	ld a,l
-	ld (de),a
-4:	dec c
-	ld a,l
-	sub SE_SIZE
-	ld l,a
-	jr nc,2B
-	ld (rv_sp),sp
 	ld a,(rd_top)
-	ld (.lp + 1),a
-	ld ix,$4000 + SCREEN_COL + ROW_BYTES
-	ld iy,$4000 + SCREEN_COL + 14
+	ld (rv_rows.lp + 1),a
+	ld hl,$4000 + SCREEN_COL + ROW_BYTES
+	ld (rv_ix),hl
+	ld hl,$4000 + SCREEN_COL + 14
+	ld (rv_iy),hl
 	xor a
-.band	ld (rv_r0),a			; the band's end: its last line + 1
-	add a,RV_BAND
-	cp RIVER_LINES
-	jr c,1F
-	ld a,RIVER_LINES
-1:	ld c,a
+	ld (rv_r1),a
+	ld e,low rv_xo			; the bullet, the missile, the shell, the tank on: by their keys
+	ld h,high spr_tab
+	ld l,low se_bullet
+	call .x
+	ld l,low se_missile
+	call .x
+	ld l,low se_shell
+	call .x
+	ld l,low se_tank
+	call .x
+	ld l,e
+	ld h,high rv_xo
+	ld (hl),$FF
+	ld a,low se_objs
+	ld (rv_on),a
+	ld a,low rv_xo
+	ld (rv_xp),a
+.loop	ld a,(rv_on)			; the next object on (L, its key C; none: $FF)
+	ld l,a
+	ld h,high spr_tab
+	ld c,$FF
+1:	ld a,l
+	cp low se_tank
+	jr z,3F
+	ld a,(hl)
+	inc a
+	jr nz,2F
+	ld a,l
+	add a,SE_SIZE
+	ld l,a
+	jr 1B
+2:	inc l
+	add a,(hl)
+	dec l
+	ld c,a
+3:	ld a,l
+	ld (rv_on),a
+	ld a,(rv_xp)			; the next of the others (DE): first if its key is below the
+	ld e,a				; object's (the same: if its entry is before the object's)
+	ld d,high rv_xo
+	ld a,(de)
+	inc a
+	jr z,.obj
+	set 3,e
+	ld a,(de)
+	res 3,e
+	cp c
+	jr c,.ext
+	jr nz,.obj
+	ld a,(de)
+	cp l
+	jr nc,.obj
+.ext	ld a,e
+	inc a
+	ld (rv_xp),a
+	ld a,(de)
+	ld l,a
+	set 3,e
+	ld a,(de)
+	jr .draw
+.obj	ld a,c
+	inc a
+	jr z,.end
+	ld a,l
+	add a,SE_SIZE
+	ld (rv_on),a
+	ld a,c
+.draw	dec a				; the rows to its last (+ 1), it
+	push hl
+	call rv_rows
+	pop hl
+	ld h,high spr_tab
+	call spr_one
+	jr .loop
+.end	ld a,RIVER_LINES		; the rest, the plane
+	call rv_rows
+	ld hl,se_plane
+	ld a,(hl)
+	inc a
+	call nz,spr_one
+	pop iy
+	pop ix
+	ret
+; L's entry, if on: by its key (C) after those not above it in rv_xo (E: its end)
+.x	ld a,(hl)
+	inc a
+	ret z
+	inc l
+	add a,(hl)
+	dec l
+	ld c,a
+	ld a,l
+	ld (rv_xt),a
+	ld h,high rv_xo
+	ld l,e
+4:	ld a,l
+	cp low rv_xo
+	jr z,6F
+	dec l
+	set 3,l
+	ld a,(hl)
+	res 3,l
+	cp c
+	jr z,5F
+	jr c,5F
+	ld b,(hl)
+	inc l
+	ld (hl),b
+	set 3,l
+	ld (hl),a
+	res 3,l
+	dec l
+	jr 4B
+5:	inc l
+6:	ld a,(rv_xt)
+	ld (hl),a
+	set 3,l
+	ld (hl),c
+	inc e
+	ld h,high spr_tab
+	ret
+
+; The river's rows from rv_r1 to A (none: A not past it), each by POP from its line's slot and
+; PUSH into the screen (IY: the row's byte 14, IX: its end; rv_iy, rv_ix)
+rv_rows:
+	ld c,a
+	ld a,(rv_r1)
+	cp c
+	ret nc
+	ld (rv_r0),a
+	ld a,c
+	ld (rv_r1),a
 	ld a,(rd_top)
 	add a,c
 	ld (.end + 1),a
+	ld ix,(rv_ix)
+	ld iy,(rv_iy)
+	ld (rv_sp),sp
 .lp	ld hl,ln_lo			; (L: the row's line) HL: its slot
 	ld a,l
 .end	cp 0				; (the band's end)
@@ -666,33 +742,12 @@ rv_draw:
 	ld iyh,a
 	jp .lp
 .done	ld sp,(rv_sp)
-rv_band:				; (the checks: the band's rows drawn)
 	ld (rv_ix),ix
 	ld (rv_iy),iy
-	ld a,(rv_r0)			; its sprites (sd_head's list), if any
-	rrca
-	rrca
-	rrca
-	rrca
-	add a,low sd_head
-	ld l,a
-	ld h,high sd_head
-	ld a,(hl)
-	cp $FF
-	jr z,rv_bend
-	ld (sd_next),a
-	call spr_draw7
+rv_band:				; (the checks: the band's rows drawn)
 rv_bend:
-	ld ix,(rv_ix)
-	ld iy,(rv_iy)
-	ld a,(rv_r0)
-	add a,RV_BAND
-	cp RIVER_LINES
-	jp c,rv_draw.band
-	pop iy
-	pop ix
 	ret
-	assert SCREEN_COL + ROW_BYTES <= 32 && RIVER_LINES % 8 == 0 && RV_BAND == 16 && low spr_tab == 0
+	assert SCREEN_COL + ROW_BYTES <= 32 && RIVER_LINES % 8 == 0 && low spr_tab == 0 && low (se_plane + SE_SIZE) != 0
 
 ; A black row (the lines older than the river's clearing; a slot)
 	align RV_SLOT
@@ -801,7 +856,16 @@ rv_ptr:		ds 2			; the ring's next slot,
 rv_left:	ds 1			; the slots left in its place,
 rv_reg:		ds 2			; the next place (rv_regs)
 rv_sp:		ds 2			; rv_draw: the stack,
-rv_r0:		ds 1			; the band's first row,
+rv_r0:		ds 1			; the band's first row, its end (the rows drawn),
+rv_r1:		ds 1
+rv_on:		ds 1			; the next object's entry (low),
+rv_xp:		ds 1			; the next of the others' (rv_xo's low),
+rv_xt:		ds 1			; (rv_draw.x's)
+sd_lim:		ds 1			; spr_draw7 (the 48K's): from sd_next to sd_end, those whose key is
+sd_end:		ds 1			; below sd_lim (the first not: stops)
+	align 16
+rv_xo:		ds 8			; the bullet, the missile, the shell, the tank on: their entries by
+rv_xk:		ds 8			; their keys ($FF: the end), their keys (rv_xo + 8)
 rv_ix:		ds 2			; IX, IY past it
 rv_iy:		ds 2
 ; The ring's slots' places: their slots, their first
