@@ -791,6 +791,8 @@ int main(int argc, char **argv) {
 	const uint16_t lnLoAt = symbol(dir, "ln_lo"), lnHiAt = symbol(dir, "ln_hi"), rlBufAt = symbol(dir, "rl_buf"), spanTopAt = symbol(dir, "span_top");
 	const uint16_t rdTopAt = symbol(dir, "rd_top");
 	const uint16_t rvBandAt = symbol(dir, "rv_band"), rvR0At = symbol(dir, "rv_r0"), rvStartAt = symbol(dir, "rv_draw.band"), rvBendAt = symbol(dir, "rv_bend");
+	uint16_t spanA = 0, spanB = 0; long long spanIA[3] = { 1LL << 40, 0, 0 }, spanAB[3] = { 1LL << 40, 0, 0 }; long spanN = 0;
+	if (const char *sp = std::getenv("PNSPAN")) { std::string v(sp); const size_t c = v.find(','); spanA = symbol(dir, v.substr(0, c).c_str()); spanB = symbol(dir, v.substr(c + 1).c_str()); }
 	const uint16_t sdStartAt = symbol(dir, "spr_draw7"), sdDrawnAt = symbol(dir, "spr_draw7.drawn"), sdEntry7At = symbol(dir, "spr_draw7.entry"),
 		sdEiAt = symbol(dir, "spr_draw7.ei"), sdEndAt = uint16_t(symbol(dir, "spr_draw7.ei") + 1), rvDrawAt = symbol(dir, "rv_draw");
 	double sprKindT[10] = {}, sprKindSet[10] = {}, sprKindRows[10] = {}; long sprKindN[10] = {}, sprCalls = 0, sprLists = 0; double sprCallOwn = 0, sprListT = 0;
@@ -1322,6 +1324,13 @@ int main(int argc, char **argv) {
 			}
 			if (pc == lineHook) linesNow++;
 			if (on(pc, clDoneAt, bankNow) || on(pc, imgClearAt, bankNow) || on(pc, ppEndAt, bankNow) || (rvBandAt && on(pc, rvBandAt, bankNow))) checkSlots(pc);
+			if (spanA) {   // PNSPAN=a,b: the ticks from the INT to a, from a to the next b (min, average, max)
+				static long long intT = -1, tA = -1;
+				const long long t = comp->tickTotal;
+				if (on(pc, irqAt, bankNow)) intT = t;
+				if (on(pc, spanA, bankNow) && intT >= 0) { tA = t; const long long d = t - intT; spanIA[0] = std::min(spanIA[0], d); spanIA[1] += d; spanIA[2] = std::max(spanIA[2], d); }
+				if (on(pc, spanB, bankNow) && tA >= 0) { const long long d = t - tA; spanAB[0] = std::min(spanAB[0], d); spanAB[1] += d; spanAB[2] = std::max(spanAB[2], d); spanN++; tA = -1; }
+			}
 			if (std::getenv("PNSPR") && sdDrawnAt) {   // PNSPR=1: spr_draw7's time by the sprite's kind (from .drawn to the
 				// next .entry or .ei), its calls' own (the rest of them), rv_draw's lists' (its start to its first band)
 				static long long tCall = -1, tEnt = -1, tRv = -1; static int kind = -1, rows = 0; static bool rowSeen = false;
@@ -1534,6 +1543,7 @@ int main(int argc, char **argv) {
 	{ int n = 0; std::printf("the panel's glyphs drawn:"); for (int i = 0; i < 64; i++) if (glyphUsed[i]) { n++; std::printf(" %02X", i); } std::printf(" (%d)\n", n); }
 	{ std::printf("the lines new since the picture before:"); for (int i = 0; i <= 40; i++) if (scrollHist[i]) std::printf(" %d%s: %ld", i, i == 40 ? "+" : "", scrollHist[i]); std::printf("\n"); }
 	if (ringSumN) std::printf("the newest 161 lines' code: up to %d bytes, on average %ld; %ld of %ld new lines at 7K or more, %ld at 8K or more\n", ringSumMax, ringSumTotal / ringSumN, ringOver7k, ringSumN, ringOver8k);
+	if (spanN) std::printf("PNSPAN: from the INT to a %lld-%lld (%lld on average), a to b %lld-%lld (%lld on average), %ld times\n", spanIA[0], spanIA[2], spanIA[1] / spanN, spanAB[0], spanAB[2], spanAB[1] / spanN, spanN);
 	if (sprCalls) {
 		static const char *const names[10] = { "the bullet", "the tank", "a player's (plane, shell, missile)", "", "an object 1 byte wide", "", "an object 3 wide", "an object 4 wide", "", "" };
 		std::printf("the sprites (spr_draw7): %ld calls, %.0f ticks each of their own; rv_draw's lists %.0f a picture\n", sprCalls, sprCallOwn / sprCalls, sprLists ? sprListT / sprLists : 0.);

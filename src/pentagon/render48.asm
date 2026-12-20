@@ -19,7 +19,7 @@ pn_wfont	equ ATARI + $0B00	; shows), made wide (pn_widen) into the Atari's RAM's
 pn_wofont	equ pn_wfont + PN_GLYPHS * 16	; $0B00-$0FFF (no pp_rows on the 48K)
 pn_gmap		equ pn_wofont + PN_GLYPHS * 16	; (a glyph's slot)
 	assert pn_gmap + 64 <= ATARI + $1000 && low pn_gmap == 0
-ln_lo		equ ATARI + $0100	; each line's slot (render_line's; ln_hi 0: none, black)
+ln_lo		equ ATARI + $0100	; each line's slot (render_line's; black_row: none, img_clear)
 ln_hi		equ ATARI + $0200
 RV_ATARI	equ pn_gmap + 64	; in the Atari's RAM's free
 RV_AN		equ (ATARI + $1000 - RV_ATARI) / ROW_BYTES
@@ -51,11 +51,15 @@ screen_attrs:
 	djnz .ar
 	ret
 
-; Every line black (none made yet): the start, the river cleared (spans_clear): no line's slot
+; Every line black (none made yet): the start, the river cleared (spans_clear): each line's slot
+; black_row
 img_clear:
 	push hl
-	ld hl,ln_hi
-1:	ld (hl),0
+	ld hl,ln_lo
+1:	ld (hl),low black_row
+	inc h
+	ld (hl),high black_row
+	dec h
 	inc l
 	jr nz,1B
 	pop hl
@@ -446,12 +450,17 @@ pic_draw:
 	ld a,(pc_black)
 	or a
 	jp nz,pd_blk
-	ld a,(rd_top)			; its top line older than the clearing: all black (its
-	ld l,a				; attributes)
+	ld a,(rd_top)			; its top line older than the clearing (black_row): all black
+	ld l,a				; (its attributes)
 	ld h,high ln_hi
 	ld a,(hl)
-	or a
+	cp high black_row
+	jr nz,1F
+	dec h
+	ld a,(hl)
+	cp low black_row
 	jp z,pd_blk
+1:
 	call rv_draw
 pp_end:					; (the checks: the picture drawn)
 	ld a,(river_on)			; the river's attributes white paper (black while cleared)
@@ -500,7 +509,7 @@ river_attrs:
 	jr nz,1B
 	ret
 
-; The river's rows (row r the line rd_top + r: its slot, black_row if none) in bands of RV_BAND
+; The river's rows (row r the line rd_top + r: its slot, black_row if none: img_clear) in bands of RV_BAND
 ; rows from the top down, each by POP from its slot and PUSH into the screen (IY: the row's
 ; byte 14, IX: its end), the sprites whose last row is in the band (sd_head's list, in
 ; spr_tab's order: sd_link) right after it
@@ -548,9 +557,7 @@ rv_draw:
 	jr nc,2B
 	ld (rv_sp),sp
 	ld a,(rd_top)
-	ld l,a
-	ld h,high ln_lo
-	ld (rv_lp),hl
+	ld (.lp + 1),a
 	ld ix,$4000 + SCREEN_COL + ROW_BYTES
 	ld iy,$4000 + SCREEN_COL + 14
 	xor a
@@ -563,19 +570,18 @@ rv_draw:
 	ld a,(rd_top)
 	add a,c
 	ld (.end + 1),a
-.row	ld hl,(rv_lp)			; HL: the line's slot
+.lp	ld hl,ln_lo			; (L: the row's line) HL: its slot
+	ld a,l
+.end	cp 0				; (the band's end)
+	jp z,.done
 	ld e,(hl)
 	inc h
 	ld d,(hl)
-	dec h
 	inc l
-	ld (rv_lp),hl
+	ld a,l
+	ld (.lp + 1),a
 	ex de,hl
-	ld a,h
-	or a
-	jr nz,1F
-	ld hl,black_row
-1:	ld sp,hl			; its words 0-6 to bytes 0-13
+	ld sp,hl			; its words 0-6 to bytes 0-13
 	pop af
 	pop bc
 	pop de
@@ -623,24 +629,22 @@ rv_draw:
 	inc iyh
 	ld a,ixh
 	and 7
-	jr nz,.next
+	jp nz,.lp
 	ld a,ixl
 	add a,32
 	ld ixl,a
 	ld a,iyl
 	add a,32
 	ld iyl,a
-	jr c,.next
+	jp c,.lp
 	ld a,ixh
 	sub 8
 	ld ixh,a
 	ld a,iyh
 	sub 8
 	ld iyh,a
-.next	ld a,(rv_lp)
-.end	cp 0
-	jp nz,.row
-	ld sp,(rv_sp)
+	jp .lp
+.done	ld sp,(rv_sp)
 rv_band:				; (the checks: the band's rows drawn)
 	ld (rv_ix),ix
 	ld (rv_iy),iy
@@ -775,7 +779,6 @@ rv_ptr:		ds 2			; the ring's next slot,
 rv_left:	ds 1			; the slots left in its place,
 rv_reg:		ds 2			; the next place (rv_regs)
 rv_sp:		ds 2			; rv_draw: the stack,
-rv_lp:		ds 2			; the next row's line (ln_lo's),
 rv_r0:		ds 1			; the band's first row,
 rv_ix:		ds 2			; IX, IY past it
 rv_iy:		ds 2

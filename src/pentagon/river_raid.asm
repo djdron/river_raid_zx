@@ -203,10 +203,11 @@ main_frame:
 	call z,pic_draw			; (render.asm: into the screen not shown, no wait; the
 2:	ei				; interrupts off in it); the INTs from here counted
 	endif
-	ld a,(gf_due)			; (the checks: a cycle's end)			; the last picture's frame's rest
+mf_c:	ld a,(gf_due)			; (the checks: a cycle's end)			; the last picture's frame's rest
 	or a
 	call nz,gf_c
-	call gf_pre			; (gf_a, collide: the game's part alone; none in a cycle of 1)
+mf_pre:	call gf_pre			; (gf_a, collide: the game's part alone; none in a cycle of 1)
+mf_post:
 	ifndef PN_TWO_SCREENS
 	ld a,(pic_phase)
 	cp PIC_READY
