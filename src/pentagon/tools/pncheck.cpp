@@ -1460,7 +1460,12 @@ int main(int argc, char **argv) {
 		if (botSeed) input = bot.next(game);
 		else input.start = f == startAt;
 		putInput(ram + kCodeBank * 0x4000 + 12, input);
-		if (const char *shot = std::getenv("PNSHOT"); shot && f % (std::getenv("PNSHOTN") ? std::atoi(std::getenv("PNSHOTN")) : 100) == 0) {   // PNSHOT=prefix: the screen shown every PNSHOTN frames (100), prefix<frame>.ppm
+		auto tankOver = [&]() {   // PNSHOTTANK=1: only where the tank's rows and an object's meet (spr_tab's entries)
+			const uint16_t t = uint16_t(symbol(dir, "se_tank")); if (!t) return false;
+			const int tr = readZ80(comp, t), tn = readZ80(comp, uint16_t(t + 1)); if (tr == 0xFF) return false;
+			for (uint16_t e = uint16_t(symbol(dir, "se_objs")); e < t; e += 8) { const int r = readZ80(comp, e), n = readZ80(comp, uint16_t(e + 1)); if (r != 0xFF && r < tr + tn && tr < r + n) return true; }
+			return false; };
+		if (const char *shot = std::getenv("PNSHOT"); shot && f % (std::getenv("PNSHOTN") ? std::atoi(std::getenv("PNSHOTN")) : 100) == 0 && (!std::getenv("PNSHOTTANK") || tankOver())) {   // PNSHOT=prefix: the screen shown every PNSHOTN frames (100), prefix<frame>.ppm
 			static const uint16_t at7 = symbol(dir, "pn_7ffd");
 			writeScreen(ram, at7 && (readZ80(comp, at7) & 8) ? 7 : 5, (std::string(shot) + std::to_string(f) + ".ppm").c_str());
 		}

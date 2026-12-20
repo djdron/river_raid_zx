@@ -517,8 +517,10 @@ river_attrs:
 ; The river's rows (row r the line rd_top + r: its slot, black_row if none: img_clear) from the
 ; top down, to each sprite's last row, it right after them (spr_one): the objects' slots in
 ; spr_tab's order (from the top down: an empty one, the next), the bullet, the missile, the shell
-; and the tank among them by their last rows (rv_xo: in that order, the same rows first: as in
-; spr_tab); then the rest, the plane. A sprite's key: its last row + 2
+; and the tank among them (rv_xo), each where spr_tab's order keeps it under or over the objects
+; it may touch: the bullet, the missile, the shell before the first object not above them (their
+; key: their first row + 1), the tank after the last not below it (its key: its last row + 2,
+; against the object's first); then the rest, the plane
 rv_draw:
 	push ix
 	push iy
@@ -567,28 +569,35 @@ rv_draw:
 	ld c,a
 3:	ld a,l
 	ld (rv_on),a
-	ld a,(rv_xp)			; the next of the others (DE): first if its key is below the
-	ld e,a				; object's (the same: if its entry is before the object's)
-	ld d,high rv_xo
+	ld a,(rv_xp)			; the next of the others (DE): the bullet, the missile, the
+	ld e,a				; shell first if their first row is not below the object's
+	ld d,high rv_xo			; last; the tank if its last row is above the object's first
 	ld a,(de)
 	inc a
 	jr z,.obj
+	dec a
+	cp low se_tank
 	set 3,e
 	ld a,(de)
 	res 3,e
-	cp c
-	jr c,.ext
-	jr nz,.obj
-	ld a,(de)
-	cp l
+	jr nz,1F
+	ld b,a
+	inc c
+	jr z,.ext
+	dec c
+	ld a,(hl)
+	add a,2
+	cp b
+	jr z,.obj
+	jr c,.obj
+	jr .ext
+1:	cp c
 	jr nc,.obj
 .ext	ld a,e
 	inc a
 	ld (rv_xp),a
 	ld a,(de)
 	ld l,a
-	set 3,e
-	ld a,(de)
 	jr .draw
 .obj	ld a,c
 	inc a
@@ -596,8 +605,10 @@ rv_draw:
 	ld a,l
 	add a,SE_SIZE
 	ld (rv_on),a
-	ld a,c
-.draw	dec a				; the rows to its last (+ 1), it
+.draw	ld a,(hl)			; the rows to its last (+ 1), it
+	inc l
+	add a,(hl)
+	dec l
 	push hl
 	call rv_rows
 	pop hl
@@ -613,15 +624,21 @@ rv_draw:
 	pop iy
 	pop ix
 	ret
-; L's entry, if on: by its key (C) after those not above it in rv_xo (E: its end)
+; L's entry, if on: by its key (C: the tank's its last row + 2, the others' their first + 1)
+; after those not above it in rv_xo (E: its end)
 .x	ld a,(hl)
 	inc a
 	ret z
+	ld c,a
+	ld a,l
+	cp low se_tank
+	jr nz,7F
+	ld a,c
 	inc l
 	add a,(hl)
 	dec l
 	ld c,a
-	ld a,l
+7:	ld a,l
 	ld (rv_xt),a
 	ld h,high rv_xo
 	ld l,e
