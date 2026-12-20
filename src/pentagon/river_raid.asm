@@ -359,9 +359,11 @@ lt_install:
 	include "spr_plain.asm"		; (spr_draw7)
 resident_end:
 	display "page $8000 resident end: ",$
-; The 48K's data past the code (no paging: all of it in page $8000): the objects' rows' maps,
-; the IM 2 table, the sprites' pictures (spr_plain_init.asm), the sprites' backgrounds (the
-; start's code there till it has run)
+; The 48K's data past the code (no paging: all of it in page $8000): the lines' ring's slots
+; in the room before the objects' rows' maps, the IM 2 table, the sprites' pictures
+; (spr_plain_init.asm), the ring's slots (the start's code there till it has run)
+rv_slotg:	ds (((resident_end + 255) & $FF00) - resident_end) / ROW_BYTES * ROW_BYTES
+RV_NG		equ ($ - rv_slotg) / ROW_BYTES
 	align 256
 sm_map1:	ds 256			; the objects' rows' maps (shapes_make's: render.asm's layout)
 sm_map2:	ds 256
@@ -375,11 +377,10 @@ ppl:		ds PL_KEPT * 2 + PL_ODD	; the plane's even rows, the shell's both (pl_make
 pmis:		ds 4
 TK_AT:		ds 2 * TK_N * 6
 	display "the sprites' pictures end: ",$
-sb_buf:		ds SB_SIZE		; the sprites' backgrounds (render48.asm's sb_draw)
-	display "the sprites' backgrounds' end: ",$
-	assert $ <= $B48D		; (the cartridge's data from there)
+rv_slots:	ds ($B48D - $) / ROW_BYTES * ROW_BYTES	; (the cartridge's data from $B48D)
+RV_N1		equ ($ - rv_slots) / ROW_BYTES
 	display "free before the cartridge's data: ",$B48D - $
-	org sb_buf			; the start's code, sb_buf's room till it has run
+	org rv_slots			; the start's code, the slots' room till it has run
 	else
 resident_end:
 	display "page $8000 resident end: ",$
@@ -420,6 +421,7 @@ start:
 	call ay_tables			; the AY's tones (sound_ay.asm), quiet
 	call ay_off
 	call ay_resend
+	call rv_init			; (render48.asm: the lines' ring)
 	RND_START
 	ld a,1				; PAL
 	ld (tv_pal),a
@@ -1098,6 +1100,10 @@ collide:
 	include "ds_obj.asm"		; (display's: bank 0 in)
 	ifdef PN_TWO_SCREENS
 	include "sp_tank.asm"		; (render.asm's: bank 0 in only)
+	endif
+	ifdef PN_48K
+rv_slots0:	ds ($10000 - $) / ROW_BYTES * ROW_BYTES	; (render48.asm: the lines' ring's)
+RV_N0		equ ($ - rv_slots0) / ROW_BYTES
 	endif
 	display "bank 0 end: ",$
 	assert $ <= $10000

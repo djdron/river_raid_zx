@@ -213,6 +213,21 @@ spr_draw7:
 1:	ld (.ei),a
 	di
 	ld (sd_sp),sp
+	ifdef PN_48K			; (the 48K's: the band's list from sd_next, render48.asm's
+.entry	ld a,(sd_next)			; rv_draw's: sd_link)
+	cp $FF
+	jp z,.ei
+	ld l,a
+	rrca
+	rrca
+	rrca
+	add a,low sd_link
+	ld e,a
+	ld d,high sd_link
+	ld a,(de)
+	ld (sd_next),a
+	ld h,high spr_tab
+	else
 	xor a
 	ld (sd_next),a
 .entry	ld a,(sd_next)			; the next (spr_tab's order), those on
@@ -228,6 +243,7 @@ spr_draw7:
 	jr 1B
 .on	add a,SE_SIZE
 	ld (sd_next),a
+	endif
 .drawn
 	ifdef PN_RING_C000		; (none such: the rows by table)
 	ld e,(hl)			; SE_ROW: DE its row's first byte (sd_rlo, sd_rhi) + SE_COL
@@ -291,7 +307,11 @@ spr_draw7:
 	cp 5
 	jp z,.tk
 	ld a,b				; a player's (its picture: BC), an object's (B its map, + 4
-	cp $C0				; the odd clock's; C its row)
+	ifdef PN_48K			; the odd clock's; C its row; sp_set's: below $80); the 48K's
+	cp $80				; players' in page $8000
+	else
+	cp $C0
+	endif
 	jr nc,.pic
 	and 7
 	add a,a

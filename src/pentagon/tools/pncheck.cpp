@@ -790,6 +790,8 @@ int main(int argc, char **argv) {
 	const uint16_t clDoneAt = symbol(dir, "cl_done"), imgClearAt = symbol(dir, "img_clear"), ppEndAt = symbol(dir, "pp_end");
 	const uint16_t lnLoAt = symbol(dir, "ln_lo"), lnHiAt = symbol(dir, "ln_hi"), rlBufAt = symbol(dir, "rl_buf"), spanTopAt = symbol(dir, "span_top");
 	const uint16_t rdTopAt = symbol(dir, "rd_top");
+	const uint16_t rvBandAt = symbol(dir, "rv_band"), rvR0At = symbol(dir, "rv_r0"), rvStartAt = symbol(dir, "rv_draw.band"), rvBendAt = symbol(dir, "rv_bend");
+	long bmPics = 0, bmBad = 0, bmBadFrame = -1, bmRowN = 0; int bmBadRow = -1; double bmRowSum = 0; double bmSprSum = 0, bmLenSum = 0; long long bmRowMax = 0, bmFromMin = 1 << 30, bmFromMax = 0, bmLenMax = 0;
 	const uint16_t pcBlackAt = symbol(dir, "pc_black"), blackCodeAt = symbol(dir, "black_code");
 	const uint16_t pcColourAt = symbol(dir, "pc_colour"), colourOnAt = symbol(dir, "colour_on");
 	const int clTop = symbol(dir, "CL_TOP"), clEnd = symbol(dir, "CL_END");
@@ -895,12 +897,14 @@ int main(int argc, char **argv) {
 		if (pc == imgClearAt) linesBlack();
 		else if (pc == clDoneAt) {
 			const int top = memAt(spanTopAt);
-			static const bool noCode = symbol(dir, "rcl") != 0;   // (the 48K's: no lines' code, the line's 30 bytes in rl_buf)
-			const uint16_t a = noCode ? 0 : uint16_t(memAt(uint16_t(lnLoAt + top)) | memAt(uint16_t(lnHiAt + top)) << 8);
+			static const bool slots = symbol(dir, "rv_regs") != 0;   // (the 48K's: its slot's 30 bytes, ln_lo, ln_hi)
+			static const bool noCode = symbol(dir, "rcl") != 0 || slots;   // (the 48K's: no lines' code, the line's 30 bytes in rl_buf)
+			const uint16_t a = noCode && !slots ? 0 : uint16_t(memAt(uint16_t(lnLoAt + top)) | memAt(uint16_t(lnHiAt + top)) << 8);
 			uint8_t got[30];
 			int n = 30;
 			if (noCode) for (int i = 0; i < 30; i++) got[i] = memAt(uint16_t(rlBufAt + i));
-			else n = decode(a, lineAt[uint8_t(top + 1)], got);
+			if (slots) { for (int i = 0; i < 30; i++) if (memAt(uint16_t(a + i)) != got[i]) { slotError("a line's slot not its picture"); break; } }
+			else if (!noCode) n = decode(a, lineAt[uint8_t(top + 1)], got);
 			codeMax = std::max(codeMax, n);
 			uint8_t want[30];
 			lineFromNumbers(want);   // a decoration's row over it (its bytes' 4 clocks: 0 black, 1 the bank (the line's), 2 the edge, 3 the water (the patterns by its row, dk_gen's); 2, 1, 2, 1 dots from dot 6 c, by 4 dots: 2 to the left at odd c (dk_gen's 4 shifts), those on the river)
@@ -926,7 +930,7 @@ int main(int argc, char **argv) {
 			bool same = n > 0;
 			for (int i = 0; i < 30 && same; i++) same = got[i] == want[i];
 			if (!same) slotError("a line's code not its picture");
-			for (int k = 1; k < 256 && !noCode; k++) {   // the lines whose code it took the place of
+			for (int k = 1; k < 256 && (!noCode || slots); k++) {   // the lines whose code it took the place of
 				const int o = uint8_t(top + k);
 				if (lineLen[o] > 0 && a < lineAt[o] + lineLen[o] && lineAt[o] < a + std::max(n, 1)) {
 					youngestTaken = std::min(youngestTaken, k);
@@ -956,8 +960,12 @@ int main(int argc, char **argv) {
 			{ int sum = 0; for (int k = 0; k <= 160; k++) sum += lineLen[uint8_t(top + k)] > 1 ? lineLen[uint8_t(top + k)] : 0;   // (PNRING: the newest 161 lines' code)
 			  ringSumMax = std::max(ringSumMax, sum); ringSumTotal += sum; ringSumN++; if (sum >= 8192) ringOver8k++; if (sum >= 7168) ringOver7k++; }
 		}
-		else if (pc == ppEndAt) {   // the river drawn
-			if (overFile) {   // the sprites drawn after it: by kind, their rows
+		else if (pc == ppEndAt || (rvBandAt && pc == rvBandAt)) {   // the river drawn (the 48K's: a band of it, rv_band)
+			const bool band = rvBandAt && pc == rvBandAt;
+			int rFrom = 0, rTo = 160;
+			if (band) { rFrom = memAt(rvR0At); rTo = std::min(rFrom + int(symbol(dir, "RV_BAND")), 160); }
+			else if (rvBandAt) rTo = 0;   // (the 48K's: its rows checked by bands, the sprites over them now)
+			if (overFile && !band) {   // the sprites drawn after it: by kind, their rows
 				std::memset(sprCur, 0, sizeof sprCur);
 				for (int e = 0; e < 16; e++) {
 					const uint16_t at = uint16_t(sprTabAt + 8 * e);
@@ -971,15 +979,15 @@ int main(int argc, char **argv) {
 				}
 			}
 			const int rdTop = memAt(rdTopAt), end = 160;
-			{ static int prevTop = -1; const bool blk = memAt(pcBlackAt) != 0;   // (the lines new since the picture before: scrollHist)
+			if (!band) { static int prevTop = -1; const bool blk = memAt(pcBlackAt) != 0;   // (the lines new since the picture before: scrollHist)
 			  if (!blk && prevTop >= 0) scrollHist[std::min(uint8_t(prevTop - rdTop), uint8_t(40))]++;
 			  prevTop = blk ? -1 : rdTop; }
 			static const uint16_t ptHiAt = symbol(dir, "pt_hi");
 			const bool scrB = ptHiAt >= 0xC000 && ram[7 * 0x4000 + (ptHiAt & 0x3FFF)] == 0x80;
-			oldestDrawn = std::max(oldestDrawn, int(uint8_t(rdTop + 159 - memAt(spanTopAt))));   // the bottom row's line
+			if (!band) oldestDrawn = std::max(oldestDrawn, int(uint8_t(rdTop + 159 - memAt(spanTopAt))));   // the bottom row's line
 			const bool black = memAt(pcBlackAt) != 0;
 			const bool colour = memAt(pcColourAt) != 0;   // (in colour: rows CL_TOP to CL_END only)
-			for (int r = colour ? clTop : 0; r < (colour ? clEnd : end); r++) {
+			for (int r = colour ? clTop : rFrom; r < (colour ? clEnd : rTo); r++) {
 				const uint16_t row = uint16_t((0x4000 | (r & 0xC0) << 5 | (r & 7) << 8 | (r & 0x38) << 2) + 1);
 				for (int i = 0; i < 30; i++) {
 					const uint8_t want = black ? 0xFF : lineBytes[uint8_t(rdTop + r)][i];
@@ -1093,7 +1101,7 @@ int main(int argc, char **argv) {
 					}
 				}
 				static uint8_t shownWas = 0;
-				const uint8_t shownNow = memAt(pn7ffdAt) & 8;
+				const uint8_t shownNow = pn7ffdAt ? memAt(pn7ffdAt) & 8 : 0;   // (none on the 48K)
 				const bool toB = shownNow && !shownWas;
 				shownWas = shownNow;
 				if (toB) {   // (B shown from now: its panel A's)
@@ -1310,7 +1318,37 @@ int main(int argc, char **argv) {
 				lastCycle = t; lnCnt = 0;
 			}
 			if (pc == lineHook) linesNow++;
-			if (on(pc, clDoneAt, bankNow) || on(pc, imgClearAt, bankNow) || on(pc, ppEndAt, bankNow)) checkSlots(pc);
+			if (on(pc, clDoneAt, bankNow) || on(pc, imgClearAt, bankNow) || on(pc, ppEndAt, bankNow) || (rvBandAt && on(pc, rvBandAt, bankNow))) checkSlots(pc);
+			if (rvStartAt) {   // the 48K's beam: each band's rows changed from its start to the next band's sprites' end (theirs
+				// may reach into it); the beam (row r from 14336 + 224 r ticks after the INT, 128 of them) not on them then
+				static long long intT = -1, ta[16], tr[16], te[16]; static int nb = 0;
+				static const int bandRows = symbol(dir, "RV_BAND"), bands = (160 + bandRows - 1) / bandRows;
+				const long long t = comp->tickTotal;
+				if (on(pc, irqAt, bankNow)) intT = t;
+				if (on(pc, picDrawAt, bankNow)) nb = 0;
+				if (on(pc, rvStartAt, bankNow) && nb < 16) ta[nb] = t;
+				if (on(pc, rvBandAt, bankNow) && nb < 16) tr[nb] = t;
+				if (on(pc, rvBendAt, bankNow) && nb < 16 && ++nb == bands && intT >= 0) {
+					te[nb - 1] = t;
+					bmPics++;
+					bool bad = false;
+					for (int b = 0; b < bands; b++) {
+						const int r0 = bandRows * b, r1 = std::min(r0 + bandRows, 160);
+						const long long rc = (tr[b] - ta[b]) / (r1 - r0);
+						bmRowSum += double(tr[b] - ta[b]); bmSprSum += double(te[b] - tr[b]); bmRowN += r1 - r0; bmRowMax = std::max(bmRowMax, rc);
+						const long long from = ta[b], to = te[std::min(b + 1, bands - 1)];
+						for (int r = r0; r < r1 && !bad; r++) {
+							long long p = intT + 14336 + 224 * r;
+							while (p + 128 < from) p += 69888;
+							if (p <= to) { bad = true; if (bmBadFrame < 0) { bmBadFrame = curFrame; bmBadRow = r; } }
+						}
+					}
+					if (bad) bmBad++;
+					bmFromMin = std::min(bmFromMin, ta[0] - intT); bmFromMax = std::max(bmFromMax, ta[0] - intT);
+					bmLenMax = std::max(bmLenMax, te[bands - 1] - ta[0]); bmLenSum += double(te[bands - 1] - ta[0]);
+				}
+				if (on(pc, rvBendAt, bankNow) && nb > 0 && nb < bands) te[nb - 1] = t;
+			}
 			if (const char *w = std::getenv("PNWATCH")) {   // PNWATCH=hex: each change of that byte, the PC before it
 				static const uint16_t wa = uint16_t(std::strtoul(w, nullptr, 16)); static int wv = -1; static int wn = 0;
 				const int v = readZ80(comp, wa); if (v != wv && wn < 40) { std::printf("PNWATCH %04X: %02X -> %02X at PC %04X (before %04X), frame %d\n", wa, wv & 0xFF, v, pc, pc0, curFrame); wn++; } wv = v; }
@@ -1460,6 +1498,8 @@ int main(int argc, char **argv) {
 	{ int n = 0; std::printf("the panel's glyphs drawn:"); for (int i = 0; i < 64; i++) if (glyphUsed[i]) { n++; std::printf(" %02X", i); } std::printf(" (%d)\n", n); }
 	{ std::printf("the lines new since the picture before:"); for (int i = 0; i <= 40; i++) if (scrollHist[i]) std::printf(" %d%s: %ld", i, i == 40 ? "+" : "", scrollHist[i]); std::printf("\n"); }
 	if (ringSumN) std::printf("the newest 161 lines' code: up to %d bytes, on average %ld; %ld of %ld new lines at 7K or more, %ld at 8K or more\n", ringSumMax, ringSumTotal / ringSumN, ringOver7k, ringSumN, ringOver8k);
+	if (bmPics) std::printf("the beam (by bands): %ld pictures, %ld with a row changed as the beam showed it%s; a row %.0f ticks on average, a band's up to %lld a row;\n"
+		"  the picture from %lld-%lld ticks after the INT, %.0f long on average (the sprites' %.0f), up to %lld\n", bmPics, bmBad, bmBad ? (" (the first: frame " + std::to_string(bmBadFrame) + ", row " + std::to_string(bmBadRow) + ")").c_str() : "", bmRowSum / std::max(bmRowN, 1L), bmRowMax, bmFromMin, bmFromMax, bmLenSum / bmPics, bmSprSum / bmPics, bmLenMax);
 	if (youngestTaken <= oldestDrawn) std::printf("the lines' ring: too small (a line still needed taken over)\n"), errors++;
 	if (slotErrors) errors++;
 	std::printf("the cells' rows' code: %s (%ld made)\n", atErrors ? "ERRORS" : "right", atChecked);

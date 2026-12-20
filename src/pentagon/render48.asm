@@ -1,29 +1,28 @@
 ; The 48K's picture (cfg.inc's PN_48K: banks 5, 2, 0 for good): render.asm's but no paging and
-; no lines' code, no ring of the lines: the screen keeps them. Each river line's picture made
-; once (render_line: its 30 bytes into rl_buf, as render.asm's rl_draw draws them), kept in
-; the newest lines' ring (rcl: SC_DMAX of them). Each picture (pic_draw, behind the beam:
-; main_frame) moves the river's rows down by the lines new since the picture before (sc_top -
-; rd_top: SC_DMAX at most) in place (sc_scroll: rows 79 to 0 then 159 to 80, each band from
-; its bottom up; the top rows from rcl), the sprites' backgrounds put back first (sb_buf),
-; then the sprites over it, their backgrounds kept. After the river is cleared (img_clear:
-; the picture black) each new line goes into the screen's rows as a ring (sc_wr, its row in
-; ln_lo), turned into place at the next picture that shows the river (sc_turn). Work in
-; progress: no decorations, no colours yet (the river white paper, black ink).
+; no lines' code. Each river line's picture made once (render_line: its 30 bytes into rl_buf, as
+; render.asm's rl_draw draws them, its decoration over them), kept in the lines' ring: RV_N
+; slots of 30 bytes (rv_regs: where there is room), taken in turn, the line's slot in ln_lo,
+; ln_hi (0: none, black: img_clear). Each picture (pic_draw, behind the beam: main_frame) all
+; of the river's rows from them (rv_draw: by POP, PUSH) in bands from the top down, each
+; band's sprites right after it. No colours yet (the river white paper, black ink).
 
 RL_CLOCK0	equ 48			; the line's clock 0 (the Atari's 160 in the middle)
 ROW_BYTES	equ 30			; a river row's bytes
 CL_TOP		equ 16			; (colour.asm's: the colours' rows 2-19)
 CL_END		equ RIVER_LINES
-SC_DMAX		equ 8			; the lines new between two pictures at most (pncheck: 6)
-rcl		equ $5B00		; the newest lines (32 bytes each, by the number's last 3 bits:
-					; the 48K's free $5B00-$5BFF, past the screen)
-SB_SIZE		equ 1024		; the sprites' backgrounds' room (sb_buf)
+RV_BAND		equ 16			; rv_draw's band's rows
+RV_BANDS	equ RIVER_LINES / RV_BAND
+RV_LOW		equ $5B00		; the ring's slots: past the screen,
+RV_LN		equ 256 / ROW_BYTES
 PN_GLYPHS	equ 32			; the panel's glyphs (render_init.asm's pn_glist: those a game
 pn_wfont	equ ATARI + $0B00	; shows), made wide (pn_widen) into the Atari's RAM's free
 pn_wofont	equ pn_wfont + PN_GLYPHS * 16	; $0B00-$0FFF (no pp_rows on the 48K)
 pn_gmap		equ pn_wofont + PN_GLYPHS * 16	; (a glyph's slot)
 	assert pn_gmap + 64 <= ATARI + $1000 && low pn_gmap == 0
-ln_lo		equ ATARI + $0100	; each line's row while the river is turned (sc_wr's: img_clear on)
+ln_lo		equ ATARI + $0100	; each line's slot (render_line's; ln_hi 0: none, black)
+ln_hi		equ ATARI + $0200
+RV_ATARI	equ pn_gmap + 64	; in the Atari's RAM's free
+RV_AN		equ (ATARI + $1000 - RV_ATARI) / ROW_BYTES
 rl_dots		equ ATARI + $0300	; rl_run: clock A's dot (render_init.asm: rl_masks)
 PIC_NEED	equ 0			; pic_phase: no picture to draw (restart, pic_draw),
 PIC_READY	equ 1			; its frame worked out (pic_start): pic_draw next
@@ -52,38 +51,38 @@ screen_attrs:
 	djnz .ar
 	ret
 
-; Every line black (none made yet): the start, the river cleared (spans_clear): its rows black
-; (seen at the next picture that shows it, sc_turn), the new lines into them as a ring
+; Every line black (none made yet): the start, the river cleared (spans_clear): no line's slot
 img_clear:
 	push hl
-	push de
-	push bc
-	xor a
-	ld (sc_ok),a
-	ld (sb_n),a			; (no sprite drawn over them)
-	ld hl,ln_lo			; (no line's row yet: $FF)
-1:	ld (hl),$FF
+	ld hl,ln_hi
+1:	ld (hl),0
 	inc l
 	jr nz,1B
-	ld a,RIVER_LINES - 1
-	ld (sc_wr),a
-	ld b,0
-1:	push bc
-	call row_addr
-	ld h,d
-	ld l,e
-	inc de
-	ld (hl),$FF
-	ld bc,ROW_BYTES - 1
-	ldir
-	pop bc
-	inc b
-	ld a,b
-	cp RIVER_LINES
-	jr c,1B
-	pop bc
-	pop de
 	pop hl
+	ret
+
+; The ring's slots from the first (the start)
+rv_init:
+	ld hl,rv_regs
+	ld (rv_reg),hl
+	call rv_next
+	jp img_clear
+; The next place's slots (rv_regs': its slots, its first; the list's end 0: from its first)
+rv_next:
+	ld hl,(rv_reg)
+	ld a,(hl)
+	or a
+	jr nz,1F
+	ld hl,rv_regs
+	ld a,(hl)
+1:	ld (rv_left),a
+	inc hl
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	ld (rv_reg),hl
+	ld (rv_ptr),de
 	ret
 
 ; The newest line's picture (push_line's; HL spent): drawn from its numbers (span_top) into
@@ -105,37 +104,22 @@ render_line:
 	ld (rl_pd),a
 	or a
 	call nz,pd_put
-	ld a,(span_top)			; into the newest lines' ring
-	and SC_DMAX - 1
-	rrca
-	rrca
-	rrca
-	ld e,a
-	ld d,high rcl
-	ld hl,rl_buf
-	ld bc,ROW_BYTES
-	ldir
-	ld a,(sc_ok)			; the river turned (cleared since the last picture of it): into
-	or a				; the screen's rows too, as a ring
-	jr nz,cl_done
-	ld a,(span_top)
-	ld l,a
+	ld a,(span_top)			; into the ring's next slot (rv_ptr): its address in ln_lo,
+	ld l,a				; ln_hi
 	ld h,high ln_lo
-	ld a,(sc_wr)
-	ld (hl),a
-	ld b,a
-	or a
-	jr nz,1F
-	ld a,RIVER_LINES
-1:	dec a
-	ld (sc_wr),a
-	call row_addr
+	ld de,(rv_ptr)
+	ld (hl),e
+	inc h
+	ld (hl),d
 	ld hl,rl_buf
 	ld bc,ROW_BYTES
 	ldir
+	ld (rv_ptr),de
+	ld hl,rv_left
+	dec (hl)
+	call z,rv_next
 cl_done:				; (the checks: a line made)
 	ret
-	assert SC_DMAX == 8		; (rcl: 32 bytes a line, a page)
 
 	include "lm_draw.asm"
 ; A decoration's row over the line in rl_buf (render_line's): its bytes (pd_width from
@@ -456,37 +440,20 @@ pic_start:
 	ret
 
 ; The picture into screen A (main_frame: behind the beam, the interrupts off): the river's rows
-; moved down by the lines new since the picture before, the sprites over them
+; from the lines' slots, the sprites over them (rv_draw)
 pic_draw:
 	TM_COLOUR TM_APPLY
 	ld a,(pc_black)
 	or a
 	jp nz,pd_blk
-	ld a,(sc_ok)
-	or a
-	jr nz,.move
-	ld a,(rd_top)			; the river cleared since: its rows into place (sc_turn); none
-	ld l,a				; if its top line is older than the clearing (all black then:
-	ld h,high ln_lo			; its attributes)
+	ld a,(rd_top)			; its top line older than the clearing: all black (its
+	ld l,a				; attributes)
+	ld h,high ln_hi
 	ld a,(hl)
-	inc a
+	or a
 	jp z,pd_blk
-	call sc_turn
-	jr pp_end
-.move	call sb_back			; the sprites' backgrounds back
-	ld a,(rd_top)			; D: the lines new
-	ld c,a
-	ld a,(sc_top)
-	sub c
-	cp SC_DMAX + 1
-	jr c,1F
-	ld a,SC_DMAX			; (never: the rows past it old)
-1:	or a
-	call nz,sc_scroll
-pp_end:					; (the checks: the river's rows drawn)
-	ld a,(rd_top)
-	ld (sc_top),a
-	call sb_draw			; the sprites over it, their backgrounds kept
+	call rv_draw
+pp_end:					; (the checks: the picture drawn)
 	ld a,(river_on)			; the river's attributes white paper (black while cleared)
 	or a
 	jr nz,2F
@@ -533,419 +500,178 @@ river_attrs:
 	jr nz,1B
 	ret
 
-; DE one screen row up (the screen's layout: 010y7y6 0y2y1y0, y5y4y3 + the column)
-	macro ROW_UP
-	ld a,d
-	dec d
-	and 7
-	jr nz,9F
-	ld a,e
-	sub 32
-	ld e,a
-	jr c,9F
-	ld a,d
-	add a,8
-	ld d,a
-9:
-	endm
-; DE one screen row down
-	macro ROW_DOWN
-	inc d
-	ld a,d
-	and 7
-	jr nz,9F
-	ld a,e
-	add a,32
-	ld e,a
-	jr c,9F
-	ld a,d
-	sub 8
-	ld d,a
-9:
-	endm
-; A row's 30 bytes from HL to DE (both back to the row's first after)
-	macro ROW_COPY
-	rept ROW_BYTES
-	ldi
-	endr
-	ld a,l
-	sub ROW_BYTES
-	ld l,a
-	jr nc,8F
-	dec h
-8:	ld a,e
-	sub ROW_BYTES
-	ld e,a
-	endm
-
-; The river's rows moved down A (1-SC_DMAX) rows in place, behind the beam: rows 80 - A to 79
-; kept (sc_tmp: band B's first sources), rows 79 to A from A rows up, rows A - 1 to 0 the newest
-; lines (rcl), rows 159 to 80 from A rows up (the first A from sc_tmp)
-sc_scroll:
-	ld (sc_d),a
-	ld c,a				; rows 80 - A to 79 into sc_tmp
-	ld a,80
-	sub c
-	ld b,a
-	ld de,sc_tmp
-1:	push bc
-	push de
-	call row_addr
-	ex de,hl
-	pop de
-	ld bc,ROW_BYTES
-	ldir
-	pop bc
-	inc b
-	ld a,b
-	cp 80
-	jr c,1B
-	ld b,79				; band A: row 79 from row 79 - A, up to row A
-	call row_addr
-	push de
-	ld a,(sc_d)
-	ld c,a
-	ld a,79
-	sub c
-	ld b,a
-	call row_addr
-	ex de,hl			; HL: the source
-	pop de				; DE: the row
-	ld a,80
-	sub c
-	ld b,a				; B: the rows
-.a	push bc
-	ROW_COPY
-	ROW_UP
-	ex de,hl
-	ROW_UP
-	ex de,hl
-	pop bc
-	djnz .a
-	ld a,(sc_d)			; rows A - 1 to 0: the newest lines (rd_top + r)
-	ld b,a
-.t	dec b
-	push bc
-	call row_addr
-	ld a,(rd_top)
-	add a,b
-	and SC_DMAX - 1
-	rrca
-	rrca
-	rrca
-	ld l,a
-	ld h,high rcl
-	ld bc,ROW_BYTES
-	ldir
-	pop bc
-	ld a,b
-	or a
-	jr nz,.t
-	ld b,RIVER_LINES - 1		; band B: row 159 from row 159 - A, up to row 80
-	call row_addr
-	push de
-	ld a,(sc_d)
-	ld c,a
+; The river's rows (row r the line rd_top + r: its slot, black_row if none) in bands of RV_BAND
+; rows from the top down, each by POP from its slot and PUSH into the screen (IY: the row's
+; byte 14, IX: its end), the sprites whose last row is in the band (sd_head's list, in
+; spr_tab's order: sd_link) right after it
+rv_draw:
+	push ix
+	push iy
+	ld hl,sd_head			; the bands' sprites: none
+	ld b,RV_BANDS
+1:	ld (hl),$FF
+	inc hl
+	djnz 1B
+	ld hl,spr_tab + (SPR_N - 1) * SE_SIZE	; each on (from the last): at its band's list's head
+2:	ld a,(hl)
+	cp $FF
+	jr z,4F
+	inc l
+	add a,(hl)
+	dec l
+	dec a				; (its last row)
+	cp RIVER_LINES
+	jr c,3F
 	ld a,RIVER_LINES - 1
-	sub c
-	ld b,a
-	call row_addr
-	ex de,hl
-	pop de
-	ld b,RIVER_LINES - 80
-	ld a,(sc_d)
+3:	rrca
+	rrca
+	rrca
+	rrca
+	and $0F
+	add a,low sd_head
+	ld e,a
+	ld d,high sd_head
+	ld a,l
+	rrca
+	rrca
+	rrca
+	add a,low sd_link
 	ld c,a
-	ld a,b				; (its last A rows from sc_tmp)
-	sub c
-	ld b,a
-.b	push bc
-	ROW_COPY
-	ROW_UP
-	ex de,hl
-	ROW_UP
-	ex de,hl
-	pop bc
-	djnz .b
-	ld a,(sc_d)			; rows 80 + A - 1 to 80: sc_tmp's, from its last
-	ld b,a
-.c	dec b
-	push bc
-	ld a,b
-	add a,80
-	ld b,a
-	call row_addr
-	pop bc
-	push bc
-	ld a,b				; HL: sc_tmp + 30 b (32 b - 2 b)
-	add a,a
-	ld c,a
-	add a,a
-	add a,a
-	add a,a
-	add a,a
-	sub c
+	ld b,d
+	ld a,(de)
+	ld (bc),a
+	ld a,l
+	ld (de),a
+4:	ld a,l
+	sub SE_SIZE
 	ld l,a
-	ld h,0
-	ld bc,sc_tmp
-	add hl,bc
-	ld bc,ROW_BYTES
-	ldir
-	pop bc
-	ld a,b
-	or a
-	jr nz,.c
-	ret
-; Row B's 30 bytes to row C (B, C kept)
-row_cp:	push bc
-	call row_addr
-	ex de,hl
-	ld b,c
-	call row_addr
-	ld bc,ROW_BYTES
-	ldir
-	pop bc
-	ret
-
-; The river cleared since the last picture of it: its rows (a ring from sc_wr, each line's in
-; ln_lo) turned into place, row r the line rd_top + r: from row ln_lo(rd_top) + r (mod 160),
-; each row moved once (by cycles: sc_tmp one row); the rows of the lines newer than rd_top's
-; (at the bottom then) black
-sc_turn:
+	jr nc,2B
+	ld (rv_sp),sp
 	ld a,(rd_top)
 	ld l,a
 	ld h,high ln_lo
-	ld a,(hl)
-	or a
-	jr z,.newer
-	ld (st_q),a
+	ld (rv_lp),hl
+	ld ix,$4000 + SCREEN_COL + ROW_BYTES
+	ld iy,$4000 + SCREEN_COL + 14
 	xor a
-	ld (st_s),a
-	ld (st_m),a
-.cyc	ld a,(st_s)			; a cycle from row s: it into sc_tmp
-	ld b,a
-	ld (st_i),a
-	call row_addr
-	ex de,hl
-	ld de,sc_tmp
-	ld bc,ROW_BYTES
-	ldir
-.step	ld a,(st_q)			; j = i + q (mod 160): row j to row i, unless back at s
-	ld c,a
-	ld a,(st_i)
-	add a,c
-	jr c,1F				; (past 255: + 256 - 160)
+.band	ld (rv_r0),a			; the band's end: its last line + 1
+	add a,RV_BAND
 	cp RIVER_LINES
-	jr c,2F
-	sub RIVER_LINES
-	jr 2F
-1:	add a,256 - RIVER_LINES
-2:	ld b,a
-	ld a,(st_s)
-	cp b
-	jr z,.last
-	ld a,(st_i)
-	ld c,a
-	call row_cp
-	ld a,b
-	ld (st_i),a
-	ld hl,st_m
-	inc (hl)
-	jr .step
-.last	ld a,(st_i)			; sc_tmp to row i
-	ld b,a
-	call row_addr
-	ld hl,sc_tmp
-	ld bc,ROW_BYTES
-	ldir
-	ld hl,st_m
-	inc (hl)
-	ld hl,st_s
-	inc (hl)
-	ld a,(st_m)
-	cp RIVER_LINES
-	jr c,.cyc
-.newer	ld a,(span_top)			; the lines newer than rd_top's: their rows black
-	ld c,a
-	ld a,(rd_top)
-	sub c
-	jr z,.done
-	cp SC_DMAX + 1
 	jr c,1F
-	ld a,SC_DMAX
-1:	ld c,a
 	ld a,RIVER_LINES
-	sub c
-	ld b,a
-2:	push bc
-	call row_addr
-	ld h,d
-	ld l,e
-	inc de
-	ld (hl),$FF
-	ld bc,ROW_BYTES - 1
-	ldir
-	pop bc
-	inc b
-	ld a,b
-	cp RIVER_LINES
-	jr c,2B
-.done	ld a,1
-	ld (sc_ok),a
-	ret
-
-; The sprites' backgrounds back (sb_buf: sb_n of them, each its first row's byte, its rows, its
-; bytes, then the bytes row by row)
-sb_back:
-	ld a,(sb_n)
-	or a
-	ret z
-	ld b,a
-	ld hl,sb_buf
-1:	push bc
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	inc hl
-	ld b,(hl)			; B: the rows
-	inc hl
-	ld c,(hl)			; C: the bytes
-	inc hl
-2:	push bc
-	push de
-	ld b,0
-	ldir
-	pop de
-	ROW_DOWN
-	pop bc
-	djnz 2B
-	pop bc
-	djnz 1B
-	ret
-
-; The sprites over the river (spr_draw7), each one's background kept first (sb_buf); one that
-; would not fit off (never: SB_SIZE)
-sb_draw:
-	xor a
-	ld (sb_n),a
-	ld hl,sb_buf
-	ld (sb_end),hl
-	ld ix,spr_tab
-	ld b,SPR_N
-.e	push bc
-	ld a,(ix + SE_ROW)
-	cp $FF
-	jp z,.next
-	ld b,a				; B: its row, C: its rows (up to the river's last)
-	ld c,(ix + SE_ROWS)
-	ld a,(ix + SE_W)		; (the tank's from a row above, a byte left: spr_plain.asm's
-	cp 5				; .tk)
-	jr nz,7F
-	ld a,b
-	or a
-	jr z,8F
-	dec b
-	jr 7F
-8:	dec c
-7:	ld a,b
+1:	ld c,a
+	ld a,(rd_top)
 	add a,c
-	sub RIVER_LINES
-	jr c,1F
-	ld d,a
-	ld a,c
-	sub d
-	ld c,a
-1:	ld a,c
-	or a
-	jp z,.next
-	ld a,(ix + SE_W)		; E: its bytes, D: its first byte (on the screen's 32)
-	ld e,a
-	ld d,0
-	ld hl,sb_bytes
-	add hl,de
+	ld (.end + 1),a
+.row	ld hl,(rv_lp)			; HL: the line's slot
 	ld e,(hl)
-	ld a,(ix + SE_W)
-	sub 5
-	sub 1				; (carry: the tank's, its column less 1)
-	ld a,(ix + SE_COL)
-	sbc a,0
-	cp 32
-	jr c,2F
-	add a,e				; (past the left edge: those on it, from 0)
-	jp nc,.next
-	jp z,.next
-	ld e,a
-	xor a
-2:	ld d,a
-	add a,e
-	sub 32
-	jr c,3F
-	ld h,a				; (past the right edge: those on it)
-	ld a,e
-	sub h
-	jp z,.next
-	ld e,a
-3:	push bc				; its room: 4 + rows x bytes
-	push de
-	ld h,0
-	ld l,h
-	ld d,h
-	ld b,c
-4:	add hl,de
-	djnz 4B
-	ld de,4
-	add hl,de
-	ld de,(sb_end)
-	add hl,de
-	ld de,sb_buf + SB_SIZE + 1
+	inc h
+	ld d,(hl)
+	dec h
+	inc l
+	ld (rv_lp),hl
+	ex de,hl
+	ld a,h
 	or a
-	sbc hl,de
+	jr nz,1F
+	ld hl,black_row
+1:	ld sp,hl			; its words 0-6 to bytes 0-13
+	pop af
+	pop bc
 	pop de
+	exx
+	ex af,af'
+	pop af
 	pop bc
-	jr c,5F
-	ld (ix + SE_ROW),$FF		; (no room: not drawn)
-	jp .next
-5:	push de
-	call row_addr			; DE: its first row's byte (row_addr's column 1: less 1)
+	pop de
 	pop hl
-	ld a,e
-	dec a
-	add a,h
-	ld e,a
-	ld h,l				; H: its bytes
+	ld sp,iy
 	push hl
-	ld hl,(sb_end)
-	ld (hl),e
-	inc hl
-	ld (hl),d
-	inc hl
-	ld (hl),c
-	inc hl
-	pop af				; (A: its bytes)
-	ld (hl),a
-	inc hl
-	ex de,hl			; HL: the row, DE: the room
-	ld b,c
-	ld c,a
-6:	push bc
-	push hl
-	ld b,0
-	ldir
+	push de
+	push bc
+	push af
+	ex af,af'
+	exx
+	push de
+	push bc
+	push af
+	ld de,14			; words 7-14 to bytes 14-29
+	add hl,de
+	ld sp,hl
+	pop af
+	pop bc
+	pop de
 	pop hl
-	ex de,hl
-	ROW_DOWN
-	ex de,hl
+	exx
+	ex af,af'
+	pop af
 	pop bc
-	djnz 6B
-	ld (sb_end),de
-	ld hl,sb_n
-	inc (hl)
-.next	ld de,SE_SIZE
-	add ix,de
-	pop bc
-	dec b
-	jp nz,.e
-	jp spr_draw7
-sb_bytes:	db 0, 3, 3, 3, 4, 5, 0, 7	; (by SE_W: its row's bytes with the shift's)
+	pop de
+	pop hl
+	ld sp,ix
+	push hl
+	push de
+	push bc
+	push af
+	exx
+	ex af,af'
+	push hl
+	push de
+	push bc
+	push af
+	inc ixh				; the next row (the screen's layout: 010y7y6 0y2y1y0, y5y4y3)
+	inc iyh
+	ld a,ixh
+	and 7
+	jr nz,.next
+	ld a,ixl
+	add a,32
+	ld ixl,a
+	ld a,iyl
+	add a,32
+	ld iyl,a
+	jr c,.next
+	ld a,ixh
+	sub 8
+	ld ixh,a
+	ld a,iyh
+	sub 8
+	ld iyh,a
+.next	ld a,(rv_lp)
+.end	cp 0
+	jp nz,.row
+	ld sp,(rv_sp)
+rv_band:				; (the checks: the band's rows drawn)
+	ld (rv_ix),ix
+	ld (rv_iy),iy
+	ld a,(rv_r0)			; its sprites (sd_head's list), if any
+	rrca
+	rrca
+	rrca
+	rrca
+	add a,low sd_head
+	ld l,a
+	ld h,high sd_head
+	ld a,(hl)
+	cp $FF
+	jr z,rv_bend
+	ld (sd_next),a
+	call spr_draw7
+rv_bend:
+	ld ix,(rv_ix)
+	ld iy,(rv_iy)
+	ld a,(rv_r0)
+	add a,RV_BAND
+	cp RIVER_LINES
+	jp c,rv_draw.band
+	pop iy
+	pop ix
+	ret
+	assert SCREEN_COL + ROW_BYTES <= 32 && RIVER_LINES % 8 == 0 && RV_BAND == 16 && low spr_tab == 0
+
+; A black row (the lines older than the river's clearing)
+black_row:
+	ds ROW_BYTES,$FF
 
 spr_draw	equ spr_draw7
 
@@ -1044,18 +770,33 @@ pd_s:		ds 8			; shifted (2 bytes each)
 rl_pd:		ds 1			; a decoration's row on the line (pncheck)
 pm_base:	ds 2			; pl_make (the 48K's): the rows' place,
 pm_odd:		ds 2			; the odd ones' past it
-sc_ok:		ds 1			; the river's rows in place (0: cleared since, a ring: sc_turn)
-sc_top:		ds 1			; the line the river's first row shows
-sc_wr:		ds 1			; (a ring) the next new line's row
-sc_d:		ds 1			; sc_scroll: the rows moved
 river_on:	ds 1			; the river's attributes white (0: black)
-st_q:		ds 1			; sc_turn: the rows turned,
-st_s:		ds 1			; the cycle's first,
-st_i:		ds 1			; its row now,
-st_m:		ds 1			; the rows moved
-sb_n:		ds 1			; the sprites' backgrounds kept (sb_buf)
-sb_end:		ds 2			; (sb_draw) the room's end
-sc_tmp:		ds SC_DMAX * ROW_BYTES	; sc_scroll's band B's first rows, sc_turn's row
+rv_ptr:		ds 2			; the ring's next slot,
+rv_left:	ds 1			; the slots left in its place,
+rv_reg:		ds 2			; the next place (rv_regs)
+rv_sp:		ds 2			; rv_draw: the stack,
+rv_lp:		ds 2			; the next row's line (ln_lo's),
+rv_r0:		ds 1			; the band's first row,
+rv_ix:		ds 2			; IX, IY past it
+rv_iy:		ds 2
+sd_link:	ds SPR_N			; (rv_draw's) each sprite's next in its band's list ($FF: none),
+sd_head:	ds RV_BANDS			; each band's first (spr_draw7 from sd_next)
+	assert high sd_link == high (sd_head + RV_BANDS - 1)
+; The ring's slots' places: their slots, their first
+rv_regs:	db RV_N1
+		dw rv_slots
+		db RV_NG
+		dw rv_slotg
+		db RV_N0
+		dw rv_slots0
+		db RV_LN
+		dw RV_LOW
+		db RV_AN
+		dw RV_ATARI
+		db 0
+RV_N		equ RV_N1 + RV_NG + RV_N0 + RV_LN + RV_AN
+	display "the lines' ring's slots: ",/D,RV_N
+	assert RV_N >= 162 && RV_NG > 0 && RV_N0 > 0	; (pncheck: a picture's line up to 161 old)
 	align 16
 ay_shown:	ds AYR			; ay_one.asm's ay_out: the AY's registers on the chip
 st_w:		ds 2			; shapes_make: the widths,
