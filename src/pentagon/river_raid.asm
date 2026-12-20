@@ -186,10 +186,13 @@ main_frame:
 	ld (ints),a
 .cycle
 	ifdef PN_TWO_SCREENS		; two screens: the picture first, the INT just come (a whole
-	ld a,(pic_phase)		; frame for it, no INT in it), of the cycle before's frame;
-	cp PIC_READY			; shown at the next cycle's INT
+	ld a,(pic_show)			; frame for it, no INT in it), of the cycle before's frame;
+	or a				; shown at the next cycle's INT; none after a late cycle (its
+	jr nz,2F			; picture not shown yet: at this one's INT)
+	ld a,(pic_phase)
+	cp PIC_READY
 	call z,pic_draw			; (render.asm: into the screen not shown, no wait; the
-	ei				; interrupts off in it); the INTs from here counted
+2:	ei				; interrupts off in it); the INTs from here counted
 	endif
 	ld a,(gf_due)			; (the checks: a cycle's end)			; the last picture's frame's rest
 	or a
@@ -586,21 +589,21 @@ gf_pre:	ld a,(gf_fast)
 gf_mid:	ld a,(gf_one)
 	or a
 	jp z,.two
-	ld a,(ints)
-	ld b,a
 	ifdef PN_TWO_SCREENS
-	di				; the next INT (EI, HALT: none missed between)
-	ld a,(ints)
-	cp b
+	ld a,(ints)			; late: no wait, the next cycle at once (its INT come
+	or a				; already), its picture none: this one's shown at its INT
+	jr nz,.late			; (main_frame)
+	di				; the next INT (EI, HALT: none missed between; one come
+	ld a,(ints)			; just now: on time)
+	or a
 	jr nz,1F
 	ei
 	halt
-1:	ld a,b
-	or a
-	jr nz,.late
-	call pic_flip			; (the INT just come; no INT missed: the interrupts on
-	jr .ontime			; in the picture, pic_two.asm)
+1:	call pic_flip			; (the INT just come)
+	jr .ontime
 	else
+	ld a,(ints)
+	ld b,a
 	ld hl,0
 	ei
 .count	inc hl
@@ -635,10 +638,12 @@ gf_mid:	ld a,(gf_one)
 .late	ld a,(gf_n1)
 	inc a
 	ld (gf_n1),a
-	ld a,(gf_fast)			; 14 MHz: no cycles of 2, GF_LATE late running: the speed
-	cp 2				; again
-	if GF_TWO
+	ifndef PN_TWO_SCREENS		; (two screens: as 14 MHz, its picture shown at the next
+	ld a,(gf_fast)			; INT and the next cycle's none drawn: main_frame)
+	cp 2				; 14 MHz: no cycles of 2, GF_LATE late running: the speed
+	if GF_TWO			; again
 	jr nz,1F
+	endif
 	endif
 	ld hl,gf_late
 	inc (hl)
