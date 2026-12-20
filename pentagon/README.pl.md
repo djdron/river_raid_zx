@@ -38,14 +38,14 @@ wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md).
   szerokości (160 taktów koloru Atari 1,5 raza szersze: takt to 2 punkty, następny 1) i 160 linii
   wysokości; pod nią 32 linie panelu. Obraz co 2 klatki gry, 25 na sekundę, albo co 3, dopóki w 2
   się nie mieści (16,7 na sekundę): gra trzyma tempo Atari. Wersja turbo: obraz co klatkę, 50 na
-  sekundę, i co 2, gdzie w 1 się nie mieści (gdzie cykle z 1 raz po raz się spóźniają, cykle z 2
-  na stałe: równe 25).
+  sekundę (spóźniony pokazany klatkę później, następny nie rysowany).
 - Wersja 128K nie ma drugiego ekranu: każdy obraz jest rysowany prosto w pokazywany ekran za
   promieniem (linia dopiero gdy promień ją przeczytał, i zanim przeczyta ją klatkę później), z
   wyłączonymi przerwaniami: najpierw linie koloru, potem linie rzeki, potem sprite'y. Bez rwania,
   bez migotania.
 - Wersja turbo ma dwa: obraz idzie w niepokazywany (ekran B, bank 7, gdy pokazany jest A, potem A),
-  w tej samej kolejności, i jest pokazywany od następnego INT; bez czekania na promień. Panel jest
+  w tej samej kolejności, jako pierwszy w cyklu, zaraz po INT, przy wyłączonych przerwaniach, i jest
+  pokazywany od następnego INT; bez czekania na promień. Panel jest
   rysowany w A i kopiowany do B po zmienionych znakach.
 - Rzeka: każda linia raz, gdy gra ją robi, zamienia się w kod, który wypisuje jej 30 bajtów
   (`LD DE,nn` / `PUSH DE`, czarne `PUSH BC`); leży w pierścieniu (w banku 6; w wersji turbo na
@@ -95,24 +95,25 @@ czasem startu 49,1–49,5; od mostu 80 20 000 klatek):
 |---|---|---|---|
 | tryb demonstracyjny | 50,0 | 50,0 | 50,0 |
 | wymyślony gracz od mostu 1 | 50,0 | 50,0 | 50,0 |
-| wymyślony gracz od mostu 20 | 50,0 | 50,0 | 49,9 |
-| `-stress` od mostu 20 | 50,0 | 50,0 | 49,8 |
-| `-stress` od mostu 50 | 50,0 | 50,0 | 45,2 |
-| wymyślony gracz od mostu 80 | 50,0 | 50,0 | 47,5 |
+| wymyślony gracz od mostu 20 | 50,0 | 50,0 | 50,0 |
+| `-stress` od mostu 20 | 50,0 | 50,0 | 50,0 |
+| `-stress` od mostu 50 | 50,0 | 50,0 | 48,1 |
+| wymyślony gracz od mostu 80 | 50,0 | 50,0 | 49,0 |
 
 Na Pentagonie 1024 SL przy 7 MHz żaden cykl się nie spóźnia: praca klatki średnio ~82 000–107 000
 taktów ze 143 360, najcięższa z 60 000 klatek przy pełnej szybkości od mostu 80 (do mostu 136)
 139 700. Turbo Scorpiona czeka przy każdym dostępie do RAM, gdy promień jest na ekranie (jego PLD:
-niżej), więc praca jest tam ~12% większa i najcięższe klatki się nie mieszczą: 97 spóźnionych
-cykli z 1 na 20 000 klatek od mostu 80. Poza tym INT spóźnionego cyklu może przyjść, gdy sprite'y
-są rysowane z wyłączonymi przerwaniami, i przepaść: 44,6 klatki gry na sekundę w `-stress` od
-mostu 50 (na później).
+niżej), więc praca jest tam ~12% większa i najcięższe klatki się nie mieszczą: 157 spóźnionych
+cykli z 1 na 20 000 klatek od mostu 80. Obraz spóźnionego cyklu jest pokazywany klatkę później, a
+następny cykl obrazu nie rysuje, więc gra trzyma tempo: 49,8 klatki gry na sekundę od mostu 80,
+48,9 w `-stress` od mostu 50 (z czasem startu; wcześniej 44,6, gdy późny INT przychodził podczas
+rysowania sprite'ów i przepadał).
 
 Szybkość procesora jest mierzona przy starcie, jeszcze raz w każdym resecie (katastrofa, nowa
 gra) i gdy cykle z 2 klatek (przy 14 MHz z 1) raz po raz się spóźniają: turbo przełączone w dół
 lub z 7 na 14 jest zauważane po kilku klatkach, włączone od 3,5 MHz przy najbliższej katastrofie.
-Gdzie cykle z 1 raz po raz się spóźniają, wersja turbo przechodzi na stałe na cykle z 2 (równe 25
-obrazów na sekundę zamiast 50 i 25 na zmianę).
+Wersja turbo zostaje przy cyklach z 1: obraz spóźnionego jest pokazywany przy następnym INT, a 3
+spóźnienia z rzędu to nowy pomiar szybkości.
 
 „7 MHz” to nie to samo na każdej maszynie: Pentagon 1024 SL (taki, jaki ma Xpeccy+) działa w turbo
 bez oczekiwań; Scorpion ZS 256 Turbo+ (jego PLD `turbo.jed`, 15.3) trzyma WAIT przy dostępie do
@@ -128,7 +129,7 @@ dane używane od $B48D); pod $C000 gra (bank 0), kod linii rzeki i linii koloru 
 sprite'ów (banki 7 i 3), klatki czołgu i kod kopiowany przy starcie (bank 4), dekoracje (bank 1).
 Wersja turbo: tablica IM 2 pod $5B00; pierścień linii rzeki na stronie $8000 ($8A77-$B3FF) obok
 programu; bank 7 ekran B, obrazki sprite'ów i ich mapy, klatki czołgu, rysowanie sprite'ów, kod
-koloru; bank 4 budowniczy linii, bank 3 kod i znaki panelu, bank 1 dekoracje.
+koloru (bloki jego linii w dwóch kopiach, po jednej na ekran); bank 4 budowniczy linii, bank 3 kod i znaki panelu, bank 1 dekoracje.
 
 Te polecenia działają w `src/pentagon/` (z góry: `make -C src/pentagon …`; `make deps` w
 katalogu głównym):

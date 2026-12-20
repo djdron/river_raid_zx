@@ -110,26 +110,29 @@ lentas en las semillas 1-27 del jugador inventado: un recorrido solo muestra las
 | $5B00-$5C00 | 5 | la tabla IM 2 (sin nieve en las máquinas turbo); el JP del INT en $5C5C |
 | $5C01-$5FFF | 5 | las variables y la pila, como en la build 128K |
 | $6000-$7FFF | 5 | la RAM del Atari, sus huecos como en la build 128K; `pp_rows` construidas y ejecutadas en $6B00 (su $0B00-$0FFF) |
-| $8000-$89CD | 2 | el programa: `char_put` ($83BF), `pic_flip` ($8356), `pd_rows` ($8444), `pd_end`, `irq_pic`; `ov_exp2` ($8500); `pn_bits`, `sd_sp` y las tablas de `spr_draw7` ($87C4); `sx_dot` ($8800), `ay_noise` ($8900) |
+| $8000-$89CD | 2 | el programa: `char_put` ($83C3), `pic_flip` ($835A), `pd_rows` ($8444), `pd_end`; `ov_exp2` ($8500); `pn_bits`, `sd_sp` y las tablas de `spr_draw7` ($87C4); `sx_dot` ($8800), `ay_noise` ($8900) |
 | $89CE-$8A76 | 2 | el código tardío |
 | $8A77-$B3FF | 2 | el código de las líneas del río (el anillo, `ln_ring`, 10 633 bytes); antes allí el código y las tablas del arranque ($89CE-$9344) |
 | $B400-$B48C | 2 | las variables del color (`AT_V`) |
 | $B48D-$BFFF | 2 | los datos del cartucho |
-| $C000-$FFC6 | 0 | el juego, como en la build 128K: `gf_mid` ($FAFD), `int_init` ($FBAE), `collide` ($FD77), `ds_obj` ($FEE3), `sp_tank` ($FF96) |
+| $C000-$FFC0 | 0 | el juego, como en la build 128K: `gf_mid` ($FAFD), `int_init` ($FBA3), `collide` ($FD71), `ds_obj` ($FEDD), `sp_tank` ($FF90) |
 | $C000-$DAFF | 7 | la pantalla B |
 | $DB00-$EB17 | 7 | `sm_map1/2/4` (la v de cada fila), las imágenes sin desplazar: `u1` ($DE00), `u2`, `u4`, `ppl`, `pmis`, los fotogramas del tanque (`TK_AT`, $E638: 6 bytes por fila, ambas paridades) |
-| $EB18-$FFA7 | 7 | `spr_draw7` (`spr_plain.asm`), el código del color (`AT_CODE` $F3A9, `at_rows`, `at_rows_b`), `pic_draw7` ($F60C, `pp_end`), `pn_copy` ($F6DD), `AT_SLOTS` ($F788, 32 × 65) |
+| $EB18-$FF79 | 7 | `spr_draw7` (`spr_plain.asm`), el código del color (`AT_CODE` $F3A9, `at_rows`, `at_rows_b`), `pic_draw7` ($F60C, `pp_end`), `pn_copy` ($F6AF), `AT_SLOTS` ($F75A, 32 × 65) |
 | $C000-$DDFF, $F000- | 4 | el constructor de líneas (`lm_*.asm`, `late_*.asm`: `cl_line` $C61A, `cq_pieces` $CE00, `cq_road` $D100, `dk_tab` $DD00); el código del color y del arranque (`at_make` $F000) |
 | $C000- | 3 | `pn_wfont`, `pn_wofont`, el código del panel (`panel_put.asm`: `pc_char` $C800) |
 | $C000-$F91B | 1 | las decoraciones, como en la build 128K |
 
-En la build turbo (dos pantallas) el ciclo es el trabajo del frame, luego la imagen en la pantalla no
-mostrada (`pic_draw7`, banco 7), luego `gf_mid`: `LD B,(ints)`, `DI`, la comprobación de los INT,
-`EI`, `HALT`; luego `pic_flip` muestra la imagen (antes se copian a B los caracteres cambiados del
-panel: `pn_copy`), y el ciclo va tarde si llegó un INT antes del `HALT`. Un ciclo de 1 tardío trae
-ciclos de 2 (cada vez más mientras los retrasos vuelvan: el repliegue), tras `GF_TWOS` (8) de ellos
-para siempre (`GF_STAY`). La cuenta hasta el INT y su comprobación de velocidad son solo de las
-builds de una pantalla.
+En la build turbo (dos pantallas) el ciclo empieza con la imagen: en el INT (`main_frame`: `EI`,
+`HALT`, `pic_flip`) la imagen del ciclo anterior en la pantalla no mostrada (`pic_draw7`, banco 7,
+las interrupciones apagadas), salvo que la anterior aún espere a mostrarse (`pic_show`: la de un
+ciclo tardío); luego `EI` (los INT contados desde ahí), `gf_c`, el trabajo del frame (`gf_pre`),
+`gf_mid`: un INT ya llegado hace tardío el ciclo (sin espera: el ciclo siguiente enseguida, sin
+imagen suya, la tardía mostrada en su INT); si no, `DI`, la comprobación de los INT, `EI`, `HALT`,
+`pic_flip` (antes se copian a B los caracteres cambiados del panel: `pn_copy`). Los ciclos de 1
+tardíos no traen ciclos de 2: `GF_LATE` (3) seguidos miden otra vez la velocidad (`gf_speed`). Un
+ciclo de 2 terminado antes de su primer INT lo espera. La cuenta hasta el INT y su comprobación de
+velocidad son solo de las builds de una pantalla.
 
 ## El ciclo
 
@@ -362,8 +365,8 @@ byte, desplazamiento (0-7), para la bala el suyo, ancho (3, 4, 7; 1: simple con 
 | archivo | qué |
 |---|---|
 | `cfg.inc` | Los módulos de la build: `PN_ONE_SCREEN` / `PN_TWO_SCREENS`, `PN_RING_C000` / `PN_RING_8000`, `PN_SPR_MOVED` / `PN_SPR_PLAIN`, `PN_DECO_MOVED`, `PN_COLOUR`; `BUILD_TURBO` elige los de la build turbo. |
-| `pic_two.asm` (banco 7) | `pic_draw7`: la imagen en la pantalla no mostrada (B mientras se muestra A, si no A): `pt_hi` y `spr_draw7.scr` según la pantalla, el salto de `at_go` a `at_rows` o `at_rows_b` (los 18 bloques de las filas del color, un juego por pantalla), `at_pic`, `irq_pic` como manejador del INT, `EI`, las filas (`pd_rows`); en `pp_end` el borde de las filas del color otra vez negro, `spr_draw7`, `pic_show`. `pic_flip` (en el INT: `pn_copy`, la pantalla mostrada con `pn_7ffd`). `pn_copy`, `pn_char2`, `pn_cp2`: el sitio de la aguja en B entonces (`pn_bwas`) y ahora, las posiciones marcadas, cada una de A a B en dos bucles simples alrededor del final de la fila de caracteres. |
-| `render.asm` (`PN_RING_8000`) | `pd_rows` (la página $8000): el banco 5 en $C000 para las filas de la pantalla A, el banco 7 se queda para las de B; `pd_end` (el del último bloque: su pila el guardián `pd_af`, banco 7, `pp_end`); `irq_pic` (el INT en las filas: solo se apila su dirección de retorno, `ints` + 1). |
+| `pic_two.asm` (banco 7) | `pic_draw7`: la imagen en la pantalla no mostrada (B mientras se muestra A, si no A): `pt_hi` y `spr_draw7.scr` según la pantalla, el salto de `at_go` a `at_rows` o `at_rows_b` (los 18 bloques de las filas del color, un juego por pantalla), `at_pic`, las filas (`pd_rows`), las interrupciones apagadas todo el tiempo; en `pp_end` `spr_draw7`, `pic_show`. `pic_flip` (en el INT: `pn_copy`, la pantalla mostrada con `pn_7ffd`). `pn_copy`, `pn_char2`, `pn_cp2`: el sitio de la aguja en B entonces (`pn_bwas`) y ahora, las posiciones marcadas, cada una de A a B en dos bucles simples alrededor del final de la fila de caracteres. |
+| `render.asm` (`PN_RING_8000`) | `pd_rows` (la página $8000): el banco 5 en $C000 para las filas de la pantalla A, el banco 7 se queda para las de B; `pd_end` (el del último bloque: su pila el guardián `pd_af`, banco 7, `pp_end`). |
 | `spr_plain.asm` (banco 7, `SPR_DRAW_AT`) | `spr_draw7`: las entradas de `spr_tab`, las imágenes sin desplazar, las interrupciones desactivadas (`.ei`: devueltas como estaban), SP guardado en `sd_sp`. `.scr`: el primer byte de la fila en la pantalla dibujada; `.fits`: el código según el ancho y el desplazamiento, B y C las filas hasta el final del carácter y después, SP la imagen. Sencillos y jets `SP_ROW2` (`POP DE`, desplazados en E, D, A: a la derecha n < 5, a la izquierda 8 − n), dobles `SP_ROW3` (`POP DE`, `DEC SP`, `POP AF`; AF' parte del tercero), cuádruples `.w6` (3 `POP BC`, cada byte a través de `HT` con `SP_QB`), las filas con `INC H`, `DJNZ`, `.nx` (el carácter siguiente, de vuelta por `.nxj`), `.nxe` devuelve la pila. El tanque `.tk`: sus filas con `POP` (máscara m0-m2, imagen p0-p2), a la derecha (`.tkr`) o a la izquierda (`.tkl`) con las cadenas de pasos `.tsrm`, `.tsrp`, `.tslm`, `.tslp` (7 bytes por paso, una página, entradas por su byte bajo), sus finales (`.tsrmj` …) hacia las escrituras según su sitio (`.tktab`: todo en la pantalla; pasado el borde izquierdo los bytes 1-3; pasado el derecho 1-3 bytes desde la columna 31 hacia atrás); `.tkd` la fila siguiente. `.redge` un objeto pasado el borde derecho, `.rbe` el de la bala. ~26 300 ciclos por imagen (el jugador a toda velocidad desde el puente 50). |
 | `spr_plain_init.asm` | Las imágenes hechas 1,5 veces más anchas en el arranque, sin desplazar: `shapes_make`, `pl_make` (en `u1`, `u2`, `u4`, `ppl`, `pmis`), `tk_make` (6 bytes por fila: su máscara y su imagen, ambas paridades, un punto a la derecha), la v de los mapas. |
 | `sp_tank.asm` (banco 0) | `sp_tank`: la entrada del tanque (su fotograma en el banco 7). |

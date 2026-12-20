@@ -39,15 +39,16 @@ routine: [CODE.md](CODE.md). How the game works on all the machines, for everyon
   The river is 240 dots wide (the Atari's 160 colour clocks 1.5 times as wide: a clock 2 dots,
   then 1) and 160 rows high; the panel's 32 rows are under it. A picture every 2 of the game's
   frames, 25 a second, or every 3 while 2 do not fit (16.7 a second): the game keeps the Atari's
-  speed. The turbo build: a picture every frame, 50 a second, and every 2 where 1 does not fit
-  (where cycles of 1 keep being late, cycles of 2 for good: a steady 25).
+  speed. The turbo build: a picture every frame, 50 a second (a late one shown a frame later,
+  the next not drawn).
 - The 128K build has no second screen: each picture is drawn into the screen shown, behind the
   beam (a row only after the beam has read it, and done before the beam reads it again a frame
   later), with the interrupts off: first the colours' rows, then the river's, then the sprites.
   No tearing, no flicker.
 - The turbo build has two: the picture goes into the one not shown (screen B, bank 7, while A is
-  shown, then A), the same order, and is shown from the next INT; no wait for the beam. The
-  panel is drawn into A and copied to B by the characters that changed.
+  shown, then A), the same order, first in the cycle, right after the INT, with the interrupts
+  off, and is shown from the next INT; no wait for the beam. The panel is drawn into A and
+  copied to B by the characters that changed.
 - The river: each line is made once, when the game makes it, into code that pushes its 30 bytes
   (`LD DE,nn` / `PUSH DE`, black by `PUSH BC`), kept in a ring (bank 6; the turbo build's in the
   page $8000, seen whichever screen is at $C000). A picture runs the 160 lines' code, one row
@@ -97,23 +98,24 @@ start's time counted in the game's 49.1-49.5; from bridge 80 20 000 frames):
 | the attract mode | 50.0 | 50.0 | 50.0 |
 | the made-up player from bridge 1 | 50.0 | 50.0 | 50.0 |
 | the made-up player from bridge 20 | 50.0 | 50.0 | 49.9 |
-| `-stress` from bridge 20 | 50.0 | 50.0 | 49.8 |
-| `-stress` from bridge 50 | 50.0 | 50.0 | 45.2 |
-| the made-up player from bridge 80 | 50.0 | 50.0 | 47.5 |
+| `-stress` from bridge 20 | 50.0 | 50.0 | 50.0 |
+| `-stress` from bridge 50 | 50.0 | 50.0 | 48.1 |
+| the made-up player from bridge 80 | 50.0 | 50.0 | 49.0 |
 
 On the Pentagon 1024 SL at 7 MHz no cycle is late: a frame's work is ~82 000-107 000 ticks of
 143 360 on average, the heaviest of 60 000 frames at full speed from bridge 80 (to bridge 136)
 139 700. The Scorpion's turbo waits on every RAM access while the beam is on the screen (its
-PLD: below), so its work is ~12% heavier and its heaviest frames do not fit: 97 late cycles of 1
-in 20 000 frames from bridge 80. Its late cycle's INT can also come while the sprites are drawn
-with the interrupts off, and is lost: the game's frames a second 44.6 with `-stress` from bridge
-50 (for later).
+PLD: below), so its work is ~12% heavier and its heaviest frames do not fit: 157 late cycles of 1
+in 20 000 frames from bridge 80. A late cycle's picture is shown a frame later and the next cycle
+draws none, so the game keeps its speed: 49.8 of its frames a second from bridge 80, 48.9 with
+`-stress` from bridge 50 (the start's time counted; 44.6 before, when the late INT came in the
+sprites' drawing and was lost).
 
 The speed is measured at the start, again once in each reset (a crash, a new game), when cycles
 of 2 (at 14 MHz cycles of 1) keep running late: the turbo switched down or from 7 to 14 is seen
-within a few frames, switched on from 3.5 MHz at the next crash. Where cycles of 1 keep being
-late the turbo build goes to cycles of 2 for good (a steady 25 pictures a second rather than 50
-and 25 in turn).
+within a few frames, switched on from 3.5 MHz at the next crash. The turbo build keeps to cycles
+of 1: a late one's picture is shown at the next INT, and 3 late ones running measure the speed
+again.
 
 "7 MHz" is not the same on every machine: the Pentagon 1024 SL (as Xpeccy+ has it) runs its turbo
 with no waits; the Scorpion ZS 256 Turbo+ (its PLD `turbo.jed`, 15.3) holds WAIT on a RAM access
@@ -130,7 +132,8 @@ cartridge at $A000-$BFFF, its data used from $B48D); at $C000 the game (bank 0),
 code and the colours' rows (bank 6), the sprites' pictures (banks 7 and 3), the tank's frames and
 the code copied at the start (bank 4), the decorations (bank 1). The turbo build: the IM 2 table
 at $5B00; the river lines' ring in the page $8000 ($8A77-$B3FF) beside the program; bank 7 screen
-B, the sprites' pictures and maps, the tank's frames, the sprites' drawing, the colours' code;
+B, the sprites' pictures and maps, the tank's frames, the sprites' drawing, the colours' code
+(its rows' blocks twice, one set a screen);
 bank 4 the line builder, bank 3 the panel's code and characters, bank 1 the decorations.
 
 These commands run in `src/pentagon/` (from the top: `make -C src/pentagon …`; `make deps` at

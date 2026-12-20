@@ -96,20 +96,20 @@
 | $5B00-$5C00 | 5 | IM 2 表（加速机器没有雪花）；INT 的 JP 在 $5C5C |
 | $5C01-$5FFF | 5 | 变量和栈，与 128K 构建相同 |
 | $6000-$7FFF | 5 | Atari 的 RAM，空洞与 128K 构建相同；`pp_rows` 在 $6B00 生成并运行（它的 $0B00-$0FFF） |
-| $8000-$89CD | 2 | 程序：`char_put`（$83BF）、`pic_flip`（$8356）、`pd_rows`（$8444）、`pd_end`、`irq_pic`；`ov_exp2`（$8500）；`pn_bits`、`sd_sp` 和 `spr_draw7` 的表（$87C4）；`sx_dot`（$8800）、`ay_noise`（$8900） |
+| $8000-$89CD | 2 | 程序：`char_put`（$83C3）、`pic_flip`（$835A）、`pd_rows`（$8444）、`pd_end`；`ov_exp2`（$8500）；`pn_bits`、`sd_sp` 和 `spr_draw7` 的表（$87C4）；`sx_dot`（$8800）、`ay_noise`（$8900） |
 | $89CE-$8A76 | 2 | 后期代码 |
 | $8A77-$B3FF | 2 | 河流行的代码（环，`ln_ring`，10 633 字节）；之前这里是启动的代码和表（$89CE-$9344） |
 | $B400-$B48C | 2 | 颜色的变量（`AT_V`） |
 | $B48D-$BFFF | 2 | 卡带的数据 |
-| $C000-$FFC6 | 0 | 游戏，与 128K 构建相同：`gf_mid`（$FAFD）、`int_init`（$FBAE）、`collide`（$FD77）、`ds_obj`（$FEE3）、`sp_tank`（$FF96） |
+| $C000-$FFC0 | 0 | 游戏，与 128K 构建相同：`gf_mid`（$FAFD）、`int_init`（$FBA3）、`collide`（$FD71）、`ds_obj`（$FEDD）、`sp_tank`（$FF90） |
 | $C000-$DAFF | 7 | 屏幕 B |
 | $DB00-$EB17 | 7 | `sm_map1/2/4`（每行的 v），未移位的图像：`u1`（$DE00）、`u2`、`u4`、`ppl`、`pmis`，坦克的帧（`TK_AT`，$E638：每行 6 字节，两种奇偶） |
-| $EB18-$FFA7 | 7 | `spr_draw7`（`spr_plain.asm`）、颜色的代码（`AT_CODE` $F3A9、`at_rows`、`at_rows_b`）、`pic_draw7`（$F60C，`pp_end`）、`pn_copy`（$F6DD）、`AT_SLOTS`（$F788，32 × 65） |
+| $EB18-$FF79 | 7 | `spr_draw7`（`spr_plain.asm`）、颜色的代码（`AT_CODE` $F3A9、`at_rows`、`at_rows_b`）、`pic_draw7`（$F60C，`pp_end`）、`pn_copy`（$F6AF）、`AT_SLOTS`（$F75A，32 × 65） |
 | $C000-$DDFF, $F000- | 4 | 行构造器（`lm_*.asm`、`late_*.asm`：`cl_line` $C61A、`cq_pieces` $CE00、`cq_road` $D100、`dk_tab` $DD00）；颜色和启动的代码（`at_make` $F000） |
 | $C000- | 3 | `pn_wfont`、`pn_wofont`、面板的代码（`panel_put.asm`：`pc_char` $C800） |
 | $C000-$F91B | 1 | 装饰，与 128K 构建相同 |
 
-在加速构建（两个屏幕）中，循环是帧的工作，然后把画面画进未显示的屏幕（`pic_draw7`，bank 7），然后是 `gf_mid`：`LD B,(ints)`、`DI`、检查 INT、`EI`、`HALT`；然后 `pic_flip` 显示画面（先把面板中改变的字符复制到 B：`pn_copy`），如果 INT 在 `HALT` 之前到来，循环就迟了。一个迟到的 1 帧循环之后是 2 帧循环（迟到不断出现时每次更多：退避），超过 `GF_TWOS`（8）次后永久如此（`GF_STAY`）。数到 INT 以及它的速度检查只属于单屏构建。
+在加速构建（两个屏幕）中，循环从画面开始：INT 时（`main_frame`：`EI`、`HALT`、`pic_flip`）把上一个循环的画面画进未显示的屏幕（`pic_draw7`，bank 7，中断关闭），除非上一幅还在等待显示（`pic_show`：迟到循环的画面）；然后 `EI`（从这里起数 INT）、`gf_c`、帧的工作（`gf_pre`）、`gf_mid`：已经到来的 INT 使循环迟到（不等待：下一个循环立即开始，没有它的画面，迟到的画面在它的 INT 时显示）；否则 `DI`、检查 INT、`EI`、`HALT`、`pic_flip`（先把面板中改变的字符复制到 B：`pn_copy`）。迟到的 1 帧循环不再带来 2 帧循环：连续 `GF_LATE`（3）次就重新测速（`gf_speed`）。在第一个 INT 前结束的 2 帧循环会等待它。数到 INT 以及它的速度检查只属于单屏构建。
 
 ## 循环
 
@@ -301,8 +301,8 @@
 | 文件 | 内容 |
 |---|---|
 | `cfg.inc` | 构建的模块：`PN_ONE_SCREEN` / `PN_TWO_SCREENS`、`PN_RING_C000` / `PN_RING_8000`、`PN_SPR_MOVED` / `PN_SPR_PLAIN`、`PN_DECO_MOVED`、`PN_COLOUR`；`BUILD_TURBO` 选择加速构建的那些。 |
-| `pic_two.asm`（bank 7） | `pic_draw7`：把画面画进未显示的屏幕（显示 A 时为 B，否则为 A）：按屏幕设定 `pt_hi` 和 `spr_draw7.scr`，`at_go` 跳到 `at_rows` 或 `at_rows_b`（颜色行的 18 个块，每个屏幕一份），`at_pic`，`irq_pic` 作为 INT 的处理程序，`EI`，各行（`pd_rows`）；在 `pp_end` 把颜色行的边框恢复为黑色，`spr_draw7`，`pic_show`。`pic_flip`（在 INT 时：`pn_copy`，用 `pn_7ffd` 切换显示的屏幕）。`pn_copy`、`pn_char2`、`pn_cp2`：指针在 B 中当时（`pn_bwas`）和现在的位置，被标记的位置，每个用围绕字符行结尾的两个简单循环从 A 复制到 B。 |
-| `render.asm`（`PN_RING_8000`） | `pd_rows`（$8000 页）：屏幕 A 的行把 bank 5 放到 $C000，B 的行保留 bank 7；`pd_end`（最后一块的：它的栈是守卫 `pd_af`，bank 7，`pp_end`）；`irq_pic`（行中的 INT：只压入它的返回地址，`ints` + 1）。 |
+| `pic_two.asm`（bank 7） | `pic_draw7`：把画面画进未显示的屏幕（显示 A 时为 B，否则为 A）：按屏幕设定 `pt_hi` 和 `spr_draw7.scr`，`at_go` 跳到 `at_rows` 或 `at_rows_b`（颜色行的 18 个块，每个屏幕一份），`at_pic`，各行（`pd_rows`），中断始终关闭；在 `pp_end` `spr_draw7`，`pic_show`。`pic_flip`（在 INT 时：`pn_copy`，用 `pn_7ffd` 切换显示的屏幕）。`pn_copy`、`pn_char2`、`pn_cp2`：指针在 B 中当时（`pn_bwas`）和现在的位置，被标记的位置，每个用围绕字符行结尾的两个简单循环从 A 复制到 B。 |
+| `render.asm`（`PN_RING_8000`） | `pd_rows`（$8000 页）：屏幕 A 的行把 bank 5 放到 $C000，B 的行保留 bank 7；`pd_end`（最后一块的：它的栈是守卫 `pd_af`，bank 7，`pp_end`）。 |
 | `spr_plain.asm`（bank 7，`SPR_DRAW_AT`） | `spr_draw7`：`spr_tab` 的条目，图像未移位，中断关闭（`.ei`：恢复原状），SP 保存在 `sd_sp`。`.scr`：所画屏幕中该行的第一个字节；`.fits`：按宽度和移位选代码，B 和 C 是到字符结尾及之后的行数，SP 指向图像。单个和喷气机 `SP_ROW2`（`POP DE`，在 E、D、A 中移位：n < 5 右移 n，否则左移 8 − n），双倍 `SP_ROW3`（`POP DE`、`DEC SP`、`POP AF`；AF' 存第三个的一部分），四倍 `.w6`（3 次 `POP BC`，每个字节经 `HT` 按 `SP_QB`），行用 `INC H`、`DJNZ`，`.nx`（下一个字符，经 `.nxj` 返回），`.nxe` 恢复栈。坦克 `.tk`：它的行用 `POP` 读（遮罩 m0-m2，图像 p0-p2），向右（`.tkr`）或向左（`.tkl`）经步骤链 `.tsrm`、`.tsrp`、`.tslm`、`.tslp`（每步 7 字节，一页，按低字节进入），它们的结尾（`.tsrmj` …）按它的位置跳到写入（`.tktab`：全在屏幕上；越过左边缘时字节 1-3；越过右边缘时从第 31 列往回 1-3 个字节）；`.tkd` 下一行。`.redge` 越过右边缘的物体，`.rbe` 子弹的。每个画面约 26 300 周期（全速玩家，从第 50 座桥开始）。 |
 | `spr_plain_init.asm` | 启动时把图像加宽 1.5 倍，不移位：`shapes_make`、`pl_make`（到 `u1`、`u2`、`u4`、`ppl`、`pmis`）、`tk_make`（每行 6 字节：遮罩和图像，两种奇偶，右移一个点），地图的 v。 |
 | `sp_tank.asm`（bank 0） | `sp_tank`：坦克的条目（它的帧在 bank 7）。 |

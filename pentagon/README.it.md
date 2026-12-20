@@ -39,16 +39,15 @@ per routine: [CODE.it.md](CODE.it.md). Come funziona il gioco su tutte le macchi
   nere. Il fiume è largo 240 punti (i 160 clock colore dell'Atari 1,5 volte più larghi: un clock 2
   punti, il successivo 1) e alto 160 righe; sotto, 32 righe di pannello. Un'immagine ogni 2
   fotogrammi di gioco, 25 al secondo, o ogni 3 finché 2 non bastano (16,7 al secondo): il gioco
-  tiene la velocità dell'Atari. La build turbo: un'immagine ogni fotogramma, 50 al secondo, e ogni
-  2 dove 1 non basta (dove i cicli di 1 continuano a fare tardi, cicli di 2 per sempre: 25
-  regolari).
+  tiene la velocità dell'Atari. La build turbo: un'immagine ogni fotogramma, 50 al secondo (una in
+  ritardo mostrata un fotogramma dopo, la successiva non disegnata).
 - La build 128K non ha un secondo schermo: ogni immagine è disegnata direttamente nello schermo
   mostrato dietro il raggio (una riga solo dopo che il raggio l'ha letta, e prima che la legga un
   fotogramma dopo), con gli interrupt spenti: prima le righe di colore, poi le righe del fiume, poi
   gli sprite. Né strappi né sfarfallio.
 - La build turbo ne ha due: l'immagine va in quello non mostrato (lo schermo B, banco 7, mentre è
-  mostrato A, poi A), nello stesso ordine, ed è mostrata dal prossimo INT; nessuna attesa del
-  raggio. Il pannello è disegnato in A e copiato in B per i caratteri cambiati.
+  mostrato A, poi A), nello stesso ordine, per prima nel ciclo, subito dopo l'INT, con gli
+  interrupt spenti, ed è mostrata dal prossimo INT; nessuna attesa del raggio. Il pannello è disegnato in A e copiato in B per i caratteri cambiati.
 - Il fiume: ogni riga, una volta, quando il gioco la fa, diventa codice che ne scrive i 30 byte
   (`LD DE,nn` / `PUSH DE`, il nero `PUSH BC`); sta in un anello (nel banco 6; nella build turbo
   nella pagina $8000, visibile qualunque schermo sia a $C000). Un'immagine sono 160 di questi
@@ -100,25 +99,26 @@ fotogrammi ciascuna, il gioco con il tempo dell'avvio 49,1–49,5; dal ponte 80 
 |---|---|---|---|
 | la modalità dimostrativa | 50,0 | 50,0 | 50,0 |
 | il giocatore inventato dal ponte 1 | 50,0 | 50,0 | 50,0 |
-| il giocatore inventato dal ponte 20 | 50,0 | 50,0 | 49,9 |
-| `-stress` dal ponte 20 | 50,0 | 50,0 | 49,8 |
-| `-stress` dal ponte 50 | 50,0 | 50,0 | 45,2 |
-| il giocatore inventato dal ponte 80 | 50,0 | 50,0 | 47,5 |
+| il giocatore inventato dal ponte 20 | 50,0 | 50,0 | 50,0 |
+| `-stress` dal ponte 20 | 50,0 | 50,0 | 50,0 |
+| `-stress` dal ponte 50 | 50,0 | 50,0 | 48,1 |
+| il giocatore inventato dal ponte 80 | 50,0 | 50,0 | 49,0 |
 
 Sul Pentagon 1024 SL a 7 MHz nessun ciclo fa tardi: il lavoro di un fotogramma è in media
 ~82 000–107 000 cicli su 143 360, il più pesante di 60 000 fotogrammi a tutta velocità dal ponte
 80 (fino al ponte 136) 139 700. Il turbo dello Scorpion attende a ogni accesso alla RAM mentre il
 raggio è sullo schermo (il suo PLD: sotto), quindi lì il lavoro è ~12% maggiore e i suoi
-fotogrammi più pesanti non ci stanno: 97 cicli di 1 in ritardo in 20 000 fotogrammi dal ponte 80.
-Inoltre l'INT di un ciclo in ritardo può arrivare mentre gli sprite si disegnano con gli
-interrupt spenti, e andare perso: 44,6 fotogrammi di gioco al secondo con `-stress` dal ponte 50
-(per dopo).
+fotogrammi più pesanti non ci stanno: 157 cicli di 1 in ritardo in 20 000 fotogrammi dal ponte 80.
+L'immagine di un ciclo in ritardo è mostrata un fotogramma dopo e il ciclo seguente non ne
+disegna, così il gioco tiene la sua velocità: 49,8 fotogrammi di gioco al secondo dal ponte 80,
+48,9 con `-stress` dal ponte 50 (contato il tempo dell'avvio; prima 44,6, quando l'INT in ritardo
+arrivava durante il disegno degli sprite e andava perso).
 
 La velocità del processore è misurata all'avvio, di nuovo in ogni reset (uno schianto, una nuova
 partita) e quando i cicli di 2 (a 14 MHz di 1) continuano a fare tardi: il turbo abbassato o
-passato da 7 a 14 è visto in pochi fotogrammi, quello acceso da 3,5 MHz al prossimo schianto. Dove
-i cicli di 1 continuano a fare tardi, la build turbo passa per sempre ai cicli di 2 (25 immagini al
-secondo regolari invece di 50 e 25 alternati).
+passato da 7 a 14 è visto in pochi fotogrammi, quello acceso da 3,5 MHz al prossimo schianto. La
+build turbo resta ai cicli di 1: l'immagine di uno in ritardo è mostrata al prossimo INT, e 3 in
+ritardo di fila misurano di nuovo la velocità.
 
 «7 MHz» non è lo stesso su ogni macchina: il Pentagon 1024 SL (come lo ha Xpeccy+) va in turbo
 senza attese; lo Scorpion ZS 256 Turbo+ (il suo PLD `turbo.jed`, 15.3) tiene WAIT su un accesso
@@ -136,7 +136,8 @@ delle righe del fiume e delle righe di colore (banco 6), le immagini degli sprit
 i fotogrammi del carro e il codice copiato all'avvio (banco 4), le decorazioni (banco 1). La build
 turbo: la tabella IM 2 a $5B00; l'anello delle righe del fiume nella pagina $8000 ($8A77-$B3FF)
 accanto al programma; il banco 7 lo schermo B, le immagini degli sprite e le loro mappe, i
-fotogrammi del carro, il disegno degli sprite, il codice dei colori; il banco 4 il costruttore
+fotogrammi del carro, il disegno degli sprite, il codice dei colori (i blocchi delle sue righe due volte, una serie
+per schermo); il banco 4 il costruttore
 delle righe, il banco 3 il codice e i caratteri del pannello, il banco 1 le decorazioni.
 
 Questi comandi si eseguono in `src/pentagon/` (dall'alto: `make -C src/pentagon …`; `make deps`
