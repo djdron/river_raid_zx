@@ -811,6 +811,7 @@ int main(int argc, char **argv) {
 	linesBlack();
 	int slotErrors = 0, oldestDrawn = 0, codeMax = 0, youngestTaken = 256;
 	static long scrollHist[41];
+	static int packLen[256], packMax = 0, packSumMax = 0; static long packSumTotal = 0, packN = 0;
 	static long glyphUsed[64];
 	int ringSumMax = 0; long ringSumTotal = 0, ringSumN = 0, ringOver8k = 0, ringOver7k = 0;
 	// The cells' rows' code (colour_a.asm's at_build, at its return in render_line) against
@@ -937,6 +938,21 @@ int main(int argc, char **argv) {
 			std::memcpy(lineBytes[top], got, 30);
 			lineAt[top] = a;
 			lineLen[top] = std::max(n, 1);
+			{   // (the line packed: its bank's byte, then by its 15 words runs of the bank's, of the water's (0), the
+			    // rest as they are, a byte each run (up to 15 words) and the words as they are: packLen, the newest 161's)
+				static const uint16_t rlBankAt = symbol(dir, "rl_bank");
+				const uint8_t bk = memAt(rlBankAt);
+				int len = 1, w = 0;
+				while (w < 15) {
+					auto kind = [&](int i) { const uint8_t a = got[2 * i], b = got[2 * i + 1]; return a == bk && b == bk ? 1 : a == 0 && b == 0 ? 2 : 0; };
+					const int k = kind(w); int m = 1;
+					while (w + m < 15 && kind(w + m) == k) m++;
+					len += 1 + (k == 0 ? 2 * m : 0); w += m;
+				}
+				packLen[top] = len; packMax = std::max(packMax, len);
+				int sum = 0; for (int k = 0; k <= 160; k++) sum += packLen[uint8_t(top + k)];
+				packSumMax = std::max(packSumMax, sum); packSumTotal += sum; packN++;
+			}
 			{ int sum = 0; for (int k = 0; k <= 160; k++) sum += lineLen[uint8_t(top + k)] > 1 ? lineLen[uint8_t(top + k)] : 0;   // (PNRING: the newest 161 lines' code)
 			  ringSumMax = std::max(ringSumMax, sum); ringSumTotal += sum; ringSumN++; if (sum >= 8192) ringOver8k++; if (sum >= 7168) ringOver7k++; }
 		}
@@ -1437,6 +1453,7 @@ int main(int argc, char **argv) {
 	std::printf("%d frames compared: %s\n", frames, errors ? "with differences" : "the same");
 	std::printf("the lines' code: %s; the longest %d bytes; a picture needed lines up to %d old; the youngest line whose code a new one\n"
 		"  took the place of: %d old (the ring: %d bytes)\n", slotErrors ? "ERRORS" : "right", codeMax, oldestDrawn, youngestTaken, ringSize);
+	if (packN) std::printf("the lines packed: a line up to %d bytes; the newest 161 up to %d bytes, on average %ld\n", packMax, packSumMax, packSumTotal / packN);
 	{ int n = 0; std::printf("the panel's glyphs drawn:"); for (int i = 0; i < 64; i++) if (glyphUsed[i]) { n++; std::printf(" %02X", i); } std::printf(" (%d)\n", n); }
 	{ std::printf("the lines new since the picture before:"); for (int i = 0; i <= 40; i++) if (scrollHist[i]) std::printf(" %d%s: %ld", i, i == 40 ? "+" : "", scrollHist[i]); std::printf("\n"); }
 	if (ringSumN) std::printf("the newest 161 lines' code: up to %d bytes, on average %ld; %ld of %ld new lines at 7K or more, %ld at 8K or more\n", ringSumMax, ringSumTotal / ringSumN, ringOver7k, ringSumN, ringOver8k);

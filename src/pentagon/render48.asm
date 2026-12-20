@@ -61,6 +61,10 @@ img_clear:
 	xor a
 	ld (sc_ok),a
 	ld (sb_n),a			; (no sprite drawn over them)
+	ld hl,ln_lo			; (no line's row yet: $FF)
+1:	ld (hl),$FF
+	inc l
+	jr nz,1B
 	ld a,RIVER_LINES - 1
 	ld (sc_wr),a
 	ld b,0
@@ -95,10 +99,12 @@ render_line:
 	ld a,$55
 1:	ld (rl_edge),a
 	call rl_banks
-	xor a
-	ld (pd_on),a			; (no decorations yet)
 	ld de,rl_buf
 	call rl_draw
+	ld a,(pd_on)			; a decoration's row on it: over it (pd_put)
+	ld (rl_pd),a
+	or a
+	call nz,pd_put
 	ld a,(span_top)			; into the newest lines' ring
 	and SC_DMAX - 1
 	rrca
@@ -132,8 +138,194 @@ cl_done:				; (the checks: a line made)
 	assert SC_DMAX == 8		; (rcl: 32 bytes a line, a page)
 
 	include "lm_draw.asm"
+; A decoration's row over the line in rl_buf (render_line's): its bytes (pd_width from
+; pd_bitmap, its row r of the bitmap from ROM_DECO_BITMAP's first by its width), each its
+; 4 clocks' dots (2, 1, 2, 1) from dot 6 c, 2 to the left at an odd first c (c: pd_byte - 5
+; on): the black ones set, the edge's $AA or $55 by r, the water's dotted by r (a shade:
+; $00, $22, $00, $88), the bank's the line's (pd_black, pd_bank, pd_edge: pd_init's); those
+; off the river's 240 dots left out (pncheck's)
+pd_put:
+	xor a
+	ld (pd_on),a
+	ld a,(pd_width)			; r: (pd_bitmap - the first of its width) / its width
+	ld c,a
+	add a,a
+	add a,low ROM_DECO_BITMAP
+	ld l,a
+	adc a,high ROM_DECO_BITMAP
+	sub l
+	ld h,a
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	ld hl,(pd_bitmap)
+	or a
+	sbc hl,de
+	ld b,0
+	ld e,c
+	ld d,b
+	jr 2F
+1:	inc b
+2:	sbc hl,de
+	jr nc,1B
+	ld a,b				; the patterns by r
+	rra
+	ld a,$AA
+	jr nc,3F
+	ld a,$55
+3:	ld (pd_epat),a
+	ld a,b
+	and 3
+	ld e,0
+	cp 1
+	jr nz,4F
+	ld e,$22
+4:	cp 3
+	jr nz,5F
+	ld e,$88
+5:	ld a,e
+	ld (pd_wpat),a
+	ld a,(pd_byte)			; X: 6 c - 2 (c odd) + 16 (none below 0)
+	sub 5
+	ld c,a
+	ld l,a
+	add a,a
+	sbc a,a
+	ld h,a
+	add hl,hl
+	push hl
+	add hl,hl
+	pop de
+	add hl,de
+	ld de,16
+	add hl,de
+	bit 0,c
+	jr z,6F
+	dec hl
+	dec hl
+6:	ld (pd_x),hl
+	ld a,(pd_width)
+	ld b,a
+	ld hl,(pd_bitmap)
+.g	push bc
+	push hl
+	ld e,(hl)			; its masks (bits 7-2): black, bank, edge; the water the rest
+	ld d,high pd_black
+	ld a,(de)
+	ld (pd_m),a
+	inc d
+	ld a,(de)
+	ld c,a
+	cpl
+	and $FC
+	ld (pd_m + 3),a			; (the dots set anew: all but the bank's)
+	inc d
+	ld a,(de)
+	ld (pd_m + 1),a
+	or c
+	ld c,a
+	ld a,(pd_m)
+	or c
+	cpl
+	and $FC
+	ld (pd_m + 2),a			; (the water's)
+	ld hl,(pd_x)			; its byte: X / 8 - 2, its shift X & 7
+	bit 7,h
+	jr nz,.n
+	ld a,l
+	and 7
+	ld b,a
+	srl h
+	rr l
+	srl h
+	rr l
+	srl h
+	rr l
+	ld a,h
+	or a
+	jr nz,.n
+	ld a,l
+	sub 2
+	ld (pd_b),a
+	ld hl,pd_m			; the 4 masks into 2 bytes each, shifted (pd_s: high, low)
+	ld de,pd_s
+	ld c,4
+7:	ld a,(hl)
+	inc hl
+	push bc
+	push hl
+	ld h,a
+	ld l,0
+	inc b
+	jr 9F
+8:	srl h
+	rr l
+9:	djnz 8B
+	ex de,hl
+	ld (hl),d
+	inc hl
+	ld (hl),e
+	inc hl
+	ex de,hl
+	pop hl
+	pop bc
+	dec c
+	jr nz,7B
+	ld a,(pd_b)			; the two bytes, each on the row only
+	ld c,0
+	call .put
+	ld a,(pd_b)
+	inc a
+	ld c,1
+	call .put
+.n	ld hl,(pd_x)
+	ld de,6
+	add hl,de
+	ld (pd_x),hl
+	pop hl
+	pop bc
+	inc hl
+	dec b
+	jp nz,.g
+	ret
+; Byte A of rl_buf (C: the masks' high 0, low 1): (byte and not set) or black or edge and its
+; pattern or water and its
+.put	cp ROW_BYTES
+	ret nc
+	add a,low rl_buf
+	ld e,a
+	adc a,high rl_buf
+	sub e
+	ld d,a
+	ld hl,pd_s
+	ld b,0
+	add hl,bc
+	ld a,(hl)			; black
+	inc hl
+	inc hl
+	ld c,a
+	ld a,(pd_epat)
+	and (hl)			; edge
+	or c
+	ld c,a
+	inc hl
+	inc hl
+	ld a,(pd_wpat)
+	and (hl)			; water
+	or c
+	ld c,a
+	inc hl
+	inc hl
+	ld a,(hl)			; set anew
+	cpl
+	ex de,hl
+	and (hl)
+	or c
+	ld (hl),a
+	ret
+
 ; A decoration on the bank (river_gen's dl_deco: its row on the line being made, D its byte,
-; DECO_WIDTH bytes from DECO_BITMAP): for render_line (not yet drawn). HL, DE, BC kept
+; DECO_WIDTH bytes from DECO_BITMAP): for render_line (pd_put). HL, DE, BC kept
 pn_deco:
 	ld (pd_width),a
 	ld a,d
@@ -273,7 +465,13 @@ pic_draw:
 	ld a,(sc_ok)
 	or a
 	jr nz,.move
-	call sc_turn			; (the river cleared since: its rows into place)
+	ld a,(rd_top)			; the river cleared since: its rows into place (sc_turn); none
+	ld l,a				; if its top line is older than the clearing (all black then:
+	ld h,high ln_lo			; its attributes)
+	ld a,(hl)
+	inc a
+	jp z,pd_blk
+	call sc_turn
 	jr pp_end
 .move	call sb_back			; the sprites' backgrounds back
 	ld a,(rd_top)			; D: the lines new
@@ -810,6 +1008,13 @@ sd_next:	ds 1			; the next entry
 sd_sp:		ds 2			; the stack (the tank's rows by POP)
 pc_black:	ds 1			; pic_draw: all black,
 pc_colour:	ds 1			; in colour (colour_on, not black)
+pd_epat:	ds 1			; pd_put: the edge's pattern,
+pd_wpat:	ds 1			; the water's,
+pd_x:		ds 2			; the group's first dot + 16,
+pd_b:		ds 1			; its first byte,
+pd_m:		ds 4			; its masks: black, edge, water, set anew,
+pd_s:		ds 8			; shifted (2 bytes each)
+rl_pd:		ds 1			; a decoration's row on the line (pncheck)
 sc_ok:		ds 1			; the river's rows in place (0: cleared since, a ring: sc_turn)
 sc_top:		ds 1			; the line the river's first row shows
 sc_wr:		ds 1			; (a ring) the next new line's row
