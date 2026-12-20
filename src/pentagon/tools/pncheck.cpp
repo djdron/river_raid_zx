@@ -788,6 +788,7 @@ int main(int argc, char **argv) {
 	auto linesBlack = [&] { std::memset(lineBytes, 0xFF, sizeof lineBytes); for (int i = 0; i < 256; i++) { lineAt[i] = blackCodeAt; lineLen[i] = 0; } };
 	linesBlack();
 	int slotErrors = 0, oldestDrawn = 0, codeMax = 0, youngestTaken = 256;
+	int ringSumMax = 0; long ringSumTotal = 0, ringSumN = 0, ringOver8k = 0, ringOver7k = 0;
 	// The cells' rows' code (colour_a.asm's at_build, at its return in render_line) against
 	// at_buf: from the right PUSH BC (AT_LAND's), PUSH AF (AT_WATER's), LD DE,nn and PUSH DE
 	const uint16_t atBuildAt = symbol(dir, "at_build"), atBufAt = symbol(dir, "at_buf"), atSlotAt = symbol(dir, "at_slot");
@@ -909,6 +910,8 @@ int main(int argc, char **argv) {
 			std::memcpy(lineBytes[top], got, 30);
 			lineAt[top] = a;
 			lineLen[top] = std::max(n, 1);
+			{ int sum = 0; for (int k = 0; k <= 160; k++) sum += lineLen[uint8_t(top + k)] > 1 ? lineLen[uint8_t(top + k)] : 0;   // (PNRING: the newest 161 lines' code)
+			  ringSumMax = std::max(ringSumMax, sum); ringSumTotal += sum; ringSumN++; if (sum >= 8192) ringOver8k++; if (sum >= 7168) ringOver7k++; }
 		}
 		else if (pc == ppEndAt) {   // the river drawn
 			if (overFile) {   // the sprites drawn after it: by kind, their rows
@@ -1399,6 +1402,7 @@ int main(int argc, char **argv) {
 	std::printf("%d frames compared: %s\n", frames, errors ? "with differences" : "the same");
 	std::printf("the lines' code: %s; the longest %d bytes; a picture needed lines up to %d old; the youngest line whose code a new one\n"
 		"  took the place of: %d old (the ring: %d bytes)\n", slotErrors ? "ERRORS" : "right", codeMax, oldestDrawn, youngestTaken, ringSize);
+	if (ringSumN) std::printf("the newest 161 lines' code: up to %d bytes, on average %ld; %ld of %ld new lines at 7K or more, %ld at 8K or more\n", ringSumMax, ringSumTotal / ringSumN, ringOver7k, ringSumN, ringOver8k);
 	if (youngestTaken <= oldestDrawn) std::printf("the lines' ring: too small (a line still needed taken over)\n"), errors++;
 	if (slotErrors) errors++;
 	std::printf("the cells' rows' code: %s (%ld made)\n", atErrors ? "ERRORS" : "right", atChecked);
