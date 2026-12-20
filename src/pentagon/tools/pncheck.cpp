@@ -790,7 +790,7 @@ int main(int argc, char **argv) {
 	const uint16_t clDoneAt = symbol(dir, "cl_done"), imgClearAt = symbol(dir, "img_clear"), ppEndAt = symbol(dir, "pp_end");
 	const uint16_t lnLoAt = symbol(dir, "ln_lo"), lnHiAt = symbol(dir, "ln_hi"), rlBufAt = symbol(dir, "rl_buf"), spanTopAt = symbol(dir, "span_top");
 	const uint16_t rdTopAt = symbol(dir, "rd_top");
-	const uint16_t rvBandAt = symbol(dir, "rv_band"), rvR0At = symbol(dir, "rv_r0"), rvStartAt = symbol(dir, "rv_draw.band"), rvBendAt = symbol(dir, "rv_bend");
+	const uint16_t rvBandAt = symbol(dir, "rv_band"), rvR0At = symbol(dir, "rv_r0"), rvStartAt = symbol(dir, "rv_rows") ? symbol(dir, "rv_rows") : symbol(dir, "rv_draw.band"), rvBendAt = symbol(dir, "rv_bend");
 	uint16_t spanA = 0, spanB = 0; long long spanIA[3] = { 1LL << 40, 0, 0 }, spanAB[3] = { 1LL << 40, 0, 0 }; long spanN = 0;
 	if (const char *sp = std::getenv("PNSPAN")) { std::string v(sp); const size_t c = v.find(','); spanA = symbol(dir, v.substr(0, c).c_str()); spanB = symbol(dir, v.substr(c + 1).c_str()); }
 	const uint16_t sdStartAt = symbol(dir, "spr_draw7"), sdDrawnAt = symbol(dir, "spr_draw7.drawn"), sdEntry7At = symbol(dir, "spr_draw7.entry"),
