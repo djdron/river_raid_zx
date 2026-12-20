@@ -1,7 +1,8 @@
 ; The 48K's picture (cfg.inc's PN_48K: banks 5, 2, 0 for good): render.asm's but no paging and
 ; no lines' code. Each river line's picture made once (render_line: its 30 bytes into rl_buf, as
 ; render.asm's rl_draw draws them, its decoration over them), kept in the lines' ring: RV_N
-; slots of 30 bytes (rv_regs: where there is room), taken in turn, the line's slot in ln_lo,
+; slots of RV_SLOT bytes (32-aligned: bytes 0-13 at +0, 14-29 at +16; rv_regs: where there is
+; room), taken in turn, the line's slot in ln_lo,
 ; ln_hi (0: none, black: img_clear). Each picture (pic_draw, behind the beam: main_frame) all
 ; of the river's rows from them (rv_draw: by POP, PUSH) in bands from the top down, each
 ; band's sprites right after it. No colours yet (the river white paper, black ink).
@@ -12,8 +13,9 @@ CL_TOP		equ 16			; (colour.asm's: the colours' rows 2-19)
 CL_END		equ RIVER_LINES
 RV_BAND		equ 16			; rv_draw's band's rows
 RV_BANDS	equ RIVER_LINES / RV_BAND
+RV_SLOT		equ 32			; a slot (32-aligned): the row's bytes 0-13, 2 spare, 14-29
 RV_LOW		equ $5B00		; the ring's slots: past the screen,
-RV_LN		equ 256 / ROW_BYTES
+RV_LN		equ 256 / RV_SLOT
 PN_GLYPHS	equ 32			; the panel's glyphs (render_init.asm's pn_glist: those a game
 pn_wfont	equ ATARI + $0B00	; shows), made wide (pn_widen) into the Atari's RAM's free
 pn_wofont	equ pn_wfont + PN_GLYPHS * 16	; $0B00-$0FFF (no pp_rows on the 48K)
@@ -22,7 +24,8 @@ pn_gmap		equ pn_wofont + PN_GLYPHS * 16	; (a glyph's slot)
 ln_lo		equ ATARI + $0100	; each line's slot (render_line's; black_row: none, img_clear)
 ln_hi		equ ATARI + $0200
 RV_ATARI	equ pn_gmap + 64	; in the Atari's RAM's free
-RV_AN		equ (ATARI + $1000 - RV_ATARI) / ROW_BYTES
+RV_AN		equ (ATARI + $1000 - RV_ATARI) / RV_SLOT
+	assert RV_ATARI % RV_SLOT == 0
 rl_dots		equ ATARI + $0300	; rl_run: clock A's dot (render_init.asm: rl_masks)
 PIC_NEED	equ 0			; pic_phase: no picture to draw (restart, pic_draw),
 PIC_READY	equ 1			; its frame worked out (pic_start): pic_draw next
@@ -116,7 +119,11 @@ render_line:
 	inc h
 	ld (hl),d
 	ld hl,rl_buf
-	ld bc,ROW_BYTES
+	ld bc,14
+	ldir
+	inc e
+	inc e
+	ld c,ROW_BYTES - 14
 	ldir
 	ld (rv_ptr),de
 	ld hl,rv_left
@@ -601,8 +608,7 @@ rv_draw:
 	push de
 	push bc
 	push af
-	ld de,14			; words 7-14 to bytes 14-29
-	add hl,de
+	set 4,l				; words 7-14 (at +16) to bytes 14-29
 	ld sp,hl
 	pop af
 	pop bc
@@ -673,9 +679,10 @@ rv_bend:
 	ret
 	assert SCREEN_COL + ROW_BYTES <= 32 && RIVER_LINES % 8 == 0 && RV_BAND == 16 && low spr_tab == 0
 
-; A black row (the lines older than the river's clearing)
+; A black row (the lines older than the river's clearing; a slot)
+	align RV_SLOT
 black_row:
-	ds ROW_BYTES,$FF
+	ds RV_SLOT,$FF
 
 spr_draw	equ spr_draw7
 
@@ -800,8 +807,10 @@ rv_regs:	db RV_N1
 RV_N		equ RV_N1 + RV_NG + RV_N0 + RV_LN + RV_AN
 	display "the lines' ring's slots: ",/D,RV_N
 	assert RV_N >= 162 && RV_NG > 0 && RV_N0 > 0	; (pncheck: a picture's line up to 161 old)
+	ifndef PN_NO_AY
 	align 16
 ay_shown:	ds AYR			; ay_one.asm's ay_out: the AY's registers on the chip
+	endif
 st_w:		ds 2			; shapes_make: the widths,
 st_left:	ds 1			; stretch: the dots still to go,
 st_dot:		ds 1			; the dot

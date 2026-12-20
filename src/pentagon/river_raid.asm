@@ -301,8 +301,10 @@ gf_c:	TM_COLOUR TM_VBI
 	call vbi
 	TM_COLOUR TM_PANEL
 	call pn_frame			; (panel_pn.asm)
+	ifndef PN_NO_AY
 	TM_COLOUR TM_SOUND
 	call ay_frame			; the pure tones (sound_ay.asm)
+	endif
 step_done:				; (the checks compare the game here)
 	ret
 
@@ -355,7 +357,6 @@ lt_install:
 	jp restart
 	endif
 	ifdef PN_48K
-	include "sound_ay_noise.asm"	; (ay_noise: bank 4's elsewhere)
 	include "panel_put.asm"
 	include "spr_plain.asm"		; (spr_draw7)
 resident_end:
@@ -363,14 +364,14 @@ resident_end:
 ; The 48K's data past the code (no paging: all of it in page $8000): the lines' ring's slots
 ; in the room before the objects' rows' maps, the IM 2 table, the sprites' pictures
 ; (spr_plain_init.asm), the ring's slots (the start's code there till it has run)
-rv_slotg:	ds (((resident_end + 255) & $FF00) - resident_end) / ROW_BYTES * ROW_BYTES
-RV_NG		equ ($ - rv_slotg) / ROW_BYTES
+	align RV_SLOT
+rv_slotg:	ds ((($ + 255) & $FF00) - $) / RV_SLOT * RV_SLOT
+RV_NG		equ ($ - rv_slotg) / RV_SLOT
 	align 256
 sm_map1:	ds 256			; the objects' rows' maps (shapes_make's: render.asm's layout)
 sm_map2:	ds 256
 sm_map4:	ds 256
 INT_TABLE:	ds 257			; (int_init's)
-ay_fntsc	equ $4000		; (ay_tables': NTSC's, not used; in the screen at the start)
 u1:		ds 2 * O1_N * 2
 u2:		ds O2_N * 3
 u4:		ds O4_N * 6
@@ -378,8 +379,9 @@ ppl:		ds PL_KEPT * 2 + PL_ODD	; the plane's even rows, the shell's both (pl_make
 pmis:		ds 4
 TK_AT:		ds 2 * TK_N * 6
 	display "the sprites' pictures end: ",$
-rv_slots:	ds ($B48D - $) / ROW_BYTES * ROW_BYTES	; (the cartridge's data from $B48D)
-RV_N1		equ ($ - rv_slots) / ROW_BYTES
+	align RV_SLOT
+rv_slots:	ds ($B48D - $) / RV_SLOT * RV_SLOT	; (the cartridge's data from $B48D)
+RV_N1		equ ($ - rv_slots) / RV_SLOT
 	display "free before the cartridge's data: ",$B48D - $
 	org rv_slots			; the start's code, the slots' room till it has run
 	else
@@ -419,9 +421,6 @@ start:
 	call tk_make			; the tank's frames with a mask
 	xor a				; (the lines' colour's patterns: rl_banks)
 	call rl_cache
-	call ay_tables			; the AY's tones (sound_ay.asm), quiet
-	call ay_off
-	call ay_resend
 	call rv_init			; (render48.asm: the lines' ring)
 	RND_START
 	ld a,1				; PAL
@@ -605,7 +604,9 @@ random_columns:
 	include "display_hits.asm"
 	include "sprites.asm"
 	include "panel_pn.asm"
+	ifndef PN_NO_AY
 	include "sound_ay.asm"
+	endif
 
 ; The standard's settings: PAL only
 tv_setup:
@@ -1103,8 +1104,9 @@ collide:
 	include "sp_tank.asm"		; (render.asm's: bank 0 in only)
 	endif
 	ifdef PN_48K
-rv_slots0:	ds ($10000 - $) / ROW_BYTES * ROW_BYTES	; (render48.asm: the lines' ring's)
-RV_N0		equ ($ - rv_slots0) / ROW_BYTES
+	align RV_SLOT
+rv_slots0:	ds ($10000 - $) / RV_SLOT * RV_SLOT	; (render48.asm: the lines' ring's)
+RV_N0		equ ($ - rv_slots0) / RV_SLOT
 	endif
 	display "bank 0 end: ",$
 	assert $ <= $10000
@@ -1130,10 +1132,12 @@ pic_show:	ds 1			; a picture drawn, to be shown at the next INT (main_frame)
 pn_dirty_b:	ds 1			; the panel to be copied to B whole (pic_two.asm)
 	endif
 pic_phase:	ds 1			; the picture: PIC_NEED, PIC_READY
+	ifndef PN_NO_AY
 ay_regs:	ds AYR			; ay_frame: the AY's tones (ay_out's order; sound_ay.asm)
 ay_mask:	ds 1			; (ay_tones.asm's: the channels on the AY)
 ay_ftab:	ds 2			; (ay_tones.asm: PAL's or NTSC's)
 ay_fpal:	ds 256			; the AY's tones: N's fraction by AUDF (ay_tables)
+	endif
 pl_trim:	ds 25 * 4		; the players' frames: their first row's picture, the rows
 	assert high pl_trim == high (pl_trim + 25 * 4 - 1)	; above it, the rows (render_init.asm)
 	align 256
