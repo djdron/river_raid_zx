@@ -19,6 +19,11 @@
 #                 (8192 bytes)
 # make tap-rom    build/river_raid_rom.tap: the same with your ROM on it: yours only
 #                 (tools/rom2tap.py River_Raid.rom river_raid.tap: the ROM added to a tape)
+# make tap48      build/river_raid48.tap: the ZX Spectrum 48K's (work in progress: black and white,
+#                 no sound): LOAD "", then the cartridge from the tape as make tap's (unpack.asm's
+#                 48K part); make tap48-rom: with your ROM on it, yours only
+# make check48    the 48K's run on Xpeccy+'s ZX Spectrum 48K, then its tape with your ROM played
+#                 there
 # make check128   check's run on Xpeccy+'s ZX Spectrum 128K (its contention), then the tape with
 #                 your ROM played there (its 128K ROMs), then fast loaded at 7 MHz (the turbo
 #                 build's)
@@ -38,9 +43,11 @@ TURBO_TAPE_ASM = $(SJASMPLUS) --nologo --msg=war -i. -i.. -DTAPE -DBUILD_TURBO -
 
 # the 48K build (cfg.inc: BUILD_48K; work in progress), its check's banks
 Z48 := build/z48/build
+Z48_TAPE := build/z48_tape/build
+Z48_TAPE_ASM = $(SJASMPLUS) --nologo --msg=war -i. -i.. -DBUILD_48K -DTAPE --outprefix=build/z48_tape/
 Z48_ASM = $(SJASMPLUS) --nologo --msg=war -i. -i.. -DBUILD_48K -DTEST --outprefix=build/z48/
 
-all: build/river_raid.scl tap
+all: build/river_raid.scl tap tap48
 
 z48: $(SOURCES)
 	@mkdir -p $(Z48)
@@ -67,6 +74,16 @@ $(Z128)/pn_packed.bin: $(SOURCES)
 
 tap: $(Z128)/pn_packed.bin $(TURBO_TAPE)/pn_packed.bin tools/mktap.py tools/pndetect.py
 	python3 tools/mktap.py $(Z128) $(TURBO_TAPE) build/river_raid.tap
+
+tap48: $(Z48_TAPE)/pn_packed.bin tools/mktap.py
+	python3 tools/mktap.py $(Z48_TAPE) build/river_raid48.tap
+
+tap48-rom: $(Z48_TAPE)/pn_packed.bin tools/mktap.py $(ROM)
+	python3 tools/mktap.py $(Z48_TAPE) build/river_raid48_rom.tap $(ROM)
+
+$(Z48_TAPE)/pn_packed.bin: $(SOURCES)
+	@mkdir -p $(Z48_TAPE)
+	$(Z48_TAPE_ASM) --sym=$(Z48_TAPE)/game.sym river_raid.asm
 
 tap-rom: $(Z128)/pn_packed.bin $(TURBO_TAPE)/pn_packed.bin tools/mktap.py tools/pndetect.py $(ROM)
 	python3 tools/mktap.py $(Z128) $(TURBO_TAPE) build/river_raid_rom.tap $(ROM)
@@ -96,6 +113,10 @@ check128: build/pn_page2.bin build/tools/pncheck tap-rom
 	build/tools/pncheck -tap build/river_raid_rom.tap $(Z128) 16000 build/check_tap.ppm
 	PNTAPEFLASH=1 PNTURBO=2 build/tools/pncheck -tap build/river_raid_rom.tap $(TURBO_TAPE) 1500 build/check_tap_turbo.ppm
 
+check48: z48 build/tools/pncheck tap48-rom
+	PNMACHINE=ZX48 build/tools/pncheck $(ROM) $(Z48) $(FRAMES) build/check48.ppm
+	PNMACHINE=ZX48 build/tools/pncheck -tap build/river_raid48_rom.tap $(Z48_TAPE) 9000 build/check_tap48.ppm
+
 # make turbo: the turbo build (on make's disk too: RIVERRAT, loaded at 7 MHz or more) and its
 # check's banks;
 # make check-turbo: its run on Xpeccy+'s Pentagon 1024 SL and Scorpion ZS 256 Turbo+ at 7 MHz
@@ -112,4 +133,4 @@ check-turbo: $(TURBO)/pn_page2.bin build/tools/pncheck
 clean:
 	rm -rf build
 
-.PHONY: all trd-rom check tap tap-rom check128 turbo check-turbo clean
+.PHONY: all trd-rom check tap tap-rom tap48 tap48-rom check48 check128 turbo check-turbo clean

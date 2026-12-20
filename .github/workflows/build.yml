@@ -1,6 +1,7 @@
 # Builds the Next's river_raid.nex, TS-Conf's river_raid.spg (for Wild Commander) and the
 # Pentagon's river_raid.scl (a TR-DOS disk image without the cartridge) and the ZX Spectrum 128K's
-# river_raid.tap (a tape without it) on every push and keeps them
+# river_raid.tap (a tape without it) and the ZX Spectrum 48K's river_raid48.tap (work in progress:
+# no colours, no sound) on every push and keeps them
 # as artifacts. The checks need a ROM, which is not
 # in the repository, so they are run locally (make check).
 name: build
@@ -39,4 +40,8 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           path: src/pentagon/build/river_raid.tap
+          archive: false
+      - uses: actions/upload-artifact@v7
+        with:
+          path: src/pentagon/build/river_raid48.tap
           archive: false

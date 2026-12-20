@@ -480,14 +480,16 @@ int runTape(int argc, char **argv) {
 	if (argc < 6) { std::fprintf(stderr, "usage: pncheck -tap <game.tap> <build dir> <frames> <picture.ppm>\n"); return 2; }
 	const std::string dir = argv[3];
 	symFile = "/game.sym";
-	const long frameTicks = 70908;
+	// PNMACHINE=ZX48: the 48K's tape (make tap48-rom) on Xpeccy+'s ZX Spectrum 48K, LOAD "" typed
+	const long frameTicks = kZx48 ? 69888 : 70908;
 	Computer *comp = compCreate();
-	if (!compSetHardware(comp, "ZX128")) { std::fprintf(stderr, "no ZX128 core\n"); return 1; }
+	if (!compSetHardware(comp, kZx48 ? "ZX48" : "ZX128")) { std::fprintf(stderr, "no %s core\n", kZx48 ? "ZX48" : "ZX128"); return 1; }
 	compSetBaseFrq(comp, 3.5);
 	memSetSize(comp->mem, MEM_128K, MEM_32K);
-	setZx128(comp, true);
+	if (kZx48) setZx48(comp); else setZx128(comp, true);
 	const char *roms[2] = {"128-0.rom", "128-1.rom"};
-	for (int i = 0; i < 2; i++) {
+	if (kZx48) roms[0] = "48.rom";
+	for (int i = 0; i < (kZx48 ? 1 : 2); i++) {
 		std::vector<uint8_t> r;
 		const std::string path = std::string("../../deps/xpeccy-plus/config/roms/") + roms[i];
 		if (!readFile(path, r) || r.size() < 0x4000) { std::fprintf(stderr, "cannot read %s\n", path.c_str()); return 2; }
@@ -496,7 +498,7 @@ int runTape(int argc, char **argv) {
 	kbd_set_type(comp->keyb, KBD_SPECTRUM);
 	for (int i = 0; i < 8; i++) comp->keyb->map[i] = -1;
 	if (loadTAP(comp, argv[2], 0) != ERR_OK) { std::fprintf(stderr, "cannot read %s\n", argv[2]); return 2; }
-	compReset(comp, RES_128);
+	compReset(comp, kZx48 ? RES_DEFAULT : RES_128);
 	comp->keyb->scanmask = 0;
 	// PNTAPEFLASH: the ROM's loading trapped (an emulator's fast loading: the blocks read at
 	// once), the turbo (PNTURBO) on from the start: the tape's speed test sees it
@@ -519,8 +521,14 @@ int runTape(int argc, char **argv) {
 		const long fr = long(comp->tickTotal / frameTicks);
 		if (typeFrom < 0 && comp->keyb->scanmask == 0xFF) typeFrom = fr + 100;
 		for (int i = 0; i < 8; i++) comp->keyb->map[i] = -1;
-		if (typeFrom >= 0 && fr >= typeFrom && fr < typeFrom + 4) comp->keyb->map[1] &= ~0x01;   // Enter: Tape Loader
-		if (typeFrom >= 0 && fr == typeFrom + 30 && !playing++) tapPlay(comp->tape);
+		if (kZx48 && typeFrom >= 0) {   // LOAD "" Enter: J, Symbol Shift + P twice, Enter (a key a while each)
+			const long k = fr - typeFrom;
+			if (k >= 0 && k < 4) comp->keyb->map[1] &= ~0x08;
+			if ((k >= 10 && k < 14) || (k >= 20 && k < 24)) { comp->keyb->map[0] &= ~0x02; comp->keyb->map[2] &= ~0x01; }
+			if (k >= 30 && k < 34) comp->keyb->map[1] &= ~0x01;
+		}
+		else if (typeFrom >= 0 && fr >= typeFrom && fr < typeFrom + 4) comp->keyb->map[1] &= ~0x01;   // Enter: Tape Loader
+		if (typeFrom >= 0 && fr == typeFrom + (kZx48 ? 40 : 30) && !playing++) tapPlay(comp->tape);
 		compExec(comp);
 		const uint16_t pc = comp->cpu->regPC;
 		const bool ram8 = comp->mem->map[0x80].type == MEM_RAM;
@@ -1559,9 +1567,10 @@ int main(int argc, char **argv) {
 	{ std::printf("the lines new since the picture before:"); for (int i = 0; i <= 40; i++) if (scrollHist[i]) std::printf(" %d%s: %ld", i, i == 40 ? "+" : "", scrollHist[i]); std::printf("\n"); }
 	if (ringSumN) std::printf("the newest 161 lines' code: up to %d bytes, on average %ld; %ld of %ld new lines at 7K or more, %ld at 8K or more\n", ringSumMax, ringSumTotal / ringSumN, ringOver7k, ringSumN, ringOver8k);
 	if (spanN) std::printf("PNSPAN: from the INT to a %lld-%lld (%lld on average), a to b %lld-%lld (%lld on average), %ld times\n", spanIA[0], spanIA[2], spanIA[1] / spanN, spanAB[0], spanAB[2], spanAB[1] / spanN, spanN);
-	if (sprCalls) {
+	if (sprCalls || sprKindN[0] + sprKindN[1] + sprKindN[2] + sprKindN[4] + sprKindN[6] + sprKindN[7] + sprKindN[9]) {
 		static const char *const names[10] = { "the bullet", "the tank", "a player's (plane, shell, missile)", "", "an object 1 byte wide", "", "an object 3 wide", "an object 4 wide", "", "" };
-		std::printf("the sprites (spr_draw7): %ld calls, %.0f ticks each of their own; rv_draw's lists %.0f a picture\n", sprCalls, sprCallOwn / sprCalls, sprLists ? sprListT / sprLists : 0.);
+		{ double all = 0, n = 0; for (int k = 0; k < 10; k++) { all += sprKindT[k]; n += sprKindN[k]; }
+			std::printf("the sprites: %.1f a picture, %.0f ticks a picture (.drawn to the next); spr_draw7: %ld calls, %.0f ticks each of their own; rv_draw's lists %.0f a picture\n", bmPics ? n / bmPics : 0., bmPics ? all / bmPics : 0., sprCalls, sprCalls ? sprCallOwn / sprCalls : 0., sprLists ? sprListT / sprLists : 0.); }
 		for (int k = 0; k < 10; k++) if (sprKindN[k]) std::printf("  %s: %ld, %.0f ticks each (%.0f before its first row), %.1f rows, %.0f a row\n", names[k][0] ? names[k] : ("width " + std::to_string(k - 3)).c_str(), sprKindN[k], sprKindT[k] / sprKindN[k], sprKindSet[k] / sprKindN[k], sprKindRows[k] / sprKindN[k], (sprKindT[k] - sprKindSet[k]) / std::max(sprKindRows[k], 1.));
 	}
 	if (bmPics) std::printf("the beam (by bands): %ld pictures, %ld torn (the bottom from row %.0f on average, shown a frame later%s), %ld with a row changed as the beam showed it%s;\n  a row %.0f ticks on average, a band's up to %lld a row;\n"

@@ -9,6 +9,53 @@
 
 	includelua "lz_pack.lua"
 
+	ifdef PN_48K
+; The 48K's (-DBUILD_48K -DTAPE: tools/mktap.py's river_raid48.tap): loaded at UNPACK_AT (the
+; Atari's RAM's place, past BASIC's CLEAR 24575) and started there: bank 0's stream unpacked
+; (at $C000: no paging), the cartridge loaded (load_tap.asm's load_rom, bank 0's: at $A000-$BFFF;
+; its 6502 code at $A000-$B48C not used: the program's over it), then the program's stream
+; ($8000 to code_end: below $8000 in the file, its own output never reaching it); then the start
+UNPACK_AT	equ ATARI
+
+	lua pass3 ; luamc-ok
+	PN_RANGES = {{0xC000, 0x10000}, {0x8000, _c("code_end")}}
+	PN_OUT, PN_BYTES = {}, {}
+	for i, r in ipairs(PN_RANGES) do
+		PN_OUT[i] = lz_pack(r[1], r[2])
+		for a = r[1], r[2] - 1 do PN_BYTES[a] = sj.get_byte(a) end
+	end
+	endlua
+
+	org UNPACK_AT
+unpack:
+	ld hl,(packed)			; bank 0's
+	ld de,$C000
+	ld bc,0
+	call lz_stream
+	call load_rom			; the cartridge
+	ld hl,packed + 2		; the program's
+	ld de,$8000
+	ld bc,code_end
+	call lz_stream
+	jp start
+	include "lz_unpack.asm"
+	assert code_end <= $B48D
+
+packed:					; (the bank's stream's place, the program's stream, the bank's)
+	lua pass3 ; luamc-ok
+	local at = sj.current_address
+	local prog, bank = PN_OUT[2], PN_OUT[1]
+	sj.add_word(at + 2 + #prog)
+	for k = 1, #prog do sj.add_byte(prog[k]) end
+	for k = 1, #bank do sj.add_byte(bank[k]) end
+	local n = 2 + #prog + #bank
+	if at + 2 + #prog > 0x8000 then sj.error("river_raid48: the program's stream reaches $8000 (its own output)") end
+	if at + n > 0xC000 then sj.error("river_raid48: the file reaches $C000 (bank 0's output)") end
+	print(string.format("> packed (48K): $8000-$%04X into %d bytes, bank 0 into %d, the file $%04X-$%04X", _c("code_end"), #prog, #bank, _c("UNPACK_AT"), at + n))
+	sj.parse_line(string.format('\tsavebin "build/pn_packed.bin",$%04X,%d', _c("UNPACK_AT"), at + n - _c("UNPACK_AT")))
+	endlua
+	else
+
 UNPACK_AT	equ code_end - $2500	; (river_raid.asm: the program's end; the program's stream from past it: packed)
 UNPACKER	equ ATARI
 
@@ -126,3 +173,4 @@ packed:
 	if at + n > 0xC000 then sj.error("RIVERRAI.C reaches $C000 (bank 0's output)") end
 	sj.parse_line(string.format('\tsavebin "build/pn_packed.bin",$%04X,%d', _c("UNPACK_AT"), at + n - _c("UNPACK_AT")))
 	endlua
+	endif
