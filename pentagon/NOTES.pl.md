@@ -172,11 +172,10 @@ dowolnej chwili klatki, nigdy nie rozdarty.
   (`lm_*.asm`, `late_*.asm`), kod panelu do banku 3 (`panel_put.asm`), kod koloru (`colour_a.asm`,
   `AT_SLOTS` 32 × 65) i rysowanie sprite'ów (`spr_draw7`) do banku 7 za ekranem B. Bank 7: ekran B
   $C000-$DAFF, mapy $DB00, nieprzesunięte obrazki (`u1`, `u2`, `u4`, `ppl`, `pmis`), klatki czołgu,
-  `spr_draw7` ($EB18), kod koloru, ~200 bajtów wolnych.
+  `spr_draw7` ($EB18), kod koloru, ~90 bajtów wolnych.
 - **Linie rzeki** są wypisywane przez $C000 dla obu ekranów: `pd_rows` (na stronie $8000) wstawia
   pod $C000 bank 5, ekran A, dla linii A i zostawia bank 7 dla linii B; `LD SP` bloków to $C000 i
-  wyżej; ostatni blok idzie do `pd_end` (znów bank 7, `pp_end`). Według ekranu przełączanych jest
-  tylko 18 bloków linii koloru (`pt_swap`, ~5 300 taktów na cykl mniej niż wszystkie 178).
+  wyżej; ostatni blok idzie do `pd_end` (znów bank 7, `pp_end`). 18 bloków linii koloru jest w dwóch kopiach, po jednej na ekran (`at_rows`, `at_rows_b`: `at_go` skacze do kopii rysowanego ekranu; przełączanie ich stosu, `pt_swap`, kosztowało ~800 taktów na obraz).
   Przerwania w liniach są włączone: `irq_pic` odkłada tylko swój adres powrotu, w wypisywaną linię,
   a ramkę linii koloru potem znów robi się czarną.
 - **Sprite'y** są trzymane takie, jakie są, i przesuwane podczas rysowania (`spr_plain.asm`,
@@ -193,8 +192,7 @@ dowolnej chwili klatki, nigdy nie rozdarty.
   miejsca linii to stałe); zmienione pozycje są zaznaczane w `pn_bits` (8 bajtów, po bicie; igła to
   bit `pn_any`) i kopiowane do B przez `pn_copy` (bank 7), zanim B zostanie pokazany (`pic_flip`).
   Kopiowanie całego panelu (~24 500 taktów) dawało większość spóźnień.
-- **Cykl**: praca klatki, obraz, potem `gf_mid` czeka na INT przez `HALT` (w tym czasie bloki
-  następnego obrazu na jego ekran: `pic_next`) i pokazuje obraz. Po spóźnionym cyklu z 1 idą cykle z
+- **Cykl**: praca klatki, obraz, potem `gf_mid` czeka na INT przez `HALT` i pokazuje obraz. Po spóźnionym cyklu z 1 idą cykle z
   2 (coraz więcej, dopóki spóźnienia wracają: wycofanie); po `GF_TWOS` (8) z nich cykle z 2 na stałe
   (`GF_STAY`): równe 25 obrazów na sekundę tam, gdzie 50 się nie mieści, a nie 50 i 25 na zmianę.
   Nowy pomiar szybkości zaczyna od nowa.

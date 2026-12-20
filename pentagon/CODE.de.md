@@ -110,22 +110,21 @@ Bilder über die Seeds 1-27 des erfundenen Spielers: eine Route zeigt nur ihre e
 | $5B00-$5C00 | 5 | die IM-2-Tabelle (kein Schnee auf den Turbo-Maschinen); das JP des INT bei $5C5C |
 | $5C01-$5FFF | 5 | die Variablen und der Stack, wie im 128K-Build |
 | $6000-$7FFF | 5 | das RAM des Atari, seine Lücken wie im 128K-Build; `pp_rows` gebaut und ausgeführt bei $6B00 (sein $0B00-$0FFF) |
-| $8000-$89CD | 2 | das Programm: `char_put` ($83D9), `pic_next` ($8356), `pic_flip` ($8370), `pd_rows` ($844A), `pd_end`, `irq_pic`; `ov_exp2` ($8500); `pn_bits`, `sd_sp` und die Tabellen von `spr_draw7` ($87C4); `sx_dot` ($8800), `ay_noise` ($8900) |
+| $8000-$89CD | 2 | das Programm: `char_put` ($83BF), `pic_flip` ($8356), `pd_rows` ($8444), `pd_end`, `irq_pic`; `ov_exp2` ($8500); `pn_bits`, `sd_sp` und die Tabellen von `spr_draw7` ($87C4); `sx_dot` ($8800), `ay_noise` ($8900) |
 | $89CE-$8A76 | 2 | der späte Code |
 | $8A77-$B3FF | 2 | der Code der Flusszeilen (der Ring, `ln_ring`, 10 633 Bytes); davor dort Code und Tabellen des Starts ($89CE-$9344) |
 | $B400-$B48C | 2 | die Variablen der Farbe (`AT_V`) |
 | $B48D-$BFFF | 2 | die Daten des Moduls |
-| $C000-$FFCB | 0 | das Spiel, wie im 128K-Build: `gf_mid` ($FAFD), `int_init` ($FBB3), `collide` ($FD7C), `ds_obj` ($FEE8), `sp_tank` ($FF9B) |
+| $C000-$FFC6 | 0 | das Spiel, wie im 128K-Build: `gf_mid` ($FAFD), `int_init` ($FBAE), `collide` ($FD77), `ds_obj` ($FEE3), `sp_tank` ($FF96) |
 | $C000-$DAFF | 7 | Bildschirm B |
 | $DB00-$EB17 | 7 | `sm_map1/2/4` (das v jeder Zeile), die nicht verschobenen Bilder: `u1` ($DE00), `u2`, `u4`, `ppl`, `pmis`, die Frames des Panzers (`TK_AT`, $E638: 6 Bytes je Zeile, beide Paritäten) |
-| $EB18-$FF37 | 7 | `spr_draw7` (`spr_plain.asm`), der Code der Farbe (`AT_CODE` $F3A9, `at_rows`), `pic_draw7` ($F57C, `pp_end`), `pn_copy` ($F648), `pt_swap` ($F701), `AT_SLOTS` ($F718, 32 × 65) |
+| $EB18-$FFA7 | 7 | `spr_draw7` (`spr_plain.asm`), der Code der Farbe (`AT_CODE` $F3A9, `at_rows`, `at_rows_b`), `pic_draw7` ($F60C, `pp_end`), `pn_copy` ($F6DD), `AT_SLOTS` ($F788, 32 × 65) |
 | $C000-$DDFF, $F000- | 4 | der Zeilenbauer (`lm_*.asm`, `late_*.asm`: `cl_line` $C61A, `cq_pieces` $CE00, `cq_road` $D100, `dk_tab` $DD00); der Code der Farbe und des Starts (`at_make` $F000) |
 | $C000- | 3 | `pn_wfont`, `pn_wofont`, der Code der Anzeige (`panel_put.asm`: `pc_char` $C800) |
 | $C000-$F91B | 1 | die Dekorationen, wie im 128K-Build |
 
 Im Turbo-Build (zwei Bildschirme) ist der Zyklus die Arbeit des Frames, dann das Bild in den nicht
-gezeigten Bildschirm (`pic_draw7`, Bank 7), dann `gf_mid`: `LD B,(ints)`, `EI`, die Blöcke des
-nächsten Bildes auf seinen Bildschirm, wenn der Zyklus rechtzeitig ist (`pic_next`), `DI`, die INTs
+gezeigten Bildschirm (`pic_draw7`, Bank 7), dann `gf_mid`: `LD B,(ints)`, `DI`, die INTs
 geprüft, `EI`, `HALT`; dann zeigt `pic_flip` das Bild (vorher die geänderten Zeichen der Anzeige nach
 B kopiert: `pn_copy`), und der Zyklus ist verspätet, wenn ein INT vor dem `HALT` kam. Auf einen
 verspäteten Zyklus von 1 folgen Zyklen von 2 (jedes Mal mehr, solange Verspätungen wiederkommen:
@@ -364,7 +363,7 @@ Panzer, Flugzeug.
 | Datei | was |
 |---|---|
 | `cfg.inc` | Die Module des Builds: `PN_ONE_SCREEN` / `PN_TWO_SCREENS`, `PN_RING_C000` / `PN_RING_8000`, `PN_SPR_MOVED` / `PN_SPR_PLAIN`, `PN_DECO_MOVED`, `PN_COLOUR`; `BUILD_TURBO` wählt die des Turbo-Builds. |
-| `pic_two.asm` (Bank 7) | `pic_draw7`: das Bild in den nicht gezeigten Bildschirm (B, solange A gezeigt wird, sonst A): `pt_hi` und `spr_draw7.scr` nach dem Bildschirm, `pt_swap` (der Stack der 18 Blöcke der Farbzeilen danach), wenn er wechselte, `at_pic`, `irq_pic` als Handler des INT, `EI`, die Zeilen (`pd_rows`); bei `pp_end` der Rand der Farbzeilen wieder schwarz, `spr_draw7`, `pic_show`. `pic_next` (im Warten von `gf_mid`), `pic_flip` (beim INT: `pn_copy`, der gezeigte Bildschirm per `pn_7ffd`). `pn_copy`, `pn_char2`, `pn_cp2`: die Stelle der Nadel in B damals (`pn_bwas`) und jetzt, die markierten Positionen, jede aus A nach B in zwei einfachen Schleifen um das Ende der Zeichenzeile. |
+| `pic_two.asm` (Bank 7) | `pic_draw7`: das Bild in den nicht gezeigten Bildschirm (B, solange A gezeigt wird, sonst A): `pt_hi` und `spr_draw7.scr` nach dem Bildschirm, der Sprung von `at_go` nach `at_rows` oder `at_rows_b` (die 18 Blöcke der Farbzeilen, ein Satz je Bildschirm), `at_pic`, `irq_pic` als Handler des INT, `EI`, die Zeilen (`pd_rows`); bei `pp_end` der Rand der Farbzeilen wieder schwarz, `spr_draw7`, `pic_show`. `pic_flip` (beim INT: `pn_copy`, der gezeigte Bildschirm per `pn_7ffd`). `pn_copy`, `pn_char2`, `pn_cp2`: die Stelle der Nadel in B damals (`pn_bwas`) und jetzt, die markierten Positionen, jede aus A nach B in zwei einfachen Schleifen um das Ende der Zeichenzeile. |
 | `render.asm` (`PN_RING_8000`) | `pd_rows` (die Seite $8000): Bank 5 bei $C000 für die Zeilen von Bildschirm A, Bank 7 bleibt für die von B; `pd_end` (der des letzten Blocks: sein Stack der Wächter `pd_af`, Bank 7, `pp_end`); `irq_pic` (der INT in den Zeilen: nur seine Rücksprungadresse gepusht, `ints` + 1). |
 | `spr_plain.asm` (Bank 7, `SPR_DRAW_AT`) | `spr_draw7`: die Einträge von `spr_tab`, die Bilder nicht verschoben, die Interrupts aus (`.ei`: wie sie waren zurückgesetzt), SP in `sd_sp` gesichert. `.scr`: das erste Byte der Zeile im gezeichneten Bildschirm; `.fits`: der Code nach Breite und Verschiebung, B und C die Zeilen bis zum Ende des Zeichens und danach, SP das Bild. Einzelne und Jets `SP_ROW2` (`POP DE`, verschoben in E, D, A: rechts um n < 5, links um 8 − n), Doppelte `SP_ROW3` (`POP DE`, `DEC SP`, `POP AF`; AF' ein Teil des dritten), Vierfache `.w6` (3 `POP BC`, jedes Byte über `HT` per `SP_QB`), die Zeilen per `INC H`, `DJNZ`, `.nx` (das nächste Zeichen, zurück über `.nxj`), `.nxe` stellt den Stack zurück. Der Panzer `.tk`: seine Zeilen per `POP` (Maske m0-m2, Bild p0-p2), rechts (`.tkr`) oder links (`.tkl`) über die Schrittketten `.tsrm`, `.tsrp`, `.tslm`, `.tslp` (7 Bytes je Schritt, eine Seite, über ihr Low-Byte betreten), ihre Enden (`.tsrmj` …) zu den Schreibzugriffen nach seiner Stelle (`.tktab`: alles auf dem Bildschirm; jenseits des linken Rands die Bytes 1-3; jenseits des rechten 1-3 Bytes ab Spalte 31 rückwärts); `.tkd` die nächste Zeile. `.redge` ein Objekt jenseits des rechten Rands, `.rbe` das der Kugel. ~26 300 Takte je Bild (der Spieler mit voller Geschwindigkeit ab Brücke 50). |
 | `spr_plain_init.asm` | Die Bilder beim Start 1,5-mal so breit gemacht, nicht verschoben: `shapes_make`, `pl_make` (nach `u1`, `u2`, `u4`, `ppl`, `pmis`), `tk_make` (6 Bytes je Zeile: seine Maske und sein Bild, beide Paritäten, einen Punkt nach rechts), das v der Karten. |

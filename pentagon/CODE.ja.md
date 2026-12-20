@@ -98,20 +98,20 @@ Pentagon 移植版のコードを読みたい、あるいは速くしたい Z80 
 | $5B00-$5C00 | 5 | IM 2 テーブル（ターボ機にスノーはない）；INT の JP は $5C5C |
 | $5C01-$5FFF | 5 | 変数とスタック、128K ビルドと同じ |
 | $6000-$7FFF | 5 | Atari の RAM、その穴は 128K ビルドと同じ；`pp_rows` は $6B00 で作られ実行される（その $0B00-$0FFF） |
-| $8000-$89CD | 2 | プログラム：`char_put`（$83D9）、`pic_next`（$8356）、`pic_flip`（$8370）、`pd_rows`（$844A）、`pd_end`、`irq_pic`；`ov_exp2`（$8500）；`pn_bits`、`sd_sp` と `spr_draw7` の表（$87C4）；`sx_dot`（$8800）、`ay_noise`（$8900） |
+| $8000-$89CD | 2 | プログラム：`char_put`（$83BF）、`pic_flip`（$8356）、`pd_rows`（$8444）、`pd_end`、`irq_pic`；`ov_exp2`（$8500）；`pn_bits`、`sd_sp` と `spr_draw7` の表（$87C4）；`sx_dot`（$8800）、`ay_noise`（$8900） |
 | $89CE-$8A76 | 2 | 後期コード |
 | $8A77-$B3FF | 2 | 川のラインのコード（リング、`ln_ring`、10 633 バイト）；その前はここに起動のコードと表（$89CE-$9344） |
 | $B400-$B48C | 2 | 色の変数（`AT_V`） |
 | $B48D-$BFFF | 2 | カートリッジのデータ |
-| $C000-$FFCB | 0 | ゲーム、128K ビルドと同じ：`gf_mid`（$FAFD）、`int_init`（$FBB3）、`collide`（$FD7C）、`ds_obj`（$FEE8）、`sp_tank`（$FF9B） |
+| $C000-$FFC6 | 0 | ゲーム、128K ビルドと同じ：`gf_mid`（$FAFD）、`int_init`（$FBAE）、`collide`（$FD77）、`ds_obj`（$FEE3）、`sp_tank`（$FF96） |
 | $C000-$DAFF | 7 | 画面 B |
 | $DB00-$EB17 | 7 | `sm_map1/2/4`（各行の v）、ずらしていない画像：`u1`（$DE00）、`u2`、`u4`、`ppl`、`pmis`、戦車のフレーム（`TK_AT`、$E638：1 行 6 バイト、両方の偶奇） |
-| $EB18-$FF37 | 7 | `spr_draw7`（`spr_plain.asm`）、色のコード（`AT_CODE` $F3A9、`at_rows`）、`pic_draw7`（$F57C、`pp_end`）、`pn_copy`（$F648）、`pt_swap`（$F701）、`AT_SLOTS`（$F718、32 × 65） |
+| $EB18-$FFA7 | 7 | `spr_draw7`（`spr_plain.asm`）、色のコード（`AT_CODE` $F3A9、`at_rows`、`at_rows_b`）、`pic_draw7`（$F60C、`pp_end`）、`pn_copy`（$F6DD）、`AT_SLOTS`（$F788、32 × 65） |
 | $C000-$DDFF, $F000- | 4 | ライン組み立て（`lm_*.asm`、`late_*.asm`：`cl_line` $C61A、`cq_pieces` $CE00、`cq_road` $D100、`dk_tab` $DD00）；色と起動のコード（`at_make` $F000） |
 | $C000- | 3 | `pn_wfont`、`pn_wofont`、パネルのコード（`panel_put.asm`：`pc_char` $C800） |
 | $C000-$F91B | 1 | 装飾、128K ビルドと同じ |
 
-ターボビルド（画面 2 枚）のサイクルは、フレームの仕事、次に表示していない画面への画像（`pic_draw7`、バンク 7）、次に `gf_mid`：`LD B,(ints)`、`EI`、サイクルが間に合っていれば次の画像のブロックをその画面へ（`pic_next`）、`DI`、INT の確認、`EI`、`HALT`；それから `pic_flip` が画像を表示し（先にパネルの変わった文字を B へコピー：`pn_copy`）、`HALT` より前に INT が来ていればサイクルは遅れ。遅れた 1 フレームのサイクルの後は 2 フレームのサイクル（遅れが続く間は毎回増やす：バックオフ）、`GF_TWOS`（8）回を超えると以後ずっと（`GF_STAY`）。INT までのカウントとその速さの確認は画面 1 枚のビルドだけのもの。
+ターボビルド（画面 2 枚）のサイクルは、フレームの仕事、次に表示していない画面への画像（`pic_draw7`、バンク 7）、次に `gf_mid`：`LD B,(ints)`、`DI`、INT の確認、`EI`、`HALT`；それから `pic_flip` が画像を表示し（先にパネルの変わった文字を B へコピー：`pn_copy`）、`HALT` より前に INT が来ていればサイクルは遅れ。遅れた 1 フレームのサイクルの後は 2 フレームのサイクル（遅れが続く間は毎回増やす：バックオフ）、`GF_TWOS`（8）回を超えると以後ずっと（`GF_STAY`）。INT までのカウントとその速さの確認は画面 1 枚のビルドだけのもの。
 
 ## サイクル
 
@@ -309,7 +309,7 @@ OR）、`.b1`（弾：項目の 3 バイト、各ライン）。`.x3`、`.w3`、
 | ファイル | 内容 |
 |---|---|
 | `cfg.inc` | ビルドのモジュール：`PN_ONE_SCREEN` / `PN_TWO_SCREENS`、`PN_RING_C000` / `PN_RING_8000`、`PN_SPR_MOVED` / `PN_SPR_PLAIN`、`PN_DECO_MOVED`、`PN_COLOUR`；`BUILD_TURBO` がターボビルドのものを選ぶ。 |
-| `pic_two.asm`（バンク 7） | `pic_draw7`：表示していない画面への画像（A を表示中は B、そうでなければ A）：画面に合わせて `pt_hi` と `spr_draw7.scr`、画面が変わったら `pt_swap`（それに合わせて色の行の 18 ブロックのスタック）、`at_pic`、INT ハンドラーとして `irq_pic`、`EI`、行（`pd_rows`）；`pp_end` で色の行のボーダーを再び黒に、`spr_draw7`、`pic_show`。`pic_next`（`gf_mid` の待ちの中で）、`pic_flip`（INT で：`pn_copy`、表示する画面は `pn_7ffd` で）。`pn_copy`、`pn_char2`、`pn_cp2`：B での針の前の位置（`pn_bwas`）と今の位置、印の付いた位置、それぞれを文字行の終わりをはさむ 2 つの単純なループで A から B へ。 |
+| `pic_two.asm`（バンク 7） | `pic_draw7`：表示していない画面への画像（A を表示中は B、そうでなければ A）：画面に合わせて `pt_hi` と `spr_draw7.scr`、`at_go` から `at_rows` か `at_rows_b` へ飛ぶ（色の行の 18 ブロック、画面ごとに 1 組）、`at_pic`、INT ハンドラーとして `irq_pic`、`EI`、行（`pd_rows`）；`pp_end` で色の行のボーダーを再び黒に、`spr_draw7`、`pic_show`。`pic_flip`（INT で：`pn_copy`、表示する画面は `pn_7ffd` で）。`pn_copy`、`pn_char2`、`pn_cp2`：B での針の前の位置（`pn_bwas`）と今の位置、印の付いた位置、それぞれを文字行の終わりをはさむ 2 つの単純なループで A から B へ。 |
 | `render.asm`（`PN_RING_8000`） | `pd_rows`（$8000 のページ）：画面 A の行にはバンク 5 を $C000 に、B の行にはバンク 7 のまま；`pd_end`（最後のブロックの：そのスタックは番兵 `pd_af`、バンク 7、`pp_end`）；`irq_pic`（行の中の INT：戻りアドレスだけを積む、`ints` + 1）。 |
 | `spr_plain.asm`（バンク 7、`SPR_DRAW_AT`） | `spr_draw7`：`spr_tab` の項目、画像はずらしていない、割り込みオフ（`.ei`：元どおりに戻す）、SP は `sd_sp` に保存。`.scr`：描く画面での行の最初のバイト；`.fits`：幅とずらし量でコードを選ぶ、B と C は文字の終わりまでとその後の行数、SP は画像。シングルとジェット機は `SP_ROW2`（`POP DE`、E、D、A の中でずらす：n < 5 なら右へ n、そうでなければ左へ 8 − n）、ダブルは `SP_ROW3`（`POP DE`、`DEC SP`、`POP AF`；AF' に 3 バイト目の一部）、4 倍は `.w6`（3 回の `POP BC`、各バイトは `SP_QB` で `HT` を通す）、行は `INC H`、`DJNZ`、`.nx`（次の文字、`.nxj` から戻る）、`.nxe` がスタックを戻す。戦車 `.tk`：その行を `POP` で（マスク m0-m2、画像 p0-p2）、右へ（`.tkr`）か左へ（`.tkl`）ステップの連鎖 `.tsrm`、`.tsrp`、`.tslm`、`.tslp` で（1 ステップ 7 バイト、1 ページ、下位バイトで入る）、その終わり（`.tsrmj` …）は位置に応じた書き込みへ（`.tktab`：全部画面上；左端の外ならバイト 1-3；右端の外なら列 31 から戻って 1-3 バイト）；`.tkd` は次の行。`.redge` は右端を越える物体、`.rbe` は弾。画像 1 枚約 26 300 クロック（橋 50 から全速のプレイヤー）。 |
 | `spr_plain_init.asm` | 起動時に 1.5 倍の幅にした画像、ずらさない：`shapes_make`、`pl_make`（`u1`、`u2`、`u4`、`ppl`、`pmis` へ）、`tk_make`（1 行 6 バイト：マスクと画像、両方の偶奇、1 点右）、マップの v。 |

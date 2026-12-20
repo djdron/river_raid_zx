@@ -4,9 +4,9 @@
 ; (rows 0-159 from the top down, a block each: pp_rows; then the sprites), with the interrupts
 ; on in its rows (irq_pic: the INT's return the only thing pushed, into the row being pushed
 ; or its first byte's left, the border's black; the colours' rows' border put back after).
-; The blocks' and the colours' rows' stack (LD SP) by the screen: their high bytes' bit 7
-; (pt_swap); the sprites' rows by it (spr_draw7.scr); the panel (render.asm's in screen A)
-; copied to B when changed (pn_dirty_b)
+; The colours' rows' blocks by the screen (at_rows, at_rows_b: at_go's jump); the sprites'
+; rows by it (spr_draw7.scr); the panel (render.asm's in screen A) copied to B when changed
+; (pn_dirty_b)
 pic_draw7:
 	xor a				; (one drawn but not shown yet: this one over it)
 	ld (pic_show),a
@@ -20,9 +20,11 @@ pic_draw7:
 	ld c,a
 	ld (pt_hi),a
 	ld (spr_draw7.scr + 1),a
-	ld a,(pp_hi)
-	cp c
-	call nz,pt_swap
+	ld hl,at_rows			; the colours' rows' blocks by the screen (at_go's)
+	or a
+	jr z,1F
+	ld hl,at_rows_b
+1:	ld (at_go.to + 1),hl
 	ld (pc_sp),sp
 	call at_pic			; (the cells' rows' colours: colour_a.asm)
 	ld hl,0				; (pd_af, at_af: an INT's return may be there after)
@@ -214,36 +216,5 @@ pn_cp2:	ld a,h
 	ret
 
 
-; The blocks to the screen shown now (the next picture's once the INT shows this one: gf_mid's
-; wait, pic_next)
-pt_next:
-	ld a,(pn_7ffd)
-	and 8
-	rlca
-	rlca
-	rlca
-	rlca
-	ld c,a
-	ld a,(pp_hi)
-	cp c
-	ret z
-; The colours' rows' blocks' (at_rows') stack to the other screen (C: its high bit; pp_rows'
-; the same for both: render.asm's pd_rows)
-pt_swap:
-	ld a,c
-	ld (pp_hi),a
-	ld c,$80
-	ld hl,at_rows + 2
-	ld b,(CL_END - CL_TOP) / 8
-	ld de,8
-3:	ld a,(hl)
-	xor c
-	ld (hl),a
-	add hl,de
-	djnz 3B
-	ret
-
-
-pp_hi:		db 0			; the blocks' screen: $80 B, 0 A (pp_make's: A)
 pt_hi:		db 0			; the picture's
 pic_draw7_end:

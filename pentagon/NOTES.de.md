@@ -191,12 +191,11 @@ zerrissen.
   (`panel_put.asm`), der Farbcode (`colour_a.asm`, `AT_SLOTS` 32 × 65) und das Zeichnen der Sprites
   (`spr_draw7`) in Bank 7 hinter Bildschirm B. Bank 7: Bildschirm B $C000-$DAFF, die Karten $DB00,
   die unverschobenen Bilder (`u1`, `u2`, `u4`, `ppl`, `pmis`), die Frames des Panzers, `spr_draw7`
-  ($EB18), der Farbcode, ~200 Bytes frei.
+  ($EB18), der Farbcode, ~90 Bytes frei.
 - **Die Flusszeilen** werden für beide Bildschirme über $C000 geschrieben: `pd_rows` (in der Seite
   $8000) legt Bank 5, Bildschirm A, für die Zeilen von A nach $C000 und lässt Bank 7 für die von B;
   das `LD SP` der Blöcke ist $C000 und höher; der letzte Block geht nach `pd_end` (wieder Bank 7,
-  `pp_end`). Nach dem Bildschirm umgeschaltet werden nur die 18 Blöcke der Farbzeilen (`pt_swap`,
-  ~5 300 Takte pro Zyklus weniger als alle 178). Die Interrupts sind in den Zeilen an: `irq_pic`
+  `pp_end`). Die 18 Blöcke der Farbzeilen gibt es zweimal, einen Satz je Bildschirm (`at_rows`, `at_rows_b`: `at_go` springt in den des gezeichneten Bildschirms; ihren Stack umzuschalten, `pt_swap`, kostete ~800 Takte pro Bild). Die Interrupts sind in den Zeilen an: `irq_pic`
   legt nur seine Rücksprungadresse ab, in die gerade geschriebene Zeile, und der Rand der
   Farbzeilen wird danach wieder schwarz.
 - **Die Sprites** bleiben, wie sie sind, und werden beim Zeichnen verschoben (`spr_plain.asm`, die
@@ -216,8 +215,7 @@ zerrissen.
   `pn_bits` markiert (8 Bytes, je ein Bit; die Nadel ein Bit von `pn_any`) und von `pn_copy` (Bank 7)
   nach B kopiert, bevor B gezeigt wird (`pic_flip`). Das Kopieren der ganzen Anzeige (~24 500
   Takte) war der größte Teil der verspäteten Zyklen.
-- **Der Zyklus**: die Arbeit des Frames, das Bild, dann wartet `gf_mid` per `HALT` auf den INT
-  (inzwischen die Blöcke des nächsten Bildes auf seinen Bildschirm: `pic_next`) und zeigt das Bild.
+- **Der Zyklus**: die Arbeit des Frames, das Bild, dann wartet `gf_mid` per `HALT` auf den INT und zeigt das Bild.
   Auf einen verspäteten Zyklus von 1 folgen Zyklen von 2 (immer mehr, solange wieder verspätete
   kommen: das Zurückweichen); nach `GF_TWOS` (8) davon für immer Zyklen von 2 (`GF_STAY`):
   gleichmäßige 25 Bilder pro Sekunde, wo 50 nicht passen, nicht 50 und 25 im Wechsel. Eine neue

@@ -583,9 +583,6 @@ gf_mid:	ld a,(gf_one)
 	ld a,(ints)
 	ld b,a
 	ifdef PN_TWO_SCREENS
-	ei
-	or a				; (on time: the next picture's blocks to its screen now, in
-	call z,pic_next			; the wait, not in its cycle: render.asm)
 	di				; the next INT (EI, HALT: none missed between)
 	ld a,(ints)
 	cp b
@@ -1088,6 +1085,20 @@ K = 0					; as the river's (pp_make's): LD SP, the row's end; LD IY, the
 K = K + 1
 	edup
 	ifdef PN_TWO_SCREENS
+at_rows_b:				; the same for screen B (bank 7 at $C000: pic_draw7 picks)
+K = 0
+	dup (CL_END - CL_TOP) / 8
+	db $31
+	dw $D800 + 32 * CL_TOP / 8 + 31 + 32 * K
+	db $FD, $21
+	if K == (CL_END - CL_TOP) / 8 - 1
+	dw pd_rows
+	else
+	dw at_rows_b + 8 * (K + 1)
+	endif
+	db $E9
+K = K + 1
+	edup
 	include "pic_two.asm"
 	endif
 AT_SLOTS:				; (32 blocks' rows' code: at_init_slots' at the start)

@@ -106,22 +106,21 @@ samej grze: wolne cykle, ich pracę, ile zaoszczędziła każda zmiana.
 | $5B00-$5C00 | 5 | tablica IM 2 (maszyny turbo nie mają śniegu); JP przerwania pod $5C5C |
 | $5C01-$5FFF | 5 | zmienne i stos, jak w buildzie 128K |
 | $6000-$7FFF | 5 | RAM Atari, jego dziury jak w buildzie 128K; `pp_rows` tworzone i wykonywane pod $6B00 (jego $0B00-$0FFF) |
-| $8000-$89CD | 2 | program: `char_put` ($83D9), `pic_next` ($8356), `pic_flip` ($8370), `pd_rows` ($844A), `pd_end`, `irq_pic`; `ov_exp2` ($8500); `pn_bits`, `sd_sp` i tablice `spr_draw7` ($87C4); `sx_dot` ($8800), `ay_noise` ($8900) |
+| $8000-$89CD | 2 | program: `char_put` ($83BF), `pic_flip` ($8356), `pd_rows` ($8444), `pd_end`, `irq_pic`; `ov_exp2` ($8500); `pn_bits`, `sd_sp` i tablice `spr_draw7` ($87C4); `sx_dot` ($8800), `ay_noise` ($8900) |
 | $89CE-$8A76 | 2 | późny kod |
 | $8A77-$B3FF | 2 | kod linii rzeki (pierścień, `ln_ring`, 10 633 bajty); wcześniej tam kod i tablice startu ($89CE-$9344) |
 | $B400-$B48C | 2 | zmienne koloru (`AT_V`) |
 | $B48D-$BFFF | 2 | dane kartridża |
-| $C000-$FFCB | 0 | gra, jak w buildzie 128K: `gf_mid` ($FAFD), `int_init` ($FBB3), `collide` ($FD7C), `ds_obj` ($FEE8), `sp_tank` ($FF9B) |
+| $C000-$FFC6 | 0 | gra, jak w buildzie 128K: `gf_mid` ($FAFD), `int_init` ($FBAE), `collide` ($FD77), `ds_obj` ($FEE3), `sp_tank` ($FF96) |
 | $C000-$DAFF | 7 | ekran B |
 | $DB00-$EB17 | 7 | `sm_map1/2/4` (v każdej linii), nieprzesunięte obrazki: `u1` ($DE00), `u2`, `u4`, `ppl`, `pmis`, klatki czołgu (`TK_AT`, $E638: 6 bajtów na linię, obie parzystości) |
-| $EB18-$FF37 | 7 | `spr_draw7` (`spr_plain.asm`), kod koloru (`AT_CODE` $F3A9, `at_rows`), `pic_draw7` ($F57C, `pp_end`), `pn_copy` ($F648), `pt_swap` ($F701), `AT_SLOTS` ($F718, 32 × 65) |
+| $EB18-$FFA7 | 7 | `spr_draw7` (`spr_plain.asm`), kod koloru (`AT_CODE` $F3A9, `at_rows`, `at_rows_b`), `pic_draw7` ($F60C, `pp_end`), `pn_copy` ($F6DD), `AT_SLOTS` ($F788, 32 × 65) |
 | $C000-$DDFF, $F000- | 4 | budowniczy linii (`lm_*.asm`, `late_*.asm`: `cl_line` $C61A, `cq_pieces` $CE00, `cq_road` $D100, `dk_tab` $DD00); kod koloru i startu (`at_make` $F000) |
 | $C000- | 3 | `pn_wfont`, `pn_wofont`, kod panelu (`panel_put.asm`: `pc_char` $C800) |
 | $C000-$F91B | 1 | dekoracje, jak w buildzie 128K |
 
 W buildzie turbo (dwa ekrany) cykl to praca klatki, potem obraz w niewyświetlany ekran
-(`pic_draw7`, bank 7), potem `gf_mid`: `LD B,(ints)`, `EI`, bloki następnego obrazu na jego ekran,
-gdy cykl jest na czas (`pic_next`), `DI`, sprawdzenie INT, `EI`, `HALT`; potem `pic_flip` pokazuje
+(`pic_draw7`, bank 7), potem `gf_mid`: `LD B,(ints)`, `DI`, sprawdzenie INT, `EI`, `HALT`; potem `pic_flip` pokazuje
 obraz (najpierw zmienione znaki panelu kopiowane do B: `pn_copy`), a cykl jest spóźniony, jeśli INT
 przyszedł przed `HALT`. Po spóźnionym cyklu z 1 idą cykle z 2 (za każdym razem więcej, dopóki
 spóźnienia wracają: wycofanie), po `GF_TWOS` (8) z nich — na stałe (`GF_STAY`). Liczenie do INT i jego
@@ -352,7 +351,7 @@ rysowania: pocisk, rakieta, pocisk czołgu, 11 slotów, czołg, samolot.
 | plik | co |
 |---|---|
 | `cfg.inc` | Moduły buildu: `PN_ONE_SCREEN` / `PN_TWO_SCREENS`, `PN_RING_C000` / `PN_RING_8000`, `PN_SPR_MOVED` / `PN_SPR_PLAIN`, `PN_DECO_MOVED`, `PN_COLOUR`; `BUILD_TURBO` wybiera moduły buildu turbo. |
-| `pic_two.asm` (bank 7) | `pic_draw7`: obraz w niewyświetlany ekran (B, gdy wyświetlany jest A, inaczej A): `pt_hi` i `spr_draw7.scr` według ekranu, `pt_swap` (stos 18 bloków linii koloru według niego), gdy się zmienił, `at_pic`, `irq_pic` jako obsługa INT, `EI`, linie (`pd_rows`); przy `pp_end` ramka linii koloru znów czarna, `spr_draw7`, `pic_show`. `pic_next` (w czekaniu `gf_mid`), `pic_flip` (przy INT: `pn_copy`, wyświetlany ekran przez `pn_7ffd`). `pn_copy`, `pn_char2`, `pn_cp2`: miejsce wskazówki w B wtedy (`pn_bwas`) i teraz, oznaczone pozycje, każda z A do B w dwóch prostych pętlach wokół końca wiersza znaków. |
+| `pic_two.asm` (bank 7) | `pic_draw7`: obraz w niewyświetlany ekran (B, gdy wyświetlany jest A, inaczej A): `pt_hi` i `spr_draw7.scr` według ekranu, skok `at_go` do `at_rows` lub `at_rows_b` (18 bloków linii koloru, kopia na ekran), `at_pic`, `irq_pic` jako obsługa INT, `EI`, linie (`pd_rows`); przy `pp_end` ramka linii koloru znów czarna, `spr_draw7`, `pic_show`. `pic_flip` (przy INT: `pn_copy`, wyświetlany ekran przez `pn_7ffd`). `pn_copy`, `pn_char2`, `pn_cp2`: miejsce wskazówki w B wtedy (`pn_bwas`) i teraz, oznaczone pozycje, każda z A do B w dwóch prostych pętlach wokół końca wiersza znaków. |
 | `render.asm` (`PN_RING_8000`) | `pd_rows` (strona $8000): bank 5 pod $C000 dla linii ekranu A, bank 7 zostawiony dla linii B; `pd_end` (ostatniego bloku: jego stos to strażnik `pd_af`, bank 7, `pp_end`); `irq_pic` (INT w liniach: odkładany tylko jego adres powrotu, `ints` + 1). |
 | `spr_plain.asm` (bank 7, `SPR_DRAW_AT`) | `spr_draw7`: wpisy `spr_tab`, obrazki nieprzesunięte, przerwania wyłączone (`.ei`: przywracane, jak były), SP zapisany w `sd_sp`. `.scr`: pierwszy bajt linii w rysowanym ekranie; `.fits`: kod według szerokości i przesunięcia, B i C to linie do końca znaku i po nim, SP to obrazek. Pojedyncze i odrzutowce `SP_ROW2` (`POP DE`, przesunięcie w E, D, A: w prawo o n < 5, w lewo o 8 − n), podwójne `SP_ROW3` (`POP DE`, `DEC SP`, `POP AF`; AF' to część trzeciego), poczwórne `.w6` (3 `POP BC`, każdy bajt przez `HT` według `SP_QB`), linie przez `INC H`, `DJNZ`, `.nx` (następny znak, z powrotem przez `.nxj`), `.nxe` przywraca stos. Czołg `.tk`: jego linie przez `POP` (maska m0-m2, obrazek p0-p2), w prawo (`.tkr`) lub w lewo (`.tkl`) łańcuchami kroków `.tsrm`, `.tsrp`, `.tslm`, `.tslp` (7 bajtów na krok, jedna strona, wejście po młodszym bajcie), ich końce (`.tsrmj` …) do zapisów według jego miejsca (`.tktab`: wszystko na ekranie; za lewą krawędzią bajty 1-3; za prawą 1-3 bajty od kolumny 31 wstecz); `.tkd` następna linia. `.redge` obiekt za prawą krawędzią, `.rbe` pocisk. ~26 300 taktów na obraz (gracz z pełną prędkością od mostu 50). |
 | `spr_plain_init.asm` | Obrazki poszerzone 1,5 raza przy starcie, nieprzesunięte: `shapes_make`, `pl_make` (do `u1`, `u2`, `u4`, `ppl`, `pmis`), `tk_make` (6 bajtów na linię: maska i obrazek, obie parzystości, o punkt w prawo), v map. |

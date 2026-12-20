@@ -190,12 +190,11 @@ nunca cortada.
   (`colour_a.asm`, `AT_SLOTS` 32 × 65) y el dibujo de los sprites (`spr_draw7`) al banco 7 tras la
   pantalla B. Banco 7: la pantalla B $C000-$DAFF, los mapas $DB00, las imágenes sin desplazar
   (`u1`, `u2`, `u4`, `ppl`, `pmis`), los fotogramas del tanque, `spr_draw7` ($EB18), el código de
-  color, ~200 bytes libres.
+  color, ~90 bytes libres.
 - **Las líneas del río** se escriben a través de $C000 para ambas pantallas: `pd_rows` (en la
   página $8000) pone el banco 5, la pantalla A, en $C000 para las líneas de A y deja el banco 7 para
   las de B; los `LD SP` de los bloques son de $C000 en adelante; el último bloque va a `pd_end`
-  (otra vez el banco 7, `pp_end`). Por pantalla solo se cambian los 18 bloques de las líneas de color
-  (`pt_swap`, ~5 300 ciclos por ciclo menos que los 178). Las interrupciones en las líneas están
+  (otra vez el banco 7, `pp_end`). Los 18 bloques de las líneas de color están dos veces, un juego por pantalla (`at_rows`, `at_rows_b`: `at_go` salta al de la pantalla dibujada; cambiar su pila, `pt_swap`, costaba ~800 ciclos por imagen). Las interrupciones en las líneas están
   encendidas: `irq_pic` solo mete en la pila su retorno, en la línea que se escribe, y el borde de
   las líneas de color se vuelve a poner negro después.
 - **Los sprites** se guardan tal cual y se desplazan al dibujarlos (`spr_plain.asm`, las
@@ -214,8 +213,7 @@ nunca cortada.
   `pn_bits` (8 bytes, un bit cada una; la aguja un bit de `pn_any`) y `pn_copy` (banco 7) las copia a
   B antes de que se muestre B (`pic_flip`). Copiar el panel entero (~24 500 ciclos) era la mayor
   parte de los ciclos tardíos.
-- **El ciclo**: el trabajo del fotograma, la imagen, luego `gf_mid` espera la INT con `HALT`
-  (mientras, los bloques de la próxima imagen a su pantalla: `pic_next`) y muestra la imagen. A un
+- **El ciclo**: el trabajo del fotograma, la imagen, luego `gf_mid` espera la INT con `HALT` y muestra la imagen. A un
   ciclo de 1 tardío le siguen ciclos de 2 (cada vez más mientras siguen llegando tardíos: el
   retroceso); tras `GF_TWOS` (8) de ellos, ciclos de 2 para siempre (`GF_STAY`): 25 imágenes por
   segundo constantes donde 50 no caben, no 50 y 25 alternados. Una nueva medida de la velocidad

@@ -187,12 +187,11 @@ niente raggio, niente attesa, un'immagine in qualunque momento del fotogramma, m
   pannello nel banco 3 (`panel_put.asm`), il codice dei colori (`colour_a.asm`, `AT_SLOTS` 32 × 65) e
   il disegno degli sprite (`spr_draw7`) nel banco 7 dopo lo schermo B. Banco 7: lo schermo B
   $C000-$DAFF, le mappe $DB00, le immagini non spostate (`u1`, `u2`, `u4`, `ppl`, `pmis`), i
-  fotogrammi del carro, `spr_draw7` ($EB18), il codice dei colori, ~200 byte liberi.
+  fotogrammi del carro, `spr_draw7` ($EB18), il codice dei colori, ~90 byte liberi.
 - **Le righe del fiume** sono scritte tramite $C000 per entrambi gli schermi: `pd_rows` (nella
   pagina $8000) mette il banco 5, lo schermo A, a $C000 per le righe di A e tiene il banco 7 per
   quelle di B; gli `LD SP` dei blocchi sono da $C000 in su; l'ultimo blocco va a `pd_end` (di nuovo
-  il banco 7, `pp_end`). Per schermo si cambiano solo i 18 blocchi delle righe di colore (`pt_swap`,
-  ~5 300 cicli a ciclo meno di tutti i 178). Gli interrupt nelle righe sono accesi: `irq_pic` mette
+  il banco 7, `pp_end`). I 18 blocchi delle righe di colore ci sono due volte, una serie per schermo (`at_rows`, `at_rows_b`: `at_go` salta in quella dello schermo disegnato; cambiarne lo stack, `pt_swap`, costava ~800 cicli a immagine). Gli interrupt nelle righe sono accesi: `irq_pic` mette
   sullo stack solo il suo ritorno, nella riga in scrittura, e il bordo delle righe di colore è
   rifatto nero dopo.
 - **Gli sprite** sono tenuti come sono e spostati mentre si disegnano (`spr_plain.asm`, gli
@@ -211,8 +210,7 @@ niente raggio, niente attesa, un'immagine in qualunque momento del fotogramma, m
   `pn_bits` (8 byte, un bit ciascuna; la lancetta un bit di `pn_any`) e copiate in B da `pn_copy`
   (banco 7) prima che B sia mostrato (`pic_flip`). Copiare il pannello intero (~24 500 cicli) era la
   maggior parte dei cicli in ritardo.
-- **Il ciclo**: il lavoro del fotogramma, l'immagine, poi `gf_mid` attende l'INT con `HALT` (intanto
-  i blocchi della prossima immagine sul suo schermo: `pic_next`) e mostra l'immagine. A un ciclo di 1
+- **Il ciclo**: il lavoro del fotogramma, l'immagine, poi `gf_mid` attende l'INT con `HALT` e mostra l'immagine. A un ciclo di 1
   in ritardo seguono cicli di 2 (sempre di più mentre ne arrivano altri in ritardo: il
   ripiegamento); dopo `GF_TWOS` (8) di essi, cicli di 2 per sempre (`GF_STAY`): 25 immagini al
   secondo regolari dove 50 non ci stanno, non 50 e 25 alternati. Una nuova misura della velocità

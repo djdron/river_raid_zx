@@ -46,13 +46,14 @@ at_pic:
 	ret
 
 ; In colour, before the river's rows (pic_draw's; at_rows' last: then pic_draw's pd_rows): the
-; colours' rows as the river's (at_rows), BC AT_LAND's, AF AT_WATER's
+; colours' rows as the river's (at_rows; PN_TWO_SCREENS: at_rows_b for screen B, pic_draw7's), BC
+; AT_LAND's, AF AT_WATER's
 at_go:
 	ld hl,(at_first)
 	ld bc,AT_LAND * $101
 	ld sp,at_af
 	pop af
-	jp at_rows
+.to	jp at_rows
 
 ; The river's attributes once: all 0 (a black picture's, colour's), white paper (black and
 ; white's) (A: at_state's new)

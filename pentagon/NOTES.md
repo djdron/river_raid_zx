@@ -167,12 +167,10 @@ picture any time in the frame, never torn.
   bank 4 (`lm_*.asm`, `late_*.asm`), the panel's code to bank 3 (`panel_put.asm`), the colours'
   code (`colour_a.asm`, `AT_SLOTS` 32 × 65) and the sprites' drawing (`spr_draw7`) into bank 7
   past screen B. Bank 7: screen B $C000-$DAFF, the maps $DB00, the pictures unmoved (`u1`, `u2`,
-  `u4`, `ppl`, `pmis`), the tank's frames, `spr_draw7` ($EB18), the colours' code, ~200 bytes
-  free.
+  `u4`, `ppl`, `pmis`), the tank's frames, `spr_draw7` ($EB18), the colours' code, ~90 bytes free.
 - **The river's rows** are pushed through $C000 for both screens: `pd_rows` (in the page $8000)
   puts bank 5, screen A, at $C000 for A's rows and keeps bank 7 for B's; the blocks' `LD SP` are
-  $C000 and on; the last block goes to `pd_end` (bank 7 again, `pp_end`). Only the colours'
-  rows' 18 blocks are switched by the screen (`pt_swap`, ~5 300 ticks a cycle less than all 178).
+  $C000 and on; the last block goes to `pd_end` (bank 7 again, `pp_end`). The colours' rows' 18 blocks are there twice, one set for each screen (`at_rows`, `at_rows_b`: `at_go` jumps into the one of the screen drawn; switching their stack instead, `pt_swap`, cost ~800 ticks a picture).
   The interrupts are on in the rows: `irq_pic` pushes only its return, into the row being pushed,
   and the colours' rows' border is made black again after.
 - **The sprites** are kept as they are and moved while drawn (`spr_plain.asm`, the interrupts off
@@ -189,8 +187,7 @@ picture any time in the frame, never torn.
   `INC D`, the rows' places constants); the positions changed are marked in `pn_bits` (8 bytes,
   a bit each; the needle a bit of `pn_any`) and copied to B by `pn_copy` (bank 7), before B is
   shown (`pic_flip`). Copying the whole panel (~24 500 ticks) was most of the late cycles.
-- **The cycle**: the frame's work, the picture, then `gf_mid` waits for the INT by `HALT` (the next
-  picture's blocks to its screen meanwhile: `pic_next`) and shows the picture. A late cycle of 1
+- **The cycle**: the frame's work, the picture, then `gf_mid` waits for the INT by `HALT` and shows the picture. A late cycle of 1
   is followed by cycles of 2 (more and more of them while late ones come again: the back-off);
   past `GF_TWOS` (8) of them cycles of 2 for good (`GF_STAY`): a steady 25 pictures a second
   where 50 do not fit, not 50 and 25 in turn. The speed measured again starts over.

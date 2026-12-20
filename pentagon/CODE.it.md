@@ -110,22 +110,21 @@ lente sui semi 1-27 del giocatore inventato: un percorso mostra solo le sue.
 | $5B00-$5C00 | 5 | la tabella IM 2 (niente neve sulle macchine turbo); il JP dell'INT a $5C5C |
 | $5C01-$5FFF | 5 | le variabili e lo stack, come nella build 128K |
 | $6000-$7FFF | 5 | la RAM dell'Atari, i suoi buchi come nella build 128K; `pp_rows` costruite ed eseguite a $6B00 (il suo $0B00-$0FFF) |
-| $8000-$89CD | 2 | il programma: `char_put` ($83D9), `pic_next` ($8356), `pic_flip` ($8370), `pd_rows` ($844A), `pd_end`, `irq_pic`; `ov_exp2` ($8500); `pn_bits`, `sd_sp` e le tabelle di `spr_draw7` ($87C4); `sx_dot` ($8800), `ay_noise` ($8900) |
+| $8000-$89CD | 2 | il programma: `char_put` ($83BF), `pic_flip` ($8356), `pd_rows` ($8444), `pd_end`, `irq_pic`; `ov_exp2` ($8500); `pn_bits`, `sd_sp` e le tabelle di `spr_draw7` ($87C4); `sx_dot` ($8800), `ay_noise` ($8900) |
 | $89CE-$8A76 | 2 | il codice tardivo |
 | $8A77-$B3FF | 2 | il codice delle righe del fiume (l'anello, `ln_ring`, 10 633 byte); prima lì il codice e le tabelle dell'avvio ($89CE-$9344) |
 | $B400-$B48C | 2 | le variabili del colore (`AT_V`) |
 | $B48D-$BFFF | 2 | i dati della cartuccia |
-| $C000-$FFCB | 0 | il gioco, come nella build 128K: `gf_mid` ($FAFD), `int_init` ($FBB3), `collide` ($FD7C), `ds_obj` ($FEE8), `sp_tank` ($FF9B) |
+| $C000-$FFC6 | 0 | il gioco, come nella build 128K: `gf_mid` ($FAFD), `int_init` ($FBAE), `collide` ($FD77), `ds_obj` ($FEE3), `sp_tank` ($FF96) |
 | $C000-$DAFF | 7 | lo schermo B |
 | $DB00-$EB17 | 7 | `sm_map1/2/4` (la v di ogni riga), le immagini non spostate: `u1` ($DE00), `u2`, `u4`, `ppl`, `pmis`, i fotogrammi del carro armato (`TK_AT`, $E638: 6 byte per riga, entrambe le parità) |
-| $EB18-$FF37 | 7 | `spr_draw7` (`spr_plain.asm`), il codice del colore (`AT_CODE` $F3A9, `at_rows`), `pic_draw7` ($F57C, `pp_end`), `pn_copy` ($F648), `pt_swap` ($F701), `AT_SLOTS` ($F718, 32 × 65) |
+| $EB18-$FFA7 | 7 | `spr_draw7` (`spr_plain.asm`), il codice del colore (`AT_CODE` $F3A9, `at_rows`, `at_rows_b`), `pic_draw7` ($F60C, `pp_end`), `pn_copy` ($F6DD), `AT_SLOTS` ($F788, 32 × 65) |
 | $C000-$DDFF, $F000- | 4 | il costruttore delle righe (`lm_*.asm`, `late_*.asm`: `cl_line` $C61A, `cq_pieces` $CE00, `cq_road` $D100, `dk_tab` $DD00); il codice del colore e dell'avvio (`at_make` $F000) |
 | $C000- | 3 | `pn_wfont`, `pn_wofont`, il codice del pannello (`panel_put.asm`: `pc_char` $C800) |
 | $C000-$F91B | 1 | le decorazioni, come nella build 128K |
 
 Nella build turbo (due schermi) il ciclo è il lavoro del frame, poi l'immagine nello schermo non
-mostrato (`pic_draw7`, banco 7), poi `gf_mid`: `LD B,(ints)`, `EI`, i blocchi dell'immagine successiva
-sul suo schermo quando il ciclo è in tempo (`pic_next`), `DI`, il controllo degli INT, `EI`, `HALT`;
+mostrato (`pic_draw7`, banco 7), poi `gf_mid`: `LD B,(ints)`, `DI`, il controllo degli INT, `EI`, `HALT`;
 poi `pic_flip` mostra l'immagine (prima i caratteri cambiati del pannello copiati in B: `pn_copy`),
 e il ciclo è in ritardo se un INT è arrivato prima dell'`HALT`. Un ciclo da 1 in ritardo porta cicli
 da 2 (ogni volta di più finché i ritardi tornano: il ripiego), dopo `GF_TWOS` (8) di essi per sempre
@@ -362,7 +361,7 @@ aereo.
 | file | cosa |
 |---|---|
 | `cfg.inc` | I moduli della build: `PN_ONE_SCREEN` / `PN_TWO_SCREENS`, `PN_RING_C000` / `PN_RING_8000`, `PN_SPR_MOVED` / `PN_SPR_PLAIN`, `PN_DECO_MOVED`, `PN_COLOUR`; `BUILD_TURBO` sceglie quelli della build turbo. |
-| `pic_two.asm` (banco 7) | `pic_draw7`: l'immagine nello schermo non mostrato (B mentre è mostrato A, altrimenti A): `pt_hi` e `spr_draw7.scr` secondo lo schermo, `pt_swap` (lo stack dei 18 blocchi delle righe del colore secondo esso) quando è cambiato, `at_pic`, `irq_pic` come gestore dell'INT, `EI`, le righe (`pd_rows`); a `pp_end` il bordo delle righe del colore di nuovo nero, `spr_draw7`, `pic_show`. `pic_next` (nell'attesa di `gf_mid`), `pic_flip` (all'INT: `pn_copy`, lo schermo mostrato con `pn_7ffd`). `pn_copy`, `pn_char2`, `pn_cp2`: il posto della lancetta in B allora (`pn_bwas`) e adesso, le posizioni segnate, ognuna da A a B in due cicli semplici attorno alla fine della riga di caratteri. |
+| `pic_two.asm` (banco 7) | `pic_draw7`: l'immagine nello schermo non mostrato (B mentre è mostrato A, altrimenti A): `pt_hi` e `spr_draw7.scr` secondo lo schermo, il salto di `at_go` a `at_rows` o `at_rows_b` (i 18 blocchi delle righe del colore, una serie per schermo), `at_pic`, `irq_pic` come gestore dell'INT, `EI`, le righe (`pd_rows`); a `pp_end` il bordo delle righe del colore di nuovo nero, `spr_draw7`, `pic_show`. `pic_flip` (all'INT: `pn_copy`, lo schermo mostrato con `pn_7ffd`). `pn_copy`, `pn_char2`, `pn_cp2`: il posto della lancetta in B allora (`pn_bwas`) e adesso, le posizioni segnate, ognuna da A a B in due cicli semplici attorno alla fine della riga di caratteri. |
 | `render.asm` (`PN_RING_8000`) | `pd_rows` (la pagina $8000): il banco 5 a $C000 per le righe dello schermo A, il banco 7 tenuto per quelle di B; `pd_end` (quello dell'ultimo blocco: il suo stack la guardia `pd_af`, banco 7, `pp_end`); `irq_pic` (l'INT nelle righe: solo il suo indirizzo di ritorno messo sullo stack, `ints` + 1). |
 | `spr_plain.asm` (banco 7, `SPR_DRAW_AT`) | `spr_draw7`: le voci di `spr_tab`, le immagini non spostate, gli interrupt disattivati (`.ei`: rimessi com'erano), SP salvato in `sd_sp`. `.scr`: il primo byte della riga nello schermo disegnato; `.fits`: il codice secondo larghezza e spostamento, B e C le righe fino alla fine del carattere e dopo, SP l'immagine. Singoli e jet `SP_ROW2` (`POP DE`, spostati in E, D, A: a destra di n < 5, a sinistra di 8 − n), doppi `SP_ROW3` (`POP DE`, `DEC SP`, `POP AF`; AF' una parte del terzo), quadrupli `.w6` (3 `POP BC`, ogni byte attraverso `HT` con `SP_QB`), le righe con `INC H`, `DJNZ`, `.nx` (il carattere successivo, indietro attraverso `.nxj`), `.nxe` rimette lo stack. Il carro armato `.tk`: le sue righe con `POP` (maschera m0-m2, immagine p0-p2), a destra (`.tkr`) o a sinistra (`.tkl`) con le catene di passi `.tsrm`, `.tsrp`, `.tslm`, `.tslp` (7 byte a passo, una pagina, entrate dal loro byte basso), le loro fini (`.tsrmj` …) verso le scritture secondo il suo posto (`.tktab`: tutto sullo schermo; oltre il bordo sinistro i byte 1-3; oltre il destro 1-3 byte dalla colonna 31 all'indietro); `.tkd` la riga successiva. `.redge` un oggetto oltre il bordo destro, `.rbe` quello del proiettile. ~26 300 cicli per immagine (il giocatore a piena velocità dal ponte 50). |
 | `spr_plain_init.asm` | Le immagini rese larghe 1,5 volte all'avvio, non spostate: `shapes_make`, `pl_make` (in `u1`, `u2`, `u4`, `ppl`, `pmis`), `tk_make` (6 byte per riga: la sua maschera e la sua immagine, entrambe le parità, un punto a destra), la v delle mappe. |

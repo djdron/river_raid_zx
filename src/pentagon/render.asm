@@ -379,14 +379,6 @@ pic_draw:
 	BANK GAME_BANK
 	TM_COLOUR TM_IDLE
 	ret
-; The next picture's blocks to its screen (gf_mid's, in the wait for the INT: pic_two.asm)
-pic_next:
-	push bc
-	BANK RING_BANK
-	call pt_next
-	BANK GAME_BANK
-	pop bc
-	ret
 ; The picture drawn shown (main_frame's, gf_mid's: the INT just come, the beam above the
 ; screen): the screens swapped
 pic_flip:
@@ -546,6 +538,9 @@ needle_off:
 	ifdef PN_SPR_PLAIN
 ; (in ov_exp2's page's padding, seen with bank 7 in: spr_draw7's tables and variables
 ; (spr_plain.asm), pic_two.asm's pn_copy; in its page)
+	if high $ != high ($ + 63)	; (the tables below in one page)
+	ds 256 - low $
+	endif
 pad_at:
 ; an object's picture by its map (B mod 8: 0 single, 4 its odd clock's, 1 double, 2 quadruple)
 sp_base:	dw u1, u2, u4, 0, u1 + O1_N * 2, u2, u4, 0
