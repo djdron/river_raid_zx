@@ -68,18 +68,22 @@ constexpr int kCodeBank = 2, kGameBank = 0;
 // PNMACHINE=ZX128: the Sinclair 128K's core (its frame 70 908 ticks; the memory at $4000 and
 // banks 1, 3, 5, 7 contended) for the Pentagon's
 const bool kZx128 = std::getenv("PNMACHINE") && !std::strcmp(std::getenv("PNMACHINE"), "ZX128");
+// PNMACHINE=ZX48: the Sinclair 48K's core (its frame 69 888 ticks; $4000-$7FFF contended, no paging:
+// $4000 bank 5, $8000 bank 2, $C000 bank 0 for good, as Xpeccy+'s ZX48 maps them)
+const bool kZx48 = std::getenv("PNMACHINE") && !std::strcmp(std::getenv("PNMACHINE"), "ZX48");
 // PNTURBO=2: the processor twice as fast (the Pentagon 1024's 7 MHz turbo), the frame the same
 int kTurbo = std::getenv("PNTURBO") ? std::atoi(std::getenv("PNTURBO")) : 1;
 // PNMACHINE=ATMTP: the ATM Turbo 2+'s timing (v7.10's schematic) on the Pentagon's core: its frame
 // 312 lines of 224 ticks, its turbo's waits (atmCont); PNATMWAIT=bv: b extra waits each RAM access
 // besides the RAS grid's (0 or 1: the gates' delays), v=1 the video's cycle one in four on the screen
 const bool kAtm = std::getenv("PNMACHINE") && !std::strcmp(std::getenv("PNMACHINE"), "ATMTP");
-long kFrameTicks = (kZx128 ? 70908 : kAtm ? 69888 : (std::getenv("PNMACHINE") && !std::strcmp(std::getenv("PNMACHINE"), "SCORPTP")) ? 70784 : 71680) * kTurbo;   // the machine's frame, in the processor's ticks
+long kFrameTicks = (kZx128 ? 70908 : kZx48 ? 69888 : kAtm ? 69888 : (std::getenv("PNMACHINE") && !std::strcmp(std::getenv("PNMACHINE"), "SCORPTP")) ? 70784 : 71680) * kTurbo;   // the machine's frame, in the processor's ticks
 // PNMACHINE=P1024: Xpeccy+'s Pentagon 1024 SL core (its turbo: PNTURBO=2 as the board's, port $EFF7);
 // PNMACHINE=SCORPTP: its Scorpion ZS 256 Turbo+ (the frame 316 lines: kFrameTicks 70784)
 static const char *machineCore() {
 	const char *m = std::getenv("PNMACHINE");
 	if (kZx128) return "ZX128";
+	if (kZx48) return "ZX48";
 	if (m && !std::strcmp(m, "P1024")) return "Pentagon1024SL";
 	if (m && !std::strcmp(m, "SCORPTP")) return "ScorpionTP";   // the Scorpion ZS 256 Turbo+: 316 lines
 	return "Pentagon";
@@ -139,6 +143,21 @@ void setZx128(Computer *comp, bool on = kZx128) {
 	comp->vid->ula->early = 1;
 	comp_set_snow(comp, 1);   // (its snow: the refresh's reads while I is a slowed page's)
 	compSetBaseFrq(comp, 3.5469);
+}
+// The 48K's as Xpeccy+'s "ZX Spectrum 48K" (res/machines/zx48.conf): the ULA.48 layout, $4000-$7FFF
+// and the ULA's ports contended, its pattern, the early timing, its snow
+void setZx48(Computer *comp) {
+	if (!kZx48) return;
+	vLayout lay = {};
+	lay.full.x = 448; lay.full.y = 312; lay.bord.x = 64; lay.bord.y = 56; lay.blank.x = 64; lay.blank.y = 16;
+	lay.intSize = 64; lay.intpos.y = 8; lay.intpos.x = 120; lay.scr.x = 256; lay.scr.y = 192;
+	comp_set_layout(comp, &lay);
+	comp->flgCNTI = 1;
+	comp_set_cont(comp, 1);
+	comp_set_cont_pattern(comp, 1);
+	comp->vid->ula->early = 1;
+	comp_set_snow(comp, 1);
+	compSetBaseFrq(comp, 3.5);
 }
 
 
@@ -351,7 +370,7 @@ int runDisk(int argc, char **argv) {
 	Computer *comp = compCreate();
 	if (!compSetHardware(comp, kCore)) { std::fprintf(stderr, "no %s core\n", kCore); return 1; }
 	compSetBaseFrq(comp, 3.5);
-	if ((std::strcmp(kCore, "Pentagon") || kAtm) && !kZx128) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);   // (a board's own turbo: its waits)
+	if ((std::strcmp(kCore, "Pentagon") || kAtm) && !kZx128 && !kZx48) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);   // (a board's own turbo: its waits)
 	memSetSize(comp->mem, MEM_128K, MEM_64K);
 	setZx128(comp);
 	setScorpTP(comp);
@@ -382,7 +401,7 @@ int runDisk(int argc, char **argv) {
 	}
 	fdcFlag |= FDC_FAST;   // Xpeccy+'s "Fast disk access": no seeks' and turns' delays
 	compReset(comp, RES_48);
-	if ((std::strcmp(kCore, "Pentagon") || kAtm) && !kZx128) compSetHwTurbo(comp, kTurbo);   // (the reset turns a board's turbo off: on again, as switched on before the disk is booted)
+	if ((std::strcmp(kCore, "Pentagon") || kAtm) && !kZx128 && !kZx48) compSetHwTurbo(comp, kTurbo);   // (the reset turns a board's turbo off: on again, as switched on before the disk is booted)
 	comp->keyb->scanmask = 0;
 	// the keys typed (map row: 0 Space-B (A15) ... 7 Caps-V (A8); the key's bit)
 	auto key = [](char c) -> std::pair<int, int> {
@@ -596,13 +615,14 @@ int main(int argc, char **argv) {
 	Computer *comp = compCreate();
 	if (!compSetHardware(comp, kCore)) { std::fprintf(stderr, "no %s core\n", kCore); return 1; }
 	compSetBaseFrq(comp, std::getenv("PNFRQ") ? std::atof(std::getenv("PNFRQ")) : 3.5);   // PNFRQ=7: the machine set to 7 MHz itself (its frame in twice the ticks: with PNTURBO=1 kFrameTicks is wrong)
-	if ((std::strcmp(kCore, "Pentagon") || kAtm) && !kZx128) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);   // (a board's own turbo: its waits)
+	if ((std::strcmp(kCore, "Pentagon") || kAtm) && !kZx128 && !kZx48) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);   // (a board's own turbo: its waits)
 	memSetSize(comp->mem, MEM_128K, -1);
 	setZx128(comp);
+	setZx48(comp);
 	setScorpTP(comp);
 	setAtm(comp);
 	compReset(comp, RES_DEFAULT);
-	if ((std::strcmp(kCore, "Pentagon") || kAtm) && !kZx128) compSetHwTurbo(comp, kTurbo);   // (the reset turns a board's turbo off)
+	if ((std::strcmp(kCore, "Pentagon") || kAtm) && !kZx128 && !kZx48) compSetHwTurbo(comp, kTurbo);   // (the reset turns a board's turbo off)
 	if (kAtm) comp_set_cont(comp, comp->flgCNTM);
 	uint8_t *ram = comp->mem->ramData;
 	std::memset(ram, 0, MEM_128K);
