@@ -1463,7 +1463,7 @@ int main(int argc, char **argv) {
 	if (youngestTaken <= oldestDrawn) std::printf("the lines' ring: too small (a line still needed taken over)\n"), errors++;
 	if (slotErrors) errors++;
 	std::printf("the cells' rows' code: %s (%ld made)\n", atErrors ? "ERRORS" : "right", atChecked);
-	if (atErrors || !atAfter) errors++;
+	if (atErrors || (!atAfter && symbol(dir, "at_make"))) errors++;   // (no colours: the 48K's for now)
 	if (sprPlace) {
 		std::printf("the sprites' stores: %s; screen B's panel: %s\n", sprOutside ? "ERRORS (past their places)" : "in their places", panelUnlike ? "ERRORS (unlike A's)" : "A's");
 		if (sprOutside || panelUnlike) errors++;

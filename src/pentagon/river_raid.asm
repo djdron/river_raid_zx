@@ -359,21 +359,19 @@ lt_install:
 	include "spr_plain.asm"		; (spr_draw7)
 resident_end:
 	display "page $8000 resident end: ",$
-; The 48K's data past the code (no paging: all of it in page $8000): the panel's characters made
-; wide (pn_widen), the IM 2 table, sp_set's clock's dots, the sprites' pictures (spr_plain_init.asm),
-; then the lines' ring (the start's code and tables there till it has run)
+; The 48K's data past the code (no paging: all of it in page $8000): the objects' rows' maps,
+; the IM 2 table, the sprites' pictures (spr_plain_init.asm), the sprites' backgrounds (the
+; start's code there till it has run)
 	align 256
-INT_TABLE:	ds 257			; (int_init's)
-	align 256
-sx_dot:		ds 256			; (sp_set's; ay_tables' ay_fntsc first, not used)
-ay_fntsc	equ sx_dot
 sm_map1:	ds 256			; the objects' rows' maps (shapes_make's: render.asm's layout)
 sm_map2:	ds 256
 sm_map4:	ds 256
+INT_TABLE:	ds 257			; (int_init's)
+ay_fntsc	equ $4000		; (ay_tables': NTSC's, not used; in the screen at the start)
 u1:		ds 2 * O1_N * 2
 u2:		ds O2_N * 3
 u4:		ds O4_N * 6
-ppl:		ds 2 * PL_N * 2
+ppl:		ds PL_KEPT * 2 + PL_ODD	; the plane's even rows, the shell's both (pl_make)
 pmis:		ds 4
 TK_AT:		ds 2 * TK_N * 6
 	display "the sprites' pictures end: ",$
@@ -422,7 +420,6 @@ start:
 	call ay_tables			; the AY's tones (sound_ay.asm), quiet
 	call ay_off
 	call ay_resend
-	call sx_make			; sp_set's clocks' dots (over ay_tables' ay_fntsc)
 	RND_START
 	ld a,1				; PAL
 	ld (tv_pal),a
@@ -435,34 +432,6 @@ start:
 	ld (colour_on),a
 	ld (shown_scr),a
 	jp lt_install
-; sp_set's: clock X's dot on the screen, k = X - RL_CLOCK0: 8 + k + (k + 1) / 2 ($FF: off the
-; screen's left, right; colour.asm's at_install's on the 128K)
-sx_make:
-	ld hl,sx_dot
-2:	ld a,l
-	cp RL_CLOCK0 - 5
-	jr c,.off
-	sub RL_CLOCK0
-	ld c,a
-	jr c,.left
-	inc a
-	srl a
-	add a,c
-	jr c,.off
-	add a,8
-	jr c,.off
-	cp 248
-	jr c,.put
-.off	ld a,$FF
-	jr .put
-.left	inc a				; (-5 to -1)
-	sra a
-	add a,c
-	add a,8
-.put	ld (hl),a
-	inc l
-	jr nz,2B
-	ret
 	include "render_init.asm"
 S1_ODD		equ $4800		; (shapes_make's, pn_widen's: the start's only, in the screen,
 D3		equ S1_ODD + 2 * 256	; black then; its rows cleared after: img_clear, the panel's

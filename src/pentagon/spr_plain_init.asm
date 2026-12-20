@@ -343,6 +343,29 @@ pl_make:
 	ld ix,pl_trim
 	xor a
 	ld (sm_j),a
+	ifdef PN_48K			; (the 48K: the plane's, the shell's in ppl (the odd ones PL_ODD
+	ld hl,PL_ODD			; on: the plane's spent, the even ones after over them), the
+	ld (pm_odd),hl			; tank's past them in the screen at PL_TMP, for tk_make)
+	ld hl,ppl
+	ld (pm_base),hl
+	ld hl,ROM_PLANE_SHAPE
+	ld bc,10 << 8 | 14
+	call .frames
+	ld ix,pl_trim + 18 * 4
+	ld hl,ROM_SHELL_SHAPE
+	ld bc,7 << 8 | 16
+	call .frames
+	ld a,(sm_j)
+	cp PL_KEPT
+	jr nz,$				; (never: PL_KEPT the cartridge's)
+	ld hl,PL_N * 2
+	ld (pm_odd),hl
+	ld hl,PL_TMP
+	ld (pm_base),hl
+	ld ix,pl_trim + 10 * 4
+	ld hl,ROM_TANK_SHAPE
+	ld bc,8 << 8 | 11
+	else
 	ld hl,ROM_PLANE_SHAPE
 	ld bc,10 << 8 | 14
 	call .frames
@@ -351,6 +374,7 @@ pl_make:
 	call .frames
 	ld hl,ROM_SHELL_SHAPE
 	ld bc,7 << 8 | 16
+	endif
 ; B frames of C rows, their shapes' pointers at HL
 .frames	push bc
 	push hl
@@ -403,9 +427,15 @@ pl_make:
 	ld l,a
 	ld h,0
 	add hl,hl
+	ifdef PN_48K
+	ld de,(pm_base)
+	add hl,de
+	ld de,(pm_odd)
+	else
 	ld de,ppl
 	add hl,de
 	ld de,PL_N * 2
+	endif
 	call shapes_make.single
 	pop de
 	pop hl
@@ -460,7 +490,11 @@ tk_make:
 	ld l,(ix + 0)			; its rows in ppl: + 2 k (+ PL_N 2 odd)
 	ld h,0
 	add hl,hl
+	ifdef PN_48K
+	ld de,PL_TMP			; (the 48K: pl_make's)
+	else
 	ld de,ppl
+	endif
 	add hl,de
 	ld a,(tk_b)
 	or a

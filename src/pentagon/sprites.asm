@@ -152,9 +152,15 @@ spr_players:
 sp_seta:
 	ld (ix + SE_W),c
 	push hl
+	ifdef PN_48K
+	ld h,high rl_dots
+	ld l,e
+	call sx_get
+	else
 	ld h,high sx_dot
 	ld l,e
 	ld a,(hl)
+	endif
 	pop hl
 	cp $FF
 	jp z,sp_set.off
@@ -168,10 +174,19 @@ sp_set:
 	bit 0,e
 	jr z,1F
 	set 2,h
-1:	ld c,d				; the screen's dot (sx_dot: colour.asm's at_install; $FF:
+1:
+	ifdef PN_48K
+	push hl				; (the 48K: sx_get, render48.asm)
+	ld h,high rl_dots
+	ld l,e
+	call sx_get
+	pop hl
+	else
+	ld c,d				; the screen's dot (sx_dot: colour.asm's at_install; $FF:
 	ld d,high sx_dot		; off): its byte, its shift
 	ld a,(de)
 	ld d,c
+	endif
 	cp $FF
 	jp z,.off
 	ld e,a
@@ -254,7 +269,11 @@ sp_set:
 	ld de,ppl
 	add hl,de
 	jr z,1F
+	ifdef PN_48K
+	ld de,PL_ODD			; (the 48K's: the shell's only, render48.asm)
+	else
 	ld de,PL_N * 2
+	endif
 	add hl,de
 1:
 	endif

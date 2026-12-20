@@ -949,9 +949,32 @@ sb_bytes:	db 0, 3, 3, 3, 4, 5, 0, 7	; (by SE_W: its row's bytes with the shift's
 
 spr_draw	equ spr_draw7
 
-; A black row (every row's while the picture is black; every line's at first)
-black_row:
-	ds ROW_BYTES,$FF
+; A: clock L's dot on the screen, 8 + k + (k + 1) / 2 (k = L - RL_CLOCK0; $FF: off its left, right),
+; from rl_dots (H: high rl_dots; colour.asm's sx_dot on the 128K). HL kept
+sx_get:	ld a,(hl)
+	cp 240				; (k 160 on: off)
+	jr nc,.off
+	or a
+	jr z,.low			; (k 0 or less)
+	add a,8
+	ret
+.low	ld a,l
+	sub RL_CLOCK0
+	jr z,.k0
+	cp -5				; (-5 to -1: partly on)
+	jr c,.off
+	push bc
+	ld c,a
+	inc a
+	sra a
+	add a,c
+	add a,8
+	pop bc
+	ret
+.k0	ld a,8
+	ret
+.off	ld a,$FF
+	ret
 
 ; ------------------------------------------------------------------------------------------
 ; The sprites' pictures made 1.5 times as wide once, at the start, not moved (spr_plain_init.asm;
@@ -961,7 +984,11 @@ O1_N		equ 168			; the objects' rows: singles,
 O2_N		equ 40			; doubles,
 O4_N		equ 80			; quadruples
 PL_N		equ 207			; the players' rows
-TK_N		equ 8 * 13		; (the tank's rows: 8 frames, 11 rows at most + 2)
+TK_N		equ 77			; the tank's rows: its 8 frames' (pl_trim's 0, 8, 9, 8, 9, 9, 9, 9)
+					; + 2 each (tk_make's tk_t0: 0, 2, 12, 23, 33, 44, 55, 66)
+PL_KEPT		equ 146			; the players' rows kept: the plane's (0-104), the shell's
+PL_ODD		equ 2 * PL_KEPT - 2 * 105	; (105-145); the odd ones: the shell's only, past them
+PL_TMP		equ $4000 - 2 * PL_KEPT	; (pl_make: the tank's rows 146-206 in the screen, for tk_make)
 SPR_BANK	equ 0			; (no paging)
 PL_BANK		equ 0
 TK_BANK		equ 0
@@ -1015,6 +1042,8 @@ pd_b:		ds 1			; its first byte,
 pd_m:		ds 4			; its masks: black, edge, water, set anew,
 pd_s:		ds 8			; shifted (2 bytes each)
 rl_pd:		ds 1			; a decoration's row on the line (pncheck)
+pm_base:	ds 2			; pl_make (the 48K's): the rows' place,
+pm_odd:		ds 2			; the odd ones' past it
 sc_ok:		ds 1			; the river's rows in place (0: cleared since, a ring: sc_turn)
 sc_top:		ds 1			; the line the river's first row shows
 sc_wr:		ds 1			; (a ring) the next new line's row

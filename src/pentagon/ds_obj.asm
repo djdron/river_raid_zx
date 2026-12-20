@@ -37,9 +37,16 @@ ds_obj:
 1:	bit 0,(iy + 22)
 	jr z,.dot
 .odd	ld e,4
-.dot	ld h,high sx_dot		; D: X's dot
+.dot
+	ifdef PN_48K
+	ld h,high rl_dots		; D: X's dot (the 48K: sx_get, render48.asm)
+	ld l,(iy + 22)
+	call sx_get
+	else
+	ld h,high sx_dot		; D: X's dot
 	ld l,(iy + 22)
 	ld a,(hl)
+	endif
 	cp $FF
 	jr z,.off
 	ld d,a
