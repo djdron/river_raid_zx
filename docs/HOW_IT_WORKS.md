@@ -110,6 +110,8 @@ Working the wave out tick by tick would be far too slow. Instead each channel ju
 
 With the turbo switched on (7 or 14 MHz) the disk and the tape load the turbo build instead: there is time for a picture every frame, and it is drawn into the second screen, the one not shown, which is then shown from the next interrupt. To make room for that, the ready-shifted pictures were given up (above), and the river's lines' code moved out of that window into the program's own memory. No beam to keep behind, no moment to guess, nothing ever drawn half; but how fast "7 MHz" really is depends on the machine: on a Scorpion ZS 256 Turbo+ the processor waits on every access to its memory while the screen is being drawn, because the video and the processor share that memory, so there the busiest moments still do not fit in a frame.
 
+On a ZX Spectrum 48K (a version still being made) there is neither a second screen nor memory to spare for the lines' code: each new river line's bytes are kept as they are, and every picture is drawn again from them, row by row, each object as soon as the rows under it are done. That takes longer than a frame, so near the bottom the beam catches up and shows a few rows a frame late; and for now it is black and white, with no sound.
+
 ## Starting
 
 **On the Next** the program loads the cartridge's image, River_Raid.rom, from its own folder through the Next's DOS.

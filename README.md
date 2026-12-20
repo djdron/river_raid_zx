@@ -18,7 +18,7 @@ run time.
 
 | | [ZX Spectrum Next](next/README.md) | [TS-Conf](tsconf/README.md) (ZX Evolution / Pentevo) | [Pentagon 128 / ZX Spectrum 128K](pentagon/README.md) |
 |---|---|---|---|
-| File | `river_raid.nex` (opened in the Browser) | `river_raid.spg` (started from Wild Commander) | `river_raid.scl`, a TR-DOS disk (`RUN "RIVERRAI"`); `river_raid.tap` on the 128K (Tape Loader); both hold the 128K build and the turbo build, a speed test picks |
+| File | `river_raid.nex` (opened in the Browser) | `river_raid.spg` (started from Wild Commander) | `river_raid.scl`, a TR-DOS disk (`RUN "RIVERRAI"`); `river_raid.tap` on the 128K (Tape Loader); both hold the 128K build and the turbo build, a speed test picks; `river_raid48.tap` for the 48K (`LOAD ""`; work in progress: black and white, no sound) |
 | The ROM | `River_Raid.rom` in the same folder as the .nex | `River_Raid.rom` anywhere on the SD card (FAT16/32) | `RIVERRAI.D` on the disk in drive A or B; on the tape, a CODE file after the game |
 | The river | Layer 2, each line's bank dots drawn in its colour's entry (one palette) | the 16-colour mode scrolled by the hardware, each line's bank dots drawn in its colour's entry (one palette) | the Spectrum's screen, in colour by its attributes (or black and white, C): each line made once into code that pushes it, a picture every 2 frames (3 while 2 do not fit) drawn behind the beam; in the turbo build every frame, into the screen not shown |
 | Enemies, plane, missiles | sprites | sprites | drawn over the river (their pictures made at the start; the 128K build makes them moved, the turbo build moves them while drawing) |
@@ -87,7 +87,7 @@ Building needs only sjasmplus; the checks need the rest and your ROM at `rom/Riv
 | `src/tsconf/` | TS-Conf's own code, its Makefile, tools and checks, the General Sound's program in `gs/` ([tsconf/README.md](tsconf/README.md)) |
 | `src/pentagon/` | the Pentagon's own code, its Makefile, tools and checks ([pentagon/README.md](pentagon/README.md)) |
 | `Makefile`, `tools/` | `make` and `make check` for all the ports, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
-| `.github/workflows/build.yml` | the build on GitHub: the .nex, the .spg, the .scl and the .tap |
+| `.github/workflows/build.yml` | the build on GitHub: the .nex, the .spg, the .scl, the .tap and the 48K's .tap |
 | [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) | how the Atari's picture, collisions and sound are made on the Next, on TS-Conf and on the Pentagon, for everyone |
 | [next/NOTES.md](next/NOTES.md) | how the Next's program is done and what was found, with numbers |
 | [tsconf/NOTES.md](tsconf/NOTES.md) | the TS-Conf port's own: the board, the INT, the General Sound and the Covox, the start, with numbers |

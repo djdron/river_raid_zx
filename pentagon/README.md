@@ -28,6 +28,14 @@ the 128K build passes the turbo build's block over (on a real 128K about 100 s m
 beam. The cartridge goes on the tape after the game as a CODE file (`tools/rom2tap.py` adds it;
 `tools/rom2trd.py` puts it on a disk).
 
+A third build, for the ZX Spectrum 48K, is under way (work in progress, on the branch `z48`):
+`river_raid48.tap` (`make tap48`), black and white and silent for now. `LOAD ""` loads it, and it
+asks for the cartridge on the tape after it, as the 128K's does. With no paging and one screen it
+draws each picture again from a ring of the river lines' pictures, down to each sprite and that
+sprite right after, behind the beam; a picture is longer than a frame, so the bottom rows are
+often shown a frame late (a flicker there), and the game runs at ~35-40 of its frames a second
+(below; [NOTES.md](NOTES.md), *The ZX Spectrum 48K build*).
+
 How it is done and what was found, with numbers: [NOTES.md](NOTES.md). The source routine by
 routine: [CODE.md](CODE.md). How the game works on all the machines, for everyone:
 [docs/HOW_IT_WORKS.md](../docs/HOW_IT_WORKS.md).
@@ -111,6 +119,22 @@ draws none, so the game keeps its speed: 49.8 of its frames a second from bridge
 `-stress` from bridge 50 (the start's time counted; 44.6 before, when the late INT came in the
 sprites' drawing and was lost).
 
+The 48K build (work in progress) on Xpeccy+'s ZX Spectrum 48K (the made-up player cannot crash
+but in the run from the start; the pictures torn: the bottom ones shown a frame later):
+
+| run | game | pictures | torn | torn from row (average) |
+|---|---|---|---|---|
+| the attract mode, 3 000 frames | 39.2 | 15.7 | 74% | 140 |
+| the made-up player from bridge 1, 9 000 frames | 35.8 | 15.1 | 97% | 135 |
+| `-stress` from the start, 20 000 frames | 40.8 | 16.6 | 63% | 141 |
+| the made-up player from bridge 80, 20 000 frames | 34.7 | 14.7 | 99% | 121 |
+| `-stress` from bridge 50, 20 000 frames | 35.1 | 12.9 | 97% | 120 |
+
+A picture there is ~101 000-120 000 ticks (the river's 160 rows ~556 each, the sprites ~13 000-29
+000), the frame 69 888: it is drawn with the interrupts off, so the INTs in it are lost and the
+game is slower than the Atari's. On the Pentagon's timing the same build from bridge 80: 15.1
+pictures a second, the game 34.8.
+
 The speed is measured at the start, again once in each reset (a crash, a new game), when cycles
 of 2 (at 14 MHz cycles of 1) keep running late: the turbo switched down or from 7 to 14 is seen
 within a few frames, switched on from 3.5 MHz at the next crash. The turbo build keeps to cycles
@@ -134,7 +158,11 @@ the code copied at the start (bank 4), the decorations (bank 1). The turbo build
 at $5B00; the river lines' ring in the page $8000 ($8A77-$B3FF) beside the program; bank 7 screen
 B, the sprites' pictures and maps, the tank's frames, the sprites' drawing, the colours' code
 (its rows' blocks twice, one set a screen);
-bank 4 the line builder, bank 3 the panel's code and characters, bank 1 the decorations.
+bank 4 the line builder, bank 3 the panel's code and characters, bank 1 the decorations. The 48K
+build: no paging (banks 5, 2, 0 at $4000, $8000, $C000); the program in the page $8000 and bank 0;
+the river lines' pictures in 172 slots of 32 bytes wherever there is room (the page $8000 up to
+the cartridge's data at $B48D, over the start's code; bank 0's end; $5B00; the Atari's RAM's
+$6F40); the cartridge's 6502 code at $A000-$B48C not used, the program over it.
 
 These commands run in `src/pentagon/` (from the top: `make -C src/pentagon …`; `make deps` at
 the top):
@@ -155,6 +183,11 @@ the top):
                     7 MHz (the turbo build's)
     make turbo      the turbo build alone and its test build (build/turbo/build)
     make check-turbo  its run on Xpeccy+'s Pentagon 1024 SL and Scorpion ZS 256 Turbo+ at 7 MHz
+    make tap48      build/river_raid48.tap: the 48K build on tape (LOAD ""), no cartridge on it
+    make tap48-rom  build/river_raid48_rom.tap: the same with your ROM on it: yours only
+    make z48        the 48K build's test build (build/z48/build)
+    make check48    its run on Xpeccy+'s ZX Spectrum 48K against the C++ port, then the 48K tape
+                    with your ROM played there (LOAD "" typed)
 
 The .scl is also built on GitHub (the workflow `build`: its artifact). The cartridge: put
 River_Raid.rom (8192 bytes) on the disk in drive A or B as the file `RIVERRAI.D` (its name and
@@ -193,3 +226,12 @@ PNSPRB=1, PNSND=1, PNSKIP=1 (what leaving work out could save at best: the sprit
 empty ones, the AY when POKEY is as before, the words already on the screen); `tools/routes.sh`
 (FRAMES=n) plays the made-up player's seeds 1-27 from bridge 1 and counts the slow pictures of
 all of them.
+
+The 48K build: `PNMACHINE=ZX48` (Xpeccy+'s ZX Spectrum 48K core: its layout, $4000-$7FFF
+contended, no paging; `-tap` with it plays the 48K tape, `LOAD ""` typed); pncheck checks each
+line's slot and every row of every picture against its line by the picture's bands, and the beam
+by rows (the pictures torn, the row they tear at). PNSPAN=a,b (the ticks from the INT to label a
+and from a to label b), PNSPR=1 (the sprites' time by their kind, their setup and their rows),
+PNSHOTTANK=1 (PNSHOT only where the tank meets an object), PNBMDBG=1 (the first torn row's
+times), PNWATCH=hex (a byte's changes and the PC), PNROWS=1 (the wrong rows, the sprites over
+them), PNDUMP=file (the 64K at the end).

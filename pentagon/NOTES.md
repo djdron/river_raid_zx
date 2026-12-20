@@ -430,6 +430,49 @@ one found from the last one's place, the bank's runs beside them without a call;
 words by `PUSH AF` (0); the panel's numbers checked against what is shown before anything else;
 the colours' rows' loop by DJNZ; `dh_lists`' sprites' ends unrolled.
 
+## The ZX Spectrum 48K build (work in progress)
+`BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_NO_AY`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`;
+the branch `z48`, `make z48`, `make tap48`): the turbo build's sprites (unmoved, moved while
+drawn) and the 128K build's one screen, in 48K with no paging: banks 5, 2 and 0 for good, the
+`BANK` macros empty. Black and white (the river's paper white) and no sound for now.
+
+- **Memory.** The page $8000 holds the program (`render48.asm`, `panel_put.asm`, `spr_plain.asm`,
+  the late code), the objects' maps, the IM 2 table, the sprites' pictures (`u1`, `u2`, `u4`,
+  `ppl`, `pmis`, the tank's frames); bank 0 the game. Data kept twice went: the plane's odd rows
+  (it is always even), the tank's rows (built in the screen for `tk_make`), the slack of the
+  tank's frames (77 rows), `sx_dot` (worked out from `rl_dots`: `sx_get`), the IM 2 table's
+  alignment gap; then the AY (~975 bytes). No colours yet: they need ~660 bytes more.
+- **The picture.** No room for the lines' code: each new line's 30 bytes (`render_line`: drawn
+  as the 128K build draws them, its decoration over them, `pd_put`) go into the next of 172
+  slots of 32 bytes (bytes 0-13 at +0, 14-29 at +16; `rv_regs`: the page $8000 up to the
+  cartridge's data, bank 0's end, $5B00, $6F40), taken in turn; its slot in `ln_lo`/`ln_hi`
+  (`black_row` for the lines older than the river's clearing). A picture needs lines up to 161
+  old (pncheck). `pic_draw` → `rv_draw` draws every row again: a row by 15 `POP`s from its slot
+  and 15 `PUSH`es into the screen (`rv_rows`: IX, IY the row's end and middle, SP saved), ~556
+  ticks a row on the 48K, ~523 on the Pentagon's timing; the second half's place by `SET 4,L`.
+- **The sprites** are drawn right after the river's rows down to their last (`spr_one`: one
+  entry, no `spr_draw7` call each): the objects' slots in `spr_tab`'s order (from the top down),
+  the bullet, the missile and the shell before the first object not above them, the tank after
+  the last not below it (as `spr_tab` keeps them under or over), the plane last. Bands of 16 rows
+  with lists, or the sprites sorted by their last rows, were tried: the same speed (the order is
+  ~2% of the picture).
+- **The beam.** The picture starts after the game's part of the frame (the 128K build's wait,
+  shortened by the sprites), 13 000-30 000 ticks after the INT; the beam reads row r at 14 340 +
+  224 r. A row must be written after the beam has read it and before it reads it again, so a
+  whole picture fits only if it is under ~105 000 ticks; it is ~101 000-120 000 (the river
+  ~89 000, the sprites ~13 000-29 000: ~2 400 each, ~670 of it before the first row), so the beam
+  catches it up near the bottom, which is shown a frame later (torn) in 63-99% of the pictures,
+  from row ~120-140 on average. With the interrupts off in the picture the INTs in it are lost:
+  the game ~35-40 of its frames a second.
+- **Tried first:** the river kept on the screen and scrolled there (the newest 8 lines in
+  `rcl`, the sprites' backgrounds saved and put back): ~545 ticks a row with the screen read and
+  written, ~10 pictures a second, torn at mid-screen; the lines packed in the ring (runs of bank
+  and water words): up to 3 278 bytes for 161 lines, no room with the AY. A picture drawn first
+  at a fixed time after the INT: the tear ~10 rows lower, but 5-8% fewer pictures (the wait idle).
+- **The tape** (`unpack.asm`'s 48K part): BASIC loads the file at $6000; bank 0's stream is
+  unpacked first, then `load_rom` loads the cartridge at $A000, then the program's stream (below
+  $8000 in the file, its own output never reaching it) is unpacked over the cartridge's 6502 code.
+
 ## Tried and dropped
 - **Two screens at 3.5 MHz** (drawn into B while A is shown, swapped at an INT): what the port had
   before. From bridge 5: 23.1 pictures and 45.9 game frames a second; one screen then: 23.2 and

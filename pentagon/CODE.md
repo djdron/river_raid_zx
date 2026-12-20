@@ -362,6 +362,23 @@ the order drawn: the bullet, the missile, the shell, the 11 slots, the tank, the
 | `panel_put.asm` | `char_put` (`pc_char`), `needle_put` (`pc_needle`), `needle_off` (`pc_noff`): both builds; the turbo build's in bank 3 with its glyphs, its positions marked in `pn_bits`, the needle in `pn_any`. |
 | `lm_rl.asm`, `lm_drot.asm`, `lm_runs.asm`, `lm_draw.asm`, `lm_emit.asm`, `lm_tables.asm`, `late_cq.asm`, `late_deco.asm`, `late_emit.asm` | The line builder split by part, each included where it was in the 128K build (that build the same byte for byte); the turbo build assembles them into bank 4 at $C000 (`lm_image`), `render_line` its way in. |
 
+## The 48K build's own files (`BUILD_48K`, work in progress)
+
+| file | what |
+|---|---|
+| `render48.asm` | The 48K's picture. `img_clear` (every line's slot `black_row`), `rv_init`, `rv_next` (the slots' places, `rv_regs`), `render_line` (a line's 30 bytes into `rl_buf`, its decoration by `pd_put`, then into the next slot: bytes 14-29 at +16), `pic_draw` (black, or `rv_draw`; the river's attributes), `rv_draw` (the bullet, the missile, the shell, the tank sorted into `rv_xo`/`rv_xk` by `.x`; the objects' slots merged with them; for each sprite `rv_rows` down to its last row, then `spr_one`; the rest, the plane), `rv_rows` (rows from `rv_r1` to A: `.lp` the line in its own `LD HL`, 15 `POP`s, 15 `PUSH`es through IY and IX, the next row and character), `sx_get` (a clock's dot from `rl_dots`), `river_attrs`, `screen_attrs`. |
+| `spr_plain.asm` (`PN_48K`) | `spr_one`: one entry drawn (SP saved, `.drawn`); `.ei` a NOP; the players' pictures told from the objects' maps by $80 (they are in the page $8000). |
+| `spr_plain_init.asm`, `sprites.asm`, `ds_obj.asm` (`PN_48K`) | `pl_make`: the plane's even rows and the shell's in `ppl`, the tank's in the screen (`PL_TMP`) for `tk_make`; `sp_set`, `sp_seta`, `ds_obj` by `sx_get`. |
+| `unpack.asm` (`PN_48K`) | At $6000: bank 0's stream, `load_rom`, the program's stream, `start`. |
+
+Memory (the 48K build): $4000 the screen; $5B00 8 slots; $5C00 the variables, `spr_tab` $5D00,
+the stack below $6000; $6000 the Atari's RAM (`ln_lo`, `ln_hi` $6100, `rl_dots` $6300, the
+panel's glyphs `pn_wfont` $6B00, `pn_gmap` $6F00, 6 slots at $6F40, the collisions' tables
+$7100); $8000 the program (`render_line` $8262, `rv_draw` $86A2, `spr_draw7` $8D59) to $95A8, 2
+slots, `sm_map1` $9600, `INT_TABLE` $9900, `u1` $9A01, `ppl` $9EF9, `TK_AT` $A073, 131 slots from
+$A420 (the start's code there till it has run) to $B47F; $B48D the cartridge's data; $C000 the
+game (bank 0: `gf_mid` $F817, `collide` $FAB2), 25 slots from $FCE0.
+
 ## The tools (`src/pentagon/tools/`)
 
 - `pncheck.cpp`: runs the test build (`-DTEST`) on Xpeccy+'s Pentagon beside the C++ port: the
