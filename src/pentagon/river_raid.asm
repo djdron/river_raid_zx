@@ -44,6 +44,8 @@ TM_PANEL	equ 4			; green: the panel
 ; Bank n at $C000: $7FFD put out (the 48K ROM in, screen A shown). A, BC spent (BANK_BC: BC
 ; kept)
 	macro BANK n
+	ifdef PN_48K			; (the 48K: no paging, none of these)
+	else
 	ifdef PN_TWO_SCREENS
 	ld a,(pn_7ffd)			; (the screen shown, the 48K ROM)
 	or n
@@ -52,9 +54,11 @@ TM_PANEL	equ 4			; green: the panel
 	endif
 	ld bc,P7FFD
 	out (c),a
+	endif
 	endm
 ; A's bank (n | ROM_48) put in (BC spent)
 	macro BANK_A
+	ifndef PN_48K
 	ifdef PN_TWO_SCREENS
 	ld b,a
 	ld a,(pn_7ffd)
@@ -62,6 +66,7 @@ TM_PANEL	equ 4			; green: the panel
 	endif
 	ld bc,P7FFD
 	out (c),a
+	endif
 	endm
 	macro B4_CALL l			; (colour.asm's, in bank 4)
 	BANK B4_BANK
@@ -69,6 +74,7 @@ TM_PANEL	equ 4			; green: the panel
 	BANK GAME_BANK
 	endm
 	macro BANK_BC n
+	ifndef PN_48K
 	ifdef PN_TWO_SCREENS
 	ld a,(pn_7ffd)
 	or n
@@ -79,6 +85,7 @@ TM_PANEL	equ 4			; green: the panel
 	ld bc,P7FFD
 	out (c),a
 	pop bc
+	endif
 	endm
 
 	include "macros.inc"
@@ -98,7 +105,9 @@ SCREEN_COL	equ 1			; the river's first byte in a row (240 dots: 30 bytes)
 	ifdef PN_RING_8000
 INT_TABLE	equ $5B00
 	else
+	ifndef PN_48K			; (the 48K's: in page $8000 past the code)
 INT_TABLE	equ $9C00
+	endif
 	endif
 INT_AT		equ $5C5C
 STACK_TOP	equ $6000
@@ -323,10 +332,18 @@ deco_clear:
 	ret
 
 
+	ifdef PN_48K
+	include "render48.asm"
+	else
 	include "render.asm"
+	endif
 ; The start's end: render_late.asm's code (lt_image, in bank 4) over the start's (free once
 ; it has run), then the game
 lt_install:
+	ifdef PN_48K
+	call int_init
+	jp restart
+	else
 	BANK B4_BANK
 	ld hl,LT_FROM
 	ld de,LATE_AT
@@ -335,12 +352,96 @@ lt_install:
 	BANK GAME_BANK
 	call int_init			; (bank 0's: page $8000 full)
 	jp restart
+	endif
+	ifdef PN_48K
+	include "sound_ay_noise.asm"	; (ay_noise: bank 4's elsewhere)
+	include "panel_put.asm"
+	include "spr_plain.asm"		; (spr_draw7)
+resident_end:
+	display "page $8000 resident end: ",$
+; The 48K's data past the code (no paging: all of it in page $8000): the panel's characters made
+; wide (pn_widen), the IM 2 table, sp_set's clock's dots, the sprites' pictures (spr_plain_init.asm),
+; then the lines' ring (the start's code and tables there till it has run)
+	align 256
+INT_TABLE:	ds 257			; (int_init's)
+	align 256
+sx_dot:		ds 256			; (sp_set's; ay_tables' ay_fntsc first, not used)
+ay_fntsc	equ sx_dot
+sm_map1:	ds 256			; the objects' rows' maps (shapes_make's: render.asm's layout)
+sm_map2:	ds 256
+sm_map4:	ds 256
+u1:		ds 2 * O1_N * 2
+u2:		ds O2_N * 3
+u4:		ds O4_N * 6
+ppl:		ds 2 * PL_N * 2
+pmis:		ds 4
+TK_AT:		ds 2 * TK_N * 6
+	display "the sprites' pictures end: ",$
+sb_buf:		ds SB_SIZE		; the sprites' backgrounds (render48.asm's sb_draw)
+	display "the sprites' backgrounds' end: ",$
+	assert $ <= $B48D		; (the cartridge's data from there)
+	display "free before the cartridge's data: ",$B48D - $
+	org sb_buf			; the start's code, sb_buf's room till it has run
+	else
 resident_end:
 	display "page $8000 resident end: ",$
 	assert $ <= SPR_DRAW_AT	; (render.asm: spr_draw from there)
 LATE_AT		equ resident_end
+	endif
 
 ; The start (entry's), its code: where the lines' ring will be
+	ifdef PN_48K
+start:
+	di
+	ld hl,$5800			; all black
+	ld de,$5801
+	ld bc,767
+	ld (hl),0
+	ldir
+	xor a
+	out ($FE),a
+	ld sp,STACK_TOP
+	ld hl,vs_start			; (vars_shared.asm's page: not loaded, so zeros first)
+	call clear_page
+	ld a,$C3			; JP irq (IM 2's: int_init)
+	ld (INT_AT),a
+	ld hl,irq
+	ld (INT_AT + 1),hl
+	im 2
+	call init_tables
+	call screens_init		; screen A: its bitmap clear (its attributes black)
+	call shapes_make		; the cartridge's shapes made wide (spr_plain_init.asm)
+	call bd_make			; (render_init.asm: the bridge's dithered)
+	call rl_masks
+	call pn_init			; the panel's characters (panel_pn.asm)
+	call pn_widen			; (render_init.asm)
+	call pd_init
+	call tk_make			; the tank's frames with a mask
+	xor a				; (the lines' colour's patterns: rl_banks)
+	call rl_cache
+	call ay_tables			; the AY's tones (sound_ay.asm), quiet
+	call ay_off
+	call ay_resend
+	RND_START
+	ld a,1				; PAL
+	ld (tv_pal),a
+	xor a
+	ld (tm_show),a
+	ld (tm_keys),a
+	ld (spd_keys),a
+	ld (cm_keys),a
+	inc a
+	ld (colour_on),a
+	ld (shown_scr),a
+	jp lt_install
+	include "render_init.asm"
+S1_ODD		equ $4800		; (shapes_make's, pn_widen's: the start's only, in the screen,
+D3		equ S1_ODD + 2 * 256	; black then; its rows cleared after: img_clear, the panel's
+S1_EVEN		equ D3 + 3 * 256	; by pn_frame)
+code_end:
+	display "the start's code end: ",$
+	assert $ <= $B48D
+	else
 start:
 	ifndef TEST
 	call load_rom			; (from BASIC: TR-DOS's state as RANDOMIZE USR left it; the
@@ -447,6 +548,8 @@ start:
 	endif
 	jp lt_install
 	include "render_init.asm"
+	endif
+	ifndef PN_48K
 code_end:				; (unpack.asm: RIVERRAI.C from there)
 	display "page $8000 end: ",$
 	assert ($ <= AT_END || AT_END >= $C000) && ($ <= sd_rlo || sd_rlo >= $C000)	; (the cartridge from $A000; spr_draw from SPR_DRAW_AT, put
@@ -458,6 +561,7 @@ sx_dot		equ ay_fntsc		; over it sp_set's, colour.asm's at_install after ay_table
 ay_fntsc	equ sx_dot		; (PN_RING_8000: render.asm's room)
 	endif
 	assert low sx_dot == 0
+	endif
 
 ; ------------------------------------------------------------------------------------------
 ; The game (bank 0 at $C000): its tables (page-aligned: first, none of the bank lost to
@@ -1046,6 +1150,7 @@ bl_tab:		ds 16 * 3		; the bullet's row moved right 0-7 dots, even, odd (render_i
 ; ------------------------------------------------------------------------------------------
 ; Bank 4's code (colour.asm): assembled past the program's place (unpack.asm: into bank 4;
 ; PN_RING_8000: right past it, for its other banks' images)
+	ifndef PN_48K
 	ifdef PN_RING_8000
 	org code_end
 	else
@@ -1196,6 +1301,7 @@ at_rows		equ AT_CODE + ca_end - ca_image
 	endif
 	display "bank 4 code: ",b4_end - b4_image
 	assert b4_end - b4_image <= $10000 - B4_AT
+	endif
 
 ; The shared code's variables: in the Atari's RAM's page 4 (never used by the game: a scan
 ; of $6000-$7FFF in the checks' runs), outside the window the banks are switched in
@@ -1208,9 +1314,17 @@ pokey_audc:	ds 4			; AUDC1-4 (the Next's, TS-Conf's: before snd_ch, sound.asm)
 	ifdef TEST
 	savebin "build/pn_page2.bin",$8000,$2000
 	savebin "build/pn_page0.bin",$C000,$4000
+	ifdef PN_48K
+	savebin "build/pn_page4.bin",$C000,$1000	; (none: bank 4 not seen on the 48K)
+	savebin "build/pn_z48a.bin",$A000,$148D	; ($A000-$B48C: the check puts it over the
+						; cartridge's 6502 code)
+	else
 	savebin "build/pn_page4.bin",b4_image,$1000
+	endif
 	ifdef PN_SPR_PLAIN
+	ifndef PN_48K
 	savebin "build/pn_page7.bin",sp_image,sp_end - sp_image
+	endif
 	endif
 	ifdef PN_RING_8000
 	savebin "build/pn_bank3_C800.bin",p3_image,p3_end - p3_image

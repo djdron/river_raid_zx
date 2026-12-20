@@ -91,6 +91,10 @@ pc_char:
 char_put:
 	endif
 	PN_MARK
+	ifdef PN_48K
+	ld h,high pn_gmap		; (the 48K: the glyphs the panel shows only, pn_widen's)
+	ld l,(hl)
+	endif
 	ld h,0				; HL: its rows (2 bytes each), from the glyph's
 	add hl,hl
 	add hl,hl

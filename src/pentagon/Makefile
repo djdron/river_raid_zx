@@ -36,7 +36,16 @@ TURBO_ASM = $(SJASMPLUS) --nologo --msg=war -i. -i.. -DBUILD_TURBO --outprefix=b
 TURBO_TAPE := build/turbo_tape/build
 TURBO_TAPE_ASM = $(SJASMPLUS) --nologo --msg=war -i. -i.. -DTAPE -DBUILD_TURBO --outprefix=build/turbo_tape/
 
+# the 48K build (cfg.inc: BUILD_48K; work in progress), its check's banks
+Z48 := build/z48/build
+Z48_ASM = $(SJASMPLUS) --nologo --msg=war -i. -i.. -DBUILD_48K -DTEST --outprefix=build/z48/
+
 all: build/river_raid.scl tap
+
+z48: $(SOURCES)
+	@mkdir -p $(Z48)
+	$(Z48_ASM) --sym=$(Z48)/test.sym river_raid.asm
+.PHONY: z48
 
 build/pn_packed.bin: $(SOURCES)
 	@mkdir -p build

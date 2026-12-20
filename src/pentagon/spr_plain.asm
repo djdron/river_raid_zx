@@ -229,7 +229,7 @@ spr_draw7:
 .on	add a,SE_SIZE
 	ld (sd_next),a
 .drawn
-	ifndef PN_RING_8000
+	ifdef PN_RING_C000		; (none such: the rows by table)
 	ld e,(hl)			; SE_ROW: DE its row's first byte (sd_rlo, sd_rhi) + SE_COL
 	ld d,high sd_rlo
 	inc l

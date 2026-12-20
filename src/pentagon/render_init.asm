@@ -606,10 +606,42 @@ rl_masks:
 ; moved 4 dots on into pn_wofont (char_put's odd ones): each
 ; row's 8 dots 12 (S1_EVEN's), through D3's place (render.asm: the start's, done with)
 pn_widen:
+	ifndef PN_48K
 	ld hl,pn_font
 	ld de,D3
 	ld bc,64 * 8
 	ldir
+	else
+	ld hl,pn_gmap			; (the 48K: the glyphs the panel shows, PN_GLYPHS of them:
+	ld b,64				; the others the first's, a space)
+1:	ld (hl),0
+	inc l
+	djnz 1B
+	ld hl,pn_glist
+	ld de,D3
+	ld c,0				; C: the slot
+2:	ld a,(hl)
+	inc hl
+	push hl
+	ld l,a
+	ld h,high pn_gmap
+	ld (hl),c
+	ld h,0
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	push bc
+	ld bc,pn_font
+	add hl,bc
+	ld bc,8
+	ldir
+	pop bc
+	pop hl
+	inc c
+	ld a,c
+	cp PN_GLYPHS
+	jr c,2B
+	endif
 	BANK PL_BANK
 	ld hl,D3
 	ld bc,pn_wfont
@@ -628,7 +660,7 @@ pn_widen:
 	or a
 	jr nz,1B
 	ld a,h
-	cp high (D3 + 64 * 8)
+	cp high (D3 + PN_GLYPHS * 8)
 	jr nz,1B
 	ld hl,pn_wfont			; the same dots 4 on (pn_wofont): the first byte's right
 	ld de,pn_wofont			; half, the next byte
@@ -659,12 +691,20 @@ pn_widen:
 	or a
 	jr nz,1B
 	ld a,h
-	cp high (pn_wfont + 64 * 16)
+	cp high (pn_wfont + PN_GLYPHS * 16)
 	jr nz,1B
 	BANK GAME_BANK
 	ret
-	assert low D3 == 0 && (64 * 8) % 256 == 0
+	assert low D3 == 0 && (PN_GLYPHS * 8) % 256 == 0 && (low pn_wfont + PN_GLYPHS * 16) % 256 == 0
+	ifdef PN_48K
+pn_glist:	db $00, $03, $04, $05, $06, $07, $08, $09, $0A, $0B, $0C, $0D, $0E, $0F, $10, $11
+	db $12, $13, $14, $15, $16, $17, $18, $19, $1A, $1B, $1C, $21, $25, $27, $2D, $00
+	assert $ - pn_glist == PN_GLYPHS	; (pncheck's "the panel's glyphs drawn": all of a game's)
+	else
+PN_GLYPHS	equ 64
+	endif
 
+	ifndef PN_DECO_PLAIN		; (the 48K's: as they are, render48.asm)
 ; ------------------------------------------------------------------------------------------
 ; The decorations made moved (after pd_init; cq_deco puts them on a line): per width W
 ; (dk_list: in bank 1) and shift k (its first group c's last 3 bits: its first dot s = 6 k
@@ -1058,6 +1098,7 @@ dg_buf		equ $B000		; (5 words' mask and picture bytes; over the cartridge's 6502
 DG_PL		equ 12			; code, not used, where cq_road's go later)
 dg_pl		equ dg_buf + 4 * 5
 DG_SH		equ $A800		; (4 pages over the cartridge's 6502 code, not used: S1_EVEN's after)
+	endif
 
 ; ------------------------------------------------------------------------------------------
 ; The bridge's picture (kind 14's rows, o4's, every shift) dithered: its dots by turns $77,

@@ -645,6 +645,8 @@ int main(int argc, char **argv) {
 		std::memcpy(ram + bk * 0x4000 + (at - 0xC000), b.data(), b.size());
 	}
 	std::memcpy(ram + kCodeBank * 0x4000 + 0x2000, romData.data(), 0x2000);   // the cartridge at $A000
+	{ std::vector<uint8_t> z;   // (the 48K's) its code and data at $A000-$B48C, over the cartridge's 6502 code
+		if (readFile(dir + "/pn_z48a.bin", z) && z.size() == 0x148D) std::memcpy(ram + kCodeBank * 0x4000 + 0x2000, z.data(), z.size()); }
 	std::memcpy(ram + kGameBank * 0x4000, game0.data(), 0x4000);
 	comp->cpu->regPC = 0x8000;
 
@@ -892,9 +894,12 @@ int main(int argc, char **argv) {
 		if (pc == imgClearAt) linesBlack();
 		else if (pc == clDoneAt) {
 			const int top = memAt(spanTopAt);
-			const uint16_t a = uint16_t(memAt(uint16_t(lnLoAt + top)) | memAt(uint16_t(lnHiAt + top)) << 8);
+			static const bool noCode = symbol(dir, "rcl") != 0;   // (the 48K's: no lines' code, the line's 30 bytes in rl_buf)
+			const uint16_t a = noCode ? 0 : uint16_t(memAt(uint16_t(lnLoAt + top)) | memAt(uint16_t(lnHiAt + top)) << 8);
 			uint8_t got[30];
-			const int n = decode(a, lineAt[uint8_t(top + 1)], got);
+			int n = 30;
+			if (noCode) for (int i = 0; i < 30; i++) got[i] = memAt(uint16_t(rlBufAt + i));
+			else n = decode(a, lineAt[uint8_t(top + 1)], got);
 			codeMax = std::max(codeMax, n);
 			uint8_t want[30];
 			lineFromNumbers(want);   // a decoration's row over it (its bytes' 4 clocks: 0 black, 1 the bank (the line's), 2 the edge, 3 the water (the patterns by its row, dk_gen's); 2, 1, 2, 1 dots from dot 6 c, by 4 dots: 2 to the left at odd c (dk_gen's 4 shifts), those on the river)
@@ -920,7 +925,7 @@ int main(int argc, char **argv) {
 			bool same = n > 0;
 			for (int i = 0; i < 30 && same; i++) same = got[i] == want[i];
 			if (!same) slotError("a line's code not its picture");
-			for (int k = 1; k < 256; k++) {   // the lines whose code it took the place of
+			for (int k = 1; k < 256 && !noCode; k++) {   // the lines whose code it took the place of
 				const int o = uint8_t(top + k);
 				if (lineLen[o] > 0 && a < lineAt[o] + lineLen[o] && lineAt[o] < a + std::max(n, 1)) {
 					youngestTaken = std::min(youngestTaken, k);
@@ -968,6 +973,7 @@ int main(int argc, char **argv) {
 						char b[96];
 						std::snprintf(b, sizeof b, "the picture's row %d byte %d: %02X, its line's %02X%s", r, i, have, want, scrB ? " (screen B)" : "");
 						slotError(b);
+						if (std::getenv("PNROWS")) { static int shown = 0; if (shown++ < 1) { std::printf("rows wrong:"); for (int q = 0; q < end; q++) { const uint16_t rw = uint16_t((0x4000 | (q & 0xC0) << 5 | (q & 7) << 8 | (q & 0x38) << 2) + 1); bool ok = true; for (int k = 0; k < 30; k++) ok = ok && ram[5 * 0x4000 + ((rw + k) & 0x3FFF)] == lineBytes[uint8_t(rdTop + q)][k]; if (!ok) { std::printf(" %d", q); for (int z = 0; z < 160; z++) { bool m = true; for (int k = 0; k < 30; k++) m = m && ram[5 * 0x4000 + ((rw + k) & 0x3FFF)] == lineBytes[uint8_t(rdTop + z)][k]; if (m) { std::printf("(=line row %d)", z); break; } } } } std::printf(" rdTop %02X span_top %02X\n", rdTop, memAt(spanTopAt)); static const uint16_t sbN = symbol(dir, "sb_n"), sbBuf = symbol(dir, "sb_buf"); std::printf("sprites (row rows col lo hi w):"); for (int e = 0; e < 16; e++) { const uint16_t at = uint16_t(sprTabAt + 8 * e); if (memAt(at) != 0xFF) std::printf(" [%d: %d %d %d %02X %02X %d]", e, memAt(at), memAt(uint16_t(at+1)), memAt(uint16_t(at+2)), memAt(uint16_t(at+3)), memAt(uint16_t(at+4)), memAt(uint16_t(at+5))); } std::printf("\nkept %d:", memAt(sbN)); { uint16_t p = sbBuf; for (int k = 0; k < memAt(sbN); k++) { const int a2 = memAt(p) | memAt(uint16_t(p+1)) << 8, rr = memAt(uint16_t(p+2)), bb = memAt(uint16_t(p+3)); std::printf(" [%04X %d x %d]", a2, rr, bb); p = uint16_t(p + 4 + rr * bb); } } std::printf("\n"); } }
 						r = end;
 						break;
 					}
@@ -1289,6 +1295,9 @@ int main(int argc, char **argv) {
 			}
 			if (pc == lineHook) linesNow++;
 			if (on(pc, clDoneAt, bankNow) || on(pc, imgClearAt, bankNow) || on(pc, ppEndAt, bankNow)) checkSlots(pc);
+			if (const char *w = std::getenv("PNWATCH")) {   // PNWATCH=hex: each change of that byte, the PC before it
+				static const uint16_t wa = uint16_t(std::strtoul(w, nullptr, 16)); static int wv = -1; static int wn = 0;
+				const int v = readZ80(comp, wa); if (v != wv && wn < 40) { std::printf("PNWATCH %04X: %02X -> %02X at PC %04X (before %04X), frame %d\n", wa, wv & 0xFF, v, pc, pc0, curFrame); wn++; } wv = v; }
 			{ static const uint16_t cpAt = symbol(dir, "char_put"); if (pc == cpAt) glyphUsed[comp->cpu->regL & 63]++; }   // (the panel's glyphs drawn)
 			if (on(pc, atBuildAt, bankNow)) atBlock = comp->cpu->regA;
 			else if (pc == atAfter && atBlock >= 0) { checkAt(); atBlock = -1; }

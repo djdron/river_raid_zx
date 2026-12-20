@@ -12,6 +12,13 @@
 ;   PN_DECO_PLAIN   the decorations as they are
 ;   PN_COLOUR       the river's colours by the attributes (colour.asm, colour_a.asm)
 
+	ifdef BUILD_48K			; (the 48K: banks 5, 2, 0 for good, no paging: PN_48K)
+	define PN_48K
+	define PN_ONE_SCREEN
+	define PN_SPR_PLAIN
+	define PN_DECO_PLAIN
+	define PN_COLOUR
+	else
 	ifdef BUILD_TURBO
 	define PN_TWO_SCREENS
 	define PN_RING_8000
@@ -24,4 +31,5 @@
 	define PN_SPR_MOVED
 	define PN_DECO_MOVED
 	define PN_COLOUR
+	endif
 	endif
