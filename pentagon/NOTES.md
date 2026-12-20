@@ -157,8 +157,9 @@ Behind the beam a picture every frame at 7 MHz has its river's last row written 
 the frame's 143 360 ticks after the INT, and the start of the picture must be guessed from the
 work before it. The turbo build (`BUILD_TURBO`, `cfg.inc`: `PN_TWO_SCREENS`, `PN_RING_8000`,
 `PN_SPR_PLAIN`) draws into the screen not shown (screen B, bank 7 at $C000, while A is shown,
-then A) and shows it from the next INT (`pic_flip`, in `gf_mid`'s wait): no beam, no wait, a
-picture any time in the frame, never torn.
+then A) and shows it from the next INT (`pic_flip`, in `gf_mid`'s wait): no beam, no wait,
+never torn. The picture is drawn first in the cycle, right after the INT, with the interrupts off:
+a whole frame for it, and no INT can come in it.
 
 - **Room.** Screen B is bank 7, seen only at $C000, where the 128K build keeps the lines' code
   (bank 6) and the sprites' pictures (banks 7, 3, 4: ~27 KB made moved). So whatever a picture
@@ -171,8 +172,10 @@ picture any time in the frame, never torn.
 - **The river's rows** are pushed through $C000 for both screens: `pd_rows` (in the page $8000)
   puts bank 5, screen A, at $C000 for A's rows and keeps bank 7 for B's; the blocks' `LD SP` are
   $C000 and on; the last block goes to `pd_end` (bank 7 again, `pp_end`). The colours' rows' 18 blocks are there twice, one set for each screen (`at_rows`, `at_rows_b`: `at_go` jumps into the one of the screen drawn; switching their stack instead, `pt_swap`, cost ~800 ticks a picture).
-  The interrupts are on in the rows: `irq_pic` pushes only its return, into the row being pushed,
-  and the colours' rows' border is made black again after.
+  The interrupts are off in the whole picture (before, they were on in the rows: `irq_pic`
+  pushed only its return into the row being pushed, and the colours' rows' border was made black
+  again after; with the picture first in the cycle neither is needed: the work on the Pentagon
+  1024 SL from bridge 80 90 018 → 89 082 ticks a frame).
 - **The sprites** are kept as they are and moved while drawn (`spr_plain.asm`, the interrupts off
   in it, `POP` on the pictures): a single's row (2 bytes, the jets' too) by `POP DE` moved in E,
   D, A (right by n < 5, else left by 8 − n), a double's (3) by `POP DE`, `DEC SP`, `POP AF`
@@ -187,10 +190,15 @@ picture any time in the frame, never torn.
   `INC D`, the rows' places constants); the positions changed are marked in `pn_bits` (8 bytes,
   a bit each; the needle a bit of `pn_any`) and copied to B by `pn_copy` (bank 7), before B is
   shown (`pic_flip`). Copying the whole panel (~24 500 ticks) was most of the late cycles.
-- **The cycle**: the frame's work, the picture, then `gf_mid` waits for the INT by `HALT` and shows the picture. A late cycle of 1
-  is followed by cycles of 2 (more and more of them while late ones come again: the back-off);
-  past `GF_TWOS` (8) of them cycles of 2 for good (`GF_STAY`): a steady 25 pictures a second
-  where 50 do not fit, not 50 and 25 in turn. The speed measured again starts over.
+- **The cycle**: at the INT the picture of the cycle before into the screen not shown (the
+  interrupts off), then the interrupts on and the frame's work; `gf_mid` waits for the next INT
+  by `HALT` and shows the picture (`pic_flip`). A late cycle of 1 (an INT come before its end)
+  does not wait: the next cycle starts at once, draws no picture (the one before is not shown
+  yet) and shows it at its INT; cycles of 1 go on. 3 late ones running (`GF_LATE`) measure the
+  speed again. Before, the picture came after the work: a late cycle's INT could come while the
+  sprites were drawn with the interrupts off and be lost, and late cycles of 1 brought cycles of
+  2 (the back-off, past `GF_TWOS` of them for good, `GF_STAY`); on the Scorpion from bridge 80
+  the game 48.0 of its frames a second, now 49.6.
 - **Heavy frames** (the full-speed made-up player from bridge 80, 60 000 frames; work of 130 000
   ticks or more against the rest): +27 000 ticks, of it the sprites +10 400 (14-16 on the screen
   against 10, the tank in nearly all of them, often past an edge), the objects' entries and tests
@@ -214,7 +222,8 @@ picture any time in the frame, never torn.
   each I/O access waits too, and while INT is up the turbo is off. At 3.5 MHz the processor's
   accesses fall into its free phases by themselves. Xpeccy+ models it from that repository
   (`hardware/scorpion.c`, `scotp_cont`). The turbo build's work there is ~12% more than on the
-  Pentagon 1024 and the frame 70 784 × 2 ticks: 47.5 pictures a second from bridge 80.
+  Pentagon 1024 and the frame 70 784 × 2 ticks: 49.0 pictures a second from bridge 80 (157 late
+  cycles in 20 000 frames), the game 49.8 of its frames a second.
 - **ATM Turbo 2+** (v7.10's schematic): its memory is 16 bits wide (two rows of 8 565RU7, `WE0`,
   `WE1`, their data latched by D40-D44), a cycle every 4 ticks of 14 MHz (D15 from `F1`), the
   processor's clock (`FZ`) from the same register. In turbo a RAM access (`RAMCS`, not a refresh)

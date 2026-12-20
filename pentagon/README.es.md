@@ -40,14 +40,15 @@ todos: [docs/HOW_IT_WORKS.es.md](../docs/HOW_IT_WORKS.es.md).
   más anchos: un reloj 2 puntos, el siguiente 1) y 160 líneas de alto; debajo, 32 líneas de
   panel. Una imagen cada 2 fotogramas de juego, 25 por segundo, o cada 3 mientras 2 no bastan
   (16,7 por segundo): el juego mantiene la velocidad del Atari. La compilación turbo: una imagen
-  cada fotograma, 50 por segundo, y cada 2 donde 1 no basta (donde los ciclos de 1 siguen
-  llegando tarde, ciclos de 2 para siempre: 25 constantes).
+  cada fotograma, 50 por segundo (una tardía mostrada un fotograma después, la siguiente no
+  dibujada).
 - La compilación de 128K no tiene segunda pantalla: cada imagen se dibuja directamente en la
   pantalla mostrada detrás del haz (una línea solo después de que el haz la ha leído, y antes de
   que la lea un fotograma después), con las interrupciones apagadas: primero las líneas de color,
   luego las líneas del río, luego los sprites. Ni cortes ni parpadeo.
 - La turbo tiene dos: la imagen va a la no mostrada (la pantalla B, banco 7, mientras se muestra
-  A, luego A), en el mismo orden, y se muestra desde la siguiente INT; sin esperar al haz. El
+  A, luego A), en el mismo orden, la primera del ciclo, justo tras la INT, con las interrupciones
+  apagadas, y se muestra desde la siguiente INT; sin esperar al haz. El
   panel se dibuja en A y se copia a B por los caracteres que cambiaron.
 - El río: cada línea, una vez, cuando el juego la hace, se convierte en código que escribe sus 30
   bytes (`LD DE,nn` / `PUSH DE`, el negro `PUSH BC`); está en un anillo (en el banco 6; en la
@@ -101,25 +102,26 @@ La compilación turbo (imágenes por segundo, de 50; el jugador inventado no pue
 |---|---|---|---|
 | el modo de demostración | 50,0 | 50,0 | 50,0 |
 | el jugador inventado desde el puente 1 | 50,0 | 50,0 | 50,0 |
-| el jugador inventado desde el puente 20 | 50,0 | 50,0 | 49,9 |
-| `-stress` desde el puente 20 | 50,0 | 50,0 | 49,8 |
-| `-stress` desde el puente 50 | 50,0 | 50,0 | 45,2 |
-| el jugador inventado desde el puente 80 | 50,0 | 50,0 | 47,5 |
+| el jugador inventado desde el puente 20 | 50,0 | 50,0 | 50,0 |
+| `-stress` desde el puente 20 | 50,0 | 50,0 | 50,0 |
+| `-stress` desde el puente 50 | 50,0 | 50,0 | 48,1 |
+| el jugador inventado desde el puente 80 | 50,0 | 50,0 | 49,0 |
 
 En el Pentagon 1024 SL a 7 MHz ningún ciclo llega tarde: el trabajo de un fotograma es de media
 ~82 000–107 000 ciclos de 143 360, el más pesado de 60 000 fotogramas a toda velocidad desde el
 puente 80 (hasta el puente 136) 139 700. El turbo del Scorpion espera en cada acceso a la RAM
 mientras el haz está en la pantalla (su PLD: abajo), así que allí el trabajo es un ~12% mayor y
-sus fotogramas más pesados no caben: 97 ciclos de 1 tardíos en 20 000 fotogramas desde el puente
-80. Además, la INT de un ciclo tardío puede llegar mientras los sprites se dibujan con las
-interrupciones apagadas, y perderse: 44,6 fotogramas de juego por segundo con `-stress` desde el
-puente 50 (para más adelante).
+sus fotogramas más pesados no caben: 157 ciclos de 1 tardíos en 20 000 fotogramas desde el puente
+80. La imagen de un ciclo tardío se muestra un fotograma después y el ciclo siguiente no dibuja
+ninguna, así que el juego mantiene su velocidad: 49,8 fotogramas de juego por segundo desde el
+puente 80, 48,9 con `-stress` desde el puente 50 (contado el tiempo del arranque; antes 44,6,
+cuando la INT tardía llegaba durante el dibujo de los sprites y se perdía).
 
 La velocidad del procesador se mide al arrancar, otra vez en cada reinicio (un choque, una nueva
 partida) y cuando los ciclos de 2 (a 14 MHz de 1) siguen llegando tarde: el turbo bajado o pasado
-de 7 a 14 se ve en pocos fotogramas, el encendido desde 3,5 MHz en el siguiente choque. Donde los
-ciclos de 1 siguen llegando tarde, la compilación turbo pasa para siempre a ciclos de 2 (25
-imágenes por segundo constantes en vez de 50 y 25 alternados).
+de 7 a 14 se ve en pocos fotogramas, el encendido desde 3,5 MHz en el siguiente choque. La
+compilación turbo se queda en ciclos de 1: la imagen de uno tardío se muestra en la siguiente INT,
+y 3 tardíos seguidos miden otra vez la velocidad.
 
 «7 MHz» no es lo mismo en todas las máquinas: el Pentagon 1024 SL (como lo tiene Xpeccy+) va en
 turbo sin esperas; el Scorpion ZS 256 Turbo+ (su PLD `turbo.jed`, 15.3) mantiene WAIT en un acceso
@@ -137,7 +139,8 @@ sprites en $A000, el cartucho en $A000-$BFFF, sus datos usados desde $B48D); en 
 (bancos 7 y 3), los fotogramas del tanque y el código copiado al arrancar (banco 4), las
 decoraciones (banco 1). La turbo: la tabla IM 2 en $5B00; el anillo de las líneas del río en la
 página $8000 ($8A77-$B3FF) junto al programa; el banco 7 la pantalla B, las imágenes de los
-sprites y sus mapas, los fotogramas del tanque, el dibujo de los sprites, el código de color; el
+sprites y sus mapas, los fotogramas del tanque, el dibujo de los sprites, el código de color (los
+bloques de sus líneas dos veces, un juego por pantalla); el
 banco 4 el constructor de líneas, el banco 3 el código y los caracteres del panel, el banco 1 las
 decoraciones.
 

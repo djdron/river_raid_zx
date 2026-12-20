@@ -108,15 +108,15 @@ made-up player's seeds 1-27: one route shows only its own.
 | $5B00-$5C00 | 5 | the IM 2 table (no snow on the turbo machines); the INT's JP at $5C5C |
 | $5C01-$5FFF | 5 | the variables and the stack, as the 128K build's |
 | $6000-$7FFF | 5 | the Atari's RAM, its holes as the 128K build's; `pp_rows` made and run at $6B00 ($0B00-$0FFF of it) |
-| $8000-$89CD | 2 | the program: `char_put` ($83BF), `pic_flip` ($8356), `pd_rows` ($8444), `pd_end`, `irq_pic`; `ov_exp2` ($8500); `pn_bits`, `sd_sp` and `spr_draw7`'s tables ($87C4); `sx_dot` ($8800), `ay_noise` ($8900) |
+| $8000-$89CD | 2 | the program: `char_put` ($83C3), `pic_flip` ($835A), `pd_rows` ($8444), `pd_end`; `ov_exp2` ($8500); `pn_bits`, `sd_sp` and `spr_draw7`'s tables ($87C4); `sx_dot` ($8800), `ay_noise` ($8900) |
 | $89CE-$8A76 | 2 | the late code |
 | $8A77-$B3FF | 2 | the river lines' code (the ring, `ln_ring`, 10 633 bytes); the start's code and tables there before ($89CE-$9344) |
 | $B400-$B48C | 2 | the colours' variables (`AT_V`) |
 | $B48D-$BFFF | 2 | the cartridge's data |
-| $C000-$FFC6 | 0 | the game, as the 128K build's: `gf_mid` ($FAFD), `int_init` ($FBAE), `collide` ($FD77), `ds_obj` ($FEE3), `sp_tank` ($FF96) |
+| $C000-$FFC0 | 0 | the game, as the 128K build's: `gf_mid` ($FAFD), `int_init` ($FBA3), `collide` ($FD71), `ds_obj` ($FEDD), `sp_tank` ($FF90) |
 | $C000-$DAFF | 7 | screen B |
 | $DB00-$EB17 | 7 | `sm_map1/2/4` (each row's v), the pictures not moved: `u1` ($DE00), `u2`, `u4`, `ppl`, `pmis`, the tank's frames (`TK_AT`, $E638: 6 bytes a row, both parities) |
-| $EB18-$FFA7 | 7 | `spr_draw7` (`spr_plain.asm`), the colours' code (`AT_CODE` $F3A9, `at_rows`, `at_rows_b`), `pic_draw7` ($F60C, `pp_end`), `pn_copy` ($F6DD), `AT_SLOTS` ($F788, 32 × 65) |
+| $EB18-$FF79 | 7 | `spr_draw7` (`spr_plain.asm`), the colours' code (`AT_CODE` $F3A9, `at_rows`, `at_rows_b`), `pic_draw7` ($F60C, `pp_end`), `pn_copy` ($F6AF), `AT_SLOTS` ($F75A, 32 × 65) |
 | $C000-$DDFF, $F000- | 4 | the line builder (`lm_*.asm`, `late_*.asm`: `cl_line` $C61A, `cq_pieces` $CE00, `cq_road` $D100, `dk_tab` $DD00); the colours' and start's code (`at_make` $F000) |
 | $C000- | 3 | `pn_wfont`, `pn_wofont`, the panel's code (`panel_put.asm`: `pc_char` $C800) |
 | $C000-$F91B | 1 | the decorations, as the 128K build's |
@@ -172,12 +172,15 @@ line of the frame (`gf_pre`: `scroll`'s low byte before the frame and after it);
 
 Where cycles of 1 are late again and again (the user's Scorpion ZS 256 Turbo+ at 7 MHz: 41 in about 1.5 screens) a picture every frame and every other in turn judders worse than 3.5 MHz. So the cycles of 2 after a late one are doubled each time (up to `GF_BACK`, 64) while fewer than `GF_OK` (32) cycles of 1 came on time since the last stretch, and back to `GF_TWO` after that. The Pentagon 1024 at 7 MHz, the made-up player from bridge 50: 97 late, 196 changes of the cycle, 48.4 pictures a second before; 30, 88, 45.3 now. The Scorpion with its work 6 000 ticks heavier, `-stress` from bridge 50: 248, 498, 45.8 before; 38, 133, 34.5 now.
 
-In the turbo build (two screens) the cycle is the frame's work, then the picture into the screen
-not shown (`pic_draw7`, bank 7), then `gf_mid`: `LD B,(ints)`, `DI`, the INTs checked, `EI`, `HALT`; then
-`pic_flip` shows the picture (the panel's changed characters copied to B first: `pn_copy`), and
-the cycle is late if an INT came before the `HALT`. A late cycle of 1 brings cycles of 2 (more of
-them each time while late ones keep coming: the back-off), past `GF_TWOS` (8) of them for good
-(`GF_STAY`). The one-screen builds' count to the INT and its speed check are theirs only.
+In the turbo build (two screens) the cycle starts with the picture: at the INT (`main_frame`:
+`EI`, `HALT`, `pic_flip`) the picture of the cycle before into the screen not shown (`pic_draw7`,
+bank 7, the interrupts off), unless the one before is still to be shown (`pic_show`: a late
+cycle's); then `EI` (the INTs counted from there), `gf_c`, the frame's work (`gf_pre`), `gf_mid`:
+an INT come already makes the cycle late (no wait: the next cycle at once, its picture none, the
+late one shown at its INT); else `DI`, the INTs checked, `EI`, `HALT`, `pic_flip` (the panel's
+changed characters copied to B first: `pn_copy`). Late cycles of 1 bring no cycles of 2: `GF_LATE`
+(3) of them running measure the speed again (`gf_speed`). A cycle of 2 done before its first INT
+waits for it. The one-screen builds' count to the INT and its speed check are theirs only.
 
 ## The shared files (`src/`)
 
@@ -351,8 +354,8 @@ the order drawn: the bullet, the missile, the shell, the 11 slots, the tank, the
 | file | what |
 |---|---|
 | `cfg.inc` | The build's modules: `PN_ONE_SCREEN` / `PN_TWO_SCREENS`, `PN_RING_C000` / `PN_RING_8000`, `PN_SPR_MOVED` / `PN_SPR_PLAIN`, `PN_DECO_MOVED`, `PN_COLOUR`; `BUILD_TURBO` picks the turbo build's. |
-| `pic_two.asm` (bank 7) | `pic_draw7`: the picture into the screen not shown (B while A is shown, else A): `pt_hi` and `spr_draw7.scr` by the screen, `at_go`'s jump to `at_rows` or `at_rows_b` (the colours' rows' 18 blocks, one set a screen), `at_pic`, `irq_pic` as the INT's handler, `EI`, the rows (`pd_rows`); at `pp_end` the colours' rows' border black again, `spr_draw7`, `pic_show`. `pic_flip` (at the INT: `pn_copy`, the screen shown by `pn_7ffd`). `pn_copy`, `pn_char2`, `pn_cp2`: the needle's place in B then (`pn_bwas`) and now, the marked positions, each from A into B in two plain loops round the character row's end. |
-| `render.asm` (`PN_RING_8000`) | `pd_rows` (the page $8000): bank 5 at $C000 for screen A's rows, bank 7 kept for B's; `pd_end` (the last block's: its stack `pd_af`'s guard, bank 7, `pp_end`); `irq_pic` (the INT in the rows: only its return pushed, `ints` + 1). |
+| `pic_two.asm` (bank 7) | `pic_draw7`: the picture into the screen not shown (B while A is shown, else A), the interrupts off all through: `pt_hi` and `spr_draw7.scr` by the screen, `at_go`'s jump to `at_rows` or `at_rows_b` (the colours' rows' 18 blocks, one set a screen), `at_pic`, the rows (`pd_rows`); at `pp_end` `spr_draw7`, `pic_show`. `pic_flip` (at the INT: `pn_copy`, the screen shown by `pn_7ffd`). `pn_copy`, `pn_char2`, `pn_cp2`: the needle's place in B then (`pn_bwas`) and now, the marked positions, each from A into B in two plain loops round the character row's end. |
+| `render.asm` (`PN_RING_8000`) | `pd_rows` (the page $8000): bank 5 at $C000 for screen A's rows, bank 7 kept for B's; `pd_end` (the last block's: its stack `pd_af`'s guard, bank 7, `pp_end`). |
 | `spr_plain.asm` (bank 7, `SPR_DRAW_AT`) | `spr_draw7`: `spr_tab`'s entries, the pictures not moved, the interrupts off (`.ei`: put back as they were), SP saved in `sd_sp`. `.scr`: the row's first byte in the screen drawn; `.fits`: the code by the width and shift, B and C the rows to the character's end and after, SP the picture. Singles and jets `SP_ROW2` (`POP DE`, moved in E, D, A: right by n < 5, left by 8 − n), doubles `SP_ROW3` (`POP DE`, `DEC SP`, `POP AF`; AF' the third's part), quadruples `.w6` (3 `POP BC`, each byte through `HT` by `SP_QB`), the rows by `INC H`, `DJNZ`, `.nx` (the next character, back through `.nxj`), `.nxe` the stack back. The tank `.tk`: its rows by `POP` (mask m0-m2, picture p0-p2), right (`.tkr`) or left (`.tkl`) by the step chains `.tsrm`, `.tsrp`, `.tslm`, `.tslp` (7 bytes a step, one page, entered by their low byte), their ends (`.tsrmj` …) to the stores by its place (`.tktab`: all on the screen, past the left edge bytes 1-3, past the right one 1-3 bytes from column 31 back); `.tkd` the next row. `.redge` an object past the right edge, `.rbe` the bullet's. ~26 300 ticks a picture (the full-speed player from bridge 50). |
 | `spr_plain_init.asm` | The pictures made 1.5 times as wide at the start, not moved: `shapes_make`, `pl_make` (into `u1`, `u2`, `u4`, `ppl`, `pmis`), `tk_make` (6 bytes a row: its mask and picture, both parities, a dot right), the maps' v. |
 | `sp_tank.asm` (bank 0) | `sp_tank`: the tank's entry (its frame in bank 7). |

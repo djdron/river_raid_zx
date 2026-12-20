@@ -180,8 +180,9 @@ der 143 360 Takte des Frames nach dem INT geschrieben werden, und der Beginn des
 der Arbeit davor geschätzt werden. Der Turbo-Build (`BUILD_TURBO`, `cfg.inc`: `PN_TWO_SCREENS`,
 `PN_RING_8000`, `PN_SPR_PLAIN`) zeichnet in den nicht gezeigten Bildschirm (Bildschirm B, Bank 7
 bei $C000, solange A gezeigt wird, dann A) und zeigt ihn ab dem nächsten INT (`pic_flip`, in der
-Wartezeit von `gf_mid`): kein Strahl, keine Wartezeit, ein Bild zu jeder Zeit im Frame, nie
-zerrissen.
+Wartezeit von `gf_mid`): kein Strahl, keine Wartezeit, nie zerrissen. Das Bild wird als
+Erstes im Zyklus gezeichnet, gleich nach dem INT, bei abgeschalteten Interrupts: ein ganzer
+Frame dafür, und kein INT kann hineinkommen.
 
 - **Platz.** Bildschirm B ist Bank 7, nur bei $C000 sichtbar, wo der 128K-Build den Code der Zeilen
   (Bank 6) und die Bilder der Sprites hält (Bänke 7, 3, 4: ~27 KB, vorab verschoben). Also zog alles,
@@ -195,9 +196,11 @@ zerrissen.
 - **Die Flusszeilen** werden für beide Bildschirme über $C000 geschrieben: `pd_rows` (in der Seite
   $8000) legt Bank 5, Bildschirm A, für die Zeilen von A nach $C000 und lässt Bank 7 für die von B;
   das `LD SP` der Blöcke ist $C000 und höher; der letzte Block geht nach `pd_end` (wieder Bank 7,
-  `pp_end`). Die 18 Blöcke der Farbzeilen gibt es zweimal, einen Satz je Bildschirm (`at_rows`, `at_rows_b`: `at_go` springt in den des gezeichneten Bildschirms; ihren Stack umzuschalten, `pt_swap`, kostete ~800 Takte pro Bild). Die Interrupts sind in den Zeilen an: `irq_pic`
-  legt nur seine Rücksprungadresse ab, in die gerade geschriebene Zeile, und der Rand der
-  Farbzeilen wird danach wieder schwarz.
+  `pp_end`). Die 18 Blöcke der Farbzeilen gibt es zweimal, einen Satz je Bildschirm (`at_rows`, `at_rows_b`: `at_go` springt in den des gezeichneten Bildschirms; ihren Stack umzuschalten, `pt_swap`, kostete ~800 Takte pro Bild). Die Interrupts sind im ganzen Bild aus (vorher
+  waren sie in den Zeilen an: `irq_pic` legte nur seine Rücksprungadresse in die gerade
+  geschriebene Zeile, und der Rand der Farbzeilen wurde danach wieder schwarz; mit dem Bild als
+  Erstem im Zyklus braucht es beides nicht: die Arbeit auf dem Pentagon 1024 SL ab Brücke 80
+  90 018 → 89 082 Takte pro Frame).
 - **Die Sprites** bleiben, wie sie sind, und werden beim Zeichnen verschoben (`spr_plain.asm`, die
   Interrupts darin aus, `POP` auf den Bildern): die Zeile eines einfachen (2 Bytes, die der Jets
   auch) per `POP DE`, in E, D, A verschoben (rechts um n < 5, sonst links um 8 − n), die eines
@@ -215,11 +218,16 @@ zerrissen.
   `pn_bits` markiert (8 Bytes, je ein Bit; die Nadel ein Bit von `pn_any`) und von `pn_copy` (Bank 7)
   nach B kopiert, bevor B gezeigt wird (`pic_flip`). Das Kopieren der ganzen Anzeige (~24 500
   Takte) war der größte Teil der verspäteten Zyklen.
-- **Der Zyklus**: die Arbeit des Frames, das Bild, dann wartet `gf_mid` per `HALT` auf den INT und zeigt das Bild.
-  Auf einen verspäteten Zyklus von 1 folgen Zyklen von 2 (immer mehr, solange wieder verspätete
-  kommen: das Zurückweichen); nach `GF_TWOS` (8) davon für immer Zyklen von 2 (`GF_STAY`):
-  gleichmäßige 25 Bilder pro Sekunde, wo 50 nicht passen, nicht 50 und 25 im Wechsel. Eine neue
-  Messung des Tempos beginnt von vorn.
+- **Der Zyklus**: beim INT das Bild des vorigen Zyklus in den nicht gezeigten Bildschirm (die
+  Interrupts aus), dann die Interrupts an und die Arbeit des Frames; `gf_mid` wartet per `HALT`
+  auf den nächsten INT und zeigt das Bild (`pic_flip`). Ein verspäteter Zyklus von 1 (ein INT
+  vor seinem Ende gekommen) wartet nicht: der nächste Zyklus beginnt sofort, zeichnet kein Bild
+  (das vorige ist noch nicht gezeigt) und zeigt es bei seinem INT; die Zyklen von 1 gehen weiter.
+  3 verspätete hintereinander (`GF_LATE`) messen die Geschwindigkeit neu. Vorher kam das Bild
+  nach der Arbeit: der INT eines verspäteten Zyklus konnte kommen, während die Sprites bei
+  abgeschalteten Interrupts gezeichnet wurden, und verloren gehen, und verspätete Zyklen von 1
+  brachten Zyklen von 2 (das Zurückweichen, nach `GF_TWOS` davon für immer, `GF_STAY`); auf dem
+  Scorpion ab Brücke 80 das Spiel 48,0 Frames pro Sekunde, jetzt 49,6.
 - **Schwere Frames** (der Spieler mit voller Geschwindigkeit ab Brücke 80, 60 000 Frames; Arbeit
   von 130 000 Takten oder mehr gegenüber dem Rest): +27 000 Takte, davon die Sprites +10 400
   (14-16 auf dem Bildschirm gegen 10, der Panzer in fast allen, oft am Rand), die Einträge und Tests
@@ -245,8 +253,8 @@ zerrissen.
   auf dem Rand; jeder I/O-Zugriff wartet auch, und solange INT anliegt, ist der Turbo aus. Bei
   3,5 MHz fallen die Zugriffe des Prozessors von selbst in die freien Phasen. Xpeccy+ bildet das
   nach demselben Repository nach (`hardware/scorpion.c`, `scotp_cont`). Die Arbeit des Turbo-Builds
-  ist dort ~12% größer als auf dem Pentagon 1024 und der Frame 70 784 × 2 Takte: 47,5 Bilder pro
-  Sekunde ab Brücke 80.
+  ist dort ~12% größer als auf dem Pentagon 1024 und der Frame 70 784 × 2 Takte: 49,0 Bilder pro
+  Sekunde ab Brücke 80 (157 verspätete Zyklen in 20 000 Frames), das Spiel 49,8 Frames pro Sekunde.
 - **ATM Turbo 2+** (Schaltplan v7.10): sein Speicher ist 16 Bit breit (zwei Reihen zu 8 565RU7,
   `WE0`, `WE1`, ihre Daten in D40-D44 gelatcht), ein Zyklus alle 4 Takte von 14 MHz (D15 aus `F1`),
   der Takt des Prozessors (`FZ`) aus demselben Register. Im Turbo setzt ein RAM-Zugriff (`RAMCS`,

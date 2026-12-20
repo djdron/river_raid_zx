@@ -162,8 +162,9 @@ Za promieniem, przy obrazie co klatkę przy 7 MHz, ostatnią linię rzeki można
 ~107 000 ze 143 360 taktów klatki po INT, a początek obrazu trzeba zgadywać z pracy przed nim.
 Wersja turbo (`BUILD_TURBO`, `cfg.inc`: `PN_TWO_SCREENS`, `PN_RING_8000`, `PN_SPR_PLAIN`) rysuje w
 niepokazywany ekran (ekran B, bank 7 pod $C000, gdy pokazany jest A, potem A) i pokazuje go od
-następnego INT (`pic_flip`, w oczekiwaniu `gf_mid`): bez promienia, bez oczekiwania, obraz w
-dowolnej chwili klatki, nigdy nie rozdarty.
+następnego INT (`pic_flip`, w oczekiwaniu `gf_mid`): bez promienia, bez oczekiwania, nigdy nie
+rozdarty. Obraz jest rysowany jako pierwszy w cyklu, zaraz po INT, przy wyłączonych przerwaniach:
+cała klatka na niego, i żaden INT nie może w nim przyjść.
 
 - **Miejsce.** Ekran B to bank 7, widoczny tylko pod $C000, gdzie wersja 128K trzyma kod linii
   (bank 6) i obrazki sprite'ów (banki 7, 3, 4: ~27 KB, przesunięte z góry). Więc wszystko, czego
@@ -176,8 +177,10 @@ dowolnej chwili klatki, nigdy nie rozdarty.
 - **Linie rzeki** są wypisywane przez $C000 dla obu ekranów: `pd_rows` (na stronie $8000) wstawia
   pod $C000 bank 5, ekran A, dla linii A i zostawia bank 7 dla linii B; `LD SP` bloków to $C000 i
   wyżej; ostatni blok idzie do `pd_end` (znów bank 7, `pp_end`). 18 bloków linii koloru jest w dwóch kopiach, po jednej na ekran (`at_rows`, `at_rows_b`: `at_go` skacze do kopii rysowanego ekranu; przełączanie ich stosu, `pt_swap`, kosztowało ~800 taktów na obraz).
-  Przerwania w liniach są włączone: `irq_pic` odkłada tylko swój adres powrotu, w wypisywaną linię,
-  a ramkę linii koloru potem znów robi się czarną.
+  Przerwania są wyłączone przez cały obraz (wcześniej w liniach były włączone: `irq_pic` odkładał
+  tylko swój adres powrotu w wypisywaną linię, a ramkę linii koloru potem znów robiło się czarną; z
+  obrazem pierwszym w cyklu nie trzeba ani jednego, ani drugiego: praca na Pentagonie 1024 SL od
+  mostu 80 90 018 → 89 082 taktów na klatkę).
 - **Sprite'y** są trzymane takie, jakie są, i przesuwane podczas rysowania (`spr_plain.asm`,
   przerwania w nim wyłączone, `POP` na obrazkach): linia pojedynczego (2 bajty, odrzutowców też)
   przez `POP DE`, przesuwana w E, D, A (w prawo o n < 5, inaczej w lewo o 8 − n), podwójnego (3)
@@ -192,10 +195,15 @@ dowolnej chwili klatki, nigdy nie rozdarty.
   miejsca linii to stałe); zmienione pozycje są zaznaczane w `pn_bits` (8 bajtów, po bicie; igła to
   bit `pn_any`) i kopiowane do B przez `pn_copy` (bank 7), zanim B zostanie pokazany (`pic_flip`).
   Kopiowanie całego panelu (~24 500 taktów) dawało większość spóźnień.
-- **Cykl**: praca klatki, obraz, potem `gf_mid` czeka na INT przez `HALT` i pokazuje obraz. Po spóźnionym cyklu z 1 idą cykle z
-  2 (coraz więcej, dopóki spóźnienia wracają: wycofanie); po `GF_TWOS` (8) z nich cykle z 2 na stałe
-  (`GF_STAY`): równe 25 obrazów na sekundę tam, gdzie 50 się nie mieści, a nie 50 i 25 na zmianę.
-  Nowy pomiar szybkości zaczyna od nowa.
+- **Cykl**: przy INT obraz poprzedniego cyklu w niepokazywany ekran (przerwania wyłączone), potem
+  przerwania włączone i praca klatki; `gf_mid` czeka na następny INT przez `HALT` i pokazuje obraz
+  (`pic_flip`). Spóźniony cykl z 1 (INT przyszedł przed jego końcem) nie czeka: następny cykl
+  zaczyna się od razu, nie rysuje obrazu (poprzedni jeszcze nie pokazany) i pokazuje go przy swoim
+  INT; cykle z 1 trwają dalej. 3 spóźnienia z rzędu (`GF_LATE`) to nowy pomiar szybkości.
+  Wcześniej obraz szedł po pracy: INT spóźnionego cyklu mógł przyjść, gdy sprite'y były rysowane
+  przy wyłączonych przerwaniach, i przepaść, a spóźnione cykle z 1 prowadziły do cykli z 2
+  (wycofanie, po `GF_TWOS` z nich na stałe, `GF_STAY`); na Scorpionie od mostu 80 gra miała 48,0
+  klatki na sekundę, teraz 49,6.
 - **Ciężkie klatki** (gracz na pełnej szybkości od mostu 80, 60 000 klatek; praca od 130 000 taktów
   wobec reszty): +27 000 taktów, z tego sprite'y +10 400 (14-16 na ekranie wobec 10, czołg w prawie
   wszystkich, często przy krawędzi), wpisy i testy obiektów +4 800, nowe linie rzeki +3 300 (dwie na
@@ -220,7 +228,8 @@ dowolnej chwili klatki, nigdy nie rozdarty.
   portów też czeka, a gdy INT jest w górze, turbo jest wyłączone. Przy 3,5 MHz dostępy procesora same
   trafiają w wolne fazy. Xpeccy+ odwzorowuje to według tego samego repozytorium
   (`hardware/scorpion.c`, `scotp_cont`). Praca wersji turbo jest tam ~12% większa niż na Pentagonie
-  1024, a klatka to 70 784 × 2 takty: 47,5 obrazu na sekundę od mostu 80.
+  1024, a klatka to 70 784 × 2 takty: 49,0 obrazu na sekundę od mostu 80 (157 spóźnionych cykli na
+  20 000 klatek), gra 49,8 klatki na sekundę.
 - **ATM Turbo 2+** (schemat v7.10): jego pamięć ma 16 bitów szerokości (dwa rzędy po 8 565RU7,
   `WE0`, `WE1`, ich dane zatrzaskiwane w D40-D44), cykl co 4 takty 14 MHz (D15 z `F1`), zegar
   procesora (`FZ`) z tego samego rejestru. W turbo dostęp do RAM (`RAMCS`, nie odświeżanie)

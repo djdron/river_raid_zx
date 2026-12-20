@@ -42,15 +42,15 @@ funktioniert, für alle: [docs/HOW_IT_WORKS.de.md](../docs/HOW_IT_WORKS.de.md).
   1,5-mal so breit: ein Takt 2 Punkte, der nächste 1) und 160 Zeilen hoch; darunter 32 Zeilen
   Anzeige. Ein Bild alle 2 Spiel-Frames, 25 in der Sekunde, oder alle 3, solange 2 nicht reichen
   (16,7 in der Sekunde): das Spiel hält das Tempo des Atari. Der Turbo-Build: ein Bild jeden
-  Frame, 50 in der Sekunde, und alle 2, wo 1 nicht reicht (wo Zyklen von 1 immer wieder zu spät
-  kommen, für immer Zyklen von 2: gleichmäßige 25).
+  Frame, 50 in der Sekunde (ein verspätetes einen Frame später gezeigt, das nächste nicht
+  gezeichnet).
 - Der 128K-Build hat keinen zweiten Bildschirm: jedes Bild wird direkt in den gezeigten Bildschirm
   hinter dem Strahl gezeichnet (eine Zeile erst, nachdem der Strahl sie gelesen hat, und bevor er
   sie ein Bild später liest), mit abgeschalteten Interrupts: zuerst die Farbzeilen, dann die
   Flusszeilen, dann die Sprites. Kein Reißen, kein Flackern.
 - Der Turbo-Build hat zwei: das Bild geht in den nicht gezeigten (Bildschirm B, Bank 7, solange A
-  gezeigt wird, dann A), in derselben Reihenfolge, und wird ab dem nächsten INT gezeigt; kein
-  Warten auf den Strahl. Die Anzeige wird in A gezeichnet und nach den geänderten Zeichen nach B
+  gezeigt wird, dann A), in derselben Reihenfolge, als Erstes im Zyklus, gleich nach dem INT, bei
+  abgeschalteten Interrupts, und wird ab dem nächsten INT gezeigt; kein Warten auf den Strahl. Die Anzeige wird in A gezeichnet und nach den geänderten Zeichen nach B
   kopiert.
 - Der Fluss: jede Zeile wird einmal, wenn das Spiel sie macht, zu Code, der ihre 30 Bytes
   schreibt (`LD DE,nn` / `PUSH DE`, Schwarz `PUSH BC`); er liegt in einem Ring (in Bank 6; beim
@@ -104,26 +104,27 @@ Der Turbo-Build (Bilder pro Sekunde, von 50; der erfundene Spieler kann nicht ab
 |---|---|---|---|
 | der Attract-Modus | 50,0 | 50,0 | 50,0 |
 | der erfundene Spieler ab Brücke 1 | 50,0 | 50,0 | 50,0 |
-| der erfundene Spieler ab Brücke 20 | 50,0 | 50,0 | 49,9 |
-| `-stress` ab Brücke 20 | 50,0 | 50,0 | 49,8 |
-| `-stress` ab Brücke 50 | 50,0 | 50,0 | 45,2 |
-| der erfundene Spieler ab Brücke 80 | 50,0 | 50,0 | 47,5 |
+| der erfundene Spieler ab Brücke 20 | 50,0 | 50,0 | 50,0 |
+| `-stress` ab Brücke 20 | 50,0 | 50,0 | 50,0 |
+| `-stress` ab Brücke 50 | 50,0 | 50,0 | 48,1 |
+| der erfundene Spieler ab Brücke 80 | 50,0 | 50,0 | 49,0 |
 
 Auf dem Pentagon 1024 SL bei 7 MHz kommt kein Zyklus zu spät: die Arbeit eines Frames ist im
 Mittel ~82 000–107 000 Takte von 143 360, der schwerste von 60 000 Frames bei voller
 Geschwindigkeit ab Brücke 80 (bis Brücke 136) 139 700. Der Turbo des Scorpion wartet bei jedem
 Zugriff auf den RAM, während der Strahl auf dem Bildschirm ist (sein PLD: unten), daher ist die
-Arbeit dort ~12% größer und seine schwersten Frames passen nicht: 97 zu späte Zyklen von 1 in
-20 000 Frames ab Brücke 80. Außerdem kann der INT eines zu späten Zyklus kommen, während die
-Sprites mit abgeschalteten Interrupts gezeichnet werden, und verloren gehen: 44,6 Spiel-Frames pro
-Sekunde mit `-stress` ab Brücke 50 (für später).
+Arbeit dort ~12% größer und seine schwersten Frames passen nicht: 157 zu späte Zyklen von 1 in
+20 000 Frames ab Brücke 80. Das Bild eines zu späten Zyklus wird einen Frame später gezeigt und
+der nächste Zyklus zeichnet keins, so hält das Spiel sein Tempo: 49,8 Spiel-Frames pro Sekunde
+ab Brücke 80, 48,9 mit `-stress` ab Brücke 50 (die Zeit des Starts mitgezählt; vorher 44,6, als
+der späte INT während des Zeichnens der Sprites kam und verloren ging).
 
 Das Tempo des Prozessors wird beim Start gemessen, noch einmal in jedem Reset (ein Absturz, ein
 neues Spiel) und wenn Zyklen von 2 (bei 14 MHz von 1) immer wieder zu spät kommen: ein
 heruntergeschalteter Turbo oder einer von 7 auf 14 wird nach wenigen Frames erkannt, einer von
-3,5 MHz aus eingeschaltet beim nächsten Absturz. Wo Zyklen von 1 immer wieder zu spät kommen,
-geht der Turbo-Build für immer zu Zyklen von 2 über (gleichmäßige 25 Bilder pro Sekunde statt 50
-und 25 im Wechsel).
+3,5 MHz aus eingeschaltet beim nächsten Absturz. Der Turbo-Build bleibt bei Zyklen von 1: das
+Bild eines verspäteten wird beim nächsten INT gezeigt, und 3 verspätete hintereinander messen die
+Geschwindigkeit neu.
 
 „7 MHz“ ist nicht auf jedem Rechner dasselbe: der Pentagon 1024 SL (wie Xpeccy+ ihn hat) läuft im
 Turbo ohne Wartezyklen; der Scorpion ZS 256 Turbo+ (sein PLD `turbo.jed`, 15.3) hält WAIT bei
@@ -141,7 +142,8 @@ Spiel (Bank 0), der Code der Fluss- und Farbzeilen (Bank 6), die Bilder der Spri
 3), die Frames des Panzers und der beim Start kopierte Code (Bank 4), die Dekorationen (Bank 1).
 Der Turbo-Build: die IM-2-Tabelle bei $5B00; der Ring der Flusszeilen in der Seite $8000
 ($8A77-$B3FF) neben dem Programm; Bank 7 Bildschirm B, die Bilder der Sprites und ihre Karten,
-die Frames des Panzers, das Zeichnen der Sprites, der Farbcode; Bank 4 der Zeilenbauer, Bank 3
+die Frames des Panzers, das Zeichnen der Sprites, der Farbcode (die Blöcke seiner Zeilen zweimal, ein Satz je
+Bildschirm); Bank 4 der Zeilenbauer, Bank 3
 der Code und die Zeichen der Anzeige, Bank 1 die Dekorationen.
 
 Diese Befehle laufen in `src/pentagon/` (von oben: `make -C src/pentagon …`; `make deps` im

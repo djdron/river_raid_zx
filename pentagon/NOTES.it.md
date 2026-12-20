@@ -177,7 +177,8 @@ solo ~107 000 dei 143 360 cicli del fotogramma dopo l'INT, e l'inizio dell'immag
 dal lavoro che la precede. La build turbo (`BUILD_TURBO`, `cfg.inc`: `PN_TWO_SCREENS`,
 `PN_RING_8000`, `PN_SPR_PLAIN`) disegna nello schermo non mostrato (lo schermo B, banco 7 a $C000,
 mentre è mostrato A, poi A) e lo mostra dal prossimo INT (`pic_flip`, nell'attesa di `gf_mid`):
-niente raggio, niente attesa, un'immagine in qualunque momento del fotogramma, mai strappata.
+niente raggio, niente attesa, mai strappata. L'immagine è disegnata per prima nel ciclo, subito
+dopo l'INT, con gli interrupt spenti: un fotogramma intero per lei, e nessun INT può arrivarci.
 
 - **Spazio.** Lo schermo B è il banco 7, visibile solo a $C000, dove la build 128K tiene il codice
   delle righe (banco 6) e le immagini degli sprite (banchi 7, 3, 4: ~27 KB, già spostate). Quindi
@@ -191,9 +192,11 @@ niente raggio, niente attesa, un'immagine in qualunque momento del fotogramma, m
 - **Le righe del fiume** sono scritte tramite $C000 per entrambi gli schermi: `pd_rows` (nella
   pagina $8000) mette il banco 5, lo schermo A, a $C000 per le righe di A e tiene il banco 7 per
   quelle di B; gli `LD SP` dei blocchi sono da $C000 in su; l'ultimo blocco va a `pd_end` (di nuovo
-  il banco 7, `pp_end`). I 18 blocchi delle righe di colore ci sono due volte, una serie per schermo (`at_rows`, `at_rows_b`: `at_go` salta in quella dello schermo disegnato; cambiarne lo stack, `pt_swap`, costava ~800 cicli a immagine). Gli interrupt nelle righe sono accesi: `irq_pic` mette
-  sullo stack solo il suo ritorno, nella riga in scrittura, e il bordo delle righe di colore è
-  rifatto nero dopo.
+  il banco 7, `pp_end`). I 18 blocchi delle righe di colore ci sono due volte, una serie per schermo (`at_rows`, `at_rows_b`: `at_go` salta in quella dello schermo disegnato; cambiarne lo stack, `pt_swap`, costava ~800 cicli a immagine). Gli interrupt sono spenti in tutta l'immagine (prima
+  nelle righe erano accesi: `irq_pic` metteva sullo stack solo il suo ritorno, nella riga in
+  scrittura, e il bordo delle righe di colore era rifatto nero dopo; con l'immagine per prima nel
+  ciclo non serve né l'uno né l'altro: il lavoro sul Pentagon 1024 SL dal ponte 80 90 018 → 89 082
+  cicli a fotogramma).
 - **Gli sprite** sono tenuti come sono e spostati mentre si disegnano (`spr_plain.asm`, gli
   interrupt spenti lì, `POP` sulle immagini): la riga di un singolo (2 byte, anche quella dei jet)
   con `POP DE`, spostata in E, D, A (a destra di n < 5, altrimenti a sinistra di 8 − n), di un doppio
@@ -210,11 +213,16 @@ niente raggio, niente attesa, un'immagine in qualunque momento del fotogramma, m
   `pn_bits` (8 byte, un bit ciascuna; la lancetta un bit di `pn_any`) e copiate in B da `pn_copy`
   (banco 7) prima che B sia mostrato (`pic_flip`). Copiare il pannello intero (~24 500 cicli) era la
   maggior parte dei cicli in ritardo.
-- **Il ciclo**: il lavoro del fotogramma, l'immagine, poi `gf_mid` attende l'INT con `HALT` e mostra l'immagine. A un ciclo di 1
-  in ritardo seguono cicli di 2 (sempre di più mentre ne arrivano altri in ritardo: il
-  ripiegamento); dopo `GF_TWOS` (8) di essi, cicli di 2 per sempre (`GF_STAY`): 25 immagini al
-  secondo regolari dove 50 non ci stanno, non 50 e 25 alternati. Una nuova misura della velocità
-  riparte da capo.
+- **Il ciclo**: all'INT l'immagine del ciclo prima nello schermo non mostrato (gli interrupt
+  spenti), poi gli interrupt accesi e il lavoro del fotogramma; `gf_mid` attende il prossimo INT
+  con `HALT` e mostra l'immagine (`pic_flip`). Un ciclo di 1 in ritardo (un INT arrivato prima della
+  sua fine) non attende: il ciclo seguente parte subito, non disegna immagini (quella prima non è
+  ancora mostrata) e la mostra al suo INT; i cicli di 1 continuano. 3 in ritardo di fila
+  (`GF_LATE`) misurano di nuovo la velocità. Prima l'immagine veniva dopo il lavoro: l'INT di un
+  ciclo in ritardo poteva arrivare mentre gli sprite si disegnavano con gli interrupt spenti e
+  andare perso, e i cicli di 1 in ritardo portavano cicli di 2 (il ripiegamento, dopo `GF_TWOS` di
+  essi per sempre, `GF_STAY`); sullo Scorpion dal ponte 80 il gioco faceva 48,0 fotogrammi al
+  secondo, ora 49,6.
 - **I fotogrammi pesanti** (il giocatore a tutta velocità dal ponte 80, 60 000 fotogrammi; lavoro di
   130 000 cicli o più contro il resto): +27 000 cicli, di cui gli sprite +10 400 (14-16 sullo schermo
   contro 10, il carro in quasi tutti, spesso al bordo), le voci e i test degli oggetti +4 800, le
@@ -239,7 +247,8 @@ niente raggio, niente attesa, un'immagine in qualunque momento del fotogramma, m
   sul bordo; ogni accesso di I/O attende anch'esso, e mentre INT è alto il turbo è spento. A
   3,5 MHz gli accessi del processore cadono da soli nelle fasi libere. Xpeccy+ lo modella da quel
   repository (`hardware/scorpion.c`, `scotp_cont`). Il lavoro della build turbo lì è ~12% in più
-  che sul Pentagon 1024 e il fotogramma 70 784 × 2 cicli: 47,5 immagini al secondo dal ponte 80.
+  che sul Pentagon 1024 e il fotogramma 70 784 × 2 cicli: 49,0 immagini al secondo dal ponte 80
+  (157 cicli in ritardo in 20 000 fotogrammi), il gioco 49,8 fotogrammi al secondo.
 - **ATM Turbo 2+** (lo schema v7.10): la sua memoria è larga 16 bit (due file da 8 565RU7, `WE0`,
   `WE1`, i loro dati agganciati da D40-D44), un ciclo ogni 4 cicli di 14 MHz (D15 da `F1`), il
   clock del processore (`FZ`) dallo stesso registro. In turbo un accesso alla RAM (`RAMCS`, non un
