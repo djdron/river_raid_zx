@@ -808,6 +808,8 @@ int main(int argc, char **argv) {
 	auto linesBlack = [&] { std::memset(lineBytes, 0xFF, sizeof lineBytes); for (int i = 0; i < 256; i++) { lineAt[i] = blackCodeAt; lineLen[i] = 0; } };
 	linesBlack();
 	int slotErrors = 0, oldestDrawn = 0, codeMax = 0, youngestTaken = 256;
+	static long scrollHist[41];
+	static long glyphUsed[64];
 	int ringSumMax = 0; long ringSumTotal = 0, ringSumN = 0, ringOver8k = 0, ringOver7k = 0;
 	// The cells' rows' code (colour_a.asm's at_build, at its return in render_line) against
 	// at_buf: from the right PUSH BC (AT_LAND's), PUSH AF (AT_WATER's), LD DE,nn and PUSH DE
@@ -948,6 +950,9 @@ int main(int argc, char **argv) {
 				}
 			}
 			const int rdTop = memAt(rdTopAt), end = 160;
+			{ static int prevTop = -1; const bool blk = memAt(pcBlackAt) != 0;   // (the lines new since the picture before: scrollHist)
+			  if (!blk && prevTop >= 0) scrollHist[std::min(uint8_t(prevTop - rdTop), uint8_t(40))]++;
+			  prevTop = blk ? -1 : rdTop; }
 			static const uint16_t ptHiAt = symbol(dir, "pt_hi");
 			const bool scrB = ptHiAt >= 0xC000 && ram[7 * 0x4000 + (ptHiAt & 0x3FFF)] == 0x80;
 			oldestDrawn = std::max(oldestDrawn, int(uint8_t(rdTop + 159 - memAt(spanTopAt))));   // the bottom row's line
@@ -1284,6 +1289,7 @@ int main(int argc, char **argv) {
 			}
 			if (pc == lineHook) linesNow++;
 			if (on(pc, clDoneAt, bankNow) || on(pc, imgClearAt, bankNow) || on(pc, ppEndAt, bankNow)) checkSlots(pc);
+			{ static const uint16_t cpAt = symbol(dir, "char_put"); if (pc == cpAt) glyphUsed[comp->cpu->regL & 63]++; }   // (the panel's glyphs drawn)
 			if (on(pc, atBuildAt, bankNow)) atBlock = comp->cpu->regA;
 			else if (pc == atAfter && atBlock >= 0) { checkAt(); atBlock = -1; }
 			if (pc == hook) return true;
@@ -1422,6 +1428,8 @@ int main(int argc, char **argv) {
 	std::printf("%d frames compared: %s\n", frames, errors ? "with differences" : "the same");
 	std::printf("the lines' code: %s; the longest %d bytes; a picture needed lines up to %d old; the youngest line whose code a new one\n"
 		"  took the place of: %d old (the ring: %d bytes)\n", slotErrors ? "ERRORS" : "right", codeMax, oldestDrawn, youngestTaken, ringSize);
+	{ int n = 0; std::printf("the panel's glyphs drawn:"); for (int i = 0; i < 64; i++) if (glyphUsed[i]) { n++; std::printf(" %02X", i); } std::printf(" (%d)\n", n); }
+	{ std::printf("the lines new since the picture before:"); for (int i = 0; i <= 40; i++) if (scrollHist[i]) std::printf(" %d%s: %ld", i, i == 40 ? "+" : "", scrollHist[i]); std::printf("\n"); }
 	if (ringSumN) std::printf("the newest 161 lines' code: up to %d bytes, on average %ld; %ld of %ld new lines at 7K or more, %ld at 8K or more\n", ringSumMax, ringSumTotal / ringSumN, ringOver7k, ringSumN, ringOver8k);
 	if (youngestTaken <= oldestDrawn) std::printf("the lines' ring: too small (a line still needed taken over)\n"), errors++;
 	if (slotErrors) errors++;
