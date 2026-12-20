@@ -28,6 +28,14 @@ nastro in più). La build 128K all'avvio riconosce la macchina dalla lunghezza d
 disegna l'immagine secondo il suo raggio. La cartuccia va sul nastro dopo il gioco come file CODE
 (`tools/rom2tap.py` la aggiunge; `tools/rom2trd.py` la mette su un disco).
 
+Una terza build, per lo ZX Spectrum 48K, è in lavorazione (sul ramo `z48`): `river_raid48.tap`
+(`make tap48`), per ora in bianco e nero e senza suono. `LOAD ""` la carica, e chiede la cartuccia
+dal nastro dopo di sé, come quella del 128K. Senza cambio di banchi e con uno schermo, ridisegna
+ogni immagine da un anello delle immagini delle righe del fiume, giù fino a ogni sprite e quello
+sprite subito dopo, dietro il raggio; un'immagine è più lunga di un fotogramma, così le righe in
+basso sono spesso mostrate un fotogramma dopo (lì uno sfarfallio), e il gioco va a ~35-40 dei suoi
+fotogrammi al secondo (sotto; [NOTES.it.md](NOTES.it.md), *La build per lo ZX Spectrum 48K*).
+
 Come è fatto e cosa si è scoperto, con i numeri: [NOTES.it.md](NOTES.it.md). Il sorgente routine
 per routine: [CODE.it.md](CODE.it.md). Come funziona il gioco su tutte le macchine, per tutti:
 [docs/HOW_IT_WORKS.it.md](../docs/HOW_IT_WORKS.it.md).
@@ -114,6 +122,23 @@ disegna, così il gioco tiene la sua velocità: 49,8 fotogrammi di gioco al seco
 48,9 con `-stress` dal ponte 50 (contato il tempo dell'avvio; prima 44,6, quando l'INT in ritardo
 arrivava durante il disegno degli sprite e andava perso).
 
+La build 48K (in lavorazione) sullo ZX Spectrum 48K di Xpeccy+ (il giocatore inventato non può
+schiantarsi, tranne che nell'esecuzione dall'avvio; immagini strappate: le righe in basso mostrate
+un fotogramma dopo):
+
+| esecuzione | gioco | immagini | strappate | dalla riga (in media) |
+|---|---|---|---|---|
+| la modalità dimostrativa, 3 000 fotogrammi | 39,2 | 15,7 | 74% | 140 |
+| il giocatore inventato dal ponte 1, 9 000 fotogrammi | 35,8 | 15,1 | 97% | 135 |
+| `-stress` dall'avvio, 20 000 fotogrammi | 40,8 | 16,6 | 63% | 141 |
+| il giocatore inventato dal ponte 80, 20 000 fotogrammi | 34,7 | 14,7 | 99% | 121 |
+| `-stress` dal ponte 50, 20 000 fotogrammi | 35,1 | 12,9 | 97% | 120 |
+
+Un'immagine lì è di ~101 000-120 000 cicli (le 160 righe del fiume ~556 ciascuna, gli sprite
+~13 000-29 000), il fotogramma 69 888: è disegnata con gli interrupt spenti, quindi gli INT dentro
+vanno persi e il gioco è più lento di quello dell'Atari. Con i tempi del Pentagon la stessa build
+dal ponte 80: 15,1 immagini al secondo, il gioco 34,8.
+
 La velocità del processore è misurata all'avvio, di nuovo in ogni reset (uno schianto, una nuova
 partita) e quando i cicli di 2 (a 14 MHz di 1) continuano a fare tardi: il turbo abbassato o
 passato da 7 a 14 è visto in pochi fotogrammi, quello acceso da 3,5 MHz al prossimo schianto. La
@@ -139,6 +164,11 @@ accanto al programma; il banco 7 lo schermo B, le immagini degli sprite e le lor
 fotogrammi del carro, il disegno degli sprite, il codice dei colori (i blocchi delle sue righe due volte, una serie
 per schermo); il banco 4 il costruttore
 delle righe, il banco 3 il codice e i caratteri del pannello, il banco 1 le decorazioni.
+La build 48K: nessun cambio di banchi (i banchi 5, 2, 0 a $4000, $8000, $C000); il programma nella
+pagina $8000 e nel banco 0; le immagini delle righe del fiume in 172 caselle da 32 byte dove c'è
+posto (la pagina $8000 fino ai dati della cartuccia a $B48D, sopra il codice dell'avvio; la fine del
+banco 0; $5B00; $6F40 nella RAM dell'Atari); il codice 6502 della cartuccia a $A000-$B48C non usato,
+il programma sopra.
 
 Questi comandi si eseguono in `src/pentagon/` (dall'alto: `make -C src/pentagon …`; `make deps`
 nella radice):
@@ -160,6 +190,11 @@ nella radice):
                     7 MHz (la build turbo)
     make turbo      la sola build turbo e la sua build di test (build/turbo/build)
     make check-turbo  la sua prova sul Pentagon 1024 SL e sullo Scorpion ZS 256 Turbo+ di Xpeccy+ a 7 MHz
+    make tap48      build/river_raid48.tap: la build 48K su nastro (LOAD ""), senza cartuccia
+    make tap48-rom  build/river_raid48_rom.tap: lo stesso con la vostra ROM: solo per voi
+    make z48        la build di prova della build 48K (build/z48/build)
+    make check48    la sua esecuzione sullo ZX Spectrum 48K di Xpeccy+ contro il port in C++,
+                    poi il nastro 48K con la vostra ROM suonato lì (LOAD "" digitato)
 
 Il .scl è compilato anche su GitHub (il workflow `build`: il suo artefatto). La cartuccia: metti
 River_Raid.rom (8192 byte) sul disco nell'unità A o B come file `RIVERRAI.D` (nome e tipo in
@@ -199,3 +234,12 @@ PNSPRB=1, PNSND=1, PNSKIP=1 (quanto darebbe al meglio lasciare fuori del lavoro:
 sprite sopra quelli vuoti, l'AY quando il POKEY è come prima, le parole già sullo schermo);
 `tools/routes.sh` (FRAMES=n) gioca i semi 1-27 del giocatore inventato dal ponte 1 e conta le
 immagini lente di tutti.
+
+La build 48K: `PNMACHINE=ZX48` (il core ZX Spectrum 48K di Xpeccy+: il suo layout, $4000-$7FFF
+rallentata, nessun cambio di banchi; `-tap` con esso suona il nastro 48K, digitando `LOAD ""`);
+pncheck controlla la casella di ogni riga e ogni riga di ogni immagine contro la sua riga per le
+fasce dell'immagine, e il raggio per righe (le immagini strappate, la riga dello strappo).
+PNSPAN=a,b (i cicli dall'INT all'etichetta a e da a all'etichetta b), PNSPR=1 (il tempo degli sprite
+per tipo, la loro preparazione e le righe), PNSHOTTANK=1 (PNSHOT solo dove il carro tocca un
+oggetto), PNBMDBG=1 (i tempi della prima riga strappata), PNWATCH=hex (i cambi di un byte e il PC),
+PNROWS=1 (le righe sbagliate e gli sprite sopra), PNDUMP=file (i 64K alla fine).

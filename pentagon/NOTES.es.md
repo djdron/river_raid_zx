@@ -478,6 +478,54 @@ a ellas sin llamada; las palabras del agua son `PUSH AF` (0); los números del p
 primero con lo que ya está en pantalla; el bucle de las líneas de color con DJNZ; los finales de
 los sprites en `dh_lists` desenrollados.
 
+## La compilación para el ZX Spectrum 48K (en marcha)
+`BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_NO_AY`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`;
+la rama `z48`, `make z48`, `make tap48`): los sprites de la compilación turbo (sin desplazar,
+desplazados al dibujarlos) y la única pantalla de la de 128K, en el 48K sin cambio de bancos: los
+bancos 5, 2 y 0 fijos, las macros `BANK` vacías. Por ahora en blanco y negro (el papel del río
+blanco) y sin sonido.
+
+- **Memoria.** La página $8000 guarda el programa (`render48.asm`, `panel_put.asm`,
+  `spr_plain.asm`, el código tardío), los mapas de los objetos, la tabla IM 2, las imágenes de los
+  sprites (`u1`, `u2`, `u4`, `ppl`, `pmis`, los fotogramas del tanque); el banco 0 el juego. Se
+  fueron los datos guardados dos veces: las líneas impares del avión (siempre es par), las líneas
+  del tanque (construidas en la pantalla para `tk_make`), el sobrante de los fotogramas del tanque
+  (77 líneas), `sx_dot` (calculado desde `rl_dots`: `sx_get`), el hueco de alineación de la tabla
+  IM 2; luego el AY (~975 bytes). Aún sin colores: necesitan ~660 bytes más.
+- **La imagen.** No hay sitio para el código de las líneas: los 30 bytes de cada nueva línea
+  (`render_line`: dibujados como los dibuja la de 128K, su decoración encima, `pd_put`) van a la
+  siguiente de 172 casillas de 32 bytes (bytes 0-13 en +0, 14-29 en +16; `rv_regs`: la página $8000
+  hasta los datos del cartucho, el final del banco 0, $5B00, $6F40), por turno; su casilla en
+  `ln_lo`/`ln_hi` (`black_row` para las líneas más viejas que la limpieza del río). Una imagen
+  necesita líneas de hasta 161 atrás (pncheck). `pic_draw` → `rv_draw` vuelve a dibujar cada línea:
+  una línea con 15 `POP` desde su casilla y 15 `PUSH` a la pantalla (`rv_rows`: IX, IY el final y el
+  medio de la línea, SP guardado), ~556 ciclos por línea en el 48K, ~523 con los tiempos del
+  Pentagon; el sitio de la segunda mitad con `SET 4,L`.
+- **Los sprites** se dibujan justo tras las líneas del río hasta su última (`spr_one`: una
+  entrada, sin llamar a `spr_draw7` por cada uno): las casillas de los objetos en el orden de
+  `spr_tab` (de arriba abajo), la bala, el misil y el proyectil antes del primer objeto que no esté
+  encima de ellos, el tanque tras el último que no esté debajo de él (como `spr_tab` los deja debajo
+  o encima), el avión al final. Se probaron franjas de 16 líneas con listas, o los sprites ordenados
+  por su última línea: la misma velocidad (el orden es ~2% de la imagen).
+- **El haz.** La imagen empieza tras la parte de juego del fotograma (la espera de la de 128K,
+  acortada por los sprites), 13 000-30 000 ciclos tras la INT; el haz lee la línea r a 14 340 +
+  224 r. Una línea debe escribirse tras leerla el haz y antes de que la vuelva a leer, así que una
+  imagen entera solo cabe por debajo de ~105 000 ciclos; dura ~101 000-120 000 (el río ~89 000, los
+  sprites ~13 000-29 000: ~2 400 cada uno, ~670 antes de la primera línea), de modo que el haz la
+  alcanza abajo, que se muestra un fotograma después (cortada) en el 63-99% de las imágenes, de
+  media desde la línea ~120-140. Con las interrupciones apagadas en la imagen las INT de dentro se
+  pierden: el juego ~35-40 de sus fotogramas por segundo.
+- **Probado antes:** el río guardado en la pantalla y desplazado allí (las 8 líneas más nuevas en
+  `rcl`, los fondos de los sprites guardados y repuestos): ~545 ciclos por línea leyendo y
+  escribiendo la pantalla, ~10 imágenes por segundo, cortes a media pantalla; las líneas
+  empaquetadas en el anillo (series de palabras de orilla y agua): hasta 3 278 bytes para 161
+  líneas, sin sitio con el AY. Una imagen primero, a un tiempo fijo tras la INT: el corte ~10 líneas
+  más abajo, pero un 5-8% menos de imágenes (la espera en vano).
+- **La cinta** (la parte de 48K de `unpack.asm`): el BASIC carga el archivo en $6000; primero se
+  desempaqueta el flujo del banco 0, luego `load_rom` carga el cartucho en $A000, luego el flujo del
+  programa (bajo $8000 en el archivo, su propia salida nunca lo alcanza) se desempaqueta sobre el
+  código 6502 del cartucho.
+
 ## Probado y descartado
 - **Dos pantallas** (dibujar en B mientras se muestra A, cambio en el INT): así era antes el port.
   Desde el puente 5: 23,1 imágenes y 45,9 fotogramas de juego por segundo; una pantalla entonces:

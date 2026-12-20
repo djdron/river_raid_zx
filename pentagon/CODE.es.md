@@ -373,6 +373,23 @@ byte, desplazamiento (0-7), para la bala el suyo, ancho (3, 4, 7; 1: simple con 
 | `panel_put.asm` | `char_put` (`pc_char`), `needle_put` (`pc_needle`), `needle_off` (`pc_noff`): ambas builds; en la build turbo en el banco 3 con sus glifos, las posiciones marcadas en `pn_bits`, la aguja en `pn_any`. |
 | `lm_rl.asm`, `lm_drot.asm`, `lm_runs.asm`, `lm_draw.asm`, `lm_emit.asm`, `lm_tables.asm`, `late_cq.asm`, `late_deco.asm`, `late_emit.asm` | El constructor de líneas dividido por partes, cada una incluida donde estaba en la build 128K (esa build idéntica byte a byte); la build turbo las ensambla en el banco 4 en $C000 (`lm_image`), `render_line` su entrada. |
 
+## Los archivos propios de la build de 48K (`BUILD_48K`, en marcha)
+
+| archivo | qué |
+|---|---|
+| `render48.asm` | La imagen del 48K. `img_clear` (la casilla de cada línea `black_row`), `rv_init`, `rv_next` (los sitios de las casillas, `rv_regs`), `render_line` (los 30 bytes de una línea en `rl_buf`, su decoración con `pd_put`, luego a la siguiente casilla: bytes 14-29 en +16), `pic_draw` (negra, o `rv_draw`; los atributos del río), `rv_draw` (bala, misil, proyectil, tanque ordenados en `rv_xo`/`rv_xk` por `.x`; las casillas de los objetos mezcladas con ellos; para cada sprite `rv_rows` hasta su última línea, luego `spr_one`; el resto, el avión), `rv_rows` (líneas de `rv_r1` a A: `.lp` la línea en su propio `LD HL`, 15 `POP`, 15 `PUSH` por IY e IX, la línea y el carácter siguientes), `sx_get` (el punto de un ciclo desde `rl_dots`), `river_attrs`, `screen_attrs`. |
+| `spr_plain.asm` (`PN_48K`) | `spr_one`: una entrada dibujada (SP guardado, `.drawn`); `.ei` un NOP; las imágenes de los jugadores distinguidas de los mapas de los objetos en $80 (están en la página $8000). |
+| `spr_plain_init.asm`, `sprites.asm`, `ds_obj.asm` (`PN_48K`) | `pl_make`: las líneas pares del avión y las del proyectil en `ppl`, las del tanque en la pantalla (`PL_TMP`) para `tk_make`; `sp_set`, `sp_seta`, `ds_obj` con `sx_get`. |
+| `unpack.asm` (`PN_48K`) | En $6000: el flujo del banco 0, `load_rom`, el flujo del programa, `start`. |
+
+Memoria (la build de 48K): $4000 la pantalla; $5B00 8 casillas; $5C00 las variables, `spr_tab`
+$5D00, la pila bajo $6000; $6000 la RAM del Atari (`ln_lo`, `ln_hi` $6100, `rl_dots` $6300, los
+caracteres del panel `pn_wfont` $6B00, `pn_gmap` $6F00, 6 casillas en $6F40, las tablas de las
+colisiones $7100); $8000 el programa (`render_line` $8262, `rv_draw` $86A2, `spr_draw7` $8D59) hasta
+$95A8, 2 casillas, `sm_map1` $9600, `INT_TABLE` $9900, `u1` $9A01, `ppl` $9EF9, `TK_AT` $A073, 131
+casillas desde $A420 (allí el código del arranque hasta que ha corrido) hasta $B47F; $B48D los datos
+del cartucho; $C000 el juego (banco 0: `gf_mid` $F817, `collide` $FAB2), 25 casillas desde $FCE0.
+
 ## Las herramientas (`src/pentagon/tools/`)
 
 - `pncheck.cpp`: ejecuta la build de prueba (`-DTEST`) en el Pentagon de Xpeccy+ junto al port en

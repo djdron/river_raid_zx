@@ -16,7 +16,7 @@ Spiel ist nicht enthalten: Das Programm liest zur Laufzeit dein eigenes Cartridg
 
 | | [ZX Spectrum Next](next/README.de.md) | [TS-Conf](tsconf/README.de.md) (ZX Evolution / Pentevo) | [Pentagon 128 / ZX Spectrum 128K](pentagon/README.de.md) |
 |---|---|---|---|
-| Datei | `river_raid.nex` (im Browser geöffnet) | `river_raid.spg` (aus Wild Commander gestartet) | `river_raid.scl`, eine TR-DOS-Diskette (`RUN "RIVERRAI"`); `river_raid.tap` auf dem 128K (Tape Loader); beide enthalten den 128K-Build und den Turbo-Build, ein Geschwindigkeitstest wählt |
+| Datei | `river_raid.nex` (im Browser geöffnet) | `river_raid.spg` (aus Wild Commander gestartet) | `river_raid.scl`, eine TR-DOS-Diskette (`RUN "RIVERRAI"`); `river_raid.tap` auf dem 128K (Tape Loader); beide enthalten den 128K-Build und den Turbo-Build, ein Geschwindigkeitstest wählt; `river_raid48.tap` für den 48K (`LOAD ""`; in Arbeit: schwarzweiß, ohne Ton) |
 | Das ROM | `River_Raid.rom` im selben Ordner wie die .nex | `River_Raid.rom` irgendwo auf der SD-Karte (FAT16/32) | `RIVERRAI.D` auf der Diskette in Laufwerk A oder B; auf dem Band eine CODE-Datei hinter dem Spiel |
 | Der Fluss | Layer 2, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) | der 16-Farben-Modus, per Hardware gescrollt, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) | der Spectrum-Bildschirm, in Farbe durch die Attribute (oder schwarzweiß, C): jede Zeile einmal in Code verwandelt, der sie ausgibt; alle 2 Bilder ein Bild (alle 3, solange 2 nicht reichen), hinter dem Strahl gezeichnet; im Turbo-Build in jedem Frame, in den nicht gezeigten Bildschirm |
 | Gegner, Flugzeug, Raketen | Sprites | Sprites | über den Fluss gezeichnet (ihre Bilder beim Start gemacht; der 128K-Build macht sie schon verschoben, der Turbo-Build verschiebt sie beim Zeichnen) |
@@ -86,7 +86,7 @@ Zum Bauen genügt sjasmplus; die Prüfungen brauchen den Rest und dein ROM unter
 | `src/tsconf/` | der eigene Code von TS-Conf, sein Makefile, Werkzeuge und Prüfungen, das Programm für die General Sound in `gs/` ([tsconf/README.de.md](tsconf/README.de.md)) |
 | `src/pentagon/` | der eigene Code des Pentagon, sein Makefile, Werkzeuge und Prüfungen ([pentagon/README.de.md](pentagon/README.de.md)) |
 | `Makefile`, `tools/` | `make` und `make check` für alle Ports, `make deps` (`tools/get_deps.sh`), `tools/doc_languages.py` |
-| `.github/workflows/build.yml` | der Build auf GitHub: die .nex, die .spg, die .scl und die .tap |
+| `.github/workflows/build.yml` | der Build auf GitHub: die .nex, die .spg, die .scl, die .tap und die .tap des 48K |
 | [docs/HOW_IT_WORKS.de.md](docs/HOW_IT_WORKS.de.md) | wie Bild, Kollisionen und Ton des Atari auf dem Next, auf TS-Conf und auf dem Pentagon entstehen, für alle |
 | [next/NOTES.de.md](next/NOTES.de.md) | wie das Programm für den Next gemacht ist und was sich gezeigt hat, mit Zahlen |
 | [tsconf/NOTES.de.md](tsconf/NOTES.de.md) | das Eigene des TS-Conf-Ports: die Platine, der INT, die General Sound und der Covox, der Start, mit Zahlen |

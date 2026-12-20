@@ -363,6 +363,23 @@ rysowania: pocisk, rakieta, pocisk czołgu, 11 slotów, czołg, samolot.
 | `panel_put.asm` | `char_put` (`pc_char`), `needle_put` (`pc_needle`), `needle_off` (`pc_noff`): oba buildy; w buildzie turbo w banku 3 z jego glifami, pozycje oznaczane w `pn_bits`, wskazówka w `pn_any`. |
 | `lm_rl.asm`, `lm_drot.asm`, `lm_runs.asm`, `lm_draw.asm`, `lm_emit.asm`, `lm_tables.asm`, `late_cq.asm`, `late_deco.asm`, `late_emit.asm` | Budowniczy linii podzielony na części, każda włączona tam, gdzie była w buildzie 128K (ten build bajt w bajt ten sam); build turbo asembluje je do banku 4 pod $C000 (`lm_image`), `render_line` to wejście tam. |
 
+## Własne pliki wersji 48K (`BUILD_48K`, w toku)
+
+| plik | co |
+|---|---|
+| `render48.asm` | Obraz 48K. `img_clear` (przegródka każdej linii `black_row`), `rv_init`, `rv_next` (miejsca przegródek, `rv_regs`), `render_line` (30 bajtów linii w `rl_buf`, jej dekoracja przez `pd_put`, potem do następnej przegródki: bajty 14–29 pod +16), `pic_draw` (czarny albo `rv_draw`; atrybuty rzeki), `rv_draw` (pocisk, rakieta, pocisk czołgu, czołg sortowane do `rv_xo`/`rv_xk` przez `.x`; sloty obiektów scalane z nimi; dla każdego sprite'a `rv_rows` do jego ostatniej linii, potem `spr_one`; reszta, samolot), `rv_rows` (linie od `rv_r1` do A: `.lp` linia we własnym `LD HL`, 15 `POP`, 15 `PUSH` przez IY i IX, następna linia i wiersz znaków), `sx_get` (punkt taktu z `rl_dots`), `river_attrs`, `screen_attrs`. |
+| `spr_plain.asm` (`PN_48K`) | `spr_one`: jeden wpis narysowany (SP zachowany, `.drawn`); `.ei` to NOP; obrazy graczy odróżniane od map obiektów przy $80 (są w stronie $8000). |
+| `spr_plain_init.asm`, `sprites.asm`, `ds_obj.asm` (`PN_48K`) | `pl_make`: parzyste linie samolotu i linie pocisku czołgu w `ppl`, linie czołgu w ekranie (`PL_TMP`) dla `tk_make`; `sp_set`, `sp_seta`, `ds_obj` przez `sx_get`. |
+| `unpack.asm` (`PN_48K`) | Pod $6000: strumień banku 0, `load_rom`, strumień programu, `start`. |
+
+Pamięć (wersja 48K): $4000 ekran; $5B00 8 przegródek; $5C00 zmienne, `spr_tab` $5D00, stos poniżej
+$6000; $6000 RAM Atari (`ln_lo`, `ln_hi` $6100, `rl_dots` $6300, znaki panelu `pn_wfont` $6B00,
+`pn_gmap` $6F00, 6 przegródek pod $6F40, tablice kolizji $7100); $8000 program (`render_line` $8262,
+`rv_draw` $86A2, `spr_draw7` $8D59) do $95A8, 2 przegródki, `sm_map1` $9600, `INT_TABLE` $9900,
+`u1` $9A01, `ppl` $9EF9, `TK_AT` $A073, 131 przegródek od $A420 (tam kod startu, dopóki nie
+skończy) do $B47F; $B48D dane kartridża; $C000 gra (bank 0: `gf_mid` $F817, `collide` $FAB2), 25
+przegródek od $FCE0.
+
 ## Narzędzia (`src/pentagon/tools/`)
 
 - `pncheck.cpp`: uruchamia wersję testową (`-DTEST`) na Pentagonie z Xpeccy+ obok portu w C++:

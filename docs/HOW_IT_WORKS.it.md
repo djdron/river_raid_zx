@@ -110,6 +110,8 @@ Calcolare l'onda tick per tick sarebbe troppo lento. Invece ogni canale salta da
 
 Con il turbo acceso (7 o 14 MHz) il disco e il nastro caricano invece la build turbo: c'è tempo per un'immagine a ogni fotogramma, e la si disegna nel secondo schermo, quello non mostrato, che poi viene mostrato dal successivo interrupt. Per fare posto a questo si è rinunciato alle immagini già spostate (sopra), e il codice delle linee del fiume si è trasferito da quella finestra nella memoria propria del programma. Nessun fascio dietro cui restare, nessun momento da indovinare, niente mai disegnato a metà; ma quanto siano davvero veloci i «7 MHz» dipende dalla macchina: su uno Scorpion ZS 256 Turbo+ il processore attende a ogni accesso alla sua memoria mentre si disegna lo schermo, perché il video e il processore condividono quella memoria, e così lì i momenti più carichi ancora non stanno in un fotogramma.
 
+Su uno ZX Spectrum 48K (una versione ancora in lavorazione) non c'è né un secondo schermo né memoria libera per il codice delle righe: i byte di ogni nuova riga del fiume si tengono così come sono, e ogni immagine si ridisegna da lì, riga per riga, ogni oggetto appena sono pronte le righe sotto di lui. Ci vuole più di un fotogramma, così in basso il raggio raggiunge il disegno e mostra alcune righe un fotogramma dopo; e per ora è in bianco e nero, senza suono.
+
 ## L'avvio
 
 **Sul Next** il programma carica l'immagine della cartuccia, River_Raid.rom, dalla propria cartella attraverso il DOS del Next.

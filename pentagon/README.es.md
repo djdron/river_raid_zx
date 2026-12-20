@@ -28,6 +28,14 @@ de cinta). La compilación de 128K al arrancar reconoce la máquina por la longi
 y dibuja la imagen según su haz. El cartucho va en la cinta después del juego como un archivo
 CODE (`tools/rom2tap.py` lo añade; `tools/rom2trd.py` lo pone en un disco).
 
+Una tercera compilación, para el ZX Spectrum 48K, está en marcha (en la rama `z48`):
+`river_raid48.tap` (`make tap48`), por ahora en blanco y negro y sin sonido. `LOAD ""` la carga, y
+pide el cartucho de la cinta tras ella, como la de 128K. Sin cambio de bancos y con una pantalla,
+vuelve a dibujar cada imagen desde un anillo de las imágenes de las líneas del río, hasta cada
+sprite y ese sprite enseguida, tras el haz; una imagen dura más que un fotograma, así que las líneas
+de abajo a menudo se muestran un fotograma después (ahí un parpadeo), y el juego va a ~35-40 de sus
+fotogramas por segundo (abajo; [NOTES.es.md](NOTES.es.md), *La compilación para el ZX Spectrum 48K*).
+
 Cómo está hecho y qué se descubrió, con cifras: [NOTES.es.md](NOTES.es.md). El código fuente
 rutina por rutina: [CODE.es.md](CODE.es.md). Cómo funciona el juego en todas las máquinas, para
 todos: [docs/HOW_IT_WORKS.es.md](../docs/HOW_IT_WORKS.es.md).
@@ -117,6 +125,23 @@ ninguna, así que el juego mantiene su velocidad: 49,8 fotogramas de juego por s
 puente 80, 48,9 con `-stress` desde el puente 50 (contado el tiempo del arranque; antes 44,6,
 cuando la INT tardía llegaba durante el dibujo de los sprites y se perdía).
 
+La compilación de 48K (en marcha) en el ZX Spectrum 48K de Xpeccy+ (el jugador inventado no puede
+estrellarse salvo en la ejecución desde el arranque; imágenes cortadas: las líneas de abajo
+mostradas un fotograma después):
+
+| ejecución | juego | imágenes | cortadas | desde la línea (de media) |
+|---|---|---|---|---|
+| el modo de demostración, 3 000 fotogramas | 39,2 | 15,7 | 74% | 140 |
+| el jugador inventado desde el puente 1, 9 000 fotogramas | 35,8 | 15,1 | 97% | 135 |
+| `-stress` desde el arranque, 20 000 fotogramas | 40,8 | 16,6 | 63% | 141 |
+| el jugador inventado desde el puente 80, 20 000 fotogramas | 34,7 | 14,7 | 99% | 121 |
+| `-stress` desde el puente 50, 20 000 fotogramas | 35,1 | 12,9 | 97% | 120 |
+
+Una imagen allí son ~101 000-120 000 ciclos (las 160 líneas del río ~556 cada una, los sprites
+~13 000-29 000), el fotograma 69 888: se dibuja con las interrupciones apagadas, así que las INT de
+dentro se pierden y el juego va más lento que el del Atari. Con los tiempos del Pentagon la misma
+compilación desde el puente 80: 15,1 imágenes por segundo, el juego 34,8.
+
 La velocidad del procesador se mide al arrancar, otra vez en cada reinicio (un choque, una nueva
 partida) y cuando los ciclos de 2 (a 14 MHz de 1) siguen llegando tarde: el turbo bajado o pasado
 de 7 a 14 se ve en pocos fotogramas, el encendido desde 3,5 MHz en el siguiente choque. La
@@ -143,6 +168,11 @@ sprites y sus mapas, los fotogramas del tanque, el dibujo de los sprites, el có
 bloques de sus líneas dos veces, un juego por pantalla); el
 banco 4 el constructor de líneas, el banco 3 el código y los caracteres del panel, el banco 1 las
 decoraciones.
+La compilación de 48K: sin cambio de bancos (los bancos 5, 2, 0 en $4000, $8000, $C000); el programa
+en la página $8000 y en el banco 0; las imágenes de las líneas del río en 172 casillas de 32 bytes
+donde hay sitio (la página $8000 hasta los datos del cartucho en $B48D, sobre el código del
+arranque; el final del banco 0; $5B00; $6F40 en la RAM del Atari); el código 6502 del cartucho en
+$A000-$B48C sin usar, el programa encima.
 
 Estos comandos se ejecutan en `src/pentagon/` (desde arriba: `make -C src/pentagon …`;
 `make deps` en la raíz):
@@ -164,6 +194,11 @@ Estos comandos se ejecutan en `src/pentagon/` (desde arriba: `make -C src/pentag
                     cargada rápido a 7 MHz (la turbo)
     make turbo      solo la compilación turbo y su compilación de prueba (build/turbo/build)
     make check-turbo  su prueba en el Pentagon 1024 SL y el Scorpion ZS 256 Turbo+ de Xpeccy+ a 7 MHz
+    make tap48      build/river_raid48.tap: la compilación de 48K en cinta (LOAD ""), sin cartucho
+    make tap48-rom  build/river_raid48_rom.tap: lo mismo con tu ROM: solo para ti
+    make z48        la compilación de prueba de la de 48K (build/z48/build)
+    make check48    su ejecución en el ZX Spectrum 48K de Xpeccy+ contra el port en C++, luego la
+                    cinta de 48K con tu ROM reproducida allí (LOAD "" tecleado)
 
 El .scl también se compila en GitHub (el workflow `build`: su artefacto). El cartucho: pon
 River_Raid.rom (8192 bytes) en el disco de la unidad A o B como el archivo `RIVERRAI.D` (nombre y
@@ -205,3 +240,12 @@ ciclo), PNSPRB=1, PNSND=1, PNSKIP=1 (lo que dejar fuera trabajo podría ahorrar 
 bytes de los sprites sobre vacíos, el AY cuando POKEY está como antes, las palabras ya en
 pantalla); `tools/routes.sh` (FRAMES=n) juega las semillas 1-27 del jugador inventado desde el
 puente 1 y cuenta las imágenes lentas de todas.
+
+La compilación de 48K: `PNMACHINE=ZX48` (el núcleo ZX Spectrum 48K de Xpeccy+: su disposición,
+$4000-$7FFF con contención, sin cambio de bancos; `-tap` con él reproduce la cinta de 48K, tecleando
+`LOAD ""`); pncheck comprueba la casilla de cada línea y cada línea de cada imagen contra su línea
+por las franjas de la imagen, y el haz por líneas (las imágenes cortadas, la línea del corte).
+PNSPAN=a,b (los ciclos desde la INT a la etiqueta a y de a a la etiqueta b), PNSPR=1 (el tiempo de
+los sprites por tipo, su preparación y sus líneas), PNSHOTTANK=1 (PNSHOT solo donde el tanque toca
+un objeto), PNBMDBG=1 (los tiempos de la primera línea cortada), PNWATCH=hex (los cambios de un byte
+y el PC), PNROWS=1 (las líneas erróneas y los sprites encima), PNDUMP=file (los 64K al final).

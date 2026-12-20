@@ -375,6 +375,23 @@ Panzer, Flugzeug.
 | `panel_put.asm` | `char_put` (`pc_char`), `needle_put` (`pc_needle`), `needle_off` (`pc_noff`): beide Builds; beim Turbo-Build in Bank 3 mit seinen Glyphen, die Positionen in `pn_bits` markiert, die Nadel in `pn_any`. |
 | `lm_rl.asm`, `lm_drot.asm`, `lm_runs.asm`, `lm_draw.asm`, `lm_emit.asm`, `lm_tables.asm`, `late_cq.asm`, `late_deco.asm`, `late_emit.asm` | Der Zeilenbauer in Teile zerlegt, jeder dort eingebunden, wo er im 128K-Build stand (dieser Build Byte für Byte derselbe); der Turbo-Build assembliert sie in Bank 4 bei $C000 (`lm_image`), `render_line` sein Eingang. |
 
+## Die eigenen Dateien des 48K-Builds (`BUILD_48K`, in Arbeit)
+
+| Datei | was |
+|---|---|
+| `render48.asm` | Das Bild des 48K. `img_clear` (das Fach jeder Zeile `black_row`), `rv_init`, `rv_next` (die Orte der Fächer, `rv_regs`), `render_line` (die 30 Bytes einer Zeile in `rl_buf`, ihre Dekoration per `pd_put`, dann ins nächste Fach: Bytes 14–29 bei +16), `pic_draw` (schwarz oder `rv_draw`; die Attribute des Flusses), `rv_draw` (Kugel, Rakete, Granate, Panzer per `.x` nach `rv_xo`/`rv_xk` sortiert; die Slots der Objekte mit ihnen gemischt; für jedes Sprite `rv_rows` bis zu seiner letzten Zeile, dann `spr_one`; der Rest, das Flugzeug), `rv_rows` (Zeilen von `rv_r1` bis A: `.lp` die Zeile im eigenen `LD HL`, 15 `POP`s, 15 `PUSH`es über IY und IX, die nächste Zeile und Zeichenzeile), `sx_get` (der Punkt eines Takts aus `rl_dots`), `river_attrs`, `screen_attrs`. |
+| `spr_plain.asm` (`PN_48K`) | `spr_one`: ein Eintrag gezeichnet (SP gesichert, `.drawn`); `.ei` ein NOP; die Bilder der Spieler von den Karten der Objekte an $80 unterschieden (sie liegen in der Seite $8000). |
+| `spr_plain_init.asm`, `sprites.asm`, `ds_obj.asm` (`PN_48K`) | `pl_make`: die geraden Zeilen des Flugzeugs und die der Granate in `ppl`, die des Panzers im Bildschirm (`PL_TMP`) für `tk_make`; `sp_set`, `sp_seta`, `ds_obj` per `sx_get`. |
+| `unpack.asm` (`PN_48K`) | Bei $6000: der Strom von Bank 0, `load_rom`, der Strom des Programms, `start`. |
+
+Speicher (der 48K-Build): $4000 der Bildschirm; $5B00 8 Fächer; $5C00 die Variablen, `spr_tab`
+$5D00, der Stack unter $6000; $6000 der RAM des Atari (`ln_lo`, `ln_hi` $6100, `rl_dots` $6300, die
+Zeichen der Anzeige `pn_wfont` $6B00, `pn_gmap` $6F00, 6 Fächer bei $6F40, die Tabellen der
+Kollisionen $7100); $8000 das Programm (`render_line` $8262, `rv_draw` $86A2, `spr_draw7` $8D59)
+bis $95A8, 2 Fächer, `sm_map1` $9600, `INT_TABLE` $9900, `u1` $9A01, `ppl` $9EF9, `TK_AT` $A073,
+131 Fächer ab $A420 (dort der Code des Starts, bis er gelaufen ist) bis $B47F; $B48D die Daten des
+Moduls; $C000 das Spiel (Bank 0: `gf_mid` $F817, `collide` $FAB2), 25 Fächer ab $FCE0.
+
 ## Werkzeuge (`src/pentagon/tools/`)
 
 - `pncheck.cpp`: startet den Test-Build (`-DTEST`) auf dem Pentagon aus Xpeccy+ neben dem

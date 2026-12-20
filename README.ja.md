@@ -10,7 +10,7 @@ River Raid（Activision、Atari 8 ビット、1983、作者 Carol Shaw）を今�
 
 | | [ZX Spectrum Next](next/README.ja.md) | [TS-Conf](tsconf/README.ja.md)（ZX Evolution / Pentevo） | [Pentagon 128 / ZX Spectrum 128K](pentagon/README.ja.md) |
 |---|---|---|---|
-| ファイル | `river_raid.nex`（Browser で開く） | `river_raid.spg`（Wild Commander から起動） | `river_raid.scl`、TR-DOS ディスク（`RUN "RIVERRAI"`）；128K では `river_raid.tap`（Tape Loader）；どちらにも 128K ビルドとターボビルドが入り、速度テストが選ぶ |
+| ファイル | `river_raid.nex`（Browser で開く） | `river_raid.spg`（Wild Commander から起動） | `river_raid.scl`、TR-DOS ディスク（`RUN "RIVERRAI"`）；128K では `river_raid.tap`（Tape Loader）；どちらにも 128K ビルドとターボビルドが入り、速度テストが選ぶ；48K 用の `river_raid48.tap`（`LOAD ""`；進行中：白黒、音なし） |
 | ROM | `River_Raid.rom` を .nex と同じフォルダーに | `River_Raid.rom` を SD カードのどこにでも（FAT16/32） | ドライブ A または B のディスク上の `RIVERRAI.D`；テープではゲームの後の CODE ファイル |
 | 川 | Layer 2、各ラインの岸の点をその色のパレット項目で描く（パレット 1 つ） | 16 色モード、ハードウェアスクロール、各ラインの岸の点をその色のパレット項目で描く（パレット 1 つ） | Spectrum 本来の画面、アトリビュートでカラー（または白黒、C）：各行を一度だけそれを出力するコードに変換；2 フレームに 1 枚（収まらない間は 3 フレームに 1 枚）の画面をビームの後ろから描く；ターボビルドでは毎フレーム、表示していない画面へ |
 | 敵、飛行機、ミサイル | スプライト | スプライト | 川の上に描く（画像は起動時に作る；128K ビルドはあらかじめずらし、ターボビルドは描きながらずらす） |
@@ -64,7 +64,7 @@ make -C src/next   # Next のものだけ（make -C src/tsconf、make -C src/pen
 | `src/tsconf/` | TS-Conf 独自のコード、その Makefile、ツール、照合、`gs/` に General Sound 用プログラム（[tsconf/README.ja.md](tsconf/README.ja.md)） |
 | `src/pentagon/` | Pentagon 独自のコード、その Makefile、ツール、照合（[pentagon/README.ja.md](pentagon/README.ja.md)） |
 | `Makefile`、`tools/` | 全移植の `make` と `make check`、`make deps`（`tools/get_deps.sh`）、`tools/doc_languages.py` |
-| `.github/workflows/build.yml` | GitHub でのビルド：.nex、.spg、.scl、.tap |
+| `.github/workflows/build.yml` | GitHub でのビルド：.nex、.spg、.scl、.tap、48K の .tap |
 | [docs/HOW_IT_WORKS.ja.md](docs/HOW_IT_WORKS.ja.md) | Atari の画面・衝突・サウンドを Next、TS-Conf、Pentagon でどう作っているか、誰にでも読める説明 |
 | [next/NOTES.ja.md](next/NOTES.ja.md) | Next のプログラムの作り方と分かったこと、数値つき |
 | [tsconf/NOTES.ja.md](tsconf/NOTES.ja.md) | TS-Conf 移植独自の部分：ボード、割り込み、General Sound と Covox、起動、数値つき |

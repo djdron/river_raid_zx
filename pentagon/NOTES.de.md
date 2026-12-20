@@ -480,6 +480,55 @@ Aufruf; die Wörter des Wassers sind `PUSH AF` (0); die Zahlen der Leiste werden
 verglichen, was schon auf dem Bildschirm steht; die Schleife der Farbzeilen über DJNZ; die Enden
 der Sprites in `dh_lists` ausgerollt.
 
+## Der Build für den ZX Spectrum 48K (in Arbeit)
+`BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_NO_AY`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`;
+der Branch `z48`, `make z48`, `make tap48`): die Sprites des Turbo-Builds (unverschoben, beim
+Zeichnen verschoben) und der eine Bildschirm des 128K-Builds, im 48K ohne Bankumschaltung: die
+Bänke 5, 2 und 0 fest, die `BANK`-Makros leer. Vorerst schwarzweiß (das Papier des Flusses weiß)
+und ohne Ton.
+
+- **Speicher.** Die Seite $8000 hält das Programm (`render48.asm`, `panel_put.asm`,
+  `spr_plain.asm`, den späten Code), die Karten der Objekte, die IM-2-Tabelle, die Bilder der
+  Sprites (`u1`, `u2`, `u4`, `ppl`, `pmis`, die Frames des Panzers); Bank 0 das Spiel. Doppelt
+  gehaltene Daten fielen weg: die ungeraden Zeilen des Flugzeugs (es ist immer gerade), die Zeilen
+  des Panzers (für `tk_make` im Bildschirm gebaut), der Überschuss der Frames des Panzers (77
+  Zeilen), `sx_dot` (aus `rl_dots` errechnet: `sx_get`), die Ausrichtungslücke der IM-2-Tabelle;
+  dann der AY (~975 Bytes). Noch keine Farben: sie brauchen ~660 Bytes mehr.
+- **Das Bild.** Kein Platz für den Code der Zeilen: die 30 Bytes jeder neuen Zeile (`render_line`:
+  gezeichnet wie im 128K-Build, ihre Dekoration darüber, `pd_put`) kommen ins nächste von 172
+  Fächern zu 32 Bytes (Bytes 0–13 bei +0, 14–29 bei +16; `rv_regs`: die Seite $8000 bis zu den
+  Daten des Moduls, das Ende von Bank 0, $5B00, $6F40), reihum; ihr Fach in `ln_lo`/`ln_hi`
+  (`black_row` für die Zeilen, die älter sind als das Leeren des Flusses). Ein Bild braucht Zeilen
+  bis 161 alt (pncheck). `pic_draw` → `rv_draw` zeichnet jede Zeile neu: eine Zeile mit 15 `POP`s
+  aus ihrem Fach und 15 `PUSH`es in den Bildschirm (`rv_rows`: IX, IY Ende und Mitte der Zeile, SP
+  gesichert), ~556 Takte pro Zeile auf dem 48K, ~523 auf dem Timing des Pentagon; der Platz der
+  zweiten Hälfte per `SET 4,L`.
+- **Die Sprites** werden gleich nach den Flusszeilen bis zu ihrer letzten gezeichnet (`spr_one`:
+  ein Eintrag, kein Aufruf von `spr_draw7` je Sprite): die Slots der Objekte in der Reihenfolge von
+  `spr_tab` (von oben nach unten), Kugel, Rakete und Granate vor dem ersten Objekt, das nicht über
+  ihnen liegt, der Panzer nach dem letzten, das nicht unter ihm liegt (wie `spr_tab` sie darunter
+  oder darüber hält), das Flugzeug zuletzt. Bänder zu 16 Zeilen mit Listen oder die Sprites nach
+  ihren letzten Zeilen sortiert wurden versucht: dasselbe Tempo (die Reihenfolge ist ~2% des
+  Bildes).
+- **Der Strahl.** Das Bild beginnt nach dem Spielteil des Frames (die Wartezeit des 128K-Builds,
+  um die Sprites gekürzt), 13 000–30 000 Takte nach dem INT; der Strahl liest Zeile r bei 14 340 +
+  224 r. Eine Zeile muss geschrieben werden, nachdem der Strahl sie gelesen hat und bevor er sie
+  wieder liest, ein ganzes Bild passt also nur unter ~105 000 Takten; es dauert ~101 000–120 000
+  (der Fluss ~89 000, die Sprites ~13 000–29 000: je ~2 400, davon ~670 vor der ersten Zeile),
+  daher holt der Strahl es unten ein, und der untere Teil wird in 63–99% der Bilder einen Frame
+  später gezeigt (zerrissen), im Mittel ab Zeile ~120–140. Mit den Interrupts im Bild aus gehen die
+  INTs darin verloren: das Spiel ~35–40 seiner Frames pro Sekunde.
+- **Zuerst versucht:** der Fluss auf dem Bildschirm gehalten und dort verschoben (die neuesten 8
+  Zeilen in `rcl`, die Hintergründe der Sprites gesichert und zurückgelegt): ~545 Takte pro Zeile
+  mit Lesen und Schreiben des Bildschirms, ~10 Bilder pro Sekunde, zerrissen in der Mitte; die
+  Zeilen gepackt im Ring (Läufe von Ufer- und Wasserwörtern): bis 3 278 Bytes für 161 Zeilen, kein
+  Platz mit dem AY. Ein Bild zuerst zu fester Zeit nach dem INT: der Riss ~10 Zeilen tiefer, aber
+  5–8% weniger Bilder (die Wartezeit leer).
+- **Das Band** (der 48K-Teil von `unpack.asm`): BASIC lädt die Datei bei $6000; der Strom von
+  Bank 0 wird zuerst entpackt, dann lädt `load_rom` das Modul bei $A000, dann wird der Strom des
+  Programms (in der Datei unter $8000, seine eigene Ausgabe erreicht ihn nie) über den 6502-Code
+  des Moduls entpackt.
+
 ## Versucht und verworfen
 - **Zwei Bildschirme** (in B zeichnen, während A gezeigt wird, Umschalten beim INT): so war der
   Port früher. Ab Brücke 5: 23,1 Bilder und 45,9 Spiel-Frames in der Sekunde; ein Bildschirm

@@ -436,6 +436,47 @@ następny znajduje się według miejsca ostatniego, odcinki brzegu obok nich bez
 wody to `PUSH AF` (0); liczby panelu najpierw porównuje się z tym, co już jest na ekranie; pętla
 linii koloru przez DJNZ; końce sprite'ów w `dh_lists` rozwinięte.
 
+## Wersja na ZX Spectrum 48K (w toku)
+`BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_NO_AY`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`;
+gałąź `z48`, `make z48`, `make tap48`): sprite'y wersji turbo (nieprzesunięte, przesuwane przy
+rysowaniu) i jeden ekran wersji 128K, w 48K bez przełączania banków: banki 5, 2 i 0 na stałe,
+makra `BANK` puste. Na razie czarno-biała (papier rzeki biały) i bez dźwięku.
+
+- **Pamięć.** Strona $8000 trzyma program (`render48.asm`, `panel_put.asm`, `spr_plain.asm`, późny
+  kod), mapy obiektów, tablicę IM 2, obrazy sprite'ów (`u1`, `u2`, `u4`, `ppl`, `pmis`, klatki
+  czołgu); bank 0 grę. Odpadły dane trzymane podwójnie: nieparzyste linie samolotu (jest zawsze
+  parzysty), linie czołgu (budowane w ekranie dla `tk_make`), zapas klatek czołgu (77 linii),
+  `sx_dot` (liczone z `rl_dots`: `sx_get`), dziura wyrównania tablicy IM 2; potem AY (~975 bajtów).
+  Kolorów jeszcze nie ma: potrzebują ~660 bajtów więcej.
+- **Obraz.** Na kod linii nie ma miejsca: 30 bajtów każdej nowej linii (`render_line`: narysowane
+  tak, jak rysuje je wersja 128K, z dekoracją na wierzchu, `pd_put`) idzie do następnej ze 172
+  przegródek po 32 bajty (bajty 0–13 pod +0, 14–29 pod +16; `rv_regs`: strona $8000 do danych
+  kartridża, koniec banku 0, $5B00, $6F40), po kolei; jej przegródka w `ln_lo`/`ln_hi` (`black_row`
+  dla linii starszych niż czyszczenie rzeki). Obraz potrzebuje linii do 161 wstecz (pncheck).
+  `pic_draw` → `rv_draw` rysuje każdą linię od nowa: linia to 15 `POP` z jej przegródki i 15 `PUSH`
+  do ekranu (`rv_rows`: IX, IY koniec i środek linii, SP zachowany), ~556 taktów na linię na 48K,
+  ~523 na taktowaniu Pentagona; miejsce drugiej połowy przez `SET 4,L`.
+- **Sprite'y** są rysowane zaraz po liniach rzeki aż do ich ostatniej (`spr_one`: jeden wpis, bez
+  wywołania `spr_draw7` dla każdego): sloty obiektów w kolejności `spr_tab` (z góry na dół), pocisk,
+  rakieta i pocisk czołgu przed pierwszym obiektem nie wyżej od nich, czołg po ostatnim nie niżej od
+  niego (jak `spr_tab` trzyma je pod lub nad), samolot na końcu. Pasy po 16 linii z listami albo
+  sprite'y sortowane po ostatnich liniach wypróbowano: ta sama szybkość (kolejność to ~2% obrazu).
+- **Promień.** Obraz zaczyna się po części gry w klatce (oczekiwanie wersji 128K, skracane o
+  sprite'y), 13 000–30 000 taktów po INT; promień czyta linię r po 14 340 + 224 r. Linię trzeba
+  zapisać po tym, jak promień ją przeczytał, i zanim przeczyta ją znowu, więc cały obraz mieści się
+  tylko poniżej ~105 000 taktów; trwa ~101 000–120 000 (rzeka ~89 000, sprite'y ~13 000–29 000: po
+  ~2 400, z tego ~670 przed pierwszą linią), więc promień dogania go przy dole, który jest pokazywany
+  klatkę później (rozdarcie) w 63–99% obrazów, średnio od linii ~120–140. Przy wyłączonych w obrazie
+  przerwaniach INT w nim przepadają: gra ~35–40 swoich klatek na sekundę.
+- **Najpierw wypróbowano:** rzekę trzymaną na ekranie i tam przesuwaną (8 najnowszych linii w
+  `rcl`, tła sprite'ów zachowywane i przywracane): ~545 taktów na linię z czytaniem i zapisem
+  ekranu, ~10 obrazów na sekundę, rozdarcie w połowie ekranu; linie spakowane w pierścieniu (serie
+  słów brzegu i wody): do 3 278 bajtów na 161 linii, bez miejsca przy AY. Obraz jako pierwszy, w
+  stałym czasie po INT: rozdarcie ~10 linii niżej, ale o 5–8% mniej obrazów (puste oczekiwanie).
+- **Taśma** (część 48K w `unpack.asm`): BASIC wczytuje plik pod $6000; najpierw rozpakowywany jest
+  strumień banku 0, potem `load_rom` wczytuje kartridż pod $A000, potem strumień programu (w pliku
+  poniżej $8000, jego własne wyjście do niego nie dochodzi) jest rozpakowywany na kod 6502 kartridża.
+
 ## Wypróbowane i odrzucone
 - **Dwa ekrany** (rysowanie w B, póki pokazywany jest A, przełączanie przy INT): tak było w porcie
   wcześniej. Od mostu 5: 23,1 obrazu i 45,9 klatki gry na sekundę; jeden ekran wtedy: 23,2 i 46,1. To było przy 3,5 MHz; wersja

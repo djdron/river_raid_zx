@@ -309,6 +309,17 @@
 | `panel_put.asm` | `char_put`（`pc_char`）、`needle_put`（`pc_needle`）、`needle_off`（`pc_noff`）：两个构建都用；加速构建的在 bank 3，带它的字形，位置标记在 `pn_bits`，指针在 `pn_any`。 |
 | `lm_rl.asm`、`lm_drot.asm`、`lm_runs.asm`、`lm_draw.asm`、`lm_emit.asm`、`lm_tables.asm`、`late_cq.asm`、`late_deco.asm`、`late_emit.asm` | 按部分拆开的行构造器，每部分包含在它在 128K 构建中原来的位置（该构建逐字节相同）；加速构建把它们汇编到 bank 4 的 $C000（`lm_image`），`render_line` 是它的入口。 |
 
+## 48K 构建自己的文件（`BUILD_48K`，进行中）
+
+| 文件 | 内容 |
+|---|---|
+| `render48.asm` | 48K 的画面。`img_clear`（每行的槽为 `black_row`）、`rv_init`、`rv_next`（槽的位置，`rv_regs`）、`render_line`（一行的 30 个字节放进 `rl_buf`，用 `pd_put` 画装饰，再放进下一个槽：字节 14–29 在 +16）、`pic_draw`（全黑或 `rv_draw`；河流的属性）、`rv_draw`（子弹、导弹、炮弹、坦克由 `.x` 排序进 `rv_xo`/`rv_xk`；物体的槽与它们合并；每个精灵先 `rv_rows` 到它的最后一行，再 `spr_one`；剩下的行，飞机）、`rv_rows`（从 `rv_r1` 到 A 的行：`.lp` 把行号放在自己的 `LD HL` 里，15 次 `POP`，经 IY 和 IX 15 次 `PUSH`，下一行和下一个字符行）、`sx_get`（从 `rl_dots` 得到一个时钟的点）、`river_attrs`、`screen_attrs`。 |
+| `spr_plain.asm`（`PN_48K`） | `spr_one`：画一个表项（SP 保存，`.drawn`）；`.ei` 为 NOP；玩家的画面与物体的映射以 $80 区分（它们在 $8000 页）。 |
+| `spr_plain_init.asm`、`sprites.asm`、`ds_obj.asm`（`PN_48K`） | `pl_make`：飞机的偶数行和炮弹的行放进 `ppl`，坦克的行放在屏幕中（`PL_TMP`）给 `tk_make`；`sp_set`、`sp_seta`、`ds_obj` 用 `sx_get`。 |
+| `unpack.asm`（`PN_48K`） | 在 $6000：bank 0 的流、`load_rom`、程序的流、`start`。 |
+
+内存（48K 构建）：$4000 屏幕；$5B00 8 个槽；$5C00 变量，`spr_tab` $5D00，栈在 $6000 之下；$6000 Atari 的 RAM（`ln_lo`、`ln_hi` $6100，`rl_dots` $6300，面板字符 `pn_wfont` $6B00、`pn_gmap` $6F00，$6F40 的 6 个槽，碰撞表 $7100）；$8000 程序（`render_line` $8262、`rv_draw` $86A2、`spr_draw7` $8D59）到 $95A8，2 个槽，`sm_map1` $9600，`INT_TABLE` $9900，`u1` $9A01，`ppl` $9EF9，`TK_AT` $A073，从 $A420 起 131 个槽（启动代码运行完之前在那里）到 $B47F；$B48D 卡带的数据；$C000 游戏（bank 0：`gf_mid` $F817、`collide` $FAB2），从 $FCE0 起 25 个槽。
+
 ## 工具（`src/pentagon/tools/`）
 
 - `pncheck.cpp`：在 Xpeccy+ 的 Pentagon 上运行测试构建（`-DTEST`），与 C++ 移植版并行：每帧之后比较

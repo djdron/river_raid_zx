@@ -30,6 +30,15 @@ Länge ihres Frames und zeichnet das Bild nach ihrem Strahl. Das Cartridge kommt
 als CODE-Datei aufs Band (`tools/rom2tap.py` hängt es an; `tools/rom2trd.py` legt es auf eine
 Diskette).
 
+Ein dritter Build, für den ZX Spectrum 48K, ist in Arbeit (auf dem Branch `z48`):
+`river_raid48.tap` (`make tap48`), vorerst schwarzweiß und ohne Ton. `LOAD ""` lädt ihn, und er
+verlangt das Modul vom Band nach sich, wie der 128K-Build. Ohne Bankumschaltung und mit einem
+Bildschirm zeichnet er jedes Bild neu aus einem Ring der Bilder der Flusszeilen, bis zu jedem
+Sprite hinunter und dieses Sprite gleich danach, hinter dem Strahl; ein Bild ist länger als ein
+Frame, daher werden die unteren Zeilen oft einen Frame später gezeigt (dort ein Flackern), und das
+Spiel läuft mit ~35–40 seiner Frames pro Sekunde (unten; [NOTES.de.md](NOTES.de.md), *Der Build
+für den ZX Spectrum 48K*).
+
 Wie es gemacht ist und was sich gezeigt hat, mit Zahlen: [NOTES.de.md](NOTES.de.md). Der
 Quelltext Routine für Routine: [CODE.de.md](CODE.de.md). Wie das Spiel auf allen Rechnern
 funktioniert, für alle: [docs/HOW_IT_WORKS.de.md](../docs/HOW_IT_WORKS.de.md).
@@ -119,6 +128,23 @@ der nächste Zyklus zeichnet keins, so hält das Spiel sein Tempo: 49,8 Spiel-Fr
 ab Brücke 80, 48,9 mit `-stress` ab Brücke 50 (die Zeit des Starts mitgezählt; vorher 44,6, als
 der späte INT während des Zeichnens der Sprites kam und verloren ging).
 
+Der 48K-Build (in Arbeit) auf dem ZX Spectrum 48K von Xpeccy+ (der erfundene Spieler kann nicht
+abstürzen, außer im Lauf vom Start; zerrissene Bilder: die unteren Zeilen einen Frame später
+gezeigt):
+
+| Lauf | Spiel | Bilder | zerrissen | ab Zeile (im Mittel) |
+|---|---|---|---|---|
+| der Attract-Modus, 3 000 Frames | 39,2 | 15,7 | 74% | 140 |
+| der erfundene Spieler ab Brücke 1, 9 000 Frames | 35,8 | 15,1 | 97% | 135 |
+| `-stress` vom Start, 20 000 Frames | 40,8 | 16,6 | 63% | 141 |
+| der erfundene Spieler ab Brücke 80, 20 000 Frames | 34,7 | 14,7 | 99% | 121 |
+| `-stress` ab Brücke 50, 20 000 Frames | 35,1 | 12,9 | 97% | 120 |
+
+Ein Bild dauert dort ~101 000–120 000 Takte (die 160 Zeilen des Flusses je ~556, die Sprites
+~13 000–29 000), der Frame 69 888: es wird bei abgeschalteten Interrupts gezeichnet, daher gehen
+die INTs darin verloren und das Spiel ist langsamer als das des Atari. Auf dem Timing des Pentagon
+derselbe Build ab Brücke 80: 15,1 Bilder pro Sekunde, das Spiel 34,8.
+
 Das Tempo des Prozessors wird beim Start gemessen, noch einmal in jedem Reset (ein Absturz, ein
 neues Spiel) und wenn Zyklen von 2 (bei 14 MHz von 1) immer wieder zu spät kommen: ein
 heruntergeschalteter Turbo oder einer von 7 auf 14 wird nach wenigen Frames erkannt, einer von
@@ -145,6 +171,11 @@ Der Turbo-Build: die IM-2-Tabelle bei $5B00; der Ring der Flusszeilen in der Sei
 die Frames des Panzers, das Zeichnen der Sprites, der Farbcode (die Blöcke seiner Zeilen zweimal, ein Satz je
 Bildschirm); Bank 4 der Zeilenbauer, Bank 3
 der Code und die Zeichen der Anzeige, Bank 1 die Dekorationen.
+Der 48K-Build: keine Bankumschaltung (Bänke 5, 2, 0 bei $4000, $8000, $C000); das Programm in der
+Seite $8000 und in Bank 0; die Bilder der Flusszeilen in 172 Fächern zu 32 Bytes, wo Platz ist (die
+Seite $8000 bis zu den Daten des Moduls bei $B48D, über dem Code des Starts; das Ende von Bank 0;
+$5B00; $6F40 im RAM des Atari); der 6502-Code des Moduls bei $A000-$B48C ungenutzt, das Programm
+darüber.
 
 Diese Befehle laufen in `src/pentagon/` (von oben: `make -C src/pentagon …`; `make deps` im
 Wurzelverzeichnis):
@@ -167,6 +198,11 @@ Wurzelverzeichnis):
                     geladen bei 7 MHz (der Turbo-Build)
     make turbo      nur der Turbo-Build und sein Test-Build (build/turbo/build)
     make check-turbo  sein Lauf auf Xpeccy+s Pentagon 1024 SL und Scorpion ZS 256 Turbo+ bei 7 MHz
+    make tap48      build/river_raid48.tap: der 48K-Build auf Band (LOAD ""), ohne Modul
+    make tap48-rom  build/river_raid48_rom.tap: dasselbe mit Ihrem ROM: nur für Sie
+    make z48        der Prüf-Build des 48K-Builds (build/z48/build)
+    make check48    sein Lauf auf dem ZX Spectrum 48K von Xpeccy+ gegen den C++-Port, dann das
+                    48K-Band mit Ihrem ROM dort abgespielt (LOAD "" getippt)
 
 Die .scl wird auch auf GitHub gebaut (Workflow `build`: sein Artefakt). Das Cartridge: lege
 River_Raid.rom (8192 Bytes) als Datei `RIVERRAI.D` auf die Diskette in Laufwerk A oder B (Name
@@ -207,3 +243,12 @@ Zyklus), PNSPRB=1, PNSND=1, PNSKIP=1 (was ein Weglassen von Arbeit bestenfalls b
 Sprite-Bytes über leeren, AY bei unverändertem POKEY, Wörter, die schon auf dem Bildschirm
 stehen); `tools/routes.sh` (FRAMES=n) spielt die Seeds 1-27 des erfundenen Spielers ab Brücke 1
 und zählt die langsamen Bilder über alle.
+
+Der 48K-Build: `PNMACHINE=ZX48` (der ZX-Spectrum-48K-Kern von Xpeccy+: sein Layout, $4000-$7FFF
+gebremst, keine Bankumschaltung; `-tap` spielt damit das 48K-Band ab, `LOAD ""` getippt); pncheck
+prüft das Fach jeder Zeile und jede Zeile jedes Bildes gegen ihre Zeile nach den Bändern des
+Bildes, den Strahl nach Zeilen (die zerrissenen Bilder, die Zeile des Risses). PNSPAN=a,b (die Takte
+vom INT bis Marke a und von a bis Marke b), PNSPR=1 (die Zeit der Sprites nach Art, ihre
+Vorbereitung und ihre Zeilen), PNSHOTTANK=1 (PNSHOT nur, wo der Panzer ein Objekt trifft),
+PNBMDBG=1 (die Zeiten der ersten zerrissenen Zeile), PNWATCH=hex (die Änderungen eines Bytes und
+der PC), PNROWS=1 (die falschen Zeilen und die Sprites darüber), PNDUMP=file (die 64K am Ende).

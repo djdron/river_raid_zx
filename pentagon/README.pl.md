@@ -27,6 +27,14 @@ Wersja 128K przy starcie rozpoznaje maszynę po długości ramki i rysuje obraz 
 promienia. Kartridż idzie na taśmę po grze jako plik CODE (`tools/rom2tap.py` go dopisuje;
 `tools/rom2trd.py` kładzie go na dysk).
 
+Trzecia wersja, na ZX Spectrum 48K, jest w toku (na gałęzi `z48`): `river_raid48.tap`
+(`make tap48`), na razie czarno-biała i bez dźwięku. Wczytuje ją `LOAD ""`, a kartridż wczytuje z
+taśmy po sobie, jak wersja 128K. Bez przełączania banków i z jednym ekranem rysuje każdy obraz od
+nowa z pierścienia obrazów linii rzeki, w dół do każdego sprite'a i zaraz ten sprite, za promieniem;
+obraz jest dłuższy niż klatka, więc dolne linie często są pokazywane klatkę później (tam migotanie),
+a gra idzie z ~35–40 swoimi klatkami na sekundę (niżej; [NOTES.pl.md](NOTES.pl.md), *Wersja na ZX
+Spectrum 48K*).
+
 Jak to zrobiono i co wyszło po drodze, z liczbami: [NOTES.pl.md](NOTES.pl.md). Kod źródłowy
 procedura po procedurze: [CODE.pl.md](CODE.pl.md). Jak gra działa na wszystkich maszynach, dla
 wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md).
@@ -109,6 +117,21 @@ następny cykl obrazu nie rysuje, więc gra trzyma tempo: 49,8 klatki gry na sek
 48,9 w `-stress` od mostu 50 (z czasem startu; wcześniej 44,6, gdy późny INT przychodził podczas
 rysowania sprite'ów i przepadał).
 
+Wersja 48K (w toku) na ZX Spectrum 48K z Xpeccy+ (wymyślony gracz nie może się rozbić, poza
+przebiegiem od startu; rozdarte obrazy: dolne linie pokazane klatkę później):
+
+| przebieg | gra | obrazy | rozdarte | od linii (średnio) |
+|---|---|---|---|---|
+| tryb demonstracyjny, 3 000 klatek | 39,2 | 15,7 | 74% | 140 |
+| wymyślony gracz od mostu 1, 9 000 klatek | 35,8 | 15,1 | 97% | 135 |
+| `-stress` od startu, 20 000 klatek | 40,8 | 16,6 | 63% | 141 |
+| wymyślony gracz od mostu 80, 20 000 klatek | 34,7 | 14,7 | 99% | 121 |
+| `-stress` od mostu 50, 20 000 klatek | 35,1 | 12,9 | 97% | 120 |
+
+Obraz trwa tam ~101 000–120 000 taktów (160 linii rzeki po ~556, sprite'y ~13 000–29 000), a klatka
+69 888: jest rysowany przy wyłączonych przerwaniach, więc INT w nim przepadają i gra jest wolniejsza
+niż na Atari. Na taktowaniu Pentagona ta sama wersja od mostu 80: 15,1 obrazu na sekundę, gra 34,8.
+
 Szybkość procesora jest mierzona przy starcie, jeszcze raz w każdym resecie (katastrofa, nowa
 gra) i gdy cykle z 2 klatek (przy 14 MHz z 1) raz po raz się spóźniają: turbo przełączone w dół
 lub z 7 na 14 jest zauważane po kilku klatkach, włączone od 3,5 MHz przy najbliższej katastrofie.
@@ -130,6 +153,10 @@ sprite'ów (banki 7 i 3), klatki czołgu i kod kopiowany przy starcie (bank 4), 
 Wersja turbo: tablica IM 2 pod $5B00; pierścień linii rzeki na stronie $8000 ($8A77-$B3FF) obok
 programu; bank 7 ekran B, obrazki sprite'ów i ich mapy, klatki czołgu, rysowanie sprite'ów, kod
 koloru (bloki jego linii w dwóch kopiach, po jednej na ekran); bank 4 budowniczy linii, bank 3 kod i znaki panelu, bank 1 dekoracje.
+Wersja 48K: bez przełączania banków (banki 5, 2, 0 pod $4000, $8000, $C000); program w stronie
+$8000 i w banku 0; obrazy linii rzeki w 172 przegródkach po 32 bajty, gdzie jest miejsce (strona
+$8000 do danych kartridża pod $B48D, na kodzie startu; koniec banku 0; $5B00; $6F40 w RAM-ie Atari);
+kod 6502 kartridża pod $A000-$B48C nieużywany, program leży na nim.
 
 Te polecenia działają w `src/pentagon/` (z góry: `make -C src/pentagon …`; `make deps` w
 katalogu głównym):
@@ -150,6 +177,11 @@ katalogu głównym):
                     7 MHz (wersja turbo)
     make turbo      sama wersja turbo i jej wersja testowa (build/turbo/build)
     make check-turbo  jej przebieg na Pentagonie 1024 SL i Scorpionie ZS 256 Turbo+ z Xpeccy+ przy 7 MHz
+    make tap48      build/river_raid48.tap: wersja 48K na taśmie (LOAD ""), bez kartridża
+    make tap48-rom  build/river_raid48_rom.tap: to samo z twoim ROM-em: tylko dla ciebie
+    make z48        testowa kompilacja wersji 48K (build/z48/build)
+    make check48    jej przebieg na ZX Spectrum 48K z Xpeccy+ wobec portu w C++, potem taśma 48K
+                    z twoim ROM-em odtworzona tam (LOAD "" wpisywane)
 
 .scl jest budowany też na GitHubie (workflow `build`: jego artefakt). Kartridż: połóż
 River_Raid.rom (8192 bajty) na dyskietce w stacji A lub B jako plik `RIVERRAI.D` (nazwa i typ w
@@ -187,3 +219,12 @@ PNOVLO/PNOVHI (więcej obrazów w PNOVER), PNPHASE=1 (takty PNOVER także wedłu
 PNSPRB=1, PNSND=1, PNSKIP=1 (ile w najlepszym razie dałoby pominięcie pracy: bajty sprite'ów nad
 pustymi, AY przy niezmienionym POKEY, słowa, które już są na ekranie); `tools/routes.sh`
 (FRAMES=n) gra ziarnami 1-27 wymyślonego gracza od mostu 1 i liczy wolne obrazy ze wszystkich.
+
+Wersja 48K: `PNMACHINE=ZX48` (rdzeń ZX Spectrum 48K z Xpeccy+: jego układ, $4000-$7FFF
+spowalniane, bez przełączania banków; `-tap` z nim odtwarza taśmę 48K, wpisując `LOAD ""`); pncheck
+sprawdza przegródkę każdej linii i każdą linię każdego obrazu wobec jej linii według pasów obrazu, a
+promień według linii (rozdarte obrazy, linia rozdarcia). PNSPAN=a,b (takty od INT do etykiety a i od
+a do etykiety b), PNSPR=1 (czas sprite'ów według rodzaju, ich przygotowanie i linie), PNSHOTTANK=1
+(PNSHOT tylko tam, gdzie czołg styka się z obiektem), PNBMDBG=1 (czasy pierwszej rozdartej linii),
+PNWATCH=hex (zmiany bajtu i PC), PNROWS=1 (błędne linie i sprite'y nad nimi), PNDUMP=file (64K na
+końcu).

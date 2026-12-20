@@ -110,6 +110,8 @@ Die Welle Tick für Tick auszurechnen wäre viel zu langsam. Stattdessen springt
 
 Mit eingeschaltetem Turbo (7 oder 14 MHz) laden Diskette und Band stattdessen den Turbo-Build: es ist Zeit für ein Bild in jedem Frame, und es wird in den zweiten Bildschirm gezeichnet, den nicht gezeigten, der dann ab dem nächsten Interrupt gezeigt wird. Um dafür Platz zu machen, wurden die fertig verschobenen Bilder aufgegeben (oben), und der Code der Flusslinien zog aus diesem Fenster in den eigenen Speicher des Programms. Kein Strahl, hinter dem man bleiben muss, kein Moment zu erraten, nie etwas halb gezeichnet; aber wie schnell „7 MHz“ wirklich sind, hängt von der Maschine ab: auf einem Scorpion ZS 256 Turbo+ wartet der Prozessor bei jedem Zugriff auf seinen Speicher, solange der Bildschirm gezeichnet wird, weil Video und Prozessor diesen Speicher teilen, und so passen dort die vollsten Momente immer noch nicht in ein Frame.
 
+Auf einem ZX Spectrum 48K (eine Version, die noch entsteht) gibt es weder einen zweiten Bildschirm noch Speicher für den Code der Zeilen: die Bytes jeder neuen Flusszeile werden so behalten, wie sie sind, und jedes Bild wird daraus neu gezeichnet, Zeile für Zeile, jedes Objekt, sobald die Zeilen darunter fertig sind. Das dauert länger als ein Frame, daher holt der Strahl unten die Zeichnung ein und zeigt einige Zeilen einen Frame später; und vorerst ist es schwarzweiß und ohne Ton.
+
 ## Der Start
 
 **Auf dem Next** lädt das Programm das Abbild der Cartridge, River_Raid.rom, aus seinem eigenen Ordner über das DOS des Next.

@@ -12,7 +12,7 @@ River Raid（Activision，Atari 8 位机，1983，作者 Carol Shaw）在今天�
 
 | | [ZX Spectrum Next](next/README.zh.md) | [TS-Conf](tsconf/README.zh.md)（ZX Evolution / Pentevo） | [Pentagon 128 / ZX Spectrum 128K](pentagon/README.zh.md) |
 |---|---|---|---|
-| 文件 | `river_raid.nex`（在 Browser 中打开） | `river_raid.spg`（从 Wild Commander 启动） | `river_raid.scl`，一张 TR-DOS 磁盘（`RUN "RIVERRAI"`）；128K 上为 `river_raid.tap`（Tape Loader）；两者都带有 128K 构建和加速构建，由速度测试选择 |
+| 文件 | `river_raid.nex`（在 Browser 中打开） | `river_raid.spg`（从 Wild Commander 启动） | `river_raid.scl`，一张 TR-DOS 磁盘（`RUN "RIVERRAI"`）；128K 上为 `river_raid.tap`（Tape Loader）；两者都带有 128K 构建和加速构建，由速度测试选择；`river_raid48.tap` 用于 48K（`LOAD ""`；进行中：黑白、无声） |
 | ROM | `River_Raid.rom` 与 .nex 放在同一文件夹 | `River_Raid.rom` 放在 SD 卡上任意位置（FAT16/32） | 驱动器 A 或 B 中磁盘上的 `RIVERRAI.D`；磁带上为游戏之后的 CODE 文件 |
 | 河流 | Layer 2，每行的河岸点用其颜色的调色板项绘制（一套调色板） | 16 色模式，硬件卷动，每行的河岸点用其颜色的调色板项绘制（一套调色板） | Spectrum 自己的屏幕，用属性着色（或黑白，C）：每一行只转换一次，成为输出它的代码；每 2 帧一幅画面（放不下时 3 帧），跟在扫描线后面画；加速构建每帧一幅，画进未显示的屏幕 |
 | 敌人、飞机、导弹 | 精灵 | 精灵 | 画在河流上（它们的图像在启动时做好；128K 构建做成已移位的，加速构建在绘制时移位） |
@@ -66,7 +66,7 @@ make -C src/next   # 只构建 Next 的（make -C src/tsconf、make -C src/penta
 | `src/tsconf/` | TS-Conf 自己的代码、它的 Makefile、工具和核对，General Sound 的程序在 `gs/` 中（[tsconf/README.zh.md](tsconf/README.zh.md)） |
 | `src/pentagon/` | Pentagon 自己的代码、它的 Makefile、工具和核对（[pentagon/README.zh.md](pentagon/README.zh.md)） |
 | `Makefile`、`tools/` | 所有移植的 `make` 和 `make check`，`make deps`（`tools/get_deps.sh`），`tools/doc_languages.py` |
-| `.github/workflows/build.yml` | GitHub 上的构建：.nex、.spg、.scl 和 .tap |
+| `.github/workflows/build.yml` | GitHub 上的构建：.nex、.spg、.scl、.tap 和 48K 的 .tap |
 | [docs/HOW_IT_WORKS.zh.md](docs/HOW_IT_WORKS.zh.md) | Atari 的画面、碰撞和声音在 Next、TS-Conf 和 Pentagon 上是怎样做出来的，面向所有人 |
 | [next/NOTES.zh.md](next/NOTES.zh.md) | Next 的程序是怎样做的、发现了什么，附数字 |
 | [tsconf/NOTES.zh.md](tsconf/NOTES.zh.md) | TS-Conf 移植自己的部分：主板、中断、General Sound 和 Covox、启动，附数字 |
