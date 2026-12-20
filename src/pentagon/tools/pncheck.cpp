@@ -1320,9 +1320,13 @@ int main(int argc, char **argv) {
 			if (pc == lineHook) linesNow++;
 			if (on(pc, clDoneAt, bankNow) || on(pc, imgClearAt, bankNow) || on(pc, ppEndAt, bankNow) || (rvBandAt && on(pc, rvBandAt, bankNow))) checkSlots(pc);
 			if (rvStartAt) {   // the 48K's beam: each band's rows changed from its start to the next band's sprites' end (theirs
-				// may reach into it); the beam (row r from 14336 + 224 r ticks after the INT, 128 of them) not on them then
+				// may reach into it); the beam (row r from row0 + line r ticks after the INT, 128 of them) not on them then
 				static long long intT = -1, ta[16], tr[16], te[16]; static int nb = 0;
 				static const int bandRows = symbol(dir, "RV_BAND"), bands = (160 + bandRows - 1) / bandRows;
+				// the screen's row 0 after the INT, a line: the core's layout (res/layouts.conf: the border's,
+				// the blank's less the INT's place, two dots a tick)
+				static const long long row0 = kZx48 ? 14340 : kZx128 ? 14366 : !std::strcmp(kCore, "Pentagon") ? 17987 : 14340;
+				static const long long line = kZx128 ? 228 : 224, frame = kFrameTicks;
 				const long long t = comp->tickTotal;
 				if (on(pc, irqAt, bankNow)) intT = t;
 				if (on(pc, picDrawAt, bankNow)) nb = 0;
@@ -1341,11 +1345,11 @@ int main(int argc, char **argv) {
 						bmRowSum += double(tr[b] - ta[b]); bmSprSum += double(te[b] - tr[b]); bmRowN += r1 - r0; bmRowMax = std::max(bmRowMax, rc);
 						for (int r = r0; r < r1; r++) {
 							const long long w0 = ta[b] + rc * (r - r0), s = te[std::min(b + 1, bands - 1)];
-							long long p = intT + 14336 + 224 * r;
-							while (p + 128 <= w0) p += 69888;
+							long long p = intT + row0 + line * r;
+							while (p + 128 <= w0) p += frame;
 							if (p <= s && !bad) { bad = true; if (bmBadFrame < 0) { bmBadFrame = curFrame; bmBadRow = r; } }
-							while (p < s) p += 69888;
-							const int f = int((p - intT) / 69888);
+							while (p < s) p += frame;
+							const int f = int((p - intT) / frame);
 							if (firstF < 0) firstF = f;
 							else if (f != firstF && !tear) { tear = true; bmTear++; bmTearRowSum += r; if (bmTearFrame < 0) { bmTearFrame = curFrame; bmTearRow = r; } }
 						}
