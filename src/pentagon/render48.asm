@@ -68,8 +68,35 @@ img_clear:
 	pop hl
 	ret
 
-; The ring's slots from the first (the start)
+; rv_draw's sprites' lists (the low variables' room past bl_tab, below the stack): sd_band's a
+; sprite's last row + 2's band's head (sd_head's low), sd_head each band's first sprite (spr_draw7
+; from sd_next), sd_link each sprite's next in its band's list ($FF: none)
+sd_band		equ $5E00
+sd_head		equ sd_band + 192
+sd_link		equ sd_head + 16
+	assert sd_link + SPR_N <= STACK_TOP - 256 && low sd_band == 0
+
+; The ring's slots from the first (the start), rv_draw's sd_band
 rv_init:
+	ld hl,sd_band
+1:	ld a,l
+	sub 2
+	jr nc,2F
+	xor a
+2:	cp RIVER_LINES
+	jr c,3F
+	ld a,RIVER_LINES - 1
+3:	rrca
+	rrca
+	rrca
+	rrca
+	and $0F
+	add a,low sd_head
+	ld (hl),a
+	inc l
+	ld a,l
+	cp 192
+	jr nz,1B
 	ld hl,rv_regs
 	ld (rv_reg),hl
 	call rv_next
@@ -524,41 +551,29 @@ rv_draw:
 	push ix
 	push iy
 	ld hl,sd_head			; the bands' sprites: none
-	ld b,RV_BANDS
-1:	ld (hl),$FF
-	inc hl
-	djnz 1B
+	ld a,$FF
+	rept RV_BANDS
+	ld (hl),a
+	inc l
+	endr
 	ld hl,spr_tab + (SPR_N - 1) * SE_SIZE	; each on (from the last): at its band's list's head
+	ld bc,sd_link + SPR_N - 1	; (BC: its link)
+	ld d,high sd_band
 2:	ld a,(hl)
-	cp $FF
+	inc a
 	jr z,4F
 	inc l
-	add a,(hl)
+	add a,(hl)			; (its last row + 2: sd_band's its band's head)
 	dec l
-	dec a				; (its last row)
-	cp RIVER_LINES
-	jr c,3F
-	ld a,RIVER_LINES - 1
-3:	rrca
-	rrca
-	rrca
-	rrca
-	and $0F
-	add a,low sd_head
 	ld e,a
-	ld d,high sd_head
-	ld a,l
-	rrca
-	rrca
-	rrca
-	add a,low sd_link
-	ld c,a
-	ld b,d
+	ld a,(de)
+	ld e,a
 	ld a,(de)
 	ld (bc),a
 	ld a,l
 	ld (de),a
-4:	ld a,l
+4:	dec c
+	ld a,l
 	sub SE_SIZE
 	ld l,a
 	jr nc,2B
@@ -789,9 +804,6 @@ rv_sp:		ds 2			; rv_draw: the stack,
 rv_r0:		ds 1			; the band's first row,
 rv_ix:		ds 2			; IX, IY past it
 rv_iy:		ds 2
-sd_link:	ds SPR_N			; (rv_draw's) each sprite's next in its band's list ($FF: none),
-sd_head:	ds RV_BANDS			; each band's first (spr_draw7 from sd_next)
-	assert high sd_link == high (sd_head + RV_BANDS - 1)
 ; The ring's slots' places: their slots, their first
 rv_regs:	db RV_N1
 		dw rv_slots
