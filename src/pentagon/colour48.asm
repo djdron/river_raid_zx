@@ -109,6 +109,21 @@ ak_make:
 	inc e
 	ret
 
+; Z: the picture's first row's line (rd_top + RV_TOP: the rows above it not drawn, their lines
+; rendered RQ_LAG later) older than the clearing (black_row: img_clear's), the picture all black
+ak_top:
+	ld a,(rd_top)
+	add a,RV_TOP
+	ld l,a
+	ld h,high ln_hi
+	ld a,(hl)
+	cp high black_row
+	ret nz
+	dec h
+	ld a,(hl)
+	cp low black_row
+	ret
+
 ; Before a picture (ak_pre's): in colour (pc_colour) ak_go by the blocks moved since the last
 ; picture in colour (ak_k: $FF none yet, the attributes not the colours' (river_on)); ak_e the
 ; entry before row 2's
@@ -116,15 +131,7 @@ ak_pic:
 	ld a,(pc_colour)		; (not in colour: none; after, all)
 	or a
 	jr z,.off
-	ld a,(rd_top)			; (its top line older than the clearing: pic_draw's all black,
-	ld l,a				; none either)
-	ld h,high ln_hi
-	ld a,(hl)
-	cp high black_row
-	jr nz,2F
-	dec h
-	ld a,(hl)
-	cp low black_row
+	call ak_top			; (pic_draw's all black: none either)
 	jr nz,2F
 	xor a
 	ld (ak_go),a

@@ -604,17 +604,8 @@ pic_draw:
 	ld a,(pc_black)
 	or a
 	jp nz,pd_blk
-	ld a,(rd_top)			; its top line older than the clearing (black_row): all black
-	ld l,a				; (its attributes)
-	ld h,high ln_hi
-	ld a,(hl)
-	cp high black_row
-	jr nz,1F
-	dec h
-	ld a,(hl)
-	cp low black_row
-	jp z,pd_blk
-1:
+	call ak_top			; its first row's line older than the clearing: all black (its
+	jp z,pd_blk			; attributes; colour48.asm)
 	call rv_draw
 pp_end:					; (the checks: the picture drawn)
 	ld a,(pc_colour)		; the river's attributes white paper (black while cleared; 2:
