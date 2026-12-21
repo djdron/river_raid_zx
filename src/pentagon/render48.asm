@@ -1040,8 +1040,16 @@ rv_regs:	db RV_N1
 		dw RV_LOW
 		db RV_AN
 		dw RV_ATARI
+		db 5			; (the Atari's RAM's free bits, pncheck's PNFREE: past the
+		dw ATARI + $1040	; panel's 60 characters, TEXT_LO $70FF; start_attract's
+		db 1			; clear_atari_vars their pages' at its spans_clear)
+		dw ATARI + $00E0
+		db 1
+		dw ATARI + $04E0
+		db 1
+		dw ATARI + $0560
 		db 0
-RV_N		equ RV_N1 + RV_NG + RV_N0 + RV_LN + RV_AN
+RV_N		equ RV_N1 + RV_NG + RV_N0 + RV_LN + RV_AN + 5 + 3
 	display "the lines' ring's slots: ",/D,RV_N
 	assert RV_N >= RIVER_LINES - RV_TOP + 2 && RV_NG > 0 && RV_N0 > 0	; (pncheck: a picture's line up to 161 old, the
 					; slots' from RQ_LAG old)

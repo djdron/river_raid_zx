@@ -449,8 +449,27 @@ start:
 	inc a
 	ld (colour_on),a
 	ld (shown_scr),a
+	ifndef PN_NO_AY
+	ld hl,an_image			; the AY's noise's code (sound_ay_noise.asm) into the Atari's
+	ld de,AY_NOISE_AT		; RAM's free part
+	ld bc,an_end - an_image
+	ldir
+	call ay_tables			; the AY's tones (sound_ay.asm), quiet
+	call ay_off
+	call ay_resend			; (all, then those changed alone: ay_one.asm)
+	endif
 	jp lt_install
 	include "render_init.asm"
+	ifndef PN_NO_AY
+ay_fntsc	equ RV_LOW		; (NTSC's, made by ay_tables but not used: the ring's slots
+					; there not yet)
+an_image:
+	disp AY_NOISE_AT
+	include "sound_ay_noise.asm"
+	ent
+an_end:
+	assert an_end - an_image <= AN_ROOM48
+	endif
 S1_ODD		equ $4800		; (shapes_make's, pn_widen's: the start's only, in the screen,
 D3		equ S1_ODD + 2 * 256	; black then; its rows cleared after: img_clear, the panel's
 S1_EVEN		equ D3 + 3 * 256	; by pn_frame)
@@ -1170,7 +1189,16 @@ bl_tab:		ds 16 * 3		; the bullet's row moved right 0-7 dots, even, odd (render_i
 	assert high bl_tab == high (bl_tab + 16 * 3 - 1)
 	align 64
 	display "low variables end: ",$
+	ifdef PN_48K			; (the 48K: the stack's room 128 bytes, 64 the most seen)
+	ifndef PN_NO_AY
+AY_NOISE_AT	equ $			; (the AY's noise's code: its image at the start's)
+AN_ROOM48	equ 168
+	ds AN_ROOM48
+	endif
+	assert $ <= STACK_TOP - 128
+	else
 	assert $ <= STACK_TOP - 256
+	endif
 
 ; ------------------------------------------------------------------------------------------
 ; Bank 4's code (colour.asm): assembled past the program's place (unpack.asm: into bank 4;

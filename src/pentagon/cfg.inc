@@ -15,7 +15,7 @@
 
 	ifdef BUILD_48K			; (the 48K: banks 5, 2, 0 for good, no paging: PN_48K)
 	define PN_48K
-	define PN_NO_AY			; (no sound for now: its room the lines' ring's)
+;	define PN_NO_AY			; (no sound for now: its room the lines' ring's)
 	define PN_ONE_SCREEN
 	define PN_SPR_PLAIN
 	define PN_DECO_PLAIN

@@ -687,6 +687,7 @@ int main(int argc, char **argv) {
 	long long lastShown = -1, busyTicks = 0, firstShown = -1, lastCycle = -1;
 	long pictures = 0;
 	int curFrame = 0, waitMax = 0, waitMaxFrame = 0;
+	static uint16_t g_spLow = 0;   // (PNSPLOW)
 	long tvFrames[16] = {};
 	// PNPROF=file: the ticks spent at each instruction (by its address, + $10000 n for bank n's
 	// $C000-, n > 0: tools/symmap.py)
@@ -1208,6 +1209,7 @@ int main(int argc, char **argv) {
 			}
 			const uint16_t pc = comp->cpu->regPC;
 			const int bankNow = comp->mem->map[0xC0].num >> 6;
+			if (g_spLow && curFrame > 30) { const uint16_t sp = comp->cpu->regSP; if (sp >= 0x5C00 && sp < g_spLow) g_spLow = sp; }   // (PNSPLOW: the stack's lowest)
 			// (the INT's return to a hook is not a second visit: an INT that came just as the
 			// program got there)
 			const bool fromInt = (pc0 >= irqAt && pc0 < irqAt + 32) || (pc0 >= irqCopyAt && pc0 < irqCopyAt + 32);
@@ -1393,7 +1395,7 @@ int main(int argc, char **argv) {
 						for (int r = r0s[b]; r < r1s[b] && r < 160; r++) { w0[r] = ta[b] + (tr[b] - ta[b]) * (r - r0s[b]) / std::max(n, 1); s[r] = ta[b] + (tr[b] - ta[b]) * (r + 1 - r0s[b]) / std::max(n, 1); }
 					}
 					for (int k = 0; k < 16; k++) {   // each sprite on: its rows done once its band's sprites are
-						const uint16_t e = uint16_t(0x5D00 + 8 * k);
+						const uint16_t e = uint16_t(sprTabAt + 8 * k);
 						const int row = memAt(e), rows = memAt(uint16_t(e + 1));
 						if (row == 0xFF || !rows) continue;
 						const int last = std::min(row + rows - 1, 159);
@@ -1456,8 +1458,10 @@ int main(int argc, char **argv) {
 	// cycles of 1 and the speed as the program sees them printed when they change
 	int turboAt = 0, turboTo = 1, lastFast = -1, lastOne = -1;
 	if (const char *ta = std::getenv("PNTURBOAT")) std::sscanf(ta, "%d:%d", &turboAt, &turboTo);
+	g_spLow = std::getenv("PNSPLOW") ? 0xFFFF : 0;
 	for (int f = 1; f <= frames; f++) {
 		curFrame = f;
+		if (g_spLow && f == frames) std::printf("PNSPLOW: the stack down to %04X\n", g_spLow);
 		static std::vector<std::pair<int,int>> frR; static uint8_t frV[0x10000];   // PNFREE=a-b,c-d (hex): at frame 30 filled with noise; at the end the bytes still so
 		if (f == 30) if (const char *fr = std::getenv("PNFREE")) { uint32_t r = 12345; for (const char *c = fr; c && *c; ) { int a, b; if (std::sscanf(c, "%x-%x", &a, &b) != 2) break; frR.push_back({a, b}); for (int q = a; q < b; q++) { r = r * 1103515245 + 12345; frV[q] = uint8_t(r >> 16); memWr(comp->mem, uint16_t(q), frV[q]); } c = std::strchr(c, ','); if (c) c++; } }
 		if (f == frames) for (auto &rg : frR) { int st = -1; for (int q = rg.first; q <= rg.second; q++) { const bool k = q < rg.second && readZ80(comp, uint16_t(q)) == frV[q]; if (k && st < 0) st = q; if (!k && st >= 0) { if (q - st >= 16) std::printf("PNFREE: %04X-%04X (%d) never written\n", st, q - 1, q - st); st = -1; } } }
