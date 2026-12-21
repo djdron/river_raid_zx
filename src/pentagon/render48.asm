@@ -611,12 +611,14 @@ rv_draw:
 	dec l
 	push hl
 	call rv_rows
+	TM_HERE TM_SPRITES
 	pop hl
 	ld h,high spr_tab
 	call spr_one
 	jr .loop
 .end	ld a,RIVER_LINES		; the rest, the plane
 	call rv_rows
+	TM_HERE TM_SPRITES
 	ld hl,se_plane
 	ld a,(hl)
 	inc a
@@ -676,6 +678,8 @@ rv_rows:
 	ld a,(rv_r1)
 	cp c
 	ret nc
+	TM_HERE TM_APPLY
+	ld a,(rv_r1)
 	ld (rv_r0),a
 	ld a,c
 	ld (rv_r1),a

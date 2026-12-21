@@ -31,6 +31,7 @@ pic_draw7:
 pd_go	jp pd_rows			; (at_pic's: in colour the colours' rows first, at_go, then
 					; pd_rows: render.asm's)
 pp_end	ld sp,(pc_sp)
+	TM_HERE TM_SPRITES
 	ld a,(pc_black)			; the sprites over it (none over black)
 	or a
 	call z,spr_draw7
