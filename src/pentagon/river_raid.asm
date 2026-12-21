@@ -186,6 +186,7 @@ GF_BACK		equ 64
 GF_STAY		equ 255			; (two screens: past GF_TWOS, cycles of 2 for good)
 GF_TWOS		equ 8
 main_frame:
+	TM_COLOUR TM_IDLE		; (T: the wait for the INT black)
 	ei
 	halt				; (irq: the interrupts off again)
 	ifdef PN_TWO_SCREENS
@@ -212,7 +213,8 @@ mf_post:
 	ld a,(pic_phase)
 	cp PIC_READY
 	jp nz,1F
-.wait	ld c,0				; C: the sprites on
+.wait	TM_COLOUR TM_IDLE		; (T: the wait for the beam black)
+	ld c,0				; C: the sprites on
 K = 0
 	dup SLOTS + 5			; (SPR_N)
 	ld a,(spr_tab + K * 8)

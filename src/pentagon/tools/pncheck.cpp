@@ -1417,6 +1417,12 @@ int main(int argc, char **argv) {
 					nb = 0;
 				}
 			}
+			if (const char *bp = std::getenv("PNBORDER")) {   // PNBORDER=file: T on (tm_show), each change of the border's colour: its tick, the colour; the INTs ("I tick")
+				static FILE *bf = std::fopen(bp, "w"); static int last = -1; static const uint16_t tmAt = symbol(dir, "tm_show"), irqB = symbol(dir, "irq");
+				if (tmAt) memWr(comp->mem, tmAt, 1);
+				if (comp->vid->brdcol != last) { last = comp->vid->brdcol; std::fprintf(bf, "%lld %d\n", comp->tickTotal, last); }
+				if (on(pc, irqB, bankNow)) std::fprintf(bf, "I %lld\n", comp->tickTotal);
+			}
 			if (const char *w = std::getenv("PNWATCH")) {   // PNWATCH=hex: each change of that byte, the PC before it
 				static const uint16_t wa = uint16_t(std::strtoul(w, nullptr, 16)); static int wv = -1; static int wn = 0;
 				const int v = readZ80(comp, wa); if (v != wv && wn < 40) { std::printf("PNWATCH %04X: %02X -> %02X at PC %04X (before %04X), frame %d\n", wa, wv & 0xFF, v, pc, pc0, curFrame); wn++; } wv = v; }
