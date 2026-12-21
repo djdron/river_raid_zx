@@ -559,9 +559,11 @@ int runTape(int argc, char **argv) {
 		// PNTURBO with the tape: the turbo on once the cartridge is loaded (lt_install), as a
 		// loading trapped at any speed leaves it; ROM loading itself needs 3.5 MHz here
 		if (!flash && kTurbo > 1 && ram8 && pc == ltAt && comp->frqMul == 1) { compSetTurbo(comp, kTurbo); std::printf("frame %ld: the turbo x%d\n", fr, kTurbo); }
-		if (const char *shot = std::getenv("PNTAPSHOT")) {   // PNTAPSHOT=prefix: the screen shown every 100 frames, prefix<frame>_b<border>.ppm
+		if (const char *shot = std::getenv("PNTAPSHOT")) {   // PNTAPSHOT=prefix: the screen shown every 100 frames, prefix<frame>_b<border>.ppm (PNTAPSTEP, PNTAPFROM)
 			static long last = -1;
-			if (fr % 100 == 0 && fr != last) {
+			static const long step = std::getenv("PNTAPSTEP") ? std::atol(std::getenv("PNTAPSTEP")) : 100;   // PNTAPSTEP=n: every n frames,
+			static const long from = std::getenv("PNTAPFROM") ? std::atol(std::getenv("PNTAPFROM")) : 0;      // PNTAPFROM=frame: from it on
+			if (fr >= from && fr % step == 0 && fr != last) {
 				last = fr;
 				const std::string path = std::string(shot) + std::to_string(fr) + "_b" + std::to_string(comp->vid->brdcol) + ".ppm";
 				writeScreen(comp->mem->ramData, (comp->p7FFD & 8) ? 7 : 5, path.c_str());
@@ -733,6 +735,8 @@ int main(int argc, char **argv) {
 	// pokey_audf, pokey_audc are as the frame before (the AY's the same then: nothing to do); a
 	// picture a line: its ay_frames, those the same, all their ticks, the same ones' ticks
 	const bool sndOn = std::getenv("PNSND") != nullptr;
+	const bool ayJit = std::getenv("PNAYJIT") != nullptr;   // PNAYJIT: when ay_frame runs (the AY's tones out), its gaps' spread
+	std::vector<long long> ayTimes;
 	const uint16_t ayFrameAt = symbol(dir, "ay_frame"), stepDoneAt = symbol(dir, "step_done"), pokeyAt = symbol(dir, "pokey_audf");
 	uint8_t sndLast[8] = {0xFF}; long long sndT0 = -1; bool sndSame = false;
 	long long sndN = 0, sndSameN = 0, sndTicks = 0, sndSameTicks = 0;
@@ -1151,6 +1155,7 @@ int main(int argc, char **argv) {
 			}
 			compExec(comp);
 			if (sprOn && comp->cpu->regPC == sdOnAt) sprEntryEnd();
+			if (ayJit && comp->cpu->regPC == ayFrameAt && (comp->mem->map[0xC0].num >> 6) == kGameBank) ayTimes.push_back(comp->tickTotal);
 			if (sndOn) {
 				if (comp->cpu->regPC == ayFrameAt && sndT0 < 0 && (comp->mem->map[0xC0].num >> 6) == kGameBank) {   // (bank 0's)
 					uint8_t now[8];
@@ -1604,6 +1609,13 @@ int main(int argc, char **argv) {
 		{ double all = 0, n = 0; for (int k = 0; k < 10; k++) { all += sprKindT[k]; n += sprKindN[k]; }
 			std::printf("the sprites: %.1f a picture, %.0f ticks a picture (.drawn to the next); spr_draw7: %ld calls, %.0f ticks each of their own; rv_draw's lists %.0f a picture\n", bmPics ? n / bmPics : 0., bmPics ? all / bmPics : 0., sprCalls, sprCalls ? sprCallOwn / sprCalls : 0., sprLists ? sprListT / sprLists : 0.); }
 		for (int k = 0; k < 10; k++) if (sprKindN[k]) std::printf("  %s: %ld, %.0f ticks each (%.0f before its first row), %.1f rows, %.0f a row\n", names[k][0] ? names[k] : ("width " + std::to_string(k - 3)).c_str(), sprKindN[k], sprKindT[k] / sprKindN[k], sprKindSet[k] / sprKindN[k], sprKindRows[k] / sprKindN[k], (sprKindT[k] - sprKindSet[k]) / std::max(sprKindRows[k], 1.));
+	}
+	if (ayJit && ayTimes.size() > 2) {   // (in quarters of a frame: a steady 50 a second all at 4)
+		long hist[16] = {};
+		for (size_t i = 1; i < ayTimes.size(); i++) { long q = long((ayTimes[i] - ayTimes[i - 1]) * 4 / kFrameTicks); hist[q > 15 ? 15 : q]++; }
+		std::printf("ay_frame's gaps (quarters of a frame):");
+		for (int q = 0; q < 16; q++) if (hist[q]) std::printf(" %d: %ld", q, hist[q]);
+		std::printf("\n");
 	}
 	if (bmPics) std::printf("the beam (by bands): %ld pictures, %ld torn (the bottom from row %.0f on average, shown a frame later%s), %ld with a row changed as the beam showed it%s;\n  a row %.0f ticks on average, a band's up to %lld a row;\n"
 		"  the picture from %lld-%lld ticks after the INT, %.0f long on average (the sprites' %.0f), up to %lld; %.1f bands a picture\n", bmPics, bmTear, bmTear ? bmTearRowSum / bmTear : 0., bmTear ? ("; the first: frame " + std::to_string(bmTearFrame) + ", row " + std::to_string(bmTearRow)).c_str() : "", bmBad, bmBad ? (" (the first: frame " + std::to_string(bmBadFrame) + ", row " + std::to_string(bmBadRow) + ")").c_str() : "", bmRowSum / std::max(bmRowN, 1L), bmRowMax, bmFromMin, bmFromMax, bmLenSum / bmPics, bmSprSum / bmPics, bmLenMax, double(bmBands) / bmPics);
