@@ -180,24 +180,27 @@ ak_pic:
 	ret
 
 ; m48's, before a picture: its colours (ak_pic, ak_batch), their time in ih_wk (int48.asm: 16
-; ticks a unit, ~33 a row put)
+; ticks a unit)
 ak_pre:
 	call ak_pic
 	ld a,(ak_go)
 	or a
 	ret z
 	call ak_batch
-	ld l,a
-	ld h,0
+	ld l,a				; (50 a row, 70 more: pncheck's PNIHCAL, up to ~1200 a row
+	ld h,0				; with few of them)
+	add hl,hl
 	ld d,h
 	ld e,l
 	add hl,hl
 	add hl,hl
-	add hl,hl
+	add hl,de
+	ld d,h
+	ld e,l
 	add hl,hl
 	add hl,hl
 	add hl,de
-	ld de,60
+	ld de,70
 	add hl,de
 	ld de,(ih_wk)
 	add hl,de
@@ -294,8 +297,9 @@ ak_go:		db 0			; the picture's: 0 none, 1 by the runs, 2 all
 ak_e:		db 0			; the entry being put (its low byte)
 ak_s2:		dw 0
 ak_cnt:		db 0			; the rows put
-lq_n:		ds 8			; rq_make's: the newest line's numbers (rl_n m48's, render_line's)
-	assert high lq_n == high (lq_n + 7)
-rp_byte:	db 0			; m48's (rl_one's): its line's decoration for pd_put (pd_byte,
-rp_width:	db 0			; pd_width, pd_bitmap the game's frame's: rq_make's)
-rp_bitmap:	dw 0
+lq_n		equ RQ_V + 10		; rq_make's: the newest line's numbers (rl_n m48's, render_line's;
+	assert high lq_n == high (lq_n + 7)	; the Atari's RAM's free bytes past rq_new, rq_col, rl_line)
+rp_byte		equ lq_n + 8		; m48's (rl_one's): its line's decoration for pd_put (pd_byte,
+rp_width	equ lq_n + 9		; pd_width, pd_bitmap the game's frame's: rq_make's)
+rp_bitmap	equ lq_n + 10
+	assert rp_bitmap + 2 <= ATARI + $04E0	; (the ring's slot there)

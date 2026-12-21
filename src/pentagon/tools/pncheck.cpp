@@ -736,7 +736,7 @@ int main(int argc, char **argv) {
 	// picture a line: its ay_frames, those the same, all their ticks, the same ones' ticks
 	const bool sndOn = std::getenv("PNSND") != nullptr;
 	const uint16_t ihAt = symbol(dir, "irq48"), ihNestAt = symbol(dir, "ih_nest"), ihRetAt = symbol(dir, "ih_ret");
-	long ihLines = 0, ihFrame = -1, ihLost = 0, ihLostLog = 0, ihN = 0, ihNested = 0, ihHist[16] = {}; bool ihSeen = false, ihStarted = false; uint16_t ihPcAt = 0;
+	long ihInSpr = 0, ihLines = 0, ihFrame = -1, ihLost = 0, ihLostLog = 0, ihN = 0, ihNested = 0, ihHist[16] = {}; bool ihSeen = false, ihStarted = false; uint16_t ihPcAt = 0;
 	long long ihT0 = -1, ihSum = 0, ihMax = 0;
 	const bool ayJit = std::getenv("PNAYJIT") != nullptr;   // PNAYJIT: when ay_frame runs (the AY's tones out), its gaps' spread
 	std::vector<long long> ayTimes;
@@ -1172,6 +1172,53 @@ int main(int argc, char **argv) {
 					ihFrame = f; ihSeen = false; ihPcAt = p;
 				}
 				if (p == ihAt || p == ihNestAt) { ihSeen = true; ihStarted = true; if (p == ihNestAt) ihNested++; else { ihN++; ihT0 = comp->tickTotal; } }
+				{   // PNIHSPR: each sprite (spr_one, the interrupts off): its real work since the INT's frame and its own vs ih_spr's guess
+					static const uint16_t soAt = symbol(dir, "spr_one"), soEnd = symbol(dir, "spr_draw7.ei"), wkAt = symbol(dir, "ih_wk"), r0At = symbol(dir, "ih_row0"), lpAt = uint16_t(symbol(dir, "rv_rows.lp") + 1);
+					static long long tExit = -1, tSpr = -1, lastL = 0; static long guess = 0; static long hist[2][40]; static bool on = std::getenv("PNIHSPR") != nullptr;
+					static uint16_t retTo = 0;
+					static long long tIn = -1; if (p == ihAt) tIn = comp->tickTotal;
+					if (p == ihRetAt && tIn >= 0) { tExit = comp->tickTotal; lastL = comp->tickTotal - tIn; tIn = -1; static const uint16_t rr = uint16_t(symbol(dir, "ih_ret") + 1); retTo = uint16_t(memAt(rr) | memAt(uint16_t(rr + 1)) << 8); }
+					static int sprW = 0, sprRows = 0, sprLo = 0, sprRows0 = 0, sprWk0 = 0;
+					{   // (PNIHSPRDBG: rl_one's and ak_pre's lengths, by 1000s)
+						static const uint16_t r1 = symbol(dir, "rl_one"), r2 = symbol(dir, "cl_done"), a1 = symbol(dir, "ak_pre"), a2 = symbol(dir, "ak_batch.p1"); static long long t1 = -1, t2 = -1; static long h1[80], h2[80]; static long long m1 = 0, m2 = 0;
+						if (on) {
+							if (p == r1) t1 = comp->tickTotal;
+							if (p == r2 && t1 >= 0) { const long long d = comp->tickTotal - t1; h1[std::min(79LL, d / 1000)]++; m1 = std::max(m1, d); t1 = -1; }
+							if (p == a1) t2 = comp->tickTotal;
+							if (t2 >= 0 && (p == uint16_t(a1 + 3) || p == a2)) {}
+							if (f == 5999 && p == ihAt && h1[0] + h1[1] + h1[2] + h1[3] + h1[4] + h1[5] + h1[6] + h1[7] > 0) { std::printf("rl_one by 1000s:"); for (int q = 0; q < 80; q++) if (h1[q]) std::printf(" %d: %ld", q, h1[q]); std::printf(" (up to %lld)\n", m1); h1[0] = h1[1] = h1[2] = h1[3] = h1[4] = h1[5] = h1[6] = h1[7] = 0; }
+						}
+					}
+					static long long tAk0 = 0, tAk1 = 0, tPd = 0, tGo = 0; static int wkGo = 0, wkPd = 0;
+					{   // PNIHCAL: ak_pre's ticks a row put, rv_rows' a row (no INT in them)
+						static const uint16_t akA = symbol(dir, "ak_pre"), pdA = symbol(dir, "pic_draw"), cntA = symbol(dir, "ak_cnt"), rvA = symbol(dir, "rv_rows"), rvD = symbol(dir, "rv_rows.d1"), r0A = symbol(dir, "rv_r0");
+						static long long ta = -1, tr = -1; static long cA = -1, cR = -1; static double akMax = 0, rvMax = 0, akSum = 0, rvSum = 0; static long akN = 0, rvN = 0; static long ihSeen0 = 0;
+						if (std::getenv("PNIHCAL")) {
+							if (p == akA) { ta = comp->tickTotal; cA = ihN; }
+							if (p == pdA && ta >= 0) { const int n = memAt(cntA); if (n > 0 && cA == ihN) { const double v = double(comp->tickTotal - ta) / n; akMax = std::max(akMax, v); akSum += v; akN++; } ta = -1; }
+							if (p == rvA) { tr = comp->tickTotal; cR = ihN; }
+							if (p == rvD && tr >= 0) { const int n = memAt(uint16_t(r0A + 1)) - memAt(r0A); if (n > 0 && cR == ihN) { const double v = double(comp->tickTotal - tr) / n; if (n >= 4) { rvMax = std::max(rvMax, v); rvSum += v; rvN++; } } tr = -1; }
+							if (f == 5999 && p == ihAt && !ihSeen0++) std::printf("ak_pre a row put: %.0f on average, up to %.0f; rv_rows a row: %.0f, up to %.0f\n", akSum / std::max(akN, 1L), akMax, rvSum / std::max(rvN, 1L), rvMax);
+						}
+					}
+					{ static std::string tr; static long long last = 0; static int dumps = 0; if (on && std::getenv("PNIHTRACE") && dumps < 3) { if (p == ihRetAt) { tr.clear(); last = 0; } else if (tExit > 0 && comp->tickTotal - tExit < 14000 && comp->tickTotal - last > 300) { char b[16]; std::snprintf(b, sizeof b, " %04X", p); tr += b; last = comp->tickTotal; } static const uint16_t g0 = symbol(dir, "m48.go"); if (p == g0 && comp->tickTotal - tExit > 4000) { std::printf("trace to .go (%lld):%s\n", comp->tickTotal - tExit, tr.c_str()); dumps++; } } } { static const uint16_t ak0 = symbol(dir, "ak_pre"), pd0 = symbol(dir, "pic_draw"), go0 = symbol(dir, "m48.go"); if (p == ak0) tAk0 = comp->tickTotal; if (p == go0) { tGo = comp->tickTotal; wkGo = memAt(wkAt) | memAt(uint16_t(wkAt + 1)) << 8; } if (p == pd0) wkPd = memAt(wkAt) | memAt(uint16_t(wkAt + 1)) << 8; if (p == pd0) { tPd = comp->tickTotal; tAk1 = tPd; } }
+					if (on && soAt && p == soAt) { tSpr = comp->tickTotal; const uint16_t hl = uint16_t(comp->cpu->regHL); sprRows = memAt(uint16_t(hl + 1)); sprW = memAt(uint16_t(hl + 5)); sprLo = memAt(uint16_t(hl + 3)); sprRows0 = uint8_t(memAt(lpAt) - memAt(r0At)); sprWk0 = memAt(wkAt) | memAt(uint16_t(wkAt + 1)) << 8; guess = (uint8_t(memAt(lpAt) - memAt(r0At)) * 37 + (memAt(wkAt) | memAt(uint16_t(wkAt + 1)) << 8)) * 16; guess += (memAt(uint16_t(hl + 1)) * 10 + 43) * 16; }
+					if (on && soAt && p == soEnd && tSpr >= 0) {
+						const long long real = comp->tickTotal - tExit, d = comp->tickTotal - tSpr;
+						const long err = long(real - guess);
+						if (err > 8000 && std::getenv("PNIHSPRDBG")) { static int n = 0; if (n++ < 12) std::printf("frame %ld: sprite at %lld after the INT's frame (guess %ld: rows %d, wk %d), its own %lld; wk %d, %d; READY seen at %lld, ak_pre at %lld-%lld, pic_draw at %lld, the picture's first sprite? %d, the INT's frame back to %04X\n", f, tSpr - tExit, guess, sprRows0, sprWk0, d, wkGo, wkPd, tGo - tExit, tAk0 - tExit, tAk1 - tExit, tPd - tExit, int(tPd > tExit), retTo); }
+						hist[0][std::min(39L, std::max(0L, (err + 40000) / 2000))]++;
+						if (std::getenv("PNIHSPRLOG")) { static FILE *lf = std::fopen(std::getenv("PNIHSPRLOG"), "w"); std::fprintf(lf, "%d %d %d %lld\n", sprW, sprRows, sprLo, d); }
+						if (real > kFrameTicks - lastL - 500) std::printf("frame %ld: a sprite till %lld after the INT's frame (its %lld long, the frame %lld; guessed %ld)\n", f, real, d, lastL, guess);
+						tSpr = -1;
+					}
+					if (on && f == 19999 && p == ihAt) { std::printf("real - guess, by 2000s from -40000:"); for (int q = 0; q < 40; q++) if (hist[0][q]) std::printf(" %d: %ld", q * 2000 - 40000, hist[0][q]); std::printf("\n"); }
+				}
+				if (p == ihAt) {   // (its return address: in the sprites' code, SP on their pictures: those spoilt)
+					static const uint16_t s0 = symbol(dir, "spr_draw7"), s1 = symbol(dir, "spr_draw7_end");
+					const uint16_t sp = comp->cpu->regSP, ret = uint16_t(memAt(sp) | memAt(uint16_t(sp + 1)) << 8);
+					if (s0 && ret >= s0 && ret < s1) { ihInSpr++; if (ihInSpr <= 5) std::printf("frame %ld: the INT in the sprites' code (%04X, SP %04X)\n", f, ret, sp + 2); }
+				}
 				{ static const uint16_t cdAt = symbol(dir, "cl_done"), dsAt = symbol(dir, "display_done"); if (p == cdAt && ihT0 >= 0) ihLines++; if (p == dsAt && ihT0 >= 0) ihLines += 100; static const uint16_t frAt = symbol(dir, "finish_reset"), icAt = symbol(dir, "img_clear"); if (ihT0 >= 0 && (p == frAt || p == icAt)) ihLines += p == frAt ? 1000 : 10000; }
 				if (p == ihRetAt && ihT0 >= 0 && std::getenv("PNIHLONG") && comp->tickTotal - ihT0 >= std::atol(std::getenv("PNIHLONG"))) { static const uint16_t gbAt = symbol(dir, "gf_busy"), prAt = symbol(dir, "pn_rest"), ppAt = symbol(dir, "pic_phase"); std::printf("the INT's frame %ld: %lld ticks, busy %d, lines %ld, pn_rest %d, pic_phase %d\n", f, comp->tickTotal - ihT0, memAt(gbAt), ihLines, memAt(prAt), memAt(ppAt)); }
 				if (p == ihAt) ihLines = 0;
@@ -1499,7 +1546,7 @@ int main(int argc, char **argv) {
 		if (g_spLow && f == frames) std::printf("PNSPLOW: the stack down to %04X\n", g_spLow);
 		static std::vector<std::pair<int,int>> frR; static uint8_t frV[0x10000];   // PNFREE=a-b,c-d (hex): at frame 30 filled with noise; at the end the bytes still so
 		if (f == 30) if (const char *fr = std::getenv("PNFREE")) { uint32_t r = 12345; for (const char *c = fr; c && *c; ) { int a, b; if (std::sscanf(c, "%x-%x", &a, &b) != 2) break; frR.push_back({a, b}); for (int q = a; q < b; q++) { r = r * 1103515245 + 12345; frV[q] = uint8_t(r >> 16); memWr(comp->mem, uint16_t(q), frV[q]); } c = std::strchr(c, ','); if (c) c++; } }
-		if (f == frames) for (auto &rg : frR) { int st = -1; for (int q = rg.first; q <= rg.second; q++) { const bool k = q < rg.second && readZ80(comp, uint16_t(q)) == frV[q]; if (k && st < 0) st = q; if (!k && st >= 0) { if (q - st >= 16) std::printf("PNFREE: %04X-%04X (%d) never written\n", st, q - 1, q - st); st = -1; } } }
+		if (f == frames) for (auto &rg : frR) { int st = -1; for (int q = rg.first; q <= rg.second; q++) { const bool k = q < rg.second && readZ80(comp, uint16_t(q)) == frV[q]; if (k && st < 0) st = q; if (!k && st >= 0) { if (q - st >= (std::getenv("PNFREEMIN") ? std::atoi(std::getenv("PNFREEMIN")) : 16)) std::printf("PNFREE: %04X-%04X (%d) never written\n", st, q - 1, q - st); st = -1; } } }
 		if (f == turboAt) {
 			kFrameTicks = kFrameTicks / kTurbo * turboTo; kTurbo = turboTo; if (std::strcmp(kCore, "Pentagon") || kAtm) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);
 			std::printf("frame %d: the turbo x%d\n", f, kTurbo);
@@ -1632,6 +1679,7 @@ int main(int argc, char **argv) {
 		for (int k = 0; k < 10; k++) if (sprKindN[k]) std::printf("  %s: %ld, %.0f ticks each (%.0f before its first row), %.1f rows, %.0f a row\n", names[k][0] ? names[k] : ("width " + std::to_string(k - 3)).c_str(), sprKindN[k], sprKindT[k] / sprKindN[k], sprKindSet[k] / sprKindN[k], sprKindRows[k] / sprKindN[k], (sprKindT[k] - sprKindSet[k]) / std::max(sprKindRows[k], 1.));
 	}
 	if (ihAt && ihN) {
+ 		if (ihInSpr) std::printf("the INT in the sprites' code: %ld times\n", ihInSpr), errors++;
 		std::printf("the INT's frames: %ld (%ld more in them), %ld frames with none; %lld ticks on average, up to %lld (by 5000s:", ihN, ihNested, ihLost, ihSum / ihN, ihMax);
 		for (int q = 0; q < 16; q++) if (ihHist[q]) std::printf(" %d: %ld", q, ihHist[q]);
 		std::printf(")\n");

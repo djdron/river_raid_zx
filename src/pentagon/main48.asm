@@ -22,47 +22,68 @@ gf48:
 m48:
 	di
 	ld sp,M48_STACK
-	xor a
-	ld (ih_pend),a
 	ld hl,irq48
 	ld (INT_AT + 1),hl
+	ld a,$FB			; (EI)
+	ld (spr_draw7.ei),a
 	ei
-.loop	call rl_catch			; (render48.asm: the lines due, between the pictures)
+.loop	call .catch			; the lines due, between the pictures
 	ld a,(pic_phase)
 	cp PIC_READY
 	jr nz,.loop
-	call rl_catch
-	ld a,(rd_top)			; (ih_spr's: the work from here)
-	add a,RV_TOP
+.go	call .catch
+	ld a,(rd_top)			; (ih_spr's: the rows from here; rv_rows' first, as rv_draw's,
+	add a,RV_TOP			; for an INT's frame before it)
+	ld (rv_rows.lp + 1),a
 	ld (ih_row0),a
-	ld hl,0
-	ld (ih_wk),hl
 	call ak_pre			; (colour48.asm)
 	call pic_draw
 	jr .loop
+; (render48.asm's rl_catch: its lines' time in ih_wk, IH_LINE a line)
+.catch	ld a,(rl_line)
+	ld (.c1 + 1),a
+	call rl_catch
+	ld a,(rl_line)
+	ld b,a
+.c1	ld a,0
+	sub b
+	ret z
+	ld b,a
+	ld hl,(ih_wk)
+	ld de,IH_LINE
+1:	add hl,de
+	djnz 1B
+	ld (ih_wk),hl
+	ret
 
 ; rv_draw's, before a sprite (HL its entry, kept; its rows drawn): the interrupts off in it
 ; (spr_one), so only if its work and m48's since the INT's frame are far enough from the next
 ; INT (IH_LIMIT: 16 ticks a unit; a row IH_ROW, a sprite IH_SPR + IH_SROW a row of it); else
 ; the rows below it drawn till the INT has come (or none left: a wait for it)
 IH_LIMIT	equ (69888 - 40000 - 2000) / 16	; (the INT's frames up to 40000 but those clearing the river: img_clear)
-IH_ROW		equ 600 / 16
-IH_SPR		equ 700 / 16
-IH_SROW		equ 160 / 16
+IH_ROW		equ 720 / 16		; (pncheck's PNIHCAL: up to ~700 on the 48K)
+IH_SPR		equ 2000 / 16		; (pncheck's PNIHSPR: up to ~1500 + 80 (W + 1) a row)
+IH_LINE		equ 7000 / 16
+IH_SROW		equ 80 / 16
 ih_spr:
 	push hl
-	inc l				; (SE_ROWS)
+	inc l				; (SE_ROWS, SE_W: IH_SPR + its rows' IH_SROW (W + 1) each)
+	ld b,(hl)
+	inc l
+	inc l
+	inc l
+	inc l
 	ld a,(hl)
-	ld l,a
-	ld h,0
-	add hl,hl
-	ld d,h
-	ld e,l
-	add hl,hl
-	add hl,hl
-	add hl,de			; (IH_SROW 10)
-	ld de,IH_SPR
-	add hl,de
+	inc a
+	ld e,a
+	add a,a
+	add a,a
+	add a,e
+	ld e,a
+	ld d,0
+	ld hl,IH_SPR
+1:	add hl,de
+	djnz 1B
 	ld (.c + 1),hl
 .try	ld a,(ih_cnt)			; (as the INT's frame left them: again if one came)
 	ld (.n + 1),a
@@ -77,9 +98,11 @@ ih_spr:
 	add hl,hl
 	add hl,hl
 	add hl,de
+	ld d,h
+	ld e,l
 	add hl,hl
 	add hl,hl
-	add hl,de			; (IH_ROW 37)
+	add hl,de			; (IH_ROW 45)
 	ld de,(ih_wk)
 	add hl,de
 .c	ld de,0
@@ -91,31 +114,27 @@ ih_spr:
 	or a
 	sbc hl,de
 	jr nc,.ahead
-	ld hl,(ih_wk)			; it now
-	ld de,(.c + 1)
+	ld hl,(ih_wk)			; it now, the interrupts off (spr_one: on at its end, its .ei
+	ld de,(.c + 1)			; EI: m48's)
 	add hl,de
 	ld (ih_wk),hl
 	pop hl
+	di
 	ret
-.ahead	ld a,(rv_r1)			; the rows below it, 8 at a time
+.ahead	ld a,(rv_r1)			; the rows below it, 8 at a time (none left: a wait)
 	cp RIVER_LINES
-	jr nc,.wait
+	jr nc,2F
 	add a,8
 	cp RIVER_LINES
 	jr c,1F
 	ld a,RIVER_LINES
 1:	call rv_rows
-	ld a,(ih_cnt)
+2:	ld a,(ih_cnt)
 	ld hl,.n + 1
 	cp (hl)
 	jr nz,.try
 	jr .ahead
-.wait	ld a,(ih_cnt)
-	ld hl,.n + 1
-	cp (hl)
-	jr z,.wait
-	jr .try
-	assert IH_ROW == 37 && IH_SROW == 10
+	assert IH_ROW == 45 && IH_SROW == 5 && SE_ROWS == 1 && SE_W == 5
 
 ; rv_rows' from its first POP (rv_rows.g1) to its PUSHes into the row's end (rv_rows.z2): 0
 ; nothing (its 2 spare bytes), 1: 0 (its PUSHes), else the register the last POP went into (its
