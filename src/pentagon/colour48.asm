@@ -3,25 +3,21 @@
 ; water AK_WATER). By blocks of 8 lines (their numbers 8 k to 8 k + 7): each its middle line's
 ; (8 k + AK_LINE) cells as that line is made (ak_make, rq_make's: its numbers rl_n, the frame's
 ; road_row), kept as an entry of AK; a picture's character row cy (2-19) block rd_top / 8 + cy's
-; (as the 128K's). Their attributes are put all at once at the picture's row 64 (ak_batch: in
-; every row's window of the beam, as their dots are), in a picture whose blocks moved: when
-; rd_top / 8 is one less, a row's block was the one before's in it, so only the cells that
-; differ (the entry's runs, worked out by ak_make: ~2 cells a row, in ~12 rows of the 18); else
-; (the colours just on) all of them; none in the others (the attributes still right).
+; (as the 128K's). Their attributes are put all at once before the picture, in the wait for
+; the beam (ak_pre: so a frame before its dots), whole rows, in a picture whose blocks moved:
+; when rd_top / 8 is one less, a row's block was the one before's in it, so not those the same
+; as it (~6 of the 18); else (the colours just on) all of them; none in the others.
 ;
 ; Here: copied by start from its image (ak_image) to AK_CODE, over what the game never reads of
 ; the cartridge ($B500-$B7F3: the 6502 code past the road's colours, the objects' colours); AK at
-; $B800 (its scrolling line's text); ak_new, ak_old at $BF00 (its panel's symbols)
+; $B800 (its scrolling line's text)
 AK_LAND		equ $20
 AK_WATER	equ $28
 AK_ROAD		equ $38
 AK_LINE		equ 4
 AK		equ $B800		; 32 entries of 8: the bank's colour, gap 1's first column and
-					; past its last, gap 2's (none: 0, 0); then the cells that differ
-					; from block k + 1's: 0 none, $FF too many, else up to 3 runs of
-					; 1-2 cells (AK_RUN), 0 past the last
-AK_RUN		equ $80			; a run: + $40 water (else the bank's), + $20 two cells, + its
-					; column
+					; past its last, gap 2's (none: 0, 0), 1 if the same as block
+					; k + 1's
 
 ; The newest line (span_top; rl_n its numbers): its block's entry, if its middle line
 ak_make:
@@ -78,76 +74,21 @@ ak_make:
 	inc e
 	ld (de),a
 	inc e
-4:	ld a,e				; its cells, block k + 1's
+4:	ld a,e				; the same as block k + 1's (5 bytes)? (+ 5: 1)
 	sub 5
-	ld l,a
-	ld h,d
-	push hl
-	ld de,ak_new
-	call ak_cells
-	ld a,l
+	ld e,a
 	add a,8
 	ld l,a
-	ld de,ak_old
-	call ak_cells
-	pop hl
-	ld a,l				; the runs of those that differ: DE
-	add a,5
-	ld e,a
-	ld d,h
-	ld hl,ak_new
-	ld c,3				; (runs left)
-.d	ld a,l
-	cp low ak_new + ROW_BYTES
-	jr nc,.end
-	ld a,(hl)
-	set 5,l				; (ak_old: + 32)
+	ld h,d
+	ld bc,$0501
+5:	ld a,(de)
 	cp (hl)
-	res 5,l
-	jr nz,5F
+	jr z,6F
+	ld c,0
+6:	inc e
 	inc l
-	jr .d
-5:	dec c
-	jp m,.many
-	ld b,a				; (its colour)
-	cp AK_WATER
-	ld a,l
-	jr nz,6F
-	sub low ak_new
-	or AK_RUN + $40
-	jr 7F
-6:	sub low ak_new
-	or AK_RUN
-7:	ld (de),a
-	inc l				; (the next: as this one now, and changed: two)
-	ld a,l
-	cp low ak_new + ROW_BYTES
-	jr nc,8F
-	ld a,(hl)
-	cp b
-	jr nz,8F
-	set 5,l
-	cp (hl)
-	res 5,l
-	jr z,8F
-	ld a,(de)
-	or $20
-	ld (de),a
-	inc l
-8:	inc e
-	jr .d
-.end	ld a,e				; (past the last: 0)
-	and 7
-	ret z
-	xor a
-	ld (de),a
-	ret
-.many	ld a,e				; (E past its runs, maybe the next entry's)
-	dec a
-	and $F8
-	or 5
-	ld e,a
-	ld a,$FF
+	djnz 5B
+	ld a,c
 	ld (de),a
 	ret
 ; the gap from dot B to dot C: its columns (B / 8, (C + 7) / 8) to DE's
@@ -168,46 +109,9 @@ ak_make:
 	inc e
 	ret
 
-; Entry HL's cells (its row) into DE (ROW_BYTES, in a page); HL kept
-ak_cells:
-	push hl
-	push de
-	ld a,(hl)			; the bank's colour all over
-	rept ROW_BYTES
-	ld (de),a
-	inc e
-	endr
-	pop de
-	ld b,2				; the gaps' water
-2:	inc l
-	ld a,(hl)
-	inc l
-	ld c,(hl)
-	push de
-	push bc
-	ld b,a
-	ld a,c
-	sub b
-	jr z,4F
-	jr c,4F
-	ld c,a
-	ld a,e
-	add a,b
-	ld e,a
-	ld a,AK_WATER
-3:	ld (de),a
-	inc e
-	dec c
-	jr nz,3B
-4:	pop bc
-	pop de
-	djnz 2B
-	pop hl
-	ret
-
-; Before a picture (rv_draw's): in colour (pc_colour) ak_go by the blocks moved since the last
+; Before a picture (ak_pre's): in colour (pc_colour) ak_go by the blocks moved since the last
 ; picture in colour (ak_k: $FF none yet, the attributes not the colours' (river_on)); ak_e the
-; entry before row 2's; rv_rows' jump at row 64 to ak_batch or not (none to put)
+; entry before row 2's
 ak_pic:
 	ld a,(pc_colour)		; (not in colour: none; after, all)
 	or a
@@ -221,8 +125,7 @@ ak_pic:
 	or a
 	jr nz,.on
 	ld (ak_go),a
-	ld hl,rv_rows.lp
-	jr 2F
+	ret
 .on	ld a,(rd_top)
 	rrca
 	rrca
@@ -252,160 +155,139 @@ ak_pic:
 	add a,a
 	add a,a
 	ld (ak_e),a
-	ld hl,rv_rows.lp		; rv_rows' row 64: to ak_batch if any to put
-	ld a,b
-	or a
-	jr z,2F
-	ld hl,ak_batch
-2:	ld (rv_rows.cj1 + 1),hl
 	ret
 
-; rv_rows' at row 64 (the screen's second third: cj1; SP not the stack): every row's colours
-; (rows 2-19, ak_go 1: by their blocks' runs, none if the same; 2: all of each), cj1 back
-; to rv_rows.lp. All at once there: the beam past row 159 in the frame shown (~50 000 ticks
-; after its INT) and not yet at row 16 in the next (~87 800), the picture's row 64 ~46 000-
-; 82 000 (a few cells of rows 17-19 a frame early in the quickest)
-ak_batch:
-	ld (ak_sp),sp
-	ld sp,ak_stack
-	ld (ak_ix),ix
-	ld hl,rv_rows.lp
-	ld (rv_rows.cj1 + 1),hl
-	ld a,(ak_e)
-	add a,8 + 5
-	ld e,a
-	ld d,high AK			; DE: the row's block's entry + 5 (its runs)
-	ld hl,$5800 + 32 * (RV_TOP / 8) + SCREEN_COL	; HL: the row's column 0's attribute
-	ld b,0 + (RIVER_LINES - RV_TOP) / 8
-	ld a,(ak_go)
-	dec a
+; main_frame's, before its wait for the beam (HL its time / 26, from $8000: none; BC kept): the
+; picture's colours (ak_pic, ak_batch); HL the wait less their time (~20 a row put all of it,
+; ~2 one passed over), Z: none of it left
+ak_pre:
+	push bc
 	push hl
-	ld hl,.row			; (each row's: .row, or all of it, .all)
-	jr z,1F
-	ld hl,.all
-1:	ld (.next + 1),hl
-	pop hl
-	inc b
-	jr 2F
-.row	ld a,(de)			; (none: the same)
+	call ak_pic
+	ld de,0
+	ld a,(ak_go)
 	or a
-	jr nz,.do
-.skip	ld a,e
+	jr z,1F
+	call ak_batch
+	ld l,a				; (its rows put: 20 each, + 36)
+	ld h,0
+	add hl,hl
+	ld d,h
+	ld e,l
+	add hl,hl
+	add hl,hl
+	add hl,de
+	add hl,hl
+	ld de,0 + (RIVER_LINES - RV_TOP) / 8 * 2
+	add hl,de
+	ex de,hl
+1:	pop hl
+	pop bc
+	bit 7,h
+	jr nz,2F
+	or a
+	sbc hl,de
+	jr c,2F
+	ld a,h
+	or l
+	ret
+2:	ld hl,0
+	xor a
+	ret
+
+; Every row's colours (rows 2-19, ak_go 1: not those the same as the one before; 2: all of
+; them): A the rows put. Before the picture, so a frame before its dots (in the cells that
+; differ): the colours by blocks of 8 lines anyway, the river moved by lines
+ak_batch:
+	xor a
+	ld (ak_cnt),a
+	ld a,(ak_e)
+	ld e,a
+	ld d,high AK			; DE: the row's block's entry (before row 2's)
+	ld hl,$5800 + 32 * (RV_TOP / 8) + SCREEN_COL + ROW_BYTES	; HL: the row's attributes' end
+	ld b,0 + (RIVER_LINES - RV_TOP) / 8
+.row	ld a,e
 	add a,8
 	ld e,a
-	ld a,l
+	ld a,(ak_go)			; (ak_go 1: none if the same as the one before's)
+	dec a
+	jr nz,1F
+	set 2,e
+	inc e
+	ld a,(de)
+	dec e
+	res 2,e
+	or a
+	jr nz,.skip
+1:	push bc
+	ld a,(ak_cnt)
+	inc a
+	ld (ak_cnt),a
+	ld a,i				; (the interrupts off while SP is in the row: as they were)
+	push af
+	di
+	ld (ak_s2),sp			; the bank's colour all over
+	ld sp,hl
+	ld a,(de)
+	ld b,a
+	ld c,a
+	rept ROW_BYTES / 2
+	push bc
+	endr
+	ld sp,(ak_s2)
+	pop af
+	jp po,2F
+	ei
+2:	ld a,l
+	sub ROW_BYTES
+	ld c,a				; C: column 0's
+	push de
+	call .gap			; the gaps' water
+	call .gap
+	ld a,c				; (the row's end again)
+	add a,ROW_BYTES
+	ld l,a
+	pop de
+	pop bc
+.skip	ld a,l
 	add a,32
 	ld l,a
-	jr nc,2F
+	jr nc,3F
 	inc h
-2:	dec b
-.next	jp nz,.row
-	ld ix,(ak_ix)
-	ld sp,(ak_sp)
-	jp rv_rows.lp
-.do	push hl
-	ld a,l				; IXH: column 0's
-	ld ixh,a
-	ld a,e
-	sub 5
-	ld e,a
-	ld a,(de)
-	ld c,a				; C: the bank's colour
-	ld a,e
-	add a,5
-	ld e,a
-	ld a,(de)
-	inc a
-	jr z,.full			; ($FF: all of it)
-.run	ld a,(de)
-	or a
-	jr z,.done
-	inc e
-	ld ixl,a
-	and $1F
-	add a,ixh
-	ld l,a
-	ld a,ixl
-	and $20				; (two cells)
-	ld a,ixl
-	jr z,3F
-	and $40
-	jr z,2F
-	ld (hl),AK_WATER
-	inc l
-	ld (hl),AK_WATER
-	jr 5F
-2:	ld (hl),c
-	inc l
-	ld (hl),c
-	jr 5F
-3:	and $40
-	jr z,4F
-	ld (hl),AK_WATER
-	jr 5F
-4:	ld (hl),c
-5:	ld a,e
-	and 7
-	jr nz,.run
-.done	ld a,e				; (+ 5 again)
-	dec a
-	and $F8
-	or 5
-	ld e,a
-	pop hl
-	jr .skip
-.full	call ak_full
-	jr .done
-.all	push hl				; (every row all of it)
-	ld a,l
-	ld ixh,a
-	ld a,e
-	sub 5
-	ld e,a
-	ld a,(de)
-	ld c,a
-	call ak_full
-	jr .done
-; A row's attributes all of it (DE its entry, + 5 past; C its bank's colour, IXH column 0's, H
-; the row's page): the bank's colour, the gaps' water; DE + 4 past (B kept)
-ak_full:
-	push bc
-	ld a,e
-	and $F8
-	ld e,a
-	ld a,ixh
-	ld l,a
-	ld b,ROW_BYTES
-1:	ld (hl),c
-	inc l
-	djnz 1B
-	ld c,2
-2:	inc e
+3:	djnz .row
+	ld a,(ak_cnt)
+	ret
+; the next gap (DE + 1, + 2: its first column, past its last) water
+.gap	inc e
 	ld a,(de)
 	inc e
-	add a,ixh
+	ld b,a
+	add a,c
 	ld l,a
 	ld a,(de)
-	add a,ixh
-	sub l
-	jr z,4F
-	jr c,4F
-3:	ld (hl),AK_WATER
+	sub b
+	ret z
+	ret c
+	add a,a				; (its cells' code: 2 bytes each, from the end)
+	neg
+	add a,low (ak_wfill + 2 * ROW_BYTES)
+	ld (.wc + 1),a
+	ld a,high (ak_wfill + 2 * ROW_BYTES)
+	adc a,0
+	dec a				; (borrow by the neg: NEG's carry set)
+	ld (.wc + 2),a
+	ld a,AK_WATER
+.wc	jp 0
+; ROW_BYTES cells water from HL (.gap's way in: 2 bytes a cell, back to .gap's caller)
+ak_wfill:
+	rept ROW_BYTES
+	ld (hl),a
 	inc l
-	dec a
-	jr nz,3B
-4:	dec c
-	jr nz,2B
-	pop bc
+	endr
 	ret
 
 ak_k:		db $FF			; the block rd_top / 8 the attributes are for ($FF: none)
 ak_go:		db 0			; the picture's: 0 none, 1 by the runs, 2 all
 ak_e:		db 0			; the entry being put (its low byte)
-ak_sp:		dw 0
-ak_ix:		dw 0
-		ds 8
-ak_stack:
-ak_new		equ $BF00		; ak_make's: its block's cells, block k + 1's (the cartridge's
-ak_old		equ ak_new + 32		; panel's symbols there, pn_init's at the start only)
-	assert ak_old == ak_new + 32 && high ak_new == high (ak_old + ROW_BYTES)
+ak_s2:		dw 0
+ak_cnt:		db 0			; the rows put

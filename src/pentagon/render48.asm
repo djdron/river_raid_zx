@@ -618,7 +618,7 @@ pic_draw:
 	call rv_draw
 pp_end:					; (the checks: the picture drawn)
 	ld a,(pc_colour)		; the river's attributes white paper (black while cleared; 2:
-	or a				; in colour, ak_batch's in the picture)
+	or a				; in colour, ak_pre's before the picture)
 	ld a,2
 	jr nz,4F
 	ld a,(river_on)
@@ -686,7 +686,6 @@ rv_draw:
 	ld (rv_iy),hl
 	ld a,RV_TOP
 	ld (rv_r1),a
-	call ak_pic			; (colour48.asm: in colour, the colours at row 64 if any)
 	ld e,low rv_xo			; the bullet, the missile, the shell, the tank on: by their keys
 	ld h,high spr_tab
 	ld l,low se_bullet
@@ -911,7 +910,7 @@ rv_rows:
 	ld a,iyl
 	add a,32
 	ld iyl,a
-.cj1	jp c,.lp			; (row 64 (or 128): ak_pic's, to ak_batch in colour)
+	jp c,.lp
 	ld a,ixh
 	sub 8
 	ld ixh,a

@@ -252,10 +252,19 @@ pic_spr	ld de,-PIC_SPRITE / 26		; (pn_waits': a cycle of 1's more)
 	jr z,3F
 	ld b,a
 2:	add hl,de
+	ifdef PN_48K
+	jr nc,3F			; (HL from $8000: none left)
+	else
 	jr nc,4F
+	endif
 	djnz 2B
-3:	ld a,h				; (none left: no wait, not 65536 of them)
+3:
+	ifdef PN_48K
+	call ak_pre			; (colour48.asm: the colours, the wait less their time; Z: none)
+	else
+	ld a,h				; (none left: no wait, not 65536 of them)
 	or l
+	endif
 	jr z,4F
 6:	dec hl
 	ld a,h
