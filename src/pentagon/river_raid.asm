@@ -169,8 +169,13 @@ restart:
 ; the picture's, the sprites' count in it: a wait for the rest; tools/beam.py)
 ; PIC_AT by the machine (int_init: its frame's length): the Pentagon's, the 128K's (its beam
 ; 3600 ticks earlier, 228 a line)
-PIC_AT		equ 24000
-PIC_AT_128	equ 19000
+	ifdef PN_48K			; (the 48K's first row RV_TOP: its beam so many lines later)
+PIC_TOPW	equ 16 * 224
+	else
+PIC_TOPW	equ 0
+	endif
+PIC_AT		equ 24000 + PIC_TOPW
+PIC_AT_128	equ 19000 + PIC_TOPW
 PIC_BASE	equ 8440
 PIC_SPRITE	equ 1100
 PIC_BLACK	equ 2500

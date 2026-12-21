@@ -10,6 +10,8 @@
 RL_CLOCK0	equ 48			; the line's clock 0 (the Atari's 160 in the middle)
 ROW_BYTES	equ 30			; a river row's bytes
 CL_TOP		equ 16			; (colour.asm's: the colours' rows 2-19)
+RV_TOP		equ 16			; the river's rows from RV_TOP (above it black: its attributes 0,
+					; nothing drawn there; the sprites over it drawn as they are)
 CL_END		equ RIVER_LINES
 RV_SLOT		equ 32			; a slot (32-aligned): the row's bytes 0-13, 2 spare, 14-29
 RV_LOW		equ $5B00		; the ring's slots: past the screen,
@@ -502,8 +504,8 @@ pd_pad	ld bc,PIC_BLACK_PAD / 26	; (made longer than a frame, so it passes the ne
 
 ; The river's rows' attributes A (its columns 1-30; the rest black)
 river_attrs:
-	ld hl,$5800 + SCREEN_COL
-	ld c,RIVER_LINES / 8
+	ld hl,$5800 + 32 * (RV_TOP / 8) + SCREEN_COL
+	ld c,(RIVER_LINES - RV_TOP) / 8
 1:	ld b,ROW_BYTES
 2:	ld (hl),a
 	inc hl
@@ -525,12 +527,13 @@ rv_draw:
 	push ix
 	push iy
 	ld a,(rd_top)
+	add a,RV_TOP
 	ld (rv_rows.lp + 1),a
-	ld hl,$4000 + SCREEN_COL + ROW_BYTES
+	ld hl,$4000 + 32 * (RV_TOP / 8) + SCREEN_COL + ROW_BYTES
 	ld (rv_ix),hl
-	ld hl,$4000 + SCREEN_COL + 14
+	ld hl,$4000 + 32 * (RV_TOP / 8) + SCREEN_COL + 14
 	ld (rv_iy),hl
-	xor a
+	ld a,RV_TOP
 	ld (rv_r1),a
 	ld e,low rv_xo			; the bullet, the missile, the shell, the tank on: by their keys
 	ld h,high spr_tab
@@ -605,10 +608,12 @@ rv_draw:
 	ld a,l
 	add a,SE_SIZE
 	ld (rv_on),a
-.draw	ld a,(hl)			; the rows to its last (+ 1), it
+.draw	ld a,(hl)			; the rows to its last (+ 1), it (none all above RV_TOP)
 	inc l
 	add a,(hl)
 	dec l
+	cp RV_TOP + 1
+	jr c,.loop
 	push hl
 	call rv_rows
 	TM_HERE TM_SPRITES

@@ -21,7 +21,9 @@
 //   PNOVLO, PNOVHI: the pictures from PNOVLO to PNOVHI as well, numbered by their count;
 //   PNPHASE=1: by the cycle's part too, a third number); PNLONG=n: for PNSLOW, PNOVER the cycles
 //   longer than n frames, not 2 (1: the turbo's late ones); PNFRAMES, PNHEAVY, PNFRAMEPROF: each
-//   INT's frame's work (below; PNCOUNT=name@bank,...: its calls of each too); PNSPRB=1, PNSND=1, PNSKIP=1: a line a picture (SPR, SND, SKIP)
+//   INT's frame's work (below; PNCOUNT=name@bank,...: its calls of each too); PNFREE=a-b,c-d
+//   (hex): those bytes noise at frame 30, at the end the runs still so (never written); PNSTART=1:
+//   the 48K's first river row's start after the INT, by 1000s; PNSPRB=1, PNSND=1, PNSKIP=1: a line a picture (SPR, SND, SKIP)
 //   on what leaving work out could save at best: spr_draw's bytes over empty ones, the AY's
 //   registers when POKEY's are as before, the lines' words on the screen already (each one's
 //   comment says its columns); PNLINES=file: each river line
@@ -976,7 +978,7 @@ int main(int argc, char **argv) {
 		}
 		else if (pc == ppEndAt || (rvBandAt && pc == rvBandAt)) {   // the river drawn (the 48K's: a band of it, rv_band)
 			const bool band = rvBandAt && pc == rvBandAt;
-			int rFrom = 0, rTo = 160;
+			int rFrom = symbol(dir, "RV_TOP"), rTo = 160;   // (the 48K's: from RV_TOP)
 			if (band) { rFrom = memAt(rvR0At); rTo = std::min(symbol(dir, "rv_r1") ? int(memAt(uint16_t(rvR0At + 1))) : rFrom + int(symbol(dir, "RV_BAND")), 160); }   // (rv_r0, rv_r1)
 			else if (rvBandAt) rTo = 0;   // (the 48K's: its rows checked by bands, the sprites over them now)
 			if (overFile && !band) {   // the sprites drawn after it: by kind, their rows
@@ -1399,7 +1401,8 @@ int main(int argc, char **argv) {
 						for (int r = std::max(row - 1, 0); r <= last; r++) s[r] = std::max(s[r], done);
 					}
 					bool bad = false, tear = false; int firstF = -1;
-					for (int r = 0; r < 160; r++) {
+					static const int rvTop = symbol(dir, "RV_TOP");
+					for (int r = rvTop; r < 160; r++) {
 						long long p = intT + row0 + line * r;
 						while (p + 128 <= w0[r]) p += frame;
 						if (p <= s[r] && !bad) { bad = true; if (bmBadFrame < 0) { bmBadFrame = curFrame; bmBadRow = r; } }
@@ -1411,6 +1414,7 @@ int main(int argc, char **argv) {
 					}
 					if (bad) bmBad++;
 					bmFromMin = std::min(bmFromMin, ta[0] - intT); bmFromMax = std::max(bmFromMax, ta[0] - intT);
+					if (std::getenv("PNSTART")) { static long hs[64], hn = 0; hs[std::min((ta[0] - intT) / 1000, 63LL)]++; if (++hn % 1000 == 0) { std::printf("PNSTART (the first row's start, by 1000s):"); for (int q = 0; q < 64; q++) if (hs[q]) std::printf(" %d:%ld", q, hs[q]); std::printf("\n"); } }
 					long long endT = te[nb - 1]; for (long long d : sprDone) endT = std::max(endT, d);
 					bmLenMax = std::max(bmLenMax, endT - ta[0]); bmLenSum += double(endT - ta[0]);
 					bmBands += nb;
@@ -1453,6 +1457,9 @@ int main(int argc, char **argv) {
 	if (const char *ta = std::getenv("PNTURBOAT")) std::sscanf(ta, "%d:%d", &turboAt, &turboTo);
 	for (int f = 1; f <= frames; f++) {
 		curFrame = f;
+		static std::vector<std::pair<int,int>> frR; static uint8_t frV[0x10000];   // PNFREE=a-b,c-d (hex): at frame 30 filled with noise; at the end the bytes still so
+		if (f == 30) if (const char *fr = std::getenv("PNFREE")) { uint32_t r = 12345; for (const char *c = fr; c && *c; ) { int a, b; if (std::sscanf(c, "%x-%x", &a, &b) != 2) break; frR.push_back({a, b}); for (int q = a; q < b; q++) { r = r * 1103515245 + 12345; frV[q] = uint8_t(r >> 16); memWr(comp->mem, uint16_t(q), frV[q]); } c = std::strchr(c, ','); if (c) c++; } }
+		if (f == frames) for (auto &rg : frR) { int st = -1; for (int q = rg.first; q <= rg.second; q++) { const bool k = q < rg.second && readZ80(comp, uint16_t(q)) == frV[q]; if (k && st < 0) st = q; if (!k && st >= 0) { if (q - st >= 16) std::printf("PNFREE: %04X-%04X (%d) never written\n", st, q - 1, q - st); st = -1; } } }
 		if (f == turboAt) {
 			kFrameTicks = kFrameTicks / kTurbo * turboTo; kTurbo = turboTo; if (std::strcmp(kCore, "Pentagon") || kAtm) compSetHwTurbo(comp, kTurbo); else compSetTurbo(comp, kTurbo);
 			std::printf("frame %d: the turbo x%d\n", f, kTurbo);
