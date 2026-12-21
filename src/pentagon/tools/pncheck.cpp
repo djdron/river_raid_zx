@@ -997,6 +997,15 @@ int main(int argc, char **argv) {
 				}
 			}
 			const int rdTop = memAt(rdTopAt), end = 160;
+			if (!band && rvBandAt && memAt(pcColourAt) && !memAt(pcBlackAt)) {   // the 48K in colour: rows 2-19's attributes by their blocks (AK: rd_top / 8 + cy's)
+				static const uint16_t akAt = symbol(dir, "AK"); static int akErrors = 0;
+				for (int cy = 2; cy < 20 && akAt; cy++) {
+					const uint16_t e = uint16_t(akAt + 8 * ((rdTop / 8 + cy) & 31));
+					uint8_t want[30]; for (int i = 0; i < 30; i++) want[i] = memAt(e);
+					for (int g = 0; g < 2; g++) for (int i = memAt(uint16_t(e + 1 + 2 * g)); i < memAt(uint16_t(e + 2 + 2 * g)) && i < 30; i++) want[i] = 0x28;
+					for (int i = 0; i < 30; i++) if (ram[5 * 0x4000 + 0x1800 + 32 * cy + 1 + i] != want[i]) { if (akErrors++ < 10) { std::printf("frame %d: the colours: row %d column %d %02X, its block's %02X (rd_top %02X, its entry", curFrame, cy, i, ram[5 * 0x4000 + 0x1800 + 32 * cy + 1 + i], want[i], rdTop); for (int b = 0; b < 8; b++) std::printf(" %02X", memAt(uint16_t(e + b))); std::printf(")\n"); } slotErrors++; break; }
+				}
+			}
 			if (!band) { static int prevTop = -1; const bool blk = memAt(pcBlackAt) != 0;   // (the lines new since the picture before: scrollHist)
 			  if (!blk && prevTop >= 0) scrollHist[std::min(uint8_t(prevTop - rdTop), uint8_t(40))]++;
 			  prevTop = blk ? -1 : rdTop; }
@@ -1005,7 +1014,7 @@ int main(int argc, char **argv) {
 			if (!band) oldestDrawn = std::max(oldestDrawn, int(uint8_t(rdTop + 159 - memAt(spanTopAt))));   // the bottom row's line
 			const bool black = memAt(pcBlackAt) != 0;
 			const bool colour = memAt(pcColourAt) != 0;   // (in colour: rows CL_TOP to CL_END only)
-			for (int r = colour ? clTop : rFrom; r < (colour ? clEnd : rTo); r++) {
+			for (int r = colour && !rvBandAt ? clTop : rFrom; r < (colour && !rvBandAt ? clEnd : rTo); r++) {   // (the 48K: by its bands, in colour too)
 				const uint16_t row = uint16_t((0x4000 | (r & 0xC0) << 5 | (r & 7) << 8 | (r & 0x38) << 2) + 1);
 				for (int i = 0; i < 30; i++) {
 					const uint8_t want = black ? 0xFF : lineBytes[uint8_t(rdTop + r)][i];

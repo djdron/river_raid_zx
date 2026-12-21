@@ -58,6 +58,14 @@ screen_attrs:
 ; black_row
 img_clear:
 	push hl
+	ld hl,AK			; (colour48.asm: the blocks' colours the bank's, no water)
+1:	ld (hl),AK_LAND
+	inc l
+	ld b,7
+2:	ld (hl),0
+	inc l
+	djnz 2B
+	jr nz,1B
 	ld hl,RQ			; (rq's entries none)
 1:	ld (hl),0
 	ld a,l
@@ -211,6 +219,7 @@ rq_keep:
 ; taken)
 rq_make:
 	RL_N
+	call ak_make			; (colour48.asm: its block's colours, a middle line's)
 	ld a,(rl_n + 5)
 	cp 224
 	jr z,.keep
@@ -579,8 +588,11 @@ pic_start:
 	jr 3F
 2:	ld a,1
 3:	ld (pc_black),a
-	xor a
-	ld (pc_colour),a
+	or a				; (in colour: not black)
+	ld a,0
+	jr nz,4F
+	ld a,(colour_on)
+4:	ld (pc_colour),a
 	ld a,PIC_READY
 	ld (pic_phase),a
 	ret
@@ -605,13 +617,17 @@ pic_draw:
 1:
 	call rv_draw
 pp_end:					; (the checks: the picture drawn)
-	ld a,(river_on)			; the river's attributes white paper (black while cleared)
-	or a
-	jr nz,2F
-	inc a
-	ld (river_on),a
+	ld a,(pc_colour)		; the river's attributes white paper (black while cleared; 2:
+	or a				; in colour, ak_batch's in the picture)
+	ld a,2
+	jr nz,4F
+	ld a,(river_on)
+	dec a
+	jr z,2F
 	ld a,$38
 	call river_attrs
+	ld a,1
+4:	ld (river_on),a
 	jr 2F
 pd_blk	ld a,(river_on)			; all black: its attributes (its rows kept)
 	or a
@@ -670,6 +686,7 @@ rv_draw:
 	ld (rv_iy),hl
 	ld a,RV_TOP
 	ld (rv_r1),a
+	call ak_pic			; (colour48.asm: in colour, the colours at row 64 if any)
 	ld e,low rv_xo			; the bullet, the missile, the shell, the tank on: by their keys
 	ld h,high spr_tab
 	ld l,low se_bullet
@@ -894,7 +911,7 @@ rv_rows:
 	ld a,iyl
 	add a,32
 	ld iyl,a
-	jp c,.lp
+.cj1	jp c,.lp			; (row 64 (or 128): ak_pic's, to ak_batch in colour)
 	ld a,ixh
 	sub 8
 	ld ixh,a
@@ -1012,7 +1029,7 @@ pd_s:		ds 8			; shifted (2 bytes each)
 rl_pd:		ds 1			; a decoration's row on the line (pncheck)
 pm_base:	ds 2			; pl_make (the 48K's): the rows' place,
 pm_odd:		ds 2			; the odd ones' past it
-river_on:	ds 1			; the river's attributes white (0: black)
+river_on:	ds 1			; the river's attributes: 0 black, 1 white, 2 in colour
 rv_ptr:		ds 2			; the ring's next slot,
 rv_left:	ds 1			; the slots left in its place,
 rv_reg:		ds 2			; the next place (rv_regs)

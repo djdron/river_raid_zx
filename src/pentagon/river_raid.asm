@@ -449,6 +449,10 @@ start:
 	inc a
 	ld (colour_on),a
 	ld (shown_scr),a
+	ld hl,ak_image			; the colours' code (colour48.asm) into the cartridge's data not
+	ld de,AK_CODE			; read
+	ld bc,ak_end - ak_image
+	ldir
 	ifndef PN_NO_AY
 	ld hl,an_image			; the AY's noise's code (sound_ay_noise.asm) into the Atari's
 	ld de,AY_NOISE_AT		; RAM's free part
@@ -460,6 +464,14 @@ start:
 	endif
 	jp lt_install
 	include "render_init.asm"
+AK_CODE		equ $B500		; (the cartridge's 6502 code past its road's colours ($B4E5-$B4F8,
+ak_image:				; road_row up to 19), its objects' colours: not read here)
+	disp AK_CODE
+	include "colour48.asm"
+	ent
+ak_end:
+	assert ROM_ROAD_COLOURS + 20 <= AK_CODE && AK_CODE + ak_end - ak_image <= ROM_SHELL_SPEED
+	display "the colours' code: ",/D,ak_end - ak_image," bytes"
 	ifndef PN_NO_AY
 ay_fntsc	equ RV_LOW		; (NTSC's, made by ay_tables but not used: the ring's slots
 					; there not yet)
