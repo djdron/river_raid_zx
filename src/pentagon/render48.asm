@@ -13,7 +13,9 @@ CL_TOP		equ 16			; (colour.asm's: the colours' rows 2-19)
 RV_TOP		equ 16			; the river's rows from RV_TOP (above it black: its attributes 0,
 					; nothing drawn there; the sprites over it drawn as they are)
 CL_END		equ RIVER_LINES
-RV_SLOT		equ 32			; a slot (32-aligned): the row's bytes 0-13, 2 spare, 14-29
+RV_SLOT		equ 32			; a slot (32-aligned): 2 spare, the row's 30 bytes (ln_lo, ln_hi:
+RV_PAD		equ 2			; its + RV_PAD): the INT's return address on the 2 below SP as
+					; rv_rows' POPs start (irq48), none of the row's
 RV_LOW		equ $5B00		; the ring's slots: past the screen,
 RV_LN		equ 256 / RV_SLOT
 PN_GLYPHS	equ 32			; the panel's glyphs (render_init.asm's pn_glist: those a game
@@ -69,9 +71,9 @@ img_clear:
 	ld l,a
 	jr nz,1B
 	ld hl,ln_lo
-1:	ld (hl),low black_row
+1:	ld (hl),low (black_row + RV_PAD)
 	inc h
-	ld (hl),high black_row
+	ld (hl),high (black_row + RV_PAD)
 	dec h
 	inc l
 	jr nz,1B
@@ -184,15 +186,13 @@ render_line:
 	ld l,a				; ln_hi
 	ld h,high ln_lo
 	ld de,(rv_ptr)
+	inc e				; (RV_PAD)
+	inc e
 	ld (hl),e
 	inc h
 	ld (hl),d
 	ld hl,rl_buf
-	ld bc,14
-	ldir
-	inc e
-	inc e
-	ld c,ROW_BYTES - 14
+	ld bc,ROW_BYTES
 	ldir
 	ld (rv_ptr),de
 	ld hl,rv_left
@@ -863,7 +863,8 @@ rv_rows:
 	push de
 	push bc
 	push af
-	set 4,l				; words 7-14 (at +16) to bytes 14-29
+	res 1,l				; words 7-14 (at +16: RV_PAD + 14) to bytes 14-29
+	set 4,l
 	ld sp,hl
 	pop af
 	pop bc

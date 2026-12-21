@@ -924,7 +924,7 @@ int main(int argc, char **argv) {
 			uint8_t got[30];
 			int n = 30;
 			if (noCode) for (int i = 0; i < 30; i++) got[i] = memAt(uint16_t(rlBufAt + i));
-			static const bool half16 = symbol(dir, "RV_SLOT") == 32;   // (bytes 14-29 at +16)
+			static const bool half16 = symbol(dir, "RV_SLOT") == 32 && !symbol(dir, "RV_PAD");   // (bytes 14-29 at +16; RV_PAD: the 30 in a row past it)
 			if (slots) { for (int i = 0; i < 30; i++) if (memAt(uint16_t(a + i + (half16 && i >= 14 ? 2 : 0))) != got[i]) { slotError("a line's slot not its picture"); break; } }
 			else if (!noCode) n = decode(a, lineAt[uint8_t(top + 1)], got);
 			codeMax = std::max(codeMax, n);

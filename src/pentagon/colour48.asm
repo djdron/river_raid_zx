@@ -117,11 +117,11 @@ ak_top:
 	ld l,a
 	ld h,high ln_hi
 	ld a,(hl)
-	cp high black_row
+	cp high (black_row + RV_PAD)
 	ret nz
 	dec h
 	ld a,(hl)
-	cp low black_row
+	cp low (black_row + RV_PAD)
 	ret
 
 ; Before a picture (ak_pre's): in colour (pc_colour) ak_go by the blocks moved since the last
