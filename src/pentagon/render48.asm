@@ -58,13 +58,9 @@ screen_attrs:
 ; black_row
 img_clear:
 	push hl
-	ld hl,AK			; (colour48.asm: the blocks' colours the bank's, no water)
-1:	ld (hl),AK_LAND
+	ld hl,AK			; (colour48.asm: the blocks' colours black, as their lines (black_row),
+1:	ld (hl),0			; whatever the screen's dots: ak_pre's a frame before them)
 	inc l
-	ld b,7
-2:	ld (hl),0
-	inc l
-	djnz 2B
 	jr nz,1B
 	ld hl,RQ			; (rq's entries none)
 1:	ld (hl),0
