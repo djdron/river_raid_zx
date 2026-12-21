@@ -27,13 +27,14 @@ Wersja 128K przy starcie rozpoznaje maszynę po długości ramki i rysuje obraz 
 promienia. Kartridż idzie na taśmę po grze jako plik CODE (`tools/rom2tap.py` go dopisuje;
 `tools/rom2trd.py` kładzie go na dysk).
 
-Trzecia wersja, na ZX Spectrum 48K, jest w toku (na gałęzi `z48`): `river_raid48.tap`
-(`make tap48`), na razie czarno-biała i bez dźwięku. Wczytuje ją `LOAD ""`, a kartridż wczytuje z
-taśmy po sobie, jak wersja 128K. Bez przełączania banków i z jednym ekranem rysuje każdy obraz od
-nowa z pierścienia obrazów linii rzeki, w dół do każdego sprite'a i zaraz ten sprite, za promieniem;
-obraz jest dłuższy niż klatka, więc dolne linie często są pokazywane klatkę później (tam migotanie),
-a gra idzie z ~35–40 swoimi klatkami na sekundę (niżej; [NOTES.pl.md](NOTES.pl.md), *Wersja na ZX
-Spectrum 48K*).
+Trzecia wersja, na ZX Spectrum 48K, jest w toku: `river_raid48.tap` (`make tap48`), czarno-biała,
+z dźwiękiem AY, jeśli jest. `LOAD ""` ją wczytuje, a po niej prosi o kartridż na taśmie, jak
+wersja 128K. Bez przełączania banków i z jednym ekranem rysuje każdy obraz od nowa z pierścienia
+obrazów linii rzeki, do każdego duszka i zaraz ten duszek, za promieniem; górne 16 linii rzeki
+zostaje czarne (jak w kolorze na 128K), obraz każdej linii powstaje, gdy dochodzi ona do linii
+16. Obraz jest dłuższy niż klatka, więc dolne linie są często pokazywane klatkę później (tam
+migotanie), a gra idzie z ~35–43 swoimi klatkami na sekundę (niżej; [NOTES.pl.md](NOTES.pl.md),
+*Wersja na ZX Spectrum 48K*).
 
 Jak to zrobiono i co wyszło po drodze, z liczbami: [NOTES.pl.md](NOTES.pl.md). Kod źródłowy
 procedura po procedurze: [CODE.pl.md](CODE.pl.md). Jak gra działa na wszystkich maszynach, dla
@@ -75,7 +76,9 @@ wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md).
   przez niski ton, rakieta helikoptera brzęczy (ton i szum). Ten sam kod gra dźwięk TS-Conf i
   Nexta przy 3,5 MHz.
 - Sterowanie: Q A O P, spacja lub M ogień, Enter START, G SELECT, H pauza, C kolor albo
-  czarno-biało, T praca klatki na ramce; joystick Kempston (port $1F).
+  czarno-biało, T praca klatki na ramce (biały INT i przygotowanie, zielony panel, błękitny dźwięk
+  i duszki na obrazie, czerwony wyświetlanie, żółty obraz, niebieski logika, purpurowy linia rzeki,
+  czarny czekanie); joystick Kempston (port $1F).
 
 Szybkość wersji 128K na Pentagonie i ZX Spectrum 128K w Xpeccy+, w kolorze (klatki gry na
 sekundę, z 50 u Atari; obrazy na sekundę, z 25; czas startu liczy się w pierwszych dwóch
@@ -117,20 +120,21 @@ następny cykl obrazu nie rysuje, więc gra trzyma tempo: 49,8 klatki gry na sek
 48,9 w `-stress` od mostu 50 (z czasem startu; wcześniej 44,6, gdy późny INT przychodził podczas
 rysowania sprite'ów i przepadał).
 
-Wersja 48K (w toku) na ZX Spectrum 48K z Xpeccy+ (wymyślony gracz nie może się rozbić, poza
-przebiegiem od startu; rozdarte obrazy: dolne linie pokazane klatkę później):
+Wersja 48K (w toku) na ZX Spectrum 48K z Xpeccy+, z dźwiękiem (wymyślony gracz nie może się
+rozbić od mostów 50 i 80; rozdarte obrazy: dolne linie pokazane klatkę później):
 
 | przebieg | gra | obrazy | rozdarte | od linii (średnio) |
 |---|---|---|---|---|
-| tryb demonstracyjny, 3 000 klatek | 39,2 | 15,7 | 74% | 140 |
-| wymyślony gracz od mostu 1, 9 000 klatek | 35,8 | 15,1 | 97% | 135 |
-| `-stress` od startu, 20 000 klatek | 40,8 | 16,6 | 63% | 141 |
-| wymyślony gracz od mostu 80, 20 000 klatek | 34,7 | 14,7 | 99% | 121 |
-| `-stress` od mostu 50, 20 000 klatek | 35,1 | 12,9 | 97% | 120 |
+| tryb demonstracyjny, 3 000 klatek | 42,8 | 16,0 | 39% | 141 |
+| wymyślony gracz od startu, 9 000 klatek | 43,2 | 17,8 | 59% | 141 |
+| `-stress` od startu, 20 000 klatek | 43,3 | 17,7 | 48% | 140 |
+| wymyślony gracz od mostu 80, 20 000 klatek | 35,0 | 14,8 | 99% | 130 |
+| `-stress` od mostu 50, 20 000 klatek | 35,1 | 12,9 | 98% | 130 |
 
-Obraz trwa tam ~101 000–120 000 taktów (160 linii rzeki po ~556, sprite'y ~13 000–29 000), a klatka
-69 888: jest rysowany przy wyłączonych przerwaniach, więc INT w nim przepadają i gra jest wolniejsza
-niż na Atari. Na taktowaniu Pentagona ta sama wersja od mostu 80: 15,1 obrazu na sekundę, gra 34,8.
+Obraz trwa tam średnio ~93 000–111 000 taktów, do ~131 000 (144 linie rzeki po ~556, reszta to
+duszki), klatka 69 888: rysuje się go z wyłączonymi przerwaniami, więc INT-y w nim przepadają, a
+gra jest wolniejsza niż na Atari. Z taktowaniem Pentagona ta sama wersja od mostu 80: 15,2 obrazu
+na sekundę, gra 35,2.
 
 Szybkość procesora jest mierzona przy starcie, jeszcze raz w każdym resecie (katastrofa, nowa
 gra) i gdy cykle z 2 klatek (przy 14 MHz z 1) raz po raz się spóźniają: turbo przełączone w dół
@@ -227,4 +231,7 @@ promień według linii (rozdarte obrazy, linia rozdarcia). PNSPAN=a,b (takty od 
 a do etykiety b), PNSPR=1 (czas sprite'ów według rodzaju, ich przygotowanie i linie), PNSHOTTANK=1
 (PNSHOT tylko tam, gdzie czołg styka się z obiektem), PNBMDBG=1 (czasy pierwszej rozdartej linii),
 PNWATCH=hex (zmiany bajtu i PC), PNROWS=1 (błędne linie i sprite'y nad nimi), PNDUMP=file (64K na
-końcu).
+końcu). PNSTART=1 (początek pierwszej linii rzeki po INT, w tysiącach). Każda wersja: PNFREE=a-b,c-d
+(hex; te bajty w klatce 30 wypełnione szumem, na końcu odcinki, w które nic nie zapisano: pamięć,
+której gra nie używa, jeśli przebieg wciąż jest ten sam), PNSPLOW=1 (najniższy punkt stosu powyżej
+$5C00), PNBORDER=file (T włączone, każda zmiana koloru ramki i każdy INT, według taktów).

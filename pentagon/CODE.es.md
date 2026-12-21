@@ -377,18 +377,22 @@ byte, desplazamiento (0-7), para la bala el suyo, ancho (3, 4, 7; 1: simple con 
 
 | archivo | qué |
 |---|---|
-| `render48.asm` | La imagen del 48K. `img_clear` (la casilla de cada línea `black_row`), `rv_init`, `rv_next` (los sitios de las casillas, `rv_regs`), `render_line` (los 30 bytes de una línea en `rl_buf`, su decoración con `pd_put`, luego a la siguiente casilla: bytes 14-29 en +16), `pic_draw` (negra, o `rv_draw`; los atributos del río), `rv_draw` (bala, misil, proyectil, tanque ordenados en `rv_xo`/`rv_xk` por `.x`; las casillas de los objetos mezcladas con ellos; para cada sprite `rv_rows` hasta su última línea, luego `spr_one`; el resto, el avión), `rv_rows` (líneas de `rv_r1` a A: `.lp` la línea en su propio `LD HL`, 15 `POP`, 15 `PUSH` por IY e IX, la línea y el carácter siguientes), `sx_get` (el punto de un ciclo desde `rl_dots`), `river_attrs`, `screen_attrs`. |
+| `render48.asm` | La imagen del 48K. `img_clear` (la casilla de cada línea `black_row`, ninguna entrada en `rq`), `rv_init`, `rv_next` (los sitios de las casillas, `rv_regs`), `render_line` (`rq_make`: el color y la decoración de la línea más nueva en `rq_new`; la línea 16 más vieja (`rl_line`) desde su entrada en `rq`: sus 30 bytes en `rl_buf`, su decoración con `pd_put`, luego en la siguiente casilla: los bytes 14-29 en +16; `rq_new` en la entrada), `rq_at` (la entrada de una línea), `pic_draw` (negra, o `rv_draw`; los atributos del río desde la línea `RV_TOP`), `rv_draw` (la bala, el misil, el proyectil, el tanque ordenados en `rv_xo`/`rv_xk` por `.x`; las casillas de los objetos fundidas con ellos; desde la línea `RV_TOP`, para cada sprite `rv_rows` hasta su última línea, luego `spr_one` (ninguno entero por encima de `RV_TOP`); el resto, el avión), `rv_rows` (líneas de `rv_r1` a A: `.lp` la línea en su propio `LD HL`, 15 `POP`, 15 `PUSH` por IY e IX, la línea y el carácter siguientes), `sx_get` (el punto de un ciclo desde `rl_dots`), `river_attrs`, `screen_attrs`. |
 | `spr_plain.asm` (`PN_48K`) | `spr_one`: una entrada dibujada (SP guardado, `.drawn`); `.ei` un NOP; las imágenes de los jugadores distinguidas de los mapas de los objetos en $80 (están en la página $8000). |
 | `spr_plain_init.asm`, `sprites.asm`, `ds_obj.asm` (`PN_48K`) | `pl_make`: las líneas pares del avión y las del proyectil en `ppl`, las del tanque en la pantalla (`PL_TMP`) para `tk_make`; `sp_set`, `sp_seta`, `ds_obj` con `sx_get`. |
 | `unpack.asm` (`PN_48K`) | En $6000: el flujo del banco 0, `load_rom`, el flujo del programa, `start`. |
 
-Memoria (la build de 48K): $4000 la pantalla; $5B00 8 casillas; $5C00 las variables, `spr_tab`
-$5D00, la pila bajo $6000; $6000 la RAM del Atari (`ln_lo`, `ln_hi` $6100, `rl_dots` $6300, los
-caracteres del panel `pn_wfont` $6B00, `pn_gmap` $6F00, 6 casillas en $6F40, las tablas de las
-colisiones $7100); $8000 el programa (`render_line` $8262, `rv_draw` $86A2, `spr_draw7` $8D59) hasta
-$95A8, 2 casillas, `sm_map1` $9600, `INT_TABLE` $9900, `u1` $9A01, `ppl` $9EF9, `TK_AT` $A073, 131
-casillas desde $A420 (allí el código del arranque hasta que ha corrido) hasta $B47F; $B48D los datos
-del cartucho; $C000 el juego (banco 0: `gf_mid` $F817, `collide` $FAB2), 25 casillas desde $FCE0.
+Memoria (la build de 48K): $4000 la pantalla; $5B00 8 casillas (al arrancar `ay_fntsc`, no se
+usa); $5C00 las variables (`ay_fpal` $5C8F), `spr_tab` $5E00, el código del ruido del AY
+`ay_noise` $5EC0, los 128 bytes de la pila bajo $6000; $6000 la RAM del Atari (una casilla en
+$60E0, `ln_lo`, `ln_hi` $6100, `rl_dots` $6300, las variables de `rq` $64C8, una casilla en
+$64E0, otra en $6560, `rq` $6580, los glifos del panel `pn_wfont` $6B00, `pn_gmap` $6F00, 6
+casillas en $6F40, 5 en $7040 tras los caracteres del panel, las tablas de colisiones $7100);
+$8000 el programa (`render_line` $8291, `rv_draw` $87AC, `spr_draw7` $8F70) hasta $97B2, 2
+casillas, `sm_map1` $9800, `INT_TABLE` $9B00, `u1` $9C01, `ppl` $A0F9, `TK_AT` $A273, 115 casillas
+desde $A620 (allí el código del arranque hasta que ha corrido) hasta $B47F; $B48D los datos del
+cartucho; $C000 el juego (banco 0: `ay_frame` $F780, `gf_mid` $FA22, `collide` $FCBD), 8 casillas
+desde $FF00. 147 casillas en total, 146 necesarias.
 
 ## Las herramientas (`src/pentagon/tools/`)
 

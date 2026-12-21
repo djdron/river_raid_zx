@@ -28,13 +28,15 @@ the 128K build passes the turbo build's block over (on a real 128K about 100 s m
 beam. The cartridge goes on the tape after the game as a CODE file (`tools/rom2tap.py` adds it;
 `tools/rom2trd.py` puts it on a disk).
 
-A third build, for the ZX Spectrum 48K, is under way (work in progress, on the branch `z48`):
-`river_raid48.tap` (`make tap48`), black and white and silent for now. `LOAD ""` loads it, and it
-asks for the cartridge on the tape after it, as the 128K's does. With no paging and one screen it
-draws each picture again from a ring of the river lines' pictures, down to each sprite and that
-sprite right after, behind the beam; a picture is longer than a frame, so the bottom rows are
-often shown a frame late (a flicker there), and the game runs at ~35-40 of its frames a second
-(below; [NOTES.md](NOTES.md), *The ZX Spectrum 48K build*).
+A third build, for the ZX Spectrum 48K, is under way (work in progress):
+`river_raid48.tap` (`make tap48`), black and white, with the AY's sound where there is one.
+`LOAD ""` loads it, and it asks for the cartridge on the tape after it, as the 128K's does. With
+no paging and one screen it draws each picture again from a ring of the river lines' pictures,
+down to each sprite and that sprite right after, behind the beam; the river's top 16 rows stay
+black (as in colour on the 128K), each line's picture made as it comes to row 16. A picture is
+longer than a frame, so the bottom rows are often shown a frame late (a flicker there), and the
+game runs at ~35-43 of its frames a second (below; [NOTES.md](NOTES.md), *The ZX Spectrum 48K
+build*).
 
 How it is done and what was found, with numbers: [NOTES.md](NOTES.md). The source routine by
 routine: [CODE.md](CODE.md). How the game works on all the machines, for everyone:
@@ -77,7 +79,9 @@ routine: [CODE.md](CODE.md). How the game works on all the machines, for everyon
   explosions, the shell's burst) by the AY's noise through a low tone, the helicopter's missile
   a buzz (a tone and the noise). The same code plays TS-Conf's and the Next's sound at 3.5 MHz.
 - The controls: Q A O P, Space or M to fire, Enter START, G SELECT, H pause, C colour or black
-  and white, T the frame's work on the border; a Kempston joystick (port $1F).
+  and white, T the frame's work on the border (white the INT's and the preparing, green the
+  panel, cyan the sound and the sprites over the picture, red the display, yellow the picture,
+  blue the logic, magenta a river line, black the waits); a Kempston joystick (port $1F).
 
 Speed of the 128K build, on Xpeccy+'s Pentagon and ZX Spectrum 128K, in colour (the game's
 frames a second, of the Atari's 50; pictures a second, of 25; the start's time counts in the
@@ -119,21 +123,22 @@ draws none, so the game keeps its speed: 49.8 of its frames a second from bridge
 `-stress` from bridge 50 (the start's time counted; 44.6 before, when the late INT came in the
 sprites' drawing and was lost).
 
-The 48K build (work in progress) on Xpeccy+'s ZX Spectrum 48K (the made-up player cannot crash
-but in the run from the start; the pictures torn: the bottom ones shown a frame later):
+The 48K build (work in progress) on Xpeccy+'s ZX Spectrum 48K, with the sound (the made-up
+player cannot crash from bridges 50 and 80; the pictures torn: the bottom ones shown a frame
+later):
 
 | run | game | pictures | torn | torn from row (average) |
 |---|---|---|---|---|
-| the attract mode, 3 000 frames | 39.2 | 15.7 | 74% | 140 |
-| the made-up player from bridge 1, 9 000 frames | 35.8 | 15.1 | 97% | 135 |
-| `-stress` from the start, 20 000 frames | 40.8 | 16.6 | 63% | 141 |
-| the made-up player from bridge 80, 20 000 frames | 34.7 | 14.7 | 99% | 121 |
-| `-stress` from bridge 50, 20 000 frames | 35.1 | 12.9 | 97% | 120 |
+| the attract mode, 3 000 frames | 42.8 | 16.0 | 39% | 141 |
+| the made-up player from the start, 9 000 frames | 43.2 | 17.8 | 59% | 141 |
+| `-stress` from the start, 20 000 frames | 43.3 | 17.7 | 48% | 140 |
+| the made-up player from bridge 80, 20 000 frames | 35.0 | 14.8 | 99% | 130 |
+| `-stress` from bridge 50, 20 000 frames | 35.1 | 12.9 | 98% | 130 |
 
-A picture there is ~101 000-120 000 ticks (the river's 160 rows ~556 each, the sprites ~13 000-29
-000), the frame 69 888: it is drawn with the interrupts off, so the INTs in it are lost and the
-game is slower than the Atari's. On the Pentagon's timing the same build from bridge 80: 15.1
-pictures a second, the game 34.8.
+A picture there is ~93 000-111 000 ticks on average, up to ~131 000 (the river's 144 rows ~556
+each, the sprites the rest), the frame 69 888: it is drawn with the interrupts off, so the INTs
+in it are lost and the game is slower than the Atari's. On the Pentagon's timing the same build
+from bridge 80: 15.2 pictures a second, the game 35.2.
 
 The speed is measured at the start, again once in each reset (a crash, a new game), when cycles
 of 2 (at 14 MHz cycles of 1) keep running late: the turbo switched down or from 7 to 14 is seen
@@ -234,4 +239,8 @@ by rows (the pictures torn, the row they tear at). PNSPAN=a,b (the ticks from th
 and from a to label b), PNSPR=1 (the sprites' time by their kind, their setup and their rows),
 PNSHOTTANK=1 (PNSHOT only where the tank meets an object), PNBMDBG=1 (the first torn row's
 times), PNWATCH=hex (a byte's changes and the PC), PNROWS=1 (the wrong rows, the sprites over
-them), PNDUMP=file (the 64K at the end).
+them), PNDUMP=file (the 64K at the end), PNSTART=1 (the first river row's start after the INT, by
+1000s). Any build: PNFREE=a-b,c-d (hex; those bytes noise at frame 30, at the end the runs of
+them never written: memory the game does not use, if the run is still the same), PNSPLOW=1 (the
+stack's lowest above $5C00), PNBORDER=file (T on, each change of the border's colour and each
+INT, by tick).

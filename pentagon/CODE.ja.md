@@ -321,12 +321,12 @@ OR）、`.b1`（弾：項目の 3 バイト、各ライン）。`.x3`、`.w3`、
 
 | ファイル | 内容 |
 |---|---|
-| `render48.asm` | 48K の画像。`img_clear`（各ラインのスロットを `black_row` に）、`rv_init`、`rv_next`（スロットの場所、`rv_regs`）、`render_line`（ラインの 30 バイトを `rl_buf` へ、装飾は `pd_put`、それから次のスロットへ：バイト 14〜29 は +16）、`pic_draw`（真っ黒か `rv_draw`；川の属性）、`rv_draw`（弾、ミサイル、砲弾、戦車を `.x` で `rv_xo`/`rv_xk` に並べ、物体のスロットと合わせる；各スプライトについてその最後のラインまで `rv_rows`、次に `spr_one`；残り、飛行機）、`rv_rows`（`rv_r1` から A までのライン：`.lp` は自分の `LD HL` にラインを持ち、`POP` 15 回、IY と IX で `PUSH` 15 回、次のラインと文字行）、`sx_get`（`rl_dots` からクロックの点）、`river_attrs`、`screen_attrs`。 |
+| `render48.asm` | 48K の画像。`img_clear`（各ラインのスロットを `black_row` に、`rq` のエントリーなし）、`rv_init`、`rv_next`（スロットの場所、`rv_regs`）、`render_line`（`rq_make`：最新ラインの色と飾りを `rq_new` に；16 ライン古いライン（`rl_line`）を `rq` のエントリーから：その 30 バイトを `rl_buf` に、飾りを `pd_put` で、それから次のスロットに：バイト 14-29 は +16；`rq_new` をそのエントリーに）、`rq_at`（ラインのエントリー）、`pic_draw`（黒、または `rv_draw`；ライン `RV_TOP` からの川の属性）、`rv_draw`（弾、ミサイル、砲弾、戦車を `.x` で `rv_xo`/`rv_xk` に並べる；物体のスロットとそれらを合流；ライン `RV_TOP` から、各スプライトについて `rv_rows` でその最後のラインまで、そして `spr_one`（全体が `RV_TOP` より上のものは描かない）；残り、飛行機）、`rv_rows`（`rv_r1` から A までのライン：`.lp` ラインは自分の `LD HL` に、15 回の `POP`、IY と IX 経由で 15 回の `PUSH`、次のラインと文字行）、`sx_get`（`rl_dots` からクロックの点）、`river_attrs`、`screen_attrs`。 |
 | `spr_plain.asm`（`PN_48K`） | `spr_one`：1 エントリーを描く（SP 保存、`.drawn`）；`.ei` は NOP；プレイヤーの画像と物体のマップは $80 で見分ける（$8000 のページにあるので）。 |
 | `spr_plain_init.asm`、`sprites.asm`、`ds_obj.asm`（`PN_48K`） | `pl_make`：飛行機の偶数ラインと砲弾のラインを `ppl` に、戦車のラインは `tk_make` のために画面（`PL_TMP`）に；`sp_set`、`sp_seta`、`ds_obj` は `sx_get` で。 |
 | `unpack.asm`（`PN_48K`） | $6000 で：バンク 0 のストリーム、`load_rom`、プログラムのストリーム、`start`。 |
 
-メモリ（48K ビルド）：$4000 画面；$5B00 スロット 8 個；$5C00 変数、`spr_tab` $5D00、スタックは $6000 の下；$6000 Atari の RAM（`ln_lo`、`ln_hi` $6100、`rl_dots` $6300、パネルの文字 `pn_wfont` $6B00、`pn_gmap` $6F00、$6F40 にスロット 6 個、衝突のテーブル $7100）；$8000 プログラム（`render_line` $8262、`rv_draw` $86A2、`spr_draw7` $8D59）から $95A8 まで、スロット 2 個、`sm_map1` $9600、`INT_TABLE` $9900、`u1` $9A01、`ppl` $9EF9、`TK_AT` $A073、$A420 から $B47F までスロット 131 個（起動コードが動き終わるまではそこにある）；$B48D カートリッジのデータ；$C000 ゲーム（バンク 0：`gf_mid` $F817、`collide` $FAB2）、$FCE0 からスロット 25 個。
+メモリ（48K ビルド）：$4000 画面；$5B00 スロット 8 個（起動時は使わない `ay_fntsc`）；$5C00 変数（`ay_fpal` $5C8F）、`spr_tab` $5E00、AY のノイズのコード `ay_noise` $5EC0、$6000 の下に 128 バイトのスタック；$6000 Atari の RAM（$60E0 にスロット 1 個、`ln_lo`、`ln_hi` $6100、`rl_dots` $6300、`rq` の変数 $64C8、$64E0 にスロット 1 個、$6560 に 1 個、`rq` $6580、パネルのグリフ `pn_wfont` $6B00、`pn_gmap` $6F00、$6F40 にスロット 6 個、パネルの文字の後ろ $7040 に 5 個、衝突のテーブル $7100）；$8000 プログラム（`render_line` $8291、`rv_draw` $87AC、`spr_draw7` $8F70）から $97B2、スロット 2 個、`sm_map1` $9800、`INT_TABLE` $9B00、`u1` $9C01、`ppl` $A0F9、`TK_AT` $A273、$A620（起動コードが走り終えるまではそこ）から $B47F までスロット 115 個；$B48D カートリッジのデータ；$C000 ゲーム（バンク 0：`ay_frame` $F780、`gf_mid` $FA22、`collide` $FCBD）、$FF00 からスロット 8 個。スロットは全部で 147 個、必要なのは 146 個。
 
 ## ツール（`src/pentagon/tools/`）
 

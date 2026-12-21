@@ -473,48 +473,78 @@ sullo schermo; il ciclo delle righe di colore con DJNZ; le code degli sprite in 
 srotolate.
 
 ## La build per lo ZX Spectrum 48K (in lavorazione)
-`BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_NO_AY`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`;
-il ramo `z48`, `make z48`, `make tap48`): gli sprite della build turbo (non spostati, spostati
-mentre si disegnano) e l'unico schermo della build 128K, nel 48K senza cambio di banchi: i banchi
-5, 2 e 0 fissi, le macro `BANK` vuote. Per ora in bianco e nero (la carta del fiume bianca) e
-senza suono.
+`BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`; `make z48`,
+`make tap48`): gli sprite della build turbo (non spostati, spostati mentre si disegnano) e l'unico
+schermo della build 128K, in 48K senza paging: i banchi 5, 2 e 0 fissi, le macro `BANK` vuote. In
+bianco e nero (la carta del fiume bianca), il suono dell'AY come sul 128K.
 
-- **Memoria.** La pagina $8000 tiene il programma (`render48.asm`, `panel_put.asm`,
+- **Memoria.** La pagina $8000 contiene il programma (`render48.asm`, `panel_put.asm`,
   `spr_plain.asm`, il codice tardivo), le mappe degli oggetti, la tabella IM 2, le immagini degli
-  sprite (`u1`, `u2`, `u4`, `ppl`, `pmis`, i fotogrammi del carro); il banco 0 il gioco. Sono
-  sparite le cose tenute due volte: le righe dispari dell'aereo (è sempre pari), le righe del carro
-  (costruite nello schermo per `tk_make`), l'eccesso dei fotogrammi del carro (77 righe), `sx_dot`
-  (calcolato da `rl_dots`: `sx_get`), il buco di allineamento della tabella IM 2; poi l'AY (~975
-  byte). Ancora niente colori: servono ~660 byte in più.
-- **L'immagine.** Niente posto per il codice delle righe: i 30 byte di ogni nuova riga
-  (`render_line`: disegnati come li disegna la build 128K, la decorazione sopra, `pd_put`) vanno
-  nella prossima di 172 caselle da 32 byte (byte 0-13 a +0, 14-29 a +16; `rv_regs`: la pagina $8000
-  fino ai dati della cartuccia, la fine del banco 0, $5B00, $6F40), a turno; la sua casella in
-  `ln_lo`/`ln_hi` (`black_row` per le righe più vecchie della pulizia del fiume). Un'immagine vuole
-  righe fino a 161 indietro (pncheck). `pic_draw` → `rv_draw` ridisegna ogni riga: una riga con 15
-  `POP` dalla sua casella e 15 `PUSH` nello schermo (`rv_rows`: IX, IY la fine e il mezzo della
-  riga, SP salvato), ~556 cicli a riga sul 48K, ~523 con i tempi del Pentagon; il posto della
-  seconda metà con `SET 4,L`.
+  sprite (`u1`, `u2`, `u4`, `ppl`, `pmis`, i fotogrammi del carro); il banco 0 il gioco. Sono spariti
+  i dati tenuti due volte: le righe dispari dell'aereo (è sempre pari), le righe del carro
+  (costruite nello schermo per `tk_make`), il margine dei fotogrammi del carro (77 righe),
+  `sx_dot` (calcolato da `rl_dots`: `sx_get`), il buco di allineamento della tabella IM 2. Il
+  suono dell'AY (~1 000 byte: il codice ~530, `ay_fpal` 256, il codice del rumore 168) è tornato
+  quando all'anello sono servite 16 caselle in meno (sotto): `ay_fpal` nelle variabili basse, il
+  codice del rumore dopo di esse ($5EC0, copiato lì da `start`; lo spazio dello stack 128 byte, 64
+  il massimo visto: PNSPLOW, PNFREE), `ay_fntsc` (non usata) costruita sulle caselle di $5B00 prima
+  che ci siano. Libero dopo: 13 byte e una casella. I pezzi della RAM dell'Atari mai scritti nelle
+  esecuzioni lunghe (PNFREE: $60CC-$60FF, $64C6-$64FF, $6557-$65FF, $7040-$70FE) tengono 8 caselle,
+  `rq` e le sue variabili; `start_attract` azzera le pagine $6000, $6500 e $7000
+  (`clear_atari_vars`, quella del pannello) prima di `spans_clear`, quindi niente di ciò che sta lì
+  deve servire dopo (il codice del rumore lì andava perso). Niente colori ancora: servono ~660 byte
+  in più.
+- **L'immagine.** Niente spazio per il codice delle righe: i 30 byte di ogni riga (`render_line`:
+  disegnati come li disegna la build 128K, la decorazione sopra, `pd_put`) vanno nella successiva
+  di 147 caselle da 32 byte (byte 0-13 a +0, 14-29 a +16; `rv_regs`: la pagina $8000 fino ai dati
+  della cartuccia, la fine del banco 0, $5B00, $6F40, i pezzi liberi della RAM dell'Atari), a
+  turno; la sua casella in `ln_lo`/`ln_hi` (`black_row` per le righe più vecchie dello
+  svuotamento del fiume). Le righe del fiume solo da `RV_TOP` (16): le prime 16 nere (attributi 0,
+  lì non si disegna nulla, gli sprite tutti sopra di esse saltati), ~8 900 cicli in meno per
+  immagine. Così una riga si fa nella sua casella 16 righe dopo (`RQ_LAG`), quando arriva alla
+  riga 16, e all'anello servono 146 caselle, non 162 (pncheck: una riga dell'immagine vecchia fino
+  a 161, la più giovane presa 163). I suoi numeri sono quelli degli span (256 righe); il suo colore
+  (da `road_row`, da `bank_colour`: lo stato del fotogramma) e la sua decorazione (`pd_on`,
+  `pd_byte`, `pd_width`, `pd_bitmap`) sono tenuti per lei in `rq` (16 voci da 8 byte, per gli
+  ultimi 4 bit della riga: `rq_make`), il colore con le stesse regole di `rl_banks` (`rq_col`
+  quello della riga prima). `pic_draw` → `rv_draw` ridisegna ogni riga: una riga con 15 `POP` dalla
+  sua casella e 15 `PUSH` nello schermo (`rv_rows`: IX, IY la fine e il centro della riga, SP
+  salvato), ~556 cicli per riga sul 48K, ~523 con i tempi del Pentagon (~30 in più da una casella
+  in $4000-$7FFF); il posto della seconda metà con `SET 4,L`.
 - **Gli sprite** si disegnano subito dopo le righe del fiume fino alla loro ultima (`spr_one`: una
   voce, nessuna chiamata a `spr_draw7` per ciascuno): le caselle degli oggetti nell'ordine di
   `spr_tab` (dall'alto in basso), il proiettile, il missile e la granata prima del primo oggetto
   non sopra di loro, il carro dopo l'ultimo non sotto di lui (come `spr_tab` li tiene sotto o
   sopra), l'aereo per ultimo. Fasce di 16 righe con liste, o gli sprite ordinati per l'ultima riga,
   sono state provate: stessa velocità (l'ordine è ~2% dell'immagine).
-- **Il raggio.** L'immagine comincia dopo la parte di gioco del fotogramma (l'attesa della build
-  128K, accorciata per gli sprite), 13 000-30 000 cicli dopo l'INT; il raggio legge la riga r a
-  14 340 + 224 r. Una riga va scritta dopo che il raggio l'ha letta e prima che la rilegga, quindi
-  un'immagine intera ci sta solo sotto ~105 000 cicli; è di ~101 000-120 000 (il fiume ~89 000, gli
-  sprite ~13 000-29 000: ~2 400 ciascuno, ~670 prima della prima riga), così il raggio la raggiunge
-  in basso, mostrato un fotogramma dopo (strappato) nel 63-99% delle immagini, in media dalla riga
-  ~120-140. Con gli interrupt spenti nell'immagine gli INT dentro vanno persi: il gioco ~35-40 dei
-  suoi fotogrammi al secondo.
+- **Il pennello.** L'immagine inizia dopo la parte di gioco del fotogramma (l'attesa della build
+  128K, accorciata per gli sprite, `PIC_TOPW` (16 righe) dopo), la sua prima riga ~16 700-35 700
+  cicli dopo l'INT; il pennello legge la riga r a 14 340 + 224 r (la riga 16 a 17 924). Una riga va
+  scritta dopo che il pennello l'ha letta e prima che la rilegga: la fine dell'immagine al massimo
+  ~119 600 cicli dopo l'INT. Un'immagine dura in media ~93 000-111 000 cicli, fino a ~131 000 (il
+  fiume ~80 000, gli sprite il resto: ~2 400 l'uno, ~730 dei quali prima della prima riga; l'ordine
+  di `rv_draw` ~2 600), quindi il pennello raggiunge le pesanti in basso, che è mostrato un
+  fotogramma dopo (strappato): 39-59% delle immagini nei primi ponti, 98-99% dai ponti 50-80, in
+  media dalla riga ~130-141 (con il fiume dalla riga 0: 74-99%). Con gli interrupt spenti
+  nell'immagine gli INT al suo interno vanno persi: il gioco ~35-43 dei suoi fotogrammi al secondo.
+  Il suono (`ay_frame`, prima dell'immagine) la fa iniziare ~1 000 cicli dopo: ~7% di immagini
+  strappate in più.
 - **Provato prima:** il fiume tenuto sullo schermo e scorso lì (le 8 righe più nuove in `rcl`, gli
   sfondi degli sprite salvati e rimessi): ~545 cicli a riga leggendo e scrivendo lo schermo, ~10
   immagini al secondo, strappate a metà schermo; le righe impacchettate nell'anello (serie di parole
   di riva e d'acqua): fino a 3 278 byte per 161 righe, niente posto con l'AY. Un'immagine per prima
   a un tempo fisso dopo l'INT: lo strappo ~10 righe più in basso, ma il 5-8% di immagini in meno
   (l'attesa a vuoto).
+  L'immagine iniziata 1 000 o 2 000 cicli prima (`PIC_TOPW` minore): 2 911 o 2 684 strappate su
+  7 300 invece di 3 286, ma 86 o 1 377 iniziate prima che il pennello avesse passato la riga 16
+  (la stima dell'attesa sbaglia fino a ~5 000). L'aereo subito dopo le sue righe, come il carro:
+  altrettante strappate. Le righe già sullo schermo (un'immagine contro quella prima): solo il 12%.
+- **Contato, non costruito:** la casella della riga successiva nei 2 byte liberi della casella
+  invece di cercarla: 506 cicli per riga, non 502 (il suo puntatore salvato e caricato dalla
+  memoria); il ciclo delle righe srotolato per carattere (solo `INC IXH`, `INC IYH`): ~19 cicli
+  per riga, ~2 500 per immagine, ma ~500 byte di codice; la preparazione degli sprite e l'ordine di
+  `rv_draw` più corti: ~1 000 per immagine. La tabella IM 2 nella ROM ($FF da $386E, I $39, un JR
+  a $FFFF): 257 byte, ma non sulle ROM dei cloni.
 - **Il nastro** (la parte 48K di `unpack.asm`): il BASIC carica il file a $6000; si scompatta prima
   il flusso del banco 0, poi `load_rom` carica la cartuccia a $A000, poi il flusso del programma
   (sotto $8000 nel file, la sua uscita non lo raggiunge mai) si scompatta sopra il codice 6502 della

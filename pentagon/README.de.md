@@ -30,14 +30,15 @@ Länge ihres Frames und zeichnet das Bild nach ihrem Strahl. Das Cartridge kommt
 als CODE-Datei aufs Band (`tools/rom2tap.py` hängt es an; `tools/rom2trd.py` legt es auf eine
 Diskette).
 
-Ein dritter Build, für den ZX Spectrum 48K, ist in Arbeit (auf dem Branch `z48`):
-`river_raid48.tap` (`make tap48`), vorerst schwarzweiß und ohne Ton. `LOAD ""` lädt ihn, und er
-verlangt das Modul vom Band nach sich, wie der 128K-Build. Ohne Bankumschaltung und mit einem
-Bildschirm zeichnet er jedes Bild neu aus einem Ring der Bilder der Flusszeilen, bis zu jedem
-Sprite hinunter und dieses Sprite gleich danach, hinter dem Strahl; ein Bild ist länger als ein
-Frame, daher werden die unteren Zeilen oft einen Frame später gezeigt (dort ein Flackern), und das
-Spiel läuft mit ~35–40 seiner Frames pro Sekunde (unten; [NOTES.de.md](NOTES.de.md), *Der Build
-für den ZX Spectrum 48K*).
+Ein dritter Build, für den ZX Spectrum 48K, ist in Arbeit: `river_raid48.tap` (`make tap48`),
+schwarzweiß, mit dem Ton des AY, wo einer da ist. `LOAD ""` lädt ihn, und er verlangt danach das
+Modul auf dem Band, wie der des 128K. Ohne Paging und mit einem Bildschirm zeichnet er jedes Bild
+neu aus einem Ring der Bilder der Flusszeilen, bis zu jedem Sprite und gleich danach dieses
+Sprite, hinter dem Strahl her; die obersten 16 Zeilen des Flusses bleiben schwarz (wie in Farbe
+auf dem 128K), das Bild jeder Zeile wird gemacht, wenn sie bei Zeile 16 ankommt. Ein Bild ist
+länger als ein Frame, deshalb werden die unteren Zeilen oft einen Frame später gezeigt (dort ein
+Flimmern), und das Spiel läuft mit ~35–43 seiner Frames pro Sekunde (unten;
+[NOTES.de.md](NOTES.de.md), *Der Build für den ZX Spectrum 48K*).
 
 Wie es gemacht ist und was sich gezeigt hat, mit Zahlen: [NOTES.de.md](NOTES.de.md). Der
 Quelltext Routine für Routine: [CODE.de.md](CODE.de.md). Wie das Spiel auf allen Rechnern
@@ -84,7 +85,9 @@ funktioniert, für alle: [docs/HOW_IT_WORKS.de.md](../docs/HOW_IT_WORKS.de.md).
   Hubschraubers summt (Ton und Rauschen). Derselbe Code spielt den Ton von TS-Conf und dem Next
   bei 3,5 MHz.
 - Steuerung: Q A O P, Leertaste oder M Feuer, Enter START, G SELECT, H Pause, C Farbe oder
-  schwarzweiß, T die Arbeit des Frames am Rand; Kempston-Joystick (Port $1F).
+  schwarzweiß, T die Arbeit des Frames am Rand (weiß der INT und das Vorbereiten, grün das Panel,
+  cyan der Ton und die Sprites über dem Bild, rot die Anzeige, gelb das Bild, blau die Logik,
+  magenta eine Flusszeile, schwarz das Warten); Kempston-Joystick (Port $1F).
 
 Geschwindigkeit des 128K-Builds auf Xpeccy+s Pentagon und ZX Spectrum 128K, in Farbe
 (Spiel-Frames pro Sekunde, von 50 des Atari; Bilder pro Sekunde, von 25; die Zeit des Starts
@@ -128,22 +131,22 @@ der nächste Zyklus zeichnet keins, so hält das Spiel sein Tempo: 49,8 Spiel-Fr
 ab Brücke 80, 48,9 mit `-stress` ab Brücke 50 (die Zeit des Starts mitgezählt; vorher 44,6, als
 der späte INT während des Zeichnens der Sprites kam und verloren ging).
 
-Der 48K-Build (in Arbeit) auf dem ZX Spectrum 48K von Xpeccy+ (der erfundene Spieler kann nicht
-abstürzen, außer im Lauf vom Start; zerrissene Bilder: die unteren Zeilen einen Frame später
-gezeigt):
+Der 48K-Build (in Arbeit) auf dem ZX Spectrum 48K von Xpeccy+, mit Ton (der erfundene Spieler
+kann ab Brücke 50 und 80 nicht abstürzen; zerrissene Bilder: die unteren Zeilen einen Frame
+später gezeigt):
 
 | Lauf | Spiel | Bilder | zerrissen | ab Zeile (im Mittel) |
 |---|---|---|---|---|
-| der Attract-Modus, 3 000 Frames | 39,2 | 15,7 | 74% | 140 |
-| der erfundene Spieler ab Brücke 1, 9 000 Frames | 35,8 | 15,1 | 97% | 135 |
-| `-stress` vom Start, 20 000 Frames | 40,8 | 16,6 | 63% | 141 |
-| der erfundene Spieler ab Brücke 80, 20 000 Frames | 34,7 | 14,7 | 99% | 121 |
-| `-stress` ab Brücke 50, 20 000 Frames | 35,1 | 12,9 | 97% | 120 |
+| der Attract-Modus, 3 000 Frames | 42,8 | 16,0 | 39% | 141 |
+| der erfundene Spieler vom Start, 9 000 Frames | 43,2 | 17,8 | 59% | 141 |
+| `-stress` vom Start, 20 000 Frames | 43,3 | 17,7 | 48% | 140 |
+| der erfundene Spieler ab Brücke 80, 20 000 Frames | 35,0 | 14,8 | 99% | 130 |
+| `-stress` ab Brücke 50, 20 000 Frames | 35,1 | 12,9 | 98% | 130 |
 
-Ein Bild dauert dort ~101 000–120 000 Takte (die 160 Zeilen des Flusses je ~556, die Sprites
-~13 000–29 000), der Frame 69 888: es wird bei abgeschalteten Interrupts gezeichnet, daher gehen
-die INTs darin verloren und das Spiel ist langsamer als das des Atari. Auf dem Timing des Pentagon
-derselbe Build ab Brücke 80: 15,1 Bilder pro Sekunde, das Spiel 34,8.
+Ein Bild dauert dort im Mittel ~93 000–111 000 Takte, bis ~131 000 (die 144 Zeilen des Flusses je
+~556, die Sprites der Rest), der Frame 69 888: es wird mit abgeschalteten Interrupts gezeichnet,
+deshalb gehen die INTs darin verloren und das Spiel ist langsamer als das des Atari. Mit dem Timing
+des Pentagon derselbe Build ab Brücke 80: 15,2 Bilder pro Sekunde, das Spiel 35,2.
 
 Das Tempo des Prozessors wird beim Start gemessen, noch einmal in jedem Reset (ein Absturz, ein
 neues Spiel) und wenn Zyklen von 2 (bei 14 MHz von 1) immer wieder zu spät kommen: ein
@@ -251,4 +254,8 @@ Bildes, den Strahl nach Zeilen (die zerrissenen Bilder, die Zeile des Risses). P
 vom INT bis Marke a und von a bis Marke b), PNSPR=1 (die Zeit der Sprites nach Art, ihre
 Vorbereitung und ihre Zeilen), PNSHOTTANK=1 (PNSHOT nur, wo der Panzer ein Objekt trifft),
 PNBMDBG=1 (die Zeiten der ersten zerrissenen Zeile), PNWATCH=hex (die Änderungen eines Bytes und
-der PC), PNROWS=1 (die falschen Zeilen und die Sprites darüber), PNDUMP=file (die 64K am Ende).
+der PC), PNROWS=1 (die falschen Zeilen und die Sprites darüber), PNDUMP=file (die 64K am Ende). PNSTART=1 (der Beginn der ersten Flusszeile nach dem INT, in Tausendern). Jeder Build:
+PNFREE=a-b,c-d (hex; diese Bytes bei Frame 30 mit Rauschen gefüllt, am Ende die Stücke, die nie
+beschrieben wurden: Speicher, den das Spiel nicht nutzt, wenn der Lauf noch derselbe ist),
+PNSPLOW=1 (der tiefste Stand des Stacks über $5C00), PNBORDER=file (T an, jeder Wechsel der
+Randfarbe und jeder INT, nach Takten).

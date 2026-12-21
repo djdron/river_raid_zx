@@ -437,42 +437,70 @@ wody to `PUSH AF` (0); liczby panelu najpierw porównuje się z tym, co już jes
 linii koloru przez DJNZ; końce sprite'ów w `dh_lists` rozwinięte.
 
 ## Wersja na ZX Spectrum 48K (w toku)
-`BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_NO_AY`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`;
-gałąź `z48`, `make z48`, `make tap48`): sprite'y wersji turbo (nieprzesunięte, przesuwane przy
-rysowaniu) i jeden ekran wersji 128K, w 48K bez przełączania banków: banki 5, 2 i 0 na stałe,
-makra `BANK` puste. Na razie czarno-biała (papier rzeki biały) i bez dźwięku.
+`BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`; `make z48`,
+`make tap48`): duszki wersji turbo (nieprzesunięte, przesuwane przy rysowaniu) i jeden ekran
+wersji 128K, w 48K bez przełączania banków: banki 5, 2 i 0 na stałe, makra `BANK` puste.
+Czarno-biała (papier rzeki biały), dźwięk AY jak na 128K.
 
-- **Pamięć.** Strona $8000 trzyma program (`render48.asm`, `panel_put.asm`, `spr_plain.asm`, późny
-  kod), mapy obiektów, tablicę IM 2, obrazy sprite'ów (`u1`, `u2`, `u4`, `ppl`, `pmis`, klatki
+- **Pamięć.** Strona $8000 trzyma program (`render48.asm`, `panel_put.asm`, `spr_plain.asm`,
+  późny kod), mapy obiektów, tablicę IM 2, obrazy duszków (`u1`, `u2`, `u4`, `ppl`, `pmis`, klatki
   czołgu); bank 0 grę. Odpadły dane trzymane podwójnie: nieparzyste linie samolotu (jest zawsze
   parzysty), linie czołgu (budowane w ekranie dla `tk_make`), zapas klatek czołgu (77 linii),
-  `sx_dot` (liczone z `rl_dots`: `sx_get`), dziura wyrównania tablicy IM 2; potem AY (~975 bajtów).
-  Kolorów jeszcze nie ma: potrzebują ~660 bajtów więcej.
-- **Obraz.** Na kod linii nie ma miejsca: 30 bajtów każdej nowej linii (`render_line`: narysowane
-  tak, jak rysuje je wersja 128K, z dekoracją na wierzchu, `pd_put`) idzie do następnej ze 172
-  przegródek po 32 bajty (bajty 0–13 pod +0, 14–29 pod +16; `rv_regs`: strona $8000 do danych
-  kartridża, koniec banku 0, $5B00, $6F40), po kolei; jej przegródka w `ln_lo`/`ln_hi` (`black_row`
-  dla linii starszych niż czyszczenie rzeki). Obraz potrzebuje linii do 161 wstecz (pncheck).
-  `pic_draw` → `rv_draw` rysuje każdą linię od nowa: linia to 15 `POP` z jej przegródki i 15 `PUSH`
-  do ekranu (`rv_rows`: IX, IY koniec i środek linii, SP zachowany), ~556 taktów na linię na 48K,
-  ~523 na taktowaniu Pentagona; miejsce drugiej połowy przez `SET 4,L`.
+  `sx_dot` (liczone z `rl_dots`: `sx_get`), dziura wyrównania tablicy IM 2. Dźwięk AY (~1 000
+  bajtów: kod ~530, `ay_fpal` 256, kod szumu 168) wrócił, gdy pierścień potrzebował 16 slotów mniej
+  (niżej): `ay_fpal` w dolnych zmiennych, kod szumu za nimi ($5EC0, kopiowany tam przez `start`;
+  miejsce stosu 128 bajtów, najwięcej widziane 64: PNSPLOW, PNFREE), `ay_fntsc` (nieużywane)
+  budowane na slotach $5B00, zanim one powstaną. Potem wolne: 13 bajtów i slot. Kawałki RAM Atari,
+  w które w długich przebiegach nic nie zapisano (PNFREE: $60CC-$60FF, $64C6-$64FF, $6557-$65FF,
+  $7040-$70FE), trzymają 8 slotów, `rq` i jego zmienne; `start_attract` czyści strony $6000, $6500
+  i $7000 (`clear_atari_vars`, stronę panelu) przed `spans_clear`, więc nic, co tam leży, nie może
+  być potem potrzebne (kod szumu tam przepadał). Kolorów jeszcze nie ma: potrzebują ~660 bajtów
+  więcej.
+- **Obraz.** Nie ma miejsca na kod linii: 30 bajtów każdej linii (`render_line`: narysowane tak,
+  jak rysuje je wersja 128K, dekoracja na wierzchu, `pd_put`) idzie do następnego ze 147 slotów po
+  32 bajty (bajty 0-13 pod +0, 14-29 pod +16; `rv_regs`: strona $8000 do danych kartridża, koniec
+  banku 0, $5B00, $6F40, wolne kawałki RAM Atari), po kolei; jej slot w `ln_lo`/`ln_hi`
+  (`black_row` dla linii starszych niż czyszczenie rzeki). Linie rzeki dopiero od `RV_TOP` (16):
+  górne 16 czarne (ich atrybuty 0, nic tam nie rysowane, duszki całe nad nimi pominięte), o ~8 900
+  taktów na obraz mniej. Dlatego linia trafia do swojego slotu 16 linii później (`RQ_LAG`), gdy
+  dochodzi do linii 16, a pierścień potrzebuje 146 slotów, nie 162 (pncheck: linia obrazu do 161
+  starsza, najmłodsza zajęta 163). Jej liczby to liczby spanów (256 linii); jej kolor (od
+  `road_row`, od `bank_colour`: stan klatki) i dekoracja (`pd_on`, `pd_byte`, `pd_width`,
+  `pd_bitmap`) są dla niej trzymane w `rq` (16 wpisów po 8 bajtów, według ostatnich 4 bitów linii:
+  `rq_make`), kolor według tych samych reguł co w `rl_banks` (`rq_col` to kolor linii przed nią).
+  `pic_draw` → `rv_draw` rysuje każdą linię od nowa: linia to 15 `POP` z jej slotu i 15 `PUSH` do
+  ekranu (`rv_rows`: IX, IY koniec i środek linii, SP zapisany), ~556 taktów na linię na 48K, ~523
+  z taktowaniem Pentagona (~30 więcej ze slotu w $4000-$7FFF); miejsce drugiej połowy przez
+  `SET 4,L`.
 - **Sprite'y** są rysowane zaraz po liniach rzeki aż do ich ostatniej (`spr_one`: jeden wpis, bez
   wywołania `spr_draw7` dla każdego): sloty obiektów w kolejności `spr_tab` (z góry na dół), pocisk,
   rakieta i pocisk czołgu przed pierwszym obiektem nie wyżej od nich, czołg po ostatnim nie niżej od
   niego (jak `spr_tab` trzyma je pod lub nad), samolot na końcu. Pasy po 16 linii z listami albo
   sprite'y sortowane po ostatnich liniach wypróbowano: ta sama szybkość (kolejność to ~2% obrazu).
-- **Promień.** Obraz zaczyna się po części gry w klatce (oczekiwanie wersji 128K, skracane o
-  sprite'y), 13 000–30 000 taktów po INT; promień czyta linię r po 14 340 + 224 r. Linię trzeba
-  zapisać po tym, jak promień ją przeczytał, i zanim przeczyta ją znowu, więc cały obraz mieści się
-  tylko poniżej ~105 000 taktów; trwa ~101 000–120 000 (rzeka ~89 000, sprite'y ~13 000–29 000: po
-  ~2 400, z tego ~670 przed pierwszą linią), więc promień dogania go przy dole, który jest pokazywany
-  klatkę później (rozdarcie) w 63–99% obrazów, średnio od linii ~120–140. Przy wyłączonych w obrazie
-  przerwaniach INT w nim przepadają: gra ~35–40 swoich klatek na sekundę.
+- **Promień.** Obraz zaczyna się po części gry w klatce (czekanie wersji 128K, skrócone o duszki,
+  o `PIC_TOPW` (16 linii) później), jego pierwsza linia ~16 700–35 700 taktów po INT; promień
+  czyta linię r w 14 340 + 224 r (linię 16 w 17 924). Linię trzeba zapisać po tym, jak promień ją
+  przeczytał, i zanim przeczyta ją znowu: koniec obrazu najpóźniej ~119 600 taktów po INT. Obraz
+  trwa średnio ~93 000–111 000 taktów, do ~131 000 (rzeka ~80 000, reszta to duszki: ~2 400 na
+  duszka, ~730 z tego przed pierwszą linią; kolejność `rv_draw` ~2 600), więc promień dogania
+  ciężkie przy dole, który jest pokazany klatkę później (rozdarcie): 39–59% obrazów na pierwszych
+  mostach, 98–99% od mostów 50–80, średnio od linii ~130–141 (z rzeką od linii 0: 74–99%). Z
+  wyłączonymi w obrazie przerwaniami INT-y w nim przepadają: gra ~35–43 swoich klatek na sekundę.
+  Dźwięk (`ay_frame`, przed obrazem) przesuwa jego początek o ~1 000 taktów: rozdartych ~7% więcej.
 - **Najpierw wypróbowano:** rzekę trzymaną na ekranie i tam przesuwaną (8 najnowszych linii w
   `rcl`, tła sprite'ów zachowywane i przywracane): ~545 taktów na linię z czytaniem i zapisem
   ekranu, ~10 obrazów na sekundę, rozdarcie w połowie ekranu; linie spakowane w pierścieniu (serie
   słów brzegu i wody): do 3 278 bajtów na 161 linii, bez miejsca przy AY. Obraz jako pierwszy, w
   stałym czasie po INT: rozdarcie ~10 linii niżej, ale o 5–8% mniej obrazów (puste oczekiwanie).
+  Obraz zaczęty 1 000 lub 2 000 taktów wcześniej (`PIC_TOPW` mniejsze): rozdartych 2 911 lub
+  2 684 z 7 300 zamiast 3 286, ale 86 lub 1 377 zaczęło się, zanim promień minął linię 16
+  (zgadywanie czekania myli się do ~5 000). Samolot zaraz po jego liniach, jak czołg: tyle samo
+  rozdartych. Linie, które już są na ekranie (obraz wobec poprzedniego): tylko 12%.
+- **Policzone, nie zbudowane:** slot następnej linii w 2 wolnych bajtach slotu zamiast szukania:
+  506 taktów na linię, nie 502 (wskaźnik zapisywany i wczytywany przez pamięć); pętla linii
+  rozwinięta po wierszu znaków (tylko `INC IXH`, `INC IYH`): ~19 taktów na linię, ~2 500 na obraz,
+  ale ~500 bajtów kodu; przygotowanie duszków i kolejność `rv_draw` krótsze: ~1 000 na obraz.
+  Tablica IM 2 w ROM ($FF od $386E, I $39, JR pod $FFFF): 257 bajtów, ale nie na ROM-ach klonów.
 - **Taśma** (część 48K w `unpack.asm`): BASIC wczytuje plik pod $6000; najpierw rozpakowywany jest
   strumień banku 0, potem `load_rom` wczytuje kartridż pod $A000, potem strumień programu (w pliku
   poniżej $8000, jego własne wyjście do niego nie dochodzi) jest rozpakowywany na kod 6502 kartridża.

@@ -479,48 +479,79 @@ primero con lo que ya está en pantalla; el bucle de las líneas de color con DJ
 los sprites en `dh_lists` desenrollados.
 
 ## La compilación para el ZX Spectrum 48K (en marcha)
-`BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_NO_AY`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`;
-la rama `z48`, `make z48`, `make tap48`): los sprites de la compilación turbo (sin desplazar,
-desplazados al dibujarlos) y la única pantalla de la de 128K, en el 48K sin cambio de bancos: los
-bancos 5, 2 y 0 fijos, las macros `BANK` vacías. Por ahora en blanco y negro (el papel del río
-blanco) y sin sonido.
+`BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`; `make z48`,
+`make tap48`): los sprites de la build turbo (sin desplazar, desplazados al dibujarlos) y la única
+pantalla de la build de 128K, en 48K sin paginación: los bancos 5, 2 y 0 fijos, las macros `BANK`
+vacías. En blanco y negro (el papel del río blanco), el sonido del AY como en el 128K.
 
 - **Memoria.** La página $8000 guarda el programa (`render48.asm`, `panel_put.asm`,
   `spr_plain.asm`, el código tardío), los mapas de los objetos, la tabla IM 2, las imágenes de los
   sprites (`u1`, `u2`, `u4`, `ppl`, `pmis`, los fotogramas del tanque); el banco 0 el juego. Se
   fueron los datos guardados dos veces: las líneas impares del avión (siempre es par), las líneas
-  del tanque (construidas en la pantalla para `tk_make`), el sobrante de los fotogramas del tanque
-  (77 líneas), `sx_dot` (calculado desde `rl_dots`: `sx_get`), el hueco de alineación de la tabla
-  IM 2; luego el AY (~975 bytes). Aún sin colores: necesitan ~660 bytes más.
-- **La imagen.** No hay sitio para el código de las líneas: los 30 bytes de cada nueva línea
-  (`render_line`: dibujados como los dibuja la de 128K, su decoración encima, `pd_put`) van a la
-  siguiente de 172 casillas de 32 bytes (bytes 0-13 en +0, 14-29 en +16; `rv_regs`: la página $8000
-  hasta los datos del cartucho, el final del banco 0, $5B00, $6F40), por turno; su casilla en
-  `ln_lo`/`ln_hi` (`black_row` para las líneas más viejas que la limpieza del río). Una imagen
-  necesita líneas de hasta 161 atrás (pncheck). `pic_draw` → `rv_draw` vuelve a dibujar cada línea:
-  una línea con 15 `POP` desde su casilla y 15 `PUSH` a la pantalla (`rv_rows`: IX, IY el final y el
-  medio de la línea, SP guardado), ~556 ciclos por línea en el 48K, ~523 con los tiempos del
-  Pentagon; el sitio de la segunda mitad con `SET 4,L`.
+  del tanque (construidas en la pantalla para `tk_make`), el margen de los fotogramas del tanque (77
+  líneas), `sx_dot` (calculado desde `rl_dots`: `sx_get`), el hueco de alineación de la tabla IM 2.
+  El sonido del AY (~1 000 bytes: su código ~530, `ay_fpal` 256, el código del ruido 168) volvió
+  cuando el anillo necesitó 16 casillas menos (abajo): `ay_fpal` en las variables bajas, el código
+  del ruido tras ellas ($5EC0, copiado allí por `start`; el sitio de la pila 128 bytes, 64 lo más
+  visto: PNSPLOW, PNFREE), `ay_fntsc` (no se usa) hecha sobre las casillas de $5B00 antes de que
+  existan. Libre después: 13 bytes y una casilla. Los trozos de la RAM del Atari nunca escritos en
+  las ejecuciones largas (PNFREE: $60CC-$60FF, $64C6-$64FF, $6557-$65FF, $7040-$70FE) guardan 8
+  casillas, `rq` y sus variables; `start_attract` borra las páginas $6000, $6500 y $7000
+  (`clear_atari_vars`, la del panel) antes de `spans_clear`, así que nada de lo que esté allí puede
+  hacer falta después (el código del ruido allí se perdía). Sin colores aún: necesitan ~660 bytes
+  más.
+- **La imagen.** No hay sitio para el código de las líneas: los 30 bytes de cada línea
+  (`render_line`: dibujados como los dibuja la build de 128K, su decoración encima, `pd_put`) van a
+  la siguiente de 147 casillas de 32 bytes (bytes 0-13 en +0, 14-29 en +16; `rv_regs`: la página
+  $8000 hasta los datos del cartucho, el final del banco 0, $5B00, $6F40, los trozos libres de la
+  RAM del Atari), por turnos; su casilla en `ln_lo`/`ln_hi` (`black_row` para las líneas más viejas
+  que el vaciado del río). Las líneas del río solo desde `RV_TOP` (16): las 16 de arriba negras
+  (sus atributos 0, allí no se dibuja nada, los sprites enteros por encima se saltan), ~8 900
+  ciclos menos por imagen. Así una línea se hace en su casilla 16 líneas después (`RQ_LAG`), cuando
+  llega a la línea 16, y el anillo necesita 146 casillas, no 162 (pncheck: una línea de la imagen
+  de hasta 161 de antigüedad, la más joven ocupada 163). Sus números son los de los spans (256
+  líneas); su color (de `road_row`, de `bank_colour`: el estado del fotograma) y su decoración
+  (`pd_on`, `pd_byte`, `pd_width`, `pd_bitmap`) se guardan para ella en `rq` (16 entradas de 8
+  bytes, por los 4 últimos bits de la línea: `rq_make`), el color con las mismas reglas que
+  `rl_banks` (`rq_col` el de la línea anterior). `pic_draw` → `rv_draw` redibuja cada línea: una
+  línea con 15 `POP` desde su casilla y 15 `PUSH` en la pantalla (`rv_rows`: IX, IY el final y el
+  centro de la línea, SP guardado), ~556 ciclos por línea en el 48K, ~523 con los tiempos del
+  Pentagon (~30 más desde una casilla en $4000-$7FFF); el sitio de la segunda mitad con `SET 4,L`.
 - **Los sprites** se dibujan justo tras las líneas del río hasta su última (`spr_one`: una
   entrada, sin llamar a `spr_draw7` por cada uno): las casillas de los objetos en el orden de
   `spr_tab` (de arriba abajo), la bala, el misil y el proyectil antes del primer objeto que no esté
   encima de ellos, el tanque tras el último que no esté debajo de él (como `spr_tab` los deja debajo
   o encima), el avión al final. Se probaron franjas de 16 líneas con listas, o los sprites ordenados
   por su última línea: la misma velocidad (el orden es ~2% de la imagen).
-- **El haz.** La imagen empieza tras la parte de juego del fotograma (la espera de la de 128K,
-  acortada por los sprites), 13 000-30 000 ciclos tras la INT; el haz lee la línea r a 14 340 +
-  224 r. Una línea debe escribirse tras leerla el haz y antes de que la vuelva a leer, así que una
-  imagen entera solo cabe por debajo de ~105 000 ciclos; dura ~101 000-120 000 (el río ~89 000, los
-  sprites ~13 000-29 000: ~2 400 cada uno, ~670 antes de la primera línea), de modo que el haz la
-  alcanza abajo, que se muestra un fotograma después (cortada) en el 63-99% de las imágenes, de
-  media desde la línea ~120-140. Con las interrupciones apagadas en la imagen las INT de dentro se
-  pierden: el juego ~35-40 de sus fotogramas por segundo.
+- **El haz.** La imagen empieza tras la parte de juego del fotograma (la espera de la build de
+  128K, acortada por los sprites, `PIC_TOPW` (16 líneas) después), su primera línea ~16 700-35 700
+  ciclos tras el INT; el haz lee la línea r en 14 340 + 224 r (la línea 16 en 17 924). Una línea
+  debe escribirse después de que el haz la lea y antes de que la vuelva a leer: el final de la
+  imagen como mucho ~119 600 ciclos tras el INT. Una imagen dura de media ~93 000-111 000 ciclos,
+  hasta ~131 000 (el río ~80 000, los sprites el resto: ~2 400 cada uno, ~730 de ellos antes de la
+  primera línea; el orden de `rv_draw` ~2 600), así que el haz alcanza las pesadas abajo, que se
+  muestra un fotograma después (cortada): 39-59% de las imágenes en los primeros puentes, 98-99%
+  desde los puentes 50-80, de media desde la línea ~130-141 (con el río desde la línea 0: 74-99%).
+  Con las interrupciones apagadas en la imagen los INT dentro de ella se pierden: el juego ~35-43
+  de sus fotogramas por segundo. El sonido (`ay_frame`, antes de la imagen) la hace empezar ~1 000
+  ciclos después: ~7% más imágenes cortadas.
 - **Probado antes:** el río guardado en la pantalla y desplazado allí (las 8 líneas más nuevas en
   `rcl`, los fondos de los sprites guardados y repuestos): ~545 ciclos por línea leyendo y
   escribiendo la pantalla, ~10 imágenes por segundo, cortes a media pantalla; las líneas
   empaquetadas en el anillo (series de palabras de orilla y agua): hasta 3 278 bytes para 161
   líneas, sin sitio con el AY. Una imagen primero, a un tiempo fijo tras la INT: el corte ~10 líneas
   más abajo, pero un 5-8% menos de imágenes (la espera en vano).
+  La imagen empezada 1 000 o 2 000 ciclos antes (`PIC_TOPW` menor): 2 911 o 2 684 cortadas de
+  7 300 en vez de 3 286, pero 86 o 1 377 empezaron antes de que el haz pasara la línea 16 (la
+  estimación de la espera falla hasta ~5 000). El avión justo después de sus líneas, como el
+  tanque: igual de cortadas. Las líneas que ya están en la pantalla (una imagen frente a la
+  anterior): solo el 12%.
+- **Contado, no construido:** la casilla de la línea siguiente en los 2 bytes libres de la casilla
+  en vez de buscarla: 506 ciclos por línea, no 502 (su puntero guardado y cargado por memoria); el
+  bucle de líneas desenrollado por carácter (solo `INC IXH`, `INC IYH`): ~19 ciclos por línea,
+  ~2 500 por imagen, pero ~500 bytes de código; la preparación de los sprites y el orden de
+  `rv_draw` más cortos: ~1 000 por imagen. La tabla IM 2 en la ROM ($FF desde $386E, I $39, un JR
+  en $FFFF): 257 bytes, pero no en las ROM de los clones.
 - **La cinta** (la parte de 48K de `unpack.asm`): el BASIC carga el archivo en $6000; primero se
   desempaqueta el flujo del banco 0, luego `load_rom` carga el cartucho en $A000, luego el flujo del
   programa (bajo $8000 en el archivo, su propia salida nunca lo alcanza) se desempaqueta sobre el

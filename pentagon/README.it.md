@@ -28,12 +28,13 @@ nastro in più). La build 128K all'avvio riconosce la macchina dalla lunghezza d
 disegna l'immagine secondo il suo raggio. La cartuccia va sul nastro dopo il gioco come file CODE
 (`tools/rom2tap.py` la aggiunge; `tools/rom2trd.py` la mette su un disco).
 
-Una terza build, per lo ZX Spectrum 48K, è in lavorazione (sul ramo `z48`): `river_raid48.tap`
-(`make tap48`), per ora in bianco e nero e senza suono. `LOAD ""` la carica, e chiede la cartuccia
-dal nastro dopo di sé, come quella del 128K. Senza cambio di banchi e con uno schermo, ridisegna
-ogni immagine da un anello delle immagini delle righe del fiume, giù fino a ogni sprite e quello
-sprite subito dopo, dietro il raggio; un'immagine è più lunga di un fotogramma, così le righe in
-basso sono spesso mostrate un fotogramma dopo (lì uno sfarfallio), e il gioco va a ~35-40 dei suoi
+Una terza build, per lo ZX Spectrum 48K, è in lavorazione: `river_raid48.tap` (`make tap48`), in
+bianco e nero, con il suono dell'AY dove c'è. `LOAD ""` la carica, e dopo chiede la cartuccia sul
+nastro, come quella del 128K. Senza paging e con uno schermo ridisegna ogni immagine da un anello
+delle immagini delle righe del fiume, fino a ogni sprite e subito quello sprite, dietro al
+pennello; le prime 16 righe del fiume restano nere (come a colori sul 128K), l'immagine di ogni
+riga si fa quando arriva alla riga 16. Un'immagine è più lunga di un fotogramma, quindi le righe in
+basso sono spesso mostrate un fotogramma dopo (lì uno sfarfallio), e il gioco va a ~35-43 dei suoi
 fotogrammi al secondo (sotto; [NOTES.it.md](NOTES.it.md), *La build per lo ZX Spectrum 48K*).
 
 Come è fatto e cosa si è scoperto, con i numeri: [NOTES.it.md](NOTES.it.md). Il sorgente routine
@@ -78,7 +79,9 @@ per routine: [CODE.it.md](CODE.it.md). Come funziona il gioco su tutte le macchi
   dell'elicottero ronza (tono e rumore). Lo stesso codice suona il suono di TS-Conf e del Next a
   3,5 MHz.
 - Comandi: Q A O P, Spazio o M fuoco, Invio START, G SELECT, H pausa, C colore o bianco e nero, T
-  il lavoro del fotogramma sul bordo; joystick Kempston (porta $1F).
+  il lavoro del fotogramma sul bordo (bianco l'INT e la preparazione, verde il pannello, ciano il
+  suono e gli sprite sopra l'immagine, rosso la visualizzazione, giallo l'immagine, blu la logica,
+  magenta una riga del fiume, nero le attese); joystick Kempston (porta $1F).
 
 Velocità della build 128K, sul Pentagon e sullo ZX Spectrum 128K di Xpeccy+, a colori (fotogrammi
 di gioco al secondo, su 50 dell'Atari; immagini al secondo, su 25; il tempo dell'avvio conta nelle
@@ -122,22 +125,22 @@ disegna, così il gioco tiene la sua velocità: 49,8 fotogrammi di gioco al seco
 48,9 con `-stress` dal ponte 50 (contato il tempo dell'avvio; prima 44,6, quando l'INT in ritardo
 arrivava durante il disegno degli sprite e andava perso).
 
-La build 48K (in lavorazione) sullo ZX Spectrum 48K di Xpeccy+ (il giocatore inventato non può
-schiantarsi, tranne che nell'esecuzione dall'avvio; immagini strappate: le righe in basso mostrate
-un fotogramma dopo):
+La build 48K (in lavorazione) sullo ZX Spectrum 48K di Xpeccy+, con il suono (il giocatore
+inventato non può schiantarsi dai ponti 50 e 80; immagini strappate: le righe in basso mostrate un
+fotogramma dopo):
 
 | esecuzione | gioco | immagini | strappate | dalla riga (in media) |
 |---|---|---|---|---|
-| la modalità dimostrativa, 3 000 fotogrammi | 39,2 | 15,7 | 74% | 140 |
-| il giocatore inventato dal ponte 1, 9 000 fotogrammi | 35,8 | 15,1 | 97% | 135 |
-| `-stress` dall'avvio, 20 000 fotogrammi | 40,8 | 16,6 | 63% | 141 |
-| il giocatore inventato dal ponte 80, 20 000 fotogrammi | 34,7 | 14,7 | 99% | 121 |
-| `-stress` dal ponte 50, 20 000 fotogrammi | 35,1 | 12,9 | 97% | 120 |
+| la modalità attract, 3 000 fotogrammi | 42,8 | 16,0 | 39% | 141 |
+| il giocatore inventato dall'avvio, 9 000 fotogrammi | 43,2 | 17,8 | 59% | 141 |
+| `-stress` dall'avvio, 20 000 fotogrammi | 43,3 | 17,7 | 48% | 140 |
+| il giocatore inventato dal ponte 80, 20 000 fotogrammi | 35,0 | 14,8 | 99% | 130 |
+| `-stress` dal ponte 50, 20 000 fotogrammi | 35,1 | 12,9 | 98% | 130 |
 
-Un'immagine lì è di ~101 000-120 000 cicli (le 160 righe del fiume ~556 ciascuna, gli sprite
-~13 000-29 000), il fotogramma 69 888: è disegnata con gli interrupt spenti, quindi gli INT dentro
-vanno persi e il gioco è più lento di quello dell'Atari. Con i tempi del Pentagon la stessa build
-dal ponte 80: 15,1 immagini al secondo, il gioco 34,8.
+Un'immagine lì dura in media ~93 000-111 000 cicli, fino a ~131 000 (le 144 righe del fiume ~556
+l'una, gli sprite il resto), il fotogramma 69 888: è disegnata con gli interrupt spenti, così gli
+INT al suo interno vanno persi e il gioco è più lento di quello dell'Atari. Con i tempi del
+Pentagon la stessa build dal ponte 80: 15,2 immagini al secondo, il gioco 35,2.
 
 La velocità del processore è misurata all'avvio, di nuovo in ogni reset (uno schianto, una nuova
 partita) e quando i cicli di 2 (a 14 MHz di 1) continuano a fare tardi: il turbo abbassato o
@@ -242,4 +245,8 @@ fasce dell'immagine, e il raggio per righe (le immagini strappate, la riga dello
 PNSPAN=a,b (i cicli dall'INT all'etichetta a e da a all'etichetta b), PNSPR=1 (il tempo degli sprite
 per tipo, la loro preparazione e le righe), PNSHOTTANK=1 (PNSHOT solo dove il carro tocca un
 oggetto), PNBMDBG=1 (i tempi della prima riga strappata), PNWATCH=hex (i cambi di un byte e il PC),
-PNROWS=1 (le righe sbagliate e gli sprite sopra), PNDUMP=file (i 64K alla fine).
+PNROWS=1 (le righe sbagliate e gli sprite sopra), PNDUMP=file (i 64K alla fine). PNSTART=1 (l'inizio della prima riga del fiume dopo l'INT, a migliaia). Qualsiasi build:
+PNFREE=a-b,c-d (esadecimale; quei byte riempiti di rumore al fotogramma 30, alla fine i tratti mai
+scritti: memoria che il gioco non usa, se l'esecuzione resta la stessa), PNSPLOW=1 (il punto più
+basso dello stack sopra $5C00), PNBORDER=file (T acceso, ogni cambio di colore del bordo e ogni
+INT, per ciclo).

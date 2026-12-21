@@ -481,28 +481,45 @@ verglichen, was schon auf dem Bildschirm steht; die Schleife der Farbzeilen übe
 der Sprites in `dh_lists` ausgerollt.
 
 ## Der Build für den ZX Spectrum 48K (in Arbeit)
-`BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_NO_AY`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`;
-der Branch `z48`, `make z48`, `make tap48`): die Sprites des Turbo-Builds (unverschoben, beim
-Zeichnen verschoben) und der eine Bildschirm des 128K-Builds, im 48K ohne Bankumschaltung: die
-Bänke 5, 2 und 0 fest, die `BANK`-Makros leer. Vorerst schwarzweiß (das Papier des Flusses weiß)
-und ohne Ton.
+`BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`; `make z48`,
+`make tap48`): die Sprites des Turbo-Builds (unverschoben, beim Zeichnen verschoben) und der eine
+Bildschirm des 128K-Builds, in 48K ohne Paging: die Bänke 5, 2 und 0 fest, die `BANK`-Makros leer.
+Schwarzweiß (das Papier des Flusses weiß), der Ton des AY wie auf dem 128K.
 
 - **Speicher.** Die Seite $8000 hält das Programm (`render48.asm`, `panel_put.asm`,
-  `spr_plain.asm`, den späten Code), die Karten der Objekte, die IM-2-Tabelle, die Bilder der
+  `spr_plain.asm`, der späte Code), die Karten der Objekte, die IM-2-Tabelle, die Bilder der
   Sprites (`u1`, `u2`, `u4`, `ppl`, `pmis`, die Frames des Panzers); Bank 0 das Spiel. Doppelt
   gehaltene Daten fielen weg: die ungeraden Zeilen des Flugzeugs (es ist immer gerade), die Zeilen
-  des Panzers (für `tk_make` im Bildschirm gebaut), der Überschuss der Frames des Panzers (77
-  Zeilen), `sx_dot` (aus `rl_dots` errechnet: `sx_get`), die Ausrichtungslücke der IM-2-Tabelle;
-  dann der AY (~975 Bytes). Noch keine Farben: sie brauchen ~660 Bytes mehr.
-- **Das Bild.** Kein Platz für den Code der Zeilen: die 30 Bytes jeder neuen Zeile (`render_line`:
-  gezeichnet wie im 128K-Build, ihre Dekoration darüber, `pd_put`) kommen ins nächste von 172
-  Fächern zu 32 Bytes (Bytes 0–13 bei +0, 14–29 bei +16; `rv_regs`: die Seite $8000 bis zu den
-  Daten des Moduls, das Ende von Bank 0, $5B00, $6F40), reihum; ihr Fach in `ln_lo`/`ln_hi`
-  (`black_row` für die Zeilen, die älter sind als das Leeren des Flusses). Ein Bild braucht Zeilen
-  bis 161 alt (pncheck). `pic_draw` → `rv_draw` zeichnet jede Zeile neu: eine Zeile mit 15 `POP`s
-  aus ihrem Fach und 15 `PUSH`es in den Bildschirm (`rv_rows`: IX, IY Ende und Mitte der Zeile, SP
-  gesichert), ~556 Takte pro Zeile auf dem 48K, ~523 auf dem Timing des Pentagon; der Platz der
-  zweiten Hälfte per `SET 4,L`.
+  des Panzers (im Bildschirm für `tk_make` gebaut), der Überhang der Frames des Panzers (77
+  Zeilen), `sx_dot` (aus `rl_dots` berechnet: `sx_get`), die Ausrichtungslücke der IM-2-Tabelle.
+  Der Ton des AY (~1 000 Bytes: sein Code ~530, `ay_fpal` 256, der Code des Rauschens 168) kam
+  zurück, als der Ring 16 Slots weniger brauchte (unten): `ay_fpal` in den unteren Variablen, der
+  Code des Rauschens dahinter ($5EC0, von `start` dorthin kopiert; der Platz des Stacks 128 Bytes,
+  64 die meisten gesehenen: PNSPLOW, PNFREE), `ay_fntsc` (nicht benutzt) über den Slots bei $5B00
+  gebaut, bevor es sie gibt. Danach frei: 13 Bytes und ein Slot. Die in den langen Läufen nie
+  beschriebenen Stücke des Atari-RAMs (PNFREE: $60CC-$60FF, $64C6-$64FF, $6557-$65FF,
+  $7040-$70FE) halten 8 Slots, `rq` und seine Variablen; `start_attract` löscht die Seiten $6000,
+  $6500 und $7000 (`clear_atari_vars`, die des Panels) vor `spans_clear`, also darf nichts, was
+  dort liegt, danach noch gebraucht werden (der Code des Rauschens ging dort verloren). Noch keine
+  Farben: sie brauchen ~660 Bytes mehr.
+- **Das Bild.** Kein Platz für den Code der Zeilen: die 30 Bytes jeder Zeile (`render_line`: so
+  gezeichnet, wie der 128K-Build sie zeichnet, ihre Dekoration darüber, `pd_put`) kommen in den
+  nächsten von 147 Slots zu 32 Bytes (Bytes 0-13 bei +0, 14-29 bei +16; `rv_regs`: die Seite $8000
+  bis zu den Daten des Moduls, das Ende von Bank 0, $5B00, $6F40, die freien Stücke des
+  Atari-RAMs), der Reihe nach; ihr Slot in `ln_lo`/`ln_hi` (`black_row` für die Zeilen, die älter
+  als das Löschen des Flusses sind). Die Zeilen des Flusses erst ab `RV_TOP` (16): die oberen 16
+  schwarz (ihre Attribute 0, dort nichts gezeichnet, die Sprites ganz darüber ausgelassen), ~8 900
+  Takte pro Bild weniger. Deshalb wird eine Zeile 16 Zeilen später in ihren Slot gemacht
+  (`RQ_LAG`), wenn sie bei Zeile 16 ankommt, und der Ring braucht 146 Slots statt 162 (pncheck:
+  eine Zeile des Bildes bis zu 161 alt, die jüngste übernommene 163). Ihre Zahlen sind die der
+  Spans (256 Zeilen); ihre Farbe (von `road_row`, von `bank_colour`: der Zustand des Frames) und
+  ihre Dekoration (`pd_on`, `pd_byte`, `pd_width`, `pd_bitmap`) werden für sie in `rq` gehalten
+  (16 Einträge zu 8 Bytes, nach den letzten 4 Bits der Zeile: `rq_make`), die Farbe nach denselben
+  Regeln wie in `rl_banks` (`rq_col` die der Zeile davor). `pic_draw` → `rv_draw` zeichnet jede
+  Zeile neu: eine Zeile mit 15 `POP`s aus ihrem Slot und 15 `PUSH`es in den Bildschirm (`rv_rows`:
+  IX, IY Ende und Mitte der Zeile, SP gesichert), ~556 Takte pro Zeile auf dem 48K, ~523 mit dem
+  Timing des Pentagon (~30 mehr aus einem Slot bei $4000-$7FFF); der Platz der zweiten Hälfte mit
+  `SET 4,L`.
 - **Die Sprites** werden gleich nach den Flusszeilen bis zu ihrer letzten gezeichnet (`spr_one`:
   ein Eintrag, kein Aufruf von `spr_draw7` je Sprite): die Slots der Objekte in der Reihenfolge von
   `spr_tab` (von oben nach unten), Kugel, Rakete und Granate vor dem ersten Objekt, das nicht über
@@ -510,20 +527,35 @@ und ohne Ton.
   oder darüber hält), das Flugzeug zuletzt. Bänder zu 16 Zeilen mit Listen oder die Sprites nach
   ihren letzten Zeilen sortiert wurden versucht: dasselbe Tempo (die Reihenfolge ist ~2% des
   Bildes).
-- **Der Strahl.** Das Bild beginnt nach dem Spielteil des Frames (die Wartezeit des 128K-Builds,
-  um die Sprites gekürzt), 13 000–30 000 Takte nach dem INT; der Strahl liest Zeile r bei 14 340 +
-  224 r. Eine Zeile muss geschrieben werden, nachdem der Strahl sie gelesen hat und bevor er sie
-  wieder liest, ein ganzes Bild passt also nur unter ~105 000 Takten; es dauert ~101 000–120 000
-  (der Fluss ~89 000, die Sprites ~13 000–29 000: je ~2 400, davon ~670 vor der ersten Zeile),
-  daher holt der Strahl es unten ein, und der untere Teil wird in 63–99% der Bilder einen Frame
-  später gezeigt (zerrissen), im Mittel ab Zeile ~120–140. Mit den Interrupts im Bild aus gehen die
-  INTs darin verloren: das Spiel ~35–40 seiner Frames pro Sekunde.
+- **Der Strahl.** Das Bild beginnt nach dem Spielteil des Frames (das Warten des 128K-Builds,
+  um die Sprites verkürzt, `PIC_TOPW` (16 Zeilen) später), seine erste Zeile ~16 700–35 700 Takte
+  nach dem INT; der Strahl liest Zeile r bei 14 340 + 224 r (Zeile 16 bei 17 924). Eine Zeile muss
+  geschrieben werden, nachdem der Strahl sie gelesen hat und bevor er sie wieder liest: das Ende
+  des Bildes höchstens ~119 600 Takte nach dem INT. Ein Bild dauert im Mittel ~93 000–111 000
+  Takte, bis ~131 000 (der Fluss ~80 000, die Sprites der Rest: ~2 400 je Sprite, ~730 davon vor
+  der ersten Zeile; die Reihenfolge von `rv_draw` ~2 600), also holt der Strahl die schweren unten
+  ein, das wird einen Frame später gezeigt (zerrissen): 39–59% der Bilder auf den ersten Brücken,
+  98–99% ab den Brücken 50–80, im Mittel ab Zeile ~130–141 (mit dem Fluss ab Zeile 0: 74–99%). Mit
+  abgeschalteten Interrupts im Bild gehen die INTs darin verloren: das Spiel ~35–43 seiner Frames
+  pro Sekunde. Der Ton (`ay_frame`, vor dem Bild) lässt es ~1 000 Takte später beginnen: ~7% mehr
+  Bilder zerrissen.
 - **Zuerst versucht:** der Fluss auf dem Bildschirm gehalten und dort verschoben (die neuesten 8
   Zeilen in `rcl`, die Hintergründe der Sprites gesichert und zurückgelegt): ~545 Takte pro Zeile
   mit Lesen und Schreiben des Bildschirms, ~10 Bilder pro Sekunde, zerrissen in der Mitte; die
   Zeilen gepackt im Ring (Läufe von Ufer- und Wasserwörtern): bis 3 278 Bytes für 161 Zeilen, kein
   Platz mit dem AY. Ein Bild zuerst zu fester Zeit nach dem INT: der Riss ~10 Zeilen tiefer, aber
   5–8% weniger Bilder (die Wartezeit leer).
+  Das Bild 1 000 oder 2 000 Takte früher begonnen (`PIC_TOPW` kleiner): 2 911 oder 2 684 von
+  7 300 zerrissen statt 3 286, aber 86 oder 1 377 begannen, bevor der Strahl Zeile 16 passiert
+  hatte (die Schätzung des Wartens liegt bis ~5 000 daneben). Das Flugzeug gleich nach seinen
+  Zeilen, wie der Panzer: genauso viele zerrissen. Die Zeilen, die schon auf dem Bildschirm stehen
+  (ein Bild gegen das davor): nur 12%.
+- **Gezählt, nicht gebaut:** der Slot der nächsten Zeile in den 2 freien Bytes des Slots statt
+  nachgeschlagen: 506 Takte pro Zeile statt 502 (sein Zeiger über den Speicher gesichert und
+  geladen); die Schleife der Zeilen nach Zeichenzeilen ausgerollt (nur `INC IXH`, `INC IYH`): ~19
+  Takte pro Zeile, ~2 500 pro Bild, aber ~500 Bytes Code; das Vorbereiten der Sprites und die
+  Reihenfolge von `rv_draw` kürzer: ~1 000 pro Bild. Die IM-2-Tabelle im ROM ($FF ab $386E, I $39,
+  ein JR bei $FFFF): 257 Bytes, aber nicht auf den ROMs der Klone.
 - **Das Band** (der 48K-Teil von `unpack.asm`): BASIC lädt die Datei bei $6000; der Strom von
   Bank 0 wird zuerst entpackt, dann lädt `load_rom` das Modul bei $A000, dann wird der Strom des
   Programms (in der Datei unter $8000, seine eigene Ausgabe erreicht ihn nie) über den 6502-Code

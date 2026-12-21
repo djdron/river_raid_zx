@@ -313,12 +313,12 @@
 
 | 文件 | 内容 |
 |---|---|
-| `render48.asm` | 48K 的画面。`img_clear`（每行的槽为 `black_row`）、`rv_init`、`rv_next`（槽的位置，`rv_regs`）、`render_line`（一行的 30 个字节放进 `rl_buf`，用 `pd_put` 画装饰，再放进下一个槽：字节 14–29 在 +16）、`pic_draw`（全黑或 `rv_draw`；河流的属性）、`rv_draw`（子弹、导弹、炮弹、坦克由 `.x` 排序进 `rv_xo`/`rv_xk`；物体的槽与它们合并；每个精灵先 `rv_rows` 到它的最后一行，再 `spr_one`；剩下的行，飞机）、`rv_rows`（从 `rv_r1` 到 A 的行：`.lp` 把行号放在自己的 `LD HL` 里，15 次 `POP`，经 IY 和 IX 15 次 `PUSH`，下一行和下一个字符行）、`sx_get`（从 `rl_dots` 得到一个时钟的点）、`river_attrs`、`screen_attrs`。 |
+| `render48.asm` | 48K 的画面。`img_clear`（每行的槽设为 `black_row`，`rq` 中没有表项）、`rv_init`、`rv_next`（槽的位置，`rv_regs`）、`render_line`（`rq_make`：最新一行的颜色和装饰放进 `rq_new`；早 16 行的那一行（`rl_line`）从它在 `rq` 中的表项：它的 30 个字节进 `rl_buf`，装饰用 `pd_put`，然后进下一个槽：字节 14-29 在 +16；`rq_new` 放进该表项）、`rq_at`（一行的表项）、`pic_draw`（黑色，或 `rv_draw`；从第 `RV_TOP` 行起的河流属性）、`rv_draw`（子弹、导弹、炮弹、坦克用 `.x` 排进 `rv_xo`/`rv_xk`；物体的槽与它们合并；从第 `RV_TOP` 行起，对每个精灵 `rv_rows` 画到它的最后一行，再 `spr_one`（完全在 `RV_TOP` 以上的不画）；其余，飞机）、`rv_rows`（从 `rv_r1` 到 A 的行：`.lp` 行在自己的 `LD HL` 里，15 个 `POP`，经 IY 和 IX 15 个 `PUSH`，下一行和下一字符行）、`sx_get`（从 `rl_dots` 取一个时钟的点）、`river_attrs`、`screen_attrs`。 |
 | `spr_plain.asm`（`PN_48K`） | `spr_one`：画一个表项（SP 保存，`.drawn`）；`.ei` 为 NOP；玩家的画面与物体的映射以 $80 区分（它们在 $8000 页）。 |
 | `spr_plain_init.asm`、`sprites.asm`、`ds_obj.asm`（`PN_48K`） | `pl_make`：飞机的偶数行和炮弹的行放进 `ppl`，坦克的行放在屏幕中（`PL_TMP`）给 `tk_make`；`sp_set`、`sp_seta`、`ds_obj` 用 `sx_get`。 |
 | `unpack.asm`（`PN_48K`） | 在 $6000：bank 0 的流、`load_rom`、程序的流、`start`。 |
 
-内存（48K 构建）：$4000 屏幕；$5B00 8 个槽；$5C00 变量，`spr_tab` $5D00，栈在 $6000 之下；$6000 Atari 的 RAM（`ln_lo`、`ln_hi` $6100，`rl_dots` $6300，面板字符 `pn_wfont` $6B00、`pn_gmap` $6F00，$6F40 的 6 个槽，碰撞表 $7100）；$8000 程序（`render_line` $8262、`rv_draw` $86A2、`spr_draw7` $8D59）到 $95A8，2 个槽，`sm_map1` $9600，`INT_TABLE` $9900，`u1` $9A01，`ppl` $9EF9，`TK_AT` $A073，从 $A420 起 131 个槽（启动代码运行完之前在那里）到 $B47F；$B48D 卡带的数据；$C000 游戏（bank 0：`gf_mid` $F817、`collide` $FAB2），从 $FCE0 起 25 个槽。
+内存（48K 构建）：$4000 屏幕；$5B00 8 个槽（启动时是不使用的 `ay_fntsc`）；$5C00 变量（`ay_fpal` $5C8F），`spr_tab` $5E00，AY 噪声的代码 `ay_noise` $5EC0，$6000 以下 128 字节的栈；$6000 Atari 的 RAM（$60E0 一个槽，`ln_lo`、`ln_hi` $6100，`rl_dots` $6300，`rq` 的变量 $64C8，$64E0 一个槽，$6560 一个，`rq` $6580，面板的字形 `pn_wfont` $6B00，`pn_gmap` $6F00，$6F40 6 个槽，面板字符之后 $7040 5 个，碰撞表 $7100）；$8000 程序（`render_line` $8291，`rv_draw` $87AC，`spr_draw7` $8F70）到 $97B2，2 个槽，`sm_map1` $9800，`INT_TABLE` $9B00，`u1` $9C01，`ppl` $A0F9，`TK_AT` $A273，从 $A620（启动代码运行完之前在那里）到 $B47F 的 115 个槽；$B48D 卡带的数据；$C000 游戏（bank 0：`ay_frame` $F780，`gf_mid` $FA22，`collide` $FCBD），从 $FF00 起 8 个槽。共 147 个槽，需要 146 个。
 
 ## 工具（`src/pentagon/tools/`）
 

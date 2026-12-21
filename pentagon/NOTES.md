@@ -431,25 +431,41 @@ words by `PUSH AF` (0); the panel's numbers checked against what is shown before
 the colours' rows' loop by DJNZ; `dh_lists`' sprites' ends unrolled.
 
 ## The ZX Spectrum 48K build (work in progress)
-`BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_NO_AY`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`;
-the branch `z48`, `make z48`, `make tap48`): the turbo build's sprites (unmoved, moved while
-drawn) and the 128K build's one screen, in 48K with no paging: banks 5, 2 and 0 for good, the
-`BANK` macros empty. Black and white (the river's paper white) and no sound for now.
+`BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`; `make z48`,
+`make tap48`): the turbo build's sprites (unmoved, moved while drawn) and the 128K build's one
+screen, in 48K with no paging: banks 5, 2 and 0 for good, the `BANK` macros empty. Black and
+white (the river's paper white), the AY's sound as on the 128K.
 
 - **Memory.** The page $8000 holds the program (`render48.asm`, `panel_put.asm`, `spr_plain.asm`,
   the late code), the objects' maps, the IM 2 table, the sprites' pictures (`u1`, `u2`, `u4`,
   `ppl`, `pmis`, the tank's frames); bank 0 the game. Data kept twice went: the plane's odd rows
   (it is always even), the tank's rows (built in the screen for `tk_make`), the slack of the
   tank's frames (77 rows), `sx_dot` (worked out from `rl_dots`: `sx_get`), the IM 2 table's
-  alignment gap; then the AY (~975 bytes). No colours yet: they need ~660 bytes more.
-- **The picture.** No room for the lines' code: each new line's 30 bytes (`render_line`: drawn
-  as the 128K build draws them, its decoration over them, `pd_put`) go into the next of 172
-  slots of 32 bytes (bytes 0-13 at +0, 14-29 at +16; `rv_regs`: the page $8000 up to the
-  cartridge's data, bank 0's end, $5B00, $6F40), taken in turn; its slot in `ln_lo`/`ln_hi`
-  (`black_row` for the lines older than the river's clearing). A picture needs lines up to 161
-  old (pncheck). `pic_draw` → `rv_draw` draws every row again: a row by 15 `POP`s from its slot
-  and 15 `PUSH`es into the screen (`rv_rows`: IX, IY the row's end and middle, SP saved), ~556
-  ticks a row on the 48K, ~523 on the Pentagon's timing; the second half's place by `SET 4,L`.
+  alignment gap. The AY's sound (~1 000 bytes: its code ~530, `ay_fpal` 256, the noise's code
+  168) came back when the ring needed 16 slots fewer (below): `ay_fpal` in the low variables,
+  the noise's code past them ($5EC0, copied there by `start`; the stack's room 128 bytes, 64 the
+  most seen: PNSPLOW, PNFREE), `ay_fntsc` (not used) made over the $5B00 slots before they are.
+  Free after it: 13 bytes and a slot. The Atari's RAM's bits never written in the long runs
+  (PNFREE: $60CC-$60FF, $64C6-$64FF, $6557-$65FF, $7040-$70FE) hold 8 slots, `rq` and its
+  variables; `start_attract` clears the pages $6000, $6500 and $7000 (`clear_atari_vars`, the
+  panel's), before `spans_clear`, so nothing kept there may be needed after it (the AY's noise's
+  code there was lost). No colours yet: they need ~660 bytes more.
+- **The picture.** No room for the lines' code: each line's 30 bytes (`render_line`: drawn as
+  the 128K build draws them, its decoration over them, `pd_put`) go into the next of 147 slots of
+  32 bytes (bytes 0-13 at +0, 14-29 at +16; `rv_regs`: the page $8000 up to the cartridge's
+  data, bank 0's end, $5B00, $6F40, the Atari's RAM's free bits), taken in turn; its slot in
+  `ln_lo`/`ln_hi` (`black_row` for the lines older than the river's clearing). The river's rows
+  from `RV_TOP` (16) only: the top 16 black (their attributes 0, nothing drawn there, the
+  sprites all above them left out), ~8 900 ticks a picture fewer. So a line is made into its
+  slot 16 lines late (`RQ_LAG`), as it comes to row 16, and the ring needs 146 slots, not 162
+  (pncheck: a picture's line up to 161 old, the youngest taken 163). Its numbers are the spans'
+  (256 lines); its colour (`road_row`'s, `bank_colour`'s: the frame's) and its decoration
+  (`pd_on`, `pd_byte`, `pd_width`, `pd_bitmap`) are kept for it in `rq` (16 entries of 8 bytes,
+  by the line's last 4 bits: `rq_make`), the colour by the same rules as `rl_banks` (`rq_col`
+  the line before's). `pic_draw` → `rv_draw` draws every row again: a row by 15 `POP`s from its
+  slot and 15 `PUSH`es into the screen (`rv_rows`: IX, IY the row's end and middle, SP saved),
+  ~556 ticks a row on the 48K, ~523 on the Pentagon's timing (~30 more from a slot at
+  $4000-$7FFF); the second half's place by `SET 4,L`.
 - **The sprites** are drawn right after the river's rows down to their last (`spr_one`: one
   entry, no `spr_draw7` call each): the objects' slots in `spr_tab`'s order (from the top down),
   the bullet, the missile and the shell before the first object not above them, the tank after
@@ -457,18 +473,30 @@ drawn) and the 128K build's one screen, in 48K with no paging: banks 5, 2 and 0 
   with lists, or the sprites sorted by their last rows, were tried: the same speed (the order is
   ~2% of the picture).
 - **The beam.** The picture starts after the game's part of the frame (the 128K build's wait,
-  shortened by the sprites), 13 000-30 000 ticks after the INT; the beam reads row r at 14 340 +
-  224 r. A row must be written after the beam has read it and before it reads it again, so a
-  whole picture fits only if it is under ~105 000 ticks; it is ~101 000-120 000 (the river
-  ~89 000, the sprites ~13 000-29 000: ~2 400 each, ~670 of it before the first row), so the beam
-  catches it up near the bottom, which is shown a frame later (torn) in 63-99% of the pictures,
-  from row ~120-140 on average. With the interrupts off in the picture the INTs in it are lost:
-  the game ~35-40 of its frames a second.
+  shortened by the sprites, `PIC_TOPW` (16 lines) later), its first row ~16 700-35 700 ticks
+  after the INT; the beam reads row r at 14 340 + 224 r (row 16 at 17 924).
+  A row must be written after the beam has read it and before it reads it again: the picture's
+  end at ~119 600 ticks after the INT at most. A picture is ~93 000-111 000 ticks on average, up
+  to ~131 000 (the river ~80 000, the sprites the rest: ~2 400 each, ~730 of it before the first
+  row; `rv_draw`'s order ~2 600), so the beam catches the heavy ones up near the bottom, which is
+  shown a frame later (torn): 39-59% of the pictures in the first bridges, 98-99% from bridges
+  50-80, from row ~130-141 on average (with the river from row 0: 74-99%). With the interrupts
+  off in the picture the INTs in it are lost: the game ~35-43 of its frames a second. The sound
+  (`ay_frame`, before the picture) starts it ~1 000 ticks later: ~7% more pictures torn.
 - **Tried first:** the river kept on the screen and scrolled there (the newest 8 lines in
   `rcl`, the sprites' backgrounds saved and put back): ~545 ticks a row with the screen read and
   written, ~10 pictures a second, torn at mid-screen; the lines packed in the ring (runs of bank
   and water words): up to 3 278 bytes for 161 lines, no room with the AY. A picture drawn first
   at a fixed time after the INT: the tear ~10 rows lower, but 5-8% fewer pictures (the wait idle).
+  The picture started 1 000 or 2 000 ticks sooner (`PIC_TOPW` less): 2 911 or 2 684 of 7 300
+  torn, not 3 286, but 86 or 1 377 started before the beam had passed row 16 (the wait's guess
+  wrong by up to ~5 000). The plane drawn right after its rows, as the tank: as many torn.
+  The rows already on the screen (a picture against the one before): 12% of them only.
+- **Counted, not built:** the next line's slot kept in the slot's 2 spare bytes, not looked up:
+  506 ticks a row, not 502 (its pointer saved and loaded by memory); a row's loop unrolled by
+  the character (`INC IXH`, `INC IYH` only): ~19 ticks a row, ~2 500 a picture, but ~500 bytes of
+  code; the sprites' setup and `rv_draw`'s order shorter: ~1 000 a picture. The IM 2 table in
+  the ROM ($FF from $386E, I $39, a JR at $FFFF): 257 bytes, but not on the clones' ROMs.
 - **The tape** (`unpack.asm`'s 48K part): BASIC loads the file at $6000; bank 0's stream is
   unpacked first, then `load_rom` loads the cartridge at $A000, then the program's stream (below
   $8000 in the file, its own output never reaching it) is unpacked over the cartridge's 6502 code.

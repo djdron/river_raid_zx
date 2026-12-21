@@ -366,18 +366,21 @@ the order drawn: the bullet, the missile, the shell, the 11 slots, the tank, the
 
 | file | what |
 |---|---|
-| `render48.asm` | The 48K's picture. `img_clear` (every line's slot `black_row`), `rv_init`, `rv_next` (the slots' places, `rv_regs`), `render_line` (a line's 30 bytes into `rl_buf`, its decoration by `pd_put`, then into the next slot: bytes 14-29 at +16), `pic_draw` (black, or `rv_draw`; the river's attributes), `rv_draw` (the bullet, the missile, the shell, the tank sorted into `rv_xo`/`rv_xk` by `.x`; the objects' slots merged with them; for each sprite `rv_rows` down to its last row, then `spr_one`; the rest, the plane), `rv_rows` (rows from `rv_r1` to A: `.lp` the line in its own `LD HL`, 15 `POP`s, 15 `PUSH`es through IY and IX, the next row and character), `sx_get` (a clock's dot from `rl_dots`), `river_attrs`, `screen_attrs`. |
+| `render48.asm` | The 48K's picture. `img_clear` (every line's slot `black_row`, `rq`'s entries none), `rv_init`, `rv_next` (the slots' places, `rv_regs`), `render_line` (`rq_make`: the newest line's colour and decoration into `rq_new`; the line 16 older (`rl_line`) from its `rq` entry: its 30 bytes into `rl_buf`, its decoration by `pd_put`, then into the next slot: bytes 14-29 at +16; `rq_new` into the entry), `rq_at` (a line's entry), `pic_draw` (black, or `rv_draw`; the river's attributes from row `RV_TOP`), `rv_draw` (the bullet, the missile, the shell, the tank sorted into `rv_xo`/`rv_xk` by `.x`; the objects' slots merged with them; from row `RV_TOP`, for each sprite `rv_rows` down to its last row, then `spr_one` (none all above `RV_TOP`); the rest, the plane), `rv_rows` (rows from `rv_r1` to A: `.lp` the line in its own `LD HL`, 15 `POP`s, 15 `PUSH`es through IY and IX, the next row and character), `sx_get` (a clock's dot from `rl_dots`), `river_attrs`, `screen_attrs`. |
 | `spr_plain.asm` (`PN_48K`) | `spr_one`: one entry drawn (SP saved, `.drawn`); `.ei` a NOP; the players' pictures told from the objects' maps by $80 (they are in the page $8000). |
 | `spr_plain_init.asm`, `sprites.asm`, `ds_obj.asm` (`PN_48K`) | `pl_make`: the plane's even rows and the shell's in `ppl`, the tank's in the screen (`PL_TMP`) for `tk_make`; `sp_set`, `sp_seta`, `ds_obj` by `sx_get`. |
 | `unpack.asm` (`PN_48K`) | At $6000: bank 0's stream, `load_rom`, the program's stream, `start`. |
 
-Memory (the 48K build): $4000 the screen; $5B00 8 slots; $5C00 the variables, `spr_tab` $5D00,
-the stack below $6000; $6000 the Atari's RAM (`ln_lo`, `ln_hi` $6100, `rl_dots` $6300, the
-panel's glyphs `pn_wfont` $6B00, `pn_gmap` $6F00, 6 slots at $6F40, the collisions' tables
-$7100); $8000 the program (`render_line` $8262, `rv_draw` $86A2, `spr_draw7` $8D59) to $95A8, 2
-slots, `sm_map1` $9600, `INT_TABLE` $9900, `u1` $9A01, `ppl` $9EF9, `TK_AT` $A073, 131 slots from
-$A420 (the start's code there till it has run) to $B47F; $B48D the cartridge's data; $C000 the
-game (bank 0: `gf_mid` $F817, `collide` $FAB2), 25 slots from $FCE0.
+Memory (the 48K build): $4000 the screen; $5B00 8 slots (at the start `ay_fntsc`, not used);
+$5C00 the variables (`ay_fpal` $5C8F), `spr_tab` $5E00, the AY's noise's code `ay_noise` $5EC0,
+the stack's 128 bytes below $6000; $6000 the Atari's RAM (a slot at $60E0, `ln_lo`, `ln_hi`
+$6100, `rl_dots` $6300, `rq`'s variables $64C8, a slot at $64E0, one at $6560, `rq` $6580, the
+panel's glyphs `pn_wfont` $6B00, `pn_gmap` $6F00, 6 slots at $6F40, 5 at $7040 past the panel's
+characters, the collisions' tables $7100); $8000 the program (`render_line` $8291, `rv_draw`
+$87AC, `spr_draw7` $8F70) to $97B2, 2 slots, `sm_map1` $9800, `INT_TABLE` $9B00, `u1` $9C01,
+`ppl` $A0F9, `TK_AT` $A273, 115 slots from $A620 (the start's code there till it has run) to
+$B47F; $B48D the cartridge's data; $C000 the game (bank 0: `ay_frame` $F780, `gf_mid` $FA22,
+`collide` $FCBD), 8 slots from $FF00. 147 slots in all, 146 needed.
 
 ## The tools (`src/pentagon/tools/`)
 

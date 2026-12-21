@@ -367,18 +367,20 @@ rysowania: pocisk, rakieta, pocisk czołgu, 11 slotów, czołg, samolot.
 
 | plik | co |
 |---|---|
-| `render48.asm` | Obraz 48K. `img_clear` (przegródka każdej linii `black_row`), `rv_init`, `rv_next` (miejsca przegródek, `rv_regs`), `render_line` (30 bajtów linii w `rl_buf`, jej dekoracja przez `pd_put`, potem do następnej przegródki: bajty 14–29 pod +16), `pic_draw` (czarny albo `rv_draw`; atrybuty rzeki), `rv_draw` (pocisk, rakieta, pocisk czołgu, czołg sortowane do `rv_xo`/`rv_xk` przez `.x`; sloty obiektów scalane z nimi; dla każdego sprite'a `rv_rows` do jego ostatniej linii, potem `spr_one`; reszta, samolot), `rv_rows` (linie od `rv_r1` do A: `.lp` linia we własnym `LD HL`, 15 `POP`, 15 `PUSH` przez IY i IX, następna linia i wiersz znaków), `sx_get` (punkt taktu z `rl_dots`), `river_attrs`, `screen_attrs`. |
+| `render48.asm` | Obraz 48K. `img_clear` (przegródka każdej linii `black_row`, brak wpisów w `rq`), `rv_init`, `rv_next` (miejsca przegródek, `rv_regs`), `render_line` (`rq_make`: kolor i dekoracja najnowszej linii do `rq_new`; linia o 16 starsza (`rl_line`) z jej wpisu w `rq`: jej 30 bajtów do `rl_buf`, dekoracja przez `pd_put`, potem do następnej przegródki: bajty 14–29 pod +16; `rq_new` do wpisu), `rq_at` (wpis linii), `pic_draw` (czarny, albo `rv_draw`; atrybuty rzeki od linii `RV_TOP`), `rv_draw` (pocisk, rakieta, pocisk czołgu, czołg sortowane przez `.x` do `rv_xo`/`rv_xk`; sloty obiektów złączone z nimi; od linii `RV_TOP` dla każdego duszka `rv_rows` do jego ostatniej linii, potem `spr_one` (żadnego całego powyżej `RV_TOP`); reszta, samolot), `rv_rows` (linie od `rv_r1` do A: `.lp` linia we własnym `LD HL`, 15 `POP`, 15 `PUSH` przez IY i IX, następna linia i wiersz znaków), `sx_get` (punkt taktu z `rl_dots`), `river_attrs`, `screen_attrs`. |
 | `spr_plain.asm` (`PN_48K`) | `spr_one`: jeden wpis narysowany (SP zachowany, `.drawn`); `.ei` to NOP; obrazy graczy odróżniane od map obiektów przy $80 (są w stronie $8000). |
 | `spr_plain_init.asm`, `sprites.asm`, `ds_obj.asm` (`PN_48K`) | `pl_make`: parzyste linie samolotu i linie pocisku czołgu w `ppl`, linie czołgu w ekranie (`PL_TMP`) dla `tk_make`; `sp_set`, `sp_seta`, `ds_obj` przez `sx_get`. |
 | `unpack.asm` (`PN_48K`) | Pod $6000: strumień banku 0, `load_rom`, strumień programu, `start`. |
 
-Pamięć (wersja 48K): $4000 ekran; $5B00 8 przegródek; $5C00 zmienne, `spr_tab` $5D00, stos poniżej
-$6000; $6000 RAM Atari (`ln_lo`, `ln_hi` $6100, `rl_dots` $6300, znaki panelu `pn_wfont` $6B00,
-`pn_gmap` $6F00, 6 przegródek pod $6F40, tablice kolizji $7100); $8000 program (`render_line` $8262,
-`rv_draw` $86A2, `spr_draw7` $8D59) do $95A8, 2 przegródki, `sm_map1` $9600, `INT_TABLE` $9900,
-`u1` $9A01, `ppl` $9EF9, `TK_AT` $A073, 131 przegródek od $A420 (tam kod startu, dopóki nie
-skończy) do $B47F; $B48D dane kartridża; $C000 gra (bank 0: `gf_mid` $F817, `collide` $FAB2), 25
-przegródek od $FCE0.
+Pamięć (wersja 48K): $4000 ekran; $5B00 8 przegródek (na starcie `ay_fntsc`, nieużywane); $5C00
+zmienne (`ay_fpal` $5C8F), `spr_tab` $5E00, kod szumu AY `ay_noise` $5EC0, 128 bajtów stosu poniżej
+$6000; $6000 RAM Atari (przegródka pod $60E0, `ln_lo`, `ln_hi` $6100, `rl_dots` $6300, zmienne `rq`
+$64C8, przegródka pod $64E0, jedna pod $6560, `rq` $6580, glify panelu `pn_wfont` $6B00, `pn_gmap`
+$6F00, 6 przegródek pod $6F40, 5 pod $7040 za znakami panelu, tablice kolizji $7100); $8000 program
+(`render_line` $8291, `rv_draw` $87AC, `spr_draw7` $8F70) do $97B2, 2 przegródki, `sm_map1` $9800,
+`INT_TABLE` $9B00, `u1` $9C01, `ppl` $A0F9, `TK_AT` $A273, 115 przegródek od $A620 (tam kod startu,
+dopóki się nie wykona) do $B47F; $B48D dane kartridża; $C000 gra (bank 0: `ay_frame` $F780,
+`gf_mid` $FA22, `collide` $FCBD), 8 przegródek od $FF00. Razem 147 przegródek, potrzeba 146.
 
 ## Narzędzia (`src/pentagon/tools/`)
 

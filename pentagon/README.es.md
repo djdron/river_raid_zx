@@ -28,13 +28,15 @@ de cinta). La compilación de 128K al arrancar reconoce la máquina por la longi
 y dibuja la imagen según su haz. El cartucho va en la cinta después del juego como un archivo
 CODE (`tools/rom2tap.py` lo añade; `tools/rom2trd.py` lo pone en un disco).
 
-Una tercera compilación, para el ZX Spectrum 48K, está en marcha (en la rama `z48`):
-`river_raid48.tap` (`make tap48`), por ahora en blanco y negro y sin sonido. `LOAD ""` la carga, y
-pide el cartucho de la cinta tras ella, como la de 128K. Sin cambio de bancos y con una pantalla,
-vuelve a dibujar cada imagen desde un anillo de las imágenes de las líneas del río, hasta cada
-sprite y ese sprite enseguida, tras el haz; una imagen dura más que un fotograma, así que las líneas
-de abajo a menudo se muestran un fotograma después (ahí un parpadeo), y el juego va a ~35-40 de sus
-fotogramas por segundo (abajo; [NOTES.es.md](NOTES.es.md), *La compilación para el ZX Spectrum 48K*).
+Una tercera build, para el ZX Spectrum 48K, está en marcha: `river_raid48.tap` (`make tap48`), en
+blanco y negro, con el sonido del AY donde lo haya. `LOAD ""` la carga, y después pide el cartucho
+en la cinta, como la del 128K. Sin paginación y con una pantalla redibuja cada imagen desde un
+anillo de las imágenes de las líneas del río, hasta cada sprite y enseguida ese sprite, detrás
+del haz; las 16 primeras líneas del río quedan negras (como en color en el 128K), la imagen de
+cada línea se hace cuando llega a la línea 16. Una imagen dura más que un fotograma, así que las
+líneas de abajo se muestran a menudo un fotograma después (allí un parpadeo), y el juego va a
+~35-43 de sus fotogramas por segundo (abajo; [NOTES.es.md](NOTES.es.md), *La compilación para el
+ZX Spectrum 48K*).
 
 Cómo está hecho y qué se descubrió, con cifras: [NOTES.es.md](NOTES.es.md). El código fuente
 rutina por rutina: [CODE.es.md](CODE.es.md). Cómo funciona el juego en todas las máquinas, para
@@ -80,7 +82,9 @@ todos: [docs/HOW_IT_WORKS.es.md](../docs/HOW_IT_WORKS.es.md).
   estallido de un proyectil) con el ruido del AY a través de un tono grave, el misil del
   helicóptero zumba (tono y ruido). El mismo código toca el sonido de TS-Conf y del Next a 3,5 MHz.
 - Controles: Q A O P, Espacio o M fuego, Enter START, G SELECT, H pausa, C color o blanco y
-  negro, T el trabajo del fotograma en el borde; joystick Kempston (puerto $1F).
+  negro, T el trabajo del fotograma en el borde (blanco el INT y la preparación, verde el panel,
+  cian el sonido y los sprites sobre la imagen, rojo la visualización, amarillo la imagen, azul la
+  lógica, magenta una línea del río, negro las esperas); joystick Kempston (puerto $1F).
 
 Velocidad de la compilación de 128K en el Pentagon y el ZX Spectrum 128K de Xpeccy+, en color
 (fotogramas de juego por segundo, de los 50 del Atari; imágenes por segundo, de 25; el tiempo del
@@ -125,22 +129,22 @@ ninguna, así que el juego mantiene su velocidad: 49,8 fotogramas de juego por s
 puente 80, 48,9 con `-stress` desde el puente 50 (contado el tiempo del arranque; antes 44,6,
 cuando la INT tardía llegaba durante el dibujo de los sprites y se perdía).
 
-La compilación de 48K (en marcha) en el ZX Spectrum 48K de Xpeccy+ (el jugador inventado no puede
-estrellarse salvo en la ejecución desde el arranque; imágenes cortadas: las líneas de abajo
-mostradas un fotograma después):
+La build de 48K (en marcha) en el ZX Spectrum 48K de Xpeccy+, con sonido (el jugador inventado
+no puede estrellarse desde los puentes 50 y 80; imágenes cortadas: las líneas de abajo mostradas
+un fotograma después):
 
 | ejecución | juego | imágenes | cortadas | desde la línea (de media) |
 |---|---|---|---|---|
-| el modo de demostración, 3 000 fotogramas | 39,2 | 15,7 | 74% | 140 |
-| el jugador inventado desde el puente 1, 9 000 fotogramas | 35,8 | 15,1 | 97% | 135 |
-| `-stress` desde el arranque, 20 000 fotogramas | 40,8 | 16,6 | 63% | 141 |
-| el jugador inventado desde el puente 80, 20 000 fotogramas | 34,7 | 14,7 | 99% | 121 |
-| `-stress` desde el puente 50, 20 000 fotogramas | 35,1 | 12,9 | 97% | 120 |
+| el modo attract, 3 000 fotogramas | 42,8 | 16,0 | 39% | 141 |
+| el jugador inventado desde el arranque, 9 000 fotogramas | 43,2 | 17,8 | 59% | 141 |
+| `-stress` desde el arranque, 20 000 fotogramas | 43,3 | 17,7 | 48% | 140 |
+| el jugador inventado desde el puente 80, 20 000 fotogramas | 35,0 | 14,8 | 99% | 130 |
+| `-stress` desde el puente 50, 20 000 fotogramas | 35,1 | 12,9 | 98% | 130 |
 
-Una imagen allí son ~101 000-120 000 ciclos (las 160 líneas del río ~556 cada una, los sprites
-~13 000-29 000), el fotograma 69 888: se dibuja con las interrupciones apagadas, así que las INT de
-dentro se pierden y el juego va más lento que el del Atari. Con los tiempos del Pentagon la misma
-compilación desde el puente 80: 15,1 imágenes por segundo, el juego 34,8.
+Una imagen allí dura de media ~93 000-111 000 ciclos, hasta ~131 000 (las 144 líneas del río ~556
+cada una, los sprites el resto), el fotograma 69 888: se dibuja con las interrupciones apagadas,
+así que los INT dentro de ella se pierden y el juego es más lento que el del Atari. Con los
+tiempos del Pentagon la misma build desde el puente 80: 15,2 imágenes por segundo, el juego 35,2.
 
 La velocidad del procesador se mide al arrancar, otra vez en cada reinicio (un choque, una nueva
 partida) y cuando los ciclos de 2 (a 14 MHz de 1) siguen llegando tarde: el turbo bajado o pasado
@@ -248,4 +252,8 @@ por las franjas de la imagen, y el haz por líneas (las imágenes cortadas, la l
 PNSPAN=a,b (los ciclos desde la INT a la etiqueta a y de a a la etiqueta b), PNSPR=1 (el tiempo de
 los sprites por tipo, su preparación y sus líneas), PNSHOTTANK=1 (PNSHOT solo donde el tanque toca
 un objeto), PNBMDBG=1 (los tiempos de la primera línea cortada), PNWATCH=hex (los cambios de un byte
-y el PC), PNROWS=1 (las líneas erróneas y los sprites encima), PNDUMP=file (los 64K al final).
+y el PC), PNROWS=1 (las líneas erróneas y los sprites encima), PNDUMP=file (los 64K al final). PNSTART=1 (el comienzo de la primera línea del río tras el INT, por miles). Cualquier build:
+PNFREE=a-b,c-d (hex; esos bytes llenos de ruido en el fotograma 30, al final los tramos nunca
+escritos: memoria que el juego no usa, si la ejecución sigue siendo la misma), PNSPLOW=1 (el
+punto más bajo de la pila por encima de $5C00), PNBORDER=file (T encendido, cada cambio de color
+del borde y cada INT, por ciclo).

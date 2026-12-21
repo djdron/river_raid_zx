@@ -376,18 +376,22 @@ aereo.
 
 | file | cosa |
 |---|---|
-| `render48.asm` | L'immagine del 48K. `img_clear` (la casella di ogni riga `black_row`), `rv_init`, `rv_next` (i posti delle caselle, `rv_regs`), `render_line` (i 30 byte di una riga in `rl_buf`, la decorazione con `pd_put`, poi nella prossima casella: byte 14-29 a +16), `pic_draw` (nera, o `rv_draw`; gli attributi del fiume), `rv_draw` (proiettile, missile, granata, carro ordinati in `rv_xo`/`rv_xk` da `.x`; le caselle degli oggetti fuse con loro; per ogni sprite `rv_rows` fino alla sua ultima riga, poi `spr_one`; il resto, l'aereo), `rv_rows` (righe da `rv_r1` ad A: `.lp` la riga nel proprio `LD HL`, 15 `POP`, 15 `PUSH` tramite IY e IX, la riga e il carattere seguenti), `sx_get` (il punto di un ciclo da `rl_dots`), `river_attrs`, `screen_attrs`. |
+| `render48.asm` | L'immagine del 48K. `img_clear` (la casella di ogni riga `black_row`, nessuna voce in `rq`), `rv_init`, `rv_next` (i posti delle caselle, `rv_regs`), `render_line` (`rq_make`: il colore e la decorazione della riga più nuova in `rq_new`; la riga di 16 più vecchia (`rl_line`) dalla sua voce in `rq`: i suoi 30 byte in `rl_buf`, la decorazione con `pd_put`, poi nella casella successiva: i byte 14-29 a +16; `rq_new` nella voce), `rq_at` (la voce di una riga), `pic_draw` (nera, o `rv_draw`; gli attributi del fiume dalla riga `RV_TOP`), `rv_draw` (il proiettile, il missile, la granata, il carro ordinati in `rv_xo`/`rv_xk` da `.x`; le caselle degli oggetti fuse con loro; dalla riga `RV_TOP`, per ogni sprite `rv_rows` fino alla sua ultima riga, poi `spr_one` (nessuno tutto sopra `RV_TOP`); il resto, l'aereo), `rv_rows` (righe da `rv_r1` ad A: `.lp` la riga nel suo `LD HL`, 15 `POP`, 15 `PUSH` attraverso IY e IX, la riga e il carattere successivi), `sx_get` (il punto di un ciclo da `rl_dots`), `river_attrs`, `screen_attrs`. |
 | `spr_plain.asm` (`PN_48K`) | `spr_one`: una voce disegnata (SP salvato, `.drawn`); `.ei` un NOP; le immagini dei giocatori distinte dalle mappe degli oggetti a $80 (stanno nella pagina $8000). |
 | `spr_plain_init.asm`, `sprites.asm`, `ds_obj.asm` (`PN_48K`) | `pl_make`: le righe pari dell'aereo e quelle della granata in `ppl`, quelle del carro nello schermo (`PL_TMP`) per `tk_make`; `sp_set`, `sp_seta`, `ds_obj` con `sx_get`. |
 | `unpack.asm` (`PN_48K`) | A $6000: il flusso del banco 0, `load_rom`, il flusso del programma, `start`. |
 
-Memoria (la build 48K): $4000 lo schermo; $5B00 8 caselle; $5C00 le variabili, `spr_tab` $5D00, lo
-stack sotto $6000; $6000 la RAM dell'Atari (`ln_lo`, `ln_hi` $6100, `rl_dots` $6300, i caratteri
-del pannello `pn_wfont` $6B00, `pn_gmap` $6F00, 6 caselle a $6F40, le tabelle delle collisioni
-$7100); $8000 il programma (`render_line` $8262, `rv_draw` $86A2, `spr_draw7` $8D59) fino a $95A8, 2
-caselle, `sm_map1` $9600, `INT_TABLE` $9900, `u1` $9A01, `ppl` $9EF9, `TK_AT` $A073, 131 caselle da
-$A420 (lì il codice dell'avvio finché non ha girato) a $B47F; $B48D i dati della cartuccia; $C000
-il gioco (banco 0: `gf_mid` $F817, `collide` $FAB2), 25 caselle da $FCE0.
+Memoria (la build 48K): $4000 lo schermo; $5B00 8 caselle (all'avvio `ay_fntsc`, non usata);
+$5C00 le variabili (`ay_fpal` $5C8F), `spr_tab` $5E00, il codice del rumore dell'AY `ay_noise`
+$5EC0, i 128 byte dello stack sotto $6000; $6000 la RAM dell'Atari (una casella a $60E0, `ln_lo`,
+`ln_hi` $6100, `rl_dots` $6300, le variabili di `rq` $64C8, una casella a $64E0, una a $6560,
+`rq` $6580, i glifi del pannello `pn_wfont` $6B00, `pn_gmap` $6F00, 6 caselle a $6F40, 5 a $7040
+dopo i caratteri del pannello, le tabelle delle collisioni $7100); $8000 il programma
+(`render_line` $8291, `rv_draw` $87AC, `spr_draw7` $8F70) fino a $97B2, 2 caselle, `sm_map1`
+$9800, `INT_TABLE` $9B00, `u1` $9C01, `ppl` $A0F9, `TK_AT` $A273, 115 caselle da $A620 (lì il
+codice dell'avvio finché non ha girato) a $B47F; $B48D i dati della cartuccia; $C000 il gioco
+(banco 0: `ay_frame` $F780, `gf_mid` $FA22, `collide` $FCBD), 8 caselle da $FF00. 147 caselle in
+tutto, 146 necessarie.
 
 ## Gli strumenti (`src/pentagon/tools/`)
 

@@ -379,18 +379,22 @@ Panzer, Flugzeug.
 
 | Datei | was |
 |---|---|
-| `render48.asm` | Das Bild des 48K. `img_clear` (das Fach jeder Zeile `black_row`), `rv_init`, `rv_next` (die Orte der Fächer, `rv_regs`), `render_line` (die 30 Bytes einer Zeile in `rl_buf`, ihre Dekoration per `pd_put`, dann ins nächste Fach: Bytes 14–29 bei +16), `pic_draw` (schwarz oder `rv_draw`; die Attribute des Flusses), `rv_draw` (Kugel, Rakete, Granate, Panzer per `.x` nach `rv_xo`/`rv_xk` sortiert; die Slots der Objekte mit ihnen gemischt; für jedes Sprite `rv_rows` bis zu seiner letzten Zeile, dann `spr_one`; der Rest, das Flugzeug), `rv_rows` (Zeilen von `rv_r1` bis A: `.lp` die Zeile im eigenen `LD HL`, 15 `POP`s, 15 `PUSH`es über IY und IX, die nächste Zeile und Zeichenzeile), `sx_get` (der Punkt eines Takts aus `rl_dots`), `river_attrs`, `screen_attrs`. |
+| `render48.asm` | Das Bild des 48K. `img_clear` (das Fach jeder Zeile `black_row`, keine Einträge in `rq`), `rv_init`, `rv_next` (die Orte der Fächer, `rv_regs`), `render_line` (`rq_make`: Farbe und Dekoration der neuesten Zeile nach `rq_new`; die 16 Zeilen ältere (`rl_line`) aus ihrem Eintrag in `rq`: ihre 30 Bytes nach `rl_buf`, ihre Dekoration mit `pd_put`, dann ins nächste Fach: die Bytes 14–29 bei +16; `rq_new` in den Eintrag), `rq_at` (der Eintrag einer Zeile), `pic_draw` (schwarz, oder `rv_draw`; die Attribute des Flusses ab Zeile `RV_TOP`), `rv_draw` (Kugel, Rakete, Granate, Panzer mit `.x` nach `rv_xo`/`rv_xk` sortiert; die Slots der Objekte mit ihnen zusammengeführt; ab Zeile `RV_TOP` für jedes Sprite `rv_rows` bis zu seiner letzten Zeile, dann `spr_one` (keines ganz über `RV_TOP`); der Rest, das Flugzeug), `rv_rows` (Zeilen von `rv_r1` bis A: `.lp` die Zeile in ihrem eigenen `LD HL`, 15 `POP`s, 15 `PUSH`es über IY und IX, die nächste Zeile und Zeichenzeile), `sx_get` (der Punkt eines Takts aus `rl_dots`), `river_attrs`, `screen_attrs`. |
 | `spr_plain.asm` (`PN_48K`) | `spr_one`: ein Eintrag gezeichnet (SP gesichert, `.drawn`); `.ei` ein NOP; die Bilder der Spieler von den Karten der Objekte an $80 unterschieden (sie liegen in der Seite $8000). |
 | `spr_plain_init.asm`, `sprites.asm`, `ds_obj.asm` (`PN_48K`) | `pl_make`: die geraden Zeilen des Flugzeugs und die der Granate in `ppl`, die des Panzers im Bildschirm (`PL_TMP`) für `tk_make`; `sp_set`, `sp_seta`, `ds_obj` per `sx_get`. |
 | `unpack.asm` (`PN_48K`) | Bei $6000: der Strom von Bank 0, `load_rom`, der Strom des Programms, `start`. |
 
-Speicher (der 48K-Build): $4000 der Bildschirm; $5B00 8 Fächer; $5C00 die Variablen, `spr_tab`
-$5D00, der Stack unter $6000; $6000 der RAM des Atari (`ln_lo`, `ln_hi` $6100, `rl_dots` $6300, die
-Zeichen der Anzeige `pn_wfont` $6B00, `pn_gmap` $6F00, 6 Fächer bei $6F40, die Tabellen der
-Kollisionen $7100); $8000 das Programm (`render_line` $8262, `rv_draw` $86A2, `spr_draw7` $8D59)
-bis $95A8, 2 Fächer, `sm_map1` $9600, `INT_TABLE` $9900, `u1` $9A01, `ppl` $9EF9, `TK_AT` $A073,
-131 Fächer ab $A420 (dort der Code des Starts, bis er gelaufen ist) bis $B47F; $B48D die Daten des
-Moduls; $C000 das Spiel (Bank 0: `gf_mid` $F817, `collide` $FAB2), 25 Fächer ab $FCE0.
+Speicher (der 48K-Build): $4000 der Bildschirm; $5B00 8 Fächer (beim Start `ay_fntsc`, nicht
+benutzt); $5C00 die Variablen (`ay_fpal` $5C8F), `spr_tab` $5E00, der Code des AY-Rauschens
+`ay_noise` $5EC0, die 128 Bytes des Stacks unter $6000; $6000 das RAM des Atari (ein Fach bei
+$60E0, `ln_lo`, `ln_hi` $6100, `rl_dots` $6300, die Variablen von `rq` $64C8, ein Fach bei
+$64E0, eines bei $6560, `rq` $6580, die Glyphen des Panels `pn_wfont` $6B00, `pn_gmap` $6F00, 6
+Fächer bei $6F40, 5 bei $7040 hinter den Zeichen des Panels, die Kollisionstabellen $7100); $8000
+das Programm (`render_line` $8291, `rv_draw` $87AC, `spr_draw7` $8F70) bis $97B2, 2 Fächer,
+`sm_map1` $9800, `INT_TABLE` $9B00, `u1` $9C01, `ppl` $A0F9, `TK_AT` $A273, 115 Fächer ab $A620
+(dort der Startcode, bis er gelaufen ist) bis $B47F; $B48D die Daten des Moduls; $C000 das Spiel
+(Bank 0: `ay_frame` $F780, `gf_mid` $FA22, `collide` $FCBD), 8 Fächer ab $FF00. 147 Fächer in
+allem, 146 nötig.
 
 ## Werkzeuge (`src/pentagon/tools/`)
 
