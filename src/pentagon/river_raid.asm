@@ -475,6 +475,12 @@ start:
 	ldir
 	call ay_tables			; the AY's tones (sound_ay.asm), quiet
 	call ay_off
+	ld bc,$FFFD			; its noise's period 31 (ay_one.asm's: the includer's; the
+	ld a,6				; 128K's at_install)
+	out (c),a
+	ld b,$BF
+	ld a,31
+	out (c),a
 	call ay_resend			; (all, then those changed alone: ay_one.asm)
 	endif
 	jp lt_install

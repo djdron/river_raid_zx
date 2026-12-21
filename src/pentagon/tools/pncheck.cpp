@@ -1164,6 +1164,10 @@ int main(int argc, char **argv) {
 			compExec(comp);
 			if (sprOn && comp->cpu->regPC == sdOnAt) sprEntryEnd();
 			if (ayJit && comp->cpu->regPC == ayFrameAt && (comp->mem->map[0xC0].num >> 6) == kGameBank) ayTimes.push_back(comp->tickTotal);
+			if (const char *ad = std::getenv("PNAYDUMP")) {   // PNAYDUMP=file: the AY's registers 0-13 as the chip has them after each of the game's frames (step_done), its clock
+				static FILE *af = std::fopen(ad, "w"); static const uint16_t sdAt = symbol(dir, "step_done");
+				if (comp->cpu->regPC == sdAt && comp->ts && comp->ts->chipA) { for (int i = 0; i < 14; i++) std::fprintf(af, "%02X ", comp->ts->chipA->reg[i]); std::fprintf(af, "%.4f\n", comp->ts->chipA->frq); }
+			}
 			if (ihAt) {   // (the 48K's INT: irq48, ih_nest each frame; its length; the frames with none, the PC at their start)
 				const uint16_t p = comp->cpu->regPC;
 				const long f = long(comp->tickTotal / kFrameTicks);
@@ -1291,7 +1295,7 @@ int main(int argc, char **argv) {
 			}
 			const uint16_t pc = comp->cpu->regPC;
 			const int bankNow = comp->mem->map[0xC0].num >> 6;
-			if (g_spLow && curFrame > 30) { const uint16_t sp = comp->cpu->regSP; if (sp >= 0x5C00 && sp < g_spLow) g_spLow = sp; }   // (PNSPLOW: the stack's lowest)
+			if (g_spLow && curFrame > 30) { const uint16_t sp = comp->cpu->regSP; if (sp >= (std::getenv("PNSPFROM") ? uint16_t(std::strtol(std::getenv("PNSPFROM"), nullptr, 16)) : 0x5C00) && sp < g_spLow) g_spLow = sp; }   // (PNSPLOW: the stack's lowest)
 			// (the INT's return to a hook is not a second visit: an INT that came just as the
 			// program got there)
 			const bool fromInt = (pc0 >= irqAt && pc0 < irqAt + 32) || (pc0 >= irqCopyAt && pc0 < irqCopyAt + 32);
