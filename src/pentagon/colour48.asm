@@ -116,7 +116,22 @@ ak_pic:
 	ld a,(pc_colour)		; (not in colour: none; after, all)
 	or a
 	jr z,.off
-	ld a,(river_on)
+	ld a,(rd_top)			; (its top line older than the clearing: pic_draw's all black,
+	ld l,a				; none either)
+	ld h,high ln_hi
+	ld a,(hl)
+	cp high black_row
+	jr nz,2F
+	dec h
+	ld a,(hl)
+	cp low black_row
+	jr nz,2F
+	xor a
+	ld (ak_go),a
+	dec a
+	ld (ak_k),a
+	ret
+2:	ld a,(river_on)
 	cp 2
 	jr z,.on
 .off	ld a,$FF
