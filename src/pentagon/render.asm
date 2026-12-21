@@ -344,6 +344,7 @@ pd_rows	ld hl,(pc_code)
 	pop af
 pd_jp	jp pp_rows			; (pic_start's: the first row's block)
 pp_end	ld sp,(pc_sp)
+	TM_HERE TM_SPRITES
 	ld a,(pc_black)			; the sprites over it (none over black)
 	or a
 	call z,spr_draw

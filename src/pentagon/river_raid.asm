@@ -35,12 +35,21 @@ TM_IDLE		equ 0			; black: the work done, waiting for the INT
 TM_APPLY	equ 6			; yellow: the picture (render.asm)
 TM_PREPARE	equ 7			; white: prepare
 TM_DISPLAY	equ 2			; red: display (the objects' schedule, the collisions)
-TM_SPRITES	equ 6
+TM_SPRITES	equ 5			; cyan: the picture's sprites (as the sound: never at once)
 TM_LOGIC	equ 1			; blue: main_loop (the game logic)
 TM_RIVER	equ 3			; magenta: push_line (a new river line, inside main_loop)
 TM_VBI		equ 7			; white: vbi
 TM_SOUND	equ 5			; cyan: the sound
 TM_PANEL	equ 4			; green: the panel
+; T's colour put out where it is (any bank at $C000: tm_colour is bank 0's); A, the flags spent
+	macro TM_HERE c
+	ld a,(tm_show)
+	or a
+	jr z,.tm_off
+	ld a,c
+	out (low BORDER),a
+.tm_off
+	endm
 ; Bank n at $C000: $7FFD put out (the 48K ROM in, screen A shown). A, BC spent (BANK_BC: BC
 ; kept)
 	macro BANK n
