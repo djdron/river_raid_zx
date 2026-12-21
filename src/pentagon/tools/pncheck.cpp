@@ -911,7 +911,8 @@ int main(int argc, char **argv) {
 	auto checkSlots = [&](uint16_t pc) {
 		if (pc == imgClearAt) linesBlack();
 		else if (pc == clDoneAt) {
-			const int top = memAt(spanTopAt);
+			static const uint16_t rlLineAt = symbol(dir, "rl_line");   // (the 48K's: the line drawn RQ_LAG late)
+			const int top = rlLineAt ? memAt(rlLineAt) : memAt(spanTopAt), lag = uint8_t(top - memAt(spanTopAt));
 			static const bool slots = symbol(dir, "rv_regs") != 0;   // (the 48K's: its slot's 30 bytes, ln_lo, ln_hi)
 			static const bool noCode = symbol(dir, "rcl") != 0 || slots;   // (the 48K's: no lines' code, the line's 30 bytes in rl_buf)
 			const uint16_t a = noCode && !slots ? 0 : uint16_t(memAt(uint16_t(lnLoAt + top)) | memAt(uint16_t(lnHiAt + top)) << 8);
@@ -949,7 +950,7 @@ int main(int argc, char **argv) {
 			for (int k = 1; k < 256 && (!noCode || slots); k++) {   // the lines whose code it took the place of
 				const int o = uint8_t(top + k);
 				if (lineLen[o] > 0 && a < lineAt[o] + lineLen[o] && lineAt[o] < a + std::max(n, 1)) {
-					youngestTaken = std::min(youngestTaken, k);
+					youngestTaken = std::min(youngestTaken, k + lag);
 					lineLen[o] = 0;
 					lineAt[o] = 0;
 				}

@@ -58,6 +58,12 @@ screen_attrs:
 ; black_row
 img_clear:
 	push hl
+	ld hl,RQ			; (rq's entries none)
+1:	ld (hl),0
+	ld a,l
+	add a,8
+	ld l,a
+	jr nz,1B
 	ld hl,ln_lo
 1:	ld (hl),low black_row
 	inc h
@@ -92,10 +98,41 @@ rv_next:
 	ld (rv_ptr),de
 	ret
 
-; The newest line's picture (push_line's; HL spent): drawn from its numbers (span_top) into
-; rl_buf, dithered by its place (its last 2 bits), then copied into the ring's next place
+; Each line's picture made RQ_LAG lines late, as it comes to row RV_TOP (the rows above it
+; never drawn): the ring's slots for the lines from RV_TOP down only. The newest line's colour
+; and decoration (their state the frame's: gone by then) kept for it in rq (RQ_LAG entries,
+; by the line's last 4 bits): its numbers (span_top's) the spans' 256 lines' own
+RQ		equ ATARI + $0580	; (16 x 8: made, its colour, pd_on, pd_byte, pd_width, pd_bitmap)
+RQ_V		equ ATARI + $04C8	; (rq_new 8, rq_col, rl_line)
+rq_new		equ RQ_V		; the newest line's entry (rq_make's)
+rq_col		equ RQ_V + 8		; the newest line's colour (the line before's for road_row $7F)
+rl_line		equ RQ_V + 9		; the line drawn (pncheck)
+RQ_LAG		equ RV_TOP
+	assert RQ_LAG == 16 && low RQ == $80
+
+; push_line's (HL spent): the newest line (span_top) into rq, the one RQ_LAG older drawn from
+; its numbers into rl_buf (dithered by its place: its last 2 bits), copied into the ring's
+; next place
 render_line:
-	RL_N
+	call rq_make
+	ld a,(span_top)
+	add a,RQ_LAG
+	ld (rl_line),a
+	call rq_at
+	ld a,(hl)
+	or a
+	jp z,rq_keep			; (none: the start's, the river cleared)
+	push hl
+	ld a,(rl_line)			; its numbers (RL_N's)
+	ld l,a
+	ld h,high eg_e1
+	ld de,rl_n
+	rept 8
+	ld a,(hl)
+	ld (de),a
+	inc h
+	inc e
+	endr
 	ld a,l				; its patterns: the edge's AA, 55 by its place (rl_banks: the
 	and 3				; bank's)
 	ld (rl_ph),a
@@ -104,14 +141,42 @@ render_line:
 	jr nc,1F
 	ld a,$55
 1:	ld (rl_edge),a
+	pop hl
+	push hl
+	ld a,(rl_n + 5)			; (224: rl_banks' edge's pattern)
+	cp 224
+	jr nz,2F
 	call rl_banks
-	ld de,rl_buf
+	jr 3F
+2:	inc l				; its colour (rq_make's): a new one's patterns (rl_cache)
+	ld a,(hl)
+	ld hl,rl_col
+	cp (hl)
+	call nz,rl_cache
+	call rl_banks.col
+3:	ld de,rl_buf
 	call rl_draw
-	ld a,(pd_on)			; a decoration's row on it: over it (pd_put)
+	pop hl
+	ld (hl),0
+	inc l
+	inc l
+	ld a,(hl)			; a decoration's row on it: over it (pd_put)
 	ld (rl_pd),a
 	or a
-	call nz,pd_put
-	ld a,(span_top)			; into the ring's next slot (rv_ptr): its address in ln_lo,
+	jr z,4F
+	inc l
+	ld a,(hl)
+	ld (pd_byte),a
+	inc l
+	ld a,(hl)
+	ld (pd_width),a
+	inc l
+	ld e,(hl)
+	inc l
+	ld d,(hl)
+	ld (pd_bitmap),de
+	call pd_put
+4:	ld a,(rl_line)			; into the ring's next slot (rv_ptr): its address in ln_lo,
 	ld l,a				; ln_hi
 	ld h,high ln_lo
 	ld de,(rv_ptr)
@@ -130,6 +195,78 @@ render_line:
 	dec (hl)
 	call z,rv_next
 cl_done:				; (the checks: a line made)
+	ld a,(span_top)
+	jr 5F
+rq_keep:
+	ld a,(span_top)			; the newest's entry (rq_new) in the drawn one's place
+5:	call rq_at
+	ex de,hl
+	ld hl,rq_new
+	ld bc,7
+	ldir
+	ret
+
+; The newest line's (span_top's) entry into rq_new: made, its colour (rl_banks', its state
+; now: road_row's, bank_colour's; none on a line of 224: the edge's), its decoration (pd_on
+; taken)
+rq_make:
+	RL_N
+	ld a,(rl_n + 5)
+	cp 224
+	jr z,.keep
+	ld a,(road_row)			; the road's by its row; past it the frame's on its first line,
+	cp $7F				; then the line before's
+	jr z,.prev
+	cp $7E
+	jr z,.past
+	or a
+	jp m,.green
+	ld e,a
+	ld d,0
+	ld hl,ROM_ROAD_COLOURS
+	add hl,de
+	ld a,(hl)
+	jr .set
+.past	ld a,$7F
+	ld (road_row),a
+.green	call bank_colour
+	jr .set
+.prev	ld a,(rq_col)
+.set	ld (rq_col),a
+.keep	ld hl,rq_new
+	ld (hl),1
+	inc l
+	ld (hl),a
+	inc l
+	ld a,(pd_on)
+	ld (hl),a
+	or a
+	ret z
+	xor a
+	ld (pd_on),a
+	inc l
+	ld a,(pd_byte)
+	ld (hl),a
+	inc l
+	ld a,(pd_width)
+	ld (hl),a
+	inc l
+	ld de,(pd_bitmap)
+	ld (hl),e
+	inc l
+	ld (hl),d
+	ret
+	assert high rq_new == high (rq_new + 7)
+
+; Line A's entry in rq: HL
+rq_at:
+	and RQ_LAG - 1
+	add a,a
+	add a,a
+	add a,a
+	add a,low RQ
+	ld l,a
+	ld h,high RQ
 	ret
 
 	include "lm_draw.asm"
@@ -140,8 +277,6 @@ cl_done:				; (the checks: a line made)
 ; $00, $22, $00, $88), the bank's the line's (pd_black, pd_bank, pd_edge: pd_init's); those
 ; off the river's 240 dots left out (pncheck's)
 pd_put:
-	xor a
-	ld (pd_on),a
 	ld a,(pd_width)			; r: (pd_bitmap - the first of its width) / its width
 	ld c,a
 	add a,a
@@ -908,7 +1043,8 @@ rv_regs:	db RV_N1
 		db 0
 RV_N		equ RV_N1 + RV_NG + RV_N0 + RV_LN + RV_AN
 	display "the lines' ring's slots: ",/D,RV_N
-	assert RV_N >= 162 && RV_NG > 0 && RV_N0 > 0	; (pncheck: a picture's line up to 161 old)
+	assert RV_N >= RIVER_LINES - RV_TOP + 2 && RV_NG > 0 && RV_N0 > 0	; (pncheck: a picture's line up to 161 old, the
+					; slots' from RQ_LAG old)
 	ifndef PN_NO_AY
 	align 16
 ay_shown:	ds AYR			; ay_one.asm's ay_out: the AY's registers on the chip
