@@ -1,7 +1,7 @@
 ; The 48K's colours (in colour: colour_on, the C key): the river's rows' attributes, ink black,
 ; the paper by the cells (as colour.asm's: the bank's AK_LAND, the road's AK_ROAD, a cell with
 ; water AK_WATER). By blocks of 8 lines (their numbers 8 k to 8 k + 7): each its middle line's
-; (8 k + AK_LINE) cells as that line is made (ak_make, rq_make's: its numbers rl_n, the frame's
+; (8 k + AK_LINE) cells as that line is made (ak_make, rq_make's: its numbers lq_n, the frame's
 ; road_row), kept as an entry of AK; a picture's character row cy (2-19) block rd_top / 8 + cy's
 ; (as the 128K's). Their attributes are put all at once before the picture, in the wait for
 ; the beam (ak_pre: so a frame before its dots), whole rows, in a picture whose blocks moved:
@@ -19,7 +19,7 @@ AK		equ $B800		; 32 entries of 8: the bank's colour, gap 1's first column and
 					; past its last, gap 2's (none: 0, 0), 1 if the same as block
 					; k + 1's
 
-; The newest line (span_top; rl_n its numbers): its block's entry, if its middle line
+; The newest line (span_top; lq_n its numbers): its block's entry, if its middle line
 ak_make:
 	ld a,(span_top)
 	ld b,a
@@ -30,7 +30,7 @@ ak_make:
 	and $F8
 	ld e,a
 	ld d,high AK			; DE: the entry
-	ld a,(rl_n + 5)			; the bank's: the road's by road_row (not on a flashing line)
+	ld a,(lq_n + 5)			; the bank's: the road's by road_row (not on a flashing line)
 	cp 224
 	ld c,AK_LAND
 	jr z,1F
@@ -41,30 +41,30 @@ ak_make:
 1:	ld a,c
 	ld (de),a
 	inc e
-	ld h,high rl_dots		; gap 1: from rl_n's clock to rl_n + 1's (an island's left
-	ld a,(rl_n)			; edge first, rl_n + 2 - 4)
+	ld h,high rl_dots		; gap 1: from lq_n's clock to lq_n + 1's (an island's left
+	ld a,(lq_n)			; edge first, lq_n + 2 - 4)
 	ld l,a
 	ld b,(hl)
-	ld a,(rl_n + 2)
+	ld a,(lq_n + 2)
 	cp $FF
-	ld a,(rl_n + 1)
+	ld a,(lq_n + 1)
 	jr z,2F
-	ld a,(rl_n + 2)
+	ld a,(lq_n + 2)
 	sub 4
 	ld c,a
-	ld a,(rl_n + 1)
+	ld a,(lq_n + 1)
 	cp c
 	jr c,2F
 	ld a,c
 2:	ld l,a
 	ld c,(hl)
 	call .gap
-	ld a,(rl_n + 2)			; gap 2: rl_n + 2's to rl_n + 3's (none: 0, 0)
+	ld a,(lq_n + 2)			; gap 2: lq_n + 2's to lq_n + 3's (none: 0, 0)
 	cp $FF
 	jr z,3F
 	ld l,a
 	ld b,(hl)
-	ld a,(rl_n + 3)
+	ld a,(lq_n + 3)
 	ld l,a
 	ld c,(hl)
 	call .gap
@@ -179,42 +179,29 @@ ak_pic:
 	ld (ak_e),a
 	ret
 
-; main_frame's, before its wait for the beam (HL its time / 26, from $8000: none; BC kept): the
-; picture's colours (ak_pic, ak_batch); HL the wait less their time (~20 a row put all of it,
-; ~2 one passed over), Z: none of it left
+; m48's, before a picture: its colours (ak_pic, ak_batch), their time in ih_wk (int48.asm: 16
+; ticks a unit, ~33 a row put)
 ak_pre:
-	push bc
-	push hl
 	call ak_pic
-	ld de,0
 	ld a,(ak_go)
 	or a
-	jr z,1F
+	ret z
 	call ak_batch
-	ld l,a				; (its rows put: 20 each, + 36)
+	ld l,a
 	ld h,0
-	add hl,hl
 	ld d,h
 	ld e,l
 	add hl,hl
 	add hl,hl
-	add hl,de
 	add hl,hl
-	ld de,0 + (RIVER_LINES - RV_TOP) / 8 * 2
+	add hl,hl
+	add hl,hl
 	add hl,de
-	ex de,hl
-1:	pop hl
-	pop bc
-	bit 7,h
-	jr nz,2F
-	or a
-	sbc hl,de
-	jr c,2F
-	ld a,h
-	or l
-	ret
-2:	ld hl,0
-	xor a
+	ld de,60
+	add hl,de
+	ld de,(ih_wk)
+	add hl,de
+	ld (ih_wk),hl
 	ret
 
 ; Every row's colours (rows 2-19, ak_go 1: not those the same as the one before; 2: all of
@@ -245,22 +232,16 @@ ak_batch:
 	ld a,(ak_cnt)
 	inc a
 	ld (ak_cnt),a
-	ld a,i				; (the interrupts off while SP is in the row: as they were)
-	push af
-	di
-	ld (ak_s2),sp			; the bank's colour all over
-	ld sp,hl
-	ld a,(de)
+	ld (ak_s2),sp			; the bank's colour all over (an INT in it: int48.asm's
+	ld sp,hl			; irq48, the 2 under SP 0)
+.p0	ld a,(de)
 	ld b,a
 	ld c,a
 	rept ROW_BYTES / 2
 	push bc
 	endr
 	ld sp,(ak_s2)
-	pop af
-	jp po,2F
-	ei
-2:	ld a,l
+.p1	ld a,l
 	sub ROW_BYTES
 	ld c,a				; C: column 0's
 	push de
@@ -313,3 +294,8 @@ ak_go:		db 0			; the picture's: 0 none, 1 by the runs, 2 all
 ak_e:		db 0			; the entry being put (its low byte)
 ak_s2:		dw 0
 ak_cnt:		db 0			; the rows put
+lq_n:		ds 8			; rq_make's: the newest line's numbers (rl_n m48's, render_line's)
+	assert high lq_n == high (lq_n + 7)
+rp_byte:	db 0			; m48's (rl_one's): its line's decoration for pd_put (pd_byte,
+rp_width:	db 0			; pd_width, pd_bitmap the game's frame's: rq_make's)
+rp_bitmap:	dw 0

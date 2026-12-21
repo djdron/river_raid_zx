@@ -60,16 +60,24 @@ screen_attrs:
 ; black_row
 img_clear:
 	push hl
+	ld hl,IH_LIMIT + 1		; (int48.asm: its frame long)
+	ld (ih_lng),hl
 	ld hl,AK			; (colour48.asm: the blocks' colours black, as their lines (black_row),
 1:	ld (hl),0			; whatever the screen's dots: ak_pre's a frame before them)
 	inc l
 	jr nz,1B
-	ld hl,RQ			; (rq's entries none)
+	ld hl,$4000			; (rq's entries none: rq_at's)
 1:	ld (hl),0
 	ld a,l
 	add a,8
 	ld l,a
-	jr nz,1B
+	cp RQ_N
+	jr c,1B
+	ld l,0
+	inc h
+	ld a,h
+	cp $48
+	jr c,1B
 	ld hl,ln_lo
 1:	ld (hl),low (black_row + RV_PAD)
 	inc h
@@ -104,30 +112,62 @@ rv_next:
 	ld (rv_ptr),de
 	ret
 
-; Each line's picture made RQ_LAG lines late, as it comes to row RV_TOP (the rows above it
-; never drawn): the ring's slots for the lines from RV_TOP down only. The newest line's colour
-; and decoration (their state the frame's: gone by then) kept for it in rq (RQ_LAG entries,
-; by the line's last 4 bits): its numbers (span_top's) the spans' 256 lines' own
-RQ		equ ATARI + $0580	; (16 x 8: made, its colour, pd_on, pd_byte, pd_width, pd_bitmap)
+; Each line's picture made RQ_LAG lines late or more, as it comes to row RV_TOP (the rows above
+; it never drawn): the ring's slots for the lines from RV_TOP down only; by m48 (main48.asm),
+; between its pictures (rl_catch: the game's frames in the INTs, none of this in them). The
+; newest line's colour and decoration (their state the frame's: gone by then) kept for it in
+; rq (RQ_N entries, by the line's last 6 bits: in the screen's rows 0-15, black, no sprite
+; there; line l's at $4000 + 256 (l / 8 mod 8) + 8 (l mod 8)): its numbers (span_top's) the
+; spans' 256 lines' own
+RQ_N		equ 64			; (64 x 8: made, its colour, pd_on, pd_byte, pd_width, pd_bitmap)
 RQ_V		equ ATARI + $04C8	; (rq_new 8, rq_col, rl_line)
 rq_new		equ RQ_V		; the newest line's entry (rq_make's)
 rq_col		equ RQ_V + 8		; the newest line's colour (the line before's for road_row $7F)
-rl_line		equ RQ_V + 9		; the line drawn (pncheck)
+rl_line		equ RQ_V + 9		; the line drawn last (rl_catch's; pncheck)
 RQ_LAG		equ RV_TOP
-	assert RQ_LAG == 16 && low RQ == $80
+	assert RQ_LAG == 16 && SP_TOP == RV_TOP
 
-; push_line's (HL spent): the newest line (span_top) into rq, the one RQ_LAG older drawn from
-; its numbers into rl_buf (dithered by its place: its last 2 bits), copied into the ring's
-; next place
+; push_line's (the game's frame): the newest line (span_top) into rq
 render_line:
 	call rq_make
 	ld a,(span_top)
-	add a,RQ_LAG
+	call rq_at
+	ex de,hl
+	ld hl,rq_new
+	ld bc,7
+	ldir
+	ret
+
+; m48's, between its pictures: the lines from the one after rl_line to the one RQ_LAG older than
+; the newest (span_top; a picture's frame ready: its rd_top, the ring's other slots its own), each from its numbers into rl_buf (dithered by its place: its last 2
+; bits), copied into the ring's next place; past RQ_N - RQ_LAG of them (the river cleared, a
+; new one from then on): the last alone
+rl_catch:
+	ld a,(pic_phase)		; (a picture's frame ready: none newer than its row RV_TOP's,
+	cp PIC_READY			; the ring's slots kept for its rows)
+	ld a,(rd_top)
+	jr z,1F
+	ld a,(span_top)
+1:	add a,RQ_LAG
+	ld c,a
+	ld a,(rl_line)
+	sub c
+	ret z
+	cp RQ_N - RQ_LAG + 1
+	jr c,2F
+	ld a,c
+	inc a
 	ld (rl_line),a
+2:	ld a,(rl_line)
+	dec a
+	ld (rl_line),a
+	call rl_one
+	jr rl_catch
+rl_one:
 	call rq_at
 	ld a,(hl)
 	or a
-	jp z,rq_keep			; (none: the start's, the river cleared)
+	ret z				; (none: the start's, the river cleared)
 	push hl
 	ld a,(rl_line)			; its numbers (RL_N's)
 	ld l,a
@@ -172,15 +212,15 @@ render_line:
 	jr z,4F
 	inc l
 	ld a,(hl)
-	ld (pd_byte),a
+	ld (rp_byte),a
 	inc l
 	ld a,(hl)
-	ld (pd_width),a
+	ld (rp_width),a
 	inc l
 	ld e,(hl)
 	inc l
 	ld d,(hl)
-	ld (pd_bitmap),de
+	ld (rp_bitmap),de
 	call pd_put
 4:	ld a,(rl_line)			; into the ring's next slot (rv_ptr): its address in ln_lo,
 	ld l,a				; ln_hi
@@ -199,24 +239,24 @@ render_line:
 	dec (hl)
 	call z,rv_next
 cl_done:				; (the checks: a line made)
-	ld a,(span_top)
-	jr 5F
-rq_keep:
-	ld a,(span_top)			; the newest's entry (rq_new) in the drawn one's place
-5:	call rq_at
-	ex de,hl
-	ld hl,rq_new
-	ld bc,7
-	ldir
 	ret
 
 ; The newest line's (span_top's) entry into rq_new: made, its colour (rl_banks', its state
 ; now: road_row's, bank_colour's; none on a line of 224: the edge's), its decoration (pd_on
 ; taken)
 rq_make:
-	RL_N
+	ld a,(span_top)			; its numbers (RL_N's, into lq_n: rl_n m48's)
+	ld l,a
+	ld h,high eg_e1
+	ld de,lq_n
+	rept 8
+	ld a,(hl)
+	ld (de),a
+	inc h
+	inc e
+	endr
 	call ak_make			; (colour48.asm: its block's colours, a middle line's)
-	ld a,(rl_n + 5)
+	ld a,(lq_n + 5)
 	cp 224
 	jr z,.keep
 	ld a,(road_row)			; the road's by its row; past it the frame's on its first line,
@@ -265,14 +305,21 @@ rq_make:
 
 ; Line A's entry in rq: HL
 rq_at:
-	and RQ_LAG - 1
-	add a,a
-	add a,a
-	add a,a
-	add a,low RQ
 	ld l,a
-	ld h,high RQ
+	and $38
+	rrca
+	rrca
+	rrca
+	or $40
+	ld h,a
+	ld a,l
+	and 7
+	add a,a
+	add a,a
+	add a,a
+	ld l,a
 	ret
+	assert RQ_N == 64
 
 	include "lm_draw.asm"
 ; A decoration's row over the line in rl_buf (render_line's): its bytes (pd_width from
@@ -282,7 +329,7 @@ rq_at:
 ; $00, $22, $00, $88), the bank's the line's (pd_black, pd_bank, pd_edge: pd_init's); those
 ; off the river's 240 dots left out (pncheck's)
 pd_put:
-	ld a,(pd_width)			; r: (pd_bitmap - the first of its width) / its width
+	ld a,(rp_width)			; r: (pd_bitmap - the first of its width) / its width
 	ld c,a
 	add a,a
 	add a,low ROM_DECO_BITMAP
@@ -293,7 +340,7 @@ pd_put:
 	ld e,(hl)
 	inc hl
 	ld d,(hl)
-	ld hl,(pd_bitmap)
+	ld hl,(rp_bitmap)
 	or a
 	sbc hl,de
 	ld b,0
@@ -320,7 +367,7 @@ pd_put:
 	ld e,$88
 5:	ld a,e
 	ld (pd_wpat),a
-	ld a,(pd_byte)			; X: 6 c - 2 (c odd) + 16 (none below 0)
+	ld a,(rp_byte)			; X: 6 c - 2 (c odd) + 16 (none below 0)
 	sub 5
 	ld c,a
 	ld l,a
@@ -339,9 +386,9 @@ pd_put:
 	dec hl
 	dec hl
 6:	ld (pd_x),hl
-	ld a,(pd_width)
+	ld a,(rp_width)
 	ld b,a
-	ld hl,(pd_bitmap)
+	ld hl,(rp_bitmap)
 .g	push bc
 	push hl
 	ld e,(hl)			; its masks (bits 7-2): black, bank, edge; the water the rest
@@ -623,8 +670,8 @@ pd_blk	ld a,(river_on)			; all black: its attributes (its rows kept)
 	ld (river_on),a
 	call river_attrs
 3:
-pd_pad	ld bc,PIC_BLACK_PAD / 26	; (made longer than a frame, so it passes the next INT as
-1:	dec bc				; the others do)
+pd_pad	ld bc,1				; (m48: none, the game's frames in the INTs)
+1:	dec bc
 	ld a,b
 	or c
 	jr nz,1B
@@ -757,6 +804,7 @@ rv_draw:
 	TM_HERE TM_SPRITES
 	pop hl
 	ld h,high spr_tab
+	call ih_spr			; (main48.asm: the INT far enough)
 	call spr_one
 	jr .loop
 .end	ld a,RIVER_LINES		; the rest, the plane
@@ -765,7 +813,10 @@ rv_draw:
 	ld hl,se_plane
 	ld a,(hl)
 	inc a
-	call nz,spr_one
+	jr z,1F
+	call ih_spr
+	call spr_one
+1:
 	pop iy
 	pop ix
 	ret
@@ -842,19 +893,19 @@ rv_rows:
 	inc l
 	ld a,l
 	ld (.lp + 1),a
-	ex de,hl
+.f2	ex de,hl			; (the labels: int48.asm's, an INT's 2 bytes under SP)
 	ld sp,hl			; its words 0-6 to bytes 0-13
+.g1	pop af
+.a1	pop bc
+.a2	pop de
+.a3	exx
+.a4	ex af,af'
 	pop af
-	pop bc
-	pop de
-	exx
-	ex af,af'
-	pop af
-	pop bc
-	pop de
-	pop hl
-	ld sp,iy
-	push hl
+.a6	pop bc
+.a7	pop de
+.a8	pop hl
+.a9	ld sp,iy
+.z1	push hl
 	push de
 	push bc
 	push af
@@ -866,18 +917,18 @@ rv_rows:
 	res 1,l				; words 7-14 (at +16: RV_PAD + 14) to bytes 14-29
 	set 4,l
 	ld sp,hl
+.b0	pop af
+.b1	pop bc
+.b2	pop de
+.b3	pop hl
+.b4	exx
+.b5	ex af,af'
 	pop af
-	pop bc
-	pop de
-	pop hl
-	exx
-	ex af,af'
-	pop af
-	pop bc
-	pop de
-	pop hl
-	ld sp,ix
-	push hl
+.b7	pop bc
+.b8	pop de
+.b9	pop hl
+.b10	ld sp,ix
+.z2	push hl
 	push de
 	push bc
 	push af
@@ -887,7 +938,7 @@ rv_rows:
 	push de
 	push bc
 	push af
-	inc ixh				; the next row (the screen's layout: 010y7y6 0y2y1y0, y5y4y3)
+.r1	inc ixh				; the next row (the screen's layout: 010y7y6 0y2y1y0, y5y4y3)
 	inc iyh
 	ld a,ixh
 	and 7
@@ -907,6 +958,7 @@ rv_rows:
 	ld iyh,a
 	jp .lp
 .done	ld sp,(rv_sp)
+.d1
 	ld (rv_ix),ix
 	ld (rv_iy),iy
 rv_band:				; (the checks: the band's rows drawn)
@@ -1052,8 +1104,10 @@ rv_regs:	db RV_N1
 		dw ATARI + $04E0
 		db 1
 		dw ATARI + $0560
+		db 4			; (rq's there before: rq_at's now)
+		dw ATARI + $0580
 		db 0
-RV_N		equ RV_N1 + RV_NG + RV_N0 + RV_LN + RV_AN + 5 + 3
+RV_N		equ RV_N1 + RV_NG + RV_N0 + RV_LN + RV_AN + 5 + 3 + 4
 	display "the lines' ring's slots: ",/D,RV_N
 	assert RV_N >= RIVER_LINES - RV_TOP + 2 && RV_NG > 0 && RV_N0 > 0	; (pncheck: a picture's line up to 161 old, the
 					; slots' from RQ_LAG old)

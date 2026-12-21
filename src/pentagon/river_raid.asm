@@ -156,6 +156,9 @@ restart:
 	ld a,$7E			; (no bridge yet: road_row past one)
 	ld (road_row),a
 	call start_attract		; frame 0: the attract mode starts, its first line
+	ifdef PN_48K
+	jp m48				; (main48.asm: the game's frames in the INTs)
+	endif
 	ei
 
 ; A picture each 2 frames, the interrupts off but at the HALT that waits for the INT the cycle
@@ -199,6 +202,7 @@ GF_OK		equ 32
 GF_BACK		equ 64
 GF_STAY		equ 255			; (two screens: past GF_TWOS, cycles of 2 for good)
 GF_TWOS		equ 8
+	ifndef PN_48K
 main_frame:
 	TM_COLOUR TM_IDLE		; (T: the wait for the INT black)
 	ei
@@ -252,19 +256,10 @@ pic_spr	ld de,-PIC_SPRITE / 26		; (pn_waits': a cycle of 1's more)
 	jr z,3F
 	ld b,a
 2:	add hl,de
-	ifdef PN_48K
-	jr nc,3F			; (HL from $8000: none left)
-	else
 	jr nc,4F
-	endif
 	djnz 2B
-3:
-	ifdef PN_48K
-	call ak_pre			; (colour48.asm: the colours, the wait less their time; Z: none)
-	else
-	ld a,h				; (none left: no wait, not 65536 of them)
+3:	ld a,h				; (none left: no wait, not 65536 of them)
 	or l
-	endif
 	jr z,4F
 6:	dec hl
 	ld a,h
@@ -285,6 +280,13 @@ pic_now	call pic_draw			; (render.asm)
 	ld a,1
 	ld (gf_due),a
 	jp main_frame
+	else
+main_frame:				; (the 48K's: m48 instead, main48.asm; the code shared with the
+.cycle					; others' cycles not run, these for it)
+pic_at:		ds 3
+pic_atb:	ds 3
+pic_spr:	ds 3
+	endif
 
 ; One of the game's frames (the Next's and TS-Conf's main_frame but their pictures)
 gf_a:
@@ -458,9 +460,13 @@ start:
 	inc a
 	ld (colour_on),a
 	ld (shown_scr),a
-	ld hl,ak_image			; the colours' code (colour48.asm) into the cartridge's data not
-	ld de,AK_CODE			; read
+	ld hl,ak_image			; the colours' code (colour48.asm), the pictures' (main48.asm)
+	ld de,AK_CODE			; into the cartridge's data not read
 	ld bc,ak_end - ak_image
+	ldir
+	ld hl,ih_image			; the INT's (int48.asm) into what only pn_init read
+	ld de,IH_CODE
+	ld bc,ih_end - ih_image
 	ldir
 	ifndef PN_NO_AY
 	ld hl,an_image			; the AY's noise's code (sound_ay_noise.asm) into the Atari's
@@ -477,10 +483,20 @@ AK_CODE		equ $B500		; (the cartridge's 6502 code past its road's colours ($B4E5-
 ak_image:				; road_row up to 19), its objects' colours: not read here)
 	disp AK_CODE
 	include "colour48.asm"
+	include "main48.asm"
 	ent
 ak_end:
 	assert ROM_ROAD_COLOURS + 20 <= AK_CODE && AK_CODE + ak_end - ak_image <= ROM_SHELL_SPEED
-	display "the colours' code: ",/D,ak_end - ak_image," bytes"
+	display "the colours' and pictures' code: ",/D,ak_end - ak_image," bytes, free ",/D,ROM_SHELL_SPEED - AK_CODE - (ak_end - ak_image)
+IH_CODE		equ ROM_LOGO_LETTERING
+M48_STACK	equ STACK_TOP - 96	; (m48's: the INT's frames' from STACK_TOP)
+ih_image:
+	disp IH_CODE
+	include "int48.asm"
+	ent
+ih_end:
+	assert IH_CODE + ih_end - ih_image <= ROM_TANK_START_X
+	display "the INT's code: ",/D,ih_end - ih_image," bytes, free ",/D,ROM_TANK_START_X - IH_CODE - (ih_end - ih_image)
 	ifndef PN_NO_AY
 ay_fntsc	equ RV_LOW		; (NTSC's, made by ay_tables but not used: the ring's slots
 					; there not yet)

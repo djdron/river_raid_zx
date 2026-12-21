@@ -57,12 +57,16 @@ ds_obj:
 	sub $44
 	cp 220
 	jr nc,.above
-	sub RIVER_FIRST
+	sub RIVER_FIRST + SP_TOP	; (SP_TOP: the 48K's rows above RV_TOP left out too)
+	if SP_TOP
+	jr nc,.in0
+	else
 	jr nc,.in
+	endif
 	neg
 	jr .skip
 .above	neg
-	add a,RIVER_FIRST
+	add a,RIVER_FIRST + SP_TOP
 .skip	cp b
 	jr nc,.off
 	ld h,a
@@ -73,6 +77,9 @@ ds_obj:
 	add a,h
 	ld ixl,a
 	xor a
+	if SP_TOP
+.in0	add a,SP_TOP
+	endif
 .in	cp RIVER_LINES			; (below the river: off)
 	jr nc,.off
 	ld h,a				; none past the river's last

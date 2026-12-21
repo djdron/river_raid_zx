@@ -13,6 +13,11 @@
 ; tank by its mask.
 
 SE_ROW		equ 0
+	ifdef PN_48K
+SP_TOP		equ RV_TOP		; (the 48K's: rows 0-15 the ring's slots, never a sprite's)
+	else
+SP_TOP		equ 0
+	endif
 SE_ROWS		equ 1
 SE_COL		equ 2
 SE_LO		equ 3
@@ -202,12 +207,16 @@ sp_set:
 	ld a,d				; the first row on the river: rows left out above it
 	cp 220
 	jr nc,.above
-	sub RIVER_FIRST
+	sub RIVER_FIRST + SP_TOP	; (SP_TOP: the 48K's rows above RV_TOP left out too)
+	if SP_TOP
+	jr nc,.in0
+	else
 	jr nc,.in
+	endif
 	neg
 	jr .skip
 .above	neg
-	add a,RIVER_FIRST
+	add a,RIVER_FIRST + SP_TOP
 .skip	cp b
 	jr nc,.off
 	ld c,a				; (so many rows: the rows' on)
@@ -218,6 +227,9 @@ sp_set:
 	add a,c
 	ld l,a
 	xor a
+	if SP_TOP
+.in0	add a,SP_TOP
+	endif
 .in	cp RIVER_LINES			; (below the river: off)
 	jr nc,.off
 	ld (ix + SE_ROW),a
