@@ -1179,6 +1179,14 @@ int main(int argc, char **argv) {
 			}
 			if (ihAt) {   // (the 48K's INT: irq48, ih_nest each frame; its length; the frames with none, the PC at their start)
 				const uint16_t p = comp->cpu->regPC;
+				if (std::getenv("PNBANDS")) {   // rv_draw's bands: rv_rows' calls (rows from rv_r1 to A) a picture, their rows
+					static const uint16_t rr = symbol(dir, "rv_rows"), r1 = symbol(dir, "rv_r1"), pd = symbol(dir, "pic_draw"), so = symbol(dir, "spr_one");
+					struct B { long hb[40] = {}, hr[200] = {}, pics = 0, bands = 0, rows = 0, spr = 0; ~B() { if (!pics) return; std::printf("PNBANDS: %ld pictures, %.1f bands a picture (with rows), %.1f sprites, %.1f rows a band\nbands a picture:", pics, double(bands) / pics, double(spr) / pics, double(rows) / bands); for (int i = 0; i < 40; i++) if (hb[i]) std::printf(" %d: %ld", i, hb[i]); std::printf("\nrows a band:"); for (int i = 0; i < 200; i++) if (hr[i]) std::printf(" %d: %ld", i, hr[i]); std::printf("\n"); } };
+					static B b; static int cur = -1;
+					if (p == pd) { if (cur >= 0) b.hb[cur < 39 ? cur : 39]++; cur = 0; b.pics++; }
+					if (p == so) b.spr++;
+					if (p == rr && cur >= 0) { const int n = int(comp->cpu->regA) - int(memAt(r1)); if (n > 0) { cur++; b.bands++; b.rows += n; b.hr[n < 199 ? n : 199]++; } }
+				}
 				{   // PNSPRT: the ticks in the sprites' code, in ih_spr's waits (its .ahead loop, rv_rows apart), in the rows ahead
 					static const uint16_t s0 = symbol(dir, "spr_one"), s1 = symbol(dir, "spr_draw7_end"), d0 = symbol(dir, "spr_draw7"), w0 = symbol(dir, "ih_spr.ahead"), w1 = symbol(dir, "ih_tab"), i0 = symbol(dir, "ih_spr");
 					struct T { long long spr = 0, wait = 0, calc = 0, n = 0; long long last = -1; int cat = 0; uint16_t spMin = 0xFFFF; ~T() { if (std::getenv("PNSPRT") && n) std::printf("PNSPRT over %lld frames: sprites %lld ticks a frame; SP down to %04X\n", n, spr / n, spMin); } };
