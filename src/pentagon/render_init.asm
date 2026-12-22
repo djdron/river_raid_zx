@@ -10,23 +10,22 @@ screens_init:
 	ld bc,6144 - 1
 	ld (hl),0
 	ldir
+	ret
 ; (the Robik's: a cell's first half-dot in the colours before it, column 0's those of column
-; 20: its dots on there, black's ink under the water's and the panel's) column 0 of rows 16-191,
-; column 31 of the panel's rows (160-191; its column 30 white paper, black ink) all dots on:
-; black on black on the others
+; 20, column 31's those of column 30: their dots on there, the ink black under the water, the
+; banks, the panel) columns 0 and 31 of rows 16-191 all dots on: black on black on the others.
+; The start's last (its tables made in the screen before it); int48.asm's repairs keep them
+scr_edges:
 	ld hl,$4000 + 32 * (16 / 8)
 	ld b,192 - 16
 1:	ld (hl),$FF
-	ld a,b
-	cp 192 - 160 + 1
-	jr nc,2F
 	ld a,l
 	or 31
 	ld l,a
 	ld (hl),$FF
 	and $E0
 	ld l,a
-2:	inc h				; the next row
+	inc h				; the next row
 	ld a,h
 	and 7
 	jr nz,3F

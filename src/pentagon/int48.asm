@@ -77,6 +77,18 @@ irq48:
 	ld (hl),a
 	inc hl
 	ld (hl),a
+	ld a,l				; (the row's first half done: column 0's and the column 31
+	and 31				; before it, all their dots on: scr_edges'; row 8's a slot's)
+	jr nz,.go
+	dec (hl)
+	dec hl
+	ld a,l
+	cp $3F
+	jr nz,1F
+	ld a,h
+	cp $40
+	jr z,.go
+1:	dec (hl)
 	jr .go
 .row2	ld a,(rv_rows.lp + 1)		; (the row's line: the one before rv_rows.lp's, once it is
 	dec a				; written in the row; before that: the one before)

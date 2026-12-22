@@ -1604,6 +1604,13 @@ int main(int argc, char **argv) {
 				if (comp->vid->brdcol != last) { last = comp->vid->brdcol; std::fprintf(bf, "%lld %d\n", comp->tickTotal, last); }
 				if (on(pc, irqB, bankNow)) std::fprintf(bf, "I %lld\n", comp->tickTotal);
 			}
+			if (std::getenv("PNEDGES") && curFrame > 50) {   // columns 0 and 31 of rows 16-191 all dots on (scr_edges'), each frame's end: those off
+				static long bad = 0, frames = 0; static int lastF = -1, rep = 0; static bool reg = false;
+				if (curFrame != lastF) { lastF = curFrame; frames++;
+					for (int y = 16; y < 192; y++) { const uint16_t ad = uint16_t(0x4000 | ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2));
+						for (int c : {0, 31}) if (readZ80(comp, uint16_t(ad + c)) != 0xFF) { bad++; if (rep < 10) { std::printf("PNEDGES frame %d row %d column %d: %02X\n", curFrame, y, c, readZ80(comp, uint16_t(ad + c))); rep++; } } } }
+				if (!reg) { reg = true; std::atexit([] { std::printf("PNEDGES: %ld bytes off over %ld frames\n", bad, frames); }); }
+			}
 			if (std::getenv("PNROW160")) {   // any change of row 160's dots ($5080-$509F) or row 159's ($5760-$577F) after the start, the PC
 				static uint8_t last[64]; static bool init = false; static int nrep = 0; static long chg = 0;
 				for (int i = 0; i < 64; i++) { const uint16_t ad = uint16_t((i < 32 ? 0x5080 : 0x5760 - 32) + i); const uint8_t v = uint8_t(readZ80(comp, ad));

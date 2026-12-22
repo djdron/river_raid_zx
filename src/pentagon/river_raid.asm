@@ -449,6 +449,7 @@ start:
 	xor a				; (the lines' colour's patterns: rl_banks)
 	call rl_cache
 	call rv_init			; (render48.asm: the lines' ring)
+	call scr_edges			; (render_init.asm: the screen's tables made over)
 	RND_START
 	ld a,1				; PAL
 	ld (tv_pal),a
@@ -608,6 +609,7 @@ start:
 	B4_CALL at_make_rows
 	endif
 	B4_CALL at_clear
+	call scr_edges			; (render_init.asm: the screen's tables made over)
 	RND_START
 	ld a,1				; PAL: the Pentagon's frame is 50 Hz
 	ld (tv_pal),a
