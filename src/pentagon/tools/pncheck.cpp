@@ -1164,6 +1164,13 @@ int main(int argc, char **argv) {
 			compExec(comp);
 			if (sprOn && comp->cpu->regPC == sdOnAt) sprEntryEnd();
 			if (ayJit && comp->cpu->regPC == ayFrameAt && (comp->mem->map[0xC0].num >> 6) == kGameBank) ayTimes.push_back(comp->tickTotal);
+			if (std::getenv("PNSNDT")) {   // PNSNDT: ay_frame to ay_out (the sound's sums), ay_out to step_done (its registers out)
+				static const uint16_t f0 = symbol(dir, "ay_frame"), o0 = symbol(dir, "ay_out"), sd = symbol(dir, "step_done");
+				static long long t0 = -1, t1 = -1, n = 0, s1 = 0, s2 = 0, m1 = 0, m2 = 0; const uint16_t pc = comp->cpu->regPC;
+				if (pc == f0) t0 = comp->tickTotal;
+				else if (pc == o0 && t0 >= 0) t1 = comp->tickTotal;
+				else if (pc == sd && t0 >= 0 && t1 >= 0) { const long long a1 = t1 - t0, a2 = comp->tickTotal - t1; s1 += a1; s2 += a2; m1 = std::max(m1, a1); m2 = std::max(m2, a2); if (++n % 3000 == 0) std::printf("the sound: its sums %lld on average (up to %lld), out %lld (up to %lld)\n", s1 / n, m1, s2 / n, m2); t0 = t1 = -1; }
+			}
 			if (const char *ad = std::getenv("PNAYDUMP")) {   // PNAYDUMP=file: the AY's registers 0-13 as the chip has them after each of the game's frames (step_done), its clock
 				static FILE *af = std::fopen(ad, "w"); static const uint16_t sdAt = symbol(dir, "step_done");
 				if (comp->cpu->regPC == sdAt && comp->ts && comp->ts->chipA) { for (int i = 0; i < 14; i++) std::fprintf(af, "%02X ", comp->ts->chipA->reg[i]); std::fprintf(af, "%.4f\n", comp->ts->chipA->frq); }
