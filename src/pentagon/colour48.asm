@@ -216,7 +216,7 @@ ak_batch:
 	ld a,(ak_e)
 	ld e,a
 	ld d,high AK			; DE: the row's block's entry (before row 2's)
-	ld hl,$5800 + 32 * (RV_TOP / 8) + SCREEN_COL + ROW_BYTES	; HL: the row's attributes' end
+	ld hl,$5800 + 32 * (RV_TOP / 8) + SCREEN_COL	; HL: the row's attributes
 	ld b,0 + (RIVER_LINES - RV_TOP) / 8
 .row	ld a,e
 	add a,8
@@ -232,27 +232,21 @@ ak_batch:
 	or a
 	jr nz,.skip
 1:	push bc
+	push de
+	push hl
 	ld a,(ak_cnt)
 	inc a
 	ld (ak_cnt),a
-	ld (ak_s2),sp			; the bank's colour all over (an INT in it: int48.asm's
-	ld sp,hl			; irq48, the 2 under SP 0)
-.p0	ld a,(de)
-	ld b,a
-	ld c,a
-	rept ROW_BYTES / 2
-	push bc
-	endr
-	ld sp,(ak_s2)
-.p1	ld a,l
-	sub ROW_BYTES
-	ld c,a				; C: column 0's
-	push de
-	call .gap			; the gaps' water
-	call .gap
-	ld a,c				; (the row's end again)
-	add a,ROW_BYTES
-	ld l,a
+	ld a,(de)			; each cell once, left to right, as it will stay (the beam
+	ld (.bk + 1),a			; on the row as it is put: never the bank's colour on the
+	ld c,0				; water, a frame's stripe): the bank to gap 1, its water, the
+	call .bk			; bank to gap 2, its water, the bank to the row's end
+	call .wt
+	call .bk
+	call .wt
+	ld a,ROW_BYTES
+	call .bk2
+	pop hl
 	pop de
 	pop bc
 .skip	ld a,l
@@ -263,17 +257,26 @@ ak_batch:
 3:	djnz .row
 	ld a,(ak_cnt)
 	ret
-; the next gap (DE + 1, + 2: its first column, past its last) water
-.gap	inc e
-	ld a,(de)
+.p0					; (int48.asm's irq48: none of SP's here now)
+.p1
+; C the column so far, DE the entry's byte before the next gap's column: from C to it the bank
+; (.bk), the water (.wt); .bk2: to A
+.wt	ld a,AK_WATER
+	jr 1F
+.bk	ld a,0
+1:	ld (.wa + 1),a
 	inc e
-	ld b,a
-	add a,c
-	ld l,a
 	ld a,(de)
-	sub b
+	jr 2F
+.bk2	ld b,a
+	ld a,(.bk + 1)
+	ld (.wa + 1),a
+	ld a,b
+2:	ld b,a
+	sub c
 	ret z
 	ret c
+	ld c,b
 	add a,a				; (its cells' code: 2 bytes each, from the end)
 	neg
 	add a,low (ak_wfill + 2 * ROW_BYTES)
@@ -282,9 +285,9 @@ ak_batch:
 	adc a,0
 	dec a				; (borrow by the neg: NEG's carry set)
 	ld (.wc + 2),a
-	ld a,AK_WATER
+.wa	ld a,0
 .wc	jp 0
-; ROW_BYTES cells water from HL (.gap's way in: 2 bytes a cell, back to .gap's caller)
+; ROW_BYTES cells of A from HL (ak_batch's way in: 2 bytes a cell, back to its caller)
 ak_wfill:
 	rept ROW_BYTES
 	ld (hl),a
@@ -295,7 +298,6 @@ ak_wfill:
 ak_k:		db $FF			; the block rd_top / 8 the attributes are for ($FF: none)
 ak_go:		db 0			; the picture's: 0 none, 1 by the runs, 2 all
 ak_e:		db 0			; the entry being put (its low byte)
-ak_s2:		dw 0
 ak_cnt:		db 0			; the rows put
 lq_n		equ RQ_V + 10		; rq_make's: the newest line's numbers (rl_n m48's, render_line's;
 	assert high lq_n == high (lq_n + 7)	; the Atari's RAM's free bytes past rq_new, rq_col, rl_line)
