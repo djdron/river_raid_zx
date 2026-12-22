@@ -804,11 +804,14 @@ rv_draw:
 	ld a,l
 	add a,SE_SIZE
 	ld (rv_on),a
-.draw	ld a,(hl)			; the rows to its last (+ 1), it (none all above RV_TOP)
-	inc l
-	add a,(hl)
+.draw	ld a,(hl)			; the rows to its last (+ 1), it (none all above RV_TOP; none
+	inc l				; past the river's last: the tank's, sp_tank's a row down,
+	add a,(hl)			; up to RIVER_LINES + 1)
 	dec l
-	cp RV_TOP + 1
+	cp RIVER_LINES + 1
+	jr c,1F
+	ld a,RIVER_LINES
+1:	cp RV_TOP + 1
 	jr c,.loop
 	push hl
 	call rv_rows

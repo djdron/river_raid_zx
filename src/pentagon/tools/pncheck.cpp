@@ -316,6 +316,7 @@ public:
 			if (speed_ == 1) stick &= ~0x01;
 			else if (speed_ == 2) stick &= ~0x02;
 		}
+		if (std::getenv("PNUP")) stick = uint8_t((stick | 0x03) & ~0x01);   // PNUP: the stick up (full speed) all the time
 		in.stick[0] = in.stick[1] = stick;
 		const bool fire = stress || (!depot_ && rnd() % 4 != 0);
 		in.trigger[0] = in.trigger[1] = fire;
@@ -559,6 +560,17 @@ int runTape(int argc, char **argv) {
 		// PNTURBO with the tape: the turbo on once the cartridge is loaded (lt_install), as a
 		// loading trapped at any speed leaves it; ROM loading itself needs 3.5 MHz here
 		if (!flash && kTurbo > 1 && ram8 && pc == ltAt && comp->frqMul == 1) { compSetTurbo(comp, kTurbo); std::printf("frame %ld: the turbo x%d\n", fr, kTurbo); }
+		if (const char *dbf = std::getenv("PNRVDBG"); dbf && fr >= std::atol(dbf) - 1 && fr <= std::atol(dbf)) {   // rv_rows' calls, gf48's, img_clear's, pic_draw's around a frame
+			static const uint16_t rr = symbol(dir, "rv_rows"), g = symbol(dir, "gf48"), ic = symbol(dir, "img_clear"), pd = symbol(dir, "pic_draw"), r1 = symbol(dir, "rv_r1"), rt = symbol(dir, "rd_top"), lp = uint16_t(symbol(dir, "rv_rows.lp") + 1), dd = symbol(dir, "display_done"), ps = symbol(dir, "pic_phase"), go = symbol(dir, "m48.go");
+			if (pc == rr || pc == g || pc == ic || pc == pd || pc == dd)
+				std::printf("  frame %ld +%lld: HL %04X [%02X %02X %02X %02X] %s A %02X rv_r1 %02X rd_top %02X lp %02X phase %02X\n", fr, comp->tickTotal - fr * frameTicks, comp->cpu->regHL, readZ80(comp, comp->cpu->regHL), readZ80(comp, uint16_t(comp->cpu->regHL + 1)), readZ80(comp, uint16_t(comp->cpu->regHL + 2)), readZ80(comp, uint16_t(comp->cpu->regHL + 3)), pc == rr ? "rv_rows" : pc == g ? "gf48" : pc == ic ? "img_clear" : pc == pd ? "pic_draw" : "display_done", comp->cpu->regA, readZ80(comp, r1), readZ80(comp, rt), readZ80(comp, lp), readZ80(comp, ps));
+			(void)go;
+		}
+		if (std::getenv("PNROW160") && shows) {   // (the tape's: row 160's dots changed after the first picture, the PC)
+			static uint8_t last[32]; static bool init = false; static int nrep = 0;
+			for (int i = 0; i < 32; i++) { const uint8_t v = uint8_t(readZ80(comp, uint16_t(0x5080 + i))); if (init && v != last[i] && nrep < 20) { std::printf("PNROW160 %04X: %02X -> %02X at PC %04X, frame %ld (SP %04X)\n", 0x5080 + i, last[i], v, pc, fr, comp->cpu->regSP); nrep++; } last[i] = v; }
+			init = true;
+		}
 		if (const char *shot = std::getenv("PNTAPSHOT")) {   // PNTAPSHOT=prefix: the screen shown every 100 frames, prefix<frame>_b<border>.ppm (PNTAPSTEP, PNTAPFROM)
 			static long last = -1;
 			static const long step = std::getenv("PNTAPSTEP") ? std::atol(std::getenv("PNTAPSTEP")) : 100;   // PNTAPSTEP=n: every n frames,
@@ -1179,12 +1191,33 @@ int main(int argc, char **argv) {
 			}
 			if (ihAt) {   // (the 48K's INT: irq48, ih_nest each frame; its length; the frames with none, the PC at their start)
 				const uint16_t p = comp->cpu->regPC;
+				if (std::getenv("PNEDGE")) {   // the rows 156-161 as the beam reads them (the 48K's: line y at 14336 + 224 y after the INT): their dots, colours
+					static long long seen[6] = {}; static long hits[6] = {}, frames = 0; static bool reg = false; static long lastF = -1;
+					static std::vector<std::string> keep;
+					const long long t = comp->tickTotal % kFrameTicks, fr = comp->tickTotal / kFrameTicks;
+					if (fr != lastF) { lastF = long(fr); frames++; for (int i = 0; i < 6; i++) seen[i] = 0; }
+					for (int i = 0; i < 6; i++) {
+						const int y = 156 + i; const long long ty = 14336 + 224LL * y;
+						if (!seen[i] && t >= ty) { seen[i] = 1;
+							const uint16_t bm = uint16_t(0x4000 | ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2)), at = uint16_t(0x5800 + (y >> 3) * 32);
+							int bad = 0; std::string line; for (int c = 1; c < 31; c++) { const int b = memAt(uint16_t(bm + c)), a = memAt(uint16_t(at + c)); if (y >= 160 && b) bad = 1; if (y < 160 && (a & 0x38) == (memAt(uint16_t(0x5800 + 20 * 32 + c)) & 0x38) && b && ((a >> 3) & 7) != ((a & 7))) {} char h[8]; std::snprintf(h, sizeof h, "%02X/%02X ", b, a); line += h; }
+							if (bad) { hits[i]++; if (keep.size() < 6) keep.push_back("frame " + std::to_string(fr) + " row " + std::to_string(y) + " PC " + std::to_string(comp->cpu->regPC) + ": " + line); }
+						}
+					}
+					if (!reg) { reg = true; std::atexit([] { std::printf("PNEDGE over %ld frames: rows 160-161 with dots as the beam read them: %ld, %ld\n", frames, hits[4], hits[5]); for (auto &k : keep) std::printf("  %s\n", k.c_str()); }); }
+				}
 				if (std::getenv("PNBANDS")) {   // rv_draw's bands: rv_rows' calls (rows from rv_r1 to A) a picture, their rows
 					static const uint16_t rr = symbol(dir, "rv_rows"), r1 = symbol(dir, "rv_r1"), pd = symbol(dir, "pic_draw"), so = symbol(dir, "spr_one");
-					struct B { long hb[40] = {}, hr[200] = {}, pics = 0, bands = 0, rows = 0, spr = 0; ~B() { if (!pics) return; std::printf("PNBANDS: %ld pictures, %.1f bands a picture (with rows), %.1f sprites, %.1f rows a band\nbands a picture:", pics, double(bands) / pics, double(spr) / pics, double(rows) / bands); for (int i = 0; i < 40; i++) if (hb[i]) std::printf(" %d: %ld", i, hb[i]); std::printf("\nrows a band:"); for (int i = 0; i < 200; i++) if (hr[i]) std::printf(" %d: %ld", i, hr[i]); std::printf("\n"); } };
+					struct B { long hb[40] = {}, hr[200] = {}, pics = 0, bands = 0, rows = 0, spr = 0, srows = 0; ~B() { if (!pics) return; std::printf("PNBANDS: %ld pictures, %.1f bands a picture (with rows), %.1f sprites (%.1f rows), %.1f rows a band\nbands a picture:", pics, double(bands) / pics, double(spr) / pics, double(srows) / pics, double(rows) / bands); for (int i = 0; i < 40; i++) if (hb[i]) std::printf(" %d: %ld", i, hb[i]); std::printf("\nrows a band:"); for (int i = 0; i < 200; i++) if (hr[i]) std::printf(" %d: %ld", i, hr[i]); std::printf("\n"); } };
 					static B b; static int cur = -1;
 					if (p == pd) { if (cur >= 0) b.hb[cur < 39 ? cur : 39]++; cur = 0; b.pics++; }
-					if (p == so) b.spr++;
+					if (p == pd) {   // the sprites on one row at once: their most a picture
+						static const uint16_t st = symbol(dir, "spr_tab"); static long hov[17] = {}, rowsAt[17] = {}; static long np = 0; static bool reg = false;
+						int cnt[256] = {}; for (int e = 0; e < 16; e++) { const uint16_t at = uint16_t(st + 8 * e); const int r = memAt(at), n = memAt(uint16_t(at + 1)); if (r == 0xFF) continue; for (int y = r; y < r + n && y < 256; y++) if (y >= 16 && y < 160) cnt[y]++; }
+						int mx = 0; for (int y = 0; y < 256; y++) { if (cnt[y] > mx) mx = cnt[y]; rowsAt[cnt[y] < 16 ? cnt[y] : 16]++; } hov[mx]++; np++;
+						if (!reg) { reg = true; std::atexit([] { std::printf("PNBANDS: the most sprites on one row, pictures:"); for (int i = 0; i < 17; i++) if (hov[i]) std::printf(" %d: %ld", i, hov[i]); std::printf("\nrows with n sprites:"); for (int i = 1; i < 17; i++) if (rowsAt[i]) std::printf(" %d: %ld", i, rowsAt[i]); std::printf("\n"); }); }
+					}
+					if (p == so) { b.spr++; b.srows += memAt(uint16_t(comp->cpu->regHL + 1)); }
 					if (p == rr && cur >= 0) { const int n = int(comp->cpu->regA) - int(memAt(r1)); if (n > 0) { cur++; b.bands++; b.rows += n; b.hr[n < 199 ? n : 199]++; } }
 				}
 				{   // PNSPRT: the ticks in the sprites' code, in ih_spr's waits (its .ahead loop, rv_rows apart), in the rows ahead
@@ -1571,6 +1604,14 @@ int main(int argc, char **argv) {
 				if (comp->vid->brdcol != last) { last = comp->vid->brdcol; std::fprintf(bf, "%lld %d\n", comp->tickTotal, last); }
 				if (on(pc, irqB, bankNow)) std::fprintf(bf, "I %lld\n", comp->tickTotal);
 			}
+			if (std::getenv("PNROW160")) {   // any change of row 160's dots ($5080-$509F) or row 159's ($5760-$577F) after the start, the PC
+				static uint8_t last[64]; static bool init = false; static int nrep = 0; static long chg = 0;
+				for (int i = 0; i < 64; i++) { const uint16_t ad = uint16_t((i < 32 ? 0x5080 : 0x5760 - 32) + i); const uint8_t v = uint8_t(readZ80(comp, ad));
+					if (init && v != last[i] && curFrame > 200 && ad < 0x5100) { chg++; if (nrep < 30) { std::printf("PNROW160 %04X: %02X -> %02X at PC %04X (before %04X), frame %d\n", ad, last[i], v, pc, pc0, curFrame); nrep++; } }
+					last[i] = v; }
+				init = true;
+				static bool reg = false; if (!reg) { reg = true; std::atexit([] { std::printf("PNROW160: %ld changes\n", chg); }); }
+			}
 			if (const char *w = std::getenv("PNWATCH")) {   // PNWATCH=hex: each change of that byte, the PC before it
 				static const uint16_t wa = uint16_t(std::strtoul(w, nullptr, 16)); static int wv = -1; static int wn = 0;
 				const int v = readZ80(comp, wa); if (v != wv && wn < 40) { std::printf("PNWATCH %04X: %02X -> %02X at PC %04X (before %04X), frame %d\n", wa, wv & 0xFF, v, pc, pc0, curFrame); wn++; } wv = v; }
@@ -1624,6 +1665,9 @@ int main(int argc, char **argv) {
 			const int tr = readZ80(comp, t), tn = readZ80(comp, uint16_t(t + 1)); if (tr == 0xFF) return false;
 			for (uint16_t e = uint16_t(symbol(dir, "se_objs")); e < t; e += 8) { const int r = readZ80(comp, e), n = readZ80(comp, uint16_t(e + 1)); if (r != 0xFF && r < tr + tn && tr < r + n) return true; }
 			return false; };
+		if (const char *vs = std::getenv("PNVID")) {   // PNVID=from: the emulator's own picture (scrimg, by the beam) each frame from it on, /tmp/vid<frame>.raw (bytesPerLine a line)
+			if (f >= std::atol(vs) && f < std::atol(vs) + (std::getenv("PNVIDN") ? std::atol(std::getenv("PNVIDN")) : 1)) { FILE *o = std::fopen(("/tmp/vid" + std::to_string(f) + ".raw").c_str(), "wb"); std::fwrite(scrimg, 1, size_t(bytesPerLine) * 700, o); std::fclose(o); std::printf("PNVID %ld: bytesPerLine %d\n", long(f), bytesPerLine); }
+		}
 		if (const char *shot = std::getenv("PNSHOT"); shot && f % (std::getenv("PNSHOTN") ? std::atoi(std::getenv("PNSHOTN")) : 100) == 0 && (!std::getenv("PNSHOTTANK") || tankOver())) {   // PNSHOT=prefix: the screen shown every PNSHOTN frames (100), prefix<frame>.ppm
 			static const uint16_t at7 = symbol(dir, "pn_7ffd");
 			writeScreen(ram, at7 && (readZ80(comp, at7) & 8) ? 7 : 5, (std::string(shot) + std::to_string(f) + ".ppm").c_str());
