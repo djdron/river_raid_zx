@@ -61,14 +61,40 @@
 	dec l
 	endr
 	inc h
+	ifdef PN_48K			; (the 48K's: IYH, IYL for B, C; the next row read by .rd)
+	dec iyh
+	jp nz,.rd
+	else
 	djnz lbl
+	endif
 	jp .nx
+	endm
+; (the 48K's: no POP, the interrupts on: a row's first 2 bytes into E, D from BC by .rd, then
+; its code: IX)
+	macro SP_POPDE
+	ifndef PN_48K
+	pop de
+	endif
+	endm
+	ifdef PN_48K
+TK_SPO		equ 2			; (.tksp's: its operand, the tank's picture)
+	else
+TK_SPO		equ 1
+	endif
+	macro SP_THIRD
+	ifdef PN_48K
+	ld a,(bc)
+	inc bc
+	else
+	dec sp
+	pop af
+	endif
 	endm
 ; a single's row (2 bytes by POP: E the left, D the right) moved right by n (0..7) by op into
 ; the screen (HL): its 16 dots with a third byte turned (E, D, A), right (n < 5: O0 E, O1 D, O2
 ; A) or left by 8 - n (A, E, D), the next row at lbl while there are
 	macro SP_ROW2 op, n, lbl
-	pop de
+	SP_POPDE
 	if n
 	xor a
 	if n < 5
@@ -124,7 +150,7 @@
 ; into the screen (HL), 4 bytes: its first 2 as a single's (AF' keeps the third's part), then
 ; the third, the next row at lbl while there are
 	macro SP_ROW3 n, lbl
-	pop de
+	SP_POPDE
 	if n == 0
 	ld a,e
 	or (hl)
@@ -134,8 +160,7 @@
 	or (hl)
 	ld (hl),a
 	inc l
-	dec sp
-	pop af
+	SP_THIRD
 	or (hl)
 	ld (hl),a
 	SP_NEXT 2, lbl
@@ -156,8 +181,7 @@
 	or (hl)
 	ld (hl),a
 	inc l
-	dec sp
-	pop af				; (the third)
+	SP_THIRD			; (the third)
 	ld e,a
 	xor a
 	rept n
@@ -184,8 +208,7 @@
 	or (hl)
 	ld (hl),a
 	inc l
-	dec sp
-	pop af				; (the third)
+	SP_THIRD			; (the third)
 	ld e,0
 	rept 8 - n
 	add a,a
@@ -206,7 +229,7 @@
 	endm
 
 	ifdef PN_48K
-; HL's entry (on) alone, the interrupts off (render48.asm's rv_draw)
+; HL's entry (on) alone, the interrupts on (render48.asm's rv_draw; its pictures read without POP)
 spr_one:
 	ld (sd_sp),sp
 	ld a,l
@@ -416,7 +439,9 @@ spr_draw7:
 	inc e
 	ld a,(de)
 	ld ixh,a
+	ifndef PN_48K
 	ld (.nxj + 1),ix		; (.nx: on there)
+	endif
 	ld a,h				; B: its rows in the first character (to its end: 8 - H
 	or $F8				; mod 8, or all), C: those after; SP: its picture (BC)
 	neg
@@ -426,17 +451,26 @@ spr_draw7:
 	jr nc,3F
 	ld d,iyh
 	xor a
-3:	ld e,a
+3:
+	ifdef PN_48K
+	ld iyh,d			; (BC: its picture)
+	ld iyl,a
+	jp .rd
+	else
+	ld e,a
 	ld iyl,c
 	ld iyh,b
 	ld sp,iy
 	ld b,d
 	ld c,e
 	jp (ix)
+	endif
 2:	ld a,(sp_s)			; the others by the shift's pages, their rows by POP
 	call .pages
+	ifndef PN_48K
 	ld (.w6sp + 1),bc
 .w6sp	ld sp,0
+	endif
 	jp .w6
 .or0	SP_ROW2 or, 0, .or0
 .or1	SP_ROW2 or, 1, .or1
@@ -474,12 +508,18 @@ spr_draw7:
 	ld a,(de)
 	ld iyl,a
 	endm
-.w6	ld iyl,0			; quadruple: 6 (by POP BC)
+.w6	ld iyl,0			; quadruple: 6 (by POP BC; the 48K's from BC)
+	ifdef PN_48K
+	rept 6
+	SP_BYTE or
+	endr
+	else
 	rept 3
 	pop bc
 	SP_QB c
 	SP_QB b
 	endr
+	endif
 	SP_LAST or
 	ld a,l
 	sub 6
@@ -574,7 +614,7 @@ spr_draw7:
 	ld a,l
 	or 31
 	ld l,a
-3:	ld (.tksp + 1),bc		; its rows by POP (mask m0 m1 m2, picture p0 p1 p2 a row),
+3:	ld (.tksp + TK_SPO),bc		; its rows by POP (mask m0 m1 m2, picture p0 p1 p2 a row),
 	ld a,d				; moved right by n < 5 (.tkr: the shift's steps from .tsrm,
 	add a,low .tktab		; .tsrp: 7 bytes each, 4 - n of them skipped), else left by
 	ld e,a				; 8 - n (.tkl: .tslm, .tslp, n - 5 skipped); the steps' ends
@@ -638,8 +678,14 @@ spr_draw7:
 	pop hl
 	ld ix,.tkl
 3:	ld (.tkj + 1),ix
+	ifdef PN_48K			; (the 48K's: from IX, (IX + 0..5) a row)
+	ld (.tkgo + 1),ix
+.tksp	ld ix,0
+.tkgo	jp 0
+	else
 .tksp	ld sp,0
 	jp (ix)
+	endif
 
 	macro TK_MASK r			; (the tank's mask: its dots off)
 	ld a,r
@@ -647,13 +693,31 @@ spr_draw7:
 	and (hl)
 	ld (hl),a
 	endm
+	macro TK_POP4
+	ifdef PN_48K
+	ld e,(ix + 0)
+	ld d,(ix + 1)
+	ld c,(ix + 2)
+	ld b,(ix + 3)
+	else
+	pop de
+	pop bc
+	endif
+	endm
+	macro TK_POP2
+	ifdef PN_48K
+	ld e,(ix + 4)
+	ld d,(ix + 5)
+	else
+	pop de
+	endif
+	endm
 	macro TK_PIC r
 	ld a,r
 	or (hl)
 	ld (hl),a
 	endm
-.tkr	pop de				; E, D: m0, m1; C: m2; B: p0
-	pop bc
+.tkr	TK_POP4				; E, D: m0, m1; C: m2; B: p0
 	xor a
 .tkrc	jp .tsrm
 .tkrm	inc l				; (A, C, D, E: its bytes 3-0)
@@ -669,7 +733,7 @@ spr_draw7:
 	dec l
 	TK_MASK e
 .tkrt	ld a,b				; E, D, C: p0, p1, p2
-	pop de
+	TK_POP2
 	ld c,d
 	ld d,e
 	ld e,a
@@ -687,8 +751,7 @@ spr_draw7:
 	dec l
 	TK_PIC e
 	jp .tkd
-.tkl	pop de
-	pop bc
+.tkl	TK_POP4
 	xor a
 .tklc	jp .tslm
 .tklm	cpl				; (A, E, D, C: its bytes 0-3)
@@ -701,7 +764,7 @@ spr_draw7:
 	inc l
 	TK_MASK c
 .tklt	ld a,b
-	pop de
+	TK_POP2
 	ld c,d
 	ld d,e
 	ld e,a
@@ -715,7 +778,12 @@ spr_draw7:
 	TK_PIC e
 	dec l
 	TK_PIC b
-.tkd	inc h				; the next row while there are (IYH)
+.tkd
+	ifdef PN_48K
+	ld de,6
+	add ix,de
+	endif
+	inc h				; the next row while there are (IYH)
 	ld a,h
 	and 7
 	jr z,1F
@@ -803,14 +871,14 @@ spr_draw7:
 	dec l
 	TK_PIC d
 	jp .tkd
-.lrm3	ld ixl,a			; (moved left: A, E, D, C its bytes 0-3)
+.lrm3	ld iyl,a			; (moved left: A, E, D, C its bytes 0-3)
 	TK_MASK d
 	dec l
 	jr 1F
-.lrm2	ld ixl,a
+.lrm2	ld iyl,a
 1:	TK_MASK e
 	dec l
-	ld a,ixl
+	ld a,iyl
 .lrm1	cpl
 	and (hl)
 	ld (hl),a
@@ -885,6 +953,35 @@ spr_draw7:
 1:	SP_DOWN 0, .redge
 ; (SP_NEXT's) the next character's rows: up to 8 of IYL's (none: the next entry), on at the
 ; entry's code (.nxj: the dispatch's)
+	ifdef PN_48K
+.rd	ld a,(bc)
+	inc bc
+	ld e,a
+	ld a,(bc)
+	inc bc
+	ld d,a
+	jp (ix)
+.nx	ld a,iyl
+	or a
+	jr z,.nxe
+	ld a,l
+	add a,32
+	ld l,a
+	jr c,1F
+	ld a,h
+	sub 8
+	ld h,a
+1:	ld a,iyl
+	sub 8
+	jr c,2F
+	ld iyl,a
+	ld iyh,8
+	jp .rd
+2:	add a,8
+	ld iyh,a
+	ld iyl,0
+	jp .rd
+	else
 .nx	ld a,c
 	or a
 	jr z,.nxe
@@ -905,6 +1002,7 @@ spr_draw7:
 	ld b,a
 	ld c,0
 	jr .nxj
+	endif
 .nxe	ld sp,(sd_sp)			; (its last row: the stack back)
 	jp .entry
 	ifdef PN_48K

@@ -179,33 +179,13 @@ ak_pic:
 	ld (ak_e),a
 	ret
 
-; m48's, before a picture: its colours (ak_pic, ak_batch), their time in ih_wk (int48.asm: 16
-; ticks a unit)
+; m48's, before a picture: its colours (ak_pic, ak_batch)
 ak_pre:
 	call ak_pic
 	ld a,(ak_go)
 	or a
 	ret z
-	call ak_batch
-	ld l,a				; (50 a row, 70 more: pncheck's PNIHCAL, up to ~1200 a row
-	ld h,0				; with few of them)
-	add hl,hl
-	ld d,h
-	ld e,l
-	add hl,hl
-	add hl,hl
-	add hl,de
-	ld d,h
-	ld e,l
-	add hl,hl
-	add hl,hl
-	add hl,de
-	ld de,70
-	add hl,de
-	ld de,(ih_wk)
-	add hl,de
-	ld (ih_wk),hl
-	ret
+	jp ak_batch
 
 ; Every row's colours (rows 2-19, ak_go 1: not those the same as the one before; 2: all of
 ; them): A the rows put. Before the picture, so a frame before its dots (in the cells that

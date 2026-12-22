@@ -60,8 +60,7 @@ screen_attrs:
 ; black_row
 img_clear:
 	push hl
-	ld hl,IH_LIMIT + 1		; (int48.asm: its frame long; rl_catch from the line due on)
-	ld (ih_lng),hl
+	ld hl,AK			; (rl_catch from the line due on: nonzero)
 	ld (rl_jump),hl
 	ld hl,AK			; (colour48.asm: the blocks' colours black, as their lines (black_row),
 1:	ld (hl),0			; whatever the screen's dots: ak_pre's a frame before them)
@@ -145,6 +144,7 @@ render_line:
 ; bits), copied into the ring's next place; past RQ_N - RQ_LAG of them (the river cleared, a
 ; new one from then on): the last alone
 rl_catch:
+	call lg48			; (main48.asm: the game's frames due, between the lines)
 	ld a,(pic_phase)		; (a picture's frame ready: none newer than its row RV_TOP's,
 	cp PIC_READY			; the ring's slots kept for its rows)
 	ld a,(rd_top)
@@ -746,7 +746,9 @@ rv_draw:
 	ld (rv_on),a
 	ld a,low rv_xo
 	ld (rv_xp),a
-.loop	ld a,(rv_on)			; the next object on (L, its key C; none: $FF)
+.loop	call lg48			; (main48.asm: the game's frames due, before a slot: none
+	ld a,(rv_on)			; between its rows and its sprite) the next object on (L, its
+					; key C; none: $FF)
 	ld l,a
 	ld h,high spr_tab
 	ld c,$FF
@@ -813,17 +815,16 @@ rv_draw:
 	TM_HERE TM_SPRITES
 	pop hl
 	ld h,high spr_tab
-	call ih_spr			; (main48.asm: the INT far enough)
 	call spr_one
 	jr .loop
-.end	ld a,RIVER_LINES		; the rest, the plane
+.end	call lg48
+	ld a,RIVER_LINES		; the rest, the plane
 	call rv_rows
 	TM_HERE TM_SPRITES
 	ld hl,se_plane
 	ld a,(hl)
 	inc a
 	jr z,1F
-	call ih_spr
 	call spr_one
 1:
 	pop iy

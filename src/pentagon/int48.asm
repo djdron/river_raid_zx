@@ -8,12 +8,9 @@
 ; register they went into, as saved here; as its first POP comes: the slot's 2 spare ones,
 ; RV_PAD), its PUSHes into the screen (the next 2 to be written, or under the row's first,
 ; outside the river: 0), past a row (its bytes 12, 13 written: from its slot again),
-; The sprites' code (POP with its
-; bytes shifted in place) never: the interrupts off in it, m48's ih_spr only when the INT is
-; far enough
-;
-; An INT in the game's frame (the interrupts on in it: none lost) counted (ih_nest): one
-; more frame after it (up to 2)
+; the sprites' code reads its pictures without POP.
+; The game's frame not here (only the sound, from the frame before's sums): m48 does it
+; (lg48) before its next river's slot, so none comes between a slot's rows and its sprite
 IH_FROM		equ STACK_TOP - 20		; (the registers saved: AF, BC, DE, HL, then the others')
 irq48:
 	ld (ih_sp),sp
@@ -95,26 +92,12 @@ irq48:
 	add hl,de
 	jr .cp
 .go	call ay_send			; the sound from the frame before's sums (ay_one.asm), each INT
-	ld hl,ih_nest			; the game's frame, the interrupts on
-	ld (INT_AT + 1),hl
-.frame	ei
-	call gf48			; (main48.asm)
-	di
-	ld hl,ih_pend
+	ld hl,ih_pend			; one more game's frame for m48 (lg48: before its next slot)
 	ld a,(hl)
-	or a
-	jr z,.out
-	dec (hl)
-	jr .frame
-.out	ld hl,irq48
-	ld (INT_AT + 1),hl
-	ld hl,(ih_lng)			; (m48's: the work since; the river cleared in it, img_clear's:
-	ld (ih_wk),hl			; a frame that long, none of the sprites till the next INT)
-	ld hl,0
-	ld (ih_lng),hl
-	ld a,(rv_rows.lp + 1)
-	ld (ih_row0),a
-	ld hl,ih_cnt
+	cp IH_PEND_MAX
+	jr nc,1F
+	inc (hl)
+1:	ld hl,ih_cnt
 	inc (hl)
 	pop iy
 	pop ix
@@ -133,28 +116,6 @@ irq48:
 	inc sp
 	ei
 ih_ret	jp 0
-; An INT in the game's frame (SP its own)
-ih_nest:
-	push af
-	push bc
-	push de
-	push hl
-	call ay_send			; (its sound as irq48's)
-	ld hl,ih_pend
-	ld a,(hl)
-	cp 2
-	jr nc,1F
-	inc (hl)
-1:	pop hl
-	pop de
-	pop bc
-	pop af
-	ei
-	ret
-
 ih_sp:		dw 0			; the SP the INT came at, - 2 (its return address there)
-ih_wk:		dw 0			; m48's work since the INT's frame (16 ticks a unit: ih_spr)
-ih_lng:		dw 0			; its start if the frame was long (img_clear's)
-ih_row0:	db 0			; rv_rows' next line then
-ih_cnt:		db 0			; the INTs' frames done
-ih_pend:	db 0			; INTs in a frame: frames more to do
+ih_cnt:		db 0			; the INTs
+ih_pend:	db 0			; the game's frames due (m48's lg48)

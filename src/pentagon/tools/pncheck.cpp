@@ -1179,6 +1179,15 @@ int main(int argc, char **argv) {
 			}
 			if (ihAt) {   // (the 48K's INT: irq48, ih_nest each frame; its length; the frames with none, the PC at their start)
 				const uint16_t p = comp->cpu->regPC;
+				{   // PNSPRT: the ticks in the sprites' code, in ih_spr's waits (its .ahead loop, rv_rows apart), in the rows ahead
+					static const uint16_t s0 = symbol(dir, "spr_one"), s1 = symbol(dir, "spr_draw7_end"), d0 = symbol(dir, "spr_draw7"), w0 = symbol(dir, "ih_spr.ahead"), w1 = symbol(dir, "ih_tab"), i0 = symbol(dir, "ih_spr");
+					struct T { long long spr = 0, wait = 0, calc = 0, n = 0; long long last = -1; int cat = 0; uint16_t spMin = 0xFFFF; ~T() { if (std::getenv("PNSPRT") && n) std::printf("PNSPRT over %lld frames: sprites %lld ticks a frame; SP down to %04X\n", n, spr / n, spMin); } };
+					static T t; static long fr = -1;
+					if (t.last >= 0) { const long long d = comp->tickTotal - t.last; if (t.cat == 1) t.spr += d; else if (t.cat == 2) t.wait += d; else if (t.cat == 3) t.calc += d; }
+					if (comp->cpu->regSP >= 0x5E00 && comp->cpu->regSP < 0x6000 && comp->cpu->regSP < t.spMin) t.spMin = comp->cpu->regSP;
+					t.last = comp->tickTotal; t.cat = (p >= s0 && p < s0 + 16) || (p >= d0 && p < s1) ? 1 : p >= w0 && p < w1 ? 2 : p >= i0 && p < w0 ? 3 : 0;
+					const long ff = long(comp->tickTotal / kFrameTicks); if (ff != fr) { fr = ff; t.n++; }
+				}
 				const long f = long(comp->tickTotal / kFrameTicks);
 				if (f != ihFrame) {
 					if (ihFrame >= 0 && !ihSeen && ihStarted) { ihLost++; if (ihLostLog < 8) { ihLostLog++; std::printf("frame %ld: no INT taken (PC %04X at its start; the INT's frame %s, from %lld ticks before the frame)\n", ihFrame, ihPcAt, ihT0 >= 0 ? "on" : "off", ihT0 >= 0 ? ihFrame * (long long)kFrameTicks - ihT0 : 0LL); } }
@@ -1233,7 +1242,7 @@ int main(int argc, char **argv) {
 				if (p == ihAt) {   // (its return address: in the sprites' code, SP on their pictures: those spoilt)
 					static const uint16_t s0 = symbol(dir, "spr_draw7"), s1 = symbol(dir, "spr_draw7_end");
 					const uint16_t sp = comp->cpu->regSP, ret = uint16_t(memAt(sp) | memAt(uint16_t(sp + 1)) << 8);
-					if (s0 && ret >= s0 && ret < s1) { ihInSpr++; if (ihInSpr <= 5) std::printf("frame %ld: the INT in the sprites' code (%04X, SP %04X)\n", f, ret, sp + 2); }
+					if (s0 && ret >= s0 && ret < s1 && (sp + 2 < 0x5E00 || sp + 2 > 0x6000)) { ihInSpr++; if (ihInSpr <= 5) std::printf("frame %ld: the INT in the sprites' code (%04X, SP %04X)\n", f, ret, sp + 2); }
 				}
 				{ static const uint16_t cdAt = symbol(dir, "cl_done"), dsAt = symbol(dir, "display_done"); if (p == cdAt && ihT0 >= 0) ihLines++; if (p == dsAt && ihT0 >= 0) ihLines += 100; static const uint16_t frAt = symbol(dir, "finish_reset"), icAt = symbol(dir, "img_clear"); if (ihT0 >= 0 && (p == frAt || p == icAt)) ihLines += p == frAt ? 1000 : 10000; }
 				if (p == ihRetAt && ihT0 >= 0 && std::getenv("PNIHLONG") && comp->tickTotal - ihT0 >= std::atol(std::getenv("PNIHLONG"))) { static const uint16_t gbAt = symbol(dir, "gf_busy"), prAt = symbol(dir, "pn_rest"), ppAt = symbol(dir, "pic_phase"); std::printf("the INT's frame %ld: %lld ticks, busy %d, lines %ld, pn_rest %d, pic_phase %d\n", f, comp->tickTotal - ihT0, memAt(gbAt), ihLines, memAt(prAt), memAt(ppAt)); }
