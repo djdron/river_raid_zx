@@ -10,6 +10,34 @@ screens_init:
 	ld bc,6144 - 1
 	ld (hl),0
 	ldir
+; (the Robik's: a cell's first half-dot in the colours before it, column 0's those of column
+; 20: its dots on there, black's ink under the water's and the panel's) column 0 of rows 16-191,
+; column 31 of the panel's rows (160-191; its column 30 white paper, black ink) all dots on:
+; black on black on the others
+	ld hl,$4000 + 32 * (16 / 8)
+	ld b,192 - 16
+1:	ld (hl),$FF
+	ld a,b
+	cp 192 - 160 + 1
+	jr nc,2F
+	ld a,l
+	or 31
+	ld l,a
+	ld (hl),$FF
+	and $E0
+	ld l,a
+2:	inc h				; the next row
+	ld a,h
+	and 7
+	jr nz,3F
+	ld a,l
+	add a,32
+	ld l,a
+	jr c,3F
+	ld a,h
+	sub 8
+	ld h,a
+3:	djnz 1B
 	ret
 	ifdef PN_SPR_MOVED
 shapes_make:
