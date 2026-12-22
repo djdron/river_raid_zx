@@ -60,7 +60,7 @@ m48:
 ; (spr_one), so only if its work and m48's since the INT's frame are far enough from the next
 ; INT (IH_LIMIT: 16 ticks a unit; a row IH_ROW, a sprite IH_SPR + IH_SROW a row of it); else
 ; the rows below it drawn till the INT has come (or none left: a wait for it)
-IH_LIMIT	equ (69888 - 40000 - 2000) / 16	; (the INT's frames up to 40000 but those clearing the river: img_clear)
+IH_LIMIT	equ (69888 - 42000 - 2000) / 16	; (the INT's frames up to 40000 but those clearing the river: img_clear)
 IH_ROW		equ 720 / 16		; (pncheck's PNIHCAL: up to ~700 on the 48K)
 IH_SPR		equ 2000 / 16		; (pncheck's PNIHSPR: up to ~1500 + 80 (W + 1) a row)
 IH_LINE		equ 7000 / 16

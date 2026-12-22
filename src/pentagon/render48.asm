@@ -60,8 +60,9 @@ screen_attrs:
 ; black_row
 img_clear:
 	push hl
-	ld hl,IH_LIMIT + 1		; (int48.asm: its frame long)
+	ld hl,IH_LIMIT + 1		; (int48.asm: its frame long; rl_catch from the line due on)
 	ld (ih_lng),hl
+	ld (rl_jump),hl
 	ld hl,AK			; (colour48.asm: the blocks' colours black, as their lines (black_row),
 1:	ld (hl),0			; whatever the screen's dots: ak_pre's a frame before them)
 	inc l
@@ -124,6 +125,7 @@ RQ_V		equ ATARI + $04C8	; (rq_new 8, rq_col, rl_line)
 rq_new		equ RQ_V		; the newest line's entry (rq_make's)
 rq_col		equ RQ_V + 8		; the newest line's colour (the line before's for road_row $7F)
 rl_line		equ RQ_V + 9		; the line drawn last (rl_catch's; pncheck)
+rl_jump		equ RQ_V + 22		; img_clear's (nonzero, 2 bytes): rl_catch from the one due
 RQ_LAG		equ RV_TOP
 	assert RQ_LAG == 16 && SP_TOP == RV_TOP
 
@@ -150,11 +152,18 @@ rl_catch:
 	ld a,(span_top)
 1:	add a,RQ_LAG
 	ld c,a
+	ld a,(rl_jump)			; (the river cleared, img_clear's: from the one due on)
+	or a
+	jr nz,3F
 	ld a,(rl_line)
 	sub c
 	ret z
+	cp 128				; (drawn past it: rd_top a line before span_top)
+	ret nc
 	cp RQ_N - RQ_LAG + 1
 	jr c,2F
+3:	xor a
+	ld (rl_jump),a
 	ld a,c
 	inc a
 	ld (rl_line),a

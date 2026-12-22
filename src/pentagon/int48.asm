@@ -8,7 +8,7 @@
 ; register they went into, as saved here; as its first POP comes: the slot's 2 spare ones,
 ; RV_PAD), its PUSHes into the screen (the next 2 to be written, or under the row's first,
 ; outside the river: 0), past a row (its bytes 12, 13 written: from its slot again),
-; ak_batch's PUSHes into the attributes (0, as rv_rows'). The sprites' code (POP with its
+; The sprites' code (POP with its
 ; bytes shifted in place) never: the interrupts off in it, m48's ih_spr only when the INT is
 ; far enough
 ;
@@ -39,13 +39,13 @@ irq48:
 	ld de,rv_rows.lp		; rv_rows': by its place in it
 	or a
 	sbc hl,de
-	jr c,.ak
+	jr c,.go
 	ld a,h
 	or a
-	jr nz,.ak
+	jr nz,.go
 	ld a,l
 	cp rv_rows.d1 - rv_rows.lp
-	jr nc,.ak
+	jr nc,.go
 	cp rv_rows.f2 - rv_rows.lp
 	jr c,.row1
 	cp rv_rows.g1 - rv_rows.lp
@@ -94,15 +94,8 @@ irq48:
 	ld hl,12
 	add hl,de
 	jr .cp
-.ak	ld hl,(ih_ret + 1)		; ak_batch's PUSHes
-	ld de,ak_batch.p0
-	or a
-	sbc hl,de
-	jr c,.go
-	ld de,ak_batch.p1 - ak_batch.p0
-	sbc hl,de
-	jr c,.zero
-.go	ld hl,ih_nest			; the game's frame, the interrupts on
+.go	call ay_send			; the sound from the frame before's sums (ay_one.asm), each INT
+	ld hl,ih_nest			; the game's frame, the interrupts on
 	ld (INT_AT + 1),hl
 .frame	ei
 	call gf48			; (main48.asm)
@@ -143,12 +136,19 @@ ih_ret	jp 0
 ; An INT in the game's frame (SP its own)
 ih_nest:
 	push af
-	ld a,(ih_pend)
+	push bc
+	push de
+	push hl
+	call ay_send			; (its sound as irq48's)
+	ld hl,ih_pend
+	ld a,(hl)
 	cp 2
 	jr nc,1F
-	inc a
-	ld (ih_pend),a
-1:	pop af
+	inc (hl)
+1:	pop hl
+	pop de
+	pop bc
+	pop af
 	ei
 	ret
 

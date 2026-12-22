@@ -740,7 +740,8 @@ int main(int argc, char **argv) {
 	long long ihT0 = -1, ihSum = 0, ihMax = 0;
 	const bool ayJit = std::getenv("PNAYJIT") != nullptr;   // PNAYJIT: when ay_frame runs (the AY's tones out), its gaps' spread
 	std::vector<long long> ayTimes;
-	const uint16_t ayFrameAt = symbol(dir, "ay_frame"), stepDoneAt = symbol(dir, "step_done"), pokeyAt = symbol(dir, "pokey_audf");
+	const uint16_t ayFrameAt = symbol(dir, symbol(dir, "ay_send") && std::getenv("PNAYJIT") ? "ay_send" : "ay_frame"),   // (PNAYJIT: the 48K's registers out, ay_send)
+		stepDoneAt = symbol(dir, "step_done"), pokeyAt = symbol(dir, "pokey_audf");
 	uint8_t sndLast[8] = {0xFF}; long long sndT0 = -1; bool sndSame = false;
 	long long sndN = 0, sndSameN = 0, sndTicks = 0, sndSameTicks = 0;
 	// PNSKIP=1: the picture's lines' PUSHes (pic_draw to spr_draw) whose word is on the screen
@@ -814,6 +815,7 @@ int main(int argc, char **argv) {
 	const uint16_t sdStartAt = symbol(dir, "spr_draw7"), sdDrawnAt = symbol(dir, "spr_draw7.drawn"), sdEntry7At = symbol(dir, "spr_draw7.entry"),
 		sdEiAt = symbol(dir, "spr_draw7.ei"), sdEndAt = uint16_t(symbol(dir, "spr_draw7.ei") + 1), rvDrawAt = symbol(dir, "rv_draw");
 	double sprKindT[10] = {}, sprKindSet[10] = {}, sprKindRows[10] = {}; long sprKindN[10] = {}, sprCalls = 0, sprLists = 0; double sprCallOwn = 0, sprListT = 0;
+	long flkSprites = 0, flkBad = 0, flkPics = 0, flkPicsBad = 0, flkInt = 0;   // (the 48K's sprites shown a frame without them)
 	long bmBands = 0, bmPics = 0, bmBad = 0, bmTear = 0, bmTearFrame = -1; int bmTearRow = -1; double bmTearRowSum = 0; long bmBadFrame = -1, bmRowN = 0; int bmBadRow = -1; double bmRowSum = 0; double bmSprSum = 0, bmLenSum = 0; long long bmRowMax = 0, bmFromMin = 1 << 30, bmFromMax = 0, bmLenMax = 0;
 	const uint16_t pcBlackAt = symbol(dir, "pc_black"), blackCodeAt = symbol(dir, "black_code");
 	const uint16_t pcColourAt = symbol(dir, "pc_colour"), colourOnAt = symbol(dir, "colour_on");
@@ -1179,9 +1181,12 @@ int main(int argc, char **argv) {
 				const uint16_t p = comp->cpu->regPC;
 				const long f = long(comp->tickTotal / kFrameTicks);
 				if (f != ihFrame) {
-					if (ihFrame >= 0 && !ihSeen && ihStarted) { ihLost++; if (ihLostLog < 8) { ihLostLog++; std::printf("frame %ld: no INT taken (PC %04X at its start)\n", ihFrame, ihPcAt); } }
+					if (ihFrame >= 0 && !ihSeen && ihStarted) { ihLost++; if (ihLostLog < 8) { ihLostLog++; std::printf("frame %ld: no INT taken (PC %04X at its start; the INT's frame %s, from %lld ticks before the frame)\n", ihFrame, ihPcAt, ihT0 >= 0 ? "on" : "off", ihT0 >= 0 ? ihFrame * (long long)kFrameTicks - ihT0 : 0LL); } }
 					ihFrame = f; ihSeen = false; ihPcAt = p;
 				}
+				if (std::getenv("PNCATDBG")) { static const uint16_t c1 = symbol(dir, "m48.c1"), ca = symbol(dir, "m48.catch"), rc = symbol(dir, "rl_catch"); static const long only = std::atol(std::getenv("PNCATDBG")); if (f == only && (p == c1 || p == ca || p == rc || p == ihAt)) std::printf("  frame %ld +%lld: PC %04X B %02X imm %02X rl_line %02X\n", f, comp->tickTotal - f * (long long)kFrameTicks, p, (comp->cpu->regBC >> 8) & 0xFF, memAt(uint16_t(c1 + 1)), memAt(symbol(dir, "rl_line"))); }
+				if (std::getenv("PNINTDBG") && (p == ihAt || p == ihNestAt || (comp->cpu->intrq & 1))) { static long long lastq = -1; const long long ft = comp->tickTotal - f * (long long)kFrameTicks; if (f >= std::atol(std::getenv("PNINTDBG")) - 2 && f <= std::atol(std::getenv("PNINTDBG")) + 1 && (p == ihAt || p == ihNestAt || comp->tickTotal - lastq > 100)) { std::printf("  frame %ld +%lld: %s PC %04X inten %X\n", f, ft, p == ihAt ? "irq48" : p == ihNestAt ? "ih_nest" : "intrq", p, comp->cpu->inten); } if (comp->cpu->intrq & 1) lastq = comp->tickTotal; }
+				if (const char *lf = std::getenv("PNINTDBG")) { static const long fr = std::atol(lf); const long long ft = comp->tickTotal - f * (long long)kFrameTicks; if (f == fr && ft < 300) std::printf("  +%lld PC %04X inten %X intrq %X\n", ft, p, comp->cpu->inten, comp->cpu->intrq); }
 				if (p == ihAt || p == ihNestAt) { ihSeen = true; ihStarted = true; if (p == ihNestAt) ihNested++; else { ihN++; ihT0 = comp->tickTotal; } }
 				{   // PNIHSPR: each sprite (spr_one, the interrupts off): its real work since the INT's frame and its own vs ih_spr's guess
 					static const uint16_t soAt = symbol(dir, "spr_one"), soEnd = symbol(dir, "spr_draw7.ei"), wkAt = symbol(dir, "ih_wk"), r0At = symbol(dir, "ih_row0"), lpAt = uint16_t(symbol(dir, "rv_rows.lp") + 1);
@@ -1212,12 +1217,12 @@ int main(int argc, char **argv) {
 							if (f == 5999 && p == ihAt && !ihSeen0++) std::printf("ak_pre a row put: %.0f on average, up to %.0f; rv_rows a row: %.0f, up to %.0f\n", akSum / std::max(akN, 1L), akMax, rvSum / std::max(rvN, 1L), rvMax);
 						}
 					}
-					{ static std::string tr; static long long last = 0; static int dumps = 0; if (on && std::getenv("PNIHTRACE") && dumps < 3) { if (p == ihRetAt) { tr.clear(); last = 0; } else if (tExit > 0 && comp->tickTotal - tExit < 14000 && comp->tickTotal - last > 300) { char b[16]; std::snprintf(b, sizeof b, " %04X", p); tr += b; last = comp->tickTotal; } static const uint16_t g0 = symbol(dir, "m48.go"); if (p == g0 && comp->tickTotal - tExit > 4000) { std::printf("trace to .go (%lld):%s\n", comp->tickTotal - tExit, tr.c_str()); dumps++; } } } { static const uint16_t ak0 = symbol(dir, "ak_pre"), pd0 = symbol(dir, "pic_draw"), go0 = symbol(dir, "m48.go"); if (p == ak0) tAk0 = comp->tickTotal; if (p == go0) { tGo = comp->tickTotal; wkGo = memAt(wkAt) | memAt(uint16_t(wkAt + 1)) << 8; } if (p == pd0) wkPd = memAt(wkAt) | memAt(uint16_t(wkAt + 1)) << 8; if (p == pd0) { tPd = comp->tickTotal; tAk1 = tPd; } }
+					{ static std::string tr; static long long last = 0; static int dumps = 0; if (on && std::getenv("PNIHTRACE") && dumps < 3) { if (p == ihRetAt) { tr.clear(); last = 0; } else if (tExit > 0 && comp->tickTotal - tExit < 14000 && comp->tickTotal - last > 300) { char b[16]; std::snprintf(b, sizeof b, " %04X", p); tr += b; last = comp->tickTotal; } static const uint16_t g0 = symbol(dir, "m48.go"); if (p == g0 && comp->tickTotal - tExit > 4000 && (!std::getenv("PNIHSPRF") || f == std::atol(std::getenv("PNIHSPRF")))) { std::printf("trace to .go (%lld):%s\n", comp->tickTotal - tExit, tr.c_str()); dumps++; } } } { static const uint16_t ak0 = symbol(dir, "ak_pre"), pd0 = symbol(dir, "pic_draw"), go0 = symbol(dir, "m48.go"); if (p == ak0) tAk0 = comp->tickTotal; if (p == go0) { tGo = comp->tickTotal; wkGo = memAt(wkAt) | memAt(uint16_t(wkAt + 1)) << 8; } if (p == pd0) wkPd = memAt(wkAt) | memAt(uint16_t(wkAt + 1)) << 8; if (p == pd0) { tPd = comp->tickTotal; tAk1 = tPd; } }
 					if (on && soAt && p == soAt) { tSpr = comp->tickTotal; const uint16_t hl = uint16_t(comp->cpu->regHL); sprRows = memAt(uint16_t(hl + 1)); sprW = memAt(uint16_t(hl + 5)); sprLo = memAt(uint16_t(hl + 3)); sprRows0 = uint8_t(memAt(lpAt) - memAt(r0At)); sprWk0 = memAt(wkAt) | memAt(uint16_t(wkAt + 1)) << 8; guess = (uint8_t(memAt(lpAt) - memAt(r0At)) * 37 + (memAt(wkAt) | memAt(uint16_t(wkAt + 1)) << 8)) * 16; guess += (memAt(uint16_t(hl + 1)) * 10 + 43) * 16; }
 					if (on && soAt && p == soEnd && tSpr >= 0) {
 						const long long real = comp->tickTotal - tExit, d = comp->tickTotal - tSpr;
 						const long err = long(real - guess);
-						if (err > 8000 && std::getenv("PNIHSPRDBG")) { static int n = 0; if (n++ < 12) std::printf("frame %ld: sprite at %lld after the INT's frame (guess %ld: rows %d, wk %d), its own %lld; wk %d, %d; READY seen at %lld, ak_pre at %lld-%lld, pic_draw at %lld, the picture's first sprite? %d, the INT's frame back to %04X\n", f, tSpr - tExit, guess, sprRows0, sprWk0, d, wkGo, wkPd, tGo - tExit, tAk0 - tExit, tAk1 - tExit, tPd - tExit, int(tPd > tExit), retTo); }
+						if (err > 8000 && std::getenv("PNIHSPRDBG")) { static int n = 0; static const long only = std::getenv("PNIHSPRF") ? std::atol(std::getenv("PNIHSPRF")) : -1; if (only >= 0 ? f == only : n++ < 12) std::printf("frame %ld: sprite at %lld after the INT's frame (guess %ld: rows %d, wk %d), its own %lld; wk %d, %d; READY seen at %lld, ak_pre at %lld-%lld, pic_draw at %lld, the picture's first sprite? %d, the INT's frame back to %04X\n", f, tSpr - tExit, guess, sprRows0, sprWk0, d, wkGo, wkPd, tGo - tExit, tAk0 - tExit, tAk1 - tExit, tPd - tExit, int(tPd > tExit), retTo); }
 						hist[0][std::min(39L, std::max(0L, (err + 40000) / 2000))]++;
 						if (std::getenv("PNIHSPRLOG")) { static FILE *lf = std::fopen(std::getenv("PNIHSPRLOG"), "w"); std::fprintf(lf, "%d %d %d %lld\n", sprW, sprRows, sprLo, d); }
 						if (real > kFrameTicks - lastL - 500) std::printf("frame %ld: a sprite till %lld after the INT's frame (its %lld long, the frame %lld; guessed %ld)\n", f, real, d, lastL, guess);
@@ -1475,6 +1480,32 @@ int main(int argc, char **argv) {
 				if (on(pc, picDrawAt, bankNow)) { nb = 0; for (long long &d : sprDone) d = -1; sprCur = -1; }
 				if ((on(pc, sdEntry7At, bankNow) || on(pc, sdEiAt, bankNow)) && sprCur >= 0) { sprDone[sprCur] = t; sprCur = -1; }
 				if (on(pc, sdDrawnAt, bankNow)) sprCur = (comp->cpu->regHL & 0xFF) / 8;
+				// (the 48K's: each row's own end, rv_rows.r1: a sprite flickers if the beam shows one of its rows between the
+				// row's river and the sprite)
+				static const uint16_t r1At = symbol(dir, "rv_rows.r1"), lpAt1 = uint16_t(symbol(dir, "rv_rows.lp") + 1), rdTopAt1 = symbol(dir, "rd_top");
+				static long long rowT[160]; static long long anyInt = -1;
+				if (on(pc, picDrawAt, bankNow)) for (long long &d : rowT) d = -1;
+				if (intT >= 0) anyInt = intT;
+				if (r1At && pc == r1At) { const int r = uint8_t(memAt(lpAt1) - 1 - memAt(rdTopAt1)); if (r < 160) rowT[r] = t; }
+				if (r1At && on(pc, ppEndAt, bankNow) && anyInt >= 0) {
+					bool any = false;
+					for (int k = 0; k < 16; k++) {
+						const uint16_t e = uint16_t(sprTabAt + 8 * k);
+						const int row = memAt(e), rows = memAt(uint16_t(e + 1));
+						if (row == 0xFF || !rows || sprDone[k] < 0) continue;
+						flkSprites++;
+						bool f = false;
+						for (int r = row; r <= std::min(row + rows - 1, 159) && !f; r++) {
+							if (rowT[r] < 0) continue;
+							long long q = anyInt + row0 + line * r;
+							while (q > rowT[r]) q -= frame;
+							while (q <= rowT[r]) q += frame;   // the beam's first time on it after its river
+							if (q < sprDone[k]) { f = true; long long i = anyInt; while (i > rowT[r]) i -= frame; i += frame; if (i < sprDone[k]) flkInt++; }
+						}
+						if (f) { flkBad++; any = true; }
+					}
+					flkPics++; if (any) flkPicsBad++;
+				}
 				if (on(pc, rvStartAt, bankNow) && nb < 200) ta[nb] = t;
 				if (on(pc, rvBandAt, bankNow) && nb < 200) { tr[nb] = t; r0s[nb] = memAt(rvR0At); r1s[nb] = rvR1Fixed ? std::min(r0s[nb] + rvR1Fixed, 160) : memAt(uint16_t(rvR0At + 1)); }
 				if (on(pc, rvBendAt, bankNow) && nb < 200) te[nb++] = t;
@@ -1702,6 +1733,7 @@ int main(int argc, char **argv) {
 		for (int q = 0; q < 16; q++) if (hist[q]) std::printf(" %d: %ld", q, hist[q]);
 		std::printf("\n");
 	}
+	if (flkPics) std::printf("the sprites flickering (the beam on a row of theirs between its river and them): %ld of %ld (%.1f%%), in %ld of %ld pictures; %ld with an INT between\n", flkBad, flkSprites, 100. * flkBad / std::max(flkSprites, 1L), flkPicsBad, flkPics, flkInt);
 	if (bmPics) std::printf("the beam (by bands): %ld pictures, %ld torn (the bottom from row %.0f on average, shown a frame later%s), %ld with a row changed as the beam showed it%s;\n  a row %.0f ticks on average, a band's up to %lld a row;\n"
 		"  the picture from %lld-%lld ticks after the INT, %.0f long on average (the sprites' %.0f), up to %lld; %.1f bands a picture\n", bmPics, bmTear, bmTear ? bmTearRowSum / bmTear : 0., bmTear ? ("; the first: frame " + std::to_string(bmTearFrame) + ", row " + std::to_string(bmTearRow)).c_str() : "", bmBad, bmBad ? (" (the first: frame " + std::to_string(bmBadFrame) + ", row " + std::to_string(bmBadRow) + ")").c_str() : "", bmRowSum / std::max(bmRowN, 1L), bmRowMax, bmFromMin, bmFromMax, bmLenSum / bmPics, bmSprSum / bmPics, bmLenMax, double(bmBands) / bmPics);
 	if (youngestTaken <= oldestDrawn && !symbol(dir, "rl_catch")) std::printf("the lines' ring: too small (a line still needed taken over)\n"), errors++;   // (the 48K's: its lines drawn between the pictures by m48, the ages then and at the picture's start not the same; its rows checked as drawn)

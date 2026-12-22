@@ -40,8 +40,16 @@ ay_done:	jp ay_noise		; (sound_ay_noise.asm: where the port has room)
 	inc hl
 	inc e
 	endm
-; ay_regs to the chip: those not as there already (ay_shown)
-ay_out:	ld bc,$FFFD
+; ay_regs to the chip: those not as there already (ay_shown). The 48K's: ay_out (the game's
+; frame's, after its sums) none, its INT's ay_send them (the frame before's, each INT)
+	ifdef PN_48K
+ay_out:	ret
+	endif
+ay_send:
+	ifndef PN_48K
+ay_out:
+	endif
+	ld bc,$FFFD
 	ld hl,ay_regs
 	ld de,ay_shown
 	AY_PUT 0
@@ -77,4 +85,4 @@ ay_resend:
 	inc hl
 	inc de
 	djnz 1B
-	jp ay_out
+	jp ay_send

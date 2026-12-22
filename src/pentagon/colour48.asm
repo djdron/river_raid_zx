@@ -257,8 +257,6 @@ ak_batch:
 3:	djnz .row
 	ld a,(ak_cnt)
 	ret
-.p0					; (int48.asm's irq48: none of SP's here now)
-.p1
 ; C the column so far, DE the entry's byte before the next gap's column: from C to it the bank
 ; (.bk), the water (.wt); .bk2: to A
 .wt	ld a,AK_WATER
