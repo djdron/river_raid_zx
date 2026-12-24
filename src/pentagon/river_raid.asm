@@ -386,6 +386,9 @@ lt_install:
 	ifdef PN_48K
 	include "panel_put.asm"
 	include "spr_plain.asm"		; (spr_draw7)
+	if high ($ + CO_SN * CO_SS + CO_LN - 1) != high $
+	ds 256 - low $			; (co_run's stacks, its list in one page)
+	endif
 CO_STK:		ds CO_SN * CO_SS
 CO_LST:		ds CO_LN
 co_sp:		ds 2 * CO_SN		; (main48.asm's co_run: each sprite's SP, 0 none)
@@ -395,7 +398,7 @@ co_n:		ds 1			; (CO_LST's)
 co_act:		ds 1			; (the sprites on: their bits)
 co_nx:		ds 1			; (the first row of the next to start, $FF none)
 co_ni:		ds 1			; (its place in CO_LST)
-	assert high CO_STK == high $
+	assert high CO_STK == high (CO_LST + CO_LN - 1)
 resident_end:
 	display "page $8000 resident end: ",$
 ; The 48K's data past the code (no paging: all of it in page $8000): the lines' ring's slots

@@ -788,43 +788,6 @@ co_start:
 	ex de,hl
 	ld h,high spr_tab
 	jp spr_one
-; Each sprite on (co_act's bits), its next row (co_resume); off at its end (main48.asm's co_run)
-co_res:
-	ld hl,co_sp
-	ld c,1
-1:	ld a,(co_act)
-	cp c
-	ret c
-	and c
-	jr z,2F
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	dec hl
-	push hl
-	push bc
-	ex de,hl
-	call co_resume			; (int48.asm)
-	pop bc
-	pop hl
-	ld de,(co_ysp)			; (its SP then; 0: its end)
-	ld (hl),e
-	inc hl
-	ld (hl),d
-	dec hl
-	ld a,d
-	or e
-	jr nz,2F
-	ld a,c
-	cpl
-	ld b,a
-	ld a,(co_act)
-	and b
-	ld (co_act),a
-2:	inc hl
-	inc hl
-	sla c
-	jr 1B
 ; co_nx: the first row of the first on the list (CO_LST's: those on; started: $FF) by first rows
 ; (SE_ROW's; the tank's, a row down: - 1; not above RV_TOP), $FF none; co_ni: where
 co_scan:
@@ -1104,6 +1067,45 @@ st_w:		ds 2			; shapes_make: the widths,
 st_left:	ds 1			; stretch: the dots still to go,
 st_dot:		ds 1			; the dot
 	display "page $8000 data end: ",$
+; Each sprite on (co_act's bits), its next row (co_resume); off at its end (main48.asm's co_run; past
+; the data: ov_exp2's alignment kept)
+co_res:
+	ld hl,co_sp
+	ld c,1
+1:	ld a,(co_act)
+	cp c
+	ret c
+	and c
+	jr z,2F
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	dec hl
+	push hl
+	push bc
+	ex de,hl
+	call co_resume			; (int48.asm)
+	pop bc
+	pop hl
+	ld de,(co_ysp)			; (its SP then; 0: its end)
+	ld (hl),e
+	inc hl
+	ld (hl),d
+	dec hl
+	ld a,d
+	or e
+	jr nz,2F
+	ld a,c
+	cpl
+	ld b,a
+	ld a,(co_act)
+	and b
+	ld (co_act),a
+2:	inc hl
+	inc hl
+	sla c
+	jr 1B
+
 ; (co_run's) the rows rv_r1, + 1 (2 below RIVER_LINES; past the data: ov_exp2's
 ; alignment kept)
 rv_row2:
