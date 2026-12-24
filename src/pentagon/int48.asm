@@ -128,6 +128,37 @@ irq48:
 	inc sp
 	ei
 ih_ret	jp 0
+; The sprites' rows each after the river's (main48.asm's co_run): a sprite on its own stack
+; (CO_STK's), back to co_run after each row (co_yield: its registers kept there), on again from
+; there (co_resume, HL its SP); co_ysp: its SP then, 0 at its end
+co_yield:
+	push bc				; (DE not kept: the bullet's own, SP_DOWN)
+	push hl
+	push ix
+	push iy
+	ld (co_ysp),sp
+	ld sp,(co_sched)
+	ret
+co_resume:
+	ld (co_sched),sp
+	ld sp,hl
+	pop iy
+	pop ix
+	pop hl
+	pop bc
+	ret
+co_done:				; (render48.asm's co_start: its sprite's end)
+	ld hl,0
+	ld (co_ysp),hl
+	ld sp,(co_sched)
+	ret
+; L: the next to start's entry (co_ni's; main48.asm's co_run)
+co_ent:	ld a,(co_ni)
+	ld l,a
+	ld h,high CO_LST
+	ld l,(hl)
+	ld h,high spr_tab
+	ret
 ih_sp:		dw 0			; the SP the INT came at, - 2 (its return address there)
 ih_cnt:		db 0			; the INTs
 ih_pend:	db 0			; the game's frames due (m48's lg48)
