@@ -1208,16 +1208,16 @@ int main(int argc, char **argv) {
 				}
 				if (std::getenv("PNBANDS")) {   // rv_draw's bands: rv_rows' calls (rows from rv_r1 to A) a picture, their rows
 					static const uint16_t rr = symbol(dir, "rv_rows"), r1 = symbol(dir, "rv_r1"), pd = symbol(dir, "pic_draw"), so = symbol(dir, "spr_one");
-					struct B { long hb[40] = {}, hr[200] = {}, pics = 0, bands = 0, rows = 0, spr = 0, srows = 0; ~B() { if (!pics) return; std::printf("PNBANDS: %ld pictures, %.1f bands a picture (with rows), %.1f sprites (%.1f rows), %.1f rows a band\nbands a picture:", pics, double(bands) / pics, double(spr) / pics, double(srows) / pics, double(rows) / bands); for (int i = 0; i < 40; i++) if (hb[i]) std::printf(" %d: %ld", i, hb[i]); std::printf("\nrows a band:"); for (int i = 0; i < 200; i++) if (hr[i]) std::printf(" %d: %ld", i, hr[i]); std::printf("\n"); } };
+					struct B { long hb[40] = {}, hr[200] = {}, pics = 0, bands = 0, rows = 0, spr = 0, srows = 0, curS = 0, curR = 0, maxS = 0, maxR = 0, hs[20] = {}; ~B() { if (!pics) return; std::printf("PNBANDS: %ld pictures, %.1f bands a picture (with rows), %.1f sprites (%.1f rows), %.1f rows a band\nbands a picture:", pics, double(bands) / pics, double(spr) / pics, double(srows) / pics, double(rows) / bands); for (int i = 0; i < 40; i++) if (hb[i]) std::printf(" %d: %ld", i, hb[i]); std::printf("\nthe most a picture: %ld sprites, %ld of their rows; sprites a picture:", maxS, maxR); for (int i = 0; i < 20; i++) if (hs[i]) std::printf(" %d: %ld", i, hs[i]); std::printf("\nrows a band:"); for (int i = 0; i < 200; i++) if (hr[i]) std::printf(" %d: %ld", i, hr[i]); std::printf("\n"); } };
 					static B b; static int cur = -1;
-					if (p == pd) { if (cur >= 0) b.hb[cur < 39 ? cur : 39]++; cur = 0; b.pics++; }
+					if (p == pd) { if (cur >= 0) { b.hb[cur < 39 ? cur : 39]++; if (b.curS > b.maxS) b.maxS = b.curS; if (b.curR > b.maxR) b.maxR = b.curR; b.hs[b.curS < 19 ? b.curS : 19]++; } b.curS = b.curR = 0; cur = 0; b.pics++; }
 					if (p == pd) {   // the sprites on one row at once: their most a picture
 						static const uint16_t st = symbol(dir, "spr_tab"); static long hov[17] = {}, rowsAt[17] = {}; static long np = 0; static bool reg = false;
 						int cnt[256] = {}; for (int e = 0; e < 16; e++) { const uint16_t at = uint16_t(st + 8 * e); const int r = memAt(at), n = memAt(uint16_t(at + 1)); if (r == 0xFF) continue; for (int y = r; y < r + n && y < 256; y++) if (y >= 16 && y < 160) cnt[y]++; }
 						int mx = 0; for (int y = 0; y < 256; y++) { if (cnt[y] > mx) mx = cnt[y]; rowsAt[cnt[y] < 16 ? cnt[y] : 16]++; } hov[mx]++; np++;
 						if (!reg) { reg = true; std::atexit([] { std::printf("PNBANDS: the most sprites on one row, pictures:"); for (int i = 0; i < 17; i++) if (hov[i]) std::printf(" %d: %ld", i, hov[i]); std::printf("\nrows with n sprites:"); for (int i = 1; i < 17; i++) if (rowsAt[i]) std::printf(" %d: %ld", i, rowsAt[i]); std::printf("\n"); }); }
 					}
-					if (p == so) { b.spr++; b.srows += memAt(uint16_t(comp->cpu->regHL + 1)); }
+					if (p == so) { b.spr++; b.srows += memAt(uint16_t(comp->cpu->regHL + 1)); b.curS++; b.curR += memAt(uint16_t(comp->cpu->regHL + 1)); }
 					if (p == rr && cur >= 0) { const int n = int(comp->cpu->regA) - int(memAt(r1)); if (n > 0) { cur++; b.bands++; b.rows += n; b.hr[n < 199 ? n : 199]++; } }
 				}
 				{   // PNSPRT: the ticks in the sprites' code, in ih_spr's waits (its .ahead loop, rv_rows apart), in the rows ahead
@@ -1226,6 +1226,8 @@ int main(int argc, char **argv) {
 					static T t; static long fr = -1;
 					if (t.last >= 0) { const long long d = comp->tickTotal - t.last; if (t.cat == 1) t.spr += d; else if (t.cat == 2) t.wait += d; else if (t.cat == 3) t.calc += d; }
 					if (comp->cpu->regSP >= 0x5E00 && comp->cpu->regSP < 0x6000 && comp->cpu->regSP < t.spMin) t.spMin = comp->cpu->regSP;
+					static uint16_t mainMin = 0xFFFF; static long mainF = 0; static bool regm = false; if (comp->cpu->regSP >= 0x5FA0 && comp->cpu->regSP < 0x5FEC && comp->cpu->regSP < mainMin) { mainMin = comp->cpu->regSP; mainF = curFrame; }
+					if (!regm) { regm = true; std::atexit([] { std::printf("PNSPRT: the main stack down to %04X (frame %ld)\n", mainMin, mainF); }); }
 					t.last = comp->tickTotal; t.cat = (p >= s0 && p < s0 + 16) || (p >= d0 && p < s1) ? 1 : p >= w0 && p < w1 ? 2 : p >= i0 && p < w0 ? 3 : 0;
 					const long ff = long(comp->tickTotal / kFrameTicks); if (ff != fr) { fr = ff; t.n++; }
 				}
@@ -1283,7 +1285,8 @@ int main(int argc, char **argv) {
 				if (p == ihAt) {   // (its return address: in the sprites' code, SP on their pictures: those spoilt)
 					static const uint16_t s0 = symbol(dir, "spr_draw7"), s1 = symbol(dir, "spr_draw7_end");
 					const uint16_t sp = comp->cpu->regSP, ret = uint16_t(memAt(sp) | memAt(uint16_t(sp + 1)) << 8);
-					if (s0 && ret >= s0 && ret < s1 && (sp + 2 < 0x5E00 || sp + 2 > 0x6000)) { ihInSpr++; if (ihInSpr <= 5) std::printf("frame %ld: the INT in the sprites' code (%04X, SP %04X)\n", f, ret, sp + 2); }
+					static const uint16_t coStk = symbol(dir, "CO_STK"), coLst = symbol(dir, "CO_LST");
+				if (s0 && ret >= s0 && ret < s1 && (sp + 2 < 0x5E00 || sp + 2 > 0x6000) && !(coStk && sp + 2 >= coStk && sp + 2 <= coLst)) { ihInSpr++; if (ihInSpr <= 5) std::printf("frame %ld: the INT in the sprites' code (%04X, SP %04X)\n", f, ret, sp + 2); }
 				}
 				{ static const uint16_t cdAt = symbol(dir, "cl_done"), dsAt = symbol(dir, "display_done"); if (p == cdAt && ihT0 >= 0) ihLines++; if (p == dsAt && ihT0 >= 0) ihLines += 100; static const uint16_t frAt = symbol(dir, "finish_reset"), icAt = symbol(dir, "img_clear"); if (ihT0 >= 0 && (p == frAt || p == icAt)) ihLines += p == frAt ? 1000 : 10000; }
 				if (p == ihRetAt && ihT0 >= 0 && std::getenv("PNIHLONG") && comp->tickTotal - ihT0 >= std::atol(std::getenv("PNIHLONG"))) { static const uint16_t gbAt = symbol(dir, "gf_busy"), prAt = symbol(dir, "pn_rest"), ppAt = symbol(dir, "pic_phase"); std::printf("the INT's frame %ld: %lld ticks, busy %d, lines %ld, pn_rest %d, pic_phase %d\n", f, comp->tickTotal - ihT0, memAt(gbAt), ihLines, memAt(prAt), memAt(ppAt)); }
@@ -1537,6 +1540,11 @@ int main(int argc, char **argv) {
 				if (on(pc, picDrawAt, bankNow)) for (long long &d : rowT) d = -1;
 				if (intT >= 0) anyInt = intT;
 				if (r1At && pc == r1At) { const int r = uint8_t(memAt(lpAt1) - 1 - memAt(rdTopAt1)); if (r < 160) rowT[r] = t; }
+				// (co_run's: each row's sprites done at their co_yield, co_done there: co_y)
+				static const uint16_t cyAt = symbol(dir, "co_yield"), cdAt = symbol(dir, "co_done"), coYAt = symbol(dir, "co_run.y") + 1;
+				static long long rowS[160];
+				if (on(pc, picDrawAt, bankNow)) for (long long &d : rowS) d = -1;
+				if (cyAt && (pc == cyAt || pc == cdAt)) { const int r = memAt(coYAt); for (int k = 0; k < 2; k++) if (r + k < 160) rowS[r + k] = t; }
 				if (r1At && on(pc, ppEndAt, bankNow) && anyInt >= 0) {
 					bool any = false;
 					for (int k = 0; k < 16; k++) {
@@ -1550,7 +1558,8 @@ int main(int argc, char **argv) {
 							long long q = anyInt + row0 + line * r;
 							while (q > rowT[r]) q -= frame;
 							while (q <= rowT[r]) q += frame;   // the beam's first time on it after its river
-							if (q < sprDone[k]) { f = true; long long i = anyInt; while (i > rowT[r]) i -= frame; i += frame; if (i < sprDone[k]) flkInt++; }
+							const long long dn = cyAt && rowS[r] >= 0 ? rowS[r] : sprDone[k];
+							if (q < dn) { f = true; long long i = anyInt; while (i > rowT[r]) i -= frame; i += frame; if (i < dn) flkInt++; }
 						}
 						if (f) { flkBad++; any = true; }
 					}
@@ -1604,6 +1613,64 @@ int main(int argc, char **argv) {
 				if (comp->vid->brdcol != last) { last = comp->vid->brdcol; std::fprintf(bf, "%lld %d\n", comp->tickTotal, last); }
 				if (on(pc, irqB, bankNow)) std::fprintf(bf, "I %lld\n", comp->tickTotal);
 			}
+			if (std::getenv("PNCODBG")) { static const uint16_t cr = symbol(dir, "co_resume"), cs = symbol(dir, "co_start"), cy = symbol(dir, "co_yield"), cd = symbol(dir, "co_done"), crn = symbol(dir, "co_run"); static int rep = 0; const long fa = std::atol(std::getenv("PNCODBG"));
+				if (curFrame >= fa && rep < 200 && (pc == cr || pc == cs || pc == cy || pc == cd || pc == crn)) { rep++; std::printf("  f%d %s HL %04X DE %04X SP %04X co_y %d act %d nx %02X sp0 %04X sp1 %04X sp2 %04X sp3 %04X\n", curFrame, pc == cr ? "resume" : pc == cs ? "start" : pc == cy ? "yield" : pc == cd ? "done" : "RUN", comp->cpu->regHL, comp->cpu->regDE, comp->cpu->regSP, readZ80(comp, symbol(dir, "co_run.y") + 1), readZ80(comp, symbol(dir, "co_act")), readZ80(comp, symbol(dir, "co_nx")), readZ80(comp, 0x64E0) | readZ80(comp, 0x64E1) << 8, readZ80(comp, 0x64E2) | readZ80(comp, 0x64E3) << 8, readZ80(comp, 0x64E4) | readZ80(comp, 0x64E5) << 8, readZ80(comp, 0x64E6) | readZ80(comp, 0x64E7) << 8); } }
+			if (std::getenv("PNPROF")) {   // ticks by code: rv_rows, the co_ routines, co_run, the sprites', lg48's check, the rest
+				static const uint16_t rr0 = symbol(dir, "rv_rows"), rr1 = symbol(dir, "rv_bend"), cr0 = symbol(dir, "co_run"), cr1 = symbol(dir, "lg48"), ch0 = symbol(dir, "co_res"), ch1 = symbol(dir, "rv_rows"), cy0 = symbol(dir, "co_yield"), cy1 = symbol(dir, "ih_sp"), sp0 = symbol(dir, "spr_one"), sp1 = symbol(dir, "spr_draw7_end"), lg0 = symbol(dir, "lg48"), g0 = symbol(dir, "gf48");
+				static long long last = -1, t[8] = {}; static int cat = 0; static bool reg = false; static long long *tp = t;
+				if (last >= 0) t[cat] += comp->tickTotal - last;
+				last = comp->tickTotal;
+				static const uint16_t cnA[6] = {symbol(dir, "co_yield"), symbol(dir, "co_scan"), symbol(dir, "rv_rows"), symbol(dir, "co_res"), symbol(dir, "co_start"), symbol(dir, "pic_draw")}; static long cnN[6] = {}; static bool reg2 = false;
+				for (int i = 0; i < 6; i++) if (cnA[i] && pc == cnA[i]) cnN[i]++;
+				if (!reg2) { reg2 = true; std::atexit([] { const double p = cnN[5] ? double(cnN[5]) : 1.0; std::printf("PNPROF a picture: co_yield %.1f, co_scan %.1f, rv_rows %.1f, co_res %.1f, co_start %.1f\n", cnN[0] / p, cnN[1] / p, cnN[2] / p, cnN[3] / p, cnN[4] / p); }); }
+				cat = (pc >= rr0 && pc < rr1) ? 1 : (pc >= cr0 && pc < cr1) ? 2 : (pc >= ch0 && pc < ch1) ? 3 : (pc >= cy0 && pc < cy1) ? 3 : (pc >= sp0 && pc < sp1) ? 4 : (pc >= lg0 && pc < lg0 + 12) ? 5 : 0;
+				(void)g0; (void)tp;
+				if (!reg) { reg = true; std::atexit([] { long long all = 0; for (int i = 0; i < 6; i++) all += t[i]; std::printf("PNPROF: rv_rows %.1f%%, co_run %.1f%%, co_ helpers %.1f%%, sprites %.1f%%, lg48's check %.1f%%, the rest %.1f%%\n", 100.0 * t[1] / all, 100.0 * t[2] / all, 100.0 * t[3] / all, 100.0 * t[4] / all, 100.0 * t[5] / all, 100.0 * t[0] / all); }); }
+			}
+			if (std::getenv("PNCOEXEC")) { static const uint16_t c0 = symbol(dir, "CO_STK"), c1 = symbol(dir, "resident_end"); static uint16_t prev[24]; static uint16_t psp[24]; static int pi = 0, rep = 0; if (pc >= c0 && pc < c1 && rep < 1) { rep++; std::printf("PNCOEXEC frame %d: PC %04X SP %04X; before (PC/SP):", curFrame, pc, comp->cpu->regSP); for (int i = 0; i < 24; i++) std::printf(" %04X/%04X", prev[(pi + i) % 24], psp[(pi + i) % 24]); std::printf("\n"); } prev[pi % 24] = pc; psp[pi % 24] = comp->cpu->regSP; pi++; }
+			if (std::getenv("PNPDPROF")) {   // pd_put's ticks: its start to .g, .g to .rj (the masks), .rj to .put's calls, .put, the rest; .g's count
+				static const uint16_t p0 = symbol(dir, "pd_put"), pg = symbol(dir, "pd_put.g"), prj = symbol(dir, "pd_put.rj"), pp = symbol(dir, "pd_put.put"), pn = symbol(dir, "pd_put.n"); static long long last = -1, t[6] = {}; static int cat = -1; static long calls = 0, gs = 0; static bool reg = false;
+				if (last >= 0 && cat >= 0) t[cat] += comp->tickTotal - last;
+				last = comp->tickTotal;
+				if (pc == p0) { cat = 0; calls++; } else if (pc == pg) { cat = 1; gs++; } else if (pc == prj) cat = 2; else if (pc == pp) cat = 3; else if (pc == pn) cat = 4; else if (cat == 3 && pc >= pg && pc < pp && pc != pp) cat = 2;
+				if (cat >= 0 && (pc < p0 || pc > pp + 60)) cat = -1;
+				if (!reg) { reg = true; std::atexit([] { if (calls) std::printf("PNPDPROF: %ld calls, %.1f bytes each; a call: start %lld, masks %lld, shifts and calls %lld, .put %lld, the rest %lld\n", calls, double(gs) / calls, t[0] / calls, t[1] / calls, t[2] / calls, t[3] / calls, t[4] / calls); }); }
+			}
+			if (std::getenv("PNLINET")) {   // rl_one's ticks a line (its call to its return: SP back), by 2K, and the line's kind (rl_line's slot: its first bytes)
+				static const uint16_t ro = symbol(dir, "rl_one"); static long long t0 = -1; static uint16_t sp0 = 0; static long h[40] = {}, n = 0; static bool reg = false; static long long tot = 0;
+				// (each line's parts: rl_cache, rl_banks, rl_banks.col, rl_draw, pd_put, by their calls; the lines from 10K apart)
+				static const uint16_t pa[5] = {symbol(dir, "rl_cache"), symbol(dir, "rl_banks"), symbol(dir, "rl_banks.col"), symbol(dir, "rl_draw"), symbol(dir, "pd_put")}; static long long ps[5] = {}, pt0[5] = {-1, -1, -1, -1, -1}; static uint16_t psp[5]; static long long acc[2][6] = {}; static long cntH[2] = {}; static long long cur[5] = {};
+				for (int i = 0; i < 5; i++) { if (pa[i] && pc == pa[i] && pt0[i] < 0 && t0 >= 0) { pt0[i] = comp->tickTotal; psp[i] = comp->cpu->regSP; } else if (pt0[i] >= 0 && comp->cpu->regSP == uint16_t(psp[i] + 2)) { cur[i] += comp->tickTotal - pt0[i]; pt0[i] = -1; } }
+				if (pc == ro && t0 < 0) { t0 = comp->tickTotal; sp0 = comp->cpu->regSP; for (auto &c : cur) c = 0; }
+				else if (t0 >= 0 && comp->cpu->regSP == uint16_t(sp0 + 2)) { const long long d = comp->tickTotal - t0; h[d / 2000 < 39 ? d / 2000 : 39]++; n++; tot += d; t0 = -1; const int k = d >= 10000; cntH[k]++; for (int i = 0; i < 5; i++) acc[k][i] += cur[i]; acc[k][5] += d;
+					static bool reg3 = false; if (!reg3) { reg3 = true; std::atexit([] { for (int k = 0; k < 2; k++) if (cntH[k]) std::printf("PNLINET %s 10K: %ld lines, on average %lld: rl_cache %lld, rl_banks %lld, .col %lld, rl_draw %lld, pd_put %lld\n", k ? "from" : "below", cntH[k], acc[k][5] / cntH[k], acc[k][0] / cntH[k], acc[k][1] / cntH[k], acc[k][2] / cntH[k], acc[k][3] / cntH[k], acc[k][4] / cntH[k]); }); } }
+				(void)ps;
+				if (!reg) { reg = true; std::atexit([] { std::printf("PNLINET: %ld lines, %lld ticks on average; by 2K:", n, n ? tot / n : 0); for (int i = 0; i < 40; i++) if (h[i]) std::printf(" %d: %ld", i * 2, h[i]); std::printf("\n"); }); }
+			}
+			if (const char *fp = std::getenv("PNFRPROF")) {   // PNFRPROF=from-to: each frame's ticks by code: the lines (rl_catch..), the drawing (pic_draw..$9FFF), A ($B500-$BEED), the INT, bank 0 ($C000-), the rest
+				static long f0 = std::atol(fp), f1 = std::atol(std::strchr(fp, '-') ? std::strchr(fp, '-') + 1 : fp); static long long last = -1, t[6] = {}; static int cat = 0; static long fr = -1;
+				static const uint16_t rl0 = symbol(dir, "rl_catch"), dr0 = symbol(dir, "pic_draw");
+				if (curFrame >= f0 && curFrame <= f1) {
+					if (fr != curFrame) { if (fr >= 0) std::printf("PNFRPROF frame %ld: lines %lld, drawing %lld, A %lld, INT %lld, bank 0 %lld, rest %lld\n", fr, t[0], t[1], t[2], t[3], t[4], t[5]); for (auto &x : t) x = 0; fr = curFrame; }
+					if (last >= 0) t[cat] += comp->tickTotal - last;
+				}
+				last = comp->tickTotal;
+				cat = (pc >= rl0 && pc < dr0) ? 0 : (pc >= dr0 && pc < 0xA000) ? 1 : (pc >= 0xB500 && pc < 0xBEEE) ? 2 : (pc >= 0xBEEE && pc < 0xC000) ? 3 : pc >= 0xC000 ? 4 : 5;
+			}
+			if (std::getenv("PNRLJUMP")) {   // rl_line changed by other than 1 down (rl_catch's jump: lines left unmade), the frame
+				static const uint16_t rl = symbol(dir, "rl_line"); static int prev = -1, rep = 0; static long n = 0; static bool reg = false;
+				const int v = memAt(rl); if (prev >= 0 && v != prev && ((prev - v) & 255) != 1 && curFrame > 50) { n++; if (rep++ < 10) std::printf("PNRLJUMP frame %d: rl_line %02X -> %02X (PC %04X)\n", curFrame, prev, v, pc); } prev = v;
+				if (!reg) { reg = true; std::atexit([] { std::printf("PNRLJUMP: %ld jumps\n", n); }); }
+			}
+			if (std::getenv("PNFPS")) {   // pictures a second: by 50 frames windows (the fewest, how many below 5), the longest gap between pictures
+				static const uint16_t pd = symbol(dir, "pic_draw"); static long last = -1, maxGap = 0, cnt[100000 / 50] = {}; static bool reg = false;
+				static const uint16_t ro = symbol(dir, "rl_one"), ic = symbol(dir, "img_clear"), gf = symbol(dir, "gf48"), ap = symbol(dir, "ak_pre"); static long nLines = 0, nClr = 0, nGf = 0, nAk = 0; static int rep = 0;
+				if (pc == ro) nLines++; if (pc == ic) nClr++; if (pc == gf) nGf++; if (pc == ap) nAk++;
+				if (pc == pd) { const long f = curFrame; if (last >= 0 && f - last >= 15 && rep < 12) { rep++; std::printf("PNFPS gap %ld frames to frame %ld: %ld lines made, %ld river clears, %ld game frames, ak_pre %ld\n", f - last, f, nLines, nClr, nGf, nAk); } nLines = nClr = nGf = nAk = 0; if (last >= 0 && f - last > maxGap) maxGap = f - last; last = f; if (f / 50 < 2000) cnt[f / 50]++; }
+				if (!reg) { reg = true; std::atexit([] { long mn = 1 << 30, below5 = 0, below3 = 0, n = 0; for (int i = 2; i < 2000 && i * 50 < last; i++) { n++; if (cnt[i] < mn) mn = cnt[i]; if (cnt[i] < 5) below5++; if (cnt[i] < 3) below3++; } std::printf("PNFPS: by seconds: the fewest %ld pictures, %ld of %ld seconds below 5, %ld below 3; the longest gap %ld frames\n", mn, below5, n, below3, maxGap); }); }
+			}
+			if (std::getenv("PNROMJMP")) { static uint16_t prev[8]; static int pi = 0, rep = 0; if (pc < 0x3D00 && curFrame > 10 && rep < 1) { rep++; std::printf("PNROMJMP frame %d: PC %04X SP %04X, before:", curFrame, pc, comp->cpu->regSP); for (int i = 0; i < 8; i++) std::printf(" %04X", prev[(pi + i) & 7]); std::printf("; stack:"); for (int i = 0; i < 8; i++) std::printf(" %02X", readZ80(comp, uint16_t(comp->cpu->regSP + i))); std::printf("\n"); } prev[pi++ & 7] = pc; }
+			if (std::getenv("PNIRQPC") && pc == symbol(dir, "irq48") && curFrame < std::atoi(std::getenv("PNIRQPC"))) { const uint16_t sp = comp->cpu->regSP; std::printf("PNIRQPC frame %d: from %04X (SP %04X)\n", curFrame, readZ80(comp, sp) | (readZ80(comp, uint16_t(sp + 1)) << 8), sp); }
 			if (std::getenv("PNEDGES") && curFrame > 50) {   // columns 0 and 31 of rows 16-191 all dots on (scr_edges'), each frame's end: those off
 				static long bad = 0, frames = 0; static int lastF = -1, rep = 0; static bool reg = false;
 				if (curFrame != lastF) { lastF = curFrame; frames++;
