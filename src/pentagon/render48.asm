@@ -400,34 +400,24 @@ pd_put:
 	dec hl
 	dec hl
 6:	ld (pd_x),hl
+	ld a,(pd_wpat)			; the water's pattern rotated left by 0-3 (by a byte's shift: the
+	ld hl,pd_wr			; dots shifted right as they are, the patterns as on the screen)
+	ld b,4
+7:	ld (hl),a
+	inc hl
+	rlca
+	djnz 7B
 	ld a,(rp_width)
 	ld b,a
 	ld hl,(rp_bitmap)
+; each byte: its dots set S (black, edge by its pattern, water by its), all but the bank's T,
+; both shifted by its X & 7 (s) into 2 bytes: each (the byte and not T) or S, on the row only
 .g	push bc
 	push hl
-	ld e,(hl)			; its masks (bits 7-2): black, bank, edge; the water the rest
-	ld d,high pd_black
-	ld a,(de)
-	ld (pd_m),a
-	inc d
-	ld a,(de)
-	ld c,a
-	cpl
-	and $FC
-	ld (pd_m + 3),a			; (the dots set anew: all but the bank's)
-	inc d
-	ld a,(de)
-	ld (pd_m + 1),a
-	or c
-	ld c,a
-	ld a,(pd_m)
-	or c
-	cpl
-	and $FC
-	ld (pd_m + 2),a			; (the water's)
-	ld hl,(pd_x)			; its byte: X / 8 - 2, its shift X & 7
+	ld e,(hl)			; E: its bitmap byte
+	ld hl,(pd_x)			; its byte (X / 8 - 2: pd_b), s (B)
 	bit 7,h
-	jr nz,.n
+	jp nz,.n
 	ld a,l
 	and 7
 	ld b,a
@@ -439,41 +429,106 @@ pd_put:
 	rr l
 	ld a,h
 	or a
-	jr nz,.n
+	jp nz,.n
 	ld a,l
 	sub 2
 	ld (pd_b),a
-	ld hl,pd_m			; the 4 masks into 2 bytes each, shifted (pd_s: high, low)
-	ld de,pd_s
-	ld c,4
-7:	ld a,(hl)
-	inc hl
-	push bc
-	push hl
+	ld d,high pd_black		; its masks (bits 7-2): black, bank, edge
+	ld a,(de)
+	ld c,a
+	inc d
+	ld a,(de)
+	ld l,a
+	inc d
+	ld a,(de)
 	ld h,a
-	ld l,0
+	or c				; the water's: none of them
+	or l
+	cpl
+	and $FC
+	ld d,a
+	ld a,l				; T
+	cpl
+	and $FC
+	ld (pd_t),a
+	ld a,(pd_epat)			; S: the edge's pattern rotated by s (period 2: cpl at odd s)
+	bit 0,b
+	jr z,1F
+	cpl
+1:	and h
+	or c
+	ld c,a
+	ld a,b				; the water's rotated by s (period 4)
+	and 3
+	add a,low pd_wr
+	ld l,a
+	adc a,high pd_wr
+	sub l
+	ld h,a
+	ld a,(hl)
+	and d
+	or c
+	ld c,a				; C: S
+	ld a,7				; the shift: B RRCAs (.r1, .r2), the high byte's dots ($FF >> s)
+	sub b
+	ld (.r1 + 1),a
+	ld (.r2 + 1),a
+	ld a,$FF
 	inc b
-	jr 9F
-8:	srl h
-	rr l
-9:	djnz 8B
-	ex de,hl
-	ld (hl),d
-	inc hl
-	ld (hl),e
-	inc hl
-	ex de,hl
-	pop hl
-	pop bc
-	dec c
-	jr nz,7B
-	ld a,(pd_b)			; the two bytes, each on the row only
-	ld c,0
-	call .put
-	ld a,(pd_b)
+	jr 2F
+1:	srl a
+2:	djnz 1B
+	ld b,a				; B: the high byte's dots
+	ld a,c
+.r1	jr .q1
+.q1	rept 7
+	rrca
+	endr
+	ld c,a				; C: S rotated
+	ld a,(pd_t)
+.r2	jr .q2
+.q2	rept 7
+	rrca
+	endr
+	ld e,a				; E: T rotated
+	ld a,(pd_b)			; the high byte
+	cp ROW_BYTES
+	jr nc,3F
+	add a,low rl_buf
+	ld l,a
+	adc a,high rl_buf
+	sub l
+	ld h,a
+	ld a,e
+	and b
+	cpl
+	and (hl)
+	ld d,a
+	ld a,c
+	and b
+	or d
+	ld (hl),a
+3:	ld a,(pd_b)			; the low byte
 	inc a
-	ld c,1
-	call .put
+	cp ROW_BYTES
+	jr nc,.n
+	add a,low rl_buf
+	ld l,a
+	adc a,high rl_buf
+	sub l
+	ld h,a
+	ld a,b
+	cpl
+	ld b,a				; B: the low byte's dots
+	ld a,e
+	and b
+	cpl
+	and (hl)
+	ld d,a
+	ld a,c
+	and b
+	or d
+	ld (hl),a
 .n	ld hl,(pd_x)
 	ld de,6
 	add hl,de
@@ -483,41 +538,6 @@ pd_put:
 	inc hl
 	dec b
 	jp nz,.g
-	ret
-; Byte A of rl_buf (C: the masks' high 0, low 1): (byte and not set) or black or edge and its
-; pattern or water and its
-.put	cp ROW_BYTES
-	ret nc
-	add a,low rl_buf
-	ld e,a
-	adc a,high rl_buf
-	sub e
-	ld d,a
-	ld hl,pd_s
-	ld b,0
-	add hl,bc
-	ld a,(hl)			; black
-	inc hl
-	inc hl
-	ld c,a
-	ld a,(pd_epat)
-	and (hl)			; edge
-	or c
-	ld c,a
-	inc hl
-	inc hl
-	ld a,(pd_wpat)
-	and (hl)			; water
-	or c
-	ld c,a
-	inc hl
-	inc hl
-	ld a,(hl)			; set anew
-	cpl
-	ex de,hl
-	and (hl)
-	or c
-	ld (hl),a
 	ret
 
 ; A decoration on the bank (river_gen's dl_deco: its row on the line being made, D its byte,
@@ -1034,8 +1054,8 @@ pd_epat:	ds 1			; pd_put: the edge's pattern,
 pd_wpat:	ds 1			; the water's,
 pd_x:		ds 2			; the group's first dot + 16,
 pd_b:		ds 1			; its first byte,
-pd_m:		ds 4			; its masks: black, edge, water, set anew,
-pd_s:		ds 8			; shifted (2 bytes each)
+pd_t:		ds 1			; a byte's dots but the bank's,
+pd_wr:		ds 4			; the water's pattern rotated left by 0-3
 rl_pd:		ds 1			; a decoration's row on the line (pncheck)
 pm_base:	ds 2			; pl_make (the 48K's): the rows' place,
 pm_odd:		ds 2			; the odd ones' past it
