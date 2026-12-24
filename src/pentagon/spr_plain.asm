@@ -51,7 +51,9 @@
 	ld h,a
 1:	dec iyh
 	ifdef PN_48K			; (the 48K's: the next row after co_yield, main48.asm's: the river's
-	jp z,.entry			; row first; its DE kept: the bullet's)
+	jp z,.entry			; rows first, 2 at a time: back on an even row; its DE kept: the
+	bit 0,h				; bullet's)
+	jp nz,lbl
 	push de
 	call co_yield
 	pop de
@@ -546,6 +548,8 @@ spr_draw7:
 1:	dec iyh
 	ifdef PN_48K
 	jp z,.entry
+	bit 0,h
+	jp nz,.w6
 	call co_yield
 	jp .w6
 	else
@@ -804,6 +808,8 @@ spr_draw7:
 2:	dec iyh
 	ifdef PN_48K
 	jp z,.entry
+	bit 0,h
+	jr nz,.tkj
 	call co_yield
 .tkj	jp 0
 	else
@@ -985,6 +991,8 @@ spr_draw7:
 	ld h,a
 2:	dec iyh
 	jp z,.entry
+	bit 0,h
+	jp nz,.redge
 	ld a,(sp_n)
 	ld e,a
 	ld a,(.rop)
@@ -1003,7 +1011,9 @@ spr_draw7:
 ; (SP_NEXT's) the next character's rows: up to 8 of IYL's (none: the next entry), on at the
 ; entry's code (.nxj: the dispatch's)
 	ifdef PN_48K
-.rd	call co_yield			; (the next row: after the river's, main48.asm's co_run)
+.rd	bit 0,h				; (the next row on an even one: after the river's 2, main48.asm's
+	jr nz,.rd1			; co_run)
+	call co_yield
 .rd1	ld a,(bc)
 	inc bc
 	ld e,a

@@ -1084,11 +1084,11 @@ st_w:		ds 2			; shapes_make: the widths,
 st_left:	ds 1			; stretch: the dots still to go,
 st_dot:		ds 1			; the dot
 	display "page $8000 data end: ",$
-; (co_run's) the row rv_r1 alone (one below RIVER_LINES; past the data: ov_exp2's
+; (co_run's) the rows rv_r1, + 1 (2 below RIVER_LINES; past the data: ov_exp2's
 ; alignment kept)
-rv_row1:
+rv_row2:
 	ld a,(rv_r1)
-	inc a
+	add a,2
 	jp rv_rows
 
 

@@ -1544,7 +1544,7 @@ int main(int argc, char **argv) {
 				static const uint16_t cyAt = symbol(dir, "co_yield"), cdAt = symbol(dir, "co_done"), coYAt = symbol(dir, "co_run.y") + 1;
 				static long long rowS[160];
 				if (on(pc, picDrawAt, bankNow)) for (long long &d : rowS) d = -1;
-				if (cyAt && (pc == cyAt || pc == cdAt)) { const int r = memAt(coYAt); if (r < 160) rowS[r] = t; }
+				if (cyAt && (pc == cyAt || pc == cdAt)) { const int r = memAt(coYAt); for (int k = 0; k < 2; k++) if (r + k < 160) rowS[r + k] = t; }
 				if (r1At && on(pc, ppEndAt, bankNow) && anyInt >= 0) {
 					bool any = false;
 					for (int k = 0; k < 16; k++) {
