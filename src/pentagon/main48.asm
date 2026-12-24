@@ -40,6 +40,58 @@ m48:
 
 ; The game's frames due (the INTs' since: ih_pend), m48's, between its river's slots and its
 ; lines (a frame's sums not split from its picture's rows by one); every register spent
+; rv_draw's: the river's rows, the sprites in CO_LST (co_n of them, by their first rows: co_scan)
+; each row's after the river's (co_yield's: their own stacks, CO_SN at once; one more waits for
+; a stack), the game's frames due (lg48) only between the rows: none between a row and its
+; sprites'
+co_run:
+	call co_scan			; (render48.asm)
+	ld a,RV_TOP
+	ld (.y + 1),a
+.lp	ld a,(co_cnt)			; (the sprites on)
+	or a
+	jr nz,.row
+	ld a,(co_nx)
+	inc a
+	jp z,.fin
+	dec a
+	ld b,a
+	call .y
+	cp b
+	jr nc,.row
+	ld a,b
+	ld (.y + 1),a
+	push af
+	call lg48
+	pop af
+	call rv_rows			; the rows to the next sprite's first
+	jr .r1
+.row	call .y				; (the game's frames due each 4 rows)
+	and 3
+	call z,lg48
+.r1	call rv_row1			; (render48.asm) its row
+	call co_mrow			; the sprites' rows on it
+	call .y
+	inc a
+	ld (.y + 1),a
+	cp RIVER_LINES
+	jp c,.lp
+.fin	call lg48
+	ld a,RIVER_LINES
+	call rv_rows
+	ld a,$FE			; (the rest: none past the river's last)
+	ld (.y + 1),a
+1:	call co_mrow
+	ld a,(co_cnt)
+	or a
+	jr nz,1B
+	ld a,(co_nx)
+	inc a
+	jr nz,1B
+	ret
+.y	ld a,0				; (the row)
+	ret
+
 IH_PEND_MAX	equ 3
 lg48:
 	ld hl,ih_pend

@@ -384,6 +384,21 @@ lt_install:
 	jp restart
 	endif
 	ifdef PN_48K
+CO_STK:		ds CO_SN * CO_SS
+CO_LST:		ds CO_LN
+co_tab:		ds 4 * CO_SN		; (main48.asm's co_mrow: those on by their places: the place, SP, the
+					; stack's bit)
+co_cnt:		ds 1			; (those in co_tab)
+co_p:		ds 1			; (co_mrow's: the next in co_tab)
+co_k:		ds 1			; (its K)
+co_sched:	ds 2			; (its SP: int48.asm's co_yield, co_resume)
+co_ysp:		ds 2			; (the sprite's SP then, 0 at its end)
+co_n:		ds 1			; (CO_LST's)
+co_act:		ds 1			; (the sprites on: their bits)
+co_nx:		ds 1			; (the first row of the next to start, $FF none)
+co_ni:		ds 1			; (its place in CO_LST)
+co_end:
+	assert high CO_STK == high $
 	include "panel_put.asm"
 	include "spr_plain.asm"		; (spr_draw7)
 resident_end:
@@ -496,7 +511,10 @@ ak_end:
 	assert ROM_ROAD_COLOURS + 20 <= AK_CODE && AK_CODE + ak_end - ak_image <= ROM_SHELL_SPEED
 	display "the colours' and pictures' code: ",/D,ak_end - ak_image," bytes, free ",/D,ROM_SHELL_SPEED - AK_CODE - (ak_end - ak_image)
 IH_CODE		equ ROM_LOGO_LETTERING
-M48_STACK	equ STACK_TOP - 96	; (m48's: the INT's frames' from STACK_TOP)
+M48_STACK	equ STACK_TOP - 26	; (m48's: the INT's from STACK_TOP, its AY's calls too)
+CO_SN		equ 3			; (main48.asm's co_run: its sprites' stacks, CO_SS each; its list,
+CO_SS		equ 18			; CO_LN; its variables: render48.asm's co_sp on; past the resident
+CO_LN		equ 18			; code, all in one page)
 ih_image:
 	disp IH_CODE
 	include "int48.asm"

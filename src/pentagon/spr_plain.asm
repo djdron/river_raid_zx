@@ -50,8 +50,16 @@
 	sub 8
 	ld h,a
 1:	dec iyh
+	ifdef PN_48K			; (the 48K's: the next row after co_yield, main48.asm's: the river's
+	jp z,.entry			; row first; its DE kept: the bullet's)
+	push de
+	call co_yield
+	pop de
+	jp lbl
+	else
 	jp nz,lbl
 	jp .entry
+	endif
 	endm
 ; (singles', doubles': their pictures by POP, SP on them, the interrupts off) back N bytes, a
 ; line down: the next row at lbl while the character's (B), else .nx (the next character's: C
@@ -455,7 +463,7 @@ spr_draw7:
 	ifdef PN_48K
 	ld iyh,d			; (BC: its picture)
 	ld iyl,a
-	jp .rd
+	jp .rd1
 	else
 	ld e,a
 	ld iyl,c
@@ -536,9 +544,15 @@ spr_draw7:
 	sub 8
 	ld h,a
 1:	dec iyh
+	ifdef PN_48K
+	jp z,.entry
+	call co_yield
+	jp .w6
+	else
 	jp nz,.w6
 	ld sp,(sd_sp)
 	jp .entry
+	endif
 .bl	ld a,(sp_s)			; the bullet (SE_W 2): its row's 3 bytes made (SE_LO, SE_HI,
 	ld d,a				; SE_PTR), every row's
 	ld a,(sp_h)
@@ -788,9 +802,15 @@ spr_draw7:
 	and 7
 	jr z,1F
 2:	dec iyh
+	ifdef PN_48K
+	jp z,.entry
+	call co_yield
+.tkj	jp 0
+	else
 .tkj	jp nz,0
 	ld sp,(sd_sp)
 	jp .entry
+	endif
 1:	ld a,l
 	add a,32
 	ld l,a
@@ -950,11 +970,41 @@ spr_draw7:
 	ld c,a
 	jr nc,1F
 	inc b
-1:	SP_DOWN 0, .redge
+1:
+	ifdef PN_48K			; (its SP_n, .rop kept over co_yield: another's own there)
+	inc h
+	ld a,h
+	and 7
+	jr nz,2F
+	ld a,l
+	add a,32
+	ld l,a
+	jr c,2F
+	ld a,h
+	sub 8
+	ld h,a
+2:	dec iyh
+	jp z,.entry
+	ld a,(sp_n)
+	ld e,a
+	ld a,(.rop)
+	ld d,a
+	push de
+	call co_yield
+	pop de
+	ld a,e
+	ld (sp_n),a
+	ld a,d
+	ld (.rop),a
+	jp .redge
+	else
+	SP_DOWN 0, .redge
+	endif
 ; (SP_NEXT's) the next character's rows: up to 8 of IYL's (none: the next entry), on at the
 ; entry's code (.nxj: the dispatch's)
 	ifdef PN_48K
-.rd	ld a,(bc)
+.rd	call co_yield			; (the next row: after the river's, main48.asm's co_run)
+.rd1	ld a,(bc)
 	inc bc
 	ld e,a
 	ld a,(bc)
@@ -1003,7 +1053,10 @@ spr_draw7:
 	ld c,0
 	jr .nxj
 	endif
-.nxe	ld sp,(sd_sp)			; (its last row: the stack back)
+.nxe
+	ifndef PN_48K
+	ld sp,(sd_sp)			; (its last row: the stack back)
+	endif
 	jp .entry
 	ifdef PN_48K
 .ei	nop				; (spr_draw7's: EI or NOP; spr_one's: NOP)
