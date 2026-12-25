@@ -732,6 +732,7 @@ gf_ns:		ds 1
 gf_ok:		ds 1			; cycles of 1 on time since the last cycles of 2 (gf_mid)
 gf_back:	ds 1			; the last cycles of 2's count (gf_mid)
 
+	ifndef BUILD_48K		; (the 128K's frames, its INT, the speed: the 48K's main48.asm, int48.asm)
 ; A cycle's first frame, with no picture (main_frame's). Faster than 3.5 MHz (gf_fast) the
 ; interrupts on till the picture (an INT before it: late). A cycle of 1 (gf_one): its frame
 ; whole, its picture started, then main_frame draws it (none of this code with SP's tricks,
@@ -1174,6 +1175,23 @@ gf_mode:
 	dec a
 2:	ld (gf_three),a
 	ret
+
+	else
+; The INT's table, I, the INT's JP to irq, the interrupts on (the 48K's: no speed measured;
+; main48.asm's m48 then irq48)
+int_init:
+	ld hl,INT_TABLE
+	ld de,INT_TABLE + 1
+	ld bc,256
+	ld (hl),high INT_AT
+	ldir
+	ld a,high INT_TABLE
+	ld i,a
+	ld hl,irq
+	ld (INT_AT + 1),hl
+	ei
+	ret
+	endif
 
 ; The game's part of the display alone (display_simple.asm: display's loop without the
 ; objects' sprites): the frame with no picture
