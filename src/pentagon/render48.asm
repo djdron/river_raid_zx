@@ -395,7 +395,18 @@ pd_put:
 	jr z,6F
 	dec hl
 	dec hl
-6:	ld (pd_x),hl
+6:	ld a,l				; (pd_s: X & 7; pd_b: X / 8 - 2, below 0 off the row)
+	and 7
+	ld (pd_s),a
+	sra h
+	rr l
+	sra h
+	rr l
+	sra h
+	rr l
+	ld a,l
+	sub 2
+	ld (pd_b),a
 	ld a,(pd_wpat)			; the water's pattern rotated left by 0-3 (by a byte's shift: the
 	ld hl,pd_wr			; dots shifted right as they are, the patterns as on the screen)
 	ld b,4
@@ -411,24 +422,8 @@ pd_put:
 .g	push bc
 	push hl
 	ld e,(hl)			; E: its bitmap byte
-	ld hl,(pd_x)			; its byte (X / 8 - 2: pd_b), s (B)
-	bit 7,h
-	jp nz,.n
-	ld a,l
-	and 7
+	ld a,(pd_s)			; B: s (its byte: pd_b)
 	ld b,a
-	srl h
-	rr l
-	srl h
-	rr l
-	srl h
-	rr l
-	ld a,h
-	or a
-	jp nz,.n
-	ld a,l
-	sub 2
-	ld (pd_b),a
 	ld d,high pd_black		; its masks (bits 7-2): black, bank, edge
 	ld a,(de)
 	ld c,a
@@ -469,12 +464,11 @@ pd_put:
 	sub b
 	ld (.r1 + 1),a
 	ld (.r2 + 1),a
-	ld a,$FF
-	inc b
-	jr 2F
-1:	srl a
-2:	djnz 1B
-	ld b,a				; B: the high byte's dots
+	ld a,b
+	add a,low pd_fm
+	ld l,a
+	ld h,high pd_fm
+	ld b,(hl)			; B: the high byte's dots
 	ld a,c
 .r1	jr .q1
 .q1	rept 7
@@ -521,10 +515,16 @@ pd_put:
 	and b
 	or d
 	ld (hl),a
-.n	ld hl,(pd_x)
-	ld de,6
-	add hl,de
-	ld (pd_x),hl
+.n	ld hl,pd_s			; the next: 6 dots on
+	ld a,(hl)
+	add a,6
+	cp 8
+	jr c,1F
+	sub 8
+	inc hl
+	inc (hl)
+	dec hl
+1:	ld (hl),a
 	pop hl
 	pop bc
 	inc hl
@@ -1091,8 +1091,10 @@ pc_black:	ds 1			; pic_draw: all black,
 pc_colour:	ds 1			; in colour (colour_on, not black)
 pd_epat:	ds 1			; pd_put: the edge's pattern,
 pd_wpat:	ds 1			; the water's,
-pd_x:		ds 2			; the group's first dot + 16,
-pd_b:		ds 1			; its first byte,
+pd_s:		ds 1			; the group's first dot + 16: & 7,
+pd_b:		ds 1			; / 8 - 2 (pd_s + 1),
+pd_fm:		db $FF, $7F, $3F, $1F, $0F, $07, $03, $01	; $FF >> s
+	assert high pd_fm == high (pd_fm + 7) && pd_b == pd_s + 1
 rl_dst:		ds 2			; the line's slot's first byte (rl_one's: rl_draw's, pd_put's)
 pd_t:		ds 1			; a byte's dots but the bank's,
 pd_wr:		ds 4			; the water's pattern rotated left by 0-3

@@ -1,3 +1,4 @@
+#include <fstream>
 // pncheck: runs the Pentagon port (the test build) on Xpeccy+'s Pentagon, with no window, and
 // compares it with the C++ port (rr::Game::frame, the attract mode, the same POKEY counter)
 // after each of the game's frames: the river generator's state (RiverGen::diffWithRam), the
@@ -1669,22 +1670,36 @@ int main(int argc, char **argv) {
 				const int v = memAt(rl); if (prev >= 0 && v != prev && ((prev - v) & 255) != 1 && curFrame > 50) { n++; if (rep++ < 10) std::printf("PNRLJUMP frame %d: rl_line %02X -> %02X (PC %04X)\n", curFrame, prev, v, pc); } prev = v;
 				if (!reg) { reg = true; std::atexit([] { std::printf("PNRLJUMP: %ld jumps\n", n); }); }
 			}
+			if (std::getenv("PNAKSAME")) {   // ak_batch's rows: put, and of them the same as on the screen before it (by the next pic_draw)
+				static const uint16_t ab = symbol(dir, "ak_batch"), pd = symbol(dir, "pic_draw"), cn = symbol(dir, "ak_cnt"); static uint8_t old[24][32]; static bool armed = false; static long put = 0, same = 0, calls = 0, all2 = 0; static bool reg = false;
+				if (pc == ab) { armed = true; calls++; if (memAt(symbol(dir, "ak_go")) == 2) all2++; for (int r = 2; r < 20; r++) for (int c = 0; c < 32; c++) old[r][c] = memAt(uint16_t(0x5800 + 32 * r + c)); }
+				if (pc == pd && armed) { armed = false; put += memAt(cn); for (int r = 2; r < 20; r++) { bool eq = true; for (int c = 0; c < 32; c++) eq = eq && old[r][c] == memAt(uint16_t(0x5800 + 32 * r + c)); same += eq; } }
+				if (!reg) { reg = true; std::atexit([] { std::printf("PNAKSAME: %ld batches (%ld all rows), %ld rows put, %ld rows of %ld unchanged\n", calls, all2, put, same, calls * 18); }); }
+			}
 			if (std::getenv("PNCAT")) {   // each tick to the innermost of: the game's frame (gf_a, gf_b, gf_c, display, collide, display_done), the picture (pic_draw), the lines (rl_catch), the decorations (pd_put), the colours (ak_pre), the INT (irq, irq48); the rest
-				static const char *nm[10] = {"the game's frames", "the picture", "the lines", "their decorations", "the colours", "the INT", "the rest", "the beam's wait", "128K: the rows' code (past $C000)", "128K: the sprites' code ($A000-)"};
-				struct E { const char *n; int c; }; static const E es[] = {{"gf_a", 0}, {"gf_b", 0}, {"gf_c", 0}, {"display", 0}, {"collide", 0}, {"display_done", 0}, {"rv_draw", 1}, {"rl_catch", 2}, {"rl_make", 2}, {"render_line", 2}, {"pd_put", 3}, {"ak_pre", 4}, {"irq", 5}, {"irq48", 5}};
+				static const char *nm[24] = {"the game's frames", "the picture", "the lines", "their decorations", "the colours", "the INT", "the rest", "the beam's wait", "128K: the rows' code (past $C000)", "128K: the sprites' code ($A000-)", "the picture's rows (rv_rows)", "the picture's sprites (spr_one)", "gf_a", "gf_b", "gf_c", "display", "collide", "display_done", "pic_start", "dh_lists", "dh_sprites", "dh_obj", "ds_edge_test", ""};
+				static const bool gfs = std::getenv("PNCATGF") != nullptr;
+				struct E { const char *n; int c; }; static const E es[] = {{"gf_a", gfs ? 12 : 0}, {"gf_b", gfs ? 13 : 0}, {"gf_c", gfs ? 14 : 0}, {"display", gfs ? 15 : 0}, {"collide", gfs ? 16 : 0}, {"display_done", gfs ? 17 : 0}, {"pic_start", gfs ? 18 : 0}, {"dh_lists", gfs ? 19 : 0}, {"dh_sprites", gfs ? 20 : 0}, {"dh_obj", gfs ? 21 : 0}, {"ds_edge_test", gfs ? 22 : 0}, {"rv_draw", 1}, {"rl_catch", 2}, {"rl_make", 2}, {"render_line", 2}, {"pd_put", 3}, {"ak_pre", 4}, {"irq", 5}, {"irq48", 5}, {"rv_rows", 10}, {"spr_one", 11}};
 				constexpr int NE = sizeof es / sizeof es[0];
 				static uint16_t at[NE]; static bool init = false; if (!init) { init = true; for (int i = 0; i < NE; i++) at[i] = symbol(dir, es[i].n); }
 				static const uint16_t w0 = symbol(dir, "mf_post.wait"), w1 = symbol(dir, "pic_at"), is48 = symbol(dir, "irq48");
-				static int stCat[64]; static uint16_t stSp[64]; static int depth = 0; static long long last = -1, t[10] = {}; static long pics = 0, frames0 = -1, frames1 = 0; static bool reg = false; static int cat0 = 6;
+				static int stCat[64]; static uint16_t stSp[64]; static int depth = 0; static long long last = -1, t[24] = {}; static long pics = 0, frames0 = -1, frames1 = 0; static bool reg = false; static int cat0 = 6;
 				const uint16_t sp = comp->cpu->regSP;
 				if (last >= 0) t[depth ? stCat[depth - 1] : cat0] += comp->tickTotal - last;
+				if (const char *hc = std::getenv("PNHOT")) {   // PNHOT=n: category n's ticks by the nearest label at or before the PC
+					static std::vector<std::pair<uint16_t, std::string>> syms; static std::map<std::string, long long> hot; static uint16_t lpc = 0; static bool rg = false;
+					if (syms.empty()) { std::ifstream f(std::string(dir) + "/test.sym"); std::string ln; while (std::getline(f, ln)) { auto c = ln.find(": EQU 0x"); if (c == std::string::npos) continue; unsigned v = std::stoul(ln.substr(c + 8), nullptr, 16); std::string nmz = ln.substr(0, c); if (v >= 0x4000 && v < 0x10000 && (std::getenv("PNHOTDOT") || nmz.find('.') == std::string::npos)) syms.push_back({uint16_t(v), nmz}); } std::sort(syms.begin(), syms.end()); }
+					if (last >= 0 && depth && stCat[depth - 1] == std::atoi(hc)) { auto it = std::upper_bound(syms.begin(), syms.end(), std::make_pair(lpc, std::string("\xff"))); if (it != syms.begin()) hot[std::prev(it)->second] += comp->tickTotal - last; }
+					lpc = pc;
+					if (!rg) { rg = true; std::atexit([] { std::vector<std::pair<long long, std::string>> v; for (auto &x : hot) v.push_back({x.second, x.first}); std::sort(v.rbegin(), v.rend()); std::printf("PNHOT:"); for (size_t i = 0; i < v.size() && i < 25; i++) std::printf(" %s %lld,", v[i].second.c_str(), v[i].first); std::printf("\n"); }); }
+				}
 				cat0 = w0 && pc >= w0 && pc < w1 ? 7 : !is48 && pc >= 0xC000 ? 8 : !is48 && pc >= 0xA000 ? 9 : 6;
 				last = comp->tickTotal;
 				while (depth && sp > stSp[depth - 1] && sp - stSp[depth - 1] < 64) depth--;   // (returned: SP just above the entry's; SP far off: the rows' PUSHes, POPs)
 				for (int i = 0; i < NE; i++) if (at[i] && pc == at[i] && depth < 64) { stCat[depth] = es[i].c; stSp[depth] = sp; depth++; break; }
 				static const uint16_t pdA = symbol(dir, "pic_draw"); if (pc == pdA) pics++;
 				if (frames0 < 0) frames0 = curFrame; frames1 = curFrame;
-				if (!reg) { reg = true; std::atexit([] { long long all = 0; for (auto x : t) all += x; const long fr = frames1 - frames0; std::printf("PNCAT over %ld frames, %ld pictures; ticks a picture:", fr, pics); for (int i = 0; i < 10; i++) if (t[i]) std::printf(" %s %lld (%.0f%%),", nm[i], pics ? t[i] / pics : 0, 100.0 * t[i] / all); std::printf("\n"); }); }
+				if (!reg) { reg = true; std::atexit([] { long long all = 0; for (auto x : t) all += x; const long fr = frames1 - frames0; std::printf("PNCAT over %ld frames, %ld pictures; ticks a picture:", fr, pics); for (int i = 0; i < 24; i++) if (t[i]) std::printf(" %s %lld (%.0f%%),", nm[i], pics ? t[i] / pics : 0, 100.0 * t[i] / all); std::printf("\n"); }); }
 			}
 			if (std::getenv("PNFPS")) {   // pictures a second: by 50 frames windows (the fewest, how many below 5), the longest gap between pictures
 				static const uint16_t pd = symbol(dir, "pic_draw"); static long last = -1, maxGap = 0, cnt[100000 / 50] = {}; static bool reg = false;
