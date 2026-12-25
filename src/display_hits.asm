@@ -480,6 +480,9 @@ hit_init:
 1:	ld (hl),l
 	inc l
 	jr nz,1B
+	ifdef PN_48K			; (the 48K's: no HT_LO, HT_HI pages: hit_test shifts B's byte)
+	ret
+	endif
 	ld c,1				; D
 .d	ld a,HT_LO
 	add a,c
@@ -523,6 +526,14 @@ hit_setup:
 	sub b
 	ld c,a
 	and 7
+	ifdef PN_48K			; (the 48K's: hit_test's shifts, 7 - D of them skipped)
+	ld e,a
+	ld a,7
+	sub e
+	add a,a
+	add a,a
+	ld (hit_test.sh + 1),a
+	else
 	jr z,1F
 	ld e,a
 	add a,HT_LO
@@ -534,6 +545,7 @@ hit_setup:
 	ld (hit_test.lo + 1),a
 	ld a,HT_ZERO
 2:	ld (hit_test.hi + 1),a
+	endif
 	ld a,c
 	sra a
 	sra a
@@ -639,6 +651,22 @@ hit_test:
 	ld b,(hl)			; A's byte K
 .pk1	ld h,0
 	ld a,(hl)			; and K + 1
+	ifdef PN_48K			; (the 48K's: B's byte shifted right D here, what falls out L)
+.ab	ld h,a
+	ld a,c
+	ld l,0
+.sh	jr .s0
+.s0	rept 7
+	srl a
+	rr l
+	endr
+	and b				; B's in K
+	ld c,a
+	ld a,l
+	and h				; what it leaves for K + 1
+	or c
+	ret
+	else
 .ab	ld l,c
 .hi	ld h,0
 	and (hl)			; with what B's leaves for K + 1
@@ -648,6 +676,7 @@ hit_test:
 	and b
 	or c
 	ret
+	endif
 
 ; ------------------------------------------------------------------------------------------
 ; A line is its numbers (spans.asm): its water's gaps (eg_*) and the gaps between its bank's

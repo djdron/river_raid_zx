@@ -183,46 +183,52 @@ cl_make:
 	ret
 ; The oldest lines (from cl_tail) whose code starts from DE to HL black, and those CL_AGE old
 cl_drop:
-	ld (cl_lo),de
-	ld (cl_hi),hl
-.t	ld a,(cl_tail)
+	push bc
+	ld (cl_lo),de			; (cl_n: HL - DE, under 64: a line's code, the rest of a place)
+	or a
+	sbc hl,de
+	ld a,l
+	ld (cl_n),a
+	ld a,(cl_tail)
 	ld b,a
-	ld a,(rl_line)
+.t	ld a,(rl_line)
 	sub b				; (B's age: B - rl_line)
-	ret z
+	jr z,.ret
 	neg
 	cp CL_AGE
 	jr nc,.drop
 	ld l,b
 	ld h,high ln_lo
-	ld e,(hl)
+	ld a,(hl)
 	inc h
-	ld d,(hl)
-	ld a,e				; (black: none, the next)
-	cp low cl_black
+	ld h,(hl)
+	ld l,a
+	cp low cl_black			; (black: none, the next)
 	jr nz,1F
-	ld a,d
+	ld a,h
 	cp high cl_black
 	jr z,.next
-1:	ex de,hl
-	ld de,(cl_lo)
+1:	ld de,(cl_lo)
 	or a
 	sbc hl,de
-	ret c
-	add hl,de
-	ld de,(cl_hi)
+	ld a,h
 	or a
-	sbc hl,de
-	ret nc
+	jr nz,.ret
+	ld a,(cl_n)
+	cp l
+	jr c,.ret
+	jr z,.ret
 .drop	ld l,b
 	ld h,high ln_lo
 	ld (hl),low cl_black
 	inc h
 	ld (hl),high cl_black
 .next	dec b
-	ld a,b
-	ld (cl_tail),a
 	jr .t
+.ret	ld a,b
+	ld (cl_tail),a
+	pop bc
+	ret
 CL_AGE		equ 240			; (ln_lo's lines kept apart: none as old as 256)
 
 ; rl_buf's 30 bytes as code at HL (HL past it): its 15 words from the right, each a PUSH:
@@ -1280,7 +1286,7 @@ cl_end:		ds 2			; its place's end,
 cl_reg:		ds 2			; the next place (rv_regs),
 cl_tail:	ds 1			; the oldest line whose code may be there (cl_drop),
 cl_lo:		ds 2			; cl_drop: from,
-cl_hi:		ds 2			; to,
+cl_n:		ds 1			; its bytes,
 cl_de:		ds 2			; cl_gen: DE's word,
 cl_hl:		ds 2			; HL's,
 cl_df:		ds 1			; DE loaded,
@@ -1326,8 +1332,12 @@ rv_regs:	db RV_N1
 		dw ATARI + $0600
 		db 256 / RV_SLOT	; (pd_edge: none on the 48K, pd_init's)
 		dw pd_edge
+		db 7 * 256 / RV_SLOT	; (display_hits' HT_LO + 1-7, HT_HI + 1-7 pages: none on the
+		dw ATARI + $1100	; 48K, hit_test shifts)
+		db 7 * 256 / RV_SLOT
+		dw ATARI + $1900
 		db 0
-RV_N		equ RV_N1 + RV_NG + RV_N0 + RV_LN + RV_AN + 5 + 3 + 4 + 1024 / RV_SLOT + 256 / RV_SLOT
+RV_N		equ RV_N1 + RV_NG + RV_N0 + RV_LN + RV_AN + 5 + 3 + 4 + 1024 / RV_SLOT + 256 / RV_SLOT + 14 * 256 / RV_SLOT
 	display "the lines' ring's slots: ",/D,RV_N
 	assert RV_N >= RIVER_LINES - RV_TOP + 2	; (pncheck: a picture's line up to 161 old, the
 					; slots' from RQ_LAG old)
