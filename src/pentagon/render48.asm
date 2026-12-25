@@ -209,7 +209,10 @@ rl_one:
 	cp (hl)
 	call nz,rl_cache
 	call rl_banks.col
-3:	ld de,rl_buf
+3:	ld de,(rv_ptr)			; into the ring's next slot (rv_ptr; RV_PAD)
+	inc e
+	inc e
+	ld (rl_dst),de
 	call rl_draw
 	pop hl
 	ld (hl),0
@@ -231,19 +234,16 @@ rl_one:
 	ld d,(hl)
 	ld (rp_bitmap),de
 	call pd_put
-4:	ld a,(rl_line)			; into the ring's next slot (rv_ptr): its address in ln_lo,
-	ld l,a				; ln_hi
+4:	ld a,(rl_line)			; its slot's address in ln_lo, ln_hi
+	ld l,a
 	ld h,high ln_lo
-	ld de,(rv_ptr)
-	inc e				; (RV_PAD)
-	inc e
+	ld de,(rl_dst)
 	ld (hl),e
 	inc h
 	ld (hl),d
-	ld hl,rl_buf
-	ld bc,ROW_BYTES
-	ldir
-	ld (rv_ptr),de
+	ld hl,ROW_BYTES			; (the next slot: maybe the next page's)
+	add hl,de
+	ld (rv_ptr),hl
 	ld hl,rv_left
 	dec (hl)
 	call z,rv_next
@@ -330,6 +330,7 @@ rq_at:
 	ret
 	assert RQ_N == 64
 
+	define RL_ANY_PAGE		; (lm_draw.asm: rl_draw into a slot, any page)
 	include "lm_draw.asm"
 ; A decoration's row over the line in rl_buf (render_line's): its bytes (pd_width from
 ; pd_bitmap, its row r of the bitmap from ROM_DECO_BITMAP's first by its width), each its
@@ -489,11 +490,9 @@ pd_put:
 	ld a,(pd_b)			; the high byte
 	cp ROW_BYTES
 	jr nc,3F
-	add a,low rl_buf
+	ld hl,(rl_dst)			; (a slot's: in its 32)
+	add a,l
 	ld l,a
-	adc a,high rl_buf
-	sub l
-	ld h,a
 	ld a,e
 	and b
 	cpl
@@ -507,11 +506,9 @@ pd_put:
 	inc a
 	cp ROW_BYTES
 	jr nc,.n
-	add a,low rl_buf
+	ld hl,(rl_dst)			; (a slot's: in its 32)
+	add a,l
 	ld l,a
-	adc a,high rl_buf
-	sub l
-	ld h,a
 	ld a,b
 	cpl
 	ld b,a				; B: the low byte's dots
@@ -1096,6 +1093,7 @@ pd_epat:	ds 1			; pd_put: the edge's pattern,
 pd_wpat:	ds 1			; the water's,
 pd_x:		ds 2			; the group's first dot + 16,
 pd_b:		ds 1			; its first byte,
+rl_dst:		ds 2			; the line's slot's first byte (rl_one's: rl_draw's, pd_put's)
 pd_t:		ds 1			; a byte's dots but the bank's,
 pd_wr:		ds 4			; the water's pattern rotated left by 0-3
 rl_pd:		ds 1			; a decoration's row on the line (pncheck)

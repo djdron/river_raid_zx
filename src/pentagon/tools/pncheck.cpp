@@ -944,9 +944,10 @@ int main(int argc, char **argv) {
 			const uint16_t a = noCode && !slots ? 0 : uint16_t(memAt(uint16_t(lnLoAt + top)) | memAt(uint16_t(lnHiAt + top)) << 8);
 			uint8_t got[30];
 			int n = 30;
-			if (noCode) for (int i = 0; i < 30; i++) got[i] = memAt(uint16_t(rlBufAt + i));
+			static const bool inSlot = symbol(dir, "rl_dst") != 0;   // (the 48K's: drawn straight into its slot, no rl_buf)
+			if (noCode) for (int i = 0; i < 30; i++) got[i] = memAt(uint16_t((inSlot ? a : rlBufAt) + i));
 			static const bool half16 = symbol(dir, "RV_SLOT") == 32 && !symbol(dir, "RV_PAD");   // (bytes 14-29 at +16; RV_PAD: the 30 in a row past it)
-			if (slots) { for (int i = 0; i < 30; i++) if (memAt(uint16_t(a + i + (half16 && i >= 14 ? 2 : 0))) != got[i]) { slotError("a line's slot not its picture"); break; } }
+			if (slots && !inSlot) { for (int i = 0; i < 30; i++) if (memAt(uint16_t(a + i + (half16 && i >= 14 ? 2 : 0))) != got[i]) { slotError("a line's slot not its picture"); break; } }
 			else if (!noCode) n = decode(a, lineAt[uint8_t(top + 1)], got);
 			codeMax = std::max(codeMax, n);
 			uint8_t want[30];
@@ -982,6 +983,12 @@ int main(int argc, char **argv) {
 				}
 			}
 			if (const char *lp = std::getenv("PNLINES")) { static FILE *lf = std::fopen(lp, "w"); for (int i = 0; i < 30; i++) std::fprintf(lf, "%02X", got[i]); std::fprintf(lf, "\n"); }
+			if (std::getenv("PNLINESAME")) {   // a new line the same as one of the 16 made before it (its bytes): how many, how far back
+				static uint8_t hist[16][30]; static int hn = 0; static long same = 0, all = 0, by[17] = {}; static bool reg = false;
+				int found = 0; for (int k = 1; k <= 16 && k <= hn; k++) if (!std::memcmp(hist[(hn - k) & 15], got, 30)) { found = k; break; }
+				all++; if (found) { same++; by[found]++; } std::memcpy(hist[hn & 15], got, 30); hn++;
+				if (!reg) { reg = true; std::atexit([] { std::printf("PNLINESAME: %ld of %ld lines (%.0f%%) as one of the 16 before; by how far back:", same, all, 100.0 * same / (all ? all : 1)); for (int k = 1; k <= 16; k++) if (by[k]) std::printf(" %d: %ld", k, by[k]); std::printf("\n"); }); }
+			}
 			std::memcpy(lineBytes[top], got, 30);
 			lineAt[top] = a;
 			lineLen[top] = std::max(n, 1);
@@ -1661,6 +1668,23 @@ int main(int argc, char **argv) {
 				static const uint16_t rl = symbol(dir, "rl_line"); static int prev = -1, rep = 0; static long n = 0; static bool reg = false;
 				const int v = memAt(rl); if (prev >= 0 && v != prev && ((prev - v) & 255) != 1 && curFrame > 50) { n++; if (rep++ < 10) std::printf("PNRLJUMP frame %d: rl_line %02X -> %02X (PC %04X)\n", curFrame, prev, v, pc); } prev = v;
 				if (!reg) { reg = true; std::atexit([] { std::printf("PNRLJUMP: %ld jumps\n", n); }); }
+			}
+			if (std::getenv("PNCAT")) {   // each tick to the innermost of: the game's frame (gf_a, gf_b, gf_c, display, collide, display_done), the picture (pic_draw), the lines (rl_catch), the decorations (pd_put), the colours (ak_pre), the INT (irq, irq48); the rest
+				static const char *nm[10] = {"the game's frames", "the picture", "the lines", "their decorations", "the colours", "the INT", "the rest", "the beam's wait", "128K: the rows' code (past $C000)", "128K: the sprites' code ($A000-)"};
+				struct E { const char *n; int c; }; static const E es[] = {{"gf_a", 0}, {"gf_b", 0}, {"gf_c", 0}, {"display", 0}, {"collide", 0}, {"display_done", 0}, {"rv_draw", 1}, {"rl_catch", 2}, {"rl_make", 2}, {"render_line", 2}, {"pd_put", 3}, {"ak_pre", 4}, {"irq", 5}, {"irq48", 5}};
+				constexpr int NE = sizeof es / sizeof es[0];
+				static uint16_t at[NE]; static bool init = false; if (!init) { init = true; for (int i = 0; i < NE; i++) at[i] = symbol(dir, es[i].n); }
+				static const uint16_t w0 = symbol(dir, "mf_post.wait"), w1 = symbol(dir, "pic_at"), is48 = symbol(dir, "irq48");
+				static int stCat[64]; static uint16_t stSp[64]; static int depth = 0; static long long last = -1, t[10] = {}; static long pics = 0, frames0 = -1, frames1 = 0; static bool reg = false; static int cat0 = 6;
+				const uint16_t sp = comp->cpu->regSP;
+				if (last >= 0) t[depth ? stCat[depth - 1] : cat0] += comp->tickTotal - last;
+				cat0 = w0 && pc >= w0 && pc < w1 ? 7 : !is48 && pc >= 0xC000 ? 8 : !is48 && pc >= 0xA000 ? 9 : 6;
+				last = comp->tickTotal;
+				while (depth && sp > stSp[depth - 1] && sp - stSp[depth - 1] < 64) depth--;   // (returned: SP just above the entry's; SP far off: the rows' PUSHes, POPs)
+				for (int i = 0; i < NE; i++) if (at[i] && pc == at[i] && depth < 64) { stCat[depth] = es[i].c; stSp[depth] = sp; depth++; break; }
+				static const uint16_t pdA = symbol(dir, "pic_draw"); if (pc == pdA) pics++;
+				if (frames0 < 0) frames0 = curFrame; frames1 = curFrame;
+				if (!reg) { reg = true; std::atexit([] { long long all = 0; for (auto x : t) all += x; const long fr = frames1 - frames0; std::printf("PNCAT over %ld frames, %ld pictures; ticks a picture:", fr, pics); for (int i = 0; i < 10; i++) if (t[i]) std::printf(" %s %lld (%.0f%%),", nm[i], pics ? t[i] / pics : 0, 100.0 * t[i] / all); std::printf("\n"); }); }
 			}
 			if (std::getenv("PNFPS")) {   // pictures a second: by 50 frames windows (the fewest, how many below 5), the longest gap between pictures
 				static const uint16_t pd = symbol(dir, "pic_draw"); static long last = -1, maxGap = 0, cnt[100000 / 50] = {}; static bool reg = false;
