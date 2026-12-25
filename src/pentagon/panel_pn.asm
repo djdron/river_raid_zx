@@ -151,6 +151,15 @@ pd_init:
 	ld a,ixl
 	add a,a
 	ld ixl,a
+	ifdef PN_48K			; (the 48K's: D its value's bit 1 (the edge, the water), E its
+	ld a,c				; bit 0 (the bank, the water): pd_put's; no pd_edge)
+	rra
+	jr nc,1F
+	set 0,e
+1:	rra
+	jr nc,.n
+	set 0,d
+	else
 	ld a,c
 	or a
 	jr nz,1F
@@ -163,6 +172,7 @@ pd_init:
 1:	dec a
 	jr nz,.n
 	inc ixl
+	endif
 .n	djnz .px
 	pop bc
 	djnz .dot
@@ -176,10 +186,14 @@ pd_init:
 	ld (hl),d
 	inc h
 	ld (hl),e
+	ifdef PN_48K
+	dec h
+	else
 	inc h
 	ld (hl),a
 	dec h
 	dec h
+	endif
 	inc l
 	jr nz,.byte
 	ret

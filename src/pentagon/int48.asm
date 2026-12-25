@@ -4,11 +4,8 @@
 ; start's pn_init only: ROM_LOGO_LETTERING to ROM_TANK_START_X)
 ;
 ; The INT took the picture's code with SP anywhere: its return address went on the 2 bytes
-; under it, put back here by where it came (ih_ret): rv_rows' POPs from a line's slot (the
-; register they went into, as saved here; as its first POP comes: the slot's 2 spare ones,
-; RV_PAD), its PUSHes into the screen (the next 2 to be written, or under the row's first,
-; outside the river: 0), past a row (its bytes 12, 13 written: from its slot again),
-; the sprites' code reads its pictures without POP.
+; under it, put back here when they were the screen's (rv_rows' lines' PUSHes: the row's next to
+; be written, or past its first: the edges); the sprites' code reads its pictures without POP.
 ; The game's frame not here (only the sound, from the frame before's sums): m48 does it
 ; (lg48) before its next river's slot, so none comes between a slot's rows and its sprite
 IH_FROM		equ STACK_TOP - 20		; (the registers saved: AF, BC, DE, HL, then the others')
@@ -32,53 +29,18 @@ irq48:
 	inc hl
 	ld d,(hl)
 	ld (ih_ret + 1),de
-	ex de,hl
-	ld de,rv_rows.lp		; rv_rows': by its place in it
-	or a
-	sbc hl,de
-	jr c,.go
+	ld hl,(ih_sp)			; SP in the screen: rv_rows' (a line's PUSHes, its JP (IY) back)
 	ld a,h
-	or a
-	jr nz,.go
-	ld a,l
-	cp rv_rows.d1 - rv_rows.lp
+	cp $40
+	jr c,.go
+	cp $58
 	jr nc,.go
-	cp rv_rows.f2 - rv_rows.lp
-	jr c,.row1
-	cp rv_rows.g1 - rv_rows.lp
-	jr c,.row2
-	cp rv_rows.z2 - rv_rows.lp
-	jr nc,.r1
-	sub rv_rows.g1 - rv_rows.lp	; (from its first POP to its last: ih_tab)
-	ld e,a
-	ld d,0
-	ld hl,ih_tab
-	add hl,de
-	ld a,(hl)
-	or a
-	jr z,.go
-	cp 1
-	jr z,.zero
-	ld l,a				; (a register's: its place - 1)
-	inc l
-	ld h,high IH_FROM
-.cp	ld de,(ih_sp)
-	ld a,(hl)
-	ld (de),a
-	inc hl
-	inc de
-	ld a,(hl)
-	ld (de),a
-	jr .go
-.r1	cp rv_rows.r1 - rv_rows.lp	; (the last row's PUSHes, then past it)
-	jr nc,.row1
-.zero	ld hl,(ih_sp)
-	xor a
+.zero	xor a				; (the 2 bytes under it the row's next to be written, else
+	ld (hl),a			; under its first: column 0's and the column 31 before it, all
+	inc hl				; their dots on: scr_edges')
 	ld (hl),a
-	inc hl
-	ld (hl),a
-	ld a,l				; (the row's first half done: column 0's and the column 31
-	and 31				; before it, all their dots on: scr_edges'; row 8's a slot's)
+	ld a,l
+	and 31
 	jr nz,.go
 	dec (hl)
 	dec hl
@@ -89,20 +51,6 @@ irq48:
 	cp $40
 	jr z,.go
 1:	dec (hl)
-	jr .go
-.row2	ld a,(rv_rows.lp + 1)		; (the row's line: the one before rv_rows.lp's, once it is
-	dec a				; written in the row; before that: the one before)
-	jr 1F
-.row1	ld a,(rv_rows.lp + 1)
-1:	dec a
-	ld l,a
-	ld h,high ln_lo
-	ld e,(hl)
-	inc h
-	ld d,(hl)
-	ld hl,12
-	add hl,de
-	jr .cp
 .go	call ay_send			; the sound from the frame before's sums (ay_one.asm), each INT
 	ld hl,ih_pend			; one more game's frame for m48 (lg48: before its next slot)
 	ld a,(hl)

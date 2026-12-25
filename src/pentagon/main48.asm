@@ -50,33 +50,4 @@ lg48:
 	call gf48
 	jr lg48
 
-; place in IH_FROM's page, - 1; int48.asm's irq48; an EXX, EX AF after it: the others')
-IH_AF		equ low (STACK_TOP - 2) - 1
-IH_BC		equ low (STACK_TOP - 4) - 1
-IH_DE		equ low (STACK_TOP - 6) - 1
-IH_HL		equ low (STACK_TOP - 8) - 1
-IH_DE2		equ low (STACK_TOP - 14) - 1
-IH_HL2		equ low (STACK_TOP - 16) - 1
-ih_tab:
-	ds rv_rows.a1 - rv_rows.g1, 0
-	ds rv_rows.a2 - rv_rows.a1, IH_AF
-	ds rv_rows.a3 - rv_rows.a2, IH_BC
-	ds rv_rows.a4 - rv_rows.a3, IH_DE
-	ds rv_rows.a6 - rv_rows.a4, IH_DE2
-	ds rv_rows.a7 - rv_rows.a6, IH_AF
-	ds rv_rows.a8 - rv_rows.a7, IH_BC
-	ds rv_rows.a9 - rv_rows.a8, IH_DE
-	ds rv_rows.z1 - rv_rows.a9, IH_HL
-	ds rv_rows.b0 - rv_rows.z1, 1
-	ds rv_rows.b1 - rv_rows.b0, IH_HL2
-	ds rv_rows.b2 - rv_rows.b1, IH_AF
-	ds rv_rows.b3 - rv_rows.b2, IH_BC
-	ds rv_rows.b4 - rv_rows.b3, IH_DE
-	ds rv_rows.b5 - rv_rows.b4, IH_HL
-	ds rv_rows.b7 - rv_rows.b5, IH_HL2
-	ds rv_rows.b8 - rv_rows.b7, IH_AF
-	ds rv_rows.b9 - rv_rows.b8, IH_BC
-	ds rv_rows.b10 - rv_rows.b9, IH_DE
-	ds rv_rows.z2 - rv_rows.b10, IH_HL
-	assert high IH_FROM == high (STACK_TOP - 1) && IH_HL2 > 1
 

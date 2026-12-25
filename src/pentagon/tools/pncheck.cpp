@@ -900,6 +900,31 @@ int main(int argc, char **argv) {
 		if (codeAt(uint16_t(p + 3)) != 0xFD || codeAt(uint16_t(p + 4)) != 0xE9) return -1;
 		return p + 5 - a;
 	};
+	auto decode48 = [&](uint16_t a, uint8_t *out) -> int {   // (the 48K's ring code: LD DE / LD HL / LD H,n / LD L,n, PUSH AF ($0000) BC ($FFFF) DE HL, JP (IY))
+		uint16_t p = a;
+		int d = -1, e = -1, h = -1, l = -1;
+		for (int w = 0; w < 15; w++) {
+			for (;;) {
+				const uint8_t op = codeAt(p);
+				if (op == 0x11) { e = codeAt(uint16_t(p + 1)); d = codeAt(uint16_t(p + 2)); p += 3; }
+				else if (op == 0x21) { l = codeAt(uint16_t(p + 1)); h = codeAt(uint16_t(p + 2)); p += 3; }
+				else if (op == 0x26) { h = codeAt(uint16_t(p + 1)); p += 2; }
+				else if (op == 0x2E) { l = codeAt(uint16_t(p + 1)); p += 2; }
+				else break;
+			}
+			const uint8_t op = codeAt(p++);
+			int hi, lo;
+			if (op == 0xF5) hi = lo = 0;
+			else if (op == 0xC5) hi = lo = 0xFF;
+			else if (op == 0xD5 && d >= 0) { hi = d; lo = e; }
+			else if (op == 0xE5 && h >= 0 && l >= 0) { hi = h; lo = l; }
+			else return -1;
+			out[29 - 2 * w] = uint8_t(hi);
+			out[28 - 2 * w] = uint8_t(lo);
+		}
+		if (codeAt(p) != 0xFD || codeAt(uint16_t(p + 1)) != 0xE9) return -1;
+		return p + 2 - a;
+	};
 	// A line's 30 bytes from its numbers (rl_n) and patterns, as rl_draw draws them: runs of the
 	// bank, the edge, the water, each from the last one's end to clock A's dot (rl_dots)
 	const uint16_t rlPdAt = symbol(dir, "rl_pd"), rlNAt = symbol(dir, "rl_n"), rlDotsAt = symbol(dir, "rl_dots");
@@ -940,15 +965,17 @@ int main(int argc, char **argv) {
 		else if (pc == clDoneAt) {
 			static const uint16_t rlLineAt = symbol(dir, "rl_line");   // (the 48K's: the line drawn RQ_LAG late)
 			const int top = rlLineAt ? memAt(rlLineAt) : memAt(spanTopAt), lag = uint8_t(top - memAt(spanTopAt));
-			static const bool slots = symbol(dir, "rv_regs") != 0;   // (the 48K's: its slot's 30 bytes, ln_lo, ln_hi)
+			static const bool ring48 = symbol(dir, "cl_make") != 0;   // (the 48K's: its code in the ring, decode48)
+			static const bool slots = symbol(dir, "rv_regs") != 0 && !ring48;   // (the 48K's before: its slot's 30 bytes, ln_lo, ln_hi)
 			static const bool noCode = symbol(dir, "rcl") != 0 || slots;   // (the 48K's: no lines' code, the line's 30 bytes in rl_buf)
-			const uint16_t a = noCode && !slots ? 0 : uint16_t(memAt(uint16_t(lnLoAt + top)) | memAt(uint16_t(lnHiAt + top)) << 8);
+			const uint16_t a = noCode && !slots && !ring48 ? 0 : uint16_t(memAt(uint16_t(lnLoAt + top)) | memAt(uint16_t(lnHiAt + top)) << 8);
 			uint8_t got[30];
 			int n = 30;
-			static const bool inSlot = symbol(dir, "rl_dst") != 0;   // (the 48K's: drawn straight into its slot, no rl_buf)
+			static const bool inSlot = symbol(dir, "rl_dst") != 0 && !ring48;   // (the 48K's before: drawn straight into its slot, no rl_buf)
 			if (noCode) for (int i = 0; i < 30; i++) got[i] = memAt(uint16_t((inSlot ? a : rlBufAt) + i));
 			static const bool half16 = symbol(dir, "RV_SLOT") == 32 && !symbol(dir, "RV_PAD");   // (bytes 14-29 at +16; RV_PAD: the 30 in a row past it)
 			if (slots && !inSlot) { for (int i = 0; i < 30; i++) if (memAt(uint16_t(a + i + (half16 && i >= 14 ? 2 : 0))) != got[i]) { slotError("a line's slot not its picture"); break; } }
+			else if (ring48) n = decode48(a, got);
 			else if (!noCode) n = decode(a, lineAt[uint8_t(top + 1)], got);
 			codeMax = std::max(codeMax, n);
 			uint8_t want[30];

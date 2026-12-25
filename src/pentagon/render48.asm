@@ -79,38 +79,264 @@ img_clear:
 	cp $48
 	jr c,1B
 	ld hl,ln_lo
-1:	ld (hl),low (black_row + RV_PAD)
+1:	ld (hl),low cl_black
 	inc h
-	ld (hl),high (black_row + RV_PAD)
+	ld (hl),high cl_black
 	dec h
 	inc l
 	jr nz,1B
 	pop hl
 	ret
 
-; The ring's slots from the first (the start)
+; The lines' code's ring from its first place (the start)
 rv_init:
 	ld hl,rv_regs
-	ld (rv_reg),hl
-	call rv_next
+	ld (cl_reg),hl
+	call cl_next
 	jp img_clear
-; The next place's slots (rv_regs': its slots, its first; the list's end 0: from its first)
-rv_next:
-	ld hl,(rv_reg)
+; The next place (rv_regs': its 32-byte units, its first; the list's end 0: from its first)
+cl_next:
+	ld hl,(cl_reg)
 	ld a,(hl)
 	or a
 	jr nz,1F
 	ld hl,rv_regs
 	ld a,(hl)
-1:	ld (rv_left),a
-	inc hl
+1:	inc hl
 	ld e,(hl)
 	inc hl
 	ld d,(hl)
 	inc hl
-	ld (rv_reg),hl
-	ld (rv_ptr),de
+	ld (cl_reg),hl
+	ld (cl_ptr),de
+	ld l,a
+	ld h,0
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	add hl,de
+	ld (cl_end),hl
 	ret
+
+; The new line's code (rl_line's, from rl_buf: cl_gen) into the ring at cl_ptr (the next place's
+; if it does not fit), its place in ln_lo, ln_hi; the older lines whose code it takes black
+; (cl_drop)
+cl_make:
+	ld hl,(cl_end)			; the place's room for the longest: made there
+	ld de,(cl_ptr)
+	or a
+	sbc hl,de
+	ld a,h
+	or a
+	jr nz,.in
+	ld a,l
+	cp CL_MAX
+	jr c,.tmp
+.in	ex de,hl
+	call cl_gen
+	push hl
+	ld de,(cl_ptr)			; (from DE to HL: those there black)
+	call cl_drop
+	pop hl
+	jr .ln
+.tmp	ld hl,cl_tmp			; else made in cl_tmp, copied
+	call cl_gen
+	ld de,cl_tmp
+	or a
+	sbc hl,de
+	ld c,l				; C: its bytes
+.fit	ld hl,(cl_end)			; the place's room
+	ld de,(cl_ptr)
+	or a
+	sbc hl,de
+	ld a,h
+	or a
+	jr nz,.ok
+	ld a,l
+	cp c
+	jr nc,.ok
+	ld hl,(cl_end)			; (none: the lines in the rest of it gone too)
+	call cl_drop
+	call cl_next
+	jr .fit
+.ok	ld hl,(cl_ptr)			; (DE: it)
+	ld b,0
+	add hl,bc
+	push hl
+	call cl_drop			; (C kept)
+	ld b,0
+	ld hl,cl_tmp
+	ld de,(cl_ptr)
+	ldir
+	pop hl
+.ln	ld a,(rl_line)			; its place in ln_lo, ln_hi; the next
+	ld e,a
+	ld d,high ln_lo
+	ld bc,(cl_ptr)
+	ex de,hl
+	ld (hl),c
+	inc h
+	ld (hl),b
+	ld (cl_ptr),de
+	ret
+; The oldest lines (from cl_tail) whose code starts from DE to HL black, and those CL_AGE old
+cl_drop:
+	ld (cl_lo),de
+	ld (cl_hi),hl
+.t	ld a,(cl_tail)
+	ld b,a
+	ld a,(rl_line)
+	sub b				; (B's age: B - rl_line)
+	ret z
+	neg
+	cp CL_AGE
+	jr nc,.drop
+	ld l,b
+	ld h,high ln_lo
+	ld e,(hl)
+	inc h
+	ld d,(hl)
+	ld a,e				; (black: none, the next)
+	cp low cl_black
+	jr nz,1F
+	ld a,d
+	cp high cl_black
+	jr z,.next
+1:	ex de,hl
+	ld de,(cl_lo)
+	or a
+	sbc hl,de
+	ret c
+	add hl,de
+	ld de,(cl_hi)
+	or a
+	sbc hl,de
+	ret nc
+.drop	ld l,b
+	ld h,high ln_lo
+	ld (hl),low cl_black
+	inc h
+	ld (hl),high cl_black
+.next	dec b
+	ld a,b
+	ld (cl_tail),a
+	jr .t
+CL_AGE		equ 240			; (ln_lo's lines kept apart: none as old as 256)
+
+; rl_buf's 30 bytes as code at HL (HL past it): its 15 words from the right, each a PUSH:
+; $0000 PUSH AF, $FFFF PUSH BC (rv_rows' AF, BC), else DE (the first such, loaded once) or HL
+; (LD HL, or LD H, LD L when the other byte is as there); JP (IY) after them. A word as the one
+; before it: its PUSH again (C), else worked out (IX: the word)
+cl_gen:
+	ld de,rl_buf + ROW_BYTES - 1
+	ld b,ROW_BYTES / 2
+	xor a
+	ld (cl_df),a
+	ld (cl_hf),a
+	ld a,(de)
+	dec e
+	jr .n1
+.w	ld a,(de)			; its high byte (the right one)
+	dec e
+	cp ixh
+	jr nz,.n1
+	ld a,(de)
+	cp ixl
+	jr nz,.n2
+	dec e
+	ld (hl),c			; (as the one before)
+	inc hl
+	djnz .w
+	jp .end
+.n1	ld ixh,a
+	ld a,(de)
+.n2	ld ixl,a
+	dec e
+	or ixh
+	jr z,.af
+	ld a,ixl
+	and ixh
+	inc a
+	jr z,.bc
+	ld a,(cl_df)
+	or a
+	jr z,.lde
+	ld a,(cl_de + 1)
+	cp ixh
+	jr nz,.h
+	ld a,(cl_de)
+	cp ixl
+	jr nz,.h
+	ld c,$D5			; PUSH DE
+	jr .put
+.af	ld c,$F5			; PUSH AF
+	jr .put
+.bc	ld c,$C5			; PUSH BC
+	jr .put
+.lde	ld (hl),$11			; LD DE,nn
+	inc hl
+	ld a,ixl
+	ld (hl),a
+	inc hl
+	ld a,ixh
+	ld (hl),a
+	inc hl
+	ld (cl_de),ix
+	ld a,1
+	ld (cl_df),a
+	ld c,$D5
+	jr .put
+.h	ld c,$E5			; PUSH HL
+	ld a,(cl_hf)
+	or a
+	jr z,.lhl
+	ld a,(cl_hl + 1)
+	cp ixh
+	jr nz,.h2
+	ld a,(cl_hl)
+	cp ixl
+	jr z,.put
+	ld (hl),$2E			; LD L,n
+	inc hl
+	ld a,ixl
+	ld (hl),a
+	inc hl
+	ld (cl_hl),a
+	jr .put
+.h2	ld a,(cl_hl)
+	cp ixl
+	jr nz,.lhl
+	ld (hl),$26			; LD H,n
+	inc hl
+	ld a,ixh
+	ld (hl),a
+	inc hl
+	ld (cl_hl + 1),a
+	jr .put
+.lhl	ld (hl),$21			; LD HL,nn
+	inc hl
+	ld a,ixl
+	ld (hl),a
+	inc hl
+	ld a,ixh
+	ld (hl),a
+	inc hl
+	ld (cl_hl),ix
+	ld a,1
+	ld (cl_hf),a
+.put	ld (hl),c
+	inc hl
+	dec b
+	jp nz,.w
+.end	ld (hl),$FD			; JP (IY)
+	inc hl
+	ld (hl),$E9
+	inc hl
+	ret
+CL_MAX		equ ROW_BYTES / 2 * 4 + 2	; (a line's code at most)
+	assert high rl_buf == high (rl_buf + ROW_BYTES - 1)
 
 ; Each line's picture made RQ_LAG lines late or more, as it comes to row RV_TOP (the rows above
 ; it never drawn): the ring's slots for the lines from RV_TOP down only; by m48 (main48.asm),
@@ -209,9 +435,7 @@ rl_one:
 	cp (hl)
 	call nz,rl_cache
 	call rl_banks.col
-3:	ld de,(rv_ptr)			; into the ring's next slot (rv_ptr; RV_PAD)
-	inc e
-	inc e
+3:	ld de,rl_buf			; into rl_buf, then its code into the ring (cl_make)
 	ld (rl_dst),de
 	call rl_draw
 	pop hl
@@ -234,19 +458,7 @@ rl_one:
 	ld d,(hl)
 	ld (rp_bitmap),de
 	call pd_put
-4:	ld a,(rl_line)			; its slot's address in ln_lo, ln_hi
-	ld l,a
-	ld h,high ln_lo
-	ld de,(rl_dst)
-	ld (hl),e
-	inc h
-	ld (hl),d
-	ld hl,ROW_BYTES			; (the next slot: maybe the next page's)
-	add hl,de
-	ld (rv_ptr),hl
-	ld hl,rv_left
-	dec (hl)
-	call z,rv_next
+4:	call cl_make
 cl_done:				; (the checks: a line made)
 	ret
 
@@ -336,7 +548,7 @@ rq_at:
 ; pd_bitmap, its row r of the bitmap from ROM_DECO_BITMAP's first by its width), each its
 ; 4 clocks' dots (2, 1, 2, 1) from dot 6 c, 2 to the left at an odd first c (c: pd_byte - 5
 ; on): the black ones set, the edge's $AA or $55 by r, the water's dotted by r (a shade:
-; $00, $22, $00, $88), the bank's the line's (pd_black, pd_bank, pd_edge: pd_init's); those
+; $00, $22, $00, $88), the bank's the line's (pd_black, pd_bank: pd_init's); those
 ; off the river's 240 dots left out (pncheck's)
 pd_put:
 	ld a,(rp_width)			; r: (pd_bitmap - the first of its width) / its width
@@ -424,20 +636,25 @@ pd_put:
 	ld e,(hl)			; E: its bitmap byte
 	ld a,(pd_s)			; B: s (its byte: pd_b)
 	ld b,a
-	ld d,high pd_black		; its masks (bits 7-2): black, bank, edge
-	ld a,(de)
-	ld c,a
+	ld d,high pd_black		; its masks (bits 7-2) from its clocks' bits 1 (H) and 0 (L)
+	ld a,(de)			; (pd_init's): the water's both (D), the black none (C), the
+	ld h,a				; bank's L's alone, the edge's H's alone
 	inc d
 	ld a,(de)
 	ld l,a
-	inc d
-	ld a,(de)
-	ld h,a
-	or c				; the water's: none of them
+	and h
+	ld d,a
+	ld a,h
 	or l
 	cpl
 	and $FC
-	ld d,a
+	ld c,a
+	ld a,d
+	xor l
+	ld l,a
+	ld a,d
+	xor h
+	ld h,a
 	ld a,l				; T
 	cpl
 	and $FC
@@ -742,8 +959,6 @@ rv_draw:
 	ld (rv_rows.lp + 1),a
 	ld hl,$4000 + 32 * (RV_TOP / 8) + SCREEN_COL + ROW_BYTES
 	ld (rv_ix),hl
-	ld hl,$4000 + 32 * (RV_TOP / 8) + SCREEN_COL + 14
-	ld (rv_iy),hl
 	ld a,RV_TOP
 	ld (rv_r1),a
 	ld e,low rv_xo			; the bullet, the missile, the shell, the tank on: by their keys
@@ -895,8 +1110,9 @@ rv_draw:
 	ld h,high spr_tab
 	ret
 
-; The river's rows from rv_r1 to A (none: A not past it), each by POP from its line's slot and
-; PUSH into the screen (IY: the row's byte 14, IX: its end; rv_iy, rv_ix)
+; The river's rows from rv_r1 to A (none: A not past it), each its line's code (ln_lo, ln_hi:
+; PUSHes into the row from its end, SP IX: rv_ix; AF $0000, BC $FFFF, AF' spare), then JP (IY)
+; back here for the next
 rv_rows:
 	ld c,a
 	ld a,(rv_r1)
@@ -911,95 +1127,52 @@ rv_rows:
 	add a,c
 	ld (.end + 1),a
 	ld ix,(rv_ix)
-	ld iy,(rv_iy)
+	ld iy,.row
 	ld (rv_sp),sp
-.lp	ld hl,ln_lo			; (L: the row's line) HL: its slot
+	ld bc,0
+	push bc
+	pop af
+	ex af,af'			; (AF': $0000, swapped in at each line)
+	dec bc				; ($FFFF)
+	jr .lp
+.row	ex af,af'			; (the labels: int48.asm's)
+	inc ixh				; the next row (the screen's layout: 010y7y6 0y2y1y0, y5y4y3)
+	ld a,ixh
+	and 7
+	jr z,.cross
+.lp	ld hl,ln_lo			; (L: the row's line) HL: its code
 	ld a,l
 .end	cp 0				; (the band's end)
-	jp z,.done
+	jr z,.done
 	ld e,(hl)
 	inc h
 	ld d,(hl)
 	inc l
 	ld a,l
 	ld (.lp + 1),a
-.f2	ex de,hl			; (the labels: int48.asm's, an INT's 2 bytes under SP)
-	ld sp,hl			; its words 0-6 to bytes 0-13
-.g1	pop af
-.a1	pop bc
-.a2	pop de
-.a3	exx
-.a4	ex af,af'
-	pop af
-.a6	pop bc
-.a7	pop de
-.a8	pop hl
-.a9	ld sp,iy
-.z1	push hl
-	push de
-	push bc
-	push af
+	ex de,hl
 	ex af,af'
-	exx
-	push de
-	push bc
-	push af
-	res 1,l				; words 7-14 (at +16: RV_PAD + 14) to bytes 14-29
-	set 4,l
-	ld sp,hl
-.b0	pop af
-.b1	pop bc
-.b2	pop de
-.b3	pop hl
-.b4	exx
-.b5	ex af,af'
-	pop af
-.b7	pop bc
-.b8	pop de
-.b9	pop hl
-.b10	ld sp,ix
-.z2	push hl
-	push de
-	push bc
-	push af
-	exx
-	ex af,af'
-	push hl
-	push de
-	push bc
-	push af
-.r1	inc ixh				; the next row (the screen's layout: 010y7y6 0y2y1y0, y5y4y3)
-	inc iyh
-	ld a,ixh
-	and 7
-	jp nz,.lp
-	ld a,ixl
+	ld sp,ix
+	jp (hl)
+.cross	ld a,ixl
 	add a,32
 	ld ixl,a
-	ld a,iyl
-	add a,32
-	ld iyl,a
-	jp c,.lp
+	jr c,.lp
 	ld a,ixh
 	sub 8
 	ld ixh,a
-	ld a,iyh
-	sub 8
-	ld iyh,a
-	jp .lp
+	jr .lp
 .done	ld sp,(rv_sp)
-.d1
 	ld (rv_ix),ix
-	ld (rv_iy),iy
 rv_band:				; (the checks: the band's rows drawn)
 rv_bend:
 	ret
 	assert SCREEN_COL + ROW_BYTES <= 32 && RIVER_LINES % 8 == 0 && low spr_tab == 0 && low (se_plane + SE_SIZE) != 0
 
-; A black row (the lines older than the river's clearing; a slot)
-	align RV_SLOT
-black_row:
-	ds RV_SLOT,$FF
+; A black row's code (the lines older than the river's clearing, those the ring's dropped)
+cl_black:
+	ds ROW_BYTES / 2,$C5		; (PUSH BC: $FFFF)
+	jp (iy)
 
 spr_draw	equ spr_draw7
 
@@ -1102,9 +1275,16 @@ rl_pd:		ds 1			; a decoration's row on the line (pncheck)
 pm_base:	ds 2			; pl_make (the 48K's): the rows' place,
 pm_odd:		ds 2			; the odd ones' past it
 river_on:	ds 1			; the river's attributes: 0 black, 1 white, 2 in colour
-rv_ptr:		ds 2			; the ring's next slot,
-rv_left:	ds 1			; the slots left in its place,
-rv_reg:		ds 2			; the next place (rv_regs)
+cl_ptr:		ds 2			; the ring's next byte,
+cl_end:		ds 2			; its place's end,
+cl_reg:		ds 2			; the next place (rv_regs),
+cl_tail:	ds 1			; the oldest line whose code may be there (cl_drop),
+cl_lo:		ds 2			; cl_drop: from,
+cl_hi:		ds 2			; to,
+cl_de:		ds 2			; cl_gen: DE's word,
+cl_hl:		ds 2			; HL's,
+cl_df:		ds 1			; DE loaded,
+cl_hf:		ds 1			; HL loaded
 rv_sp:		ds 2			; rv_draw: the stack,
 rv_r0:		ds 1			; the band's first row, its end (the rows drawn),
 rv_r1:		ds 1
@@ -1117,7 +1297,6 @@ sd_end:		ds 1			; below sd_lim (the first not: stops)
 rv_xo:		ds 8			; the bullet, the missile, the shell, the tank on: their entries by
 rv_xk:		ds 8			; their keys ($FF: the end), their keys (rv_xo + 8)
 rv_ix:		ds 2			; IX, IY past it
-rv_iy:		ds 2
 ; The ring's slots' places: their slots, their first
 rv_regs:	db RV_N1
 		dw rv_slots
@@ -1143,8 +1322,12 @@ rv_regs:	db RV_N1
 		dw ATARI + $0560
 		db 4			; (rq's there before: rq_at's now)
 		dw ATARI + $0580
+		db 1024 / RV_SLOT	; (ov_exp4's before: display_hits' hit_test4 now)
+		dw ATARI + $0600
+		db 256 / RV_SLOT	; (pd_edge: none on the 48K, pd_init's)
+		dw pd_edge
 		db 0
-RV_N		equ RV_N1 + RV_NG + RV_N0 + RV_LN + RV_AN + 5 + 3 + 4
+RV_N		equ RV_N1 + RV_NG + RV_N0 + RV_LN + RV_AN + 5 + 3 + 4 + 1024 / RV_SLOT + 256 / RV_SLOT
 	display "the lines' ring's slots: ",/D,RV_N
 	assert RV_N >= RIVER_LINES - RV_TOP + 2	; (pncheck: a picture's line up to 161 old, the
 					; slots' from RQ_LAG old)
@@ -1155,4 +1338,5 @@ ay_shown:	ds AYR			; ay_one.asm's ay_out: the AY's registers on the chip
 st_w:		ds 2			; shapes_make: the widths,
 st_left:	ds 1			; stretch: the dots still to go,
 st_dot:		ds 1			; the dot
+cl_tmp:		ds CL_MAX		; the new line's code (cl_make's)
 	display "page $8000 data end: ",$

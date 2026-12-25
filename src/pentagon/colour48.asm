@@ -110,18 +110,18 @@ ak_make:
 	ret
 
 ; Z: the picture's first row's line (rd_top + RV_TOP: the rows above it not drawn, their lines
-; rendered RQ_LAG later) older than the clearing (black_row: img_clear's), the picture all black
+; rendered RQ_LAG later) older than the clearing (cl_black: img_clear's), the picture all black
 ak_top:
 	ld a,(rd_top)
 	add a,RV_TOP
 	ld l,a
 	ld h,high ln_hi
 	ld a,(hl)
-	cp high (black_row + RV_PAD)
+	cp high cl_black
 	ret nz
 	dec h
 	ld a,(hl)
-	cp low (black_row + RV_PAD)
+	cp low cl_black
 	ret
 
 ; Before a picture (ak_pre's): in colour (pc_colour) ak_go by the blocks moved since the last
