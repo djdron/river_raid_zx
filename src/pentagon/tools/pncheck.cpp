@@ -1381,7 +1381,8 @@ int main(int argc, char **argv) {
 			if (g_spLow && curFrame > 30) { const uint16_t sp = comp->cpu->regSP; if (sp >= (std::getenv("PNSPFROM") ? uint16_t(std::strtol(std::getenv("PNSPFROM"), nullptr, 16)) : 0x5C00) && sp < g_spLow) g_spLow = sp; }   // (PNSPLOW: the stack's lowest)
 			// (the INT's return to a hook is not a second visit: an INT that came just as the
 			// program got there)
-			const bool fromInt = (pc0 >= irqAt && pc0 < irqAt + 32) || (pc0 >= irqCopyAt && pc0 < irqCopyAt + 32);
+			static const uint16_t ihRetAt = symbol(dir, "ih_ret");   // (the 48K's irq48: back by its JP ih_ret)
+			const bool fromInt = (pc0 >= irqAt && pc0 < irqAt + 32) || (pc0 >= irqCopyAt && pc0 < irqCopyAt + 32) || (ihRetAt && pc0 == ihRetAt);
 			if (fromInt && pc != cycleAt) continue;   // (the cycle's end: always from the INT)
 			if (beamFile) {
 				const long long t = comp->tickTotal;
@@ -1741,9 +1742,10 @@ int main(int argc, char **argv) {
 				if (!reg) { reg = true; std::atexit([] { std::printf("PNPEND: %ld INTs at the cap\n", lost); }); }
 			}
 			if (const char *w = std::getenv("PNWATCH")) {   // PNWATCH=hex: each change of that byte, the PC before it
-				static const uint16_t wa = uint16_t(std::strtoul(w, nullptr, 16)); static int wv = -1; static int wn = 0;
-				static const long wf = std::getenv("PNWATCHFROM") ? std::atol(std::getenv("PNWATCHFROM")) : 0;   // (PNWATCHFROM=frame: from it on, 200 at most)
-				const int v = readZ80(comp, wa); if (v != wv && curFrame >= wf && wn < (wf ? 200 : 40)) { std::printf("PNWATCH %04X: %02X -> %02X at PC %04X (before %04X), frame %d\n", wa, wv & 0xFF, v, pc, pc0, curFrame); wn++; } wv = v; }
+				static std::vector<uint16_t> was; static std::vector<int> wvs; static int wn = 0;   // (PNWATCH=hex,hex,...)
+				if (was.empty()) for (const char *c = w; c && *c; ) { was.push_back(uint16_t(std::strtoul(c, nullptr, 16))); wvs.push_back(-1); c = std::strchr(c, ','); if (c) c++; }
+				static const long wf = std::getenv("PNWATCHFROM") ? std::atol(std::getenv("PNWATCHFROM")) : 0;   // (PNWATCHFROM=frame: from it on, 400 at most)
+				for (size_t k = 0; k < was.size(); k++) { const int v = readZ80(comp, was[k]); if (v != wvs[k] && curFrame >= wf && wn < (wf ? 400 : 40)) { std::printf("PNWATCH %04X: %02X -> %02X at PC %04X (before %04X), frame %d\n", was[k], wvs[k] & 0xFF, v, pc, pc0, curFrame); wn++; } wvs[k] = v; } }
 			{ static const uint16_t cpAt = symbol(dir, "char_put"); if (pc == cpAt) glyphUsed[comp->cpu->regL & 63]++; }   // (the panel's glyphs drawn)
 			if (on(pc, atBuildAt, bankNow)) atBlock = comp->cpu->regA;
 			else if (pc == atAfter && atBlock >= 0) { checkAt(); atBlock = -1; }
