@@ -539,6 +539,26 @@ hit_setup:
 	sra a
 	sra a
 	ld c,a				; A's bytes K and K + 1: their pages
+	ifdef PN_48K			; (the 48K's: no ov_exp4, a quadruple's byte ov_exp2's twice:
+	ld a,(hit_size)			; hit_test4)
+	cp 3
+	jr nz,.n4
+	call .p4
+	ld (hit_test4.q0 + 1),a
+	ld a,e
+	ld (hit_test4.q1 + 1),a
+	inc c
+	call .p4
+	ld (hit_test4.q2 + 1),a
+	ld a,e
+	ld (hit_test4.q3 + 1),a
+	ld a,hit_test4 - (hit_test.sw + 2)
+	ld (hit_test.sw + 1),a
+	or 1
+	ret
+.n4	xor a
+	ld (hit_test.sw + 1),a
+	endif
 	call .page
 	ld (hit_test.pk + 1),a
 	inc c
@@ -574,13 +594,52 @@ hit_setup:
 	add a,high ov_exp4
 	ret
 
+	ifdef PN_48K
+; A: a quadruple's byte C (signed) by ov_exp2 twice: the page of its half (A), then of its
+; quarter in that (E); past its 4: HT_ZERO (ov_exp2's of 0: 0)
+hit_setup.p4:
+	ld a,c
+	cp 4
+	jr nc,1F
+	ld e,a
+	and 1
+	add a,high ov_exp2
+	push af
+	ld a,e
+	srl a
+	add a,high ov_exp2
+	pop de
+	ld e,d
+	ret
+1:	ld a,HT_ZERO
+	ld e,high ov_exp2
+	ret
+; hit_test's for a quadruple A: its bytes K, K + 1 each by ov_exp2's page of its half (.q0,
+; .q2), then of its quarter (.q1, .q3)
+hit_test4:
+	ld b,l
+.q0	ld h,0
+	ld l,(hl)
+.q1	ld h,0
+	ld a,(hl)
+	ld l,b
+	ld b,a				; A's byte K
+.q2	ld h,0
+	ld l,(hl)
+.q3	ld h,0
+	ld a,(hl)			; and K + 1
+	jr hit_test.ab
+	endif
 ; NZ: A's byte L and B's byte C meet (hit_setup's pages and masks). Keeps DE, IX, IY.
 hit_test:
+	ifdef PN_48K
+.sw	jr .pk				; (hit_setup's: to hit_test4 for a quadruple)
+	endif
 .pk	ld h,0
 	ld b,(hl)			; A's byte K
 .pk1	ld h,0
 	ld a,(hl)			; and K + 1
-	ld l,c
+.ab	ld l,c
 .hi	ld h,0
 	and (hl)			; with what B's leaves for K + 1
 	ld c,a

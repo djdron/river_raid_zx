@@ -14,6 +14,7 @@ dh_tables:
 	ld a,l
 	call .g16
 	ld (hl),a			; (bits 3-0)
+	ifndef PN_48K			; (the 48K's: none, display_hits' hit_test4)
 	ld h,high ov_exp4
 	ld b,4				; 4 times: a pair of bits a byte, from bits 7-6
 	ld c,l
@@ -32,6 +33,7 @@ dh_tables:
 	ld (hl),a
 	inc h
 	djnz .ov4
+	endif
 	ld h,high ov_exp2
 	inc l
 	jr nz,.ov

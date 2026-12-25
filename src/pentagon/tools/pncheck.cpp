@@ -984,6 +984,16 @@ int main(int argc, char **argv) {
 				}
 			}
 			if (const char *lp = std::getenv("PNLINES")) { static FILE *lf = std::fopen(lp, "w"); for (int i = 0; i < 30; i++) std::fprintf(lf, "%02X", got[i]); std::fprintf(lf, "\n"); }
+			if (const char *df = std::getenv("PNDUMPLINES")) { static FILE *f = std::fopen(df, "wb"); if (f) { std::fputc(top, f); std::fwrite(got, 1, 30, f); } }   // each new line: its number, its 30 bytes
+			if (std::getenv("PNCODESZ")) {   // the 128K's ring code (cl_line's) for this line: its bytes
+				static long n = 0, sum = 0, mx = 0, by[100] = {}; static bool reg = false;
+				int sz = 6; int d = -1, e = -1;
+				for (int i = 29; i > 0; i -= 2) { int hi = got[i], lo = got[i - 1];
+					if (hi == 0 && lo == 0) sz += 1; else if (hi == 255 && lo == 255) sz += 1; else if (hi == d && lo == e) sz += 1; else if (hi == d || lo == e) { sz += 3; d = hi; e = lo; } else { sz += 4; d = hi; e = lo; } }
+				n++; sum += sz; if (sz > mx) mx = sz; by[sz < 99 ? sz : 99]++;
+				static int win[155]; static long ws = 0, wmax = 0; ws += sz - win[n % 155]; win[n % 155] = sz; if (n >= 155 && ws > wmax) wmax = ws; static long *wm = &wmax;
+				if (!reg) { reg = true; std::atexit([] { std::printf("PNCODESZ: %ld lines, %.1f bytes on average, the longest %ld, 155 in a row the most %ld; by size:", n, double(sum) / n, mx, *wm); for (int k = 0; k < 100; k++) if (by[k]) std::printf(" %d:%ld", k, by[k]); std::printf("\n"); }); }
+			}
 			if (std::getenv("PNLINESAME")) {   // a new line the same as one of the 16 made before it (its bytes): how many, how far back
 				static uint8_t hist[16][30]; static int hn = 0; static long same = 0, all = 0, by[17] = {}; static bool reg = false;
 				int found = 0; for (int k = 1; k <= 16 && k <= hn; k++) if (!std::memcmp(hist[(hn - k) & 15], got, 30)) { found = k; break; }
@@ -1725,9 +1735,15 @@ int main(int argc, char **argv) {
 				init = true;
 				static bool reg = false; if (!reg) { reg = true; std::atexit([] { std::printf("PNROW160: %ld changes\n", chg); }); }
 			}
+			if (std::getenv("PNPEND")) {   // the 48K: an INT with ih_pend at its cap (a game's frame lost): the frame, the PC it stopped
+				static const uint16_t ia = symbol(dir, "irq48"), ip = symbol(dir, "ih_pend"); static int n = 0; static long lost = 0; static bool reg = false;
+				if (ia && pc == ia && readZ80(comp, ip) >= 3) { lost++; if (n++ < 20) std::printf("PNPEND: frame %d, ih_pend %d, the INT at PC %04X\n", curFrame, readZ80(comp, ip), pc0); }
+				if (!reg) { reg = true; std::atexit([] { std::printf("PNPEND: %ld INTs at the cap\n", lost); }); }
+			}
 			if (const char *w = std::getenv("PNWATCH")) {   // PNWATCH=hex: each change of that byte, the PC before it
 				static const uint16_t wa = uint16_t(std::strtoul(w, nullptr, 16)); static int wv = -1; static int wn = 0;
-				const int v = readZ80(comp, wa); if (v != wv && wn < 40) { std::printf("PNWATCH %04X: %02X -> %02X at PC %04X (before %04X), frame %d\n", wa, wv & 0xFF, v, pc, pc0, curFrame); wn++; } wv = v; }
+				static const long wf = std::getenv("PNWATCHFROM") ? std::atol(std::getenv("PNWATCHFROM")) : 0;   // (PNWATCHFROM=frame: from it on, 200 at most)
+				const int v = readZ80(comp, wa); if (v != wv && curFrame >= wf && wn < (wf ? 200 : 40)) { std::printf("PNWATCH %04X: %02X -> %02X at PC %04X (before %04X), frame %d\n", wa, wv & 0xFF, v, pc, pc0, curFrame); wn++; } wv = v; }
 			{ static const uint16_t cpAt = symbol(dir, "char_put"); if (pc == cpAt) glyphUsed[comp->cpu->regL & 63]++; }   // (the panel's glyphs drawn)
 			if (on(pc, atBuildAt, bankNow)) atBlock = comp->cpu->regA;
 			else if (pc == atAfter && atBlock >= 0) { checkAt(); atBlock = -1; }

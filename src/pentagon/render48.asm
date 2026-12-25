@@ -1121,10 +1121,14 @@ rv_iy:		ds 2
 ; The ring's slots' places: their slots, their first
 rv_regs:	db RV_N1
 		dw rv_slots
+		if RV_NG > 0		; (none: not listed, 0 the list's end)
 		db RV_NG
 		dw rv_slotg
+		endif
+		if RV_N0 > 0
 		db RV_N0
 		dw rv_slots0
+		endif
 		db RV_LN
 		dw RV_LOW
 		db RV_AN
@@ -1142,7 +1146,7 @@ rv_regs:	db RV_N1
 		db 0
 RV_N		equ RV_N1 + RV_NG + RV_N0 + RV_LN + RV_AN + 5 + 3 + 4
 	display "the lines' ring's slots: ",/D,RV_N
-	assert RV_N >= RIVER_LINES - RV_TOP + 2 && RV_NG > 0 && RV_N0 > 0	; (pncheck: a picture's line up to 161 old, the
+	assert RV_N >= RIVER_LINES - RV_TOP + 2	; (pncheck: a picture's line up to 161 old, the
 					; slots' from RQ_LAG old)
 	ifndef PN_NO_AY
 	align 16
