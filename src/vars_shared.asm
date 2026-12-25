@@ -50,6 +50,8 @@ ds_rowp:	ds 2
 hit_size:	ds 1			; hit_setup (display_hits.asm): A's size; the window
 pm_empty:	ds 1			; a reset cleared player-missile memory, no prepare since
 dh_desc:	ds 5 * DH_SIZE		; the sprites
+dh_pfr:		ds 1			; dh_lists: the plane's frame its rows are from,
+dh_pok:		ds 1			; they are (none: since a reset cleared them, the start)
 tk_cache:	ds 6			; dh_pf's: the tank's lines' banks' gaps (TKC_*)
 tk_result:	ds 12			; dh_sprites': the tank's touch of the edge kept (TKR_*)
 vs_end:

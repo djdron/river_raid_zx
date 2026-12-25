@@ -63,8 +63,6 @@ dh_lists:
 	ld (dh_desc + DH_SHELL + 7),a	; none; the fields that stay: dh_init)
 	ld a,(dh_template + DH_TANK + 7)
 	ld (dh_desc + DH_TANK + 7),a
-	ld a,(dh_template + DH_PLANE + 7)
-	ld (dh_desc + DH_PLANE + 7),a
 	ld a,(dh_template + DH_MISSILE + 7)
 	ld (dh_desc + DH_MISSILE + 7),a
 	ld a,(dh_template + DH_BULLET + 7)
@@ -113,10 +111,23 @@ dh_lists:
 	ld a,(TANK_KIND)
 	ld hl,ROM_TANK_SHAPE
 	call dh_shape
-	ld ix,dh_desc + DH_PLANE
+	ld a,(dh_pok)			; the plane's (its line the template's): kept while its frame
+	or a				; is (dh_pfr; none since a reset cleared its rows: dh_pok)
 	ld a,(PLANE_FRAME)
+	ld hl,dh_pfr
+	jr z,1F
+	cp (hl)
+	jr z,2F
+1:	ld (hl),a
+	ld ix,dh_desc + DH_PLANE
+	ld a,(dh_template + DH_PLANE + 7)
+	ld (ix + 7),a
+	ld a,1
+	ld (dh_pok),a
+	ld a,(hl)
 	ld hl,ROM_PLANE_SHAPE
 	call dh_shape
+2:
 	dup 2, k			; (dh_base's, here: by their addresses)
 	ld a,(dh_desc + DH_MISSILE + k * DH_SIZE + 6)
 	ld e,a
@@ -135,6 +146,7 @@ dh_lists:
 	or a
 	jr z,1F
 	xor a
+	ld (dh_pok),a
 	ld (dh_desc + DH_SHELL + 7),a
 	ld (dh_desc + DH_TANK + 7),a
 	ld (dh_desc + DH_PLANE + 7),a
@@ -157,6 +169,8 @@ dh_init:
 	ld de,dh_desc
 	ld bc,dh_template_end - dh_template
 	ldir
+	xor a
+	ld (dh_pok),a
 	ret
 
 ; At the frame's start the other sprites' collisions with the bank and each other, as plain
