@@ -113,9 +113,22 @@ check128: build/pn_page2.bin build/tools/pncheck tap-rom
 	build/tools/pncheck -tap build/river_raid_rom.tap $(Z128) 16000 build/check_tap.ppm
 	PNTAPEFLASH=1 PNTURBO=2 build/tools/pncheck -tap build/river_raid_rom.tap $(TURBO_TAPE) 1500 build/check_tap_turbo.ppm
 
+# check48's pictures: each picture's river (its sprites too) against the same frame's in
+# tools/pictures48_*.ref (the hashes of a build whose pictures were looked at; a picture unlike
+# its: build/picdiff48_<frame>.ppm); make pictures48: those of this build there instead (only
+# when its pictures are meant to differ, and have been looked at)
+PICREF48_START := tools/pictures48_start.ref
+PICREF48_BRIDGE := tools/pictures48_bridge.ref
+PIC48_BRIDGE := PNMACHINE=ZX48 PNBRIDGE=2 PNGHOST=1
+
 check48: z48 build/tools/pncheck tap48-rom
-	PNMACHINE=ZX48 build/tools/pncheck $(ROM) $(Z48) $(FRAMES) build/check48.ppm
+	PNMACHINE=ZX48 PNPICREF=$(PICREF48_START) PNPICDIFF=build/picdiff48_ build/tools/pncheck $(ROM) $(Z48) $(FRAMES) build/check48.ppm
+	$(PIC48_BRIDGE) PNPICREF=$(PICREF48_BRIDGE) PNPICDIFF=build/picdiff48_ build/tools/pncheck $(ROM) $(Z48) 1500 build/check48_bridge.ppm -bot 3
 	PNMACHINE=ZX48 build/tools/pncheck -tap build/river_raid48_rom.tap $(Z48_TAPE) 9000 build/check_tap48.ppm
+
+pictures48: z48 build/tools/pncheck
+	PNMACHINE=ZX48 PNPICHASH=$(PICREF48_START) build/tools/pncheck $(ROM) $(Z48) $(FRAMES) build/check48.ppm
+	$(PIC48_BRIDGE) PNPICHASH=$(PICREF48_BRIDGE) build/tools/pncheck $(ROM) $(Z48) 1500 build/check48_bridge.ppm -bot 3
 
 # make turbo: the turbo build (on make's disk too: RIVERRAT, loaded at 7 MHz or more) and its
 # check's banks;
@@ -133,4 +146,4 @@ check-turbo: $(TURBO)/pn_page2.bin build/tools/pncheck
 clean:
 	rm -rf build
 
-.PHONY: all trd-rom check tap tap-rom tap48 tap48-rom check48 check128 turbo check-turbo clean
+.PHONY: all trd-rom check tap tap-rom tap48 tap48-rom check48 pictures48 check128 turbo check-turbo clean

@@ -1763,6 +1763,43 @@ int main(int argc, char **argv) {
 				init = true;
 				static bool reg = false; if (!reg) { reg = true; std::atexit([] { std::printf("PNROW160: %ld changes\n", chg); }); }
 			}
+			if (std::getenv("PNPICHASH") || std::getenv("PNPICREF")) {   // each picture drawn (pic_phase: PIC_READY at its frame's end, PIC_NEED again when drawn): its frame and its river's hash (rows 16-159, their colours; the 48K's: rows whose line's code is cl_black not counted, by the timing). PNPICHASH=file: written there; PNPICREF=file: against those of the same frame (another build's)
+				static const uint16_t ph = symbol(dir, "pic_phase"), rt = symbol(dir, "rd_top"), lo = symbol(dir, "ln_lo"), hi = symbol(dir, "ln_hi"), bk = symbol(dir, "cl_black");
+				static int last = -1, picG = -1; static FILE *out = nullptr; static std::map<int, uint64_t> ref; static long cmp = 0, bad = 0; static bool init = false;
+				if (!init) {
+					init = true;
+					if (const char *o = std::getenv("PNPICHASH")) out = std::fopen(o, "w");
+					if (const char *r = std::getenv("PNPICREF")) { if (FILE *rf = std::fopen(r, "r")) { int g; unsigned long long hsh; while (std::fscanf(rf, "%d %llx", &g, &hsh) == 2) ref[g] = hsh; std::fclose(rf); } }
+					std::atexit([] { if (out) std::fclose(out); if (std::getenv("PNPICREF")) { std::printf("pictures against the reference: %ld of the same frames compared, %ld differ\n", cmp, bad); if (!cmp) std::printf("FAIL: no picture of the reference's frames\n"); if (bad) std::printf("FAIL: %ld pictures unlike the reference's\n", bad); std::fflush(stdout); if (bad || !cmp) std::_Exit(1); } });
+				}
+				const int v = ph ? readZ80(comp, ph) : -1;
+				if (v != last) {
+					if (v == 1) picG = curFrame;
+					else if (v == 0 && last == 1 && picG >= 0) {
+						const int top = readZ80(comp, rt);
+						uint64_t hsh = 1469598103934665603ULL;
+						for (int r = 16; r < 160; r++) {
+							const int ln = (top + r) & 255;
+							if (bk && lo && (readZ80(comp, uint16_t(lo + ln)) | readZ80(comp, uint16_t(hi + ln)) << 8) == bk) continue;
+							const uint16_t sa = uint16_t(0x4000 | (r & 0xC0) << 5 | (r & 7) << 8 | (r & 0x38) << 2);
+							hsh = (hsh ^ uint64_t(r)) * 1099511628211ULL;
+							for (int k = 0; k < 32; k++) hsh = (hsh ^ readZ80(comp, uint16_t(sa + k))) * 1099511628211ULL;
+						}
+						for (int a2 = 0x5800 + 2 * 32; a2 < 0x5800 + 20 * 32; a2++) hsh = (hsh ^ readZ80(comp, uint16_t(a2))) * 1099511628211ULL;
+						if (out) std::fprintf(out, "%d %llx\n", picG, (unsigned long long)hsh);
+						auto it = ref.find(picG);
+						if (it != ref.end()) {
+							cmp++;
+							if (it->second != hsh) {
+								if (bad++ < 3) std::printf("frame %d: its picture (of frame %d) unlike the reference's\n", curFrame, picG);
+								if (const char *pd = std::getenv("PNPICDIFF"); pd && bad <= 3) writeScreen(ram, 5, (std::string(pd) + std::to_string(picG) + ".ppm").c_str());
+							}
+						}
+						picG = -1;
+					}
+					last = v;
+				}
+			}
 			if (std::getenv("PNPEND")) {   // the 48K: an INT with ih_pend at its cap (a game's frame lost): the frame, the PC it stopped
 				static const uint16_t ia = symbol(dir, "irq48"), ip = symbol(dir, "ih_pend"); static int n = 0; static long lost = 0; static bool reg = false;
 				if (ia && pc == ia && readZ80(comp, ip) >= 3) { lost++; if (n++ < 20) std::printf("PNPEND: frame %d, ih_pend %d, the INT at PC %04X\n", curFrame, readZ80(comp, ip), pc0); }
