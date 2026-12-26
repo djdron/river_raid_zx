@@ -1725,11 +1725,11 @@ int main(int argc, char **argv) {
 				const uint16_t sp = comp->cpu->regSP;
 				if (last >= 0) t[depth ? stCat[depth - 1] : cat0] += comp->tickTotal - last;
 				if (const char *hc = std::getenv("PNHOT")) {   // PNHOT=n: category n's ticks by the nearest label at or before the PC
-					static std::vector<std::pair<uint16_t, std::string>> syms; static std::map<std::string, long long> hot; static uint16_t lpc = 0; static bool rg = false;
+					static std::vector<std::pair<uint16_t, std::string>> syms; static std::map<std::string, long long> hot; static uint16_t lpc = 0; static int lbank = 0; static bool rg = false;
 					if (syms.empty()) { std::ifstream f(std::string(dir) + "/test.sym"); std::string ln; while (std::getline(f, ln)) { auto c = ln.find(": EQU 0x"); if (c == std::string::npos) continue; unsigned v = std::stoul(ln.substr(c + 8), nullptr, 16); std::string nmz = ln.substr(0, c); if (v >= 0x4000 && v < 0x10000 && (std::getenv("PNHOTDOT") || nmz.find('.') == std::string::npos)) syms.push_back({uint16_t(v), nmz}); } std::sort(syms.begin(), syms.end()); }
 					if (last >= 0 && (*hc == 'a' || (depth && stCat[depth - 1] == std::atoi(hc)))) {   // (PNHOT=a: all ticks)
-						 auto it = std::upper_bound(syms.begin(), syms.end(), std::make_pair(lpc, std::string("\xff"))); if (it != syms.begin()) hot[std::prev(it)->second] += comp->tickTotal - last; }
-					lpc = pc;
+						 auto it = std::upper_bound(syms.begin(), syms.end(), std::make_pair(lpc, std::string("\xff"))); if (it != syms.begin()) hot[(lpc >= 0xC000 && *hc == 'a' ? "b" + std::to_string(lbank) + ":" : std::string()) + std::prev(it)->second] += comp->tickTotal - last; }
+					lpc = pc; lbank = comp->mem->map[0xC0].num >> 6;
 					if (!rg) { rg = true; std::atexit([] { std::vector<std::pair<long long, std::string>> v; for (auto &x : hot) v.push_back({x.second, x.first}); std::sort(v.rbegin(), v.rend()); std::printf("PNHOT:"); for (size_t i = 0; i < v.size() && i < 40; i++) std::printf(" %s %lld,", v[i].second.c_str(), v[i].first); std::printf("\n"); }); }
 				}
 				cat0 = w0 && pc >= w0 && pc < w1 ? 7 : !is48 && pc >= 0xC000 ? 8 : !is48 && pc >= 0xA000 ? 9 : 6;
