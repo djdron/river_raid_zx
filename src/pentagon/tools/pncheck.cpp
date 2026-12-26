@@ -1703,8 +1703,12 @@ int main(int argc, char **argv) {
 					std::sort(over.begin(), over.end()); std::printf("PNIDLE: the cycles of 3+ frames: their work past 2 frames' (%lld):", b2);
 					for (double q : { 0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0 }) if (!over.empty()) std::printf(" %d%% %lld,", int(q * 100), over[size_t(q * (over.size() - 1))]);
 					long n500 = 0, n2k = 0, n5k = 0; for (auto o : over) { if (o < 500) n500++; if (o < 2000) n2k++; if (o < 5000) n5k++; } std::printf(" under 500: %ld, 2000: %ld, 5000: %ld\n", n500, n2k, n5k); std::vector<long long> w2; for (auto &x : v) if (x.first == 2) w2.push_back(x.second - b2); std::sort(w2.begin(), w2.end()); if (!w2.empty()) std::printf("PNIDLE: the cycles of 2: their work past 2 frames\x27: the most %lld, 99%% %lld, 90%% %lld\n", w2.back(), w2[size_t(0.99 * (w2.size() - 1))], w2[size_t(0.9 * (w2.size() - 1))]); }); }
+				static long gfn = 0, g16 = 0, frSeen = 0; frSeen = curFrame; static int g3prev = 0; static const uint16_t gfa = symbol(dir, "gf_a"), g3a = symbol(dir, "gf_three"); static bool reg2 = false;
+				if (pc == gfa) gfn++;
+				{ const int g = memAt(g3a); if (g == 16 && g3prev != 16) g16++; g3prev = g; }
+				if (!reg2) { reg2 = true; std::atexit([] { std::printf("PNIDLE: the game's frames %ld in %d frames; cycles of 3 set going %ld times\n", gfn, int(frSeen), g16); }); }
 				if (last >= 0 && wasIdle) idle += comp->tickTotal - last;
-				if (pc == pd) { if (cyc0 >= 0) v.push_back({ int(curFrame - f0), comp->tickTotal - cyc0 - idle }); cyc0 = comp->tickTotal; f0 = curFrame; idle = 0; }
+				if (pc == pd) { static const uint16_t g3 = symbol(dir, "gf_three"); if (cyc0 >= 0 && std::getenv("PNIDLELOG")) std::printf("PNIDLELOG frame %ld: %d frames, work %lld, idle %lld, gf_three %d\n", f0, int(curFrame - f0), comp->tickTotal - cyc0 - idle, idle, memAt(g3)); if (cyc0 >= 0) v.push_back({ int(curFrame - f0), comp->tickTotal - cyc0 - idle }); cyc0 = comp->tickTotal; f0 = curFrame; idle = 0; }
 				wasIdle = (pc >= i0 && pc < i1) || (pc >= w0 && pc < w1); last = comp->tickTotal;
 			}
 			if (const char *fp = std::getenv("PNFRPROF")) {   // PNFRPROF=from-to: each frame's ticks by code: the lines (rl_catch..), the drawing (pic_draw..$9FFF), A ($B500-$BEED), the INT, bank 0 ($C000-), the rest
