@@ -13,7 +13,7 @@
 B4_BANK		equ 4
 B4_AT		equ $F000
 	ifdef PN_SPR_MOVED
-	assert TK_AT + 16 * TK_N * 6 <= B4_AT
+	assert TK_AT + 16 * TK_N * TK_ROW <= B4_AT
 	endif
 AT_LAND		equ $20
 AT_MIXED	equ $28

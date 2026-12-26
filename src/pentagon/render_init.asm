@@ -1130,7 +1130,7 @@ DG_SH		equ $A800		; (4 pages over the cartridge's 6502 code, not used: S1_EVEN's
 ; ------------------------------------------------------------------------------------------
 ; The bridge's picture (kind 14's rows, o4's, every shift) dithered: its dots by turns $77,
 ; $DD (darker than the road's), not all black; only its picture (the shapes the game reads
-; kept)
+; kept). The pattern the picture's, moved with it (o4's shift s by s dots), not the screen's
 BD_KIND		equ 14
 bd_make:
 	BANK SPR_BANK
@@ -1169,8 +1169,9 @@ bd_make:
 	ld de,O4_N * 7 - 7
 	add hl,de
 	pop de
-	dec c
-	jr nz,2B
+	rrc d				; (the next shift's: the pattern moved with the picture, as the
+	dec c				; 48K's and the turbo's u4 by its shift as drawn; 8 of them, D as
+	jr nz,2B			; it was)
 	else
 	ld hl,u4			; (PN_SPR_PLAIN: 6 j, not moved)
 	add hl,bc
@@ -1256,8 +1257,9 @@ zz_make:
 ; The tank's frames (pl_trim's 10-17, pl's rows: after pl_make) with a mask, by AND then OR
 ; (spr_draw's SE_W 5: seen on any pattern): in TK_BANK by block b (8 p + s, as pl's: TK_N 6
 ; bytes each), a frame's rows from t (tk_t0) with a row more above it and below, each row its
-; 3 bytes' mask and picture one after another; the mask the picture's dots and the dots next
-; to them (left, right, above, below, and between) 0
+; 4 bytes' mask and picture one after another (the first the byte left of it: its mask's dot
+; left of a dot at bit 7, its picture 0; TK_ROW 8); the mask the picture's dots and the dots
+; next to them (left, right, above, below, and between) 0
 tk_make:
 	ld ix,pl_trim + 10 * 4
 	ld hl,tk_t0
@@ -1309,10 +1311,10 @@ tk_make:
 	ld de,tk_buf + 6
 	ldir
 3:	BANK TK_BANK
-	ld a,(tk_b)			; DE: its place: TK_AT + b TK_N 6 + 6 t
+	ld a,(tk_b)			; DE: its place: TK_AT + b TK_N 8 + 8 t
 	ld b,a
 	ld hl,TK_AT
-	ld de,TK_N * 6
+	ld de,TK_N * TK_ROW
 	or a
 	jr z,2F
 1:	add hl,de
@@ -1327,7 +1329,7 @@ tk_make:
 	ld h,d
 	ld l,e
 	add hl,hl
-	add hl,de
+	add hl,hl
 	add hl,hl
 	pop de
 	add hl,de
@@ -1363,13 +1365,18 @@ tk_make:
 	ld a,h
 	or b
 	ld (tk_d),a
-	ld h,b				; and left
+	ld h,b				; and left (the dot left of bit 7: the byte left of it)
 	ld l,c
 	ld a,e
 	sla a
 	rl l
 	rl h
 	ld d,a
+	sbc a,a
+	or $FE
+	cpl
+	or $FE
+	ld (tk_l),a
 	ld a,(tk_d + 2)
 	or d
 	cpl
@@ -1382,7 +1389,15 @@ tk_make:
 	or h
 	cpl
 	pop de
-	ld (de),a			; its mask and picture by byte
+	push af				; its mask and picture by byte, the byte left of it first
+	ld a,(tk_l)
+	ld (de),a
+	inc de
+	xor a
+	ld (de),a
+	inc de
+	pop af
+	ld (de),a
 	inc de
 	ld a,(ix + 3)
 	ld (de),a
@@ -1404,7 +1419,7 @@ tk_make:
 	inc ix
 	pop af
 	dec a
-	jr nz,.row
+	jp nz,.row
 	pop ix
 	BANK GAME_BANK
 	ld a,(tk_b)
@@ -1423,5 +1438,6 @@ tk_t:		ds 1
 tk_n:		ds 1
 tk_b:		ds 1
 tk_d:		ds 3
+tk_l:		ds 1
 tk_buf:		ds 13 * 3 + 6
 	endif

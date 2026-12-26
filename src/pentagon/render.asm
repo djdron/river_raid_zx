@@ -216,12 +216,17 @@ dk_putb:
 	include "sp_tank.asm"
 	endif
 ; sp_set's for the tank (A its H: + 4 the odd clock's, L its first row's t): TK_AT +
-; (8 p + s) TK_N 6 + 6 t
+; (8 p + s) TK_N TK_ROW + TK_ROW t
 sp_tk:	and 4
 	ifdef PN_SPR_MOVED
 	add a,a
 	or (ix + SE_LO)
-	endif
+	ld b,a
+	ld h,0
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	else
 	ld b,a
 	ld e,l
 	ld d,0
@@ -229,9 +234,10 @@ sp_tk:	and 4
 	add hl,hl
 	add hl,de
 	add hl,hl
+	endif
 	ld de,TK_AT
 	add hl,de
-	ld de,TK_N * 6
+	ld de,TK_N * TK_ROW
 	ifdef PN_SPR_MOVED
 	inc b
 	jr 2F
@@ -449,7 +455,13 @@ O1_N		equ 168			; the objects' rows: singles,
 O2_N		equ 40			; doubles,
 O4_N		equ 80			; quadruples
 PL_N		equ 207			; the players' rows
+	ifdef PN_SPR_MOVED
+TK_N		equ 77			; the tank's rows: its 8 frames' (pl_trim's 0, 8, 9, 8, 9, 9, 9,
+TK_ROW		equ 8			; 9) + 2 each (tk_make: asserted); a row's 4 bytes' mask and
+	else				; picture (the first the byte left of it: its mask only)
 TK_N		equ 8 * 13		; (the tank's rows: 8 frames, 11 rows at most + 2)
+TK_ROW		equ 6
+	endif
 	ifdef PN_SPR_MOVED
 SPR_BANK	equ 7
 PL_BANK		equ 3

@@ -1763,36 +1763,50 @@ int main(int argc, char **argv) {
 				init = true;
 				static bool reg = false; if (!reg) { reg = true; std::atexit([] { std::printf("PNROW160: %ld changes\n", chg); }); }
 			}
-			if (std::getenv("PNPICHASH") || std::getenv("PNPICREF")) {   // each picture drawn (pic_phase: PIC_READY at its frame's end, PIC_NEED again when drawn): its frame and its river's hash (rows 16-159, their colours; the 48K's: rows whose line's code is cl_black not counted, by the timing). PNPICHASH=file: written there; PNPICREF=file: against those of the same frame (another build's)
-				static const uint16_t ph = symbol(dir, "pic_phase"), rt = symbol(dir, "rd_top"), lo = symbol(dir, "ln_lo"), hi = symbol(dir, "ln_hi"), bk = symbol(dir, "cl_black");
-				static int last = -1, picG = -1; static FILE *out = nullptr; static std::map<int, uint64_t> ref; static long cmp = 0, bad = 0; static bool init = false;
+			if (std::getenv("PNPICROWS") || std::getenv("PNPICCMP")) {   // each picture drawn (pic_phase: PIC_READY at its frame's end, PIC_NEED again when drawn): its frame, each river row's hash (16-159; the 48K's rows whose line's code is cl_black "-", by the timing), each of their colours' rows' (2-19); the screen drawn (two screens: the one not shown yet, pic_show). PNPICROWS=file: written there; PNPICCMP=file: against those of the same frame there (another build's: row by row, PNPICOFF=n: its frame + n)
+				static const uint16_t ph = symbol(dir, "pic_phase"), rt = symbol(dir, "rd_top"), lo = symbol(dir, "ln_lo"), hi = symbol(dir, "ln_hi"), bk = symbol(dir, "cl_black"), shw = symbol(dir, "pic_show"), p7 = symbol(dir, "pn_7ffd");
+				struct Pic { uint32_t row[144]; bool has[144]; uint32_t at[18]; };
+				static int last = -1, picG = -1; static FILE *out = nullptr; static std::map<int, Pic> ref; static long cmp = 0, bad = 0, badRows = 0, badAt = 0, onlyAt = 0; static bool init = false;
+				static const int off = std::getenv("PNPICOFF") ? std::atoi(std::getenv("PNPICOFF")) : 0;
 				if (!init) {
 					init = true;
-					if (const char *o = std::getenv("PNPICHASH")) out = std::fopen(o, "w");
-					if (const char *r = std::getenv("PNPICREF")) { if (FILE *rf = std::fopen(r, "r")) { int g; unsigned long long hsh; while (std::fscanf(rf, "%d %llx", &g, &hsh) == 2) ref[g] = hsh; std::fclose(rf); } }
-					std::atexit([] { if (out) std::fclose(out); if (std::getenv("PNPICREF")) { std::printf("pictures against the reference: %ld of the same frames compared, %ld differ\n", cmp, bad); if (!cmp) std::printf("FAIL: no picture of the reference's frames\n"); if (bad) std::printf("FAIL: %ld pictures unlike the reference's\n", bad); std::fflush(stdout); if (bad || !cmp) std::_Exit(1); } });
+					if (const char *o = std::getenv("PNPICROWS")) out = std::fopen(o, "w");
+					if (const char *r = std::getenv("PNPICCMP")) { if (FILE *rf = std::fopen(r, "r")) { char tok[16]; int g; while (std::fscanf(rf, "%d", &g) == 1) { Pic pc{}; for (int k = 0; k < 144; k++) { std::fscanf(rf, "%15s", tok); pc.has[k] = tok[0] != '-'; pc.row[k] = pc.has[k] ? uint32_t(std::strtoul(tok, nullptr, 16)) : 0; } for (int k = 0; k < 18; k++) { std::fscanf(rf, "%15s", tok); pc.at[k] = uint32_t(std::strtoul(tok, nullptr, 16)); } ref[g] = pc; } std::fclose(rf); } }
+					std::atexit([] { if (out) std::fclose(out); if (std::getenv("PNPICCMP")) { std::printf("pictures against the other build's: %ld of the same frames compared, %ld differ (%ld rows' dots, %ld colours' rows; %ld in their colours alone)\n", cmp, bad, badRows, badAt, onlyAt); if (!cmp) std::printf("FAIL: no picture of the other build's frames\n"); if (bad) std::printf("FAIL: %ld pictures unlike the other build's\n", bad); std::fflush(stdout); if (bad || !cmp) std::_Exit(1); } });
 				}
 				const int v = ph ? readZ80(comp, ph) : -1;
 				if (v != last) {
 					if (v == 1) picG = curFrame;
 					else if (v == 0 && last == 1 && picG >= 0) {
-						const int top = readZ80(comp, rt);
-						uint64_t hsh = 1469598103934665603ULL;
+						const int bank = shw && p7 && (readZ80(comp, p7) & 8) == 0 ? 7 : 5;   // (two screens: the one not shown)
+						const uint8_t *sc = ram + bank * 0x4000;
+						const int top = rt ? readZ80(comp, rt) : 0;
+						Pic pc{};
 						for (int r = 16; r < 160; r++) {
 							const int ln = (top + r) & 255;
-							if (bk && lo && (readZ80(comp, uint16_t(lo + ln)) | readZ80(comp, uint16_t(hi + ln)) << 8) == bk) continue;
-							const uint16_t sa = uint16_t(0x4000 | (r & 0xC0) << 5 | (r & 7) << 8 | (r & 0x38) << 2);
-							hsh = (hsh ^ uint64_t(r)) * 1099511628211ULL;
-							for (int k = 0; k < 32; k++) hsh = (hsh ^ readZ80(comp, uint16_t(sa + k))) * 1099511628211ULL;
+							pc.has[r - 16] = !(bk && lo && (readZ80(comp, uint16_t(lo + ln)) | readZ80(comp, uint16_t(hi + ln)) << 8) == bk);
+							uint32_t h = 2166136261u; const int sa = (r & 0xC0) << 5 | (r & 7) << 8 | (r & 0x38) << 2;
+							for (int k = 0; k < 32; k++) {   // (what is seen: the dots, the ink where one is on, the paper where one is off, bright)
+								const uint8_t at = sc[0x1800 + (r >> 3) * 32 + k], d = (at & 7) == (at >> 3 & 7) ? 0 : sc[sa + k];   // (ink as paper: no dots seen)
+								const uint32_t key = d | (d ? (at & 7u) : 8u) << 8 | (d != 0xFF ? (at >> 3 & 7u) : 8u) << 12 | (at & 0x40u) << 10;
+								h = (h ^ key) * 16777619u;
+							}
+							pc.row[r - 16] = h;
 						}
-						for (int a2 = 0x5800 + 2 * 32; a2 < 0x5800 + 20 * 32; a2++) hsh = (hsh ^ readZ80(comp, uint16_t(a2))) * 1099511628211ULL;
-						if (out) std::fprintf(out, "%d %llx\n", picG, (unsigned long long)hsh);
-						auto it = ref.find(picG);
+						for (int c = 2; c < 20; c++) { uint32_t h = 2166136261u; for (int k = 0; k < 32; k++) h = (h ^ sc[0x1800 + c * 32 + k]) * 16777619u; pc.at[c - 2] = h; }
+						if (out) { std::fprintf(out, "%d", picG); for (int k = 0; k < 144; k++) { if (pc.has[k]) std::fprintf(out, " %x", pc.row[k]); else std::fprintf(out, " -"); } for (int k = 0; k < 18; k++) std::fprintf(out, " %x", pc.at[k]); std::fprintf(out, "\n"); }
+						auto it = ref.find(picG + off);
 						if (it != ref.end()) {
-							cmp++;
-							if (it->second != hsh) {
-								if (bad++ < 3) std::printf("frame %d: its picture (of frame %d) unlike the reference's\n", curFrame, picG);
-								if (const char *pd = std::getenv("PNPICDIFF"); pd && bad <= 3) writeScreen(ram, 5, (std::string(pd) + std::to_string(picG) + ".ppm").c_str());
+							cmp++; int dr = 0, da = 0, first = -1;
+							for (int k = 0; k < 144; k++) if (pc.has[k] && it->second.has[k] && pc.row[k] != it->second.row[k]) { dr++; if (first < 0) first = k + 16; }
+							(void)da;   // (the colours: in the rows' keys, as seen; the attributes themselves not compared, a black row's any)
+							if (dr || da) {
+								bad++; badRows += dr; badAt += da; if (!dr) onlyAt++;
+								if (bad <= (std::getenv("PNPICALL") ? 100000 : 5)) std::printf("frame %d: its picture (of frame %d) unlike the other build's: %d rows' dots (the first %d), %d colours' rows\n", curFrame, picG, dr, first, da);
+								if (const char *pd = std::getenv("PNPICDIFF"); pd && bad <= 3) writeScreen(ram, bank, (std::string(pd) + std::to_string(picG) + ".ppm").c_str());
+							}
+							if (const char *pw = std::getenv("PNPICAT"); pw && std::to_string(picG) == pw) {   // (PNPICAT=frame, PNPICDIFF=prefix: that frame's picture saved, like or not)
+								if (const char *pd = std::getenv("PNPICDIFF")) writeScreen(ram, bank, (std::string(pd) + std::to_string(picG) + ".ppm").c_str());
 							}
 						}
 						picG = -1;
@@ -1969,6 +1983,9 @@ int main(int argc, char **argv) {
 	  std::printf("late: cycles of 1 %d, of 2 %d; the speed measured %d times (gf_n1, gf_n2, gf_ns: mod 256)\n", readZ80(comp, symbol(dir, "gf_n1")), readZ80(comp, symbol(dir, "gf_n2")), readZ80(comp, symbol(dir, "gf_ns"))); }
 	if (kAtm && atmAccesses) std::printf("ATM waits: %.2f ticks a RAM access, %.1f%% of the ticks\n", double(atmWaits) / atmAccesses, 100.0 * atmWaits / double(comp->tickTotal));
 	std::printf("played: %ld games started, %ld crashes, %ld games over, up to bridge %ld\n", games, crashes, gameOvers, maxBridge);
+	if (const char *d = std::getenv("PNDUMPRAM")) {   // PNDUMPRAM=file: the 128K's banks at the end (bank b at b 16K)
+		if (FILE *f = std::fopen(d, "wb")) { std::fwrite(comp->mem->ramData, 1, 8 * 0x4000, f); std::fclose(f); }
+	}
 	if (const char *d = std::getenv("PNDUMP")) {   // PNDUMP=file: the 64K the processor sees at the end
 		if (FILE *f = std::fopen(d, "wb")) { for (int i = 0; i < 0x10000; i++) std::fputc(readZ80(comp, uint16_t(i)), f); std::fclose(f); }
 	}

@@ -237,15 +237,19 @@ spr_draw:
 	dec l
 	SD_PUT xor
 	SD_ROW .x3f, 0
-.m3	ld (sd_sp),sp			; the tank: its mask by AND, its picture by OR (tk_make's: 3
-	ld ixl,c			; bytes a row, each its mask's then its picture's: POP DE,
-	ld ixh,b			; the interrupts off)
+.m3	ld (sd_sp),sp			; the tank: its mask by AND, its picture by OR (tk_make's: 4
+	ld ixl,c			; bytes a row from the byte left of it, each its mask's then
+	ld ixh,b			; its picture's: POP DE, the interrupts off)
 	ld sp,ix
+	dec l
 .mr	SD_MASK
 	inc l
 	SD_MASK
 	inc l
 	SD_MASK
+	inc l
+	SD_MASK
+	dec l
 	dec l
 	dec l
 	inc h				; (SD_ROW's, the stack back at the end)
