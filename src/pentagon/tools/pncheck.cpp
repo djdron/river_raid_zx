@@ -1705,6 +1705,9 @@ int main(int argc, char **argv) {
 					long n500 = 0, n2k = 0, n5k = 0; for (auto o : over) { if (o < 500) n500++; if (o < 2000) n2k++; if (o < 5000) n5k++; } std::printf(" under 500: %ld, 2000: %ld, 5000: %ld\n", n500, n2k, n5k); std::vector<long long> w2; for (auto &x : v) if (x.first == 2) w2.push_back(x.second - b2); std::sort(w2.begin(), w2.end()); if (!w2.empty()) std::printf("PNIDLE: the cycles of 2: their work past 2 frames\x27: the most %lld, 99%% %lld, 90%% %lld\n", w2.back(), w2[size_t(0.99 * (w2.size() - 1))], w2[size_t(0.9 * (w2.size() - 1))]); }); }
 				static long gfn = 0, g16 = 0, frSeen = 0; frSeen = curFrame; static int g3prev = 0; static const uint16_t gfa = symbol(dir, "gf_a"), g3a = symbol(dir, "gf_three"); static bool reg2 = false;
 				if (pc == gfa) gfn++;
+				{ static const uint16_t irqA = symbol(dir, "irq"), gmA = symbol(dir, "gf_mode"), intsA = symbol(dir, "ints"); static long long iT = -1;
+				  if (pc == irqA) iT = comp->tickTotal;
+				  if (pc == gmA && memAt(intsA) && memAt(g3a) == 0 && iT >= 0) std::printf("PNIDLELATE frame %d: gf_mode %lld ticks past the INT (ints %d)\n", curFrame, comp->tickTotal - iT, memAt(intsA)); }
 				{ const int g = memAt(g3a); if (g == 16 && g3prev != 16) g16++; g3prev = g; }
 				if (!reg2) { reg2 = true; std::atexit([] { std::printf("PNIDLE: the game's frames %ld in %d frames; cycles of 3 set going %ld times\n", gfn, int(frSeen), g16); }); }
 				if (last >= 0 && wasIdle) idle += comp->tickTotal - last;
