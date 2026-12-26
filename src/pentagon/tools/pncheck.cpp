@@ -1829,6 +1829,16 @@ int main(int argc, char **argv) {
 		if (const char *shot = std::getenv("PNSHOT"); shot && f % (std::getenv("PNSHOTN") ? std::atoi(std::getenv("PNSHOTN")) : 100) == 0 && (!std::getenv("PNSHOTTANK") || tankOver())) {   // PNSHOT=prefix: the screen shown every PNSHOTN frames (100), prefix<frame>.ppm
 			static const uint16_t at7 = symbol(dir, "pn_7ffd");
 			writeScreen(ram, at7 && (readZ80(comp, at7) & 8) ? 7 : 5, (std::string(shot) + std::to_string(f) + ".ppm").c_str());
+			if (std::getenv("PNBLK")) {   // the 48K's ring: the rows (16-159) whose line's code is the black one (rd_top's)
+				static const uint16_t rt = symbol(dir, "rd_top"), lo = symbol(dir, "ln_lo"), hi = symbol(dir, "ln_hi"), bk = symbol(dir, "cl_black");
+				const int top = readZ80(comp, rt); std::string rows; int n = 0;
+				for (int r = 16; r < 160; r++) { const int ln = (top + r) & 255; if ((readZ80(comp, uint16_t(lo + ln)) | readZ80(comp, uint16_t(hi + ln)) << 8) == bk) { n++; if (rows.size() < 200) rows += " " + std::to_string(r); } }
+				std::printf("PNBLK: frame %d: %d black rows:%s\n", f, n, rows.c_str());
+				if (std::getenv("PNBLKROWS")) for (int r = 60; r < 100; r++) {   // each row: its line, code's place, first code bytes, its screen bytes 12-19
+					const int ln = (top + r) & 255; const uint16_t ad = uint16_t(readZ80(comp, uint16_t(lo + ln)) | readZ80(comp, uint16_t(hi + ln)) << 8);
+					const uint16_t sa = uint16_t(0x4000 | (r & 0xC0) << 5 | (r & 7) << 8 | (r & 0x38) << 2);
+					std::printf("  row %3d line %3d code %04X:", r, ln, ad); for (int k = 0; k < 8; k++) std::printf(" %02X", readZ80(comp, uint16_t(ad + k))); std::printf("  screen:"); for (int k = 12; k < 20; k++) std::printf(" %02X", readZ80(comp, uint16_t(sa + k))); std::printf("\n"); }
+			}
 		}
 		if (const char *hp = std::getenv("PNSHOTHASH")) {   // PNSHOTHASH=file: each frame the screen shown's dots' hash (a line each; PNHASH31=1: but column 31's, under black)
 			static FILE *hf = std::fopen(hp, "w");

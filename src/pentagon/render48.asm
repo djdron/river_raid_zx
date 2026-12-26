@@ -1332,12 +1332,8 @@ rv_regs:	db RV_N1
 		dw ATARI + $0600
 		db 256 / RV_SLOT	; (pd_edge: none on the 48K, pd_init's)
 		dw pd_edge
-		db 7 * 256 / RV_SLOT	; (display_hits' HT_LO + 1-7, HT_HI + 1-7 pages: none on the
-		dw ATARI + $1100	; 48K, hit_test shifts)
-		db 7 * 256 / RV_SLOT
-		dw ATARI + $1900
 		db 0
-RV_N		equ RV_N1 + RV_NG + RV_N0 + RV_LN + RV_AN + 5 + 3 + 4 + 1024 / RV_SLOT + 256 / RV_SLOT + 14 * 256 / RV_SLOT
+RV_N		equ RV_N1 + RV_NG + RV_N0 + RV_LN + RV_AN + 5 + 3 + 4 + 1024 / RV_SLOT + 256 / RV_SLOT
 	display "the lines' ring's slots: ",/D,RV_N
 	assert RV_N >= RIVER_LINES - RV_TOP + 2	; (pncheck: a picture's line up to 161 old, the
 					; slots' from RQ_LAG old)
