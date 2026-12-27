@@ -46,11 +46,16 @@ pn_init:
 	ld (pn_rest),a
 	ld a,$FF
 	ld (pn_needle),a
+	ld (pn_blink),a
 	ret
 
-; After each of the game's frames: the characters it changed, the needle (fuel / 8 + $5C,
-; B527) where it is now
+; After each of the game's frames: the characters it changed, those of the colour blinking
+; (panel_colours: black and white, not seen while off), the needle (fuel / 8 + $5C, B527)
+; where it is now
 pn_frame:
+	call panel_colours		; the colour blinking changed: its characters again
+	ld a,d				; (panel_reblink.asm)
+	call pn_reblink
 	ld a,(pn_rest)			; all of them: PN_STEP a frame (from pn_rest)
 	cp 60
 	jr nc,.dirty
@@ -115,14 +120,33 @@ pn_frame:
 	ld a,(pn_needle)
 	jp needle_put			; (bank 2)
 
-; Panel position A's character into screen A
+	ifndef PN_GLYPH_BANK0		; (the 128K's in the late code: river_raid.asm's lt_image,
+	include "panel_colours.asm"	; panel_reblink.asm with it; the others' in panel_put.asm)
+	endif
+
+; Panel position A's character into screen A (char_put: its code L, its colour blinking off
+; none)
 pn_char:
 	ld l,a
 	ld h,high PANEL
 	ld l,(hl)
-	res 6,l
-	res 7,l
-	jp char_put			; (bank 2: its glyph L)
+	ifdef PN_GLYPH_BANK0		; (the 128K's here: cfg.inc)
+	ld c,a
+	ld a,l
+	rlca
+	rlca
+	and 3
+	ld h,a
+	ld a,(pn_blink)
+	cp h
+	ld a,l
+	jr nz,1F
+	xor a
+1:	and $3F
+	ld l,a
+	ld a,c
+	endif
+	jp char_put			; (bank 2)
 
 ; At the start: per byte of a decoration's 4 clocks (2 bits each, the first bits 7-6: 0
 ; black, 1 the bank, 2 the edge, 3 the water), their 6 dots (2, 1, 2, 1: the line's clocks

@@ -91,6 +91,22 @@ pc_char:
 char_put:
 	endif
 	PN_MARK
+	ifndef PN_GLYPH_BANK0
+	ld c,a				; (L: its code; its colour blinking off: none, glyph 0)
+	ld a,l
+	rlca
+	rlca
+	and 3
+	ld h,a
+	ld a,(pn_blink)
+	cp h
+	ld a,l
+	jr nz,1F
+	xor a
+1:	and $3F
+	ld l,a
+	ld a,c
+	endif
 	ifdef PN_48K
 	ld h,high pn_gmap		; (the 48K: the glyphs the panel shows only, pn_widen's)
 	ld l,(hl)
@@ -264,3 +280,9 @@ needle_off:
 	djnz .row2
 	ret
 
+	ifdef PN_RING_8000		; (the 128K's in the late code: river_raid.asm's lt_image)
+	include "panel_reblink.asm"
+	endif
+	ifdef PN_48K
+	include "panel_reblink.asm"
+	endif

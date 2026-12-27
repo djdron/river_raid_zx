@@ -473,7 +473,47 @@ apply:
 ; The panel and the scrolling line of the frame (status_bar.cpp, drawStatusBar), as the
 ; frame leaves them: the tilemap's rows, tile 256, the needle's and the logo's sprites.
 ; Called by apply (below the scrolling line).
+	include "panel_colours.asm"
+
+; The characters' colours by this frame's (panel_colours, panel.asm's): PF0 $1E (the panel's
+; grey $06 blinking off), PF1 $8E (the same), PF2 $1E ($8E for the marked player 2), into
+; the tilemap's palette, offsets 0-2's pixel 1, each frame (Layer 2's selected again: apply's)
+pf_colours:
+	call panel_colours
+	nextreg $43,%00110000
+	ld a,e
+	or a
+	ld a,$1E
+	jr z,1F
+	ld a,$8E
+1:	ld c,2 * 16 + 1
+	call .set
+	ld a,d
+	or a
+	ld a,$1E
+	jr nz,2F
+	ld a,$06
+2:	ld c,1
+	call .set
+	ld a,d
+	dec a
+	ld a,$8E
+	jr nz,3F
+	ld a,$06
+3:	ld c,16 + 1
+	call .set
+	nextreg $43,%10010000
+	ret
+.set	ld l,a				; (the Next's colour: palette)
+	ld h,high palette
+	ld a,c
+	nextreg $40,a
+	ld a,(hl)
+	nextreg $41,a
+	ret
+
 panel_frame:
+	call pf_colours
 	nextreg $52,11
 	; the panel: 3 rows of 20 characters, each two tiles (2 x code + half, the colour bits as
 	; the palette offset); a row starts 8 dots left of the screen (its first tile is the first

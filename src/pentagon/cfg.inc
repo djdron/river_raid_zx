@@ -35,3 +35,8 @@
 	define PN_COLOUR
 	endif
 	endif
+	ifndef PN_48K			; (the 128K: a character's glyph by its colour blinking in
+	ifndef PN_RING_8000		; pn_char, bank 0's; pn_reblink in the late code: page
+	define PN_GLYPH_BANK0		; $8000 full; the others' in char_put, panel_put.asm)
+	endif
+	endif

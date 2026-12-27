@@ -245,7 +245,39 @@ panel_draw:
 	out (c),a
 	ret
 
+	include "panel_colours.asm"
+
+; The characters' colours by this frame's (panel_colours, panel.asm's): PF0 $1E (the panel's
+; grey $06 blinking off), PF1 $8E (the same), PF2 $1E ($8E for the marked player 2), into
+; CRAM groups 4-6 colour 1 each frame
+pf_colours:
+	call panel_colours
+	ld a,e
+	or a
+	ld c,$1E
+	jr z,1F
+	ld c,$8E
+1:	ld a,CHARS_PAL + 2
+	call .set
+	ld a,d
+	or a
+	ld c,$1E
+	jr nz,2F
+	ld c,$06
+2:	ld a,CHARS_PAL
+	call .set
+	ld a,d
+	dec a
+	ld c,$8E
+	jr nz,3F
+	ld c,$06
+3:	ld a,CHARS_PAL + 1
+.set	ld e,c				; (D kept: cram_set's)
+	ld b,1
+	jp cram_set
+
 panel_frame:
+	call pf_colours
 	TEXT_X0
 	ld a,h
 	and 1

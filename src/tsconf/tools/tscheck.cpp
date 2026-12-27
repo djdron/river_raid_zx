@@ -458,7 +458,7 @@ int main(int argc, char **argv) {
 		game.drawRiver(picture);
 	};
 	auto takePicture = [&] {   // after the frame: the panel (as the C++ port's game shows the frame)
-		rr::drawStatusBar(rom, charsets, game.panel().chars, game.plane().fuel, game.scroller(), game.logoShown(), picture, true);
+		rr::drawStatusBar(rom, charsets, game.panel().chars, game.plane().fuel, game.scroller(), game.logoShown(), picture, true, game.output().panelColours);   // (its colours: blinking, the marked player)
 		for (int k = 0; k < kPictureLines; k++)
 			std::memcpy(&rows[size_t(k) * 320], &picture[rr::kRiverTop + k][2 * kWindowFirst], 320);
 	};

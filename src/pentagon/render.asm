@@ -529,6 +529,9 @@ needle_put:
 	jr 1F
 needle_off:
 	ld de,pc_noff
+	jr 1F
+pn_reblink:
+	ld de,pc_reblink
 1:	push af
 	ld a,PL_BANK | ROM_48
 	push bc

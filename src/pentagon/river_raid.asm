@@ -710,7 +710,6 @@ colour_on:	ds 1			; C: the river in colour (render.asm: pic_start)
 cm_keys:	ds 1			; C last frame
 DS_EVENTS	equ 32
 DS_BANKS	equ 48
-pn_needle:	ds 1			; the needle's clock drawn ($FF: none)
 pn_rest:	ds 1			; all the panel's characters to draw: the next (60: none)
 gf_due:		ds 1			; a picture's frame's rest still to come (main_frame)
 gf_three:	ds 1			; cycles of 3 frames still to come (gf_mode; 0: of 2)
@@ -1230,6 +1229,9 @@ pic_show:	ds 1			; a picture drawn, to be shown at the next INT (main_frame)
 pn_dirty_b:	ds 1			; the panel to be copied to B whole (pic_two.asm)
 	endif
 pic_phase:	ds 1			; the picture: PIC_NEED, PIC_READY
+pn_blink:	ds 1			; the panel's colour blinking off (panel_colours' D: $FF none),
+pn_needle:	ds 1			; the needle's clock drawn ($FF: none) (low: pn_reblink's,
+					; char_put's, PL_BANK in)
 	ifndef PN_NO_AY
 ay_regs:	ds AYR			; ay_frame: the AY's tones (ay_out's order; sound_ay.asm)
 ay_mask:	ds 1			; (ay_tones.asm's: the channels on the AY)
@@ -1302,6 +1304,10 @@ an_end:
 lt_image:
 	disp LATE_AT
 	include "render_late.asm"	; (render.asm's, the start not running it)
+	ifdef PN_GLYPH_BANK0		; (the 128K's: bank 0 and page $8000's code full)
+	include "panel_colours.asm"
+	include "panel_reblink.asm"
+	endif
 lt_late_end:
 	ent
 lt_end:

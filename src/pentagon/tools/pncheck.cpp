@@ -1693,6 +1693,31 @@ int main(int argc, char **argv) {
 				(void)ps;
 				if (!reg) { reg = true; std::atexit([] { std::printf("PNLINET: %ld lines, %lld ticks on average; by 2K:", n, n ? tot / n : 0); for (int i = 0; i < 40; i++) if (h[i]) std::printf(" %d: %ld", i * 2, h[i]); std::printf("\n"); }); }
 			}
+			if (std::getenv("PNBLINK")) {   // the panel's blinking (the C++ port's panelColours): at each pn_frame, the last one's characters of the colour off blank in screen A, the others not all blank when their glyph has dots
+				static const uint16_t pf = symbol(dir, "pn_frame"), at = symbol(dir, "ATARI") ; static int lastD = -1, lastM = 0; static long frames = 0, off = 0, bad = 0, badShown = 0; static uint8_t lastPanel[60]; static bool reg = false;
+				if (!reg) { reg = true; std::atexit([] { std::printf("PNBLINK: %ld frames, %ld with a colour off, %ld cells wrong\n", frames, off, bad); }); }
+				static const uint16_t prA = symbol(dir, "pn_rest"); static bool lastAll = false;
+				if (pc == pf) {
+					const bool all = memAt(prA) >= 60;
+					if (lastD >= 0 && lastAll && all) {
+						frames++; if (lastD != 0xFF) off++;
+						static const int rows[3] = { 164, 176, 184 };
+						for (int i = 0; i < 60; i++) {
+							const int cls = lastPanel[i] >> 6, r = rows[i / 20], c = 6 + i % 20; bool blank = true;
+							for (int k = 0; k < 8; k++) { const int y = r + k; if (memAt(uint16_t(0x4000 | ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | c))) blank = false; }
+							const bool dots = (lastPanel[i] & 0x3F) != 0;   // (glyph 0 the space)
+							const bool want = cls == lastD;
+							static int seen[60]; if (!want && !blank) seen[i] = lastPanel[i] + 1;
+							if ((want && dots && !blank) || (!want && cls == lastM && dots && blank && seen[i] == lastPanel[i] + 1)) { bad++; if (badShown++ < 10) std::printf("PNBLINK frame %d: position %d code %02X colour %d (off %d) %s\n", curFrame, i, lastPanel[i], cls, lastD, blank ? "blank" : "shown"); }
+						}
+					}
+					const uint8_t resp = memAt(uint16_t(at + 0x79)), pl = memAt(uint16_t(at + 0x77)), st = memAt(uint16_t(at + 0x76)), af = memAt(uint16_t(at + 0x29)), fc = memAt(uint16_t(at + 0x18));
+					const int marked = resp && pl ? 1 : 0;
+					lastD = (st && !((st | af) & 0x80) && !(fc & 0x30)) ? marked : 0xFF; lastM = marked;
+					for (int i = 0; i < 60; i++) lastPanel[i] = memAt(uint16_t(at + 0x1000 + i));
+					lastAll = all;
+				}
+			}
 			if (std::getenv("PNIDLE")) {   // the 128K's cycles (pic_draw to pic_draw): their frames, and their work (ticks less the HALT's, main_frame..mf_c, and the beam's wait, pic_at..pic_now)
 				static const uint16_t i0 = symbol(dir, "main_frame"), i1 = symbol(dir, "mf_c"), w0 = symbol(dir, "pic_at"), w1 = symbol(dir, "pic_now"), pd = symbol(dir, "pic_draw");
 				static long long last = -1, cyc0 = -1, idle = 0; static long f0 = 0; static bool wasIdle = false; static std::vector<std::pair<int, long long>> v; static bool reg = false;
