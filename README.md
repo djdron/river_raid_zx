@@ -16,24 +16,24 @@ run time.
 
 ## The ports
 
-| | [ZX Spectrum Next](next/README.md) | [TS-Conf](tsconf/README.md) (ZX Evolution / Pentevo) | [Pentagon 128 / ZX Spectrum 128K / 48K](pentagon/README.md) |
-|---|---|---|---|
-| File | `river_raid.nex` (opened in the Browser) | `river_raid.spg` (started from Wild Commander) | `river_raid.scl`, a TR-DOS disk (`RUN "RIVERRAI"`); `river_raid.tap` on the 128K (Tape Loader); both hold the 128K build and the turbo build, a speed test picks; `river_raid48.tap` for the 48K (`LOAD ""`; work in progress: black and white, no sound) |
-| The ROM | `River_Raid.rom` in the same folder as the .nex | `River_Raid.rom` anywhere on the SD card (FAT16/32) | `RIVERRAI.D` on the disk in drive A or B; on the tape, a CODE file after the game |
-| The river | Layer 2, each line's bank dots drawn in its colour's entry (one palette) | the 16-colour mode scrolled by the hardware, each line's bank dots drawn in its colour's entry (one palette) | the Spectrum's screen, in colour by its attributes (or black and white, C): each line made once into code that pushes it, a picture every 2 frames (3 while 2 do not fit) drawn behind the beam; in the turbo build every frame, into the screen not shown |
-| Enemies, plane, missiles | sprites | sprites | drawn over the river (their pictures made at the start; the 128K build makes them moved, the turbo build moves them while drawing) |
-| The panel, scrolling line | the tilemap | tile layer 1 (as the Next's tilemap), sprites | the panel's characters; no scrolling line or logo |
-| The sound | POKEY emulated by the program into the DAC (zxnDMA), the pure tones on the AY | the pure tones on the AYs, the rest (noise, explosions, the missile) on a General Sound when there is one (POKEY emulated by the card's own Z80), else on the Covox (by the main CPU, as on the card); mono | all on the AY: the pure tones, the noises by the AY's noise through a low tone |
-| CPU | 28 MHz (fits in 14, nearly in 7; at 3.5 all the sound on the first AY, as the Pentagon's) | 14 MHz (fits in 7 on the Covox too, in 3.5 with a General Sound; on the Covox at 3.5 all the sound on the first AY, as the Pentagon's) | 3.5 MHz: 25 pictures a second, 21–24 in the busiest places (from bridge 80); the turbo build at 7 or 14 MHz (the Pentagon 1024 SL, the Scorpion ZS 256 Turbo+, the ZX Evolution): two screens, 50 pictures a second |
-| TV | PAL 50 Hz or NTSC 60 Hz (CAPS + 1) | PAL 50 Hz | PAL 50 Hz |
-| Details | [next/README.md](next/README.md) | [tsconf/README.md](tsconf/README.md) | [pentagon/README.md](pentagon/README.md) |
+| | [ZX Spectrum Next](next/README.md) | [TS-Conf](tsconf/README.md) (ZX Evolution / Pentevo) | [Pentagon 128 / ZX Spectrum 128K](pentagon/README.md) | [ZX Spectrum 48K](pentagon/README.md) (work in progress) |
+|---|---|---|---|---|
+| File | `river_raid.nex` (opened in the Browser) | `river_raid.spg` (started from Wild Commander) | `river_raid.scl`, a TR-DOS disk (`RUN "RIVERRAI"`); `river_raid.tap` on the 128K (Tape Loader); both hold the 128K build and the turbo build, a speed test picks | `river_raid48.tap` (`LOAD ""`) |
+| The ROM | `River_Raid.rom` in the same folder as the .nex | `River_Raid.rom` anywhere on the SD card (FAT16/32) | `RIVERRAI.D` on the disk in drive A or B; on the tape, a CODE file after the game | on the tape, a CODE file after the game |
+| The river | Layer 2, each line's bank dots drawn in its colour's entry (one palette) | the 16-colour mode scrolled by the hardware, each line's bank dots drawn in its colour's entry (one palette) | the Spectrum's screen, in colour by its attributes (or black and white, C): each line made once into code that pushes it, a picture every 2 frames (3 while 2 do not fit) drawn behind the beam; in the turbo build every frame, into the screen not shown | the Spectrum's screen, black and white: each line made once into code that pushes it (shorter than the 128K's), every picture drawn again behind the beam, each sprite's rows two at a time right after the river's |
+| Enemies, plane, missiles | sprites | sprites | drawn over the river (their pictures made at the start; the 128K build makes them moved, the turbo build moves them while drawing) | drawn over the river, moved while drawing (as the turbo build) |
+| The panel, scrolling line | the tilemap | tile layer 1 (as the Next's tilemap), sprites | the panel's characters; no scrolling line or logo | the panel's characters |
+| The sound | POKEY emulated by the program into the DAC (zxnDMA), the pure tones on the AY | the pure tones on the AYs, the rest (noise, explosions, the missile) on a General Sound when there is one (POKEY emulated by the card's own Z80), else on the Covox (by the main CPU, as on the card); mono | all on the AY: the pure tones, the noises by the AY's noise through a low tone | all on the AY, as the 128K (where there is one) |
+| CPU | 28 MHz (fits in 14, nearly in 7; at 3.5 all the sound on the first AY, as the Pentagon's) | 14 MHz (fits in 7 on the Covox too, in 3.5 with a General Sound; on the Covox at 3.5 all the sound on the first AY, as the Pentagon's) | 3.5 MHz: 25 pictures a second, 21–24 in the busiest places (from bridge 80); the turbo build at 7 or 14 MHz (the Pentagon 1024 SL, the Scorpion ZS 256 Turbo+, the ZX Evolution): two screens, 50 pictures a second | 3.5 MHz: 12-20 pictures a second, the game at the Atari's speed |
+| TV | PAL 50 Hz or NTSC 60 Hz (CAPS + 1) | PAL 50 Hz | PAL 50 Hz | PAL 50 Hz |
+| Details | [next/README.md](next/README.md) | [tsconf/README.md](tsconf/README.md) | [pentagon/README.md](pentagon/README.md) | [pentagon/README.md](pentagon/README.md) |
 
 The game is complete on all three: the attract mode, games 1-8 (starting at bridge 1, 5, 20 or
 50; one player or two taking turns), the plane, fuel and depots, enemies, tanks, helicopters'
 missiles, bridges, score, lives, high score, pause, the panel; on the Next and TS-Conf also the
 scrolling line with the rainbow logo. All three are in colour and play all the sounds. None has been run on
 real hardware yet: all are checked on the emulator
-[Xpeccy+](https://github.com/dotkoval/xpeccy-plus) (its Next, TSConf and Pentagon cores).
+[Xpeccy+](https://github.com/dotkoval/xpeccy-plus) (its Next, TSConf and Pentagon cores). The 48K build (in the Pentagon port, work in progress) is black and white.
 
 ## Getting it
 

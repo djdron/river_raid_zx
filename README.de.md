@@ -14,17 +14,17 @@ Spiel ist nicht enthalten: Das Programm liest zur Laufzeit dein eigenes Cartridg
 
 ## Die Ports
 
-| | [ZX Spectrum Next](next/README.de.md) | [TS-Conf](tsconf/README.de.md) (ZX Evolution / Pentevo) | [Pentagon 128 / ZX Spectrum 128K / 48K](pentagon/README.de.md) |
-|---|---|---|---|
-| Datei | `river_raid.nex` (im Browser geöffnet) | `river_raid.spg` (aus Wild Commander gestartet) | `river_raid.scl`, eine TR-DOS-Diskette (`RUN "RIVERRAI"`); `river_raid.tap` auf dem 128K (Tape Loader); beide enthalten den 128K-Build und den Turbo-Build, ein Geschwindigkeitstest wählt; `river_raid48.tap` für den 48K (`LOAD ""`; in Arbeit: schwarzweiß, ohne Ton) |
-| Das ROM | `River_Raid.rom` im selben Ordner wie die .nex | `River_Raid.rom` irgendwo auf der SD-Karte (FAT16/32) | `RIVERRAI.D` auf der Diskette in Laufwerk A oder B; auf dem Band eine CODE-Datei hinter dem Spiel |
-| Der Fluss | Layer 2, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) | der 16-Farben-Modus, per Hardware gescrollt, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) | der Spectrum-Bildschirm, in Farbe durch die Attribute (oder schwarzweiß, C): jede Zeile einmal in Code verwandelt, der sie ausgibt; alle 2 Bilder ein Bild (alle 3, solange 2 nicht reichen), hinter dem Strahl gezeichnet; im Turbo-Build in jedem Frame, in den nicht gezeigten Bildschirm |
-| Gegner, Flugzeug, Raketen | Sprites | Sprites | über den Fluss gezeichnet (ihre Bilder beim Start gemacht; der 128K-Build macht sie schon verschoben, der Turbo-Build verschiebt sie beim Zeichnen) |
-| Anzeige, Laufschrift | die Tilemap | Tile-Ebene 1 (wie die Tilemap des Next), Sprites | die Zeichen der Anzeige; keine Laufschrift, kein Logo |
-| Ton | POKEY vom Programm emuliert in den DAC (zxnDMA), die reinen Töne auf dem AY | die reinen Töne auf den AYs, der Rest (Rauschen, Explosionen, die Rakete) auf einer General Sound, wenn eine da ist (POKEY vom eigenen Z80 der Karte emuliert), sonst auf dem Covox (von der Haupt-CPU, wie auf der Karte); mono | alles auf dem AY: die reinen Töne, die Geräusche durch das Rauschen des AY über einen tiefen Ton |
-| CPU | 28 MHz (reicht auch mit 14, fast mit 7; bei 3,5 der ganze Ton auf dem ersten AY, wie beim Pentagon) | 14 MHz (reicht auf dem Covox auch mit 7, mit einer General Sound mit 3,5; auf dem Covox bei 3,5 der ganze Ton auf dem ersten AY, wie beim Pentagon) | 3,5 MHz: 25 Bilder in der Sekunde, 21–24 an den vollsten Stellen (ab Brücke 80); der Turbo-Build bei 7 oder 14 MHz (Pentagon 1024 SL, Scorpion ZS 256 Turbo+, ZX Evolution): zwei Bildschirme, 50 Bilder in der Sekunde |
-| TV | PAL 50 Hz oder NTSC 60 Hz (CAPS + 1) | PAL 50 Hz | PAL 50 Hz |
-| Einzelheiten | [next/README.de.md](next/README.de.md) | [tsconf/README.de.md](tsconf/README.de.md) | [pentagon/README.de.md](pentagon/README.de.md) |
+| | [ZX Spectrum Next](next/README.de.md) | [TS-Conf](tsconf/README.de.md) (ZX Evolution / Pentevo) | [Pentagon 128 / ZX Spectrum 128K](pentagon/README.de.md) | [ZX Spectrum 48K](pentagon/README.de.md) (in Arbeit) |
+|---|---|---|---|---|
+| Datei | `river_raid.nex` (im Browser geöffnet) | `river_raid.spg` (aus Wild Commander gestartet) | `river_raid.scl`, eine TR-DOS-Diskette (`RUN "RIVERRAI"`); `river_raid.tap` auf dem 128K (Tape Loader); beide enthalten den 128K-Build und den Turbo-Build, ein Geschwindigkeitstest wählt | `river_raid48.tap` (`LOAD ""`) |
+| Das ROM | `River_Raid.rom` im selben Ordner wie die .nex | `River_Raid.rom` irgendwo auf der SD-Karte (FAT16/32) | `RIVERRAI.D` auf der Diskette in Laufwerk A oder B; auf dem Band eine CODE-Datei hinter dem Spiel | auf dem Band eine CODE-Datei nach dem Spiel |
+| Der Fluss | Layer 2, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) | der 16-Farben-Modus, per Hardware gescrollt, die Uferpunkte jeder Zeile im Eintrag ihrer Farbe gezeichnet (eine Palette) | der Spectrum-Bildschirm, in Farbe durch die Attribute (oder schwarzweiß, C): jede Zeile einmal in Code verwandelt, der sie ausgibt; alle 2 Bilder ein Bild (alle 3, solange 2 nicht reichen), hinter dem Strahl gezeichnet; im Turbo-Build in jedem Frame, in den nicht gezeigten Bildschirm | der Bildschirm des Spectrum, schwarzweiß: jede Zeile einmal in Code verwandelt, der sie pusht (kürzer als der des 128K), jedes Bild hinter dem Strahl neu gezeichnet, die Reihen jedes Sprites zwei auf einmal gleich nach denen des Flusses |
+| Gegner, Flugzeug, Raketen | Sprites | Sprites | über den Fluss gezeichnet (ihre Bilder beim Start gemacht; der 128K-Build macht sie schon verschoben, der Turbo-Build verschiebt sie beim Zeichnen) | über den Fluss gezeichnet, beim Zeichnen verschoben (wie im Turbo-Build) |
+| Anzeige, Laufschrift | die Tilemap | Tile-Ebene 1 (wie die Tilemap des Next), Sprites | die Zeichen der Anzeige; keine Laufschrift, kein Logo | die Zeichen des Panels |
+| Ton | POKEY vom Programm emuliert in den DAC (zxnDMA), die reinen Töne auf dem AY | die reinen Töne auf den AYs, der Rest (Rauschen, Explosionen, die Rakete) auf einer General Sound, wenn eine da ist (POKEY vom eigenen Z80 der Karte emuliert), sonst auf dem Covox (von der Haupt-CPU, wie auf der Karte); mono | alles auf dem AY: die reinen Töne, die Geräusche durch das Rauschen des AY über einen tiefen Ton | alles auf dem AY, wie beim 128K (wo einer da ist) |
+| CPU | 28 MHz (reicht auch mit 14, fast mit 7; bei 3,5 der ganze Ton auf dem ersten AY, wie beim Pentagon) | 14 MHz (reicht auf dem Covox auch mit 7, mit einer General Sound mit 3,5; auf dem Covox bei 3,5 der ganze Ton auf dem ersten AY, wie beim Pentagon) | 3,5 MHz: 25 Bilder in der Sekunde, 21–24 an den vollsten Stellen (ab Brücke 80); der Turbo-Build bei 7 oder 14 MHz (Pentagon 1024 SL, Scorpion ZS 256 Turbo+, ZX Evolution): zwei Bildschirme, 50 Bilder in der Sekunde | 3,5 MHz: 12–20 Bilder pro Sekunde, das Spiel in der Geschwindigkeit des Atari |
+| TV | PAL 50 Hz oder NTSC 60 Hz (CAPS + 1) | PAL 50 Hz | PAL 50 Hz | PAL 50 Hz |
+| Einzelheiten | [next/README.de.md](next/README.de.md) | [tsconf/README.de.md](tsconf/README.de.md) | [pentagon/README.de.md](pentagon/README.de.md) | [pentagon/README.de.md](pentagon/README.de.md) |
 
 Das Spiel ist auf allen dreien vollständig: der Attract-Modus, die Spiele 1-8 (Start an Brücke
 1, 5, 20 oder 50; ein Spieler oder zwei abwechselnd), das Flugzeug, Treibstoff und Depots,
@@ -32,7 +32,7 @@ Gegner, Panzer, die Raketen der Hubschrauber, Brücken, Punkte, Leben, Rekord, P
 Anzeige; auf dem Next und TS-Conf auch die Laufschrift mit dem Regenbogenlogo. Alle drei sind
 in Farbe und spielen alle Töne. Auf echter Hardware lief noch keiner: Alle werden auf dem Emulator
 [Xpeccy+](https://github.com/dotkoval/xpeccy-plus) geprüft (seinen Next-, TSConf- und
-Pentagon-Kernen).
+Pentagon-Kernen). Der 48K-Build (im Pentagon-Port, in Arbeit) ist schwarzweiß.
 
 ## Bezugsquelle
 

@@ -10,19 +10,19 @@ River Raid（Activision，Atari 8 位机，1983，作者 Carol Shaw）在今天�
 
 ## 各移植
 
-| | [ZX Spectrum Next](next/README.zh.md) | [TS-Conf](tsconf/README.zh.md)（ZX Evolution / Pentevo） | [Pentagon 128 / ZX Spectrum 128K / 48K](pentagon/README.zh.md) |
-|---|---|---|---|
-| 文件 | `river_raid.nex`（在 Browser 中打开） | `river_raid.spg`（从 Wild Commander 启动） | `river_raid.scl`，一张 TR-DOS 磁盘（`RUN "RIVERRAI"`）；128K 上为 `river_raid.tap`（Tape Loader）；两者都带有 128K 构建和加速构建，由速度测试选择；`river_raid48.tap` 用于 48K（`LOAD ""`；进行中：黑白、无声） |
-| ROM | `River_Raid.rom` 与 .nex 放在同一文件夹 | `River_Raid.rom` 放在 SD 卡上任意位置（FAT16/32） | 驱动器 A 或 B 中磁盘上的 `RIVERRAI.D`；磁带上为游戏之后的 CODE 文件 |
-| 河流 | Layer 2，每行的河岸点用其颜色的调色板项绘制（一套调色板） | 16 色模式，硬件卷动，每行的河岸点用其颜色的调色板项绘制（一套调色板） | Spectrum 自己的屏幕，用属性着色（或黑白，C）：每一行只转换一次，成为输出它的代码；每 2 帧一幅画面（放不下时 3 帧），跟在扫描线后面画；加速构建每帧一幅，画进未显示的屏幕 |
-| 敌人、飞机、导弹 | 精灵 | 精灵 | 画在河流上（它们的图像在启动时做好；128K 构建做成已移位的，加速构建在绘制时移位） |
-| 面板、滚动字幕 | tilemap | 图块层 1（与 Next 的 tilemap 一样）、精灵 | 面板的字符；没有滚动字幕和标志 |
-| 声音 | 程序模拟 POKEY 输出到 DAC（zxnDMA），纯音在 AY 上 | 纯音在 AY 上，其余（噪声、爆炸、导弹）有 General Sound 时在它上面（由卡自己的 Z80 模拟 POKEY），否则在 Covox 上（由主 CPU 像声卡那样模拟）；单声道 | 全部在 AY 上：纯音，噪声用 AY 的噪声通过低音发出 |
-| CPU | 28 MHz（14 MHz 也够，7 MHz 几乎够；3.5 MHz 时全部声音在第一个 AY 上，与 Pentagon 相同） | 14 MHz（用 Covox 时 7 MHz 也够，有 General Sound 时 3.5 MHz 也够；用 Covox 时在 3.5 MHz 全部声音在第一个 AY 上，与 Pentagon 相同） | 3.5 MHz：每秒 25 幅画面，最繁忙的地方 21–24 幅（第 80 座桥起）；加速构建在 7 或 14 MHz（Pentagon 1024 SL、Scorpion ZS 256 Turbo+、ZX Evolution）：两个屏幕，每秒 50 幅画面 |
-| 电视制式 | PAL 50 Hz 或 NTSC 60 Hz（CAPS + 1） | PAL 50 Hz | PAL 50 Hz |
-| 详细说明 | [next/README.zh.md](next/README.zh.md) | [tsconf/README.zh.md](tsconf/README.zh.md) | [pentagon/README.zh.md](pentagon/README.zh.md) |
+| | [ZX Spectrum Next](next/README.zh.md) | [TS-Conf](tsconf/README.zh.md)（ZX Evolution / Pentevo） | [Pentagon 128 / ZX Spectrum 128K](pentagon/README.zh.md) | [ZX Spectrum 48K](pentagon/README.zh.md)（进行中） |
+|---|---|---|---|---|
+| 文件 | `river_raid.nex`（在 Browser 中打开） | `river_raid.spg`（从 Wild Commander 启动） | `river_raid.scl`，一张 TR-DOS 磁盘（`RUN "RIVERRAI"`）；128K 上为 `river_raid.tap`（Tape Loader）；两者都带有 128K 构建和加速构建，由速度测试选择 | `river_raid48.tap`（`LOAD ""`） |
+| ROM | `River_Raid.rom` 与 .nex 放在同一文件夹 | `River_Raid.rom` 放在 SD 卡上任意位置（FAT16/32） | 驱动器 A 或 B 中磁盘上的 `RIVERRAI.D`；磁带上为游戏之后的 CODE 文件 | 磁带上游戏之后的一个 CODE 文件 |
+| 河流 | Layer 2，每行的河岸点用其颜色的调色板项绘制（一套调色板） | 16 色模式，硬件卷动，每行的河岸点用其颜色的调色板项绘制（一套调色板） | Spectrum 自己的屏幕，用属性着色（或黑白，C）：每一行只转换一次，成为输出它的代码；每 2 帧一幅画面（放不下时 3 帧），跟在扫描线后面画；加速构建每帧一幅，画进未显示的屏幕 | Spectrum 的屏幕，黑白：每一行一次性变成输出它的代码（比 128K 的更短），每幅画面跟在光束后面重画，每个精灵的行每次两行，紧接在河流的行之后 |
+| 敌人、飞机、导弹 | 精灵 | 精灵 | 画在河流上（它们的图像在启动时做好；128K 构建做成已移位的，加速构建在绘制时移位） | 画在河流上面，绘制时移位（与涡轮构建相同） |
+| 面板、滚动字幕 | tilemap | 图块层 1（与 Next 的 tilemap 一样）、精灵 | 面板的字符；没有滚动字幕和标志 | 面板的字符 |
+| 声音 | 程序模拟 POKEY 输出到 DAC（zxnDMA），纯音在 AY 上 | 纯音在 AY 上，其余（噪声、爆炸、导弹）有 General Sound 时在它上面（由卡自己的 Z80 模拟 POKEY），否则在 Covox 上（由主 CPU 像声卡那样模拟）；单声道 | 全部在 AY 上：纯音，噪声用 AY 的噪声通过低音发出 | 全部用 AY，与 128K 相同（有 AY 时） |
+| CPU | 28 MHz（14 MHz 也够，7 MHz 几乎够；3.5 MHz 时全部声音在第一个 AY 上，与 Pentagon 相同） | 14 MHz（用 Covox 时 7 MHz 也够，有 General Sound 时 3.5 MHz 也够；用 Covox 时在 3.5 MHz 全部声音在第一个 AY 上，与 Pentagon 相同） | 3.5 MHz：每秒 25 幅画面，最繁忙的地方 21–24 幅（第 80 座桥起）；加速构建在 7 或 14 MHz（Pentagon 1024 SL、Scorpion ZS 256 Turbo+、ZX Evolution）：两个屏幕，每秒 50 幅画面 | 3.5 MHz：每秒 12–20 幅画面，游戏保持 Atari 的速度 |
+| 电视制式 | PAL 50 Hz 或 NTSC 60 Hz（CAPS + 1） | PAL 50 Hz | PAL 50 Hz | PAL 50 Hz |
+| 详细说明 | [next/README.zh.md](next/README.zh.md) | [tsconf/README.zh.md](tsconf/README.zh.md) | [pentagon/README.zh.md](pentagon/README.zh.md) | [pentagon/README.zh.md](pentagon/README.zh.md) |
 
-三个移植的游戏都已完整：演示模式（attract mode）、游戏 1-8（从第 1、5、20 或 50 座桥开始；单人或双人轮流）、飞机、燃料与补给站、敌人、坦克、直升机的导弹、桥、得分、生命、最高分、暂停、面板；Next 和 TS-Conf 上还有带彩虹标志的滚动字幕。三者都是彩色的，并播放全部声音。它们都还没有在真机上运行过：都在模拟器 [Xpeccy+](https://github.com/dotkoval/xpeccy-plus)（它的 Next、TSConf 和 Pentagon 内核）上核对。
+三个移植的游戏都已完整：演示模式（attract mode）、游戏 1-8（从第 1、5、20 或 50 座桥开始；单人或双人轮流）、飞机、燃料与补给站、敌人、坦克、直升机的导弹、桥、得分、生命、最高分、暂停、面板；Next 和 TS-Conf 上还有带彩虹标志的滚动字幕。三者都是彩色的，并播放全部声音。它们都还没有在真机上运行过：都在模拟器 [Xpeccy+](https://github.com/dotkoval/xpeccy-plus)（它的 Next、TSConf 和 Pentagon 内核）上核对。48K 构建（在 Pentagon 移植中，进行中）是黑白的。
 
 ## 获取
 
