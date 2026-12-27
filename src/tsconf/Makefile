@@ -52,7 +52,7 @@ check: build/ts_page2.bin build/river_raid.spg build/tools/tscheck
 	TSGS=0 build/tools/tscheck $(ROM) build $(FRAMES) build/check_covox_frame.ppm
 
 palette: build/tools/mkpalette_ts
-	build/tools/mkpalette_ts palette_ts.inc
+	build/tools/mkpalette_ts palette_ts.inc palettes_ts.inc
 
 clean:
 	rm -rf build

@@ -62,6 +62,8 @@ TILE_MAP	equ $4100		; and the map, 40 x 32 entries of 2 bytes
 NEEDLE_OFFSET	equ 4			; sprite palette offsets
 LOGO_OFFSET	equ 5
 SOUND_PAGE	equ 13			; at $4000 while pokey_frame runs: its code (sound_frame.asm)
+PAL_PAGE	equ 16			; the four palettes (pal_tables), at $4000 while pal_switch
+					; copies one: the .nex's bank 8 as it is, not packed
 
 
 	mmu 4,4
@@ -120,6 +122,9 @@ start:
 	xor a				; (T: the frame's work on the border, off)
 	ld (tm_show),a
 	ld (tm_keys),a
+	ld (pal_toggle),a		; (palette's the first: PAL's colours, Altirra's model)
+	ld (pal_keys),a
+	ld (pal_sel),a
 ; The machine switched on with tv_pal's standard: everything from the start
 restart:
 	ld sp,0
@@ -151,7 +156,9 @@ main_frame:
 	xor 1
 	ld (tv_pal),a
 	jp restart
-.go
+.go	ld a,(pal_toggle)		; C, V: the other palette (bank_colours.asm)
+	or a
+	call nz,pal_switch
 	call game_frame			; (game_frame.asm)
 .done	TM_COLOUR TM_IDLE		; T: the work done (the border, from apply on, shows its
 frame_done:				; parts in their colours: TM_*)
@@ -429,6 +436,9 @@ pf_clip_y2:	ds 1			; the tilemap's last line (the clip window)
 l2_hidden:	ds 1			; the river's rows hidden (Layer 2's clip window, apply)
 l2_clip_y2:	ds 1			; Layer 2's clip window's last row (tv_setup)
 tv_toggle:	ds 1			; read_input: CAPS + 1 pressed
+pal_toggle:	ds 1			; read_input: C (bit 0), V (bit 1) pressed (pal_switch)
+pal_keys:	ds 1			; (they were down last frame)
+pal_sel:	ds 1			; the palette (palettes.inc): bit 0 NTSC's colours, bit 1 atari800's
 tv_keys:	ds 1			; (it was down last frame)
 wait_line:	ds 1
 cs_sp:		ds 2
@@ -507,8 +517,15 @@ G4_TAB		equ $FD00 - 465		; pk_g4: per state of the 5-bit and 4-bit counters (m: 
 g4_tab:		ds 2 * 465		; copy at most (from $FD00 on: 465 back)
 	assert $ < $FF00		; (the stack above)
 
+	mmu 2,PAL_PAGE
+	org $4000
+pal_tables:				; the four palettes (bank_colours.asm's pal_switch: into palette)
+	include "palettes.inc"
+
 ; ------------------------------------------------------------------------------------------
 	ifdef TEST
+	mmu 2,PAL_PAGE
+	savebin "build/test_page16.bin",$4000,$2000
 	mmu 4,4
 	savebin "build/test_page4.bin",$8000,$2000
 	mmu 6,6
@@ -522,6 +539,6 @@ g4_tab:		ds 2 * 465		; copy at most (from $FD00 on: 465 back)
 	savenex open "build/river_raid.nex",unpack,0,9
 	savenex core 3,0,0
 	savenex cfg 0
-	savenex bank 9
+	savenex bank 8,9		; (8: the palettes, pages 16-17, as they are)
 	savenex close
 	endif

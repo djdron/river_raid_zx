@@ -1187,6 +1187,26 @@ read_input:
 .tm	ld a,h
 	ld (tm_keys),a
 	endif
+	ifndef PNBUILD
+	ld b,$FE			; C: NTSC's colours or PAL's, V: the Altirra model or atari800's
+	in a,(c)			; (when pressed: pal_toggle's bits 0, 1; the C++ port's C, V)
+	cpl
+	and $18
+	ld h,a
+	ld a,(pal_keys)
+	cpl
+	and h
+	push af
+	ld a,h
+	ld (pal_keys),a
+	pop af
+	rrca
+	rrca
+	rrca
+	ld hl,pal_toggle
+	or (hl)
+	ld (hl),a
+	endif
 	ld b,$BF			; Enter: START; H: pause
 	in a,(c)
 	bit 0,a

@@ -43,7 +43,7 @@ profile: build/test_page4.bin build/tools/nxcheck
 	python3 tools/prof.py build/test.sym build/profile.txt
 
 palette: build/tools/mkpalette build/tools/mkrandom build/tools/mkfont build/tools/mkpoly
-	build/tools/mkpalette palette.inc
+	build/tools/mkpalette palette.inc palettes.inc
 	build/tools/mkrandom ../random.inc
 	build/tools/mkfont ../font.inc
 	build/tools/mkpoly ../poly.inc

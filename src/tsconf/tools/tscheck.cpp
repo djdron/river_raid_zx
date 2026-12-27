@@ -557,13 +557,25 @@ int main(int argc, char **argv) {
 	std::vector<int> applySwaps;   // per frame: the machine's frames done at its apply
 	long picBad = 0, picCompared = 0;
 	int picFirstBad = 0;
+	// TSPALKEY=f:b[,f:b...]: at frame f the palette keys pressed (b: 1 C, NTSC's colours or PAL's;
+	// 2 V, the Altirra model or atari800's: the C++ port's), pal_toggle set; the pictures in the
+	// palette chosen (palSel), none compared in the frames just after (the switch's own)
+	const uint16_t palToggleAt = symbol(argv[2], "pal_toggle");
+	std::vector<std::pair<int, int>> palKeys;
+	if (const char *pk = std::getenv("TSPALKEY"))
+		for (const char *s = pk; *s;) {
+			const int fr = std::atoi(s); const char *c = std::strchr(s, ':'); if (!c) break;
+			palKeys.push_back({fr, std::atoi(c + 1)});
+			const char *nx = std::strchr(c, ','); if (!nx) break; s = nx + 1;
+		}
+	int palSel = 0, palSkip = -1;
 	auto shownBad = [&](const std::vector<uint8_t> &want) {   // the machine's last frame against it
 		const int x0 = comp->vid->tsconf.xPos * 2, y0 = comp->vid->tsconf.yPos;
 		for (int y = 0; y < 240; y++)
 			for (int x = 0; x < 320; x++) {
 				uint8_t rgb[3] = {0, 0, 0};
 				const int r = y - kRiverTop;
-				if (r >= 0 && r < kPictureLines) rrts::cramRgb(rrts::cramWord(want[size_t(r) * 320 + size_t(x)]), rgb);
+				if (r >= 0 && r < kPictureLines) rrts::cramRgb(rrts::cramWord(want[size_t(r) * 320 + size_t(x)], !(palSel & 1), palSel & 2 ? rr::PaletteModel::Atari800 : rr::PaletteModel::Altirra), rgb);
 				const uint8_t *p = bufimg + (y0 + y) * bytesPerLine + (x0 + 2 * x) * 4;
 				if (std::memcmp(p, rgb, 3)) return y * 1000 + x + 1;
 			}
@@ -583,6 +595,8 @@ int main(int argc, char **argv) {
 	int workMaxFrame = 0;
 	for (int f = 1; f <= frames; f++) {
 		curFrame = f;
+		for (auto &k : palKeys)
+			if (f == k.first) { *at(comp, palToggleAt) = uint8_t(k.second); palSel ^= k.second & 3; palSkip = f + 4; }
 		rr::Input input;
 		if (botSeed) input = bot.next(game);
 		else input.start = f == startAt;
@@ -624,7 +638,7 @@ int main(int argc, char **argv) {
 		int shown = -1;
 		for (size_t i = 0; i < applySwaps.size(); i++)
 			if (applySwaps[i] == bufSwaps - 2) shown = int(i);
-		if (shown >= 0 && size_t(shown) < history.size() && !history[size_t(shown)].empty()) {
+		if (shown >= 0 && size_t(shown) < history.size() && !history[size_t(shown)].empty() && f > palSkip) {
 			picCompared++;
 			const int at = shownBad(history[size_t(shown)]);
 			if (at && !picBad++) picFirstBad = f;
@@ -638,7 +652,7 @@ int main(int argc, char **argv) {
 					for (int x = 0; x < 320; x++) {
 						uint8_t rgb[3] = {0, 0, 0};
 						const int r = y - kRiverTop;
-						if (r >= 0 && r < kPictureLines) rrts::cramRgb(rrts::cramWord(want[size_t(r) * 320 + size_t(x)]), rgb);
+						if (r >= 0 && r < kPictureLines) rrts::cramRgb(rrts::cramWord(want[size_t(r) * 320 + size_t(x)], !(palSel & 1), palSel & 2 ? rr::PaletteModel::Atari800 : rr::PaletteModel::Altirra), rgb);
 						std::fwrite(rgb, 1, 3, o);
 					}
 				}
@@ -988,7 +1002,7 @@ int main(int argc, char **argv) {
 		for (int x = 0; x < 320; x++) {
 			uint8_t want[3] = {0, 0, 0};
 			const int r = y - kRiverTop;
-			if (r >= 0 && r < kPictureLines) rrts::cramRgb(rrts::cramWord(rows[size_t(r) * 320 + size_t(x)]), want);
+			if (r >= 0 && r < kPictureLines) rrts::cramRgb(rrts::cramWord(rows[size_t(r) * 320 + size_t(x)], !(palSel & 1), palSel & 2 ? rr::PaletteModel::Atari800 : rr::PaletteModel::Altirra), want);
 			for (int h = 0; h < 2; h++) {
 				const uint8_t *p = pixel(x, y) + 4 * h;
 				if (p[0] != want[0] || p[1] != want[1] || p[2] != want[2])
@@ -1013,7 +1027,7 @@ int main(int argc, char **argv) {
 				for (int x = 0; x < 320; x++) {
 					uint8_t rgb[3] = {0, 0, 0};
 					const int r = y - kRiverTop;
-					if (r >= 0 && r < kPictureLines) rrts::cramRgb(rrts::cramWord(rows[size_t(r) * 320 + size_t(x)]), rgb);
+					if (r >= 0 && r < kPictureLines) rrts::cramRgb(rrts::cramWord(rows[size_t(r) * 320 + size_t(x)], !(palSel & 1), palSel & 2 ? rr::PaletteModel::Atari800 : rr::PaletteModel::Altirra), rgb);
 					std::fwrite(rgb, 1, 3, o);
 				}
 			std::fclose(o);

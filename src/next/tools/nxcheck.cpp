@@ -43,7 +43,7 @@ namespace {
 
 // The program's memory (src/river_raid.asm)
 constexpr int kAtariRamPage = 30;
-constexpr int kCodePages[4] = {4, 6, 7, 13};
+constexpr int kCodePages[5] = {4, 6, 7, 13, 16};   // (16: the palettes, pal_tables)
 constexpr int kRomPage = 5;
 constexpr uint16_t kScan = 0x6000; // scan_p3, scan_x, scan_size, scan_col, scan_bank: 256 each, by scanline
 constexpr int kWindowFirst = 20;   // first colour clock shown
@@ -255,12 +255,13 @@ void putInput(uint8_t *at, const rr::Input &in) {
 
 }  // namespace
 
-// -nex: the .nex's one bank (9: unpack.asm and the six pages packed) run on the core from $C000 as
+// -nex: the .nex's two banks (8: the palettes as they are; 9: unpack.asm and the six pages
+// packed) run on the core from $C000 as
 // the NEX loader leaves it, until `entry` ($8000); pages 4, 5, 6, 7, 12, 13 then against what
 // the build packed (build/nex_pages.bin)
 static int checkNex(const char *nexPath, const char *pagesPath) {
 	std::vector<uint8_t> nex, pages;
-	if (!readFile(nexPath, nex) || nex.size() != 512 + 0x4000) { std::fprintf(stderr, "cannot read %s (one bank)\n", nexPath); return 2; }
+	if (!readFile(nexPath, nex) || nex.size() != 512 + 2 * 0x4000) { std::fprintf(stderr, "cannot read %s (two banks)\n", nexPath); return 2; }
 	if (!readFile(pagesPath, pages) || pages.size() != 0xC000) { std::fprintf(stderr, "cannot read %s\n", pagesPath); return 2; }
 	Computer *comp = compCreate();
 	if (!compSetHardware(comp, "ZXNext")) { std::fprintf(stderr, "no ZXNext core\n"); return 1; }
@@ -269,7 +270,8 @@ static int checkNex(const char *nexPath, const char *pagesPath) {
 	comp->next->busRomcs = 1;
 	uint8_t *sram = comp->mem->ramData;
 	std::memset(sram, 0, MEM_2M);
-	std::memcpy(sram + sramOffset(18), nex.data() + 512, 0x4000);
+	std::memcpy(sram + sramOffset(16), nex.data() + 512, 0x4000);   // (bank 8)
+	std::memcpy(sram + sramOffset(18), nex.data() + 512 + 0x4000, 0x4000);   // (bank 9)
 	const uint8_t boot[] = { 0xED, 0x91, 0x56, 18, 0xED, 0x91, 0x57, 19, 0x31, 0x00, 0x00, 0xC3, 0x00, 0xC0 };
 	std::memcpy(sram, boot, sizeof boot);   // (bank 9 at $C000, SP 0, jp $C000)
 	long n = 0;
@@ -329,10 +331,10 @@ int main(int argc, char **argv) {
 		else if (!std::strcmp(argv[i], "-wavcpp") && i + 1 < argc) wavCppPath = argv[++i];
 		else ppm = argv[i];
 	}
-	std::vector<uint8_t> romData, code[4];
+	std::vector<uint8_t> romData, code[5];
 	rr::Rom rom;
 	if (!rom.load(argv[1]) || !readFile(argv[1], romData)) { std::fprintf(stderr, "cannot read %s\n", argv[1]); return 2; }
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 5; i++) {
 		const std::string path = std::string(argv[2]) + "/test_page" + std::to_string(kCodePages[i]) + ".bin";
 		if (!readFile(path, code[i]) || code[i].size() != 0x2000) { std::fprintf(stderr, "cannot read %s\n", path.c_str()); return 2; }
 	}
@@ -341,6 +343,18 @@ int main(int argc, char **argv) {
 	long copperBad = 0, bankBad = 0, playfieldBad = 0;
 	const uint16_t scrollAt = symbol(argv[2], "scroll"), bankColsAt = symbol(argv[2], "bank_cols"), bankNAt = symbol(argv[2], "bank_n");
 	const uint16_t tvToggle = symbol(argv[2], "tv_toggle"), rndState = symbol(argv[2], "rnd_state");
+	// NXPALKEY=f:b[,f:b...]: at frame f the palette keys pressed (b: 1 C, NTSC's colours or PAL's;
+	// 2 V, the Altirra model or atari800's: the C++ port's), pal_toggle set; the pictures in the
+	// palette chosen (palSel), none compared in the frames just after (the switch's own)
+	const uint16_t palToggle = symbol(argv[2], "pal_toggle");
+	std::vector<std::pair<int, int>> palKeys;
+	if (const char *pk = getenv("NXPALKEY"))
+		for (const char *s = pk; *s;) {
+			const int fr = std::atoi(s); const char *c = std::strchr(s, ':'); if (!c) break;
+			palKeys.push_back({fr, std::atoi(c + 1)});
+			const char *nx = std::strchr(c, ','); if (!nx) break; s = nx + 1;
+		}
+	int palSel = 0, palSkip = -1;
 	auto word = [&](int at) { return uint16_t(code[0][size_t(at)] | (code[0][size_t(at + 1)] << 8)); };
 	const uint16_t frameHook = word(5), applyHook = word(7);
 	const uint32_t first = rrzx::pokeyFirstRead(seed, pal);   // POKEY's counter at the first read
@@ -376,7 +390,7 @@ int main(int argc, char **argv) {
 	sram[0] = 0xC3;   // jp $8000
 	sram[1] = 0x00;
 	sram[2] = 0x80;
-	for (int i = 0; i < 4; i++) std::memcpy(sram + sramOffset(kCodePages[i]), code[i].data(), 0x2000);
+	for (int i = 0; i < 5; i++) std::memcpy(sram + sramOffset(kCodePages[i]), code[i].data(), 0x2000);
 	std::memcpy(sram + sramOffset(kRomPage), romData.data(), 0x2000);
 
 	// NXBRIDGE=n: every game starts at bridge n (as river_raid -bridge): the C++ port's starts
@@ -607,7 +621,7 @@ int main(int argc, char **argv) {
 			for (int x = 0; x < 320; x++) {
 				uint8_t rgb[3] = {0, 0, 0};
 				const int r = y - kRiverTop;
-				if (r >= 0 && r < kPictureLines) rrzx::nextRgb(rrzx::nextColour(want[size_t(r) * 320 + size_t(x)]), rgb);
+				if (r >= 0 && r < kPictureLines) rrzx::nextRgb(rrzx::nextColour(want[size_t(r) * 320 + size_t(x)], !(palSel & 1), palSel & 2 ? rr::PaletteModel::Atari800 : rr::PaletteModel::Altirra), rgb);
 				for (int h = 0; h < 2; h++) {
 					const uint8_t *p = bufimg + ((pal ? kL2Top : 0) + y) * bytesPerLine + (2 * (kL2Left + x) + h) * 4;
 					if (std::memcmp(p, rgb, 3)) return y * 1000 + x + 1;
@@ -619,6 +633,8 @@ int main(int argc, char **argv) {
 	for (int f = 1; f <= frames; f++) {
 		if (getenv("NXSPEED"))   // (the start's nextreg $07 patched: cpu_down as CAPS + 3 would leave it; the start sets it 0)
 			writeZ80(comp, cpuDownAt, uint8_t(3 - (std::atoi(getenv("NXSPEED")) & 3)));
+		for (auto &k : palKeys)
+			if (f == k.first) { writeZ80(comp, palToggle, uint8_t(k.second)); palSel ^= k.second & 3; palSkip = f + 4; }
 		if (f == switchAt) {
 			// CAPS + 1: the program starts again with the other standard; so does the C++ port,
 			// a new machine (POKEY's counter from another seed for both)
@@ -670,7 +686,7 @@ int main(int argc, char **argv) {
 			int shown = -1;
 			for (size_t i = 0; i < applySwaps.size(); i++)
 				if (applySwaps[i] == bufSwaps - picLag) shown = int(i);
-			if (shown >= 0 && size_t(shown) < history.size() && !history[size_t(shown)].empty()) {
+			if (shown >= 0 && size_t(shown) < history.size() && !history[size_t(shown)].empty() && f > palSkip) {
 				picCompared++;
 				const int at = shownBad(history[size_t(shown)]);
 				if (at && picBad++ < 3)
@@ -1087,7 +1103,7 @@ int main(int argc, char **argv) {
 		for (int x = 0; x < 320; x++) {
 			uint8_t want[3] = {0, 0, 0};
 			const int r = y - kRiverTop;
-			if (r >= 0 && r < kPictureLines) rrzx::nextRgb(rrzx::nextColour(rows[size_t(r) * 320 + size_t(x)]), want);
+			if (r >= 0 && r < kPictureLines) rrzx::nextRgb(rrzx::nextColour(rows[size_t(r) * 320 + size_t(x)], !(palSel & 1), palSel & 2 ? rr::PaletteModel::Atari800 : rr::PaletteModel::Altirra), want);
 			for (int h = 0; h < 2; h++) {
 				const uint8_t *p = pixel(2 * (kL2Left + x) + h, (pal ? kL2Top : 0) + y);
 				if (p[0] != want[0] || p[1] != want[1] || p[2] != want[2])
@@ -1109,7 +1125,7 @@ int main(int argc, char **argv) {
 			std::fprintf(f, "P6\n320 %d\n255\n", kPictureLines);
 			for (size_t i = 0; i < rows.size(); i++) {
 				uint8_t rgb[3];
-				rrzx::nextRgb(rrzx::nextColour(rows[i]), rgb);
+				rrzx::nextRgb(rrzx::nextColour(rows[i], !(palSel & 1), palSel & 2 ? rr::PaletteModel::Atari800 : rr::PaletteModel::Altirra), rgb);
 				std::fwrite(rgb, 1, 3, f);
 			}
 			std::fclose(f);

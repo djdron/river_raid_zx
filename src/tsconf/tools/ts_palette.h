@@ -11,9 +11,9 @@ namespace rrts {
 
 inline int level(uint8_t c) { return int(std::lround(c * 24.0 / 255.0)); }
 
-inline uint16_t cramWord(uint8_t atari) {
+inline uint16_t cramWord(uint8_t atari, bool pal = true, rr::PaletteModel model = rr::PaletteModel::Altirra) {
 	uint8_t rgb[3];
-	rr::atariRgb(atari, rgb, true);
+	rr::atariRgb(atari, rgb, pal, model);
 	return uint16_t(level(rgb[0]) << 10 | level(rgb[1]) << 5 | level(rgb[2]));
 }
 

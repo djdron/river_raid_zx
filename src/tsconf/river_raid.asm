@@ -183,6 +183,9 @@ start:
 	ld (tm_show),a
 	ld (tm_keys),a
 	ld (spd_keys),a
+	ld (pal_toggle),a		; (palette_lo's the first: PAL's colours, Altirra's model)
+	ld (pal_keys),a
+	ld (pal_sel),a
 	ld a,2				; 14 MHz (as the SYSCONFIG above)
 	ld (cpu_spd),a
 	call tm_cram
@@ -233,6 +236,9 @@ main_frame:
 	ld hl,(scroll)			; the screen as this frame's display sees it
 	ld (show_scroll),hl
 	SHOW_FRAME
+	ld a,(pal_toggle)		; C, V: the other palette (pal_switch, the work page)
+	or a
+	call nz,pal_switch
 	call game_frame			; (game_frame.asm)
 .done	TM_COLOUR TM_IDLE		; T: the work done (the border shows the parts in their
 frame_done:				; colours: TM_*)
@@ -806,6 +812,9 @@ bank_n:		ds 1			; how many
 rl_colour:	ds 1			; line_bank: the line's bank colour
 rl_sub:		ds 1			; line_bank: the bank's entry (both nibbles)
 	include "vars_shared.asm"	; (the shared code's variables)
+pal_toggle:	ds 1			; read_input: C (bit 0), V (bit 1) pressed (pal_switch)
+pal_keys:	ds 1			; (they were down last frame)
+pal_sel:	ds 1			; the palette (palettes_ts.inc): bit 0 NTSC's colours, bit 1 atari800's
 pf_gx:		ds 2			; panel_frame: the scrolling line's X (T1XOFFS)
 pf_ring:	ds 1			; its text's first character in the ring
 pf_pal:		ds 1			; .spr's palette (x 16)
@@ -969,6 +978,10 @@ int_vectors:	ds $FD
 	ifdef SPG
 	include "load_rom.asm"
 	endif
+	align 256
+pal_tables:				; the four palettes (pal_switch: one into palette_lo); the page
+	include "palettes_ts.inc"	; not used again past the start
+	assert (palette_lo & $FF) == 0 && $ <= $4000
 	display "init page end: ",$
 	assert $ <= $4000
 init_end:
@@ -989,6 +1002,7 @@ rnd_tab:	ds 256			; random_step: the columns' XORs, 4 bits at a time
 	SND_TABLES
 ay_fpal:	ds 256			; the AYs' tones: N's fraction by AUDF (ay_tables)
 ay_fntsc:	ds 256
+	include "pal_switch.asm"
 	display "work page end: ",$
 	assert $ <= $7D00
 	org $7D00			; the OS font, for panel_init (at the start)
