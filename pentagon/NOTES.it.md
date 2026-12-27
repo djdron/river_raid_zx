@@ -494,32 +494,49 @@ bianco e nero (la carta del fiume bianca), il suono dell'AY come sul 128K.
   (`clear_atari_vars`, quella del pannello) prima di `spans_clear`, quindi niente di ciò che sta lì
   deve servire dopo (il codice del rumore lì andava perso). Niente colori ancora: servono ~660 byte
   in più.
-- **L'immagine.** Un anello del codice delle righe, come sul 128K ma più corto (`cl_gen`, da
+- **L'immagine.** Un anello del codice delle linee, come sul 128K ma più corto (`cl_gen`, da
   `rl_buf` dopo `rl_draw` e `pd_put`): da destra 15 `PUSH`, poi `JP (IY)`; $0000 con `PUSH AF`,
-  $FFFF con `PUSH BC` (AF, BC così mentre si disegna l'immagine), la prima altra parola della riga
-  una volta in DE e `PUSH DE`, il resto via HL: `LD HL,nn` o `LD H,n` / `LD L,n` dove è cambiato un
-  byte (`cl_word`). Contato su 718 righe in gioco: 207,9 tick a riga contro 225,5 nel codice del
-  128K (`LD DE,nn` / `PUSH DE` e il suo `LD HL,nn` / `JP (IY)`); il guadagno è soprattutto lo
-  spazio. `cl_make` lo mette al posto successivo dell'anello (i pezzi di `rv_regs`, unità di 32
-  byte: la pagina $8000 fino ai dati della cartuccia, l'`ov_exp4` liberato a $6600, la pagina di
-  `pd_edge`, la fine del banco 0, $5B00, i bit liberi della RAM dell'Atari), tramite `cl_tmp` dove
-  al pezzo mancano `CL_MAX` (62) byte; `cl_drop` trasforma le righe più vecchie il cui codice è
-  stato sovrascritto in `cl_black` (15 `PUSH BC`), e `CL_AGE` (240) le tiene sotto 256. Le righe
-  del fiume solo da `RV_TOP` (16), le prime 16 nere; una riga fatta codice 16 righe dopo
-  (`RQ_LAG`), il suo colore e la sua decorazione tenuti in `rq` (16 voci di 8 byte). `pic_draw` →
-  `rv_draw` → `rv_rows`: ogni riga il codice della sua riga (`ln_lo`/`ln_hi`), `LD SP,IX`,
-  `JP (HL)`, il ritorno con `JP (IY)` (AF' tiene $0000); l'INT (`int48.asm`) rimette solo i 2 byte
-  dello schermo sotto SP. Le righe del fiume ~56 600 tick a immagine con gli INT dentro (il 128K
-  ~42 500: il suo passo da una riga alla successiva, un blocco `LD SP` / `LD IY` / `JP (HL)`, 28
-  tick, qui ~135). Le pagine spostate delle collisioni (`HT_LO`, `HT_HI`) sono anche le immagini
-  quadruple di `spr_plain` (il ponte): date una volta all'anello, disegnavano i ponti neri; non
-  sono nell'anello.
-- **Gli sprite** si disegnano subito dopo le righe del fiume fino alla loro ultima (`spr_one`: una
-  voce, nessuna chiamata a `spr_draw7` per ciascuno): le caselle degli oggetti nell'ordine di
-  `spr_tab` (dall'alto in basso), il proiettile, il missile e la granata prima del primo oggetto
-  non sopra di loro, il carro dopo l'ultimo non sotto di lui (come `spr_tab` li tiene sotto o
-  sopra), l'aereo per ultimo. Fasce di 16 righe con liste, o gli sprite ordinati per l'ultima riga,
-  sono state provate: stessa velocità (l'ordine è ~2% dell'immagine).
+  $FFFF con `PUSH BC` (AF, BC così mentre si disegna l'immagine), la prima altra parola della
+  linea una volta in DE e `PUSH DE`, il resto tramite HL: `LD HL,nn`, o `LD H,n` / `LD L,n` dove
+  è cambiato un byte. Contato su 718 linee in gioco: 207,9 tick per linea contro 225,5 nel
+  codice del 128K (`LD DE,nn` / `PUSH DE` e il suo `LD HL,nn` / `JP (IY)`); il guadagno è
+  soprattutto lo spazio. `cl_gen` ~165 tick per parola (la parola in B, C, le parole di DE e HL
+  nei suoi stessi `CP`, i `JR` verso i loro caricamenti cambiati una volta caricati: veloce come
+  con loro in variabili, 8 posti in più; una via corta per una parola uguale alla precedente era
+  più lenta: sono poche). `cl_make` lo mette al posto successivo dell'anello (i pezzi di
+  `rv_regs`, unità di 32 byte: la pagina $8000 fino ai dati della cartuccia, l'`ov_exp4`
+  liberato a $6600, la pagina di `pd_edge`, la fine del banco 0, $5B00, i bit liberi della RAM
+  dell'Atari), tramite `cl_tmp` dove al pezzo mancano `CL_MAX` (62) byte; `cl_drop` trasforma le
+  linee più vecchie il cui codice è stato sovrascritto in `cl_black` (15 `PUSH BC`), e `CL_AGE`
+  (240) le tiene sotto 256. Le righe del fiume solo da `RV_TOP` (16), le 16 in alto nere; una
+  linea trasformata in codice 16 linee dopo (`RQ_LAG`), il suo colore e la sua decorazione
+  tenuti in `rq` (16 voci da 8 byte). `pic_draw` → `rv_draw` → `rv_rows`: il suo ciclo negli
+  altri registri (il codice delle linee non li usa): HL' la fine della riga nello schermo, DE'
+  la sua linea in `ln_lo`/`ln_hi`, B' le righe rimaste; ogni riga il codice della sua linea con
+  `JP (IX)`, SP da HL', ritorno con `JP (IY)` (AF' tiene $0000): 116 tick per passo di riga (131
+  con lo schermo in IX e la linea nel codice del ciclo stesso); l'INT (`int48.asm`) rimette solo
+  i 2 byte dello schermo sotto SP. Le pagine spostate delle collisioni (`HT_LO`, `HT_HI`) sono
+  anche le immagini quadruple di `spr_plain` (il ponte): date una volta all'anello, disegnavano
+  i ponti neri; non sono nell'anello.
+- **Gli sprite** si disegnano due righe alla volta subito dopo le due del fiume (`co_run` in
+  main48.asm): ogni sprite (`spr_one`) sul suo piccolo stack (`CO_STK`, `CO_SN` 3 insieme, un
+  quarto aspetta che se ne liberi uno), restituisce il controllo prima di una riga pari
+  (`co_yield`, nei passi di riga di `spr_plain.asm`; di nuovo con `co_resume`), così il pennello
+  può coglierne al massimo due righe fra quelle del fiume e le sue, mai un pezzo. Il loro ordine
+  è quello del 128K (`rv_draw` li elenca in `CO_LST`: i posti degli oggetti nell'ordine di
+  `spr_tab`, proiettile, missile e granata prima del primo oggetto non sopra di loro, il carro
+  dopo l'ultimo non sotto di esso, l'aereo per ultimo), e ogni coppia di righe disegna quelli
+  accesi in quell'ordine (`co_tab`, per i loro posti), quelli che partono lì fra loro, così dove
+  si sovrappongono sopra c'è lo stesso (le immagini del 128K: 0 diverse). `co_sort` li mette in
+  `co_sq` per le coppie delle loro prime righe una volta per immagine (`co_scan`, che cercava il
+  successivo a ogni partenza: 2 600 tick per immagine, ora 1 200). Riga per riga:
+  15,0/12,3/11,2/9,4 immagini al secondo (l'avvio, i ponti 1, 20, 50), due alla volta
+  18,6/15,3/13,9/11,6, ora 20,4/16,5/14,9/12,5; ogni sprite dopo le righe del fiume fino alla
+  sua ultima (ne mancava un pezzo intero quando il pennello passava in mezzo: 3,9 righe per
+  immagine al ponte 20) 25,0/22,1/19,9/17,1. Ora manca ~1 riga per immagine per un frame
+  (1,9–2,3% delle righe degli sprite). Al ponte 20 il lavoro della lista ~14 000 tick per
+  immagine (il prossimo che parte 1 700, il giro 4 000, le partenze 2 600, le fini 900, `co_run`
+  3 500, `co_sort` 1 200), i cambi di stack ~3 700.
 - **Il pennello.** L'immagine inizia dopo la parte di gioco del fotogramma (l'attesa della build
   128K, accorciata per gli sprite, `PIC_TOPW` (16 righe) dopo), la sua prima riga ~16 700-35 700
   cicli dopo l'INT; il pennello legge la riga r a 14 340 + 224 r (la riga 16 a 17 924). Una riga va
@@ -532,6 +549,15 @@ bianco e nero (la carta del fiume bianca), il suono dell'AY come sul 128K.
   nell'immagine gli INT al suo interno vanno persi: il gioco ~35-43 dei suoi fotogrammi al secondo.
   Il suono (`ay_frame`, prima dell'immagine) la fa iniziare ~1 000 cicli dopo: ~7% di immagini
   strappate in più. Tutto questo con gli slot delle righe, prima del codice delle righe; con il codice delle righe il gioco 49,1-49,6 dei suoi fotogrammi al secondo, 25,7-27,1 immagini (l'avvio, i ponti 1 e 20).
+- **Nessuna attesa dopo un'immagine.** I dati di un'immagine (`spr_tab`, `rd_top`: una copia per
+  disegnare, fatta da `display`; i frame durante l'immagine eseguono solo `collide`) li fa il
+  frame del gioco dopo di essa (`PIC_NEED`): una copia, letta mentre l'immagine si disegna. I
+  frame venivano solo dagli INT, così quando il frame dell'ultimo INT era già passato m48
+  aspettava il prossimo (~6 000 tick per immagine). Ora m48 esegue subito quel frame (nessuno in
+  attesa, nessuno in anticipo) e l'INT dopo non ne esegue nessuno (`ih_ahead`): il gioco al
+  massimo un frame avanti ai suoi INT, tanti frame quanti INT (582 immagini in 1 500 frame al
+  ponte 20, ora 594). Nelle partite corte il gioco sembra più lento (48,3 in 1 500 frame):
+  l'inizializzazione all'avvio, ~54 frame, ha gli interrupt spenti (PNMISS).
 - **Controllata contro le immagini del 128K** (`check48`): il giro del 128K scrive le 144 righe
   di ogni immagine (il colore di ogni punto come si vede: l'inchiostro dove un punto è acceso, la
   carta dove è spento, nessuno in una cella il cui inchiostro è la sua carta) e il suo fotogramma

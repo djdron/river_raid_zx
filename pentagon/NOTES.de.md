@@ -502,34 +502,50 @@ Schwarzweiß (das Papier des Flusses weiß), der Ton des AY wie auf dem 128K.
   $6500 und $7000 (`clear_atari_vars`, die des Panels) vor `spans_clear`, also darf nichts, was
   dort liegt, danach noch gebraucht werden (der Code des Rauschens ging dort verloren). Noch keine
   Farben: sie brauchen ~660 Bytes mehr.
-- **Das Bild.** Ein Ring aus dem Code der Zeilen, wie beim 128K, aber kürzer (`cl_gen`, aus
+- **Das Bild.** Ein Ring des Codes der Zeilen, wie auf dem 128K, aber kürzer (`cl_gen`, aus
   `rl_buf` nach `rl_draw` und `pd_put`): von rechts 15 `PUSH`, dann `JP (IY)`; $0000 per
   `PUSH AF`, $FFFF per `PUSH BC` (AF, BC so, solange das Bild gezeichnet wird), das erste andere
   Wort der Zeile einmal in DE und `PUSH DE`, der Rest über HL: `LD HL,nn` oder `LD H,n` /
-  `LD L,n`, wo sich ein Byte geändert hat (`cl_word`). Gezählt an 718 Zeilen im Spiel: 207,9
-  Takte pro Zeile gegen 225,5 im Code des 128K (`LD DE,nn` / `PUSH DE` und sein `LD HL,nn` /
-  `JP (IY)`); der Gewinn ist vor allem der Platz. `cl_make` legt den Code an die nächste Stelle
-  des Rings (die Stücke von `rv_regs`, Einheiten von 32 Bytes: die Seite $8000 bis zu den Daten
-  der Cartridge, das freigewordene `ov_exp4` bei $6600, die Seite von `pd_edge`, das Ende von
-  Bank 0, $5B00, die freien Bits des Atari-RAM), über `cl_tmp`, wo dem Stück `CL_MAX` (62) Bytes
-  fehlen; `cl_drop` macht die ältesten Zeilen, deren Code überschrieben wurde, zu `cl_black` (15
-  `PUSH BC`), und `CL_AGE` (240) hält sie unter 256. Die Zeilen des Flusses nur ab `RV_TOP` (16),
-  die obersten 16 schwarz; eine Zeile wird 16 Zeilen später zu Code (`RQ_LAG`), ihre Farbe und
-  Dekoration in `rq` gehalten (16 Einträge zu 8 Bytes). `pic_draw` → `rv_draw` → `rv_rows`:
-  jede Zeile der Code ihrer Zeile (`ln_lo`/`ln_hi`), `LD SP,IX`, `JP (HL)`, zurück per `JP (IY)`
-  (AF' hält $0000); der INT (`int48.asm`) stellt nur die 2 Bildschirmbytes unter SP wieder her.
-  Die Zeilen des Flusses ~56 600 Takte pro Bild mit den INTs darin (der 128K ~42 500: sein Schritt
-  von einer Zeile zur nächsten, ein Block `LD SP` / `LD IY` / `JP (HL)`, 28 Takte, hier ~135). Die
-  verschobenen Seiten der Kollisionen (`HT_LO`, `HT_HI`) sind auch die Vierfach-Bilder von
-  `spr_plain` (die Brücke): einmal dem Ring gegeben, zeichneten sie die Brücken schwarz; sie sind
-  nicht im Ring.
-- **Die Sprites** werden gleich nach den Flusszeilen bis zu ihrer letzten gezeichnet (`spr_one`:
-  ein Eintrag, kein Aufruf von `spr_draw7` je Sprite): die Slots der Objekte in der Reihenfolge von
-  `spr_tab` (von oben nach unten), Kugel, Rakete und Granate vor dem ersten Objekt, das nicht über
-  ihnen liegt, der Panzer nach dem letzten, das nicht unter ihm liegt (wie `spr_tab` sie darunter
-  oder darüber hält), das Flugzeug zuletzt. Bänder zu 16 Zeilen mit Listen oder die Sprites nach
-  ihren letzten Zeilen sortiert wurden versucht: dasselbe Tempo (die Reihenfolge ist ~2% des
-  Bildes).
+  `LD L,n`, wo sich ein Byte änderte. Gezählt an 718 Zeilen im Spiel: 207,9 Takte pro Zeile
+  gegen 225,5 im Code des 128K (`LD DE,nn` / `PUSH DE` und sein `LD HL,nn` / `JP (IY)`); der
+  Gewinn ist vor allem der Platz. `cl_gen` ~165 Takte pro Wort (das Wort in B, C, die Wörter von
+  DE und HL in seinen eigenen `CP`s, die `JR`s zu ihren Ladern nach dem Laden umgestellt: so
+  schnell wie mit ihnen in Variablen, 8 Plätze mehr; ein kurzer Weg für ein Wort wie das vorige
+  war langsamer: es gibt wenige). `cl_make` legt ihn an die nächste Stelle des Rings (die Stücke
+  von `rv_regs`, 32-Byte-Einheiten: die Seite $8000 bis zu den Daten der Cartridge, das
+  freigewordene `ov_exp4` bei $6600, die Seite von `pd_edge`, das Ende von Bank 0, $5B00, die
+  freien Bits des Atari-RAM), über `cl_tmp`, wo dem Stück `CL_MAX` (62) Bytes fehlen; `cl_drop`
+  macht aus den ältesten Zeilen, deren Code überschrieben wurde, `cl_black` (15 `PUSH BC`), und
+  `CL_AGE` (240) hält sie unter 256. Die Reihen des Flusses nur ab `RV_TOP` (16), die oberen 16
+  schwarz; eine Zeile 16 Zeilen später zu Code gemacht (`RQ_LAG`), ihre Farbe und Dekoration in
+  `rq` behalten (16 Einträge zu 8 Bytes). `pic_draw` → `rv_draw` → `rv_rows`: seine Schleife in
+  den anderen Registern (der Code der Zeilen benutzt sie nicht): HL' das Ende der Reihe im
+  Bildschirm, DE' ihre Zeile in `ln_lo`/`ln_hi`, B' die übrigen Reihen; jede Reihe der Code
+  ihrer Zeile per `JP (IX)`, SP aus HL', zurück per `JP (IY)` (AF' hält $0000): 116 Takte pro
+  Reihenschritt (131 mit dem Bildschirm in IX und der Zeile im Code der Schleife selbst); der
+  INT (`int48.asm`) stellt nur die 2 Bildschirmbytes unter SP wieder her. Die verschobenen
+  Seiten der Kollisionen (`HT_LO`, `HT_HI`) sind auch die vierfachen Bilder von `spr_plain` (die
+  Brücke): einmal dem Ring gegeben, zeichneten sie die Brücken schwarz; sie sind nicht im Ring.
+- **Die Sprites** werden zwei Reihen auf einmal gleich nach den zwei des Flusses gezeichnet
+  (`co_run` in main48.asm): jeder Sprite (`spr_one`) auf seinem eigenen kleinen Stack (`CO_STK`,
+  `CO_SN` 3 zugleich, ein vierter wartet auf einen), gibt vor einer geraden Reihe zurück
+  (`co_yield`, in den Reihenschritten von `spr_plain.asm`; weiter per `co_resume`), so dass der
+  Strahl zwischen den Reihen des Flusses und seinen eigenen höchstens zwei seiner Reihen
+  erwischen kann, nie ein Stück davon. Ihre Reihenfolge ist die des 128K (`rv_draw` listet sie
+  in `CO_LST`: die Plätze der Objekte in der Reihenfolge von `spr_tab`, Kugel, Rakete und
+  Granate vor dem ersten Objekt nicht über ihnen, der Panzer nach dem letzten nicht unter ihm,
+  das Flugzeug zuletzt), und jedes Reihenpaar zeichnet die eingeschalteten in dieser Reihenfolge
+  (`co_tab`, nach ihren Plätzen), die dort startenden darunter, so dass dort, wo sie sich
+  überdecken, derselbe oben ist (die Bilder des 128K: 0 abweichend). `co_sort` legt sie einmal
+  pro Bild in `co_sq` nach den Paaren ihrer ersten Reihen (`co_scan`, das bei jedem Start den
+  nächsten suchte: 2 600 Takte pro Bild, jetzt 1 200). Reihe für Reihe: 15,0/12,3/11,2/9,4
+  Bilder pro Sekunde (der Start, die Brücken 1, 20, 50), zwei auf einmal 18,6/15,3/13,9/11,6,
+  jetzt 20,4/16,5/14,9/12,5; jeder Sprite nach den Reihen des Flusses bis zu seiner letzten (ein
+  ganzes Stück fehlte, wenn der Strahl dazwischen kam: 3,9 Reihen pro Bild bei Brücke 20)
+  25,0/22,1/19,9/17,1. Jetzt fehlt ~1 Reihe pro Bild ein Frame lang (1,9–2,3 % der Reihen der
+  Sprites). Bei Brücke 20 die Arbeit der Liste ~14 000 Takte pro Bild (der nächste startende 1
+  700, der Gang 4 000, die Starts 2 600, die Enden 900, `co_run` 3 500, `co_sort` 1 200), die
+  Stack-Wechsel ~3 700.
 - **Der Strahl.** Das Bild beginnt nach dem Spielteil des Frames (das Warten des 128K-Builds,
   um die Sprites verkürzt, `PIC_TOPW` (16 Zeilen) später), seine erste Zeile ~16 700–35 700 Takte
   nach dem INT; der Strahl liest Zeile r bei 14 340 + 224 r (Zeile 16 bei 17 924). Eine Zeile muss
@@ -542,6 +558,16 @@ Schwarzweiß (das Papier des Flusses weiß), der Ton des AY wie auf dem 128K.
   abgeschalteten Interrupts im Bild gehen die INTs darin verloren: das Spiel ~35–43 seiner Frames
   pro Sekunde. Der Ton (`ay_frame`, vor dem Bild) lässt es ~1 000 Takte später beginnen: ~7% mehr
   Bilder zerrissen. All das mit den Slots der Zeilen, vor dem Code der Zeilen; mit dem Code der Zeilen das Spiel 49,1-49,6 seiner Frames pro Sekunde, 25,7-27,1 Bilder (der Start, Brücken 1 und 20).
+- **Kein Warten nach einem Bild.** Die Daten eines Bildes (`spr_tab`, `rd_top`: eine Kopie zum
+  Zeichnen, gemacht von `display`; die Frames während des Bildes führen nur `collide` aus) macht
+  das Frame des Spiels danach (`PIC_NEED`): eine Kopie, gelesen, solange das Bild gezeichnet
+  wird. Die Frames kamen nur von den INTs, deshalb wartete m48, wenn das Frame des letzten INT
+  schon gelaufen war, auf den nächsten (~6 000 Takte pro Bild). Jetzt führt m48 dieses Frame
+  sofort aus (keines fällig, keines im Voraus), und der INT danach führt keines aus
+  (`ih_ahead`): das Spiel höchstens ein Frame vor seinen INTs, so viele Frames wie INTs (582
+  Bilder in 1 500 Frames bei Brücke 20, jetzt 594). In den kurzen Läufen wirkt das Spiel
+  langsamer (48,3 in 1 500 Frames): die Initialisierung beim Start, ~54 Frames, läuft mit
+  abgeschalteten Interrupts (PNMISS).
 - **Gegen die Bilder des 128K geprüft** (`check48`): der Lauf des 128K schreibt die 144 Zeilen
   jedes Bildes (die Farbe jedes Punktes, wie sie zu sehen ist: die Tinte, wo ein Punkt an ist, das
   Papier, wo er aus ist, keiner in einer Zelle, deren Tinte ihr Papier ist) und seinen Frame

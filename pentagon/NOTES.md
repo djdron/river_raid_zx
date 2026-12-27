@@ -454,27 +454,41 @@ white (the river's paper white), the AY's sound as on the 128K.
   `rl_buf` after `rl_draw` and `pd_put`): from the right 15 `PUSH`es, then `JP (IY)`; $0000 by
   `PUSH AF`, $FFFF by `PUSH BC` (AF, BC so while the picture is drawn), the line's first other
   word into DE once and `PUSH DE`, the rest by HL: `LD HL,nn`, or `LD H,n` / `LD L,n` where one
-  byte changed (`cl_word`). Counted on 718 lines in play: 207.9 ticks a line against 225.5 in
-  the 128K's code (`LD DE,nn` / `PUSH DE` and its `LD HL,nn` / `JP (IY)`); the gain is mostly the
-  room. `cl_make` puts it at the ring's next place (`rv_regs`' pieces, 32-byte units: the page
-  $8000 up to the cartridge's data, the freed `ov_exp4` at $6600, the `pd_edge` page, bank 0's
-  end, $5B00, the Atari's RAM's free bits), through `cl_tmp` where the piece lacks `CL_MAX` (62)
-  bytes; `cl_drop` turns the oldest lines whose code was written over into `cl_black` (15
-  `PUSH BC`), and `CL_AGE` (240) keeps them fewer than 256. The river's rows from `RV_TOP` (16)
-  only, the top 16 black; a line made into code 16 lines late (`RQ_LAG`), its colour and
-  decoration kept in `rq` (16 entries of 8 bytes). `pic_draw` → `rv_draw` → `rv_rows`: each row
-  its line's code (`ln_lo`/`ln_hi`), `LD SP,IX`, `JP (HL)`, back by `JP (IY)` (AF' holds
-  $0000); the INT (`int48.asm`) puts back only the 2 screen bytes under SP. The river's rows
-  ~56 600 ticks a picture with the INTs in them (the 128K's ~42 500: its step from a row to the
-  next, a block of `LD SP` / `LD IY` / `JP (HL)`, 28 ticks, here ~135).
-  The collisions' shifted pages (`HT_LO`, `HT_HI`) are `spr_plain`'s quadruple pictures' (the
-  bridge) too: given to the ring once, they drew the bridges black; they are not in the ring.
-- **The sprites** are drawn right after the river's rows down to their last (`spr_one`: one
-  entry, no `spr_draw7` call each): the objects' slots in `spr_tab`'s order (from the top down),
-  the bullet, the missile and the shell before the first object not above them, the tank after
-  the last not below it (as `spr_tab` keeps them under or over), the plane last. Bands of 16 rows
-  with lists, or the sprites sorted by their last rows, were tried: the same speed (the order is
-  ~2% of the picture).
+  byte changed. Counted on 718 lines in play: 207.9 ticks a line against 225.5 in the 128K's
+  code (`LD DE,nn` / `PUSH DE` and its `LD HL,nn` / `JP (IY)`); the gain is mostly the room.
+  `cl_gen` ~165 ticks a word (the word in B, C, DE's and HL's words in its own `CP`s, their
+  loads' `JR`s patched once loaded: as fast as with them in variables, 8 slots more; a short way
+  for a word as the one before was slower: few are). `cl_make` puts it at the ring's next place
+  (`rv_regs`' pieces, 32-byte units: the page $8000 up to the cartridge's data, the freed
+  `ov_exp4` at $6600, the `pd_edge` page, bank 0's end, $5B00, the Atari's RAM's free bits),
+  through `cl_tmp` where the piece lacks `CL_MAX` (62) bytes; `cl_drop` turns the oldest lines
+  whose code was written over into `cl_black` (15 `PUSH BC`), and `CL_AGE` (240) keeps them
+  fewer than 256. The river's rows from `RV_TOP` (16) only, the top 16 black; a line made into
+  code 16 lines late (`RQ_LAG`), its colour and decoration kept in `rq` (16 entries of 8 bytes).
+  `pic_draw` → `rv_draw` → `rv_rows`: its loop in the other registers (the lines' code uses
+  neither): HL' the row's end in the screen, DE' its line in `ln_lo`/`ln_hi`, B' the rows left;
+  each row the line's code by `JP (IX)`, SP from HL', back by `JP (IY)` (AF' holds $0000): 116
+  ticks a row's step (131 with the screen in IX and the line in the loop's own code); the INT
+  (`int48.asm`) puts back only the 2 screen bytes under SP. The collisions' shifted pages
+  (`HT_LO`, `HT_HI`) are `spr_plain`'s quadruple pictures' (the bridge) too: given to the ring
+  once, they drew the bridges black; they are not in the ring.
+- **The sprites** are drawn two rows at a time right after the river's two (main48.asm's
+  `co_run`): each sprite (`spr_one`) on its own small stack (`CO_STK`, `CO_SN` 3 at once, a
+  fourth waits for one), handing back before an even row (`co_yield`, in `spr_plain.asm`'s row
+  steps; on again by `co_resume`), so the beam can catch at most two of its rows between the
+  river's and its own, never a piece of it. Their order is the 128K's (`rv_draw` lists them in
+  `CO_LST`: the objects' slots in `spr_tab`'s order, the bullet, the missile and the shell
+  before the first object not above them, the tank after the last not below it, the plane last),
+  and each pair of rows draws those on in that order (`co_tab`, by their places), those starting
+  there among them, so where they overlap the same one is on top (the 128K's pictures: 0
+  unlike). `co_sort` puts them in `co_sq` by their first rows' pairs once a picture (`co_scan`,
+  looking for the next at each start: 2 600 ticks a picture, now 1 200). Row by row:
+  15.0/12.3/11.2/9.4 pictures a second (the start, bridges 1, 20, 50), two at a time
+  18.6/15.3/13.9/11.6, now 20.4/16.5/14.9/12.5; each sprite after the river's rows down to its
+  last (a whole piece of it missing when the beam came between: 3.9 rows a picture at bridge 20)
+  25.0/22.1/19.9/17.1. Now ~1 row a picture missing for a frame (1.9-2.3% of the sprites' rows).
+  At bridge 20 the list's work ~14 000 ticks a picture (the next to start 1 700, the walk 4 000,
+  the starts 2 600, the ends 900, `co_run` 3 500, `co_sort` 1 200), the stacks' switches ~3 700.
 - **The beam.** The picture starts after the game's part of the frame (the 128K build's wait,
   shortened by the sprites, `PIC_TOPW` (16 lines) later), its first row ~16 700-35 700 ticks
   after the INT; the beam reads row r at 14 340 + 224 r (row 16 at 17 924).
@@ -488,6 +502,14 @@ white (the river's paper white), the AY's sound as on the 128K.
   were lost: the game ~35-43 of its frames a second then; with the lines' code 49.1-49.6, 25.7-27.1
   pictures a second (the start, bridges 1 and 20). The sound (`ay_frame`, before the picture)
   starts it ~1 000 ticks later.
+- **No wait after a picture.** A picture's display (`spr_tab`, `rd_top`: a copy for drawing,
+  made by `display`; the frames in the picture run only `collide`) is made by the game's frame
+  after it (`PIC_NEED`): one copy, read while the picture is drawn. The frames came only from
+  the INTs, so when the last INT's frame had run m48 waited for the next (~6 000 ticks a
+  picture). Now m48 runs that frame at once (none due, none ahead) and the INT after runs none
+  (`ih_ahead`): the game at most a frame before its INTs, as many frames as INTs (582 pictures
+  in 1 500 frames at bridge 20, now 594). In the short runs the game shows slower (48.3 in 1 500
+  frames): the start's init, ~54 frames, has the interrupts off (PNMISS).
 - **Checked against the 128K's pictures** (`check48`): the 128K run writes each picture's 144
   rows (each dot's colour as seen: the ink where a dot is on, the paper where it is off, none in a
   cell whose ink is its paper) and its frame (`PNPICROWS`), the 48K run compares the same frames

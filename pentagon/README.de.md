@@ -30,7 +30,20 @@ Länge ihres Frames und zeichnet das Bild nach ihrem Strahl. Das Cartridge kommt
 als CODE-Datei aufs Band (`tools/rom2tap.py` hängt es an; `tools/rom2trd.py` legt es auf eine
 Diskette).
 
-Ein dritter Build, für den ZX Spectrum 48K, ist in Arbeit: `river_raid48.tap` (`make tap48`), schwarzweiß, mit dem Ton des AY, wo es einen gibt. `LOAD ""` lädt ihn, und er verlangt die Cartridge auf dem Band dahinter, wie der des 128K. Ohne Banking und mit einem Bildschirm zeichnet er jedes Bild neu aus einem Ring aus dem Code der Flusszeilen (jede Zeile einmal zu Code gemacht, der sie schreibt, kürzer als der des 128K: die häufigsten Wörter in Registern), bis zu jedem Sprite und dieses Sprite gleich danach, hinter dem Strahl; die obersten 16 Zeilen des Flusses bleiben schwarz (wie in Farbe auf dem 128K), jede Zeile wird gemacht, wenn sie Zeile 16 erreicht. Ein Bild ist länger als ein Frame, daher werden die unteren Zeilen manchmal einen Frame später gezeigt (dort ein Flackern); das Spiel hält fast das Tempo des Atari: 49,1-49,6 seiner Frames pro Sekunde, 25,7-27,1 Bilder (der Start, der erfundene Spieler ab den Brücken 1 und 20; [NOTES.de.md](NOTES.de.md), *Der Build für den ZX Spectrum 48K*).
+Ein dritter Build, für den ZX Spectrum 48K, ist in Arbeit: `river_raid48.tap` (`make tap48`),
+schwarzweiß, mit dem Ton des AY, wo einer da ist. `LOAD ""` lädt ihn, und er fragt wie der des
+128K nach der Cartridge auf dem Band dahinter. Ohne Paging und mit einem Bildschirm zeichnet er
+jedes Bild neu aus einem Ring des Codes der Flusszeilen (jede Zeile einmal in Code verwandelt,
+der sie pusht, kürzer als der des 128K: die häufigsten Wörter in Registern), hinter dem Strahl,
+zwei Reihen auf einmal, die zwei Reihen jedes Sprites gleich nach denen des Flusses (jeder
+Sprite auf seinem eigenen kleinen Stack), so dass ein Sprite nie in Stücken flackert: der Strahl
+kann höchstens zwei seiner Reihen ohne ihn erwischen (etwa eine Reihe pro Bild, für ein Frame).
+Die oberen 16 Reihen des Flusses bleiben schwarz (wie in Farbe auf dem 128K), jede Zeile wird
+gemacht, wenn sie zu Reihe 16 kommt. Ein Bild ist länger als ein Frame, deshalb werden die
+unteren Reihen manchmal ein Frame später gezeigt; das Spiel hält fast die Geschwindigkeit des
+Atari: 49,5–49,6 seiner Frames pro Sekunde, 20,4, 16,5, 14,9 und 12,5 Bilder (der Start, der
+ausgedachte Spieler ab den Brücken 1, 20 und 50; [NOTES.de.md](NOTES.de.md), *Der Build für den
+ZX Spectrum 48K*).
 
 Wie es gemacht ist und was sich gezeigt hat, mit Zahlen: [NOTES.de.md](NOTES.de.md). Der
 Quelltext Routine für Routine: [CODE.de.md](CODE.de.md). Wie das Spiel auf allen Rechnern

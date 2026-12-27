@@ -504,29 +504,45 @@ vacías. En blanco y negro (el papel del río blanco), el sonido del AY como en 
   desde `rl_buf` tras `rl_draw` y `pd_put`): desde la derecha 15 `PUSH`, luego `JP (IY)`; $0000
   con `PUSH AF`, $FFFF con `PUSH BC` (AF, BC así mientras se dibuja la imagen), la primera otra
   palabra de la línea una vez en DE y `PUSH DE`, el resto por HL: `LD HL,nn` o `LD H,n` /
-  `LD L,n` donde cambió un byte (`cl_word`). Contado en 718 líneas en juego: 207,9 ciclos por línea
-  contra 225,5 en el código del 128K (`LD DE,nn` / `PUSH DE` y su `LD HL,nn` / `JP (IY)`); la
-  ganancia es sobre todo el sitio. `cl_make` lo pone en el siguiente sitio del anillo (los trozos
-  de `rv_regs`, unidades de 32 bytes: la página $8000 hasta los datos del cartucho, el `ov_exp4`
+  `LD L,n` donde cambió un byte. Contado en 718 líneas en juego: 207,9 ciclos por línea contra
+  225,5 en el código del 128K (`LD DE,nn` / `PUSH DE` y su `LD HL,nn` / `JP (IY)`); la ganancia
+  es sobre todo el sitio. `cl_gen` ~165 ciclos por palabra (la palabra en B, C, las palabras de
+  DE y HL en sus propios `CP`, los `JR` a sus cargas cambiados una vez cargadas: igual de rápido
+  que con ellas en variables, 8 sitios más; un camino corto para una palabra igual a la anterior
+  fue más lento: hay pocas). `cl_make` lo pone en el siguiente sitio del anillo (los trozos de
+  `rv_regs`, unidades de 32 bytes: la página $8000 hasta los datos del cartucho, el `ov_exp4`
   liberado en $6600, la página de `pd_edge`, el final del banco 0, $5B00, los bits libres de la
   RAM del Atari), por `cl_tmp` donde al trozo le faltan `CL_MAX` (62) bytes; `cl_drop` convierte
-  las líneas más viejas cuyo código se sobrescribió en `cl_black` (15 `PUSH BC`), y `CL_AGE` (240)
-  las mantiene por debajo de 256. Las filas del río solo desde `RV_TOP` (16), las 16 de arriba
-  negras; una línea convertida en código 16 líneas tarde (`RQ_LAG`), su color y su decoración
-  guardados en `rq` (16 entradas de 8 bytes). `pic_draw` → `rv_draw` → `rv_rows`: cada fila el
-  código de su línea (`ln_lo`/`ln_hi`), `LD SP,IX`, `JP (HL)`, la vuelta con `JP (IY)` (AF'
-  guarda $0000); la INT (`int48.asm`) repone solo los 2 bytes de pantalla bajo SP. Las filas del
-  río ~56 600 ciclos por imagen con las INT dentro (el 128K ~42 500: su paso de una fila a la
-  siguiente, un bloque `LD SP` / `LD IY` / `JP (HL)`, 28 ciclos, aquí ~135). Las páginas
-  desplazadas de las colisiones (`HT_LO`, `HT_HI`) son también las imágenes cuádruples de
-  `spr_plain` (el puente): dadas una vez al anillo, dibujaban los puentes negros; no están en el
-  anillo.
-- **Los sprites** se dibujan justo tras las líneas del río hasta su última (`spr_one`: una
-  entrada, sin llamar a `spr_draw7` por cada uno): las casillas de los objetos en el orden de
-  `spr_tab` (de arriba abajo), la bala, el misil y el proyectil antes del primer objeto que no esté
-  encima de ellos, el tanque tras el último que no esté debajo de él (como `spr_tab` los deja debajo
-  o encima), el avión al final. Se probaron franjas de 16 líneas con listas, o los sprites ordenados
-  por su última línea: la misma velocidad (el orden es ~2% de la imagen).
+  las líneas más viejas cuyo código se sobrescribió en `cl_black` (15 `PUSH BC`), y `CL_AGE`
+  (240) las mantiene por debajo de 256. Las filas del río solo desde `RV_TOP` (16), las 16 de
+  arriba negras; una línea convertida en código 16 líneas tarde (`RQ_LAG`), su color y su
+  decoración guardados en `rq` (16 entradas de 8 bytes). `pic_draw` → `rv_draw` → `rv_rows`: su
+  bucle en los otros registros (el código de las líneas no los usa): HL' el final de la fila en
+  la pantalla, DE' su línea en `ln_lo`/`ln_hi`, B' las filas que faltan; cada fila el código de
+  su línea con `JP (IX)`, SP desde HL', la vuelta con `JP (IY)` (AF' guarda $0000): 116 ciclos
+  por paso de fila (131 con la pantalla en IX y la línea en el código del propio bucle); la INT
+  (`int48.asm`) solo repone los 2 bytes de pantalla bajo SP. Las páginas desplazadas de las
+  colisiones (`HT_LO`, `HT_HI`) son también las imágenes cuádruples de `spr_plain` (el puente):
+  dadas una vez al anillo, dibujaban los puentes negros; no están en el anillo.
+- **Los sprites** se dibujan de dos en dos filas justo después de las dos del río (`co_run` en
+  main48.asm): cada sprite (`spr_one`) en su propia pila pequeña (`CO_STK`, `CO_SN` 3 a la vez,
+  un cuarto espera a que se libere una), devolviendo el control antes de una fila par
+  (`co_yield`, en los pasos de fila de `spr_plain.asm`; de nuevo con `co_resume`), así que el
+  haz puede pillar como mucho dos de sus filas entre las del río y las suyas, nunca un trozo. Su
+  orden es el del 128K (`rv_draw` los lista en `CO_LST`: los sitios de los objetos en el orden
+  de `spr_tab`, la bala, el misil y el obús antes del primer objeto no por encima de ellos, el
+  tanque tras el último no por debajo de él, el avión el último), y cada par de filas dibuja los
+  encendidos en ese orden (`co_tab`, por sus sitios), los que empiezan ahí entre ellos, así que
+  donde se solapan queda encima el mismo (las imágenes del 128K: 0 distintas). `co_sort` los
+  pone en `co_sq` por los pares de sus primeras filas una vez por imagen (`co_scan`, que buscaba
+  el siguiente en cada inicio: 2 600 ciclos por imagen, ahora 1 200). Fila a fila:
+  15,0/12,3/11,2/9,4 imágenes por segundo (el arranque, los puentes 1, 20, 50), de dos en dos
+  18,6/15,3/13,9/11,6, ahora 20,4/16,5/14,9/12,5; cada sprite tras las filas del río hasta su
+  última (faltaba un trozo entero si el haz pasaba entre ellos: 3,9 filas por imagen en el
+  puente 20) 25,0/22,1/19,9/17,1. Ahora falta ~1 fila por imagen durante un fotograma (1,9-2,3%
+  de las filas de los sprites). En el puente 20 el trabajo de la lista ~14 000 ciclos por imagen
+  (el siguiente en empezar 1 700, el recorrido 4 000, los inicios 2 600, los finales 900,
+  `co_run` 3 500, `co_sort` 1 200), los cambios de pila ~3 700.
 - **El haz.** La imagen empieza tras la parte de juego del fotograma (la espera de la build de
   128K, acortada por los sprites, `PIC_TOPW` (16 líneas) después), su primera línea ~16 700-35 700
   ciclos tras el INT; el haz lee la línea r en 14 340 + 224 r (la línea 16 en 17 924). Una línea
@@ -539,6 +555,16 @@ vacías. En blanco y negro (el papel del río blanco), el sonido del AY como en 
   Con las interrupciones apagadas en la imagen los INT dentro de ella se pierden: el juego ~35-43
   de sus fotogramas por segundo. El sonido (`ay_frame`, antes de la imagen) la hace empezar ~1 000
   ciclos después: ~7% más imágenes cortadas. Todo esto con los huecos de las líneas, antes del código de las líneas; con el código de las líneas el juego 49,1-49,6 de sus fotogramas por segundo, 25,7-27,1 imágenes (el arranque, los puentes 1 y 20).
+- **Sin espera tras una imagen.** Los datos de una imagen (`spr_tab`, `rd_top`: una copia para
+  dibujar, hecha por `display`; los fotogramas durante la imagen solo ejecutan `collide`) los
+  hace el fotograma del juego tras ella (`PIC_NEED`): una sola copia, leída mientras se dibuja
+  la imagen. Los fotogramas solo venían de las INT, así que cuando el fotograma de la última INT
+  ya había pasado m48 esperaba a la siguiente (~6 000 ciclos por imagen). Ahora m48 ejecuta ese
+  fotograma enseguida (ninguno pendiente, ninguno adelantado) y la INT siguiente no ejecuta
+  ninguno (`ih_ahead`): el juego como mucho un fotograma por delante de sus INT, tantos
+  fotogramas como INT (582 imágenes en 1 500 fotogramas en el puente 20, ahora 594). En las
+  pasadas cortas el juego parece más lento (48,3 en 1 500 fotogramas): la inicialización del
+  arranque, ~54 fotogramas, va con las interrupciones apagadas (PNMISS).
 - **Comprobada contra las imágenes del 128K** (`check48`): la pasada del 128K escribe las 144
   filas de cada imagen (el color de cada punto tal como se ve: la tinta donde un punto está
   encendido, el papel donde está apagado, ninguno en una celda cuya tinta es su papel) y su
