@@ -107,6 +107,8 @@ co_ent:	ld a,(co_ni)
 	ld l,(hl)
 	ld h,high spr_tab
 	ret
+co_sq:		ds 2 * CO_LN + 1		; (render48.asm's co_sort: the sprites by their first rows)
+	assert high co_sq == high $
 ih_sp:		dw 0			; the SP the INT came at, - 2 (its return address there)
 ih_cnt:		db 0			; the INTs
 ih_pend:	db 0			; the game's frames due (m48's lg48)

@@ -386,7 +386,7 @@ lt_install:
 	ifdef PN_48K
 CO_STK:		ds CO_SN * CO_SS
 CO_LST:		ds CO_LN
-co_tab:		ds 4 * CO_SN		; (main48.asm's co_mrow: those on by their places: the place, SP, the
+co_tab:		ds 4 * CO_SN + 1		; (main48.asm's co_mrow: those on by their places: the place, SP, the
 					; stack's bit)
 co_cnt:		ds 1			; (those in co_tab)
 co_ph:		ds 2			; (co_mrow's: the next in co_tab)
@@ -395,7 +395,9 @@ co_sched:	ds 2			; (its SP: int48.asm's co_yield, co_resume)
 co_ysp:		ds 2			; (the sprite's SP then, 0 at its end)
 co_n:		ds 1			; (CO_LST's)
 co_act:		ds 1			; (the sprites on: their bits)
-co_nx:		ds 1			; (the first row of the next to start, $FF none)
+co_qp:		ds 2			; (co_sq's: the next to start,
+co_nk:		ds 1			; its key,
+co_nkp:		ds 1			; its place)
 co_ni:		ds 1			; (its place in CO_LST)
 co_end:
 	assert high CO_STK == high $

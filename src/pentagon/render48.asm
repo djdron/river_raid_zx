@@ -90,11 +90,13 @@ img_clear:
 
 ; The lines' code's ring from its first place (the start)
 rv_init:
-	ld hl,co_tab			; (co_run's: no sprite on)
-	ld b,co_end - co_tab
+	ld hl,co_tab + 1		; (co_run's: no sprite on; co_tab's $FF)
+	ld b,co_end - co_tab - 1
 1:	ld (hl),0
 	inc hl
 	djnz 1B
+	ld a,$FF
+	ld (co_tab),a
 	ld hl,rv_regs
 	ld (cl_reg),hl
 	call cl_next
@@ -1057,6 +1059,7 @@ rv_draw:
 	inc a
 	ld a,l
 	call nz,.put
+	call co_sort
 	call co_run			; (main48.asm)
 	pop iy
 	pop ix
@@ -1129,47 +1132,86 @@ co_start:
 	ex de,hl
 	ld h,high spr_tab
 	jp spr_one
-; co_nx: the first row of the first on the list (CO_LST's: those on; started: $FF) by first rows
-; (SE_ROW's; the tank's, a row down: - 1; not above RV_TOP), $FF none; co_ni: where
-co_scan:
-	ld a,$FF
-	ld (co_nx),a
+; co_sq: CO_LST's sprites by their first rows' pairs (SE_ROW's | 1; the tank's, a row down: - 1;
+; not above RV_TOP), each the key and its place in CO_LST (insertion: those of a pair in CO_LST's
+; order), $FF after; co_qp: its first (co_mrow's: the next to start)
+co_sort:
+	ld hl,co_sq
+	ld (co_qp),hl
 	ld a,(co_n)
 	or a
-	ret z
+	jr z,.e
 	ld b,a
-	ld de,CO_LST
-1:	ld a,(de)
-	cp $FF
-	jr z,3F
-	ld l,a
+	ld c,low CO_LST
+.lp	push bc
+	ld l,c
+	ld h,high CO_LST
+	ld l,(hl)
 	ld h,high spr_tab
+	ld a,l
 	cp low se_tank
 	ld a,(hl)
-	jr nz,2F
+	jr nz,1F
 	dec a
-2:	cp RV_TOP
+1:	cp RV_TOP
 	jr nc,2F
 	ld a,RV_TOP
-2:	ld hl,co_nx
-	cp (hl)
-	jr nc,3F
-	ld (hl),a
-	ld a,e
-	ld (co_ni),a
-3:	inc e
-	djnz 1B
+2:	or 1
+	ld d,a				; D: its key, E: its place
+	ld e,c
+	ld hl,(co_qp)
+3:	ld a,l				; those after it up
+	cp low co_sq
+	jr z,4F
+	dec l
+	dec l
+	ld a,(hl)
+	cp d
+	jr z,5F
+	jr c,5F
+	ld b,a
+	inc l
+	ld c,(hl)
+	inc l
+	ld (hl),b
+	inc l
+	ld (hl),c
+	dec l
+	dec l
+	dec l
+	jr 3B
+5:	inc l
+	inc l
+4:	ld (hl),d
+	inc l
+	ld (hl),e
+	ld hl,(co_qp)
+	inc l
+	inc l
+	ld (co_qp),hl
+	pop bc
+	inc c
+	djnz .lp
+.e	ld hl,(co_qp)
+	ld (hl),$FF
+	ld hl,co_sq
+	ld (co_qp),hl
+	ld a,(hl)
+	ld (co_nk),a
+	inc l
+	ld a,(hl)
+	ld (co_nkp),a
 	ret
 ; The sprites' rows on co_run's 2 rows (co_y1: the second), in CO_LST's order (rv_draw's:
-; spr_tab's, as the 128K's and main's: the later on top): those on (co_tab, by their places: HL
-; walks it), each its rows (co_resume), those starting in them (co_nx's, waited ones too) among
-; them, their first rows (co_start); C: K, the next to start's place if its first row is not
-; below and a stack is free, else $FF
+; spr_tab's, as the 128K's and main's: the later on top): those on (co_tab, by their places, $FF
+; after: HL walks it), each its rows (co_resume), those starting in them (co_sq's from co_qp,
+; waited ones too) among them, their first rows (co_start); C: K, the next to start's place if
+; its first row is not below and a stack is free, else $FF
 co_mrow:
 	ld hl,co_tab
 .m	ld a,(co_y1)
 	ld b,a
-	ld a,(co_nx)
+	ld a,(co_nk)			; (the next to start's key)
 	ld c,$FF
 	cp b
 	jr z,1F
@@ -1177,15 +1219,9 @@ co_mrow:
 1:	ld a,(co_act)
 	cp (1 << CO_SN) - 1
 	jr z,.rs
-	ld a,(co_ni)
+	ld a,(co_nkp)			; (its place)
 	ld c,a
-.rs	ld a,(co_cnt)			; those on before K, their rows
-	add a,a
-	add a,a
-	add a,low co_tab
-	cp l
-	jr z,.st
-	ld a,c
+.rs	ld a,c				; those on before K, their rows ($FF after: none)
 	cp (hl)
 	jr c,.st
 	jr z,.st
@@ -1210,7 +1246,8 @@ co_mrow:
 	inc l
 	inc l
 	jr .rs
-.off	push hl				; its end: its stack free, those after it down
+.off	push bc				; its end: its stack free, those after it down ($FF too)
+	push hl
 	inc l
 	inc l
 	inc l
@@ -1225,27 +1262,25 @@ co_mrow:
 	ld (co_cnt),a
 	add a,a
 	add a,a
-	add a,low co_tab
+	add a,low co_tab + 1
 	pop de
 	sub e
-	jr z,1F
-	push bc
 	ld c,a
 	ld b,0
-	ld l,e
-	inc l
-	inc l
-	inc l
-	inc l
+	ld h,d
+	ld a,e
+	add a,4
+	ld l,a
 	push de
 	ldir
 	pop hl
 	pop bc
 	jr .rs
-1:	ex de,hl
-	jr .rs
-.st	inc c				; K's: a stack (C its bit, DE its top)
+.st	ld a,c				; K's: a stack (C its bit, DE its top)
+	inc a
 	ret z
+	ld a,c
+	ld (co_ni),a
 	ld (co_ph),hl
 	ld a,(co_act)
 	ld b,a
@@ -1268,17 +1303,14 @@ co_mrow:
 	ld a,d
 	or e
 	jr z,.dn
-	push de				; on: into co_tab at HL (those from it up)
+	push de				; on: into co_tab at HL (those from it up, $FF too)
 	ld a,(co_cnt)
-	inc a
-	ld (co_cnt),a
 	add a,a
 	add a,a
-	add a,low co_tab - 5
+	add a,low co_tab
 	ld e,a
 	sub l
 	inc a
-	jr z,3F
 	push bc
 	ld c,a
 	ld b,0
@@ -1289,8 +1321,10 @@ co_mrow:
 	ld d,h
 	lddr
 	pop bc
+	ld hl,co_cnt
+	inc (hl)
 	ld hl,(co_ph)
-3:	ld a,(co_ni)
+	ld a,(co_ni)
 	ld (hl),a
 	inc l
 	pop de
@@ -1303,13 +1337,17 @@ co_mrow:
 	ld a,(co_act)
 	or c
 	ld (co_act),a
-.dn	push hl
-	ld a,(co_ni)			; started: off the list
-	ld l,a
-	ld h,high CO_LST
-	ld (hl),$FF
-	call co_scan
-	pop hl
+.dn	ex de,hl			; started: the next
+	ld hl,(co_qp)
+	inc l
+	inc l
+	ld (co_qp),hl
+	ld a,(hl)
+	ld (co_nk),a
+	inc l
+	ld a,(hl)
+	ld (co_nkp),a
+	ex de,hl
 	jp .m
 
 ; The river's rows from rv_r1 to A (none: A not past it), each its line's code (ln_lo, ln_hi:
