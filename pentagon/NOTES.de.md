@@ -482,26 +482,29 @@ der Sprites in `dh_lists` ausgerollt.
 
 ## Der Build für den ZX Spectrum 48K (in Arbeit)
 `BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`; `make z48`,
-`make tap48`): die Sprites des Turbo-Builds (unverschoben, beim Zeichnen verschoben) und der eine
-Bildschirm des 128K-Builds, in 48K ohne Paging: die Bänke 5, 2 und 0 fest, die `BANK`-Makros leer.
-Schwarzweiß (das Papier des Flusses weiß), der Ton des AY wie auf dem 128K.
+`make tap48`): die Sprites des Turbo-Builds (unverschoben, beim Zeichnen verschoben) und der
+eine Bildschirm des 128K-Builds, in 48K ohne Paging: die Bänke 5, 2 und 0 fest, die
+`BANK`-Makros leer. In Farbe wie auf dem 128K (die Attribute in Blöcken zu 8 Zeilen:
+`colour48.asm`; C schwarzweiß, das Papier des Flusses weiß), der Ton des AY wie auf dem 128K.
 
 - **Speicher.** Die Seite $8000 hält das Programm (`render48.asm`, `panel_put.asm`,
   `spr_plain.asm`, der späte Code), die Karten der Objekte, die IM-2-Tabelle, die Bilder der
   Sprites (`u1`, `u2`, `u4`, `ppl`, `pmis`, die Frames des Panzers); Bank 0 das Spiel. Doppelt
-  gehaltene Daten fielen weg: die ungeraden Zeilen des Flugzeugs (es ist immer gerade), die Zeilen
-  des Panzers (im Bildschirm für `tk_make` gebaut), der Überhang der Frames des Panzers (77
-  Zeilen), `sx_dot` (aus `rl_dots` berechnet: `sx_get`), die Ausrichtungslücke der IM-2-Tabelle.
-  Der Ton des AY (~1 000 Bytes: sein Code ~530, `ay_fpal` 256, der Code des Rauschens 168) kam
-  zurück, als der Ring 16 Slots weniger brauchte (unten): `ay_fpal` in den unteren Variablen, der
-  Code des Rauschens dahinter ($5EC0, von `start` dorthin kopiert; der Platz des Stacks 128 Bytes,
-  64 die meisten gesehenen: PNSPLOW, PNFREE), `ay_fntsc` (nicht benutzt) über den Slots bei $5B00
-  gebaut, bevor es sie gibt. Danach frei: 13 Bytes und ein Slot. Die in den langen Läufen nie
-  beschriebenen Stücke des Atari-RAMs (PNFREE: $60CC-$60FF, $64C6-$64FF, $6557-$65FF,
-  $7040-$70FE) halten 8 Slots, `rq` und seine Variablen; `start_attract` löscht die Seiten $6000,
-  $6500 und $7000 (`clear_atari_vars`, die des Panels) vor `spans_clear`, also darf nichts, was
-  dort liegt, danach noch gebraucht werden (der Code des Rauschens ging dort verloren). Noch keine
-  Farben: sie brauchen ~660 Bytes mehr.
+  gehaltene Daten fielen weg: die ungeraden Zeilen des Flugzeugs (es ist immer gerade), die
+  Zeilen des Panzers (im Bildschirm für `tk_make` gebaut), der Überhang der Frames des Panzers
+  (77 Zeilen), `sx_dot` (aus `rl_dots` berechnet: `sx_get`), die Ausrichtungslücke der
+  IM-2-Tabelle. Der Ton des AY (~1 000 Bytes: sein Code ~530, `ay_fpal` 256, der Code des
+  Rauschens 168) kam zurück, als der Ring 16 Slots weniger brauchte (unten): `ay_fpal` in den
+  unteren Variablen, der Code des Rauschens dahinter ($5EC0, von `start` dorthin kopiert; der
+  Platz des Stacks 128 Bytes, 64 die meisten gesehenen: PNSPLOW, PNFREE), `ay_fntsc` (nicht
+  benutzt) über den Slots bei $5B00 gebaut, bevor es sie gibt. Danach frei: 13 Bytes und ein
+  Slot. Die in den langen Läufen nie beschriebenen Stücke des Atari-RAMs (PNFREE: $60CC-$60FF,
+  $64C6-$64FF, $6557-$65FF, $7040-$70FE) halten 8 Slots, `rq` und seine Variablen;
+  `start_attract` löscht die Seiten $6000, $6500 und $7000 (`clear_atari_vars`, die des Panels)
+  vor `spans_clear`, also darf nichts, was dort liegt, danach noch gebraucht werden (der Code
+  des Rauschens ging dort verloren). Der Code der Farben (`colour48.asm`, mit dem von
+  `main48.asm`) wird beim Start in die Daten der Cartridge kopiert, die das Spiel nie liest
+  ($B500-$B7F3), ihre Tabelle `AK` bei $B800.
 - **Das Bild.** Ein Ring des Codes der Zeilen, wie auf dem 128K, aber kürzer (`cl_gen`, aus
   `rl_buf` nach `rl_draw` und `pd_put`): von rechts 15 `PUSH`, dann `JP (IY)`; $0000 per
   `PUSH AF`, $FFFF per `PUSH BC` (AF, BC so, solange das Bild gezeichnet wird), das erste andere

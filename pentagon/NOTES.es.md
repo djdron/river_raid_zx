@@ -480,26 +480,28 @@ los sprites en `dh_lists` desenrollados.
 
 ## La compilación para el ZX Spectrum 48K (en marcha)
 `BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`; `make z48`,
-`make tap48`): los sprites de la build turbo (sin desplazar, desplazados al dibujarlos) y la única
-pantalla de la build de 128K, en 48K sin paginación: los bancos 5, 2 y 0 fijos, las macros `BANK`
-vacías. En blanco y negro (el papel del río blanco), el sonido del AY como en el 128K.
+`make tap48`): los sprites de la build turbo (sin desplazar, desplazados al dibujarlos) y la
+única pantalla de la build de 128K, en 48K sin paginación: los bancos 5, 2 y 0 fijos, las macros
+`BANK` vacías. En color como en el 128K (los atributos por bloques de 8 líneas: `colour48.asm`;
+C en blanco y negro, el papel del río blanco), el sonido del AY como en el 128K.
 
 - **Memoria.** La página $8000 guarda el programa (`render48.asm`, `panel_put.asm`,
-  `spr_plain.asm`, el código tardío), los mapas de los objetos, la tabla IM 2, las imágenes de los
-  sprites (`u1`, `u2`, `u4`, `ppl`, `pmis`, los fotogramas del tanque); el banco 0 el juego. Se
-  fueron los datos guardados dos veces: las líneas impares del avión (siempre es par), las líneas
-  del tanque (construidas en la pantalla para `tk_make`), el margen de los fotogramas del tanque (77
-  líneas), `sx_dot` (calculado desde `rl_dots`: `sx_get`), el hueco de alineación de la tabla IM 2.
-  El sonido del AY (~1 000 bytes: su código ~530, `ay_fpal` 256, el código del ruido 168) volvió
-  cuando el anillo necesitó 16 casillas menos (abajo): `ay_fpal` en las variables bajas, el código
-  del ruido tras ellas ($5EC0, copiado allí por `start`; el sitio de la pila 128 bytes, 64 lo más
-  visto: PNSPLOW, PNFREE), `ay_fntsc` (no se usa) hecha sobre las casillas de $5B00 antes de que
-  existan. Libre después: 13 bytes y una casilla. Los trozos de la RAM del Atari nunca escritos en
-  las ejecuciones largas (PNFREE: $60CC-$60FF, $64C6-$64FF, $6557-$65FF, $7040-$70FE) guardan 8
-  casillas, `rq` y sus variables; `start_attract` borra las páginas $6000, $6500 y $7000
-  (`clear_atari_vars`, la del panel) antes de `spans_clear`, así que nada de lo que esté allí puede
-  hacer falta después (el código del ruido allí se perdía). Sin colores aún: necesitan ~660 bytes
-  más.
+  `spr_plain.asm`, el código tardío), los mapas de los objetos, la tabla IM 2, las imágenes de
+  los sprites (`u1`, `u2`, `u4`, `ppl`, `pmis`, los fotogramas del tanque); el banco 0 el juego.
+  Se fueron los datos guardados dos veces: las líneas impares del avión (siempre es par), las
+  líneas del tanque (construidas en la pantalla para `tk_make`), el margen de los fotogramas del
+  tanque (77 líneas), `sx_dot` (calculado desde `rl_dots`: `sx_get`), el hueco de alineación de
+  la tabla IM 2. El sonido del AY (~1 000 bytes: su código ~530, `ay_fpal` 256, el código del
+  ruido 168) volvió cuando el anillo necesitó 16 casillas menos (abajo): `ay_fpal` en las
+  variables bajas, el código del ruido tras ellas ($5EC0, copiado allí por `start`; el sitio de
+  la pila 128 bytes, 64 lo más visto: PNSPLOW, PNFREE), `ay_fntsc` (no se usa) hecha sobre las
+  casillas de $5B00 antes de que existan. Libre después: 13 bytes y una casilla. Los trozos de
+  la RAM del Atari nunca escritos en las ejecuciones largas (PNFREE: $60CC-$60FF, $64C6-$64FF,
+  $6557-$65FF, $7040-$70FE) guardan 8 casillas, `rq` y sus variables; `start_attract` borra las
+  páginas $6000, $6500 y $7000 (`clear_atari_vars`, la del panel) antes de `spans_clear`, así
+  que nada de lo que esté allí puede hacer falta después (el código del ruido allí se perdía).
+  El código de los colores (`colour48.asm`, con el de `main48.asm`) se copia al arrancar en los
+  datos del cartucho que el juego nunca lee ($B500-$B7F3), su tabla `AK` en $B800.
 - **La imagen.** Un anillo del código de las líneas, como en el 128K pero más corto (`cl_gen`,
   desde `rl_buf` tras `rl_draw` y `pd_put`): desde la derecha 15 `PUSH`, luego `JP (IY)`; $0000
   con `PUSH AF`, $FFFF con `PUSH BC` (AF, BC así mientras se dibuja la imagen), la primera otra

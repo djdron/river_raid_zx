@@ -439,23 +439,25 @@ linii koloru przez DJNZ; końce sprite'ów w `dh_lists` rozwinięte.
 ## Wersja na ZX Spectrum 48K (w toku)
 `BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`; `make z48`,
 `make tap48`): duszki wersji turbo (nieprzesunięte, przesuwane przy rysowaniu) i jeden ekran
-wersji 128K, w 48K bez przełączania banków: banki 5, 2 i 0 na stałe, makra `BANK` puste.
-Czarno-biała (papier rzeki biały), dźwięk AY jak na 128K.
+wersji 128K, w 48K bez przełączania banków: banki 5, 2 i 0 na stałe, makra `BANK` puste. W
+kolorze jak na 128K (atrybuty blokami po 8 linii: `colour48.asm`; C czarno-biała, papier rzeki
+biały), dźwięk AY jak na 128K.
 
 - **Pamięć.** Strona $8000 trzyma program (`render48.asm`, `panel_put.asm`, `spr_plain.asm`,
-  późny kod), mapy obiektów, tablicę IM 2, obrazy duszków (`u1`, `u2`, `u4`, `ppl`, `pmis`, klatki
-  czołgu); bank 0 grę. Odpadły dane trzymane podwójnie: nieparzyste linie samolotu (jest zawsze
-  parzysty), linie czołgu (budowane w ekranie dla `tk_make`), zapas klatek czołgu (77 linii),
-  `sx_dot` (liczone z `rl_dots`: `sx_get`), dziura wyrównania tablicy IM 2. Dźwięk AY (~1 000
-  bajtów: kod ~530, `ay_fpal` 256, kod szumu 168) wrócił, gdy pierścień potrzebował 16 slotów mniej
-  (niżej): `ay_fpal` w dolnych zmiennych, kod szumu za nimi ($5EC0, kopiowany tam przez `start`;
-  miejsce stosu 128 bajtów, najwięcej widziane 64: PNSPLOW, PNFREE), `ay_fntsc` (nieużywane)
-  budowane na slotach $5B00, zanim one powstaną. Potem wolne: 13 bajtów i slot. Kawałki RAM Atari,
-  w które w długich przebiegach nic nie zapisano (PNFREE: $60CC-$60FF, $64C6-$64FF, $6557-$65FF,
-  $7040-$70FE), trzymają 8 slotów, `rq` i jego zmienne; `start_attract` czyści strony $6000, $6500
-  i $7000 (`clear_atari_vars`, stronę panelu) przed `spans_clear`, więc nic, co tam leży, nie może
-  być potem potrzebne (kod szumu tam przepadał). Kolorów jeszcze nie ma: potrzebują ~660 bajtów
-  więcej.
+  późny kod), mapy obiektów, tablicę IM 2, obrazy duszków (`u1`, `u2`, `u4`, `ppl`, `pmis`,
+  klatki czołgu); bank 0 grę. Odpadły dane trzymane podwójnie: nieparzyste linie samolotu (jest
+  zawsze parzysty), linie czołgu (budowane w ekranie dla `tk_make`), zapas klatek czołgu (77
+  linii), `sx_dot` (liczone z `rl_dots`: `sx_get`), dziura wyrównania tablicy IM 2. Dźwięk AY
+  (~1 000 bajtów: kod ~530, `ay_fpal` 256, kod szumu 168) wrócił, gdy pierścień potrzebował 16
+  slotów mniej (niżej): `ay_fpal` w dolnych zmiennych, kod szumu za nimi ($5EC0, kopiowany tam
+  przez `start`; miejsce stosu 128 bajtów, najwięcej widziane 64: PNSPLOW, PNFREE), `ay_fntsc`
+  (nieużywane) budowane na slotach $5B00, zanim one powstaną. Potem wolne: 13 bajtów i slot.
+  Kawałki RAM Atari, w które w długich przebiegach nic nie zapisano (PNFREE: $60CC-$60FF,
+  $64C6-$64FF, $6557-$65FF, $7040-$70FE), trzymają 8 slotów, `rq` i jego zmienne;
+  `start_attract` czyści strony $6000, $6500 i $7000 (`clear_atari_vars`, stronę panelu) przed
+  `spans_clear`, więc nic, co tam leży, nie może być potem potrzebne (kod szumu tam przepadał).
+  Kod kolorów (`colour48.asm`, razem z kodem `main48.asm`) jest kopiowany przy starcie do danych
+  kartridża, których gra nie czyta ($B500-$B7F3), ich tablica `AK` pod $B800.
 - **Obraz.** Pierścień kodu linii, jak na 128K, ale krótszy (`cl_gen`, z `rl_buf` po `rl_draw` i
   `pd_put`): od prawej 15 `PUSH`, potem `JP (IY)`; $0000 przez `PUSH AF`, $FFFF przez `PUSH BC`
   (AF, BC takie, dopóki obraz jest rysowany), pierwsze inne słowo linii raz w DE i `PUSH DE`,

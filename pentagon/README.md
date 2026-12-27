@@ -29,17 +29,18 @@ beam. The cartridge goes on the tape after the game as a CODE file (`tools/rom2t
 `tools/rom2trd.py` puts it on a disk).
 
 A third build, for the ZX Spectrum 48K, is under way (work in progress): `river_raid48.tap`
-(`make tap48`), black and white, with the AY's sound where there is one. `LOAD ""` loads it, and
-it asks for the cartridge on the tape after it, as the 128K's does. With no paging and one
-screen it draws each picture again from a ring of the river lines' code (each line made once
-into code that pushes it, shorter than the 128K's: the commonest words in registers), behind the
-beam, two rows at a time, each sprite's two rows right after the river's (each sprite on its own
-small stack), so a sprite never flickers in pieces: the beam can catch at most two of its rows
-missing (about one row a picture, for a frame). The river's top 16 rows stay black (as in colour
-on the 128K), each line made as it comes to row 16. A picture is longer than a frame, so the
-bottom rows are sometimes shown a frame late; the game keeps nearly the Atari's speed: 49.5-49.6
-of its frames a second, 20.4, 16.5, 14.9 and 12.5 pictures (the start, the made-up player from
-bridges 1, 20 and 50; [NOTES.md](NOTES.md), *The ZX Spectrum 48K build*).
+(`make tap48`), in colour (by the attributes; C black and white), with the AY's sound where
+there is one. `LOAD ""` loads it, and it asks for the cartridge on the tape after it, as the
+128K's does. With no paging and one screen it draws each picture again from a ring of the river
+lines' code (each line made once into code that pushes it, shorter than the 128K's: the
+commonest words in registers), behind the beam, two rows at a time, each sprite's two rows right
+after the river's (each sprite on its own small stack), so a sprite never flickers in pieces:
+the beam can catch at most two of its rows missing (about one row a picture, for a frame). The
+river's top 16 rows stay black (as in colour on the 128K), each line made as it comes to row 16.
+A picture is longer than a frame, so the bottom rows are sometimes shown a frame late; the game
+keeps nearly the Atari's speed: 49.5-49.6 of its frames a second, 20.4, 16.5, 14.9 and 12.5
+pictures (the start, the made-up player from bridges 1, 20 and 50; [NOTES.md](NOTES.md), *The ZX
+Spectrum 48K build*).
 
 How it is done and what was found, with numbers: [NOTES.md](NOTES.md). The source routine by
 routine: [CODE.md](CODE.md). How the game works on all the machines, for everyone:

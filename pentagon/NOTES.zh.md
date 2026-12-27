@@ -248,9 +248,9 @@ Scorpion ZS 256 Turbo+（`PNMACHINE=SCORPTP`）：每帧 316 行，INT 之后 14
 此后：装饰的行叠加到河岸图案上保存并用 LDI 复制，下一个按上一个的位置找到，旁边的河岸段不调用；水的字是 `PUSH AF`（0）；面板的数字先和屏幕上已有的比较；颜色行的循环用 DJNZ；`dh_lists` 中精灵的尾部展开。
 
 ## ZX Spectrum 48K 构建（进行中）
-`BUILD_48K`（`cfg.inc`：`PN_48K`、`PN_ONE_SCREEN`、`PN_SPR_PLAIN`、`PN_DECO_PLAIN`；`make z48`、`make tap48`）：加速构建的精灵（不预先移位，画时移位）和 128K 构建的单屏幕，放进没有分页的 48K：bank 5、2、0 固定，`BANK` 宏为空。黑白（河流的底色为白），AY 的声音和 128K 上一样。
+`BUILD_48K`（`cfg.inc`：`PN_48K`、`PN_ONE_SCREEN`、`PN_SPR_PLAIN`、`PN_DECO_PLAIN`；`make z48`、`make tap48`）：加速构建的精灵（不预先移位，画时移位）和 128K 构建的单屏幕，放进没有分页的 48K：bank 5、2、0 固定，`BANK` 宏为空。与 128K 一样是彩色（属性按 8 行一块：`colour48.asm`；C 切换黑白，河流的底色为白），AY 的声音和 128K 上一样。
 
-- **内存。** $8000 页放程序（`render48.asm`、`panel_put.asm`、`spr_plain.asm`、后期代码）、物体的映射、IM 2 表、精灵的画面（`u1`、`u2`、`u4`、`ppl`、`pmis`、坦克的帧）；bank 0 放游戏。去掉了保存两份的数据：飞机的奇数行（它总在偶数位置）、坦克的行（为 `tk_make` 在屏幕中构建）、坦克帧的富余（77 行）、`sx_dot`（由 `rl_dots` 算出：`sx_get`）、IM 2 表的对齐空隙。AY 的声音（约 1 000 字节：代码约 530，`ay_fpal` 256，噪声的代码 168）在环少需要 16 个槽之后回来了（见下）：`ay_fpal` 在低端变量里，噪声的代码在它们后面（$5EC0，由 `start` 复制过去；栈的空间 128 字节，见到的最深 64：PNSPLOW、PNFREE），不使用的 `ay_fntsc` 在 $5B00 的槽还不存在时做在那里。之后空闲：13 字节和一个槽。长时间运行中从未被写过的 Atari RAM 片段（PNFREE：$60CC-$60FF、$64C6-$64FF、$6557-$65FF、$7040-$70FE）放 8 个槽、`rq` 及其变量；`start_attract` 在 `spans_clear` 之前清掉 $6000、$6500 和 $7000 页（`clear_atari_vars`，面板那页），所以放在那里的东西之后都不能再需要（噪声的代码放在那里时被清掉了）。还没有颜色：还需要约 660 字节。
+- **内存。** $8000 页放程序（`render48.asm`、`panel_put.asm`、`spr_plain.asm`、后期代码）、物体的映射、IM 2 表、精灵的画面（`u1`、`u2`、`u4`、`ppl`、`pmis`、坦克的帧）；bank 0 放游戏。去掉了保存两份的数据：飞机的奇数行（它总在偶数位置）、坦克的行（为 `tk_make` 在屏幕中构建）、坦克帧的富余（77 行）、`sx_dot`（由 `rl_dots` 算出：`sx_get`）、IM 2 表的对齐空隙。AY 的声音（约 1 000 字节：代码约 530，`ay_fpal` 256，噪声的代码 168）在环少需要 16 个槽之后回来了（见下）：`ay_fpal` 在低端变量里，噪声的代码在它们后面（$5EC0，由 `start` 复制过去；栈的空间 128 字节，见到的最深 64：PNSPLOW、PNFREE），不使用的 `ay_fntsc` 在 $5B00 的槽还不存在时做在那里。之后空闲：13 字节和一个槽。长时间运行中从未被写过的 Atari RAM 片段（PNFREE：$60CC-$60FF、$64C6-$64FF、$6557-$65FF、$7040-$70FE）放 8 个槽、`rq` 及其变量；`start_attract` 在 `spans_clear` 之前清掉 $6000、$6500 和 $7000 页（`clear_atari_vars`，面板那页），所以放在那里的东西之后都不能再需要（噪声的代码放在那里时被清掉了）。颜色的代码（`colour48.asm`，连同 `main48.asm` 的）在启动时复制到游戏从不读取的卡带数据中（$B500-$B7F3），它的表 `AK` 在 $B800。
 - **画面。** 各行代码的环，与 128K 相同但更短（`cl_gen`，在 `rl_draw` 和 `pd_put` 之后从
   `rl_buf` 生成）：从右起 15 个 `PUSH`，然后 `JP (IY)`；$0000 用 `PUSH AF`，$FFFF 用 `PUSH BC`（
   画画面时 AF、BC 就是这些值），这一行第一个其他的字一次放进 DE 再 `PUSH DE`，其余经

@@ -20,7 +20,7 @@ della cartuccia.
 |---|---|---|---|---|
 | File | `river_raid.nex` (aperto dal Browser) | `river_raid.spg` (avviato da Wild Commander) | `river_raid.scl`, un disco TR-DOS (`RUN "RIVERRAI"`); `river_raid.tap` sul 128K (Tape Loader); entrambi contengono la build 128K e la build turbo, sceglie un test di velocità | `river_raid48.tap` (`LOAD ""`) |
 | La ROM | `River_Raid.rom` nella stessa cartella del .nex | `River_Raid.rom` ovunque sulla scheda SD (FAT16/32) | `RIVERRAI.D` sul disco nell'unità A o B; sul nastro, un file CODE dopo il gioco | sul nastro, un file CODE dopo il gioco |
-| Il fiume | Layer 2, i punti della riva di ogni riga disegnati con la voce del loro colore (una palette) | la modalità a 16 colori con scorrimento hardware, i punti della riva di ogni riga disegnati con la voce del loro colore (una palette) | lo schermo dello Spectrum, a colori con gli attributi (o in bianco e nero, C): ogni riga trasformata una volta in codice che la scrive; un'immagine ogni 2 fotogrammi (3 finché 2 non bastano), disegnata dietro il raggio; nella build turbo a ogni frame, nello schermo non mostrato | lo schermo dello Spectrum, in bianco e nero: ogni linea trasformata una volta in codice che la spinge (più corto di quello del 128K), ogni immagine ridisegnata dietro il pennello, le righe di ogni sprite due alla volta subito dopo quelle del fiume |
+| Il fiume | Layer 2, i punti della riva di ogni riga disegnati con la voce del loro colore (una palette) | la modalità a 16 colori con scorrimento hardware, i punti della riva di ogni riga disegnati con la voce del loro colore (una palette) | lo schermo dello Spectrum, a colori con gli attributi (o in bianco e nero, C): ogni riga trasformata una volta in codice che la scrive; un'immagine ogni 2 fotogrammi (3 finché 2 non bastano), disegnata dietro il raggio; nella build turbo a ogni frame, nello schermo non mostrato | lo schermo dello Spectrum, a colori con i suoi attributi (o in bianco e nero, C): ogni linea trasformata una volta in codice che la spinge (più corto di quello del 128K), ogni immagine ridisegnata dietro il pennello, le righe di ogni sprite due alla volta subito dopo quelle del fiume |
 | Nemici, aereo, missili | sprite | sprite | disegnati sopra il fiume (le loro immagini fatte all'avvio; la build 128K le fa già spostate, la build turbo le sposta mentre disegna) | disegnati sopra il fiume, spostati mentre si disegnano (come nella build turbo) |
 | Pannello, scritta scorrevole | la tilemap | il livello di tile 1 (come la tilemap del Next), sprite | i caratteri del pannello; niente scritta scorrevole né logo | i caratteri del pannello |
 | Il suono | POKEY emulato dal programma nel DAC (zxnDMA), i toni puri sull'AY | i toni puri sugli AY, il resto (rumore, esplosioni, il missile) su una General Sound, se c'è (POKEY emulato dallo Z80 della scheda), altrimenti sul Covox (dalla CPU principale, come sulla scheda); mono | tutto sull'AY: i toni puri, i rumori con il rumore dell'AY attraverso un tono basso | tutto sull'AY, come il 128K (dove c'è) |
@@ -34,7 +34,7 @@ armati, i missili degli elicotteri, i ponti, il punteggio, le vite, il record, l
 pannello; sul Next e su TS-Conf anche la scritta scorrevole con il logo arcobaleno. Tutti e tre
 sono a colori e suonano tutti i suoni. Nessuno è ancora stato provato su hardware reale: tutti sono verificati
 sull'emulatore [Xpeccy+](https://github.com/dotkoval/xpeccy-plus) (i suoi core Next, TSConf e
-Pentagon). La build 48K (nel port Pentagon, in lavorazione) è in bianco e nero.
+Pentagon).
 
 ## Dove trovarlo
 

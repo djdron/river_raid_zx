@@ -433,23 +433,26 @@ the colours' rows' loop by DJNZ; `dh_lists`' sprites' ends unrolled.
 ## The ZX Spectrum 48K build (work in progress)
 `BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`; `make z48`,
 `make tap48`): the turbo build's sprites (unmoved, moved while drawn) and the 128K build's one
-screen, in 48K with no paging: banks 5, 2 and 0 for good, the `BANK` macros empty. Black and
-white (the river's paper white), the AY's sound as on the 128K.
+screen, in 48K with no paging: banks 5, 2 and 0 for good, the `BANK` macros empty. In colour as
+on the 128K (the attributes by blocks of 8 lines: `colour48.asm`; C black and white, the river's
+paper white), the AY's sound as on the 128K.
 
-- **Memory.** The page $8000 holds the program (`render48.asm`, `panel_put.asm`, `spr_plain.asm`,
-  the late code), the objects' maps, the IM 2 table, the sprites' pictures (`u1`, `u2`, `u4`,
-  `ppl`, `pmis`, the tank's frames); bank 0 the game. Data kept twice went: the plane's odd rows
-  (it is always even), the tank's rows (built in the screen for `tk_make`), the slack of the
-  tank's frames (77 rows), `sx_dot` (worked out from `rl_dots`: `sx_get`), the IM 2 table's
-  alignment gap. The AY's sound (~1 000 bytes: its code ~530, `ay_fpal` 256, the noise's code
-  168) came back when the ring needed 16 slots fewer (below): `ay_fpal` in the low variables,
-  the noise's code past them ($5EC0, copied there by `start`; the stack's room 128 bytes, 64 the
-  most seen: PNSPLOW, PNFREE), `ay_fntsc` (not used) made over the $5B00 slots before they are.
-  Free after it: 13 bytes and a slot. The Atari's RAM's bits never written in the long runs
-  (PNFREE: $60CC-$60FF, $64C6-$64FF, $6557-$65FF, $7040-$70FE) hold 8 slots, `rq` and its
-  variables; `start_attract` clears the pages $6000, $6500 and $7000 (`clear_atari_vars`, the
-  panel's), before `spans_clear`, so nothing kept there may be needed after it (the AY's noise's
-  code there was lost). No colours yet: they need ~660 bytes more.
+- **Memory.** The page $8000 holds the program (`render48.asm`, `panel_put.asm`,
+  `spr_plain.asm`, the late code), the objects' maps, the IM 2 table, the sprites' pictures
+  (`u1`, `u2`, `u4`, `ppl`, `pmis`, the tank's frames); bank 0 the game. Data kept twice went:
+  the plane's odd rows (it is always even), the tank's rows (built in the screen for `tk_make`),
+  the slack of the tank's frames (77 rows), `sx_dot` (worked out from `rl_dots`: `sx_get`), the
+  IM 2 table's alignment gap. The AY's sound (~1 000 bytes: its code ~530, `ay_fpal` 256, the
+  noise's code 168) came back when the ring needed 16 slots fewer (below): `ay_fpal` in the low
+  variables, the noise's code past them ($5EC0, copied there by `start`; the stack's room 128
+  bytes, 64 the most seen: PNSPLOW, PNFREE), `ay_fntsc` (not used) made over the $5B00 slots
+  before they are. Free after it: 13 bytes and a slot. The Atari's RAM's bits never written in
+  the long runs (PNFREE: $60CC-$60FF, $64C6-$64FF, $6557-$65FF, $7040-$70FE) hold 8 slots, `rq`
+  and its variables; `start_attract` clears the pages $6000, $6500 and $7000
+  (`clear_atari_vars`, the panel's), before `spans_clear`, so nothing kept there may be needed
+  after it (the AY's noise's code there was lost). The colours' code (`colour48.asm`, with
+  `main48.asm`'s) is copied at the start into the cartridge's data the game never reads
+  ($B500-$B7F3), their table `AK` at $B800.
 - **The picture.** A ring of the lines' code, as on the 128K but shorter (`cl_gen`, from
   `rl_buf` after `rl_draw` and `pd_put`): from the right 15 `PUSH`es, then `JP (IY)`; $0000 by
   `PUSH AF`, $FFFF by `PUSH BC` (AF, BC so while the picture is drawn), the line's first other

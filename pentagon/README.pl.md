@@ -27,18 +27,18 @@ Wersja 128K przy starcie rozpoznaje maszynę po długości ramki i rysuje obraz 
 promienia. Kartridż idzie na taśmę po grze jako plik CODE (`tools/rom2tap.py` go dopisuje;
 `tools/rom2trd.py` kładzie go na dysk).
 
-Trzecia wersja, dla ZX Spectrum 48K, jest w toku: `river_raid48.tap` (`make tap48`),
-czarno-biała, z dźwiękiem AY, gdzie jest. `LOAD ""` ją wczytuje, a ona prosi o kartridż na
-taśmie za nią, jak wersja 128K. Bez stronicowania i z jednym ekranem rysuje każdy obraz od nowa
-z pierścienia kodu linii rzeki (każda linia raz zamieniona na kod, który ją wypycha, krótszy niż
-w 128K: najczęstsze słowa w rejestrach), za promieniem, po dwa wiersze, dwa wiersze każdego
-sprite'a zaraz po wierszach rzeki (każdy sprite na własnym małym stosie), więc sprite nigdy nie
-migocze kawałkami: promień może złapać bez niego najwyżej dwa jego wiersze (około jednego
-wiersza na obraz, na ramkę). Górne 16 wierszy rzeki zostaje czarnych (jak w kolorze na 128K),
-każda linia jest robiona, gdy dochodzi do wiersza 16. Obraz jest dłuższy niż ramka, więc dolne
-wiersze czasem pokazują się ramkę później; gra trzyma prawie szybkość Atari: 49,5–49,6 swoich
-ramek na sekundę, 20,4, 16,5, 14,9 i 12,5 obrazu (start, wymyślony gracz od mostów 1, 20 i 50;
-[NOTES.pl.md](NOTES.pl.md), *Wersja na ZX Spectrum 48K*).
+Trzecia wersja, dla ZX Spectrum 48K, jest w toku: `river_raid48.tap` (`make tap48`), kolorowa
+(atrybutami; C czarno-biała), z dźwiękiem AY, gdzie jest. `LOAD ""` ją wczytuje, a ona prosi o
+kartridż na taśmie za nią, jak wersja 128K. Bez stronicowania i z jednym ekranem rysuje każdy
+obraz od nowa z pierścienia kodu linii rzeki (każda linia raz zamieniona na kod, który ją
+wypycha, krótszy niż w 128K: najczęstsze słowa w rejestrach), za promieniem, po dwa wiersze, dwa
+wiersze każdego sprite'a zaraz po wierszach rzeki (każdy sprite na własnym małym stosie), więc
+sprite nigdy nie migocze kawałkami: promień może złapać bez niego najwyżej dwa jego wiersze
+(około jednego wiersza na obraz, na ramkę). Górne 16 wierszy rzeki zostaje czarnych (jak w
+kolorze na 128K), każda linia jest robiona, gdy dochodzi do wiersza 16. Obraz jest dłuższy niż
+ramka, więc dolne wiersze czasem pokazują się ramkę później; gra trzyma prawie szybkość Atari:
+49,5–49,6 swoich ramek na sekundę, 20,4, 16,5, 14,9 i 12,5 obrazu (start, wymyślony gracz od
+mostów 1, 20 i 50; [NOTES.pl.md](NOTES.pl.md), *Wersja na ZX Spectrum 48K*).
 
 Jak to zrobiono i co wyszło po drodze, z liczbami: [NOTES.pl.md](NOTES.pl.md). Kod źródłowy
 procedura po procedurze: [CODE.pl.md](CODE.pl.md). Jak gra działa na wszystkich maszynach, dla

@@ -28,19 +28,19 @@ nastro in più). La build 128K all'avvio riconosce la macchina dalla lunghezza d
 disegna l'immagine secondo il suo raggio. La cartuccia va sul nastro dopo il gioco come file CODE
 (`tools/rom2tap.py` la aggiunge; `tools/rom2trd.py` la mette su un disco).
 
-Una terza build, per lo ZX Spectrum 48K, è in lavorazione: `river_raid48.tap` (`make tap48`), in
-bianco e nero, con il suono dell'AY dove c'è. `LOAD ""` la carica, e chiede la cartuccia sul
-nastro dopo di essa, come quella del 128K. Senza paginazione e con uno schermo ridisegna ogni
-immagine da un anello del codice delle linee del fiume (ogni linea trasformata una volta in
-codice che la spinge, più corto di quello del 128K: le parole più comuni nei registri), dietro
-il pennello, due righe alla volta, le due righe di ogni sprite subito dopo quelle del fiume
-(ogni sprite sul suo piccolo stack), così uno sprite non sfarfalla mai a pezzi: il pennello può
-coglierne al massimo due righe mancanti (circa una riga per immagine, per un frame). Le 16 righe
-in alto del fiume restano nere (come a colori sul 128K), ogni linea fatta quando arriva alla
-riga 16. Un'immagine è più lunga di un frame, così le righe in basso a volte si vedono un frame
-dopo; il gioco tiene quasi la velocità dell'Atari: 49,5–49,6 dei suoi frame al secondo, 20,4,
-16,5, 14,9 e 12,5 immagini (l'avvio, il giocatore inventato dai ponti 1, 20 e 50;
-[NOTES.it.md](NOTES.it.md), *La build per lo ZX Spectrum 48K*).
+Una terza build, per lo ZX Spectrum 48K, è in lavorazione: `river_raid48.tap` (`make tap48`), a
+colori (con gli attributi; C in bianco e nero), con il suono dell'AY dove c'è. `LOAD ""` la
+carica, e chiede la cartuccia sul nastro dopo di essa, come quella del 128K. Senza paginazione e
+con uno schermo ridisegna ogni immagine da un anello del codice delle linee del fiume (ogni
+linea trasformata una volta in codice che la spinge, più corto di quello del 128K: le parole più
+comuni nei registri), dietro il pennello, due righe alla volta, le due righe di ogni sprite
+subito dopo quelle del fiume (ogni sprite sul suo piccolo stack), così uno sprite non sfarfalla
+mai a pezzi: il pennello può coglierne al massimo due righe mancanti (circa una riga per
+immagine, per un frame). Le 16 righe in alto del fiume restano nere (come a colori sul 128K),
+ogni linea fatta quando arriva alla riga 16. Un'immagine è più lunga di un frame, così le righe
+in basso a volte si vedono un frame dopo; il gioco tiene quasi la velocità dell'Atari: 49,5–49,6
+dei suoi frame al secondo, 20,4, 16,5, 14,9 e 12,5 immagini (l'avvio, il giocatore inventato dai
+ponti 1, 20 e 50; [NOTES.it.md](NOTES.it.md), *La build per lo ZX Spectrum 48K*).
 
 Come è fatto e cosa si è scoperto, con i numeri: [NOTES.it.md](NOTES.it.md). Il sorgente routine
 per routine: [CODE.it.md](CODE.it.md). Come funziona il gioco su tutte le macchine, per tutti:

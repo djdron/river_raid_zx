@@ -29,19 +29,19 @@ y dibuja la imagen según su haz. El cartucho va en la cinta después del juego 
 CODE (`tools/rom2tap.py` lo añade; `tools/rom2trd.py` lo pone en un disco).
 
 Una tercera compilación, para el ZX Spectrum 48K, está en marcha: `river_raid48.tap`
-(`make tap48`), en blanco y negro, con el sonido del AY donde lo hay. `LOAD ""` la carga, y pide
-el cartucho en la cinta detrás de ella, como la del 128K. Sin paginación y con una sola pantalla
-dibuja cada imagen de nuevo desde un anillo del código de las líneas del río (cada línea
-convertida una vez en código que la escribe, más corto que el del 128K: las palabras más
-frecuentes en registros), tras el haz, de dos en dos filas, las dos filas de cada sprite justo
-después de las del río (cada sprite en su propia pila pequeña), así que un sprite nunca parpadea
-a trozos: el haz puede pillar como mucho dos de sus filas sin él (alrededor de una fila por
-imagen, durante un fotograma). Las 16 filas de arriba del río quedan negras (como en color en el
-128K), cada línea se hace cuando llega a la fila 16. Una imagen dura más que un fotograma, así
-que las filas de abajo a veces se muestran un fotograma tarde; el juego mantiene casi la
-velocidad del Atari: 49,5-49,6 de sus fotogramas por segundo, 20,4, 16,5, 14,9 y 12,5 imágenes
-(el arranque, el jugador inventado desde los puentes 1, 20 y 50; [NOTES.es.md](NOTES.es.md), *La
-compilación para el ZX Spectrum 48K*).
+(`make tap48`), en color (por los atributos; C en blanco y negro), con el sonido del AY donde lo
+hay. `LOAD ""` la carga, y pide el cartucho en la cinta detrás de ella, como la del 128K. Sin
+paginación y con una sola pantalla dibuja cada imagen de nuevo desde un anillo del código de las
+líneas del río (cada línea convertida una vez en código que la escribe, más corto que el del
+128K: las palabras más frecuentes en registros), tras el haz, de dos en dos filas, las dos filas
+de cada sprite justo después de las del río (cada sprite en su propia pila pequeña), así que un
+sprite nunca parpadea a trozos: el haz puede pillar como mucho dos de sus filas sin él
+(alrededor de una fila por imagen, durante un fotograma). Las 16 filas de arriba del río quedan
+negras (como en color en el 128K), cada línea se hace cuando llega a la fila 16. Una imagen dura
+más que un fotograma, así que las filas de abajo a veces se muestran un fotograma tarde; el
+juego mantiene casi la velocidad del Atari: 49,5-49,6 de sus fotogramas por segundo, 20,4, 16,5,
+14,9 y 12,5 imágenes (el arranque, el jugador inventado desde los puentes 1, 20 y 50;
+[NOTES.es.md](NOTES.es.md), *La compilación para el ZX Spectrum 48K*).
 
 Cómo está hecho y qué se descubrió, con cifras: [NOTES.es.md](NOTES.es.md). El código fuente
 rutina por rutina: [CODE.es.md](CODE.es.md). Cómo funciona el juego en todas las máquinas, para

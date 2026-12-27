@@ -474,26 +474,28 @@ srotolate.
 
 ## La build per lo ZX Spectrum 48K (in lavorazione)
 `BUILD_48K` (`cfg.inc`: `PN_48K`, `PN_ONE_SCREEN`, `PN_SPR_PLAIN`, `PN_DECO_PLAIN`; `make z48`,
-`make tap48`): gli sprite della build turbo (non spostati, spostati mentre si disegnano) e l'unico
-schermo della build 128K, in 48K senza paging: i banchi 5, 2 e 0 fissi, le macro `BANK` vuote. In
-bianco e nero (la carta del fiume bianca), il suono dell'AY come sul 128K.
+`make tap48`): gli sprite della build turbo (non spostati, spostati mentre si disegnano) e
+l'unico schermo della build 128K, in 48K senza paging: i banchi 5, 2 e 0 fissi, le macro `BANK`
+vuote. A colori come sul 128K (gli attributi a blocchi di 8 linee: `colour48.asm`; C bianco e
+nero, la carta del fiume bianca), il suono dell'AY come sul 128K.
 
 - **Memoria.** La pagina $8000 contiene il programma (`render48.asm`, `panel_put.asm`,
-  `spr_plain.asm`, il codice tardivo), le mappe degli oggetti, la tabella IM 2, le immagini degli
-  sprite (`u1`, `u2`, `u4`, `ppl`, `pmis`, i fotogrammi del carro); il banco 0 il gioco. Sono spariti
-  i dati tenuti due volte: le righe dispari dell'aereo (è sempre pari), le righe del carro
-  (costruite nello schermo per `tk_make`), il margine dei fotogrammi del carro (77 righe),
-  `sx_dot` (calcolato da `rl_dots`: `sx_get`), il buco di allineamento della tabella IM 2. Il
-  suono dell'AY (~1 000 byte: il codice ~530, `ay_fpal` 256, il codice del rumore 168) è tornato
-  quando all'anello sono servite 16 caselle in meno (sotto): `ay_fpal` nelle variabili basse, il
-  codice del rumore dopo di esse ($5EC0, copiato lì da `start`; lo spazio dello stack 128 byte, 64
-  il massimo visto: PNSPLOW, PNFREE), `ay_fntsc` (non usata) costruita sulle caselle di $5B00 prima
-  che ci siano. Libero dopo: 13 byte e una casella. I pezzi della RAM dell'Atari mai scritti nelle
-  esecuzioni lunghe (PNFREE: $60CC-$60FF, $64C6-$64FF, $6557-$65FF, $7040-$70FE) tengono 8 caselle,
-  `rq` e le sue variabili; `start_attract` azzera le pagine $6000, $6500 e $7000
-  (`clear_atari_vars`, quella del pannello) prima di `spans_clear`, quindi niente di ciò che sta lì
-  deve servire dopo (il codice del rumore lì andava perso). Niente colori ancora: servono ~660 byte
-  in più.
+  `spr_plain.asm`, il codice tardivo), le mappe degli oggetti, la tabella IM 2, le immagini
+  degli sprite (`u1`, `u2`, `u4`, `ppl`, `pmis`, i fotogrammi del carro); il banco 0 il gioco.
+  Sono spariti i dati tenuti due volte: le righe dispari dell'aereo (è sempre pari), le righe
+  del carro (costruite nello schermo per `tk_make`), il margine dei fotogrammi del carro (77
+  righe), `sx_dot` (calcolato da `rl_dots`: `sx_get`), il buco di allineamento della tabella IM
+  2. Il suono dell'AY (~1 000 byte: il codice ~530, `ay_fpal` 256, il codice del rumore 168) è
+  tornato quando all'anello sono servite 16 caselle in meno (sotto): `ay_fpal` nelle variabili
+  basse, il codice del rumore dopo di esse ($5EC0, copiato lì da `start`; lo spazio dello stack
+  128 byte, 64 il massimo visto: PNSPLOW, PNFREE), `ay_fntsc` (non usata) costruita sulle
+  caselle di $5B00 prima che ci siano. Libero dopo: 13 byte e una casella. I pezzi della RAM
+  dell'Atari mai scritti nelle esecuzioni lunghe (PNFREE: $60CC-$60FF, $64C6-$64FF, $6557-$65FF,
+  $7040-$70FE) tengono 8 caselle, `rq` e le sue variabili; `start_attract` azzera le pagine
+  $6000, $6500 e $7000 (`clear_atari_vars`, quella del pannello) prima di `spans_clear`, quindi
+  niente di ciò che sta lì deve servire dopo (il codice del rumore lì andava perso). Il codice
+  dei colori (`colour48.asm`, con quello di `main48.asm`) è copiato all'avvio nei dati della
+  cartuccia che il gioco non legge mai ($B500-$B7F3), la sua tabella `AK` a $B800.
 - **L'immagine.** Un anello del codice delle linee, come sul 128K ma più corto (`cl_gen`, da
   `rl_buf` dopo `rl_draw` e `pd_put`): da destra 15 `PUSH`, poi `JP (IY)`; $0000 con `PUSH AF`,
   $FFFF con `PUSH BC` (AF, BC così mentre si disegna l'immagine), la prima altra parola della
