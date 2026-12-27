@@ -1698,6 +1698,17 @@ int main(int argc, char **argv) {
 				if (pc == ia) ni++; if (pc == ga) ng++;
 				if (!reg) { reg = true; std::atexit([] { std::printf("PNINTCNT: %ld INTs, %ld game's frames, %.1f machine's frames\n", ni, ng, double(cc->tickTotal) / kFrameTicks); }); }
 			}
+			if (const char *ip = std::getenv("PNINSIDE")) {   // ticks a picture by symbol (the nearest below the PC) while inside the named call (its entry till SP above it)
+				static uint16_t ea = 0; static long long from = -1, last = -1; static uint16_t sp0 = 0; static long pics = 0; static std::map<std::string, long long> t; static std::vector<std::pair<uint16_t, std::string>> syms; static bool init = false; static std::string cur;
+				if (!init) { init = true; ea = symbol(dir, ip); if (FILE *sf = std::fopen((dir + symFile).c_str(), "r")) { char line[256]; while (std::fgets(line, sizeof line, sf)) { const char *c = std::strchr(line, ':'); const char *x = std::strstr(line, "0x"); if (c && x && (std::getenv("PNINSIDELOC") || !std::memchr(line, '.', size_t(c - line))) && std::strstr(line, "EQU")) syms.push_back({uint16_t(std::strtoul(x, nullptr, 16)), std::string(line, size_t(c - line))}); } std::fclose(sf); } std::sort(syms.begin(), syms.end());
+					std::atexit([] { if (!pics) return; std::vector<std::pair<long long, std::string>> v; for (auto &e : t) v.push_back({e.second, e.first}); std::sort(v.rbegin(), v.rend()); std::printf("PNINSIDE a picture (%ld):", pics); for (size_t i = 0; i < v.size() && i < 25; i++) std::printf(" %s %lld,", v[i].second.c_str(), v[i].first / pics); std::printf("\n"); }); }
+				static const uint16_t pdr = symbol(dir, "pic_draw"); if (pc == pdr) pics++;
+				const long long now = comp->tickTotal; const uint16_t sp = comp->cpu->regSP;
+				if (from >= 0) { if (last >= 0) t[cur] += now - last; if (sp > sp0 && pc != ea) from = -1; }
+				if (from < 0 && pc == ea) { from = now; sp0 = sp; }
+				last = now;
+				if (from >= 0) { auto it = std::upper_bound(syms.begin(), syms.end(), std::make_pair(pc, std::string("\xff"))); cur = it == syms.begin() ? "?" : (it - 1)->second; }
+			}
 			if (std::getenv("PNPAGES")) {   // ticks a picture (pic_draw's) by the PC's 256-byte page
 				static long long t[256] = {}, last = -1; static int cat = -1; static long pics = 0; static bool init = false;
 				if (!init) { init = true; std::atexit([] { if (!pics) return; std::printf("PNPAGES a picture (%ld):\n", pics); for (int k = 0; k < 256; k++) if (t[k] / pics >= 200) std::printf("  %02X00 %lld\n", k, t[k] / pics); }); }
