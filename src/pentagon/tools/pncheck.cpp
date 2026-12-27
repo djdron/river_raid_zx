@@ -1709,6 +1709,14 @@ int main(int argc, char **argv) {
 				last = now;
 				if (from >= 0) { auto it = std::upper_bound(syms.begin(), syms.end(), std::make_pair(pc, std::string("\xff"))); cur = it == syms.begin() ? "?" : (it - 1)->second; }
 			}
+			if (const char *ar = std::getenv("PNADDR")) {   // PNADDR=sym1:sym2: ticks a picture by the PC in [sym1, sym2) (each instruction's address)
+				static uint16_t a0 = 0, a1 = 0; static std::map<uint16_t, long long> t; static long long last = -1; static int cur = -1; static long pics = 0; static bool init = false;
+				if (!init) { init = true; std::string s(ar); const size_t c = s.find(':'); a0 = symbol(dir, s.substr(0, c).c_str()); a1 = symbol(dir, s.substr(c + 1).c_str());
+					std::atexit([] { if (!pics) return; std::printf("PNADDR a picture (%ld):\n", pics); for (auto &e : t) if (e.second / pics >= 20) std::printf("  %04X %lld\n", e.first, e.second / pics); }); }
+				static const uint16_t pdr = symbol(dir, "pic_draw"); if (pc == pdr) pics++;
+				if (last >= 0 && cur >= 0) t[uint16_t(cur)] += comp->tickTotal - last;
+				last = comp->tickTotal; cur = (pc >= a0 && pc < a1) ? pc : -1;
+			}
 			if (std::getenv("PNPAGES")) {   // ticks a picture (pic_draw's) by the PC's 256-byte page
 				static long long t[256] = {}, last = -1; static int cat = -1; static long pics = 0; static bool init = false;
 				if (!init) { init = true; std::atexit([] { if (!pics) return; std::printf("PNPAGES a picture (%ld):\n", pics); for (int k = 0; k < 256; k++) if (t[k] / pics >= 200) std::printf("  %02X00 %lld\n", k, t[k] / pics); }); }
