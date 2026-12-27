@@ -456,22 +456,25 @@ Czarno-biała (papier rzeki biały), dźwięk AY jak na 128K.
   i $7000 (`clear_atari_vars`, stronę panelu) przed `spans_clear`, więc nic, co tam leży, nie może
   być potem potrzebne (kod szumu tam przepadał). Kolorów jeszcze nie ma: potrzebują ~660 bajtów
   więcej.
-- **Obraz.** Nie ma miejsca na kod linii: 30 bajtów każdej linii (`render_line`: narysowane tak,
-  jak rysuje je wersja 128K, dekoracja na wierzchu, `pd_put`) idzie do następnego ze 147 slotów po
-  32 bajty (bajty 0-13 pod +0, 14-29 pod +16; `rv_regs`: strona $8000 do danych kartridża, koniec
-  banku 0, $5B00, $6F40, wolne kawałki RAM Atari), po kolei; jej slot w `ln_lo`/`ln_hi`
-  (`black_row` dla linii starszych niż czyszczenie rzeki). Linie rzeki dopiero od `RV_TOP` (16):
-  górne 16 czarne (ich atrybuty 0, nic tam nie rysowane, duszki całe nad nimi pominięte), o ~8 900
-  taktów na obraz mniej. Dlatego linia trafia do swojego slotu 16 linii później (`RQ_LAG`), gdy
-  dochodzi do linii 16, a pierścień potrzebuje 146 slotów, nie 162 (pncheck: linia obrazu do 161
-  starsza, najmłodsza zajęta 163). Jej liczby to liczby spanów (256 linii); jej kolor (od
-  `road_row`, od `bank_colour`: stan klatki) i dekoracja (`pd_on`, `pd_byte`, `pd_width`,
-  `pd_bitmap`) są dla niej trzymane w `rq` (16 wpisów po 8 bajtów, według ostatnich 4 bitów linii:
-  `rq_make`), kolor według tych samych reguł co w `rl_banks` (`rq_col` to kolor linii przed nią).
-  `pic_draw` → `rv_draw` rysuje każdą linię od nowa: linia to 15 `POP` z jej slotu i 15 `PUSH` do
-  ekranu (`rv_rows`: IX, IY koniec i środek linii, SP zapisany), ~556 taktów na linię na 48K, ~523
-  z taktowaniem Pentagona (~30 więcej ze slotu w $4000-$7FFF); miejsce drugiej połowy przez
-  `SET 4,L`.
+- **Obraz.** Pierścień kodu linii, jak w 128K, ale krótszy (`cl_gen`, z `rl_buf` po `rl_draw`
+  i `pd_put`): od prawej 15 `PUSH`, potem `JP (IY)`; $0000 przez `PUSH AF`, $FFFF przez
+  `PUSH BC` (AF, BC takie, gdy rysuje się obraz), pierwsze inne słowo linii raz do DE i
+  `PUSH DE`, reszta przez HL: `LD HL,nn` lub `LD H,n` / `LD L,n`, gdzie zmienił się jeden bajt
+  (`cl_word`). Policzone na 718 liniach w grze: 207,9 taktu na linię wobec 225,5 w kodzie 128K
+  (`LD DE,nn` / `PUSH DE` i jego `LD HL,nn` / `JP (IY)`); zysk to głównie miejsce. `cl_make`
+  kładzie kod w następne miejsce pierścienia (kawałki `rv_regs`, jednostki po 32 bajty: strona
+  $8000 do danych kartridża, zwolniony `ov_exp4` pod $6600, strona `pd_edge`, koniec banku 0,
+  $5B00, wolne bity RAM Atari), przez `cl_tmp`, gdzie kawałkowi brakuje `CL_MAX` (62) bajtów;
+  `cl_drop` zamienia najstarsze linie, których kod nadpisano, w `cl_black` (15 `PUSH BC`), a
+  `CL_AGE` (240) trzyma ich mniej niż 256. Wiersze rzeki tylko od `RV_TOP` (16), górne 16 czarne;
+  linia zamienia się w kod 16 linii później (`RQ_LAG`), jej kolor i dekoracja trzymane w `rq` (16
+  wpisów po 8 bajtów). `pic_draw` → `rv_draw` → `rv_rows`: każdy wiersz kod swojej linii
+  (`ln_lo`/`ln_hi`), `LD SP,IX`, `JP (HL)`, powrót przez `JP (IY)` (AF' trzyma $0000);
+  przerwanie (`int48.asm`) przywraca tylko 2 bajty ekranu pod SP. Wiersze rzeki ~56 600 taktów na
+  obraz z przerwaniami w nich (w 128K ~42 500: jego krok od wiersza do następnego, blok `LD SP` /
+  `LD IY` / `JP (HL)`, 28 taktów, tu ~135). Przesunięte strony kolizji (`HT_LO`, `HT_HI`) to też
+  poczwórne obrazy `spr_plain` (most): oddane raz pierścieniowi, rysowały mosty na czarno; nie ma
+  ich w pierścieniu.
 - **Sprite'y** są rysowane zaraz po liniach rzeki aż do ich ostatniej (`spr_one`: jeden wpis, bez
   wywołania `spr_draw7` dla każdego): sloty obiektów w kolejności `spr_tab` (z góry na dół), pocisk,
   rakieta i pocisk czołgu przed pierwszym obiektem nie wyżej od nich, czołg po ostatnim nie niżej od
@@ -486,7 +489,15 @@ Czarno-biała (papier rzeki biały), dźwięk AY jak na 128K.
   ciężkie przy dole, który jest pokazany klatkę później (rozdarcie): 39–59% obrazów na pierwszych
   mostach, 98–99% od mostów 50–80, średnio od linii ~130–141 (z rzeką od linii 0: 74–99%). Z
   wyłączonymi w obrazie przerwaniami INT-y w nim przepadają: gra ~35–43 swoich klatek na sekundę.
-  Dźwięk (`ay_frame`, przed obrazem) przesuwa jego początek o ~1 000 taktów: rozdartych ~7% więcej.
+  Dźwięk (`ay_frame`, przed obrazem) przesuwa jego początek o ~1 000 taktów: rozdartych ~7% więcej. Wszystko to ze slotami linii, przed kodem linii; z kodem linii gra 49,1-49,6 swoich klatek na sekundę, 25,7-27,1 obrazu (start, mosty 1 i 20).
+- **Sprawdzane wobec obrazów 128K** (`check48`): przebieg 128K zapisuje 144 wiersze każdego
+  obrazu (kolor każdego punktu, jak go widać: atrament, gdzie punkt świeci, papier, gdzie nie,
+  żaden w komórce, której atrament jest jej papierem) i jego klatkę (`PNPICROWS`), przebieg 48K
+  porównuje te same klatki (`PNPICCMP`; `PNPICALL`, `PNPICDIFF`, `PNPICAT`: różne klatki, ich
+  obrazy); wersji turbo też (`check-turbo`). Znalazł wzór mostu: w 128K był ekranowy, w 48K i
+  wersji turbo poruszał się z obrazem (2 punkty różnicy na mostach na nieparzystym takcie: teraz
+  przesuwa go `bd_make`), i maskę czołgu: w 128K kończyła się na jego 3 bajtach, punkt na lewo od
+  bitu 7 nie gasł (teraz 4 bajty, pierwszy bajt na lewo od niego). Teraz 0 różnych klatek.
 - **Najpierw wypróbowano:** rzekę trzymaną na ekranie i tam przesuwaną (8 najnowszych linii w
   `rcl`, tła sprite'ów zachowywane i przywracane): ~545 taktów na linię z czytaniem i zapisem
   ekranu, ~10 obrazów na sekundę, rozdarcie w połowie ekranu; linie spakowane w pierścieniu (serie

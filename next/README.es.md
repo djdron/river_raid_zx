@@ -61,6 +61,7 @@ se busca por su nombre largo y luego por el corto `RIVER_~1.ROM`.
 | pausa | H (pulsar y soltar; otra vez para seguir) | |
 | PAL / NTSC | CAPS + 1 (vuelve a empezar) | |
 | sonido sí / no | CAPS + 2 | |
+| los colores: NTSC o PAL, modelo Altirra o atari800, como C y V en el port en C++ (al arrancar PAL y Altirra) | C, V | |
 | 28, 14, 7, 3,5 MHz por turno (la velocidad del juego es la misma mientras aguanta: a 7 y 3,5 MHz solo llegan tarde los pocos fotogramas del arranque; a 3,5 las muestras del DAC se paran y todo el sonido suena en el primer AY, como en el Pentagon) | CAPS + 3 | |
 | el trabajo del fotograma en el borde, un color por parte: naranja apply, gris prepare (y clear_layer2_page durante un reinicio), rojo display, amarillo build_sprites, azul main_loop, magenta push_line (una línea nueva del río, dentro de main_loop), blanco vbi, cian pokey_frame, negro el tiempo que queda | T (sí / no) | |
 
@@ -80,7 +81,7 @@ make         # build/river_raid.nex
 ```
 
 `make` solo necesita sjasmplus (`make SJASMPLUS=...` para uno instalado en otro sitio).
-`palette.inc` (el modelo de paleta del port a C++), `src/random.inc`, `src/font.inc` y
+`palette.inc`, `palettes.inc` (el modelo de paleta del port a C++), `src/random.inc`, `src/font.inc` y
 `src/poly.inc` (el ruido del POKEY) los genera `make palette`.
 
 ## Comprobaciones
@@ -193,4 +194,4 @@ El Layer 2 (320x256, 256 colores) guarda los índices de color de 2 bits del pla
 muestran 160 de los 192 ciclos de color de una línea (desde el 20.º; el agua nunca se acerca
 más a los bordes), dos puntos cada uno, así que las proporciones son las del Atari con un
 margen del 2%. Los colores son los colores PAL del port a C++ (el modelo de Altirra) como
-entradas de 8 bits de la paleta del Next.
+entradas de 8 bits de la paleta del Next. C y V cambian a los colores NTSC y al modelo atari800, como en el port en C++. Los caracteres del jugador en el panel parpadean mientras el avión espera o el río se llena, como en el Atari (los colores del panel se ponen en cada fotograma).

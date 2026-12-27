@@ -44,7 +44,7 @@ adresami RAM oryginału.
 | `swap_players`, `update_high_score`, `set_up_game`, `select_game` | | Dwóch graczy, rekord z bajtami kontrolnymi, numer gry. | |
 | `show_lives`, `show_score`, `show_bridges`, … | pętla, VBI | Znaki panelu w RAM Atari ($1000). | 620 / 720 |
 | `print_bcd` | `show_*` | B086: bajty BCD jako cyfry, wiodące zera puste. | 1 200 / 1 400 |
-| `read_input` | `main_frame` (nie w wersjach testowych) | Klawiatura (Q A O P, Space/M, Enter, G, H, CAPS + 1/2), Kempston 1 i 2 i pad Mega Drive w bajty joysticka, przycisku i konsoli Atari. T (przy naciśnięciu) przełącza `tm_show`, wyłączone: kolor zapasowy czarny. Na TS-Conf i Pentagonie: bez CAPS + 1/2, jeden Kempston dla obu graczy, bez pada Mega Drive. CAPS + 3 szybkość procesora po kolei: Nexta 28, 14, 7, 3,5 MHz (`cpu_down`), TS-Conf 14, 7, 3,5 (`cpu_spd`). C na Pentagonie: kolor albo czarno-biało (`colour_on`). | — |
+| `read_input` | `main_frame` (nie w wersjach testowych) | Klawiatura (Q A O P, Space/M, Enter, G, H, CAPS + 1/2; na Next i TS-Conf C i V, paleta: `pal_toggle`), Kempston 1 i 2 i pad Mega Drive w bajty joysticka, przycisku i konsoli Atari. T (przy naciśnięciu) przełącza `tm_show`, wyłączone: kolor zapasowy czarny. Na TS-Conf i Pentagonie: bez CAPS + 1/2, jeden Kempston dla obu graczy, bez pada Mega Drive. CAPS + 3 szybkość procesora po kolei: Nexta 28, 14, 7, 3,5 MHz (`cpu_down`), TS-Conf 14, 7, 3,5 (`cpu_spd`). C na Pentagonie: kolor albo czarno-biało (`colour_on`). | — |
 
 ## game.asm: części gry co klatkę i VBI
 
@@ -152,6 +152,7 @@ wzorcem dla testów jest port C++.
 | procedura | wywołanie | co i jak |
 |---|---|---|
 | `panel_put`, `panel_put_de` | ci, którzy piszą do panelu | Znak do panelu pod HL (DE): nic, jeśli już tam jest; inaczej zapisany, a jego pozycja dopisana do `pf_dirty` (60 lub więcej: wszystkie). |
+| `panel_colours` (`panel_colours.asm`) | kod panelu każdego portu | Kolory panelu w tej klatce (DLI B67F-B6AA): E kolor gracza (0 PF0; 1 PF1, gracz 2 po utracie samolotu w grze: wtedy PF2 $8E), D kolor gasnący (E, gdy samolot czeka albo rzeka się zapełnia, nie w trybie demonstracji, w klatkach, w których bity 5-4 $18 są zerowe; inaczej $FF). |
 | `print_bcd` | `show_score`, `show_other_score`, `show_high_score`, `show_bridges`, koniec gry | B bajtów BCD pod HL jako cyfry pod DE, '0' = C, wiodące zera puste; nic w trybie demonstracyjnym. Dla każdego miejsca (punkty, rekord lub punkty drugiego gracza, mosty, mosty drugiego) pamięta podstawę cyfr i wypisane bajty (`pb_cache`) i od razu wraca, gdy są takie same. |
 | `show_lives` | `prepare` i inne | Symbole żyć; nic, gdy ich liczba jest tą wypisaną ostatnio (`sl_last`). |
 | `pb_forget` | `start_attract` | Ostatnio wypisane liczby zapomniane (wszystko wypisywane znowu). |

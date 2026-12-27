@@ -58,6 +58,7 @@ El Next tiene algunas teclas más (PAL/NTSC, el sonido, la velocidad de la CPU, 
 fotograma en el borde): [next/README.es.md](next/README.es.md). En TS-Conf y en el Pentagon la T
 muestra el trabajo del fotograma en el borde; en TS-Conf CAPS + 3 la velocidad de la CPU; en el
 Pentagon C color o blanco y negro.
+En el Next y en TS-Conf C cambia entre los colores NTSC y PAL y V entre los modelos de color Altirra y atari800, como en el port en C++.
 
 ## Cómo se comprueba
 
@@ -103,7 +104,7 @@ Para compilar solo hace falta sjasmplus; las comprobaciones necesitan el resto y
 ## Licencia
 
 El código y la documentación propios del proyecto están bajo la licencia MIT, véase
-[LICENSE](LICENSE). `src/next/palette.inc` y `src/tsconf/palette_ts.inc` se generan a partir
+[LICENSE](LICENSE). `src/next/palette.inc`, `palettes.inc` y `src/tsconf/palette_ts.inc`, `palettes_ts.inc` se generan a partir
 del modelo de paleta del port a C++ (MIT). `src/font.inc` es la fuente de AltirraOS
 (Copyright (C) 2008-2018 Avery Lee; libre de copiar y distribuir con su aviso, que el archivo
 conserva), como la tiene el port a C++: la ROM del sistema operativo de Atari no forma parte

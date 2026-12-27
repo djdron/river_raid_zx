@@ -42,6 +42,7 @@ River Raid（Activision，Atari 8 位机，1983，作者 Carol Shaw）在今天�
 | 暂停 | H | |
 
 Next 还有几个按键（PAL/NTSC、声音、CPU 速度、在边框上显示一帧的时间）：[next/README.zh.md](next/README.zh.md)。在 TS-Conf 和 Pentagon 上，T 在边框上显示一帧的工作；在 TS-Conf 上 CAPS + 3 切换 CPU 速度；在 Pentagon 上 C 切换彩色或黑白。
+在 Next 和 TS-Conf 上，C 切换 NTSC 或 PAL 的颜色，V 切换 Altirra 或 atari800 的颜色模型，与 C++ 移植版相同。
 
 ## 如何核对
 
@@ -79,4 +80,4 @@ make -C src/next   # 只构建 Next 的（make -C src/tsconf、make -C src/penta
 
 ## 许可证
 
-本项目自己的代码和文档采用 MIT 许可证，见 [LICENSE](LICENSE)。`src/next/palette.inc` 和 `src/tsconf/palette_ts.inc` 由 C++ 移植的调色板模型（MIT）生成。`src/font.inc` 是 AltirraOS 的字体（Copyright (C) 2008-2018 Avery Lee；可附带其声明自由复制和分发，文件保留了该声明），与 C++ 移植中的相同：Atari 操作系统的 ROM 不属于卡带。核对使用 [Xpeccy+](https://github.com/dotkoval/xpeccy-plus)（MIT）和汇编器 [sjasmplus](https://github.com/z00m128/sjasmplus)（BSD-3）；它们都不包含在仓库中，由 `make deps` 下载。River Raid 本身（ROM、其代码、图形和声音）归其权利人所有，不在本许可证范围内。
+本项目自己的代码和文档采用 MIT 许可证，见 [LICENSE](LICENSE)。`src/next/palette.inc`, `palettes.inc` 和 `src/tsconf/palette_ts.inc`, `palettes_ts.inc` 由 C++ 移植的调色板模型（MIT）生成。`src/font.inc` 是 AltirraOS 的字体（Copyright (C) 2008-2018 Avery Lee；可附带其声明自由复制和分发，文件保留了该声明），与 C++ 移植中的相同：Atari 操作系统的 ROM 不属于卡带。核对使用 [Xpeccy+](https://github.com/dotkoval/xpeccy-plus)（MIT）和汇编器 [sjasmplus](https://github.com/z00m128/sjasmplus)（BSD-3）；它们都不包含在仓库中，由 `make deps` 下载。River Raid 本身（ROM、其代码、图形和声音）归其权利人所有，不在本许可证范围内。

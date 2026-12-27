@@ -199,6 +199,8 @@ TS-Conf 的精灵不能缩放，所以每个图像都保存 16、32 和 64 点�
 |---|---|---|---|
 | `panel_init` | `start` | Atari 的两套字符放进它的 RAM 中游戏构建它们的位置（A0FB–A143：滚动字幕的在 $0600，面板的在 $0800）；颜色（CRAM：字符的第 4–7 组、指针的、来自 $B48D 的标志各行、图块的黑和灰）；字符的图块（`pt_set`：面板的在网格上和低 4 点的，滚动字幕的低 1 点）；全部标记为在第一帧写入。 | 一次 |
 | `panel_frame` | `apply` | 滚动字幕的 X（`pf_gx` = 16 TEXT_LO + 38 − 2 FINE_SCROLL，9 位），供中断的 EV_T1X 使用；指针（missile 1，在 燃料 / 8 + $5C）和标志的两个精灵写入 `spr_s1`（`.spr`）。 | 1 600 / 1 600 |
+| `pf_colours` | `panel_frame` | 这一帧面板的颜色（`panel_colours`，src/panel_colours.asm）：CRAM 组 4-6 的颜色 1：PF0 $1E、PF1 $8E（玩家的颜色闪烁时为面板的灰色 $06）、PF2 $1E（被标记的玩家 2 为 $8E）。 | |
+| `pal_switch` | `main_frame`（C、V：`pal_toggle`） | pal_switch.asm，在工作页字体之前的空位里：通过 DMA（RAM 到 RAM，一次 256 个字）把调色板 `pal_sel` 从 `pal_tables`（启动页）放进 `palette_lo`，然后是启动时由它设置的 CRAM 项（`.list`：面板、坦克的；标志的各行、按 `op_bankc` 的物体、按 `bank_cols` 的河岸）。 | 一次 |
 | `panel_draw` | `apply` 之后 | 写进地图（第 7 页在窗口 1）：`panel_put` 列出的字符（`pf_dirty`，复制后全部 60 个），经 `panel_frame.char`（每个字符两项，第一行是两行项）；滚动字幕：TEXT_LO 前进一格时，写它往后第 24 个字符；跳变时写全部 25 个（`panel_frame.text`：字符 t 在环的第 t mod 32 列）。 | 200 / 200 |
 | `pt_set` | `panel_init` | 128 个图块（一套的 64 个字符，每个分左右两半）从某个图块行起写进图块页，字形的行移动 C（0–7 之外为空），置位的点为颜色 B。 | 一次 |
 

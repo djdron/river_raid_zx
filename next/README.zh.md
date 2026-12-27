@@ -33,6 +33,7 @@ PAL 或 NTSC：程序以 PAL 版 Atari 启动（Next 为 50 Hz），CAPS + 1 切
 | 暂停 | H（按下并松开；再按一次继续） | |
 | PAL / NTSC | CAPS + 1（重新开始） | |
 | 声音关 / 开 | CAPS + 2 | |
+| 颜色：NTSC 或 PAL，Altirra 或 atari800 模型，与 C++ 移植版的 C 和 V 相同（启动时为 PAL 和 Altirra） | C、V | |
 | 28、14、7、3.5 MHz 轮换（只要跟得上，游戏速度不变：7 MHz 和 3.5 MHz 下只有启动时的几帧迟到；3.5 MHz 下 DAC 的采样停止，全部声音在第一个 AY 上播放，与 Pentagon 相同） | CAPS + 3 | |
 | 在边框上显示一帧的工作，每部分一种颜色：橙色 apply，灰色 prepare（以及复位期间的 clear_layer2_page），红色 display，黄色 build_sprites，蓝色 main_loop，品红 push_line（一行新的河流，在 main_loop 内），白色 vbi，青色 pokey_frame，黑色为剩余时间 | T（开 / 关） | |
 
@@ -49,7 +50,7 @@ make deps    # 把 sjasmplus、C++ 移植和 Xpeccy+ 取到 deps/（需要 git�
 make         # build/river_raid.nex
 ```
 
-单独 `make` 只需要 sjasmplus（装在别处时用 `make SJASMPLUS=...`）。`palette.inc`（C++ 移植的调色板模型）、`src/random.inc`、`src/font.inc` 和 `src/poly.inc`（POKEY 的噪声）由 `make palette` 生成。
+单独 `make` 只需要 sjasmplus（装在别处时用 `make SJASMPLUS=...`）。`palette.inc`, `palettes.inc`（C++ 移植的调色板模型）、`src/random.inc`、`src/font.inc` 和 `src/poly.inc`（POKEY 的噪声）由 `make palette` 生成。
 
 ## 检查
 
@@ -86,4 +87,4 @@ make profile   # 一帧的时间花在哪里（FRAMES 之后的那一帧）
 
 面板和滚动字幕使用 tilemap（40 x 32，8x8 图块，每像素 4 位）：Atari 的每个字符（8x8，每像素一个色钟）是两个图块，在启动时由游戏开机时构建的字符集生成（OS 字体的字母和数字、卡带自己的符号）；只写入发生变化的字符。Copper 把 tilemap 移到每一行字符；滚动字幕是它那一行地图中的一个环，用 X 卷动横向移动，两侧边缘都能看到的那半个字符在右侧被 tilemap 的裁剪窗口切掉，并由一个精灵在那里显示。面板的灰色来自 Layer 2（Copper 在面板的行上把它的颜色变成灰色），所以燃料指针（一个精灵）在它上面、在字符下面，与 Atari 上一样。标志由五个精灵组成。
 
-Layer 2（320x256，256 色）保存 playfield 的 2 位颜色索引；显示一行 192 个色钟中的 160 个（从第 20 个开始；水面从不更靠近边缘），每个色钟两个点，所以比例与 Atari 相差不到 2%。颜色是 C++ 移植的 PAL 颜色（Altirra 的模型），作为 Next 的 8 位调色板项。
+Layer 2（320x256，256 色）保存 playfield 的 2 位颜色索引；显示一行 192 个色钟中的 160 个（从第 20 个开始；水面从不更靠近边缘），每个色钟两个点，所以比例与 Atari 相差不到 2%。颜色是 C++ 移植的 PAL 颜色（Altirra 的模型），作为 Next 的 8 位调色板项。 C 和 V 切换到 NTSC 的颜色和 atari800 的模型，与 C++ 移植版相同。飞机等待或河流重新铺满时，面板上玩家的字符会闪烁，与 Atari 相同（面板的颜色每帧设置）。

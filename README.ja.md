@@ -40,6 +40,7 @@ River Raid（Activision、Atari 8 ビット、1983、作者 Carol Shaw）を今�
 | ポーズ | H | |
 
 Next にはさらにいくつかのキーがあります（PAL/NTSC、サウンド、CPU 速度、フレームの処理時間のボーダー表示）：[next/README.ja.md](next/README.ja.md)。TS-Conf と Pentagon では T でフレームの処理をボーダーに表示します。TS-Conf では CAPS + 3 で CPU の速度、Pentagon では C でカラーか白黒を切り替えます。
+Next と TS-Conf では C で NTSC と PAL の色、V で Altirra と atari800 の色モデルを切り替えます（C++ 移植版と同じ）。
 
 ## 照合の方法
 
@@ -77,4 +78,4 @@ make -C src/next   # Next のものだけ（make -C src/tsconf、make -C src/pen
 
 ## ライセンス
 
-プロジェクト自身のコードとドキュメントは MIT ライセンス、[LICENSE](LICENSE) を参照。`src/next/palette.inc` と `src/tsconf/palette_ts.inc` は C++ 移植のパレットモデル（MIT）から作られている。`src/font.inc` は AltirraOS のフォント（Copyright (C) 2008-2018 Avery Lee；その告知とともに自由に複製・配布でき、ファイルはその告知を残している）で、C++ 移植と同じもの：Atari の OS ROM はカートリッジに含まれない。照合には [Xpeccy+](https://github.com/dotkoval/xpeccy-plus)（MIT）とアセンブラ [sjasmplus](https://github.com/z00m128/sjasmplus)（BSD-3）を使う；どちらも同梱しておらず、`make deps` が取得する。River Raid そのもの（ROM、そのコード、グラフィック、サウンド）は権利者に属し、このライセンスの対象ではない。
+プロジェクト自身のコードとドキュメントは MIT ライセンス、[LICENSE](LICENSE) を参照。`src/next/palette.inc`, `palettes.inc` と `src/tsconf/palette_ts.inc`, `palettes_ts.inc` は C++ 移植のパレットモデル（MIT）から作られている。`src/font.inc` は AltirraOS のフォント（Copyright (C) 2008-2018 Avery Lee；その告知とともに自由に複製・配布でき、ファイルはその告知を残している）で、C++ 移植と同じもの：Atari の OS ROM はカートリッジに含まれない。照合には [Xpeccy+](https://github.com/dotkoval/xpeccy-plus)（MIT）とアセンブラ [sjasmplus](https://github.com/z00m128/sjasmplus)（BSD-3）を使う；どちらも同梱しておらず、`make deps` が取得する。River Raid そのもの（ROM、そのコード、グラフィック、サウンド）は権利者に属し、このライセンスの対象ではない。

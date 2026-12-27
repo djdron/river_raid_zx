@@ -39,9 +39,9 @@ Il sorgente routine per routine, cosa è cambiato nel codice in comune con il Ne
   delle tile. La riga scorrevole è un anello di 32 caratteri sui 512 punti della mappa,
   mostrato da T1XOFFS, che l'INT del fotogramma imposta alla sua riga; il livello di tile 0 il
   grigio sotto i caratteri (lì nasconde gli sprite del fiume); l'ago e il logo sprite sopra di
-  esso.
+  esso. I caratteri del giocatore lampeggiano mentre l'aereo aspetta o il fiume si riempie, come sull'Atari (i loro colori impostati a ogni fotogramma).
 - Il livello di tile 0 è anche il nero sopra il fiume.
-- I comandi: Q A O P, Spazio o M per sparare, Invio START, G SELECT, H pausa, T il lavoro del fotogramma sul bordo (un colore per parte, come sul Next), CAPS + 3 la velocità della CPU: 14, 7, 3,5 MHz a turno (sul Covox a 3,5 tutto il suono sul primo AY); Kempston.
+- I comandi: Q A O P, Spazio o M per sparare, Invio START, G SELECT, H pausa, T il lavoro del fotogramma sul bordo (un colore per parte, come sul Next), CAPS + 3 la velocità della CPU: 14, 7, 3,5 MHz a turno (sul Covox a 3,5 tutto il suono sul primo AY); Kempston. C i colori NTSC o PAL, V il modello di colore Altirra o atari800 (come nel port C++; all'avvio PAL e Altirra).
 - Il suono: i toni puri sui due AY del TurboSound, come sul Next (`sound_ay.asm`; il codice AY
   condiviso con il Next, `src/ay_tones.asm`); il resto (rumore, esplosioni, il missile) su una
   General Sound (la scheda originale o una NeoGS), se c'è: lo Z80 della scheda lo suona come fa il
@@ -91,7 +91,7 @@ Questi comandi si eseguono in `src/tsconf/` (dalla cartella principale: `make -C
                     di Xpeccy+, firmware gs105b.rom: i registri che riceve la scheda) e senza (il
                     Covox: i suoi campioni, quanti ne prende l'INT, il loro volume rispetto al
                     POKEY del port in C++); e la decompressione dello .spg
-    make palette    riscrive palette_ts.inc (i colori del port in C++ ai livelli della scheda)
+    make palette    riscrive palette_ts.inc, palettes_ts.inc (i colori del port in C++ ai livelli della scheda)
 
 `build/tools/tscheck` sa anche giocare: `-bot N` (il giocatore inventato di nxcheck), `-stress`,
 `-start N`; TSBRIDGE, TSGHOST, NXGAME come in nxcheck; TSSPEED=1 a 7 MHz, 0 a 3,5; TSTRACE=n il tick e il PC di ogni istruzione nei fotogrammi n − 1 e n e i trasferimenti del DMA (la linea del tempo di un fotogramma, in TSTRACEOUT o /tmp/tstrace.txt); TSBORDER=1 T acceso (TSFULL=1 con TSSHOT=k: i fotogrammi col bordo); TSGS=neo una NeoGS,

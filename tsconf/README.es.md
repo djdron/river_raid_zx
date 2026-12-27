@@ -39,9 +39,9 @@ El código fuente rutina a rutina, qué cambió en el código compartido con el 
   de color como la paleta de los tiles. La línea que se desplaza es un anillo de 32 caracteres
   a lo largo de los 512 puntos del mapa, mostrado desde T1XOFFS, que la INT del fotograma pone
   en su fila; la capa de tiles 0 el gris bajo los caracteres (allí tapa los sprites del río);
-  la aguja y el logo sprites encima.
+  la aguja y el logo sprites encima. Los caracteres del jugador parpadean mientras el avión espera o el río se llena, como en el Atari (sus colores se ponen en cada fotograma).
 - La capa de tiles 0 también es el negro por encima del río.
-- Los controles: Q A O P, Espacio o M para disparar, Enter START, G SELECT, H pausa, T el trabajo del fotograma en el borde (un color por parte, como en la Next), CAPS + 3 la velocidad de la CPU: 14, 7, 3,5 MHz por turno (en el Covox a 3,5 todo el sonido en el primer AY); Kempston.
+- Los controles: Q A O P, Espacio o M para disparar, Enter START, G SELECT, H pausa, T el trabajo del fotograma en el borde (un color por parte, como en la Next), CAPS + 3 la velocidad de la CPU: 14, 7, 3,5 MHz por turno (en el Covox a 3,5 todo el sonido en el primer AY); Kempston. C los colores NTSC o PAL, V el modelo de color Altirra o atari800 (como en el port en C++; al arrancar PAL y Altirra).
 - El sonido: los tonos puros en los dos AY del TurboSound, como en el Next (`sound_ay.asm`; el
   código AY compartido con el Next, `src/ay_tones.asm`); el resto (ruido, explosiones, el misil) en
   una General Sound (la tarjeta original o una NeoGS), si la hay: el propio Z80 de la tarjeta lo
@@ -92,7 +92,7 @@ Estos comandos se ejecutan en `src/tsconf/` (desde la raíz: `make -C src/tsconf
                     Xpeccy+, firmware gs105b.rom: los registros que recibe la tarjeta) y sin ella
                     (el Covox: sus muestras, tantas como toma la INT, su volumen frente al POKEY
                     del port a C++); y el desempaquetado del .spg
-    make palette    vuelve a escribir palette_ts.inc (los colores del port a C++ en los niveles de la placa)
+    make palette    vuelve a escribir palette_ts.inc, palettes_ts.inc (los colores del port a C++ en los niveles de la placa)
 
 `build/tools/tscheck` también juega: `-bot N` (el jugador inventado de nxcheck), `-stress`,
 `-start N`; TSBRIDGE, TSGHOST, NXGAME como en nxcheck; TSSPEED=1 a 7 MHz, 0 a 3,5; TSTRACE=n el tick y el PC de cada instrucción en los fotogramas n − 1 y n y las transferencias del DMA (la línea de tiempo de un fotograma, a TSTRACEOUT o /tmp/tstrace.txt); TSBORDER=1 T encendido (TSFULL=1 con TSSHOT=k: los fotogramas con el borde); TSGS=neo una NeoGS,

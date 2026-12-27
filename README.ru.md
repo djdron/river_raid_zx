@@ -54,6 +54,7 @@ C++-порта [djdron/river_raid](https://github.com/djdron/river_raid): в н�
 бордюре): [next/README.ru.md](next/README.ru.md). На TS-Conf и Pentagon клавиша T показывает
 работу кадра на бордюре; на TS-Conf CAPS + 3 — частота процессора; на Pentagon C — цвет или
 чёрно-белое.
+На Next и TS-Conf C переключает цвета NTSC или PAL, а V — цветовую модель Altirra или atari800, как в порте на C++.
 
 ## Как проверяется
 
@@ -98,7 +99,7 @@ make -C src/next   # только для Next (make -C src/tsconf, make -C src/p
 ## Лицензия
 
 Собственный код и документация проекта под лицензией MIT, см. [LICENSE](LICENSE).
-`src/next/palette.inc` и `src/tsconf/palette_ts.inc` сделаны из модели палитры C++-порта
+`src/next/palette.inc`, `palettes.inc` и `src/tsconf/palette_ts.inc`, `palettes_ts.inc` сделаны из модели палитры C++-порта
 (MIT). `src/font.inc` — шрифт AltirraOS (Copyright (C) 2008-2018 Avery Lee; копировать и
 распространять можно с его уведомлением, которое файл сохраняет), как в C++-порте: ROM OS
 Atari не входит в картридж. Проверки используют [Xpeccy+](https://github.com/dotkoval/xpeccy-plus) (MIT) и ассемблер [sjasmplus](https://github.com/z00m128/sjasmplus) (BSD-3); в

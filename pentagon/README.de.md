@@ -30,15 +30,7 @@ Länge ihres Frames und zeichnet das Bild nach ihrem Strahl. Das Cartridge kommt
 als CODE-Datei aufs Band (`tools/rom2tap.py` hängt es an; `tools/rom2trd.py` legt es auf eine
 Diskette).
 
-Ein dritter Build, für den ZX Spectrum 48K, ist in Arbeit: `river_raid48.tap` (`make tap48`),
-schwarzweiß, mit dem Ton des AY, wo einer da ist. `LOAD ""` lädt ihn, und er verlangt danach das
-Modul auf dem Band, wie der des 128K. Ohne Paging und mit einem Bildschirm zeichnet er jedes Bild
-neu aus einem Ring der Bilder der Flusszeilen, bis zu jedem Sprite und gleich danach dieses
-Sprite, hinter dem Strahl her; die obersten 16 Zeilen des Flusses bleiben schwarz (wie in Farbe
-auf dem 128K), das Bild jeder Zeile wird gemacht, wenn sie bei Zeile 16 ankommt. Ein Bild ist
-länger als ein Frame, deshalb werden die unteren Zeilen oft einen Frame später gezeigt (dort ein
-Flimmern), und das Spiel läuft mit ~35–43 seiner Frames pro Sekunde (unten;
-[NOTES.de.md](NOTES.de.md), *Der Build für den ZX Spectrum 48K*).
+Ein dritter Build, für den ZX Spectrum 48K, ist in Arbeit: `river_raid48.tap` (`make tap48`), schwarzweiß, mit dem Ton des AY, wo es einen gibt. `LOAD ""` lädt ihn, und er verlangt die Cartridge auf dem Band dahinter, wie der des 128K. Ohne Banking und mit einem Bildschirm zeichnet er jedes Bild neu aus einem Ring aus dem Code der Flusszeilen (jede Zeile einmal zu Code gemacht, der sie schreibt, kürzer als der des 128K: die häufigsten Wörter in Registern), bis zu jedem Sprite und dieses Sprite gleich danach, hinter dem Strahl; die obersten 16 Zeilen des Flusses bleiben schwarz (wie in Farbe auf dem 128K), jede Zeile wird gemacht, wenn sie Zeile 16 erreicht. Ein Bild ist länger als ein Frame, daher werden die unteren Zeilen manchmal einen Frame später gezeigt (dort ein Flackern); das Spiel hält fast das Tempo des Atari: 49,1-49,6 seiner Frames pro Sekunde, 25,7-27,1 Bilder (der Start, der erfundene Spieler ab den Brücken 1 und 20; [NOTES.de.md](NOTES.de.md), *Der Build für den ZX Spectrum 48K*).
 
 Wie es gemacht ist und was sich gezeigt hat, mit Zahlen: [NOTES.de.md](NOTES.de.md). Der
 Quelltext Routine für Routine: [CODE.de.md](CODE.de.md). Wie das Spiel auf allen Rechnern
@@ -75,10 +67,10 @@ funktioniert, für alle: [docs/HOW_IT_WORKS.de.md](../docs/HOW_IT_WORKS.de.md).
   und verschiebt jede Zeile beim Zeichnen (in Registern, per `POP` gelesen), nichts über die Ränder
   des Bildschirms hinaus. Das Tanklager und das Flugzeug immer in der dickeren Fassung, der Ballon
   mit dünnen Seilen auf beiden Seiten, das Geschoss immer 2 Punkte breit, die Brücke gerastert
-  (dunkler als die Straße) statt schwarz.
+  (dunkler als die Straße) statt schwarz. Das Muster der Brücke bewegt sich mit ihrem Bild, in allen drei Builds gleich.
 - Die Dekorationen (Häuser, Straßen, Berge) sind einfach im Bild der Flusszeile.
 - Die Anzeige: Punkte, Tankanzeige und ihre Nadel, Leben und Brücke, 3 Zeichenzeilen, geschrieben,
-  wenn sie sich ändern. Ohne Laufschrift und Regenbogen-Logo.
+  wenn sie sich ändern. Ohne Laufschrift und Regenbogen-Logo. Die Zeichen des Spielers werden weggelassen, solange sie auf dem Atari blinken (solange das Flugzeug wartet oder der Fluss sich füllt).
 - Der Ton: alles auf dem AY. Die reinen Töne (Startsignal, Motor, Schüsse, Raketen) wie auf den
   anderen Rechnern; die POKEY-Geräusche (das Brummen des Motors, ein Absturz, Explosionen, das
   Platzen einer Granate) durch das Rauschen des AY über einen tiefen Ton, die Rakete des
@@ -201,11 +193,13 @@ Wurzelverzeichnis):
                     geladen bei 7 MHz (der Turbo-Build)
     make turbo      nur der Turbo-Build und sein Test-Build (build/turbo/build)
     make check-turbo  sein Lauf auf Xpeccy+s Pentagon 1024 SL und Scorpion ZS 256 Turbo+ bei 7 MHz
+                    seine Bilder gegen die des 128K in denselben Läufen (der Start, Brücke 2)
     make tap48      build/river_raid48.tap: der 48K-Build auf Band (LOAD ""), ohne Modul
     make tap48-rom  build/river_raid48_rom.tap: dasselbe mit Ihrem ROM: nur für Sie
     make z48        der Prüf-Build des 48K-Builds (build/z48/build)
     make check48    sein Lauf auf dem ZX Spectrum 48K von Xpeccy+ gegen den C++-Port, dann das
                     48K-Band mit Ihrem ROM dort abgespielt (LOAD "" getippt)
+                    seine Bilder gegen die des 128K in denselben Läufen (der Start, Brücke 2)
 
 Die .scl wird auch auf GitHub gebaut (Workflow `build`: sein Artefakt). Das Cartridge: lege
 River_Raid.rom (8192 Bytes) als Datei `RIVERRAI.D` auf die Diskette in Laufwerk A oder B (Name

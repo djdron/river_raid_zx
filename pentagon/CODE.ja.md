@@ -247,11 +247,11 @@ $93F8 向けにアセンブル（固定コードの後）、バンク 4 のイ�
 | `shapes_make` | `start` | バンク 7。テーブル：`S1_EVEN`、`S1_ODD`（バイトの 8 点を 12 点に、最初のクロックの偶奇で）、`D3`（各点を 3 倍）。物体のラインを型ごとに `sm_map1/2/4` に印を付け（その種類、両方向、爆発）；`.map` が印の付いた各ラインに j を割り当てて作る：`.s1`（両方の偶奇、8 つのずれ：`o1 + 3 j`、`O1_N` × 3 のブロック 16 個；気球は混合、`.mix`）、`.s2`（`o2 + 4 j`）、`.s4`（`o4 + 7 j`）、それぞれ `.moved` 経由（バイト、次に 7 回 1 点ずつ右へ）；`.words` はマップのオフセット（3 j、4 j、7 j）。バンク 3：`pl_make`、ミサイル（`pl_missile`、8 × 4 バイト）、弾のライン（`bl_tab`、`.bl8`；奇数クロックではその点と次の点）。 |
 | `stretch` | `shapes_make` | バイトの 8 点を、リストで決まる幅でそれぞれ 24 ビットへ。 |
 | `pl_make` | `shapes_make` | 飛行機の 10 フレーム、戦車の 8 フレーム、砲弾の 7 フレーム（カートリッジの形へのポインタ）：各フレームの最初の空でないラインから最後まで、ずらして `pl` へ（`.single`）；`pl_trim` に最初のものの k、上の空ライン数、ライン数。 |
-| `bd_make` | `start` | 橋のライン（種類 14、`o4`、各ずれ）を交互に $77 と $DD で AND。 |
+| `bd_make` | `start` | 橋のライン（種類 14、`o4`、各シフト）を $77 と $DD で交互に AND し、模様は画像と一緒にシフト（シフト s：s ドット回転）、48K とターボビルドの `u4`（描くときにシフト）と同じ：3 つのビルドで同じ。 |
 | `rl_masks` | `start` | `rl_dots`（クロックの点）、`rl_mask`、`rl_mask2`。 |
 | `pn_widen` | `start` | パネルの 64 文字（`pn_font`）を幅 12 点にして `pn_wfont`（バンク 3）へ。 |
 | `dk_gen` | `start` | バンク 1 のずらした装飾の行（`dk_tab`：幅と最初の点の場所で）：各幅と 4 つのずらし（最初の点がワード内の 0、4、8、12）について各行のマスクと絵を計算し、それをワードの行 5 本として保存、それぞれ自分の模様に重ねる（`dg_pats`：$FF、0、岸の模様 $DD、$77、$AA；模様 AND マスク、OR 絵）：14 620 バイト。 |
-| `tk_make` | `start` | `pl` のラインからマスク付きの戦車のフレーム（その点と隣の点、上下に 1 ラインずつ多く）、ずらしてバンク 4 へ。 |
+| `tk_make` | `start` | 戦車のフレームを `pl` のラインからマスク付きで（そのドットと隣のドット、上下に 1 ライン多く）、シフトして、バンク 4 に：1 ラインに 4 バイト（`TK_ROW` 8、`TK_N` 77 ライン）、最初はその左のバイト（マスクだけ：ビット 7 のドットの左のドット、48K とターボビルドと同じ）。 |
 | `zz_make` | `start`、`tk_make` の後 | 画像の奇数ラインを逆向きに（`o1`、`o2`、`pl`、`pl_missile`：ラインのアドレスで）、`spr_draw` がラインを交互に描けるように。 |
 
 ## spr_draw.asm：画像の上のスプライト
@@ -286,8 +286,9 @@ OR）、`.b1`（弾：項目の 3 バイト、各ライン）。`.x3`、`.w3`、
 | ルーチン | 呼び出し元 | 何をどうするか |
 |---|---|---|
 | `pn_init` | `start` | パネルの文字セットを、ゲームが $0800 に作るのと同じように（OS のフォントとカートリッジの文字）`pn_font` へ；すべて描く。 |
-| `pn_frame` | `gf_c` | 変わった位置（`pf_dirty`）、またはすべてを 1 フレーム 10 個ずつ（`pn_rest`）；針は今の燃料の位置に。 （全部描き直すときは先に針を外す；動いたら `needle_off`、`needle_put`） |
-| `pn_char` | `pn_frame` | 位置の文字コードをグリフに、`char_put`。 |
+| `pn_frame` | `gf_c` | `panel_colours`（src/panel_colours.asm）、`pn_reblink`；変わった位置（`pf_dirty`）、またはフレームに 10 個ずつ全部（`pn_rest`；先に針を消す）；針を今の燃料の位置に（動いた：`needle_off`、`needle_put`）。 |
+| `pn_char` | `pn_frame` | 位置の文字コードを `char_put` へ（128K のもの、`PN_GLYPH_BANK0`：グリフはここで、消える色は 0；他のビルドは `char_put` で）。 |
+| `pn_reblink` | `pn_frame` | `panel_reblink.asm`（128K のものは後期コードに、ターボビルドのものは `panel_put.asm` 経由でバンク 3 に、48K のものもそこに）：消える色が変わった（`pn_blink`）：針を消し、その色の文字を描き直す（消えているときは見えない）。 |
 | `pd_init` | `start` | 装飾の 4 クロックの各バイトについて：その 6 点のマスク、黒、岸、縁（`pd_black`、`pd_bank`、`pd_edge`）。 |
 
 ## sound_ay.asm、load_rom.asm、unpack.asm
@@ -321,7 +322,7 @@ OR）、`.b1`（弾：項目の 3 バイト、各ライン）。`.x3`、`.w3`、
 
 | ファイル | 内容 |
 |---|---|
-| `render48.asm` | 48K の画像。`img_clear`（各ラインのスロットを `black_row` に、`rq` のエントリーなし）、`rv_init`、`rv_next`（スロットの場所、`rv_regs`）、`render_line`（`rq_make`：最新ラインの色と飾りを `rq_new` に；16 ライン古いライン（`rl_line`）を `rq` のエントリーから：その 30 バイトを `rl_buf` に、飾りを `pd_put` で、それから次のスロットに：バイト 14-29 は +16；`rq_new` をそのエントリーに）、`rq_at`（ラインのエントリー）、`pic_draw`（黒、または `rv_draw`；ライン `RV_TOP` からの川の属性）、`rv_draw`（弾、ミサイル、砲弾、戦車を `.x` で `rv_xo`/`rv_xk` に並べる；物体のスロットとそれらを合流；ライン `RV_TOP` から、各スプライトについて `rv_rows` でその最後のラインまで、そして `spr_one`（全体が `RV_TOP` より上のものは描かない）；残り、飛行機）、`rv_rows`（`rv_r1` から A までのライン：`.lp` ラインは自分の `LD HL` に、15 回の `POP`、IY と IX 経由で 15 回の `PUSH`、次のラインと文字行）、`sx_get`（`rl_dots` からクロックの点）、`river_attrs`、`screen_attrs`。 |
+| `render48.asm` | 48K の画像：ラインのコードのリング。`render_line`（`rq_make`：最新ラインの色と飾りを `rq_new` へ；16 ライン古いライン（`rl_line`）をその `rq` の項目から：30 バイトを `rl_buf` へ、`pd_put` で飾り、そして `cl_gen`：右からそのコード、15 個の `PUSH` と `JP (IY)`：$0000 は `PUSH AF`、$FFFF は `PUSH BC`、最初の別のワードは一度 DE に入れて `PUSH DE`、残りは HL 経由で `LD HL,nn`、または 1 バイトだけ変わったところは `LD H,n` / `LD L,n`（`cl_word`））、`cl_make`（コードをリングの次の場所へ、`rv_regs` の断片を 32 バイト単位で、断片に `CL_MAX` が足りないところは `cl_tmp` 経由）、`cl_drop`（コードが上書きされた最も古いライン：`cl_black`；`CL_AGE` でそれらを 256 未満に保つ）、`pic_draw`（黒か `rv_draw`；川の属性はライン `RV_TOP` から）、`rv_draw`（`spr_tab` の順でスプライト；ライン `RV_TOP` から、各スプライトについてその最後のラインまで `rv_rows`、そして `spr_one`；残り、飛行機）、`rv_rows`（`rv_r1` から A までのライン：それぞれ `ln_lo`/`ln_hi` からそのラインのコード、`LD SP,IX`、`JP (HL)`、`JP (IY)` で戻る；AF' は $0000 を保持）、`sx_get`、`river_attrs`、`screen_attrs`。INT（`int48.asm`）は SP の下の画面 2 バイトだけを直す。 |
 | `spr_plain.asm`（`PN_48K`） | `spr_one`：1 エントリーを描く（SP 保存、`.drawn`）；`.ei` は NOP；プレイヤーの画像と物体のマップは $80 で見分ける（$8000 のページにあるので）。 |
 | `spr_plain_init.asm`、`sprites.asm`、`ds_obj.asm`（`PN_48K`） | `pl_make`：飛行機の偶数ラインと砲弾のラインを `ppl` に、戦車のラインは `tk_make` のために画面（`PL_TMP`）に；`sp_set`、`sp_seta`、`ds_obj` は `sx_get` で。 |
 | `unpack.asm`（`PN_48K`） | $6000 で：バンク 0 のストリーム、`load_rom`、プログラムのストリーム、`start`。 |

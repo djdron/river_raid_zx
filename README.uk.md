@@ -54,6 +54,7 @@ Spectrum: **ZX Spectrum Next** і **TS-Conf** (ZX Evolution / Pentevo), а та�
 На Next є ще кілька клавіш (PAL/NTSC, звук, частота процесора, час кадру на бордюрі):
 [next/README.uk.md](next/README.uk.md). На TS-Conf і Pentagon клавіша T показує роботу кадру на
 бордюрі; на TS-Conf CAPS + 3 — частота процесора; на Pentagon C — колір або чорно-біле.
+На Next і TS-Conf C перемикає кольори NTSC або PAL, а V — колірну модель Altirra або atari800, як у порті на C++.
 
 ## Як перевіряється
 
@@ -98,7 +99,7 @@ make -C src/next   # лише для Next (make -C src/tsconf, make -C src/penta
 ## Ліцензія
 
 Власний код і документація проєкту під ліцензією MIT, див. [LICENSE](LICENSE).
-`src/next/palette.inc` і `src/tsconf/palette_ts.inc` зроблено з моделі палітри C++-порту
+`src/next/palette.inc`, `palettes.inc` і `src/tsconf/palette_ts.inc`, `palettes_ts.inc` зроблено з моделі палітри C++-порту
 (MIT). `src/font.inc` — шрифт AltirraOS (Copyright (C) 2008-2018 Avery Lee; копіювати й
 поширювати можна з його повідомленням, яке файл зберігає), як у C++-порту: ROM OS Atari не
 входить до картриджа. Перевірки використовують [Xpeccy+](https://github.com/dotkoval/xpeccy-plus) (MIT) і асемблер [sjasmplus](https://github.com/z00m128/sjasmplus) (BSD-3); до

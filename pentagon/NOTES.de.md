@@ -502,24 +502,27 @@ Schwarzweiß (das Papier des Flusses weiß), der Ton des AY wie auf dem 128K.
   $6500 und $7000 (`clear_atari_vars`, die des Panels) vor `spans_clear`, also darf nichts, was
   dort liegt, danach noch gebraucht werden (der Code des Rauschens ging dort verloren). Noch keine
   Farben: sie brauchen ~660 Bytes mehr.
-- **Das Bild.** Kein Platz für den Code der Zeilen: die 30 Bytes jeder Zeile (`render_line`: so
-  gezeichnet, wie der 128K-Build sie zeichnet, ihre Dekoration darüber, `pd_put`) kommen in den
-  nächsten von 147 Slots zu 32 Bytes (Bytes 0-13 bei +0, 14-29 bei +16; `rv_regs`: die Seite $8000
-  bis zu den Daten des Moduls, das Ende von Bank 0, $5B00, $6F40, die freien Stücke des
-  Atari-RAMs), der Reihe nach; ihr Slot in `ln_lo`/`ln_hi` (`black_row` für die Zeilen, die älter
-  als das Löschen des Flusses sind). Die Zeilen des Flusses erst ab `RV_TOP` (16): die oberen 16
-  schwarz (ihre Attribute 0, dort nichts gezeichnet, die Sprites ganz darüber ausgelassen), ~8 900
-  Takte pro Bild weniger. Deshalb wird eine Zeile 16 Zeilen später in ihren Slot gemacht
-  (`RQ_LAG`), wenn sie bei Zeile 16 ankommt, und der Ring braucht 146 Slots statt 162 (pncheck:
-  eine Zeile des Bildes bis zu 161 alt, die jüngste übernommene 163). Ihre Zahlen sind die der
-  Spans (256 Zeilen); ihre Farbe (von `road_row`, von `bank_colour`: der Zustand des Frames) und
-  ihre Dekoration (`pd_on`, `pd_byte`, `pd_width`, `pd_bitmap`) werden für sie in `rq` gehalten
-  (16 Einträge zu 8 Bytes, nach den letzten 4 Bits der Zeile: `rq_make`), die Farbe nach denselben
-  Regeln wie in `rl_banks` (`rq_col` die der Zeile davor). `pic_draw` → `rv_draw` zeichnet jede
-  Zeile neu: eine Zeile mit 15 `POP`s aus ihrem Slot und 15 `PUSH`es in den Bildschirm (`rv_rows`:
-  IX, IY Ende und Mitte der Zeile, SP gesichert), ~556 Takte pro Zeile auf dem 48K, ~523 mit dem
-  Timing des Pentagon (~30 mehr aus einem Slot bei $4000-$7FFF); der Platz der zweiten Hälfte mit
-  `SET 4,L`.
+- **Das Bild.** Ein Ring aus dem Code der Zeilen, wie beim 128K, aber kürzer (`cl_gen`, aus
+  `rl_buf` nach `rl_draw` und `pd_put`): von rechts 15 `PUSH`, dann `JP (IY)`; $0000 per
+  `PUSH AF`, $FFFF per `PUSH BC` (AF, BC so, solange das Bild gezeichnet wird), das erste andere
+  Wort der Zeile einmal in DE und `PUSH DE`, der Rest über HL: `LD HL,nn` oder `LD H,n` /
+  `LD L,n`, wo sich ein Byte geändert hat (`cl_word`). Gezählt an 718 Zeilen im Spiel: 207,9
+  Takte pro Zeile gegen 225,5 im Code des 128K (`LD DE,nn` / `PUSH DE` und sein `LD HL,nn` /
+  `JP (IY)`); der Gewinn ist vor allem der Platz. `cl_make` legt den Code an die nächste Stelle
+  des Rings (die Stücke von `rv_regs`, Einheiten von 32 Bytes: die Seite $8000 bis zu den Daten
+  der Cartridge, das freigewordene `ov_exp4` bei $6600, die Seite von `pd_edge`, das Ende von
+  Bank 0, $5B00, die freien Bits des Atari-RAM), über `cl_tmp`, wo dem Stück `CL_MAX` (62) Bytes
+  fehlen; `cl_drop` macht die ältesten Zeilen, deren Code überschrieben wurde, zu `cl_black` (15
+  `PUSH BC`), und `CL_AGE` (240) hält sie unter 256. Die Zeilen des Flusses nur ab `RV_TOP` (16),
+  die obersten 16 schwarz; eine Zeile wird 16 Zeilen später zu Code (`RQ_LAG`), ihre Farbe und
+  Dekoration in `rq` gehalten (16 Einträge zu 8 Bytes). `pic_draw` → `rv_draw` → `rv_rows`:
+  jede Zeile der Code ihrer Zeile (`ln_lo`/`ln_hi`), `LD SP,IX`, `JP (HL)`, zurück per `JP (IY)`
+  (AF' hält $0000); der INT (`int48.asm`) stellt nur die 2 Bildschirmbytes unter SP wieder her.
+  Die Zeilen des Flusses ~56 600 Takte pro Bild mit den INTs darin (der 128K ~42 500: sein Schritt
+  von einer Zeile zur nächsten, ein Block `LD SP` / `LD IY` / `JP (HL)`, 28 Takte, hier ~135). Die
+  verschobenen Seiten der Kollisionen (`HT_LO`, `HT_HI`) sind auch die Vierfach-Bilder von
+  `spr_plain` (die Brücke): einmal dem Ring gegeben, zeichneten sie die Brücken schwarz; sie sind
+  nicht im Ring.
 - **Die Sprites** werden gleich nach den Flusszeilen bis zu ihrer letzten gezeichnet (`spr_one`:
   ein Eintrag, kein Aufruf von `spr_draw7` je Sprite): die Slots der Objekte in der Reihenfolge von
   `spr_tab` (von oben nach unten), Kugel, Rakete und Granate vor dem ersten Objekt, das nicht über
@@ -538,7 +541,17 @@ Schwarzweiß (das Papier des Flusses weiß), der Ton des AY wie auf dem 128K.
   98–99% ab den Brücken 50–80, im Mittel ab Zeile ~130–141 (mit dem Fluss ab Zeile 0: 74–99%). Mit
   abgeschalteten Interrupts im Bild gehen die INTs darin verloren: das Spiel ~35–43 seiner Frames
   pro Sekunde. Der Ton (`ay_frame`, vor dem Bild) lässt es ~1 000 Takte später beginnen: ~7% mehr
-  Bilder zerrissen.
+  Bilder zerrissen. All das mit den Slots der Zeilen, vor dem Code der Zeilen; mit dem Code der Zeilen das Spiel 49,1-49,6 seiner Frames pro Sekunde, 25,7-27,1 Bilder (der Start, Brücken 1 und 20).
+- **Gegen die Bilder des 128K geprüft** (`check48`): der Lauf des 128K schreibt die 144 Zeilen
+  jedes Bildes (die Farbe jedes Punktes, wie sie zu sehen ist: die Tinte, wo ein Punkt an ist, das
+  Papier, wo er aus ist, keiner in einer Zelle, deren Tinte ihr Papier ist) und seinen Frame
+  (`PNPICROWS`), der Lauf des 48K vergleicht dieselben Frames (`PNPICCMP`; `PNPICALL`,
+  `PNPICDIFF`, `PNPICAT`: die verschiedenen Frames, ihre Bilder); der des Turbo-Builds auch
+  (`check-turbo`). Er fand das Muster der Brücke: das des 128K war das des Bildschirms, das des 48K
+  und des Turbo-Builds bewegte sich mit dem Bild (2 Punkte daneben bei Brücken auf einem
+  ungeraden Takt: jetzt verschiebt es `bd_make`), und die Maske des Panzers: die des 128K endete
+  an seinen 3 Bytes, der Punkt links von Bit 7 nicht gelöscht (jetzt 4 Bytes, das erste das Byte
+  links davon). Jetzt 0 verschiedene Frames.
 - **Zuerst versucht:** der Fluss auf dem Bildschirm gehalten und dort verschoben (die neuesten 8
   Zeilen in `rcl`, die Hintergründe der Sprites gesichert und zurückgelegt): ~545 Takte pro Zeile
   mit Lesen und Schreiben des Bildschirms, ~10 Bilder pro Sekunde, zerrissen in der Mitte; die

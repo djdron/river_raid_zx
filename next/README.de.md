@@ -61,6 +61,7 @@ Das ROM wird unter seinem langen Namen gesucht, dann unter dem kurzen `RIVER_~1.
 | Pause | H (drücken und loslassen; noch einmal zum Weitermachen) | |
 | PAL / NTSC | CAPS + 1 (startet neu) | |
 | Ton aus / an | CAPS + 2 | |
+| die Farben: NTSC oder PAL, Modell Altirra oder atari800, wie C und V im C++-Port (beim Start PAL und Altirra) | C, V | |
 | 28, 14, 7, 3,5 MHz reihum (das Spieltempo bleibt gleich, solange es mithält: bei 7 und 3,5 MHz kommen nur die wenigen Bilder des Starts zu spät; bei 3,5 hören die Samples des DAC auf und der ganze Ton spielt auf dem ersten AY, wie beim Pentagon) | CAPS + 3 | |
 | die Arbeit des Bildes am Rand, eine Farbe pro Teil: orange apply, grau prepare (und clear_layer2_page während eines Resets), rot display, gelb build_sprites, blau main_loop, magenta push_line (eine neue Flusszeile, innerhalb von main_loop), weiß vbi, cyan pokey_frame, schwarz die übrige Zeit | T (an / aus) | |
 
@@ -80,7 +81,7 @@ make         # build/river_raid.nex
 ```
 
 `make` allein braucht nur sjasmplus (`make SJASMPLUS=...` für eins, das woanders installiert
-ist). `palette.inc` (das Palettenmodell des C++-Ports), `src/random.inc`, `src/font.inc`
+ist). `palette.inc`, `palettes.inc` (das Palettenmodell des C++-Ports), `src/random.inc`, `src/font.inc`
 und `src/poly.inc` (das Rauschen des POKEY) erzeugt `make palette`.
 
 ## Prüfungen
@@ -192,4 +193,4 @@ und unter den Zeichen, wie auf dem Atari. Das Logo besteht aus fünf Sprites.
 Layer 2 (320x256, 256 Farben) hält die 2-Bit-Farbindizes des Playfields; 160 der 192 Farbtakte
 einer Zeile werden gezeigt (ab dem 20.; das Wasser kommt den Rändern nie näher), je zwei
 Punkte, daher stimmen die Proportionen mit denen des Atari auf 2% überein. Die Farben sind
-die PAL-Farben des C++-Ports (Altirras Modell) als 8-Bit-Paletteneinträge des Next.
+die PAL-Farben des C++-Ports (Altirras Modell) als 8-Bit-Paletteneinträge des Next. C und V schalten auf die NTSC-Farben und auf das Modell atari800, wie im C++-Port. Die Zeichen des Spielers im Panel blinken, solange das Flugzeug wartet oder der Fluss sich füllt, wie auf dem Atari (die Farben des Panels werden jeden Frame gesetzt).

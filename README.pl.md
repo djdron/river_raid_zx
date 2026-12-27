@@ -55,6 +55,7 @@ prośbą o niego, a po naciśnięciu klawisza program szuka ponownie.
 Next ma jeszcze kilka klawiszy (PAL/NTSC, dźwięk, szybkość procesora, czas klatki na ramce):
 [next/README.pl.md](next/README.pl.md). Na TS-Conf i Pentagonie klawisz T pokazuje pracę klatki na
 ramce; na TS-Conf CAPS + 3 szybkość procesora; na Pentagonie C kolor albo czarno-biało.
+Na Next i TS-Conf C przełącza kolory NTSC lub PAL, a V model kolorów Altirra lub atari800, jak w porcie C++.
 
 ## Jak to jest sprawdzane
 
@@ -99,7 +100,7 @@ Do budowania potrzebny jest tylko sjasmplus; testom reszta i twój ROM w `rom/Ri
 ## Licencja
 
 Własny kod i dokumentacja projektu są na licencji MIT, zob. [LICENSE](LICENSE).
-`src/next/palette.inc` i `src/tsconf/palette_ts.inc` zrobiono z modelu palety portu C++ (MIT).
+`src/next/palette.inc`, `palettes.inc` i `src/tsconf/palette_ts.inc`, `palettes_ts.inc` zrobiono z modelu palety portu C++ (MIT).
 `src/font.inc` to czcionka AltirraOS (Copyright (C) 2008-2018 Avery Lee; wolno kopiować i
 rozpowszechniać z jej informacją, którą plik zachowuje), jak w porcie C++: ROM systemu Atari
 nie jest częścią kartridża. Testy używają [Xpeccy+](https://github.com/dotkoval/xpeccy-plus) (MIT) i asemblera [sjasmplus](https://github.com/z00m128/sjasmplus) (BSD-3); nie są

@@ -62,6 +62,7 @@ ROM si cerca per nome lungo, poi per nome corto `RIVER_~1.ROM`.
 | pausa | H (premi e rilascia; di nuovo per continuare) | |
 | PAL / NTSC | CAPS + 1 (riparte) | |
 | suono spento / acceso | CAPS + 2 | |
+| i colori: NTSC o PAL, modello Altirra o atari800, come C e V nel port C++ (all'avvio PAL e Altirra) | C, V | |
 | 28, 14, 7, 3,5 MHz a turno (la velocità del gioco è la stessa finché regge: a 7 e 3,5 MHz sono in ritardo solo i pochi fotogrammi dell'avvio; a 3,5 i campioni del DAC si fermano e tutto il suono va sul primo AY, come sul Pentagon) | CAPS + 3 | |
 | il lavoro del fotogramma sul bordo, un colore per parte: arancione apply, grigio prepare (e clear_layer2_page durante un reset), rosso display, giallo build_sprites, blu main_loop, magenta push_line (una nuova riga del fiume, dentro main_loop), bianco vbi, ciano pokey_frame, nero il tempo che resta | T (acceso / spento) | |
 
@@ -81,7 +82,7 @@ make         # build/river_raid.nex
 ```
 
 `make` da solo richiede solo sjasmplus (`make SJASMPLUS=...` per uno installato altrove).
-`palette.inc` (il modello di palette del port in C++), `src/random.inc`, `src/font.inc` e
+`palette.inc`, `palettes.inc` (il modello di palette del port in C++), `src/random.inc`, `src/font.inc` e
 `src/poly.inc` (il rumore del POKEY) li crea `make palette`.
 
 ## Verifiche
@@ -195,4 +196,4 @@ Il Layer 2 (320x256, 256 colori) contiene gli indici di colore a 2 bit del playf
 mostrano 160 dei 192 cicli di colore di una riga (dal 20°; l'acqua non si avvicina mai di più
 ai bordi), due punti ciascuno, quindi le proporzioni sono quelle dell'Atari entro il 2%. I
 colori sono i colori PAL del port in C++ (il modello di Altirra) come voci a 8 bit della
-palette del Next.
+palette del Next. C e V passano ai colori NTSC e al modello atari800, come nel port C++. I caratteri del giocatore nel pannello lampeggiano mentre l'aereo aspetta o il fiume si riempie, come sull'Atari (i colori del pannello impostati a ogni fotogramma).

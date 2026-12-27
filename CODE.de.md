@@ -44,7 +44,7 @@ Zustand liegt an den RAM-Adressen des Originals.
 | `swap_players`, `update_high_score`, `set_up_game`, `select_game` | | Zwei Spieler, Rekord mit seinen Prüfbytes, die Spielnummer. | |
 | `show_lives`, `show_score`, `show_bridges`, … | die Schleife, der VBI | Die Zeichen des Panels im RAM des Atari ($1000). | 620 / 720 |
 | `print_bcd` | die `show_*` | B086: BCD-Bytes als Ziffern, führende Nullen leer. | 1 200 / 1 400 |
-| `read_input` | `main_frame` (nicht in Test-Builds) | Die Tastatur (Q A O P, Space/M, Enter, G, H, CAPS + 1/2), Kempston 1 und 2 und das Mega-Drive-Pad in die Joystick-, Feuerknopf- und Konsolenbytes des Atari. T (beim Drücken) schaltet `tm_show` um, aus: die Fallback-Farbe schwarz. Auf TS-Conf und dem Pentagon: kein CAPS + 1/2, ein Kempston für beide Spieler, kein Mega-Drive-Pad. CAPS + 3 die Geschwindigkeit der CPU reihum: beim Next 28, 14, 7, 3,5 MHz (`cpu_down`), bei TS-Conf 14, 7, 3,5 (`cpu_spd`). C auf dem Pentagon: Farbe oder schwarzweiß (`colour_on`). | — |
+| `read_input` | `main_frame` (nicht in Test-Builds) | Die Tastatur (Q A O P, Space/M, Enter, G, H, CAPS + 1/2; auf dem Next und TS-Conf C und V, die Palette: `pal_toggle`), Kempston 1 und 2 und das Mega-Drive-Pad in die Joystick-, Feuerknopf- und Konsolenbytes des Atari. T (beim Drücken) schaltet `tm_show` um, aus: die Fallback-Farbe schwarz. Auf TS-Conf und dem Pentagon: kein CAPS + 1/2, ein Kempston für beide Spieler, kein Mega-Drive-Pad. CAPS + 3 die Geschwindigkeit der CPU reihum: beim Next 28, 14, 7, 3,5 MHz (`cpu_down`), bei TS-Conf 14, 7, 3,5 (`cpu_spd`). C auf dem Pentagon: Farbe oder schwarzweiß (`colour_on`). | — |
 
 ## game.asm: Spielteile pro Frame und der VBI
 
@@ -156,6 +156,7 @@ ist weg: die Referenz der Prüfungen ist der C++-Port.
 | Routine | aufgerufen | was und wie |
 |---|---|---|
 | `panel_put`, `panel_put_de` | die Schreiber des Panels | Ein Zeichen ins Panel bei HL (DE): nichts, wenn es schon da ist; sonst geschrieben und seine Position in `pf_dirty` aufgelistet (60 oder mehr: alle). |
+| `panel_colours` (`panel_colours.asm`) | der Panel-Code jedes Ports | Die Farben des Panels in diesem Frame (DLI B67F-B6AA): E die des Spielers (0 PF0; 1 PF1, Spieler 2, sobald ein Flugzeug des Spiels verloren ist: dann PF2 $8E), D die Farbe, die ausgeht (E, solange das Flugzeug wartet oder der Fluss sich füllt, nicht im Attract-Modus, in den Frames, in denen die Bits 5-4 von $18 null sind; sonst $FF). |
 | `print_bcd` | `show_score`, `show_other_score`, `show_high_score`, `show_bridges`, das Spielende | B BCD-Bytes bei HL als Ziffern bei DE, '0' = C, führende Nullen leer; nichts im Attract-Modus. Pro Stelle (Punkte, Rekord oder Punkte des anderen, Brücken, Brücken des anderen) behält es die Basis der Ziffern und die gedruckten Bytes (`pb_cache`) und kehrt sofort zurück, wenn sie gleich sind. |
 | `show_lives` | `prepare` und andere | Die Symbole der Leben; nichts, wenn ihre Zahl die zuletzt gedruckte ist (`sl_last`). |
 | `pb_forget` | `start_attract` | Die zuletzt gedruckten Zahlen vergessen (alle neu gedruckt). |

@@ -43,7 +43,7 @@
 | `swap_players`、`update_high_score`、`set_up_game`、`select_game` | | 2 人プレイ、チェックバイト付きのハイスコア、ゲーム番号。 | |
 | `show_lives`、`show_score`、`show_bridges` など | ループ、VBI | パネルの文字を Atari の RAM（$1000）へ。 | 620 / 720 |
 | `print_bcd` | 各 `show_*` | B086：BCD バイトを数字に、先頭のゼロは空白。 | 1 200 / 1 400 |
-| `read_input` | `main_frame`（テストビルドでは呼ばない） | キーボード（Q A O P、Space/M、Enter、G、H、CAPS + 1/2）、Kempston 1 と 2、Mega Drive パッドを Atari のスティック、トリガー、コンソールのバイトへ。T（押したとき）は `tm_show` を切り替え、オフでフォールバック色は黒。TS-Conf と Pentagon では：CAPS + 1/2 なし、Kempston 1 個を両プレイヤーで共用、Mega Drive パッドなし。CAPS + 3 は CPU の速度を順に：Next は 28、14、7、3.5 MHz（`cpu_down`）、TS-Conf は 14、7、3.5（`cpu_spd`）。Pentagon の C：カラーか白黒（`colour_on`）。 | — |
+| `read_input` | `main_frame`（テストビルドでは呼ばない） | キーボード（Q A O P、Space/M、Enter、G、H、CAPS + 1/2；Next と TS-Conf では C、V でパレット：`pal_toggle`）、Kempston 1 と 2、Mega Drive パッドを Atari のスティック、トリガー、コンソールのバイトへ。T（押したとき）は `tm_show` を切り替え、オフでフォールバック色は黒。TS-Conf と Pentagon では：CAPS + 1/2 なし、Kempston 1 個を両プレイヤーで共用、Mega Drive パッドなし。CAPS + 3 は CPU の速度を順に：Next は 28、14、7、3.5 MHz（`cpu_down`）、TS-Conf は 14、7、3.5（`cpu_spd`）。Pentagon の C：カラーか白黒（`colour_on`）。 | — |
 
 ## game.asm：フレームごとのゲーム部分と VBI
 
@@ -136,6 +136,7 @@ C++ 移植の `collide`（その唯一の表示、`main` ブランチ）と同�
 | ルーチン | 呼び出し | 何をどうする |
 |---|---|---|
 | `panel_put`、`panel_put_de` | パネルに書く者 | HL（DE）のパネルに 1 文字：既にそれなら何もしない。そうでなければ書いて位置を `pf_dirty` に記録（60 以上なら全部）。 |
+| `panel_colours`（`panel_colours.asm`） | 各移植版のパネルのコード | このフレームのパネルの色（DLI B67F-B6AA）：E はプレイヤーの色（0 は PF0；1 は PF1、ゲームで飛行機を 1 機失ったあとのプレイヤー 2：そのとき PF2 は $8E）、D は消える色（飛行機が待っている間か川が埋まり直す間、デモモードでなく、$18 のビット 5-4 が 0 のフレームでは E；それ以外は $FF）。 |
 | `print_bcd` | `show_score`、`show_other_score`、`show_high_score`、`show_bridges`、ゲームオーバー | HL の B バイトの BCD を DE に数字として、'0' = C、先頭のゼロは空白。デモモードでは何もしない。場所ごと（得点、ハイスコアまたは相手の得点、橋の数、相手の橋の数）に数字のベースと表示したバイトを保持し（`pb_cache`）、同じならすぐ戻る。 |
 | `show_lives` | `prepare` など | 残機の記号。数が前回表示と同じなら何もしない（`sl_last`）。 |
 | `pb_forget` | `start_attract` | 前回表示した数を忘れる（全部表示し直す）。 |

@@ -43,7 +43,7 @@
 | `swap_players`、`update_high_score`、`set_up_game`、`select_game` | | 双人、带校验字节的最高分、游戏编号。 | |
 | `show_lives`、`show_score`、`show_bridges`…… | 循环、VBI | 面板字符写入 Atari 内存（$1000）。 | 620 / 720 |
 | `print_bcd` | 各 `show_*` | B086：BCD 字节显示为数字，前导零留空。 | 1 200 / 1 400 |
-| `read_input` | `main_frame`（测试构建中不调用） | 键盘（Q A O P、Space/M、Enter、G、H、CAPS + 1/2）、Kempston 1 和 2 以及 Mega Drive 手柄，转成 Atari 的摇杆、扳机和控制台字节。T（按下时）切换 `tm_show`，关闭时后备颜色为黑。在 TS-Conf 和 Pentagon 上：没有 CAPS + 1/2，两个玩家共用一个 Kempston，没有 Mega Drive 手柄。CAPS + 3 轮流切换 CPU 速度：Next 为 28、14、7、3.5 MHz（`cpu_down`），TS-Conf 为 14、7、3.5（`cpu_spd`）。Pentagon 上的 C：彩色或黑白（`colour_on`）。 | — |
+| `read_input` | `main_frame`（测试构建中不调用） | 键盘（Q A O P、Space/M、Enter、G、H、CAPS + 1/2；在 Next 和 TS-Conf 上 C、V 切换调色板：`pal_toggle`）、Kempston 1 和 2 以及 Mega Drive 手柄，转成 Atari 的摇杆、扳机和控制台字节。T（按下时）切换 `tm_show`，关闭时后备颜色为黑。在 TS-Conf 和 Pentagon 上：没有 CAPS + 1/2，两个玩家共用一个 Kempston，没有 Mega Drive 手柄。CAPS + 3 轮流切换 CPU 速度：Next 为 28、14、7、3.5 MHz（`cpu_down`），TS-Conf 为 14、7、3.5（`cpu_spd`）。Pentagon 上的 C：彩色或黑白（`colour_on`）。 | — |
 
 ## game.asm：每帧的游戏部分和 VBI
 
@@ -137,6 +137,7 @@
 | 例程 | 调用 | 做什么、怎么做 |
 |---|---|---|
 | `panel_put`、`panel_put_de` | 写面板的地方 | 在 HL（DE）处向面板写一个字符：已经是它就什么也不做；否则写入并把位置记到 `pf_dirty`（60 个或更多：全部）。 |
+| `panel_colours`（`panel_colours.asm`） | 各移植版的面板代码 | 这一帧面板的颜色（DLI B67F-B6AA）：E 是玩家的颜色（0 为 PF0；1 为 PF1，即游戏中丢过一架飞机后的玩家 2：此时 PF2 为 $8E），D 是熄灭的颜色（飞机等待或河流重新铺满时、不在演示模式中、$18 的第 5-4 位为 0 的帧里为 E；否则为 $FF）。 |
 | `print_bcd` | `show_score`、`show_other_score`、`show_high_score`、`show_bridges`、游戏结束 | HL 处的 B 个 BCD 字节作为数字写到 DE，'0' = C，前导零留空；演示模式下不做。对每个位置（分数、最高分或另一位玩家的分数、桥数、另一位玩家的桥数）保存数字基址和已打印的字节（`pb_cache`），相同时立即返回。 |
 | `show_lives` | `prepare` 等 | 生命符号；数量与上次打印的相同时不做（`sl_last`）。 |
 | `pb_forget` | `start_attract` | 忘掉上次打印的数字（全部重印）。 |

@@ -27,14 +27,7 @@ Wersja 128K przy starcie rozpoznaje maszynę po długości ramki i rysuje obraz 
 promienia. Kartridż idzie na taśmę po grze jako plik CODE (`tools/rom2tap.py` go dopisuje;
 `tools/rom2trd.py` kładzie go na dysk).
 
-Trzecia wersja, na ZX Spectrum 48K, jest w toku: `river_raid48.tap` (`make tap48`), czarno-biała,
-z dźwiękiem AY, jeśli jest. `LOAD ""` ją wczytuje, a po niej prosi o kartridż na taśmie, jak
-wersja 128K. Bez przełączania banków i z jednym ekranem rysuje każdy obraz od nowa z pierścienia
-obrazów linii rzeki, do każdego duszka i zaraz ten duszek, za promieniem; górne 16 linii rzeki
-zostaje czarne (jak w kolorze na 128K), obraz każdej linii powstaje, gdy dochodzi ona do linii
-16. Obraz jest dłuższy niż klatka, więc dolne linie są często pokazywane klatkę później (tam
-migotanie), a gra idzie z ~35–43 swoimi klatkami na sekundę (niżej; [NOTES.pl.md](NOTES.pl.md),
-*Wersja na ZX Spectrum 48K*).
+Trzecia wersja, na ZX Spectrum 48K, jest w toku: `river_raid48.tap` (`make tap48`), czarno-biała, z dźwiękiem AY, gdzie jest. `LOAD ""` ją wczytuje, a ona prosi o kartridż na taśmie za sobą, jak wersja 128K. Bez przełączania banków i z jednym ekranem rysuje każdy obraz od nowa z pierścienia kodu linii rzeki (każda linia raz zamieniona w kod, który ją wypisuje, krótszy niż w 128K: najczęstsze słowa w rejestrach), aż do każdego sprite'a i ten sprite zaraz po nim, za promieniem; górne 16 wierszy rzeki zostaje czarne (jak w kolorze na 128K), każda linia robiona, gdy dojdzie do wiersza 16. Obraz trwa dłużej niż klatka, więc dolne wiersze czasem pokazują się klatkę później (tam migotanie); gra trzyma prawie tempo Atari: 49,1-49,6 swoich klatek na sekundę, 25,7-27,1 obrazu (start, wymyślony gracz od mostów 1 i 20; [NOTES.pl.md](NOTES.pl.md), *Wersja na ZX Spectrum 48K*).
 
 Jak to zrobiono i co wyszło po drodze, z liczbami: [NOTES.pl.md](NOTES.pl.md). Kod źródłowy
 procedura po procedurze: [CODE.pl.md](CODE.pl.md). Jak gra działa na wszystkich maszynach, dla
@@ -67,10 +60,10 @@ wszystkich: [docs/HOW_IT_WORKS.pl.md](../docs/HOW_IT_WORKS.pl.md).
   nieprzesunięte obok ekranu B w banku 7 i przesuwa każdą linię podczas rysowania (w rejestrach,
   czytaną przez `POP`), nic poza krawędzie ekranu. Skład paliwa i samolot zawsze w grubszej
   wersji, balon z cienkimi linkami po obu stronach, pocisk zawsze 2 punkty szerokości, most z
-  ditheringiem (ciemniejszy niż droga) zamiast czarnego.
+  ditheringiem (ciemniejszy niż droga) zamiast czarnego. Wzór mostu porusza się razem z jego obrazem, tak samo we wszystkich trzech wersjach.
 - Dekoracje (domy, drogi, góry) są po prostu w obrazie linii rzeki.
 - Panel: punkty, wskaźnik paliwa i jego igła, życia i most, 3 linie znaków, pisane, gdy się
-  zmieniają. Bez przewijanego napisu i tęczowego logo.
+  zmieniają. Bez przewijanego napisu i tęczowego logo. Znaki gracza są pomijane, gdy na Atari migają (gdy samolot czeka albo rzeka się zapełnia).
 - Dźwięk: wszystko na AY. Czyste tony (sygnał startu, silnik, strzały, rakiety) jak na innych
   maszynach; szumy POKEY (dudnienie silnika, katastrofa, wybuchy, rozerwanie pocisku) szumem AY
   przez niski ton, rakieta helikoptera brzęczy (ton i szum). Ten sam kod gra dźwięk TS-Conf i
@@ -181,11 +174,13 @@ katalogu głównym):
                     7 MHz (wersja turbo)
     make turbo      sama wersja turbo i jej wersja testowa (build/turbo/build)
     make check-turbo  jej przebieg na Pentagonie 1024 SL i Scorpionie ZS 256 Turbo+ z Xpeccy+ przy 7 MHz
+                    jej obrazy wobec obrazów 128K w tych samych przebiegach (start, most 2)
     make tap48      build/river_raid48.tap: wersja 48K na taśmie (LOAD ""), bez kartridża
     make tap48-rom  build/river_raid48_rom.tap: to samo z twoim ROM-em: tylko dla ciebie
     make z48        testowa kompilacja wersji 48K (build/z48/build)
     make check48    jej przebieg na ZX Spectrum 48K z Xpeccy+ wobec portu w C++, potem taśma 48K
                     z twoim ROM-em odtworzona tam (LOAD "" wpisywane)
+                    jej obrazy wobec obrazów 128K w tych samych przebiegach (start, most 2)
 
 .scl jest budowany też na GitHubie (workflow `build`: jego artefakt). Kartridż: połóż
 River_Raid.rom (8192 bajty) na dyskietce w stacji A lub B jako plik `RIVERRAI.D` (nazwa i typ w

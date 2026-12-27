@@ -291,11 +291,11 @@ przez `lt_install`.
 | `shapes_make` | `start` | Bank 7. Tablice: `S1_EVEN`, `S1_ODD` (8 punktów bajtu jako 12, według parzystości pierwszego taktu), `D3` (każdy punkt potrójny). Linie obiektów zaznaczane w `sm_map1/2/4` według typu (ich rodzaje, w obie strony, i wybuchy); `.map` daje każdej zaznaczonej linii jej j i ją robi: `.s1` (obie parzystości, 8 przesunięć: `o1 + 3 j` w 16 blokach po `O1_N` × 3; mieszany dla balonu, `.mix`), `.s2` (`o2 + 4 j`), `.s4` (`o4 + 7 j`), każda przez `.moved` (bajty, potem 7 razy o punkt w prawo); `.words` przesunięcia map (3 j, 4 j, 7 j). Bank 3: `pl_make`, rakieta (`pl_missile`, 8 × 4 bajty), linia pocisku (`bl_tab`, `.bl8`; na nieparzystym takcie jego punkt i następny). |
 | `stretch` | `shapes_make` | 8 punktów bajtu, każdy szerokości według listy, w 24 bity. |
 | `pl_make` | `shapes_make` | 10 klatek samolotu, 8 czołgu i 7 pocisku czołgu (wskaźniki kształtów kartridża): linie każdej klatki od pierwszej niepustej do ostatniej, przesunięte, w `pl` (`.single`); w `pl_trim` k pierwszej, puste linie u góry, liczba linii. |
-| `bd_make` | `start` | Linie mostu (rodzaj 14, `o4`, każde przesunięcie) na zmianę AND z $77 i $DD. |
+| `bd_make` | `start` | Wiersze mostu (rodzaju 14, `o4`, każde przesunięcie) na zmianę przez AND z $77 i $DD, wzór przesunięty z obrazem (przesunięcie s: obrócony o s punktów), jak `u4` 48K i wersji turbo (przesuwane przy rysowaniu): tak samo w trzech wersjach. |
 | `rl_masks` | `start` | `rl_dots` (punkt taktu), `rl_mask`, `rl_mask2`. |
 | `pn_widen` | `start` | 64 znaki panelu (`pn_font`) szerokości 12 punktów w `pn_wfont` (bank 3). |
 | `dk_gen` | `start` | Przesunięte rzędy dekoracji w banku 1 (`dk_tab`: według szerokości i miejsca pierwszego punktu): dla każdej szerokości i 4 przesunięć (pierwszy punkt 0, 4, 8, 12 w słowie) liczy się maskę i obraz każdego rzędu, potem przechowuje go jako 5 rzędów słów, każdy na swój wzór (`dg_pats`: $FF, 0, wzory brzegu $DD, $77, $AA; wzór AND maska, OR obraz): 14 620 bajtów. |
-| `tk_make` | `start` | Klatki czołgu z linii `pl` z maską (jego punkty i sąsiednie, linia więcej u góry i u dołu), przesunięte, w banku 4. |
+| `tk_make` | `start` | Klatki czołgu z wierszy `pl` z maską (jego punkty i sąsiednie, wiersz więcej u góry i u dołu), przesunięte, w banku 4: 4 bajty na wiersz (`TK_ROW` 8, `TK_N` 77 wierszy), pierwszy bajt na lewo od niego (tylko maska: punkt na lewo od punktu w bicie 7, jak w 48K i wersji turbo). |
 | `zz_make` | `start`, po `tk_make` | Nieparzyste linie obrazków odwrotnie (`o1`, `o2`, `pl`, `pl_missile`: według adresu linii), żeby `spr_draw` rysował linie na zmianę. |
 
 ## spr_draw.asm: sprite'y na obrazie
@@ -332,8 +332,9 @@ rysowania: pocisk, rakieta, pocisk czołgu, 11 slotów, czołg, samolot.
 | procedura | skąd | co i jak |
 |---|---|---|
 | `pn_init` | `start` | Zestaw znaków panelu, jak gra buduje go od $0800 (czcionka systemu i znaki kartridża), w `pn_font`; narysować wszystko. |
-| `pn_frame` | `gf_c` | Zmienione pozycje (`pf_dirty`) albo wszystkie po 10 na klatkę (`pn_rest`); igła tam, gdzie teraz jest paliwo. (przy rysowaniu całości wskazówka najpierw zdjęta; przesunięta: `needle_off`, `needle_put`) |
-| `pn_char` | `pn_frame` | Kod znaku pozycji w glif, `char_put`. |
+| `pn_frame` | `gf_c` | `panel_colours` (src/panel_colours.asm), `pn_reblink`; zmienione pozycje (`pf_dirty`) albo wszystkie po 10 na klatkę (`pn_rest`; najpierw usunięta wskazówka); wskazówka tam, gdzie teraz jest paliwo (przesunięta: `needle_off`, `needle_put`). |
+| `pn_char` | `pn_frame` | Kod znaku pozycji do `char_put` (w 128K, `PN_GLYPH_BANK0`: glif tutaj, 0 dla koloru gasnącego; w pozostałych w `char_put`). |
+| `pn_reblink` | `pn_frame` | `panel_reblink.asm` (w 128K w późnym kodzie, w wersji turbo w banku 3 przez `panel_put.asm`, w 48K tam też): kolor gasnący się zmienił (`pn_blink`): wskazówka usunięta, znaki tego koloru narysowane od nowa (zgaszone: niewidoczne). |
 | `pd_init` | `start` | Dla każdego bajtu z 4 taktów dekoracji: maski jej 6 punktów, czarna, brzegu i krawędzi (`pd_black`, `pd_bank`, `pd_edge`). |
 
 ## sound_ay.asm, load_rom.asm, unpack.asm
@@ -367,7 +368,7 @@ rysowania: pocisk, rakieta, pocisk czołgu, 11 slotów, czołg, samolot.
 
 | plik | co |
 |---|---|
-| `render48.asm` | Obraz 48K. `img_clear` (przegródka każdej linii `black_row`, brak wpisów w `rq`), `rv_init`, `rv_next` (miejsca przegródek, `rv_regs`), `render_line` (`rq_make`: kolor i dekoracja najnowszej linii do `rq_new`; linia o 16 starsza (`rl_line`) z jej wpisu w `rq`: jej 30 bajtów do `rl_buf`, dekoracja przez `pd_put`, potem do następnej przegródki: bajty 14–29 pod +16; `rq_new` do wpisu), `rq_at` (wpis linii), `pic_draw` (czarny, albo `rv_draw`; atrybuty rzeki od linii `RV_TOP`), `rv_draw` (pocisk, rakieta, pocisk czołgu, czołg sortowane przez `.x` do `rv_xo`/`rv_xk`; sloty obiektów złączone z nimi; od linii `RV_TOP` dla każdego duszka `rv_rows` do jego ostatniej linii, potem `spr_one` (żadnego całego powyżej `RV_TOP`); reszta, samolot), `rv_rows` (linie od `rv_r1` do A: `.lp` linia we własnym `LD HL`, 15 `POP`, 15 `PUSH` przez IY i IX, następna linia i wiersz znaków), `sx_get` (punkt taktu z `rl_dots`), `river_attrs`, `screen_attrs`. |
+| `render48.asm` | Obraz 48K: pierścień kodu linii. `render_line` (`rq_make`: kolor i dekoracja najnowszej linii do `rq_new`; linia o 16 starsza (`rl_line`) ze swojego wpisu `rq`: jej 30 bajtów do `rl_buf`, jej dekoracja przez `pd_put`, potem `cl_gen`: jej kod od prawej, 15 `PUSH` i `JP (IY)`: $0000 przez `PUSH AF`, $FFFF przez `PUSH BC`, pierwsze inne słowo raz do DE i `PUSH DE`, reszta przez HL z `LD HL,nn` lub `LD H,n` / `LD L,n`, gdzie zmienił się jeden bajt (`cl_word`)), `cl_make` (kod w następne miejsce pierścienia, kawałki `rv_regs` w jednostkach po 32 bajty, przez `cl_tmp`, gdzie kawałkowi brakuje `CL_MAX`), `cl_drop` (najstarsze linie, których kod nadpisano: `cl_black`; `CL_AGE` trzyma ich mniej niż 256), `pic_draw` (czarny albo `rv_draw`; atrybuty rzeki od wiersza `RV_TOP`), `rv_draw` (sprite'y w kolejności `spr_tab`; od wiersza `RV_TOP` dla każdego sprite'a `rv_rows` do jego ostatniego wiersza, potem `spr_one`; reszta, samolot), `rv_rows` (wiersze od `rv_r1` do A: każdy kod swojej linii z `ln_lo`/`ln_hi`, `LD SP,IX`, `JP (HL)`, powrót przez `JP (IY)`; AF' trzyma $0000), `sx_get`, `river_attrs`, `screen_attrs`. Przerwanie (`int48.asm`) przywraca tylko 2 bajty ekranu pod SP. |
 | `spr_plain.asm` (`PN_48K`) | `spr_one`: jeden wpis narysowany (SP zachowany, `.drawn`); `.ei` to NOP; obrazy graczy odróżniane od map obiektów przy $80 (są w stronie $8000). |
 | `spr_plain_init.asm`, `sprites.asm`, `ds_obj.asm` (`PN_48K`) | `pl_make`: parzyste linie samolotu i linie pocisku czołgu w `ppl`, linie czołgu w ekranie (`PL_TMP`) dla `tk_make`; `sp_set`, `sp_seta`, `ds_obj` przez `sx_get`. |
 | `unpack.asm` (`PN_48K`) | Pod $6000: strumień banku 0, `load_rom`, strumień programu, `start`. |

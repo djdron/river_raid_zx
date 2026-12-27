@@ -15,9 +15,9 @@
 - 河流：16 色模式，320x240，一行画面 256 字节（开头 160 字节），512 行成环，由硬件卷动（GYOFFS）；新的一行河流直接写进它所在的行（`render.asm`），不做复制。
 - 河岸颜色逐行变化：一个调色板（PALSEL 0）存放河岸的颜色，即两种绿色和桥边道路的颜色（第 1 项和第 9-15 项，启动时设一次），第 2、3 项是岸边和水；每个新行的河岸点画成其颜色对应的那一项（`line_bank`，只在桥边计算；每行不切换任何东西），所以颜色跟着行走：不需要每次变化一个中断，画面显示时也无需设置什么。
 - 物体、飞机、它的子弹、坦克、导弹和装饰（河岸上的房子、道路、山）：精灵（`sprites.asm`），每个在 SFILE 中有自己的条目，每帧写入并由 DMA 复制；它们的画面在启动时由卡带的形状做成，每个物体有 16、32 和 64 点宽三种（精灵不能缩放），每个装饰是两个精灵（64 点和其余部分）。
-- 面板和滚动字幕（`panel_ts.asm`）：第 184-239 行是图块层 1，与 Next 的 tilemap 一样：每个字符两个图块，启动时画一次（第一行和滚动字幕还各有下移 4 点和 1 点画的图块，所以图块层的 Y 偏移永不改变）；游戏只写地图，颜色位作为图块的调色板。滚动字幕是一个横跨地图 512 点的 32 个字符的环，从 T1XOFFS 开始显示，由帧 INT 在它那一行设置；图块层 0 是字符下面的灰色（在那里遮住河流的精灵）；指针和标志是叠在上面的精灵。
+- 面板和滚动字幕（`panel_ts.asm`）：第 184-239 行是图块层 1，与 Next 的 tilemap 一样：每个字符两个图块，启动时画一次（第一行和滚动字幕还各有下移 4 点和 1 点画的图块，所以图块层的 Y 偏移永不改变）；游戏只写地图，颜色位作为图块的调色板。滚动字幕是一个横跨地图 512 点的 32 个字符的环，从 T1XOFFS 开始显示，由帧 INT 在它那一行设置；图块层 0 是字符下面的灰色（在那里遮住河流的精灵）；指针和标志是叠在上面的精灵。 飞机等待或河流重新铺满时，玩家的字符会闪烁，与 Atari 相同（它们的颜色每帧设置）。
 - 图块层 0 也是河流上方的黑色。
-- 操作：Q A O P，空格或 M 开火，Enter 为 START，G 为 SELECT，H 暂停，T 在边框上显示一帧的工作（每部分一种颜色，与 Next 相同），CAPS + 3 切换处理器频率：14、7、3.5 MHz 轮流（用 Covox 时在 3.5 全部声音在第一个 AY 上）；Kempston。
+- 操作：Q A O P，空格或 M 开火，Enter 为 START，G 为 SELECT，H 暂停，T 在边框上显示一帧的工作（每部分一种颜色，与 Next 相同），CAPS + 3 切换处理器频率：14、7、3.5 MHz 轮流（用 Covox 时在 3.5 全部声音在第一个 AY 上）；Kempston。 C 切换 NTSC 或 PAL 的颜色，V 切换 Altirra 或 atari800 的颜色模型（与 C++ 移植版相同；启动时为 PAL 和 Altirra）。
 - 声音：纯音像 Next 一样在 TurboSound 的两个 AY 上（`sound_ay.asm`；与 Next 共用的 AY 代码，`src/ay_tones.asm`）；其余（噪声、爆炸、导弹）有 General Sound（原版卡或 NeoGS）时在它上面：卡自己的 Z80 像 Next 的 DAC 那样播放（`src/tsconf/gs/`，Next 的 `pokey_frame` 及其脉冲，17 位计数器的位由卡按递推式生成），单声道（同样的采样送到全部四个通道：1 和 2 在左，3 和 4 在右），每秒 15 820 个采样（卡的 INT 每秒 37 500 次，每 256 次取 108 次）。启动时通过卡的固件把程序放进卡里（`gs_load.asm`；再次运行时程序还在）；之后 apply 每帧发送一次 POKEY 的寄存器（`sound_gs.asm`），卡随即生成这一帧的采样，比它的 INT 提前 2 帧；apply 之后立即把这一帧的纯音交给 AY。没有卡：Covox（见下）；卡不再应答：没有声音。在 Xpeccy 中：打开 General Sound。
 - 没有 General Sound 时（启动时 `covox_init`）：主 CPU 在 apply 之后立即运行卡的代码（`src/pokey_ring.asm`，与卡的程序相同），写入 $F800 处的环，提前 2 帧，纯音像有卡时一样在 AY 上；主板的行中断在每一行（每帧 320 次）把下一个采样送到端口 $FB：每秒 15 812 个。行中断占 14 MHz 一帧的约 16%，7 MHz 一帧的约 31%：两者都来得及，即使从第 80 座桥起全速也没有迟到；在 3.5 MHz 下它会占约 60%，所以那时采样停止，全部声音在第一个 AY 上播放，与 Pentagon 相同：噪声通过低音（`sound_covox.asm` 的 `ay_frame35`、`src/ay_one.asm`、`src/sound_ay_noise.asm`）。环由主板的 DMA 填充。在 Xpeccy 中：打开 Covox（Xpeccy+ 的 Covox 在 AY 旁边只有应有响度的四分之一：它的 issue 24，已修复）。各声道每帧的脉冲数取自商表（第 48-79 页，启动时生成：约 0.3 秒），不做除法。
 
@@ -34,7 +34,7 @@
                     每帧的画面（FRAMES=... 帧数，默认 3000）；运行两次：有 General Sound（Xpeccy+
                     的，固件 gs105b.rom：比较声卡收到的寄存器）和没有（Covox：它的采样，数量与
                     中断取走的相同，音量与 C++ 移植的 POKEY 相比）；以及 .spg 的解包
-    make palette    重新生成 palette_ts.inc（C++ 移植的颜色，换算成主板的电平）
+    make palette    重新生成 palette_ts.inc, palettes_ts.inc（C++ 移植的颜色，换算成主板的电平）
 
 `build/tools/tscheck` 也能自己玩：`-bot N`（nxcheck 的虚构玩家）、`-stress`、`-start N`；TSBRIDGE、TSGHOST、NXGAME 与 nxcheck 相同；TSSPEED=1 为 7 MHz，0 为 3.5；TSTRACE=n：第 n − 1 和 n 帧里每条指令的时钟和 PC 以及 DMA 的传输（一帧的时间线，写到 TSTRACEOUT 或 /tmp/tstrace.txt）；TSBORDER=1 打开 T（TSFULL=1 加 TSSHOT=k：带边框的帧）；TSGS=neo 为 NeoGS，TSGS=0 为没有声卡（Covox：它的采样）；TSWAV=文件、TSWAVCPP=文件：声卡的采样和 C++ 移植的 POKEY（同样的采样率，WAV 文件，可以听）。
 

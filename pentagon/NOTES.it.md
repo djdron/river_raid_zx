@@ -494,23 +494,26 @@ bianco e nero (la carta del fiume bianca), il suono dell'AY come sul 128K.
   (`clear_atari_vars`, quella del pannello) prima di `spans_clear`, quindi niente di ciò che sta lì
   deve servire dopo (il codice del rumore lì andava perso). Niente colori ancora: servono ~660 byte
   in più.
-- **L'immagine.** Niente spazio per il codice delle righe: i 30 byte di ogni riga (`render_line`:
-  disegnati come li disegna la build 128K, la decorazione sopra, `pd_put`) vanno nella successiva
-  di 147 caselle da 32 byte (byte 0-13 a +0, 14-29 a +16; `rv_regs`: la pagina $8000 fino ai dati
-  della cartuccia, la fine del banco 0, $5B00, $6F40, i pezzi liberi della RAM dell'Atari), a
-  turno; la sua casella in `ln_lo`/`ln_hi` (`black_row` per le righe più vecchie dello
-  svuotamento del fiume). Le righe del fiume solo da `RV_TOP` (16): le prime 16 nere (attributi 0,
-  lì non si disegna nulla, gli sprite tutti sopra di esse saltati), ~8 900 cicli in meno per
-  immagine. Così una riga si fa nella sua casella 16 righe dopo (`RQ_LAG`), quando arriva alla
-  riga 16, e all'anello servono 146 caselle, non 162 (pncheck: una riga dell'immagine vecchia fino
-  a 161, la più giovane presa 163). I suoi numeri sono quelli degli span (256 righe); il suo colore
-  (da `road_row`, da `bank_colour`: lo stato del fotogramma) e la sua decorazione (`pd_on`,
-  `pd_byte`, `pd_width`, `pd_bitmap`) sono tenuti per lei in `rq` (16 voci da 8 byte, per gli
-  ultimi 4 bit della riga: `rq_make`), il colore con le stesse regole di `rl_banks` (`rq_col`
-  quello della riga prima). `pic_draw` → `rv_draw` ridisegna ogni riga: una riga con 15 `POP` dalla
-  sua casella e 15 `PUSH` nello schermo (`rv_rows`: IX, IY la fine e il centro della riga, SP
-  salvato), ~556 cicli per riga sul 48K, ~523 con i tempi del Pentagon (~30 in più da una casella
-  in $4000-$7FFF); il posto della seconda metà con `SET 4,L`.
+- **L'immagine.** Un anello del codice delle righe, come sul 128K ma più corto (`cl_gen`, da
+  `rl_buf` dopo `rl_draw` e `pd_put`): da destra 15 `PUSH`, poi `JP (IY)`; $0000 con `PUSH AF`,
+  $FFFF con `PUSH BC` (AF, BC così mentre si disegna l'immagine), la prima altra parola della riga
+  una volta in DE e `PUSH DE`, il resto via HL: `LD HL,nn` o `LD H,n` / `LD L,n` dove è cambiato un
+  byte (`cl_word`). Contato su 718 righe in gioco: 207,9 tick a riga contro 225,5 nel codice del
+  128K (`LD DE,nn` / `PUSH DE` e il suo `LD HL,nn` / `JP (IY)`); il guadagno è soprattutto lo
+  spazio. `cl_make` lo mette al posto successivo dell'anello (i pezzi di `rv_regs`, unità di 32
+  byte: la pagina $8000 fino ai dati della cartuccia, l'`ov_exp4` liberato a $6600, la pagina di
+  `pd_edge`, la fine del banco 0, $5B00, i bit liberi della RAM dell'Atari), tramite `cl_tmp` dove
+  al pezzo mancano `CL_MAX` (62) byte; `cl_drop` trasforma le righe più vecchie il cui codice è
+  stato sovrascritto in `cl_black` (15 `PUSH BC`), e `CL_AGE` (240) le tiene sotto 256. Le righe
+  del fiume solo da `RV_TOP` (16), le prime 16 nere; una riga fatta codice 16 righe dopo
+  (`RQ_LAG`), il suo colore e la sua decorazione tenuti in `rq` (16 voci di 8 byte). `pic_draw` →
+  `rv_draw` → `rv_rows`: ogni riga il codice della sua riga (`ln_lo`/`ln_hi`), `LD SP,IX`,
+  `JP (HL)`, il ritorno con `JP (IY)` (AF' tiene $0000); l'INT (`int48.asm`) rimette solo i 2 byte
+  dello schermo sotto SP. Le righe del fiume ~56 600 tick a immagine con gli INT dentro (il 128K
+  ~42 500: il suo passo da una riga alla successiva, un blocco `LD SP` / `LD IY` / `JP (HL)`, 28
+  tick, qui ~135). Le pagine spostate delle collisioni (`HT_LO`, `HT_HI`) sono anche le immagini
+  quadruple di `spr_plain` (il ponte): date una volta all'anello, disegnavano i ponti neri; non
+  sono nell'anello.
 - **Gli sprite** si disegnano subito dopo le righe del fiume fino alla loro ultima (`spr_one`: una
   voce, nessuna chiamata a `spr_draw7` per ciascuno): le caselle degli oggetti nell'ordine di
   `spr_tab` (dall'alto in basso), il proiettile, il missile e la granata prima del primo oggetto
@@ -528,7 +531,17 @@ bianco e nero (la carta del fiume bianca), il suono dell'AY come sul 128K.
   media dalla riga ~130-141 (con il fiume dalla riga 0: 74-99%). Con gli interrupt spenti
   nell'immagine gli INT al suo interno vanno persi: il gioco ~35-43 dei suoi fotogrammi al secondo.
   Il suono (`ay_frame`, prima dell'immagine) la fa iniziare ~1 000 cicli dopo: ~7% di immagini
-  strappate in più.
+  strappate in più. Tutto questo con gli slot delle righe, prima del codice delle righe; con il codice delle righe il gioco 49,1-49,6 dei suoi fotogrammi al secondo, 25,7-27,1 immagini (l'avvio, i ponti 1 e 20).
+- **Controllata contro le immagini del 128K** (`check48`): il giro del 128K scrive le 144 righe
+  di ogni immagine (il colore di ogni punto come si vede: l'inchiostro dove un punto è acceso, la
+  carta dove è spento, nessuno in una cella il cui inchiostro è la sua carta) e il suo fotogramma
+  (`PNPICROWS`), il giro del 48K confronta gli stessi fotogrammi (`PNPICCMP`; `PNPICALL`,
+  `PNPICDIFF`, `PNPICAT`: i fotogrammi diversi, le loro immagini); quello della build turbo pure
+  (`check-turbo`). Ha trovato il motivo del ponte: quello del 128K era dello schermo, quello del 48K
+  e della build turbo si muoveva con l'immagine (2 punti di scarto sui ponti a un clock dispari: ora
+  lo sposta `bd_make`), e la maschera del carro: quella del 128K finiva ai suoi 3 byte, il punto a
+  sinistra del bit 7 non spento (ora 4 byte, il primo il byte alla sua sinistra). Ora 0 fotogrammi
+  diversi.
 - **Provato prima:** il fiume tenuto sullo schermo e scorso lì (le 8 righe più nuove in `rcl`, gli
   sfondi degli sprite salvati e rimessi): ~545 cicli a riga leggendo e scrivendo lo schermo, ~10
   immagini al secondo, strappate a metà schermo; le righe impacchettate nell'anello (serie di parole

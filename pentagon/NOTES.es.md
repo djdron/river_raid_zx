@@ -500,23 +500,27 @@ vacías. En blanco y negro (el papel del río blanco), el sonido del AY como en 
   (`clear_atari_vars`, la del panel) antes de `spans_clear`, así que nada de lo que esté allí puede
   hacer falta después (el código del ruido allí se perdía). Sin colores aún: necesitan ~660 bytes
   más.
-- **La imagen.** No hay sitio para el código de las líneas: los 30 bytes de cada línea
-  (`render_line`: dibujados como los dibuja la build de 128K, su decoración encima, `pd_put`) van a
-  la siguiente de 147 casillas de 32 bytes (bytes 0-13 en +0, 14-29 en +16; `rv_regs`: la página
-  $8000 hasta los datos del cartucho, el final del banco 0, $5B00, $6F40, los trozos libres de la
-  RAM del Atari), por turnos; su casilla en `ln_lo`/`ln_hi` (`black_row` para las líneas más viejas
-  que el vaciado del río). Las líneas del río solo desde `RV_TOP` (16): las 16 de arriba negras
-  (sus atributos 0, allí no se dibuja nada, los sprites enteros por encima se saltan), ~8 900
-  ciclos menos por imagen. Así una línea se hace en su casilla 16 líneas después (`RQ_LAG`), cuando
-  llega a la línea 16, y el anillo necesita 146 casillas, no 162 (pncheck: una línea de la imagen
-  de hasta 161 de antigüedad, la más joven ocupada 163). Sus números son los de los spans (256
-  líneas); su color (de `road_row`, de `bank_colour`: el estado del fotograma) y su decoración
-  (`pd_on`, `pd_byte`, `pd_width`, `pd_bitmap`) se guardan para ella en `rq` (16 entradas de 8
-  bytes, por los 4 últimos bits de la línea: `rq_make`), el color con las mismas reglas que
-  `rl_banks` (`rq_col` el de la línea anterior). `pic_draw` → `rv_draw` redibuja cada línea: una
-  línea con 15 `POP` desde su casilla y 15 `PUSH` en la pantalla (`rv_rows`: IX, IY el final y el
-  centro de la línea, SP guardado), ~556 ciclos por línea en el 48K, ~523 con los tiempos del
-  Pentagon (~30 más desde una casilla en $4000-$7FFF); el sitio de la segunda mitad con `SET 4,L`.
+- **La imagen.** Un anillo del código de las líneas, como en el 128K pero más corto (`cl_gen`,
+  desde `rl_buf` tras `rl_draw` y `pd_put`): desde la derecha 15 `PUSH`, luego `JP (IY)`; $0000
+  con `PUSH AF`, $FFFF con `PUSH BC` (AF, BC así mientras se dibuja la imagen), la primera otra
+  palabra de la línea una vez en DE y `PUSH DE`, el resto por HL: `LD HL,nn` o `LD H,n` /
+  `LD L,n` donde cambió un byte (`cl_word`). Contado en 718 líneas en juego: 207,9 ciclos por línea
+  contra 225,5 en el código del 128K (`LD DE,nn` / `PUSH DE` y su `LD HL,nn` / `JP (IY)`); la
+  ganancia es sobre todo el sitio. `cl_make` lo pone en el siguiente sitio del anillo (los trozos
+  de `rv_regs`, unidades de 32 bytes: la página $8000 hasta los datos del cartucho, el `ov_exp4`
+  liberado en $6600, la página de `pd_edge`, el final del banco 0, $5B00, los bits libres de la
+  RAM del Atari), por `cl_tmp` donde al trozo le faltan `CL_MAX` (62) bytes; `cl_drop` convierte
+  las líneas más viejas cuyo código se sobrescribió en `cl_black` (15 `PUSH BC`), y `CL_AGE` (240)
+  las mantiene por debajo de 256. Las filas del río solo desde `RV_TOP` (16), las 16 de arriba
+  negras; una línea convertida en código 16 líneas tarde (`RQ_LAG`), su color y su decoración
+  guardados en `rq` (16 entradas de 8 bytes). `pic_draw` → `rv_draw` → `rv_rows`: cada fila el
+  código de su línea (`ln_lo`/`ln_hi`), `LD SP,IX`, `JP (HL)`, la vuelta con `JP (IY)` (AF'
+  guarda $0000); la INT (`int48.asm`) repone solo los 2 bytes de pantalla bajo SP. Las filas del
+  río ~56 600 ciclos por imagen con las INT dentro (el 128K ~42 500: su paso de una fila a la
+  siguiente, un bloque `LD SP` / `LD IY` / `JP (HL)`, 28 ciclos, aquí ~135). Las páginas
+  desplazadas de las colisiones (`HT_LO`, `HT_HI`) son también las imágenes cuádruples de
+  `spr_plain` (el puente): dadas una vez al anillo, dibujaban los puentes negros; no están en el
+  anillo.
 - **Los sprites** se dibujan justo tras las líneas del río hasta su última (`spr_one`: una
   entrada, sin llamar a `spr_draw7` por cada uno): las casillas de los objetos en el orden de
   `spr_tab` (de arriba abajo), la bala, el misil y el proyectil antes del primer objeto que no esté
@@ -534,7 +538,17 @@ vacías. En blanco y negro (el papel del río blanco), el sonido del AY como en 
   desde los puentes 50-80, de media desde la línea ~130-141 (con el río desde la línea 0: 74-99%).
   Con las interrupciones apagadas en la imagen los INT dentro de ella se pierden: el juego ~35-43
   de sus fotogramas por segundo. El sonido (`ay_frame`, antes de la imagen) la hace empezar ~1 000
-  ciclos después: ~7% más imágenes cortadas.
+  ciclos después: ~7% más imágenes cortadas. Todo esto con los huecos de las líneas, antes del código de las líneas; con el código de las líneas el juego 49,1-49,6 de sus fotogramas por segundo, 25,7-27,1 imágenes (el arranque, los puentes 1 y 20).
+- **Comprobada contra las imágenes del 128K** (`check48`): la pasada del 128K escribe las 144
+  filas de cada imagen (el color de cada punto tal como se ve: la tinta donde un punto está
+  encendido, el papel donde está apagado, ninguno en una celda cuya tinta es su papel) y su
+  fotograma (`PNPICROWS`), la pasada del 48K compara los mismos fotogramas (`PNPICCMP`;
+  `PNPICALL`, `PNPICDIFF`, `PNPICAT`: los fotogramas distintos, sus imágenes); la de la compilación
+  turbo también (`check-turbo`). Encontró el patrón del puente: el del 128K era el de la pantalla,
+  el del 48K y la compilación turbo se movía con la imagen (2 puntos de diferencia en los puentes
+  en un ciclo de color impar: ahora lo mueve `bd_make`), y la máscara del tanque: la del 128K
+  acababa en sus 3 bytes, el punto a la izquierda del bit 7 sin borrar (ahora 4 bytes, el primero
+  el byte a su izquierda). Ahora 0 fotogramas distintos.
 - **Probado antes:** el río guardado en la pantalla y desplazado allí (las 8 líneas más nuevas en
   `rcl`, los fondos de los sprites guardados y repuestos): ~545 ciclos por línea leyendo y
   escribiendo la pantalla, ~10 imágenes por segundo, cortes a media pantalla; las líneas

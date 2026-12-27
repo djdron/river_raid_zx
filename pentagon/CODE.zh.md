@@ -241,11 +241,11 @@
 | `shapes_make` | `start` | bank 7。表：`S1_EVEN`、`S1_ODD`（字节的 8 个点变成 12 个，按第一个时钟的奇偶）、`D3`（每个点三倍）。物体的行按类型在 `sm_map1/2/4` 中标记（它们的种类、两个方向，以及爆炸）；`.map` 给每个标记的行分配 j 并生成它：`.s1`（两种奇偶、8 种移位：`o1 + 3 j`，在 16 个 `O1_N` × 3 的块中；热气球用混合的，`.mix`）、`.s2`（`o2 + 4 j`）、`.s4`（`o4 + 7 j`），每个都通过 `.moved`（字节，然后 7 次右移一点）；`.words` 为映射表的偏移（3 j、4 j、7 j）。bank 3：`pl_make`、导弹（`pl_missile`，8 × 4 字节）、子弹的行（`bl_tab`，`.bl8`；奇数时钟时为它的点和下一个点）。 |
 | `stretch` | `shapes_make` | 字节的 8 个点，每个按列表给定的宽度，变成 24 位。 |
 | `pl_make` | `shapes_make` | 飞机的 10 帧、坦克的 8 帧和炮弹的 7 帧（卡带形状的指针）：每帧从第一个非空行到最后一行，移位后放进 `pl`（`.single`）；`pl_trim` 中为第一行的 k、上方的空行数、行数。 |
-| `bd_make` | `start` | 桥的行（种类 14，`o4`，每种移位）交替 AND $77 和 $DD。 |
+| `bd_make` | `start` | 桥的各行（第 14 类，`o4`，每种移位）轮流与 $77 和 $DD 做 AND，图案随画面移位（移位 s：旋转 s 个点），与 48K 和涡轮构建的 `u4`（绘制时移位）相同：三个构建一样。 |
 | `rl_masks` | `start` | `rl_dots`（时钟对应的点）、`rl_mask`、`rl_mask2`。 |
 | `pn_widen` | `start` | 面板的 64 个字符（`pn_font`）拉宽为 12 点，放进 `pn_wfont`（bank 3）。 |
 | `dk_gen` | `start` | bank 1 中移位好的装饰行（`dk_tab`：按宽度和第一个点的位置）：对每种宽度和 4 种移位（第一个点在字中的 0、4、8、12）计算每行的掩码和图像，然后存成 5 行字，每行对应一种图案（`dg_pats`：$FF、0、河岸图案 $DD、$77、$AA；图案 AND 掩码，OR 图像）：14 620 字节。 |
-| `tk_make` | `start` | 由 `pl` 的行生成带掩码的坦克帧（它的点及相邻的点，上下各多一行），移位后放在 bank 4。 |
+| `tk_make` | `start` | 坦克的各帧，来自 `pl` 的行并带掩码（它的点和旁边的点，上下各多一行），已移位，在第 4 库：每行 4 个字节（`TK_ROW` 8，`TK_N` 77 行），第一个是它左边的字节（只有掩码：第 7 位上的点左边的那个点，与 48K 和涡轮构建相同）。 |
 | `zz_make` | `start`，在 `tk_make` 之后 | 图像的奇数行反向存放（`o1`、`o2`、`pl`、`pl_missile`：按行地址），让 `spr_draw` 交替方向画行。 |
 
 ## spr_draw.asm：画面上的精灵
@@ -279,8 +279,9 @@
 | 例程 | 来自 | 做什么、怎么做 |
 |---|---|---|
 | `pn_init` | `start` | 面板的字符集，与游戏在 $0800 处构建的一样（系统字体和卡带的字符），放进 `pn_font`；全部画出。 |
-| `pn_frame` | `gf_c` | 改变的位置（`pf_dirty`）或全部位置，每帧 10 个（`pn_rest`）；指针画在当前油量处。 （全部重画时先取下指针；移动了：`needle_off`、`needle_put`） |
-| `pn_char` | `pn_frame` | 把位置的字符代码转成字形，`char_put`。 |
+| `pn_frame` | `gf_c` | `panel_colours`（src/panel_colours.asm）、`pn_reblink`；变化的位置（`pf_dirty`），或每帧 10 个画全部（`pn_rest`；先移走指针）；指针在燃料现在的位置（移动了：`needle_off`、`needle_put`）。 |
+| `pn_char` | `pn_frame` | 把一个位置的字符代码交给 `char_put`（128K 的，`PN_GLYPH_BANK0`：字形在这里定，熄灭的颜色为 0；其他构建在 `char_put` 中）。 |
+| `pn_reblink` | `pn_frame` | `panel_reblink.asm`（128K 的在晚期代码中，涡轮构建的经 `panel_put.asm` 在第 3 库，48K 的也在那里）：熄灭的颜色变了（`pn_blink`）：移走指针，重画这种颜色的字符（熄灭时看不见）。 |
 | `pd_init` | `start` | 装饰中每个 4 时钟的字节：它 6 个点的掩码，黑、河岸和边缘（`pd_black`、`pd_bank`、`pd_edge`）。 |
 
 ## sound_ay.asm、load_rom.asm、unpack.asm
@@ -313,7 +314,7 @@
 
 | 文件 | 内容 |
 |---|---|
-| `render48.asm` | 48K 的画面。`img_clear`（每行的槽设为 `black_row`，`rq` 中没有表项）、`rv_init`、`rv_next`（槽的位置，`rv_regs`）、`render_line`（`rq_make`：最新一行的颜色和装饰放进 `rq_new`；早 16 行的那一行（`rl_line`）从它在 `rq` 中的表项：它的 30 个字节进 `rl_buf`，装饰用 `pd_put`，然后进下一个槽：字节 14-29 在 +16；`rq_new` 放进该表项）、`rq_at`（一行的表项）、`pic_draw`（黑色，或 `rv_draw`；从第 `RV_TOP` 行起的河流属性）、`rv_draw`（子弹、导弹、炮弹、坦克用 `.x` 排进 `rv_xo`/`rv_xk`；物体的槽与它们合并；从第 `RV_TOP` 行起，对每个精灵 `rv_rows` 画到它的最后一行，再 `spr_one`（完全在 `RV_TOP` 以上的不画）；其余，飞机）、`rv_rows`（从 `rv_r1` 到 A 的行：`.lp` 行在自己的 `LD HL` 里，15 个 `POP`，经 IY 和 IX 15 个 `PUSH`，下一行和下一字符行）、`sx_get`（从 `rl_dots` 取一个时钟的点）、`river_attrs`、`screen_attrs`。 |
+| `render48.asm` | 48K 的画面：各行代码的环。`render_line`（`rq_make`：最新一行的颜色和装饰放进 `rq_new`；早 16 行的那一行（`rl_line`）从它的 `rq` 项取出：它的 30 个字节放进 `rl_buf`，经 `pd_put` 加上装饰，然后 `cl_gen`：从右起它的代码，15 个 `PUSH` 和 `JP (IY)`：$0000 用 `PUSH AF`，$FFFF 用 `PUSH BC`，第一个其他的字一次放进 DE 再 `PUSH DE`，其余经 HL，用 `LD HL,nn`，或只变了一个字节时用 `LD H,n` / `LD L,n`（`cl_word`）），`cl_make`（代码放到环的下一个位置，`rv_regs` 的片段以 32 字节为单位，片段不够 `CL_MAX` 时经 `cl_tmp`），`cl_drop`（代码被覆盖的最旧的行：`cl_black`；`CL_AGE` 使它们少于 256），`pic_draw`（黑色，或 `rv_draw`；河流的属性从第 `RV_TOP` 行起），`rv_draw`（按 `spr_tab` 的顺序画精灵；从第 `RV_TOP` 行起，对每个精灵 `rv_rows` 到它的最后一行，然后 `spr_one`；其余，飞机），`rv_rows`（从 `rv_r1` 到 A 的行：每行从 `ln_lo`/`ln_hi` 取它那一行的代码，`LD SP,IX`，`JP (HL)`，经 `JP (IY)` 返回；AF' 存放 $0000），`sx_get`、`river_attrs`、`screen_attrs`。中断（`int48.asm`）只恢复 SP 下面的 2 个屏幕字节。 |
 | `spr_plain.asm`（`PN_48K`） | `spr_one`：画一个表项（SP 保存，`.drawn`）；`.ei` 为 NOP；玩家的画面与物体的映射以 $80 区分（它们在 $8000 页）。 |
 | `spr_plain_init.asm`、`sprites.asm`、`ds_obj.asm`（`PN_48K`） | `pl_make`：飞机的偶数行和炮弹的行放进 `ppl`，坦克的行放在屏幕中（`PL_TMP`）给 `tk_make`；`sp_set`、`sp_seta`、`ds_obj` 用 `sx_get`。 |
 | `unpack.asm`（`PN_48K`） | 在 $6000：bank 0 的流、`load_rom`、程序的流、`start`。 |

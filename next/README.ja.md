@@ -33,6 +33,7 @@ PAL または NTSC：プログラムは PAL の Atari として起動し（Next 
 | ポーズ | H（押して離す。もう一度押すと再開） | |
 | PAL / NTSC | CAPS + 1（最初からやり直し） | |
 | サウンド オフ / オン | CAPS + 2 | |
+| 色：NTSC か PAL、Altirra か atari800 のモデル、C++ 移植版の C と V と同じ（起動時は PAL と Altirra） | C、V | |
 | 28、14、7、3.5 MHz を順に（間に合う限りゲームの速さは同じ：7 MHz と 3.5 MHz では起動時の数フレームだけが遅れる；3.5 MHz では DAC のサンプルを止め、すべての音を最初の AY で鳴らす、Pentagon と同じ） | CAPS + 3 | |
 | フレームの処理をボーダーに表示、部分ごとに 1 色：オレンジ apply、灰色 prepare（とリセット中の clear_layer2_page）、赤 display、黄色 build_sprites、青 main_loop、マゼンタ push_line（川の新しいライン、main_loop の中）、白 vbi、シアン pokey_frame、黒は残り時間 | T（オン / オフ） | |
 
@@ -49,7 +50,7 @@ make deps    # sjasmplus、C++ 移植、Xpeccy+ を deps/ へ（git、C/C++ コ�
 make         # build/river_raid.nex
 ```
 
-`make` だけなら sjasmplus しか要りません（別の場所にあるなら `make SJASMPLUS=...`）。`palette.inc`（C++ 移植のパレットモデル）、`src/random.inc`、`src/font.inc`、`src/poly.inc`（POKEY のノイズ）は `make palette` が作ります。
+`make` だけなら sjasmplus しか要りません（別の場所にあるなら `make SJASMPLUS=...`）。`palette.inc`, `palettes.inc`（C++ 移植のパレットモデル）、`src/random.inc`、`src/font.inc`、`src/poly.inc`（POKEY のノイズ）は `make palette` が作ります。
 
 ## 照合
 
@@ -86,4 +87,4 @@ make profile   # 1 フレームの時間がどこに使われているか（FRAM
 
 パネルとスクロール文字はタイルマップです（40 x 32、8x8 タイル、1 ピクセル 4 ビット）：Atari の 1 文字（8x8、1 ピクセル 1 カラークロック）は 2 つのタイルで、ゲームが電源投入時に組み立てる文字セット（OS フォントの文字と数字、カートリッジ独自の記号）から起動時に作ります。書き込むのは変わった文字だけです。Copper はタイルマップを文字の各行へ移動させます。スクロール文字はそのマップ行の中のリングで、X スクロールで横に動かします。両端に見える半文字は、右側ではタイルマップのクリップウィンドウで切り取り、そこにはスプライトで表示します。パネルの灰色は Layer 2 です（Copper がパネルのラインでその色を灰色にする）。そのため燃料計の針（スプライト）は灰色の上、文字の下にあり、Atari と同じです。ロゴは 5 つのスプライトです。
 
-Layer 2（320x256、256 色）は playfield の 2 ビットの色インデックスを持ちます。1 ラインの 192 カラークロックのうち 160 を表示し（20 番目から。水がそれ以上端に近づくことはない）、1 クロック 2 ドットなので、比率は Atari と 2% 以内で同じです。色は C++ 移植の PAL の色（Altirra のモデル）を Next の 8 ビットのパレット項目にしたものです。
+Layer 2（320x256、256 色）は playfield の 2 ビットの色インデックスを持ちます。1 ラインの 192 カラークロックのうち 160 を表示し（20 番目から。水がそれ以上端に近づくことはない）、1 クロック 2 ドットなので、比率は Atari と 2% 以内で同じです。色は C++ 移植の PAL の色（Altirra のモデル）を Next の 8 ビットのパレット項目にしたものです。 C と V は C++ 移植版と同じく NTSC の色と atari800 のモデルに切り替えます。飛行機が待っている間や川が埋まり直す間、パネルのプレイヤーの文字は Atari と同じく点滅します（パネルの色は毎フレーム設定）。
