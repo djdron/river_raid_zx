@@ -44,7 +44,7 @@ the original's RAM addresses.
 | `swap_players`, `update_high_score`, `set_up_game`, `select_game` | | Two players, high score with its check bytes, the game number. | |
 | `show_lives`, `show_score`, `show_bridges`, … | the loop, the VBI | The panel's characters in Atari RAM ($1000). | 620 / 720 |
 | `print_bcd` | the `show_*` | B086: BCD bytes as digits, leading zeros blank. | 1 200 / 1 400 |
-| `read_input` | `main_frame` (not in test builds) | The keyboard (Q A O P, Space/M, Enter, G, H, CAPS + 1/2), Kempston 1 and 2 and the Mega Drive pad, into the Atari's stick, trigger and console bytes. T (on press) toggles `tm_show`, off: the fallback colour black. On TS-Conf and the Pentagon: no CAPS + 1/2, one Kempston for both players, no Mega Drive pad. CAPS + 3 the CPU's speed in turn: the Next's 28, 14, 7, 3.5 MHz (`cpu_down`), TS-Conf's 14, 7, 3.5 (`cpu_spd`). C on the Pentagon: colour or black and white (`colour_on`). | — |
+| `read_input` | `main_frame` (not in test builds) | The keyboard (Q A O P, Space/M, Enter, G, H, CAPS + 1/2; on the Next and TS-Conf C and V, the palette: `pal_toggle`), Kempston 1 and 2 and the Mega Drive pad, into the Atari's stick, trigger and console bytes. T (on press) toggles `tm_show`, off: the fallback colour black. On TS-Conf and the Pentagon: no CAPS + 1/2, one Kempston for both players, no Mega Drive pad. CAPS + 3 the CPU's speed in turn: the Next's 28, 14, 7, 3.5 MHz (`cpu_down`), TS-Conf's 14, 7, 3.5 (`cpu_spd`). C on the Pentagon: colour or black and white (`colour_on`). | — |
 
 ## game.asm: per-frame game parts and the VBI
 
@@ -154,6 +154,7 @@ is gone: the C++ port is the reference the checks compare with.
 | routine | called | what and how |
 |---|---|---|
 | `panel_put`, `panel_put_de` | the panel's writers | A character into the panel at HL (DE): nothing if it is there already; else written and its position listed in `pf_dirty` (60 or more: all). |
+| `panel_colours` (`panel_colours.asm`) | each port's panel code | The panel's colours this frame (DLI B67F-B6AA): E the player's (0 PF0; 1 PF1, player 2 once a plane of the game is lost: PF2 $8E then), D the colour blinking off (E while the plane waits or the river refills, not in the attract mode, in the frames whose bits 5-4 of $18 are 0; else $FF). |
 | `print_bcd` | `show_score`, `show_other_score`, `show_high_score`, `show_bridges`, the game over | B BCD bytes at HL as digits at DE, '0' = C, leading zeros blank; nothing in the attract mode. Per place (score, high or other score, bridges, other bridges) it keeps the digits' base and the bytes it printed (`pb_cache`) and returns at once when they are the same. |
 | `show_lives` | `prepare` and others | The lives' symbols; nothing when their number is the one printed last (`sl_last`). |
 | `pb_forget` | `start_attract` | The numbers printed last forgotten (all printed again). |

@@ -61,6 +61,7 @@ name, then by its short name `RIVER_~1.ROM`.
 | pause | H (press and release; again to go on) | |
 | PAL / NTSC | CAPS + 1 (starts again) | |
 | sound off / on | CAPS + 2 | |
+| the colours: NTSC's or PAL's, Altirra's model or atari800's, as the C++ port's C and V (PAL and Altirra at the start) | C, V | |
 | 28, 14, 7, 3.5 MHz in turn (the game's speed is the same while it keeps up: at 7 and 3.5 MHz only the start's few frames are late; at 3.5 the DAC's samples stop and all the sound plays on the first AY, as on the Pentagon) | CAPS + 3 | |
 | the frame's work on the border, a colour per part: orange apply, grey prepare (and clear_layer2_page during a reset), red display, yellow build_sprites, blue main_loop, magenta push_line (a new river line, inside main_loop), white vbi, cyan pokey_frame, black the time left | T (on / off) | |
 
@@ -80,7 +81,7 @@ make         # build/river_raid.nex
 ```
 
 `make` alone needs only sjasmplus (`make SJASMPLUS=...` for one installed elsewhere).
-`palette.inc` (the C++ port's palette model), `src/random.inc`, `src/font.inc` and
+`palette.inc` and `palettes.inc` (the C++ port's palette model: the four C and V choose from), `src/random.inc`, `src/font.inc` and
 `src/poly.inc` (POKEY's noise) are made by `make palette`.
 
 ## Checks
@@ -183,9 +184,11 @@ tilemap to each row of characters; the scrolling line is a ring in its map row, 
 by the X scroll, and the half character seen at both edges is cut off by the tilemap's clip
 window on the right and shown there by a sprite. The panel's grey is Layer 2's (its colours
 made grey by the Copper on the panel's lines), so the fuel needle (a sprite) is over it and
-under the characters, as on the Atari. The logo is five sprites.
+under the characters, as on the Atari. The logo is five sprites. The player's characters blink
+while the plane waits or the river refills, as on the Atari (the panel's colours set each frame).
 
 Layer 2 (320x256, 256 colours) holds the playfield's 2-bit colour indices; 160 of the
 line's 192 colour clocks are shown (from the 20th; the water never comes nearer to the
 edges), two dots each, so the proportions are the Atari's within 2%. The colours are the
-C++ port's PAL colours (Altirra's model) as the Next's 8-bit palette entries.
+C++ port's (PAL's and Altirra's model at the start; C and V switch to NTSC's and atari800's) as
+the Next's 8-bit palette entries.

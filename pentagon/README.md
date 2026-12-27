@@ -31,11 +31,13 @@ beam. The cartridge goes on the tape after the game as a CODE file (`tools/rom2t
 A third build, for the ZX Spectrum 48K, is under way (work in progress):
 `river_raid48.tap` (`make tap48`), black and white, with the AY's sound where there is one.
 `LOAD ""` loads it, and it asks for the cartridge on the tape after it, as the 128K's does. With
-no paging and one screen it draws each picture again from a ring of the river lines' pictures,
-down to each sprite and that sprite right after, behind the beam; the river's top 16 rows stay
-black (as in colour on the 128K), each line's picture made as it comes to row 16. A picture is
-longer than a frame, so the bottom rows are often shown a frame late (a flicker there), and the
-game runs at ~35-43 of its frames a second (below; [NOTES.md](NOTES.md), *The ZX Spectrum 48K
+no paging and one screen it draws each picture again from a ring of the river lines' code (each
+line made once into code that pushes it, shorter than the 128K's: the commonest words in
+registers), down to each sprite and that sprite right after, behind the beam; the river's top 16
+rows stay black (as in colour on the 128K), each line made as it comes to row 16. A picture is
+longer than a frame, so the bottom rows are sometimes shown a frame late (a flicker there); the
+game keeps nearly the Atari's speed: 49.1-49.6 of its frames a second, 25.7-27.1 pictures (the
+start, the made-up player from bridges 1 and 20; [NOTES.md](NOTES.md), *The ZX Spectrum 48K
 build*).
 
 How it is done and what was found, with numbers: [NOTES.md](NOTES.md). The source routine by
@@ -70,10 +72,12 @@ routine: [CODE.md](CODE.md). How the game works on all the machines, for everyon
   and moves each row while drawing it (in registers, read by `POP`), nothing past the screen's
   edges. The fuel depot and the plane always by their thicker picture, the balloon by
   one with thin ropes on both sides, the bullet always 2 dots wide, the bridge dithered (darker
-  than the road), not black.
+  than the road; the pattern moves with the bridge's picture, the same on all three builds), not
+  black.
 - The decorations (houses, roads, mountains) are in the river line's picture itself.
 - The panel: the score, the fuel gauge and its needle, the lives and the bridge, 3 rows of
-  characters, written when they change. No scrolling line and no rainbow logo.
+  characters, written when they change (the player's left out while they blink on the Atari: while
+  the plane waits or the river refills). No scrolling line and no rainbow logo.
 - The sound: everything on the AY. The pure tones (the start's beep, the engine, firing, the
   missiles) as on the other machines; POKEY's noises (the engine's rumble, a crash,
   explosions, the shell's burst) by the AY's noise through a low tone, the helicopter's missile
@@ -187,12 +191,15 @@ the top):
                     the tape with your ROM played there (its 128K ROMs), then fast loaded at
                     7 MHz (the turbo build's)
     make turbo      the turbo build alone and its test build (build/turbo/build)
-    make check-turbo  its run on Xpeccy+'s Pentagon 1024 SL and Scorpion ZS 256 Turbo+ at 7 MHz
+    make check-turbo  its run on Xpeccy+'s Pentagon 1024 SL and Scorpion ZS 256 Turbo+ at 7 MHz,
+                    its pictures against the 128K's on the same runs (the start, bridge 2)
     make tap48      build/river_raid48.tap: the 48K build on tape (LOAD ""), no cartridge on it
     make tap48-rom  build/river_raid48_rom.tap: the same with your ROM on it: yours only
     make z48        the 48K build's test build (build/z48/build)
-    make check48    its run on Xpeccy+'s ZX Spectrum 48K against the C++ port, then the 48K tape
-                    with your ROM played there (LOAD "" typed)
+    make check48    its run on Xpeccy+'s ZX Spectrum 48K against the C++ port, its pictures
+                    against the 128K's on the same runs (the start, bridge 2: each row's dots
+                    and colours as seen), then the 48K tape with your ROM played there
+                    (LOAD "" typed)
 
 The .scl is also built on GitHub (the workflow `build`: its artifact). The cartridge: put
 River_Raid.rom (8192 bytes) on the disk in drive A or B as the file `RIVERRAI.D` (its name and

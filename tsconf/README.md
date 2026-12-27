@@ -38,9 +38,10 @@ The source routine by routine, what changed in the Next's shared code, and a tab
   changes); the game writes only the map, the colour bits as the tiles' palette. The scrolling
   line is a ring of 32 characters across the map's 512 dots, shown from T1XOFFS, which the
   frame INT sets at its row; tile layer 0 the grey under the characters (it hides the river's
-  sprites there); the needle and the logo sprites over it.
+  sprites there); the needle and the logo sprites over it. The player's characters blink while
+  the plane waits or the river refills, as on the Atari (their colours set each frame).
 - Tile layer 0 also black above the river.
-- The controls: Q A O P, Space or M to fire, Enter START, G SELECT, H pause, T the frame's work on the border (a colour per part, as on the Next), CAPS + 3 the CPU's speed: 14, 7, 3.5 MHz in turn (on the Covox at 3.5 all the sound on the first AY); Kempston.
+- The controls: Q A O P, Space or M to fire, Enter START, G SELECT, H pause, T the frame's work on the border (a colour per part, as on the Next), CAPS + 3 the CPU's speed: 14, 7, 3.5 MHz in turn (on the Covox at 3.5 all the sound on the first AY), C the NTSC or PAL colours and V the Altirra or atari800 colour model (as the C++ port's; PAL and Altirra at the start); Kempston.
 - The sound: the pure tones on TurboSound's two AYs, as on the Next (`sound_ay.asm`; the AY code
   shared with the Next, `src/ay_tones.asm`); the rest (noise, explosions, the missile) on a General
   Sound (the original card or a NeoGS), when there is one: the card's own Z80 plays it as the
@@ -88,7 +89,8 @@ These commands run in `src/tsconf/` (from the top: `make -C src/tsconf …`; `ma
                     firmware gs105b.rom: the registers the card gets) and without one (the
                     Covox: its samples, as many as the INT takes, their loudness against the
                     C++ port's POKEY); and the .spg's unpacking
-    make palette    writes palette_ts.inc again (the C++ port's colours at the board's levels)
+    make palette    writes palette_ts.inc and palettes_ts.inc again (the C++ port's colours at the
+                    board's levels; the four C and V choose from)
 
 `build/tools/tscheck` also plays: `-bot N` (nxcheck's made-up player), `-stress`, `-start N`;
 TSBRIDGE, TSGHOST, NXGAME as nxcheck's; TSSPEED=1 at 7 MHz, 0 at 3.5; TSTRACE=n each instruction's tick and PC over frames n − 1 and n and the DMA's transfers (a frame's timeline, to TSTRACEOUT or /tmp/tstrace.txt); TSBORDER=1 T on (TSFULL=1 with TSSHOT=k: the frames with the border); TSGS=neo a NeoGS, TSGS=0 no card (the Covox: its samples); TSWAV=file, TSWAVCPP=file the card's samples and the C++ port's

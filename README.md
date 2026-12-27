@@ -55,7 +55,8 @@ it, and after a key the program looks again.
 
 The Next has a few more keys (PAL/NTSC, the sound, the CPU's speed, the frame's time on the
 border): [next/README.md](next/README.md). On TS-Conf and the Pentagon T shows the frame's work
-on the border; on TS-Conf CAPS + 3 the CPU's speed; on the Pentagon C colour or black and white.
+on the border; on TS-Conf CAPS + 3 the CPU's speed; on the Next and TS-Conf C the NTSC or PAL colours and V the
+Altirra or atari800 colour model, as in the C++ port; on the Pentagon C colour or black and white.
 
 ## How it is checked
 
@@ -101,7 +102,7 @@ Building needs only sjasmplus; the checks need the rest and your ROM at `rom/Riv
 ## Licence
 
 The project's own code and documentation are under the MIT licence, see [LICENSE](LICENSE).
-`src/next/palette.inc` and `src/tsconf/palette_ts.inc` are made from the palette model of the
+`src/next/palette.inc`, `palettes.inc`, `src/tsconf/palette_ts.inc` and `palettes_ts.inc` are made from the palette model of the
 C++ port (MIT). `src/font.inc` is the font of AltirraOS (Copyright (C) 2008-2018 Avery Lee;
 free to copy and distribute with its notice, which the file keeps), as the C++ port has it:
 the Atari OS ROM is not part of the cartridge. The checks use [Xpeccy+](https://github.com/dotkoval/xpeccy-plus) (MIT) and the assembler

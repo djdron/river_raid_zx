@@ -450,22 +450,25 @@ white (the river's paper white), the AY's sound as on the 128K.
   variables; `start_attract` clears the pages $6000, $6500 and $7000 (`clear_atari_vars`, the
   panel's), before `spans_clear`, so nothing kept there may be needed after it (the AY's noise's
   code there was lost). No colours yet: they need ~660 bytes more.
-- **The picture.** No room for the lines' code: each line's 30 bytes (`render_line`: drawn as
-  the 128K build draws them, its decoration over them, `pd_put`) go into the next of 147 slots of
-  32 bytes (bytes 0-13 at +0, 14-29 at +16; `rv_regs`: the page $8000 up to the cartridge's
-  data, bank 0's end, $5B00, $6F40, the Atari's RAM's free bits), taken in turn; its slot in
-  `ln_lo`/`ln_hi` (`black_row` for the lines older than the river's clearing). The river's rows
-  from `RV_TOP` (16) only: the top 16 black (their attributes 0, nothing drawn there, the
-  sprites all above them left out), ~8 900 ticks a picture fewer. So a line is made into its
-  slot 16 lines late (`RQ_LAG`), as it comes to row 16, and the ring needs 146 slots, not 162
-  (pncheck: a picture's line up to 161 old, the youngest taken 163). Its numbers are the spans'
-  (256 lines); its colour (`road_row`'s, `bank_colour`'s: the frame's) and its decoration
-  (`pd_on`, `pd_byte`, `pd_width`, `pd_bitmap`) are kept for it in `rq` (16 entries of 8 bytes,
-  by the line's last 4 bits: `rq_make`), the colour by the same rules as `rl_banks` (`rq_col`
-  the line before's). `pic_draw` → `rv_draw` draws every row again: a row by 15 `POP`s from its
-  slot and 15 `PUSH`es into the screen (`rv_rows`: IX, IY the row's end and middle, SP saved),
-  ~556 ticks a row on the 48K, ~523 on the Pentagon's timing (~30 more from a slot at
-  $4000-$7FFF); the second half's place by `SET 4,L`.
+- **The picture.** A ring of the lines' code, as on the 128K but shorter (`cl_gen`, from
+  `rl_buf` after `rl_draw` and `pd_put`): from the right 15 `PUSH`es, then `JP (IY)`; $0000 by
+  `PUSH AF`, $FFFF by `PUSH BC` (AF, BC so while the picture is drawn), the line's first other
+  word into DE once and `PUSH DE`, the rest by HL: `LD HL,nn`, or `LD H,n` / `LD L,n` where one
+  byte changed (`cl_word`). Counted on 718 lines in play: 207.9 ticks a line against 225.5 in
+  the 128K's code (`LD DE,nn` / `PUSH DE` and its `LD HL,nn` / `JP (IY)`); the gain is mostly the
+  room. `cl_make` puts it at the ring's next place (`rv_regs`' pieces, 32-byte units: the page
+  $8000 up to the cartridge's data, the freed `ov_exp4` at $6600, the `pd_edge` page, bank 0's
+  end, $5B00, the Atari's RAM's free bits), through `cl_tmp` where the piece lacks `CL_MAX` (62)
+  bytes; `cl_drop` turns the oldest lines whose code was written over into `cl_black` (15
+  `PUSH BC`), and `CL_AGE` (240) keeps them fewer than 256. The river's rows from `RV_TOP` (16)
+  only, the top 16 black; a line made into code 16 lines late (`RQ_LAG`), its colour and
+  decoration kept in `rq` (16 entries of 8 bytes). `pic_draw` → `rv_draw` → `rv_rows`: each row
+  its line's code (`ln_lo`/`ln_hi`), `LD SP,IX`, `JP (HL)`, back by `JP (IY)` (AF' holds
+  $0000); the INT (`int48.asm`) puts back only the 2 screen bytes under SP. The river's rows
+  ~56 600 ticks a picture with the INTs in them (the 128K's ~42 500: its step from a row to the
+  next, a block of `LD SP` / `LD IY` / `JP (HL)`, 28 ticks, here ~135).
+  The collisions' shifted pages (`HT_LO`, `HT_HI`) are `spr_plain`'s quadruple pictures' (the
+  bridge) too: given to the ring once, they drew the bridges black; they are not in the ring.
 - **The sprites** are drawn right after the river's rows down to their last (`spr_one`: one
   entry, no `spr_draw7` call each): the objects' slots in `spr_tab`'s order (from the top down),
   the bullet, the missile and the shell before the first object not above them, the tank after
@@ -480,9 +483,19 @@ white (the river's paper white), the AY's sound as on the 128K.
   to ~131 000 (the river ~80 000, the sprites the rest: ~2 400 each, ~730 of it before the first
   row; `rv_draw`'s order ~2 600), so the beam catches the heavy ones up near the bottom, which is
   shown a frame later (torn): 39-59% of the pictures in the first bridges, 98-99% from bridges
-  50-80, from row ~130-141 on average (with the river from row 0: 74-99%). With the interrupts
-  off in the picture the INTs in it are lost: the game ~35-43 of its frames a second. The sound
-  (`ay_frame`, before the picture) starts it ~1 000 ticks later: ~7% more pictures torn.
+  50-80, from row ~130-141 on average (with the river from row 0: 74-99%; all these with the
+  lines' slots, before the lines' code). With the interrupts off in the picture the INTs in it
+  were lost: the game ~35-43 of its frames a second then; with the lines' code 49.1-49.6, 25.7-27.1
+  pictures a second (the start, bridges 1 and 20). The sound (`ay_frame`, before the picture)
+  starts it ~1 000 ticks later.
+- **Checked against the 128K's pictures** (`check48`): the 128K run writes each picture's 144
+  rows (each dot's colour as seen: the ink where a dot is on, the paper where it is off, none in a
+  cell whose ink is its paper) and its frame (`PNPICROWS`), the 48K run compares the same frames
+  (`PNPICCMP`; `PNPICALL`, `PNPICDIFF`, `PNPICAT`: the frames unlike, their pictures); the turbo's
+  too (`check-turbo`). It found the bridge's dither: the 128K's pattern was the screen's, the 48K's
+  and the turbo's moved with the picture (2 dots off on the bridges at an odd clock: `bd_make`
+  now moves it), and the tank's mask: the 128K's stopped at its 3 bytes, the dot left of bit 7
+  not cleared (now 4 bytes, the first the byte left of it). 0 frames unlike now.
 - **Tried first:** the river kept on the screen and scrolled there (the newest 8 lines in
   `rcl`, the sprites' backgrounds saved and put back): ~545 ticks a row with the screen read and
   written, ~10 pictures a second, torn at mid-screen; the lines packed in the ring (runs of bank

@@ -82,6 +82,10 @@ Below the river the Atari shows a panel in large letters (score, game number, fu
 
 **On the Pentagon** the panel is three rows of letters under the river, each letter 12 dots wide, made at the start from the Atari's; a letter is written into the screen only when it changes, a few a frame, and the fuel needle is drawn over the gauge. There is no scrolling line and no logo: they would cost more time than the Pentagon has.
 
+While the plane waits at the start of a life, or the river refills after a crash, the Atari makes the player's letters blink: a quarter of the time their colour becomes the panel's grey. All the ports do it too: the Next and TS-Conf by changing that colour, the Pentagon by leaving those letters out.
+
+The colours on the Next and TS-Conf are the C++ port's: an American (NTSC) or a European (PAL) Atari's, worked out as the emulators Altirra or atari800 show them. PAL and Altirra's at the start; C and V switch them while playing, as in the C++ port.
+
 On the Next and TS-Conf the pictures are 320 dots wide: everything the machines can draw is in there, and around it only a single colour (the border). The Atari's picture is a little wider: the river and panel by 8 of its pixels on the left, the scrolling line by about 3 of its letters. So in the attract mode the scrolling text is cut at the edges. The Pentagon shows the same part of the river, 240 dots wide.
 
 ## Sound
@@ -110,7 +114,7 @@ Working the wave out tick by tick would be far too slow. Instead each channel ju
 
 With the turbo switched on (7 or 14 MHz) the disk and the tape load the turbo build instead: there is time for a picture every frame, and it is drawn into the second screen, the one not shown, which is then shown from the next interrupt. To make room for that, the ready-shifted pictures were given up (above), and the river's lines' code moved out of that window into the program's own memory. No beam to keep behind, no moment to guess, nothing ever drawn half; but how fast "7 MHz" really is depends on the machine: on a Scorpion ZS 256 Turbo+ the processor waits on every access to its memory while the screen is being drawn, because the video and the processor share that memory, so there the busiest moments still do not fit in a frame.
 
-On a ZX Spectrum 48K (a version still being made) there is neither a second screen nor memory to spare for the lines' code: each river line's bytes are kept as they are, and every picture is drawn again from them, row by row, each object as soon as the rows under it are done. The top 16 rows of the river stay black, as in colour on the 128K, which saves time and memory: a line is only made when it comes down to them, so the lines above need no room yet, and that room went to the sound. A picture still takes longer than a frame, so in the busy parts the beam catches up near the bottom and shows a few rows a frame late; and it is black and white.
+On a ZX Spectrum 48K (a version still being made) there is no second screen and little memory, so each river line is made into a shorter kind of code than the 128K's (the commonest words of the line kept in registers, many of the others changed by a single byte), kept wherever there is room, and every picture is drawn again from it, row by row, each object as soon as the rows under it are done. The top 16 rows of the river stay black, as in colour on the 128K, which saves time and memory: a line is only made when it comes down to them, so the lines above need no room yet, and that room went to the sound. A picture still takes longer than a frame, so in the busy parts the beam catches up near the bottom and shows a few rows a frame late; the game keeps nearly the Atari's speed (about 49 of its 50 frames a second, 25-27 pictures), and it is black and white.
 
 ## Starting
 
