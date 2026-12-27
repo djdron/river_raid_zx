@@ -90,6 +90,11 @@ img_clear:
 
 ; The lines' code's ring from its first place (the start)
 rv_init:
+	ld hl,co_tab			; (co_run's: no sprite on)
+	ld b,co_end - co_tab
+1:	ld (hl),0
+	inc hl
+	djnz 1B
 	ld hl,rv_regs
 	ld (cl_reg),hl
 	call cl_next
@@ -951,12 +956,8 @@ river_attrs:
 	ret
 
 ; The river's rows (row r the line rd_top + r: its slot, black_row if none: img_clear) from the
-; top down, to each sprite's last row, it right after them (spr_one): the objects' slots in
-; spr_tab's order (from the top down: an empty one, the next), the bullet, the missile, the shell
-; and the tank among them (rv_xo), each where spr_tab's order keeps it under or over the objects
-; it may touch: the bullet, the missile, the shell before the first object not above them (their
-; key: their first row + 1), the tank after the last not below it (its key: its last row + 2,
-; against the object's first); then the rest, the plane
+; top down, each sprite's rows right after theirs (main48.asm's co_run): the sprites on (spr_tab's,
+; the plane's last; none all above RV_TOP) onto its list, CO_LST
 rv_draw:
 	push ix
 	push iy
@@ -967,6 +968,8 @@ rv_draw:
 	ld (rv_ix),hl
 	ld a,RV_TOP
 	ld (rv_r1),a
+	xor a
+	ld (co_n),a
 	ld e,low rv_xo			; the bullet, the missile, the shell, the tank on: by their keys
 	ld h,high spr_tab
 	ld l,low se_bullet
@@ -984,9 +987,7 @@ rv_draw:
 	ld (rv_on),a
 	ld a,low rv_xo
 	ld (rv_xp),a
-.loop	call lg48			; (main48.asm: the game's frames due, before a slot: none
-	ld a,(rv_on)			; between its rows and its sprite) the next object on (L, its
-					; key C; none: $FF)
+.loop	ld a,(rv_on)			; the next object on (L, its key C; none: $FF)
 	ld l,a
 	ld h,high spr_tab
 	ld c,$FF
@@ -1042,34 +1043,35 @@ rv_draw:
 	ld a,l
 	add a,SE_SIZE
 	ld (rv_on),a
-.draw	ld a,(hl)			; the rows to its last (+ 1), it (none all above RV_TOP; none
-	inc l				; past the river's last: the tank's, sp_tank's a row down,
-	add a,(hl)			; up to RIVER_LINES + 1)
+.draw	ld a,(hl)			; onto CO_LST (none all above RV_TOP)
+	inc l
+	add a,(hl)
 	dec l
-	cp RIVER_LINES + 1
-	jr c,1F
-	ld a,RIVER_LINES
-1:	cp RV_TOP + 1
+	cp RV_TOP + 1
 	jr c,.loop
-	push hl
-	call rv_rows
-	TM_HERE TM_SPRITES
-	pop hl
-	ld h,high spr_tab
-	call spr_one
+	ld a,l
+	call .put
 	jr .loop
-.end	call lg48
-	ld a,RIVER_LINES		; the rest, the plane
-	call rv_rows
-	TM_HERE TM_SPRITES
-	ld hl,se_plane
+.end	ld hl,se_plane			; the plane last
 	ld a,(hl)
 	inc a
-	jr z,1F
-	call spr_one
-1:
+	ld a,l
+	call nz,.put
+	call co_run			; (main48.asm)
 	pop iy
 	pop ix
+	ret
+.put	ld c,a
+	ld a,(co_n)
+	add a,low CO_LST
+	ld e,a
+	ld d,high CO_LST
+	ld a,c
+	ld (de),a
+	ld a,(co_n)
+	inc a
+	ld (co_n),a
+	ld h,high spr_tab
 	ret
 ; L's entry, if on: by its key (C: the tank's its last row + 2, the others' their first + 1)
 ; after those not above it in rv_xo (E: its end)
@@ -1115,6 +1117,200 @@ rv_draw:
 	inc e
 	ld h,high spr_tab
 	ret
+	assert SPR_N <= CO_LN
+
+; L's sprite (spr_tab's), its first row, on the stack to DE
+co_start:
+	ld (co_sched),sp
+	ex de,hl
+	ld sp,hl
+	ld hl,co_done
+	push hl
+	ex de,hl
+	ld h,high spr_tab
+	jp spr_one
+; co_nx: the first row of the first on the list (CO_LST's: those on; started: $FF) by first rows
+; (SE_ROW's; the tank's, a row down: - 1; not above RV_TOP), $FF none; co_ni: where
+co_scan:
+	ld a,$FF
+	ld (co_nx),a
+	ld a,(co_n)
+	or a
+	ret z
+	ld b,a
+	ld de,CO_LST
+1:	ld a,(de)
+	cp $FF
+	jr z,3F
+	ld l,a
+	ld h,high spr_tab
+	cp low se_tank
+	ld a,(hl)
+	jr nz,2F
+	dec a
+2:	cp RV_TOP
+	jr nc,2F
+	ld a,RV_TOP
+2:	ld hl,co_nx
+	cp (hl)
+	jr nc,3F
+	ld (hl),a
+	ld a,e
+	ld (co_ni),a
+3:	inc e
+	djnz 1B
+	ret
+; The sprites' rows on co_run's 2 rows (co_y1: the second), in CO_LST's order (rv_draw's:
+; spr_tab's, as the 128K's and main's: the later on top): those on (co_tab, by their places: HL
+; walks it), each its rows (co_resume), those starting in them (co_nx's, waited ones too) among
+; them, their first rows (co_start); C: K, the next to start's place if its first row is not
+; below and a stack is free, else $FF
+co_mrow:
+	ld hl,co_tab
+.m	ld a,(co_y1)
+	ld b,a
+	ld a,(co_nx)
+	ld c,$FF
+	cp b
+	jr z,1F
+	jr nc,.rs
+1:	ld a,(co_act)
+	cp (1 << CO_SN) - 1
+	jr z,.rs
+	ld a,(co_ni)
+	ld c,a
+.rs	ld a,(co_cnt)			; those on before K, their rows
+	add a,a
+	add a,a
+	add a,low co_tab
+	cp l
+	jr z,.st
+	ld a,c
+	cp (hl)
+	jr c,.st
+	jr z,.st
+	push bc				; (K, its place kept: co_resume's stack below)
+	push hl
+	inc l
+	ld e,(hl)
+	inc l
+	ld d,(hl)
+	ex de,hl
+	call co_resume			; (int48.asm)
+	pop hl
+	pop bc
+	ld de,(co_ysp)			; (its SP then; 0: its end)
+	ld a,d
+	or e
+	jr z,.off
+	inc l
+	ld (hl),e
+	inc l
+	ld (hl),d
+	inc l
+	inc l
+	jr .rs
+.off	push hl				; its end: its stack free, those after it down
+	inc l
+	inc l
+	inc l
+	ld a,(hl)
+	cpl
+	ld b,a
+	ld a,(co_act)
+	and b
+	ld (co_act),a
+	ld a,(co_cnt)
+	dec a
+	ld (co_cnt),a
+	add a,a
+	add a,a
+	add a,low co_tab
+	pop de
+	sub e
+	jr z,1F
+	push bc
+	ld c,a
+	ld b,0
+	ld l,e
+	inc l
+	inc l
+	inc l
+	inc l
+	push de
+	ldir
+	pop hl
+	pop bc
+	jr .rs
+1:	ex de,hl
+	jr .rs
+.st	inc c				; K's: a stack (C its bit, DE its top)
+	ret z
+	ld (co_ph),hl
+	ld a,(co_act)
+	ld b,a
+	ld c,1
+	ld de,CO_STK + CO_SS
+1:	ld a,b
+	and c
+	jr z,2F
+	sla c
+	ld a,e
+	add a,CO_SS
+	ld e,a
+	jr 1B
+2:	push bc
+	call co_ent			; (int48.asm)
+	call co_start			; (render48.asm) its first rows
+	pop bc
+	ld hl,(co_ph)
+	ld de,(co_ysp)
+	ld a,d
+	or e
+	jr z,.dn
+	push de				; on: into co_tab at HL (those from it up)
+	ld a,(co_cnt)
+	inc a
+	ld (co_cnt),a
+	add a,a
+	add a,a
+	add a,low co_tab - 5
+	ld e,a
+	sub l
+	inc a
+	jr z,3F
+	push bc
+	ld c,a
+	ld b,0
+	ld a,e
+	ld l,a
+	add a,4
+	ld e,a
+	ld d,h
+	lddr
+	pop bc
+	ld hl,(co_ph)
+3:	ld a,(co_ni)
+	ld (hl),a
+	inc l
+	pop de
+	ld (hl),e
+	inc l
+	ld (hl),d
+	inc l
+	ld (hl),c
+	inc l
+	ld a,(co_act)
+	or c
+	ld (co_act),a
+.dn	push hl
+	ld a,(co_ni)			; started: off the list
+	ld l,a
+	ld h,high CO_LST
+	ld (hl),$FF
+	call co_scan
+	pop hl
+	jp .m
 
 ; The river's rows from rv_r1 to A (none: A not past it), each its line's code (ln_lo, ln_hi:
 ; PUSHes into the row from its end, SP IX: rv_ix; AF $0000, BC $FFFF, AF' spare), then JP (IY)
@@ -1140,6 +1336,22 @@ rv_rows:
 	pop af
 	ex af,af'			; (AF': $0000, swapped in at each line)
 	dec bc				; ($FFFF)
+	jr .lp
+.two	ld a,(rv_r1)			; (co_run's) its 2 rows from rv_r1: without the checks (.end's
+	ld (rv_r0),a
+	add a,2
+	ld (rv_r1),a			; at rv_r1: co_run's)
+	ld a,(.end + 1)
+	add a,2
+	ld (.end + 1),a
+	ld ix,(rv_ix)
+	ld iy,.row
+	ld (rv_sp),sp
+	ld bc,0
+	push bc
+	pop af
+	ex af,af'
+	dec bc
 	jr .lp
 .row	ex af,af'			; (the labels: int48.asm's)
 	inc ixh				; the next row (the screen's layout: 010y7y6 0y2y1y0, y5y4y3)
@@ -1346,3 +1558,5 @@ st_left:	ds 1			; stretch: the dots still to go,
 st_dot:		ds 1			; the dot
 cl_tmp:		ds CL_MAX		; the new line's code (cl_make's)
 	display "page $8000 data end: ",$
+
+
