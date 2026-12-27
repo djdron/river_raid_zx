@@ -1675,6 +1675,18 @@ int main(int argc, char **argv) {
 				for (auto &c : cs) { if (c.from >= 0 && sp > c.sp && pc != c.a) { c.t += now - c.from; c.from = -1; } if (c.from < 0 && pc == c.a) { c.from = now; c.sp = sp; c.k++; } }
 				(void)last;
 			}
+			if (std::getenv("PNMISS")) {   // the 48K: the machine's frames' starts with the interrupts off (an INT missed): where (by symbol, the nearest below)
+				static long long lastF = -1; static std::map<uint16_t, long> at; static bool reg = false; static std::string d; d = dir;
+				const long long f = comp->tickTotal / kFrameTicks;
+				if (lastF >= 0 && f != lastF && !comp->cpu->flgIFF1) at[pc]++;
+				lastF = f;
+				if (!reg) { reg = true; std::atexit([] { long n = 0; for (auto &e : at) n += e.second; std::printf("PNMISS: %ld frames' starts with the interrupts off\n", n); for (auto &e : at) std::printf("  %04X %ld\n", e.first, e.second); }); }
+			}
+			if (std::getenv("PNINTCNT")) {   // the 48K: the INTs taken, the game's frames (gf48's), the machine's frames
+				static const uint16_t ia = symbol(dir, "irq48"), ga = symbol(dir, "gf48"); static long ni = 0, ng = 0; static bool reg = false; static Computer *cc = nullptr; cc = comp;
+				if (pc == ia) ni++; if (pc == ga) ng++;
+				if (!reg) { reg = true; std::atexit([] { std::printf("PNINTCNT: %ld INTs, %ld game's frames, %.1f machine's frames\n", ni, ng, double(cc->tickTotal) / kFrameTicks); }); }
+			}
 			if (std::getenv("PNPAGES")) {   // ticks a picture (pic_draw's) by the PC's 256-byte page
 				static long long t[256] = {}, last = -1; static int cat = -1; static long pics = 0; static bool init = false;
 				if (!init) { init = true; std::atexit([] { if (!pics) return; std::printf("PNPAGES a picture (%ld):\n", pics); for (int k = 0; k < 256; k++) if (t[k] / pics >= 200) std::printf("  %02X00 %lld\n", k, t[k] / pics); }); }

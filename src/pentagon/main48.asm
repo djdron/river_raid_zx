@@ -28,7 +28,15 @@ m48:
 .loop	call rl_catch			; the lines due (the game's frames due between them: lg48)
 	ld a,(pic_phase)
 	cp PIC_READY
+	jr z,.pic
+	ld a,(ih_pend)			; none due: the next INT's frame now (its picture's display, not
+	ld hl,ih_ahead			; waiting for the INT; one ahead at most: ih_ahead, the INT then
+	or (hl)				; none; an INT between: its frame due too, this one still ahead)
 	jr nz,.loop
+	inc (hl)
+	call gf48
+	jr .loop
+.pic
 	call rl_catch
 	ld a,(rd_top)			; (rv_rows' first, as rv_draw's: the INT's repairs)
 	add a,RV_TOP

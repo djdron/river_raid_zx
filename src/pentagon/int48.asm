@@ -52,7 +52,13 @@ irq48:
 	jr z,.go
 1:	dec (hl)
 .go	call ay_send			; the sound from the frame before's sums (ay_one.asm), each INT
-	ld hl,ih_pend			; one more game's frame for m48 (lg48: before its next slot)
+	ld hl,ih_ahead			; (its frame done ahead, m48's: none more)
+	ld a,(hl)
+	or a
+	jr z,2F
+	dec (hl)
+	jr 1F
+2:	ld hl,ih_pend			; one more game's frame for m48 (lg48: before its next slot)
 	ld a,(hl)
 	cp IH_PEND_MAX
 	jr nc,1F
@@ -112,3 +118,4 @@ co_sq:		ds 2 * CO_LN + 1		; (render48.asm's co_sort: the sprites by their first 
 ih_sp:		dw 0			; the SP the INT came at, - 2 (its return address there)
 ih_cnt:		db 0			; the INTs
 ih_pend:	db 0			; the game's frames due (m48's lg48)
+ih_ahead:	db 0			; the next INT's frame done before it (m48's)
