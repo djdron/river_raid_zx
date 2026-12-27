@@ -243,107 +243,95 @@ CL_AGE		equ 240			; (ln_lo's lines kept apart: none as old as 256)
 ; (LD HL, or LD H, LD L when the other byte is as there); JP (IY) after them. A word as the one
 ; before it: its PUSH again (C), else worked out (IX: the word)
 cl_gen:
-	ld de,rl_buf + ROW_BYTES - 1
-	ld b,ROW_BYTES / 2
-	xor a
-	ld (cl_df),a
-	ld (cl_hf),a
+	ld de,rl_buf + ROW_BYTES - 1	; (its words from the right: B the low byte, C the high)
+	ld a,.lde - .dej - 2		; (DE, HL not loaded yet: their JRs to their loads; then to
+	ld (.dej + 1),a			; their compares, the words in the CPs)
+	ld a,.lhl - .hlj - 2
+	ld (.hlj + 1),a
+.w	ld a,(de)
+	dec e
+	ld c,a
 	ld a,(de)
 	dec e
-	jr .n1
-.w	ld a,(de)			; its high byte (the right one)
-	dec e
-	cp ixh
-	jr nz,.n1
-	ld a,(de)
-	cp ixl
-	jr nz,.n2
-	dec e
-	ld (hl),c			; (as the one before)
-	inc hl
-	djnz .w
-	jp .end
-.n1	ld ixh,a
-	ld a,(de)
-.n2	ld ixl,a
-	dec e
-	or ixh
+	ld b,a
+	or c
 	jr z,.af
-	ld a,ixl
-	and ixh
+	ld a,b
+	and c
 	inc a
 	jr z,.bc
-	ld a,(cl_df)
-	or a
-	jr z,.lde
-	ld a,(cl_de + 1)
-	cp ixh
+.dej	jr .lde				; (DE's: .dek once loaded)
+.dek	ld a,b
+.del	cp 0
 	jr nz,.h
-	ld a,(cl_de)
-	cp ixl
+	ld a,c
+.deh	cp 0
 	jr nz,.h
-	ld c,$D5			; PUSH DE
-	jr .put
-.af	ld c,$F5			; PUSH AF
-	jr .put
-.bc	ld c,$C5			; PUSH BC
-	jr .put
+	ld a,$D5			; PUSH DE
+	jr .pa
+.af	ld a,$F5			; PUSH AF
+	jr .pa
+.bc	ld a,$C5			; PUSH BC
+	jr .pa
 .lde	ld (hl),$11			; LD DE,nn
 	inc hl
-	ld a,ixl
-	ld (hl),a
+	ld (hl),b
 	inc hl
-	ld a,ixh
-	ld (hl),a
+	ld (hl),c
 	inc hl
-	ld (cl_de),ix
-	ld a,1
-	ld (cl_df),a
-	ld c,$D5
-	jr .put
-.h	ld c,$E5			; PUSH HL
-	ld a,(cl_hf)
-	or a
-	jr z,.lhl
-	ld a,(cl_hl + 1)
-	cp ixh
+	ld a,b
+	ld (.del + 1),a
+	ld a,c
+	ld (.deh + 1),a
+	ld a,.dek - .dej - 2
+	ld (.dej + 1),a
+	ld a,$D5
+	jr .pa
+.h
+.hlj	jr .lhl				; (HL's: .hlk once loaded)
+.hlk	ld a,b
+.hll	cp 0
 	jr nz,.h2
-	ld a,(cl_hl)
-	cp ixl
-	jr z,.put
-	ld (hl),$2E			; LD L,n
-	inc hl
-	ld a,ixl
-	ld (hl),a
-	inc hl
-	ld (cl_hl),a
-	jr .put
-.h2	ld a,(cl_hl)
-	cp ixl
-	jr nz,.lhl
+	ld a,c
+.hlh	cp 0
+	jr z,.ph
 	ld (hl),$26			; LD H,n
 	inc hl
-	ld a,ixh
-	ld (hl),a
+	ld (hl),c
 	inc hl
-	ld (cl_hl + 1),a
-	jr .put
+	ld (.hlh + 1),a
+	ld (.hlh2 + 1),a
+	jr .ph
+.h2	ld a,c
+.hlh2	cp 0
+	jr nz,.lhl
+	ld (hl),$2E			; LD L,n
+	inc hl
+	ld (hl),b
+	inc hl
+	ld a,b
+	ld (.hll + 1),a
+	jr .ph
 .lhl	ld (hl),$21			; LD HL,nn
 	inc hl
-	ld a,ixl
-	ld (hl),a
+	ld (hl),b
 	inc hl
-	ld a,ixh
-	ld (hl),a
+	ld (hl),c
 	inc hl
-	ld (cl_hl),ix
-	ld a,1
-	ld (cl_hf),a
-.put	ld (hl),c
-	inc hl
-	dec b
+	ld a,b
+	ld (.hll + 1),a
+	ld a,c
+	ld (.hlh + 1),a
+	ld (.hlh2 + 1),a
+	ld a,.hlk - .hlj - 2
+	ld (.hlj + 1),a
+.ph	ld a,$E5			; PUSH HL
+.pa	ld (hl),a
+.put	inc hl
+	ld a,e
+	cp low (rl_buf - 1)
 	jp nz,.w
-.end	ld (hl),$FD			; JP (IY)
+	ld (hl),$FD			; JP (IY)
 	inc hl
 	ld (hl),$E9
 	inc hl
@@ -1538,10 +1526,6 @@ cl_reg:		ds 2			; the next place (rv_regs),
 cl_tail:	ds 1			; the oldest line whose code may be there (cl_drop),
 cl_lo:		ds 2			; cl_drop: from,
 cl_n:		ds 1			; its bytes,
-cl_de:		ds 2			; cl_gen: DE's word,
-cl_hl:		ds 2			; HL's,
-cl_df:		ds 1			; DE loaded,
-cl_hf:		ds 1			; HL loaded
 rv_sp:		ds 2			; rv_draw: the stack,
 rv_r0:		ds 1			; the band's first row, its end (the rows drawn),
 rv_r1:		ds 1
