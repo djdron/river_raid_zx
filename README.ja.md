@@ -2,13 +2,13 @@
 
 [English](README.md) | [Русский](README.ru.md) | [Українська](README.uk.md) | [Deutsch](README.de.md) | [Polski](README.pl.md) | [Italiano](README.it.md) | [Español](README.es.md) | [中文](README.zh.md) | 日本語
 
-River Raid（Activision、Atari 8 ビット、1983、作者 Carol Shaw）を今日の ZX Spectrum マシンで：**ZX Spectrum Next** と **TS-Conf**（ZX Evolution / Pentevo）、そして **Pentagon 128** と **ZX Spectrum 128K**。どれも [djdron/river_raid](https://github.com/djdron/river_raid) の C++ 移植をもとにしています。C++ 移植はオリジナルがすべてをどう行っているかを解き明かし、オリジナルとフレームごとに照合されています。ゲームのロジックはオリジナルどおり、フレームごとに同じで、同じ RAM の同じアドレスを使います。表示はそれぞれのマシンが自分のハードウェアで行います。
+River Raid（Activision、Atari 8 ビット、1983、作者 Carol Shaw）を今日の ZX Spectrum マシンで：**ZX Spectrum Next** と **TS-Conf**（ZX Evolution / Pentevo）、そして **Pentagon 128** と **ZX Spectrum 128K**、**48K**。どれも [djdron/river_raid](https://github.com/djdron/river_raid) の C++ 移植をもとにしています。C++ 移植はオリジナルがすべてをどう行っているかを解き明かし、オリジナルとフレームごとに照合されています。ゲームのロジックはオリジナルどおり、フレームごとに同じで、同じ RAM の同じアドレスを使います。表示はそれぞれのマシンが自分のハードウェアで行います。
 
 学習目的の非公式なファンプロジェクトで、Activision や Microsoft とは関係ありません。ゲーム自体は含まれていません。プログラムは実行時にあなた自身のカートリッジイメージを読み込みます。
 
 ## 移植
 
-| | [ZX Spectrum Next](next/README.ja.md) | [TS-Conf](tsconf/README.ja.md)（ZX Evolution / Pentevo） | [Pentagon 128 / ZX Spectrum 128K](pentagon/README.ja.md) |
+| | [ZX Spectrum Next](next/README.ja.md) | [TS-Conf](tsconf/README.ja.md)（ZX Evolution / Pentevo） | [Pentagon 128 / ZX Spectrum 128K / 48K](pentagon/README.ja.md) |
 |---|---|---|---|
 | ファイル | `river_raid.nex`（Browser で開く） | `river_raid.spg`（Wild Commander から起動） | `river_raid.scl`、TR-DOS ディスク（`RUN "RIVERRAI"`）；128K では `river_raid.tap`（Tape Loader）；どちらにも 128K ビルドとターボビルドが入り、速度テストが選ぶ；48K 用の `river_raid48.tap`（`LOAD ""`；進行中：白黒、音なし） |
 | ROM | `River_Raid.rom` を .nex と同じフォルダーに | `River_Raid.rom` を SD カードのどこにでも（FAT16/32） | ドライブ A または B のディスク上の `RIVERRAI.D`；テープではゲームの後の CODE ファイル |

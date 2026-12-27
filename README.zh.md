@@ -3,14 +3,14 @@
 [English](README.md) | [Русский](README.ru.md) | [Українська](README.uk.md) | [Deutsch](README.de.md) | [Polski](README.pl.md) | [Italiano](README.it.md) | [Español](README.es.md) | 中文 | [日本語](README.ja.md)
 
 River Raid（Activision，Atari 8 位机，1983，作者 Carol Shaw）在今天的 ZX Spectrum 机器上：
-**ZX Spectrum Next** 和 **TS-Conf**（ZX Evolution / Pentevo），以及 **Pentagon 128** 和 **ZX Spectrum 128K**。所有移植都基于
+**ZX Spectrum Next** 和 **TS-Conf**（ZX Evolution / Pentevo），以及 **Pentagon 128** 和 **ZX Spectrum 128K**、**48K**。所有移植都基于
 [djdron/river_raid](https://github.com/djdron/river_raid) 中的 C++ 移植：它弄清了原版如何完成每一件事，并与原版逐帧核对。游戏逻辑与原版一致，逐帧相同，使用同样的 RAM、同样的地址；每台机器用自己的硬件把它显示出来。
 
 非官方的爱好者项目，用于学习目的，与 Activision 和 Microsoft 无关。项目中不包含游戏本身：程序在运行时读取你自己的卡带映像。
 
 ## 各移植
 
-| | [ZX Spectrum Next](next/README.zh.md) | [TS-Conf](tsconf/README.zh.md)（ZX Evolution / Pentevo） | [Pentagon 128 / ZX Spectrum 128K](pentagon/README.zh.md) |
+| | [ZX Spectrum Next](next/README.zh.md) | [TS-Conf](tsconf/README.zh.md)（ZX Evolution / Pentevo） | [Pentagon 128 / ZX Spectrum 128K / 48K](pentagon/README.zh.md) |
 |---|---|---|---|
 | 文件 | `river_raid.nex`（在 Browser 中打开） | `river_raid.spg`（从 Wild Commander 启动） | `river_raid.scl`，一张 TR-DOS 磁盘（`RUN "RIVERRAI"`）；128K 上为 `river_raid.tap`（Tape Loader）；两者都带有 128K 构建和加速构建，由速度测试选择；`river_raid48.tap` 用于 48K（`LOAD ""`；进行中：黑白、无声） |
 | ROM | `River_Raid.rom` 与 .nex 放在同一文件夹 | `River_Raid.rom` 放在 SD 卡上任意位置（FAT16/32） | 驱动器 A 或 B 中磁盘上的 `RIVERRAI.D`；磁带上为游戏之后的 CODE 文件 |

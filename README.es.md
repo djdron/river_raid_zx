@@ -3,7 +3,7 @@
 [English](README.md) | [Русский](README.ru.md) | [Українська](README.uk.md) | [Deutsch](README.de.md) | [Polski](README.pl.md) | [Italiano](README.it.md) | Español | [中文](README.zh.md) | [日本語](README.ja.md)
 
 River Raid (Activision, Atari 8-bit, 1983, de Carol Shaw) en las máquinas ZX Spectrum de hoy:
-el **ZX Spectrum Next** y **TS-Conf** (ZX Evolution / Pentevo), y en el **Pentagon 128** y en el **ZX Spectrum 128K**. Todos
+el **ZX Spectrum Next** y **TS-Conf** (ZX Evolution / Pentevo), y en el **Pentagon 128** y en el **ZX Spectrum 128K** y **48K**. Todos
 los ports se basan en el
 port a C++ de [djdron/river_raid](https://github.com/djdron/river_raid), que averigua cómo lo
 hace todo el original y está contrastado con él fotograma a fotograma. La lógica del juego es
@@ -16,7 +16,7 @@ del cartucho.
 
 ## Los ports
 
-| | [ZX Spectrum Next](next/README.es.md) | [TS-Conf](tsconf/README.es.md) (ZX Evolution / Pentevo) | [Pentagon 128 / ZX Spectrum 128K](pentagon/README.es.md) |
+| | [ZX Spectrum Next](next/README.es.md) | [TS-Conf](tsconf/README.es.md) (ZX Evolution / Pentevo) | [Pentagon 128 / ZX Spectrum 128K / 48K](pentagon/README.es.md) |
 |---|---|---|---|
 | Archivo | `river_raid.nex` (se abre en el Browser) | `river_raid.spg` (se arranca desde Wild Commander) | `river_raid.scl`, un disco TR-DOS (`RUN "RIVERRAI"`); `river_raid.tap` en el 128K (Tape Loader); ambos llevan la build 128K y la build turbo, elige una prueba de velocidad; `river_raid48.tap` para el 48K (`LOAD ""`; en marcha: blanco y negro, sin sonido) |
 | La ROM | `River_Raid.rom` en la misma carpeta que el .nex | `River_Raid.rom` en cualquier lugar de la tarjeta SD (FAT16/32) | `RIVERRAI.D` en el disco de la unidad A o B; en la cinta, un archivo CODE tras el juego |
