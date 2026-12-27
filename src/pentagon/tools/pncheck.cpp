@@ -1136,13 +1136,24 @@ int main(int argc, char **argv) {
 	const uint16_t gfOneAt = symbol(dir, "gf_one");
 	const uint16_t cycleAt = symbol(dir, "main_frame.cycle");
 	// The Atari's variables a build may keep elsewhere than the Atari's RAM's place (the
-	// Pentagon: by SLOT_KIND, for display's IY): their symbols, their places in the Atari's RAM
+	// Pentagon's SLOT_Y, SLOT_FLAGS: by SLOT_KIND, for display's IY): each NAME_HOME symbol (vars.inc)
+	// its place there, NAME_SIZE its bytes (1 without), NAME where the build keeps it
 	struct Moved { uint16_t addr; int at, n; };
 	std::vector<Moved> moved;
-	for (const auto &m : std::initializer_list<std::tuple<const char *, int, int>>{{"SLOT_Y", 0x0C, 11}, {"SLOT_FLAGS", 0x42, 11}}) {
-		const uint16_t a = symbol(dir, std::get<0>(m));
-		if (a != atari + std::get<1>(m)) moved.push_back({a, std::get<1>(m), std::get<2>(m)});
+	if (FILE *sf = std::fopen((dir + symFile).c_str(), "r")) {
+		char line[256];
+		while (std::fgets(line, sizeof line, sf)) {
+			const char *c = std::strchr(line, ':');
+			if (!c || c - line < 6 || std::strncmp(c - 5, "_HOME", 5) || std::memchr(line, '.', size_t(c - line))) continue;
+			const std::string name(line, size_t(c - line - 5));
+			const char *x = std::strstr(c, "0x"); if (!x) continue;
+			const int home = int(std::strtoul(x, nullptr, 16));
+			const int n = symbol(dir, (name + "_SIZE").c_str()); const uint16_t a = symbol(dir, name.c_str());
+			if (a && a != atari + home) moved.push_back({a, home, n ? n : 1});
+		}
+		std::fclose(sf);
 	}
+	if (std::getenv("PNMOVED")) for (const Moved &m : moved) std::printf("PNMOVED: $%04X (%d bytes) from %04X\n", m.at, m.n, m.addr);
 	// PNCYC=file: each cycle (a picture's): its number, its frames, its work's ticks (not the HALT's,
 	// not main_frame's wait), the wait's (work + wait: past 2 frames' ticks, 3 frames): the same
 	// game, cycle by cycle, for two builds (tools/cycles.py)

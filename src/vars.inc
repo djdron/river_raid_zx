@@ -11,6 +11,10 @@ ATARI			equ ATARI_BASE
 	assert ATARI % 256 == 0
 
 SECTION_BANK_COLOUR	equ ATARI + $0B		; bank colour of the section ($D2/$D6)
+; A variable a build keeps elsewhere than its Atari place: NAME_HOME its place there, NAME_SIZE
+; its bytes (the checks: pncheck takes each NAME_HOME's, NAME back there before comparing)
+SLOT_Y_HOME		equ $0C
+SLOT_Y_SIZE		equ 11
 	ifndef PNBUILD
 SLOT_Y			equ ATARI + $0C		; 11 slots: vertical position, +1 per generated line
 	else
@@ -34,6 +38,8 @@ SHELL_SPEED		equ ATARI + $3E
 SHELL_SPEED_FRAC	equ ATARI + $3F
 SHELL_Y			equ ATARI + $40
 TANK_FIRES		equ ATARI + $41
+SLOT_FLAGS_HOME		equ $42
+SLOT_FLAGS_SIZE		equ 11
 	ifndef PNBUILD
 SLOT_FLAGS		equ ATARI + $42		; 11 slots: $80 bridge, $40 awake, $08 facing left
 	else
