@@ -965,7 +965,7 @@ rv_draw:
 	push iy
 	ld a,(rd_top)
 	add a,RV_TOP
-	ld (rv_rows.lp + 1),a
+	ld (rv_ln),a
 	ld hl,$4000 + 32 * (RV_TOP / 8) + SCREEN_COL + ROW_BYTES
 	ld (rv_ix),hl
 	ld a,RV_TOP
@@ -1351,8 +1351,10 @@ co_mrow:
 	jp .m
 
 ; The river's rows from rv_r1 to A (none: A not past it), each its line's code (ln_lo, ln_hi:
-; PUSHes into the row from its end, SP IX: rv_ix; AF $0000, BC $FFFF, AF' spare), then JP (IY)
-; back here for the next
+; PUSHes into the row from its end; AF $0000, BC $FFFF, AF' spare), then JP (IY) back here for
+; the next; the loop's own in the other registers (the lines' code not using them): HL' the
+; row's end in the screen (rv_ix), DE' its line's in ln_lo (rv_ln), B' the rows left; IX the
+; line's code
 rv_rows:
 	ld c,a
 	ld a,(rv_r1)
@@ -1361,65 +1363,64 @@ rv_rows:
 	TM_HERE TM_APPLY
 	ld a,(rv_r1)
 	ld (rv_r0),a
+	ld b,a
 	ld a,c
 	ld (rv_r1),a
-	ld a,(rd_top)
-	add a,c
-	ld (.end + 1),a
-	ld ix,(rv_ix)
+	sub b
+.go	ld (rv_sp),sp
+	exx
+	ld b,a
+	ld hl,(rv_ix)
+	ld a,(rv_ln)
+	ld e,a
+	ld d,high ln_lo
+	exx
 	ld iy,.row
-	ld (rv_sp),sp
 	ld bc,0
 	push bc
 	pop af
 	ex af,af'			; (AF': $0000, swapped in at each line)
 	dec bc				; ($FFFF)
+	exx
 	jr .lp
-.two	ld a,(rv_r1)			; (co_run's) its 2 rows from rv_r1: without the checks (.end's
+.two	ld a,(rv_r1)			; (co_run's) its 2 rows from rv_r1: without the checks
 	ld (rv_r0),a
 	add a,2
-	ld (rv_r1),a			; at rv_r1: co_run's)
-	ld a,(.end + 1)
-	add a,2
-	ld (.end + 1),a
-	ld ix,(rv_ix)
-	ld iy,.row
-	ld (rv_sp),sp
-	ld bc,0
-	push bc
-	pop af
+	ld (rv_r1),a
+	ld a,2
+	jr .go
+.row	exx				; (the labels: int48.asm's)
 	ex af,af'
-	dec bc
-	jr .lp
-.row	ex af,af'			; (the labels: int48.asm's)
-	inc ixh				; the next row (the screen's layout: 010y7y6 0y2y1y0, y5y4y3)
-	ld a,ixh
+	inc h				; the next row (the screen's layout: 010y7y6 0y2y1y0, y5y4y3)
+	ld a,h
 	and 7
 	jr z,.cross
-.lp	ld hl,ln_lo			; (L: the row's line) HL: its code
-	ld a,l
-.end	cp 0				; (the band's end)
+.nx	dec b
 	jr z,.done
-	ld e,(hl)
-	inc h
-	ld d,(hl)
-	inc l
-	ld a,l
-	ld (.lp + 1),a
-	ex de,hl
-	ex af,af'
-	ld sp,ix
-	jp (hl)
-.cross	ld a,ixl
-	add a,32
+.lp	ld a,(de)			; its line's code
 	ld ixl,a
-	jr c,.lp
-	ld a,ixh
-	sub 8
+	inc d
+	ld a,(de)
 	ld ixh,a
-	jr .lp
-.done	ld sp,(rv_sp)
-	ld (rv_ix),ix
+	dec d
+	inc e
+	ld sp,hl
+	exx
+	ex af,af'
+	jp (ix)
+.cross	ld a,l
+	add a,32
+	ld l,a
+	jr c,.nx
+	ld a,h
+	sub 8
+	ld h,a
+	jr .nx
+.done	ld (rv_ix),hl
+	ld a,e
+	ld (rv_ln),a
+	exx
+	ld sp,(rv_sp)
 rv_band:				; (the checks: the band's rows drawn)
 rv_bend:
 	ret
@@ -1552,6 +1553,7 @@ sd_end:		ds 1			; below sd_lim (the first not: stops)
 	align 16
 rv_xo:		ds 8			; the bullet, the missile, the shell, the tank on: their entries by
 rv_xk:		ds 8			; their keys ($FF: the end), their keys (rv_xo + 8)
+rv_ln:		ds 1			; (rv_rows': the next row's line)
 rv_ix:		ds 2			; IX, IY past it
 ; The ring's slots' places: their slots, their first
 rv_regs:	db RV_N1

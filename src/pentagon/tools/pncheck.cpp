@@ -1585,7 +1585,7 @@ int main(int argc, char **argv) {
 				static long long rowT[160]; static long long anyInt = -1;
 				if (on(pc, picDrawAt, bankNow)) for (long long &d : rowT) d = -1;
 				if (intT >= 0) anyInt = intT;
-				if (r1At && pc == r1At) { const int r = uint8_t(memAt(lpAt1) - 1 - memAt(rdTopAt1)); if (r < 160) rowT[r] = t; }
+				if (r1At && pc == r1At) { const int r = uint8_t((symbol(dir, "rv_ln") ? (comp->cpu->regDEa & 0xFF) : memAt(lpAt1)) - 1 - memAt(rdTopAt1)); if (r < 160) rowT[r] = t; }   // (rv_ln: the line in E', the other registers')
 				// (co_run's: each row's sprites done at their co_yield, co_done there: co_y)
 				static const uint16_t cyAt = symbol(dir, "co_yield"), cdAt = symbol(dir, "co_done"), coYAt = symbol(dir, "co_run.y") + 1, coY1At = symbol(dir, "co_y1");   // (co_y1: 2 rows at a time, its second)
 				static long long rowS[160];
@@ -1662,6 +1662,26 @@ int main(int argc, char **argv) {
 			}
 			if (std::getenv("PNCODBG")) { static const uint16_t cr = symbol(dir, "co_resume"), cs = symbol(dir, "co_start"), cy = symbol(dir, "co_yield"), cd = symbol(dir, "co_done"), crn = symbol(dir, "co_run"); static int rep = 0; const long fa = std::atol(std::getenv("PNCODBG"));
 				if (curFrame >= fa && rep < 200 && (pc == cr || pc == cs || pc == cy || pc == cd || pc == crn)) { rep++; std::printf("  f%d %s HL %04X DE %04X SP %04X co_y %d act %d nx %02X sp0 %04X sp1 %04X sp2 %04X sp3 %04X\n", curFrame, pc == cr ? "resume" : pc == cs ? "start" : pc == cy ? "yield" : pc == cd ? "done" : "RUN", comp->cpu->regHL, comp->cpu->regDE, comp->cpu->regSP, readZ80(comp, symbol(dir, "co_run.y") + 1), readZ80(comp, symbol(dir, "co_act")), readZ80(comp, symbol(dir, "co_nx")), readZ80(comp, 0x64E0) | readZ80(comp, 0x64E1) << 8, readZ80(comp, 0x64E2) | readZ80(comp, 0x64E3) << 8, readZ80(comp, 0x64E4) | readZ80(comp, 0x64E5) << 8, readZ80(comp, 0x64E6) | readZ80(comp, 0x64E7) << 8); } }
+			if (const char *ic = std::getenv("PNINCL")) {   // ticks a picture inside each named call (from its entry till SP above it: returned), and in the lines' code (rv_rows' jp (hl) to .row)
+				struct C { uint16_t a; std::string n; long long t = 0, from = -1, k = 0; uint16_t sp = 0; }; static std::vector<C> cs; static long pics = 0; static bool init = false; static long long lineT = 0, lineFrom = -1, last = -1;
+				static uint16_t jpAt = 0, rowAt = 0;
+				if (!init) { init = true; std::string all(ic); size_t i = 0; while (i < all.size()) { size_t j = all.find(',', i); if (j == std::string::npos) j = all.size(); C c; c.n = all.substr(i, j - i); c.a = symbol(dir, c.n.c_str()); cs.push_back(c); i = j + 1; }
+					rowAt = symbol(dir, "rv_rows.row"); for (uint16_t a = symbol(dir, "rv_rows.lp"); a < rowAt + 80; a++) if (readZ80(comp, a) == 0xE9) { jpAt = readZ80(comp, uint16_t(a - 1)) == 0xDD ? uint16_t(a - 1) : a; break; }
+					std::atexit([] { if (!pics) return; std::printf("PNINCL a picture (%ld): lines' code %lld", pics, lineT / pics); for (auto &c : cs) std::printf(", %s %lld (%.1f calls)", c.n.c_str(), c.t / pics, double(c.k) / pics); std::printf("\n"); }); }
+				static const uint16_t pdr = symbol(dir, "pic_draw"); if (pc == pdr) pics++;
+				const long long now = comp->tickTotal; const uint16_t sp = comp->cpu->regSP;
+				if (lineFrom >= 0 && pc == rowAt) { lineT += now - lineFrom; lineFrom = -1; }
+				if (pc == jpAt) lineFrom = now;
+				for (auto &c : cs) { if (c.from >= 0 && sp > c.sp && pc != c.a) { c.t += now - c.from; c.from = -1; } if (c.from < 0 && pc == c.a) { c.from = now; c.sp = sp; c.k++; } }
+				(void)last;
+			}
+			if (std::getenv("PNPAGES")) {   // ticks a picture (pic_draw's) by the PC's 256-byte page
+				static long long t[256] = {}, last = -1; static int cat = -1; static long pics = 0; static bool init = false;
+				if (!init) { init = true; std::atexit([] { if (!pics) return; std::printf("PNPAGES a picture (%ld):\n", pics); for (int k = 0; k < 256; k++) if (t[k] / pics >= 200) std::printf("  %02X00 %lld\n", k, t[k] / pics); }); }
+				static const uint16_t pdr = symbol(dir, "pic_draw"); if (pc == pdr) pics++;
+				if (last >= 0 && cat >= 0) t[cat] += comp->tickTotal - last;
+				last = comp->tickTotal; cat = pc >> 8;
+			}
 			if (const char *rg = std::getenv("PNRANGES")) {   // ticks a picture (pic_draw's) by PC: "a:b,c:d" symbols' ranges [a, b), the first that holds it; the rest last
 				struct R { uint16_t a, b; std::string n; }; static std::vector<R> rs; static std::vector<long long> t; static long long last = -1; static int cat = -1; static long pics = 0; static bool init = false;
 				if (!init) { init = true; std::string all(rg); size_t i = 0; while (i < all.size()) { size_t j = all.find(',', i); if (j == std::string::npos) j = all.size(); const std::string it = all.substr(i, j - i); const size_t c = it.find(':'); rs.push_back({symbol(dir, it.substr(0, c).c_str()), symbol(dir, it.substr(c + 1).c_str()), it}); i = j + 1; } t.assign(rs.size() + 1, 0);

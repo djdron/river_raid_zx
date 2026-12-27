@@ -32,7 +32,7 @@ m48:
 	call rl_catch
 	ld a,(rd_top)			; (rv_rows' first, as rv_draw's: the INT's repairs)
 	add a,RV_TOP
-	ld (rv_rows.lp + 1),a
+	ld (rv_ln),a
 	call lg48
 	call ak_pre			; (colour48.asm)
 	call pic_draw
@@ -46,9 +46,6 @@ m48:
 ; a stack), the game's frames due (lg48) only between the rows: none between a row and its
 ; sprites'
 co_run:
-	ld a,(rd_top)			; (rv_rows.two's: its end at rv_r1, RV_TOP)
-	add a,RV_TOP
-	ld (rv_rows.end + 1),a
 	ld a,RV_TOP + 1
 	ld (co_y1),a
 .lp	ld a,(co_cnt)			; (the sprites on)
