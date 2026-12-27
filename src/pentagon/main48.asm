@@ -41,46 +41,53 @@ m48:
 ; The game's frames due (the INTs' since: ih_pend), m48's, between its river's slots and its
 ; lines (a frame's sums not split from its picture's rows by one); every register spent
 ; rv_draw's: the river's rows, the sprites in CO_LST (co_n of them, by their first rows: co_scan)
-; each row's after the river's (co_yield's: their own stacks, CO_SN at once; one more waits for
+; each 2 rows (from an even one) after the river's (co_yield's: their own stacks, CO_SN at once;
+; one more waits for
 ; a stack), the game's frames due (lg48) only between the rows: none between a row and its
 ; sprites'
 co_run:
 	call co_scan			; (render48.asm)
-	ld a,RV_TOP
-	ld (.y + 1),a
+	ld a,(rd_top)			; (rv_rows.two's: its end at rv_r1, RV_TOP)
+	add a,RV_TOP
+	ld (rv_rows.end + 1),a
+	ld a,RV_TOP + 1
+	ld (co_y1),a
 .lp	ld a,(co_cnt)			; (the sprites on)
 	or a
 	jr nz,.row
 	ld a,(co_nx)
 	inc a
-	jp z,.fin
+	jr z,.fin
 	dec a
+	and $FE				; (2 rows at a time from an even one)
 	ld b,a
-	call .y
+	ld a,(co_y1)
+	dec a
 	cp b
 	jr nc,.row
 	ld a,b
-	ld (.y + 1),a
-	push af
+	inc a
+	ld (co_y1),a
+	push bc
 	call lg48
 	pop af
-	call rv_rows			; the rows to the next sprite's first
+	call rv_rows			; the rows to the next sprite's first pair
 	jr .r1
-.row	call .y				; (the game's frames due each 4 rows)
-	and 3
-	call z,lg48
-.r1	call rv_row1			; (render48.asm) its row
-	call co_mrow			; the sprites' rows on it
-	call .y
-	inc a
-	ld (.y + 1),a
-	cp RIVER_LINES
-	jp c,.lp
+.row	ld a,(co_y1)			; (the game's frames due each 4 rows)
+	and 2
+	call nz,lg48
+.r1	call rv_rows.two		; (render48.asm) its 2 rows
+	call co_mrow			; (render48.asm) the sprites' rows on them
+	ld a,(co_y1)
+	add a,2
+	ld (co_y1),a
+	cp RIVER_LINES + 1
+	jr c,.lp
 .fin	call lg48
 	ld a,RIVER_LINES
 	call rv_rows
 	ld a,$FE			; (the rest: none past the river's last)
-	ld (.y + 1),a
+	ld (co_y1),a
 1:	call co_mrow
 	ld a,(co_cnt)
 	or a
@@ -88,8 +95,6 @@ co_run:
 	ld a,(co_nx)
 	inc a
 	jr nz,1B
-	ret
-.y	ld a,0				; (the row)
 	ret
 
 IH_PEND_MAX	equ 3

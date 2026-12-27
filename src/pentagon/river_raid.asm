@@ -389,8 +389,8 @@ CO_LST:		ds CO_LN
 co_tab:		ds 4 * CO_SN		; (main48.asm's co_mrow: those on by their places: the place, SP, the
 					; stack's bit)
 co_cnt:		ds 1			; (those in co_tab)
-co_p:		ds 1			; (co_mrow's: the next in co_tab)
-co_k:		ds 1			; (its K)
+co_ph:		ds 2			; (co_mrow's: the next in co_tab)
+co_y1:		ds 1			; (co_run's: its 2 rows' second)
 co_sched:	ds 2			; (its SP: int48.asm's co_yield, co_resume)
 co_ysp:		ds 2			; (the sprite's SP then, 0 at its end)
 co_n:		ds 1			; (CO_LST's)

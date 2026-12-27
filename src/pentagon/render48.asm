@@ -1160,40 +1160,36 @@ co_scan:
 3:	inc e
 	djnz 1B
 	ret
-; The sprites' rows on co_run's row, in CO_LST's order (rv_draw's: spr_tab's, as the 128K's and
-; main's: the later on top): those on (co_tab, by their places), each its row (co_resume),
-; those starting here (co_nx's, waited ones too) among them, their first rows (co_start)
+; The sprites' rows on co_run's 2 rows (co_y1: the second), in CO_LST's order (rv_draw's:
+; spr_tab's, as the 128K's and main's: the later on top): those on (co_tab, by their places: HL
+; walks it), each its rows (co_resume), those starting in them (co_nx's, waited ones too) among
+; them, their first rows (co_start); C: K, the next to start's place if its first row is not
+; below and a stack is free, else $FF
 co_mrow:
-	xor a
-	ld (co_p),a
-.m	call co_run.y			; K (co_k): the next to start's place if its first row is not
-	ld b,a				; below this one and a stack is free; else $FF
+	ld hl,co_tab
+.m	ld a,(co_y1)
+	ld b,a
 	ld a,(co_nx)
+	ld c,$FF
 	cp b
 	jr z,1F
-	jr c,1F
-	ld a,$FF
-	jr 2F
+	jr nc,.rs
 1:	ld a,(co_act)
 	cp (1 << CO_SN) - 1
-	ld a,$FF
-	jr z,2F
+	jr z,.rs
 	ld a,(co_ni)
-2:	ld (co_k),a
+	ld c,a
 .rs	ld a,(co_cnt)			; those on before K, their rows
-	ld b,a
-	ld a,(co_p)
-	cp b
-	jr nc,.st
 	add a,a
 	add a,a
 	add a,low co_tab
-	ld l,a
-	ld h,high co_tab
-	ld a,(co_k)
+	cp l
+	jr z,.st
+	ld a,c
 	cp (hl)
 	jr c,.st
 	jr z,.st
+	push bc				; (K, its place kept: co_resume's stack below)
 	push hl
 	inc l
 	ld e,(hl)
@@ -1202,6 +1198,7 @@ co_mrow:
 	ex de,hl
 	call co_resume			; (int48.asm)
 	pop hl
+	pop bc
 	ld de,(co_ysp)			; (its SP then; 0: its end)
 	ld a,d
 	or e
@@ -1210,8 +1207,8 @@ co_mrow:
 	ld (hl),e
 	inc l
 	ld (hl),d
-	ld hl,co_p
-	inc (hl)
+	inc l
+	inc l
 	jr .rs
 .off	push hl				; its end: its stack free, those after it down
 	inc l
@@ -1223,24 +1220,33 @@ co_mrow:
 	ld a,(co_act)
 	and b
 	ld (co_act),a
+	ld a,(co_cnt)
+	dec a
+	ld (co_cnt),a
+	add a,a
+	add a,a
+	add a,low co_tab
 	pop de
-	ld hl,co_cnt
-	dec (hl)
-	ld a,(co_p)
-	sub (hl)
-	jr z,.rs
-	neg
-	add a,a
-	add a,a
+	sub e
+	jr z,1F
+	push bc
 	ld c,a
 	ld b,0
-	ld hl,4
-	add hl,de
+	ld l,e
+	inc l
+	inc l
+	inc l
+	inc l
+	push de
 	ldir
+	pop hl
+	pop bc
 	jr .rs
-.st	ld a,(co_k)			; K's: a stack (C its bit, DE its top)
-	inc a
+1:	ex de,hl
+	jr .rs
+.st	inc c				; K's: a stack (C its bit, DE its top)
 	ret z
+	ld (co_ph),hl
 	ld a,(co_act)
 	ld b,a
 	ld c,1
@@ -1255,43 +1261,36 @@ co_mrow:
 	jr 1B
 2:	push bc
 	call co_ent			; (int48.asm)
-	call co_start			; (render48.asm) its first row
+	call co_start			; (render48.asm) its first rows
 	pop bc
+	ld hl,(co_ph)
 	ld de,(co_ysp)
 	ld a,d
 	or e
 	jr z,.dn
-	push de				; on: into co_tab at co_p (those from it up)
+	push de				; on: into co_tab at HL (those from it up)
 	ld a,(co_cnt)
-	ld b,a
-	ld a,(co_p)
+	inc a
+	ld (co_cnt),a
+	add a,a
+	add a,a
+	add a,low co_tab - 5
 	ld e,a
-	ld a,b
-	sub e
+	sub l
+	inc a
 	jr z,3F
-	add a,a
-	add a,a
 	push bc
 	ld c,a
 	ld b,0
-	ld a,(co_cnt)
-	add a,a
-	add a,a
-	add a,low co_tab - 1
+	ld a,e
 	ld l,a
-	ld h,high co_tab
 	add a,4
 	ld e,a
 	ld d,h
 	lddr
 	pop bc
-3:	ld a,(co_p)
-	add a,a
-	add a,a
-	add a,low co_tab
-	ld l,a
-	ld h,high co_tab
-	ld a,(co_ni)
+	ld hl,(co_ph)
+3:	ld a,(co_ni)
 	ld (hl),a
 	inc l
 	pop de
@@ -1300,18 +1299,17 @@ co_mrow:
 	ld (hl),d
 	inc l
 	ld (hl),c
+	inc l
 	ld a,(co_act)
 	or c
 	ld (co_act),a
-	ld hl,co_cnt
-	inc (hl)
-	ld hl,co_p
-	inc (hl)
-.dn	ld a,(co_ni)			; started: off the list
+.dn	push hl
+	ld a,(co_ni)			; started: off the list
 	ld l,a
 	ld h,high CO_LST
 	ld (hl),$FF
 	call co_scan
+	pop hl
 	jp .m
 
 ; The river's rows from rv_r1 to A (none: A not past it), each its line's code (ln_lo, ln_hi:
@@ -1338,6 +1336,22 @@ rv_rows:
 	pop af
 	ex af,af'			; (AF': $0000, swapped in at each line)
 	dec bc				; ($FFFF)
+	jr .lp
+.two	ld a,(rv_r1)			; (co_run's) its 2 rows from rv_r1: without the checks (.end's
+	ld (rv_r0),a
+	add a,2
+	ld (rv_r1),a			; at rv_r1: co_run's)
+	ld a,(.end + 1)
+	add a,2
+	ld (.end + 1),a
+	ld ix,(rv_ix)
+	ld iy,.row
+	ld (rv_sp),sp
+	ld bc,0
+	push bc
+	pop af
+	ex af,af'
+	dec bc
 	jr .lp
 .row	ex af,af'			; (the labels: int48.asm's)
 	inc ixh				; the next row (the screen's layout: 010y7y6 0y2y1y0, y5y4y3)
@@ -1544,11 +1558,5 @@ st_left:	ds 1			; stretch: the dots still to go,
 st_dot:		ds 1			; the dot
 cl_tmp:		ds CL_MAX		; the new line's code (cl_make's)
 	display "page $8000 data end: ",$
-; (co_run's) the row rv_r1 alone (one below RIVER_LINES; past the data: ov_exp2's
-; alignment kept)
-rv_row1:
-	ld a,(rv_r1)
-	inc a
-	jp rv_rows
 
 

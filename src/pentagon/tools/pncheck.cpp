@@ -1587,10 +1587,10 @@ int main(int argc, char **argv) {
 				if (intT >= 0) anyInt = intT;
 				if (r1At && pc == r1At) { const int r = uint8_t(memAt(lpAt1) - 1 - memAt(rdTopAt1)); if (r < 160) rowT[r] = t; }
 				// (co_run's: each row's sprites done at their co_yield, co_done there: co_y)
-				static const uint16_t cyAt = symbol(dir, "co_yield"), cdAt = symbol(dir, "co_done"), coYAt = symbol(dir, "co_run.y") + 1;
+				static const uint16_t cyAt = symbol(dir, "co_yield"), cdAt = symbol(dir, "co_done"), coYAt = symbol(dir, "co_run.y") + 1, coY1At = symbol(dir, "co_y1");   // (co_y1: 2 rows at a time, its second)
 				static long long rowS[160];
 				if (on(pc, picDrawAt, bankNow)) for (long long &d : rowS) d = -1;
-				if (cyAt && (pc == cyAt || pc == cdAt)) { const int r = memAt(coYAt); for (int k = 0; k < (std::getenv("PNCO2") ? 2 : 1); k++) if (r + k < 160) rowS[r + k] = t; }
+				if (cyAt && (pc == cyAt || pc == cdAt)) { const int r = coY1At ? memAt(coY1At) - 1 : memAt(coYAt); for (int k = 0; k < (coY1At || std::getenv("PNCO2") ? 2 : 1); k++) if (r + k < 160) rowS[r + k] = t; }
 				if (r1At && on(pc, ppEndAt, bankNow) && anyInt >= 0) {
 					bool any = false;
 					for (int k = 0; k < 16; k++) {
