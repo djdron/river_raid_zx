@@ -828,7 +828,7 @@ int main(int argc, char **argv) {
 	const uint16_t sdStartAt = symbol(dir, "spr_draw7"), sdDrawnAt = symbol(dir, "spr_draw7.drawn"), sdEntry7At = symbol(dir, "spr_draw7.entry"),
 		sdEiAt = symbol(dir, "spr_draw7.ei"), sdEndAt = uint16_t(symbol(dir, "spr_draw7.ei") + 1), rvDrawAt = symbol(dir, "rv_draw");
 	double sprKindT[10] = {}, sprKindSet[10] = {}, sprKindRows[10] = {}; long sprKindN[10] = {}, sprCalls = 0, sprLists = 0; double sprCallOwn = 0, sprListT = 0;
-	long flkSprites = 0, flkBad = 0, flkPics = 0, flkPicsBad = 0, flkInt = 0;   // (the 48K's sprites shown a frame without them)
+	long flkSprites = 0, flkBad = 0, flkPics = 0, flkPicsBad = 0, flkInt = 0, flkRows = 0, flkRowsAll = 0;   // (the 48K's sprites shown a frame without them)
 	long bmBands = 0, bmPics = 0, bmBad = 0, bmTear = 0, bmTearFrame = -1; int bmTearRow = -1; double bmTearRowSum = 0; long bmBadFrame = -1, bmRowN = 0; int bmBadRow = -1; double bmRowSum = 0; double bmSprSum = 0, bmLenSum = 0; long long bmRowMax = 0, bmFromMin = 1 << 30, bmFromMax = 0, bmLenMax = 0;
 	const uint16_t pcBlackAt = symbol(dir, "pc_black"), blackCodeAt = symbol(dir, "black_code");
 	const uint16_t pcColourAt = symbol(dir, "pc_colour"), colourOnAt = symbol(dir, "colour_on");
@@ -1581,7 +1581,7 @@ int main(int argc, char **argv) {
 				if (on(pc, sdDrawnAt, bankNow)) sprCur = (comp->cpu->regHL & 0xFF) / 8;
 				// (the 48K's: each row's own end, rv_rows.r1: a sprite flickers if the beam shows one of its rows between the
 				// row's river and the sprite)
-				static const uint16_t r1At = symbol(dir, "rv_rows.r1"), lpAt1 = uint16_t(symbol(dir, "rv_rows.lp") + 1), rdTopAt1 = symbol(dir, "rd_top");
+				static const uint16_t r1At = symbol(dir, "rv_rows.row"), lpAt1 = uint16_t(symbol(dir, "rv_rows.lp") + 1), rdTopAt1 = symbol(dir, "rd_top");
 				static long long rowT[160]; static long long anyInt = -1;
 				if (on(pc, picDrawAt, bankNow)) for (long long &d : rowT) d = -1;
 				if (intT >= 0) anyInt = intT;
@@ -1590,7 +1590,7 @@ int main(int argc, char **argv) {
 				static const uint16_t cyAt = symbol(dir, "co_yield"), cdAt = symbol(dir, "co_done"), coYAt = symbol(dir, "co_run.y") + 1;
 				static long long rowS[160];
 				if (on(pc, picDrawAt, bankNow)) for (long long &d : rowS) d = -1;
-				if (cyAt && (pc == cyAt || pc == cdAt)) { const int r = memAt(coYAt); for (int k = 0; k < 2; k++) if (r + k < 160) rowS[r + k] = t; }
+				if (cyAt && (pc == cyAt || pc == cdAt)) { const int r = memAt(coYAt); for (int k = 0; k < (std::getenv("PNCO2") ? 2 : 1); k++) if (r + k < 160) rowS[r + k] = t; }
 				if (r1At && on(pc, ppEndAt, bankNow) && anyInt >= 0) {
 					bool any = false;
 					for (int k = 0; k < 16; k++) {
@@ -1599,13 +1599,14 @@ int main(int argc, char **argv) {
 						if (row == 0xFF || !rows || sprDone[k] < 0) continue;
 						flkSprites++;
 						bool f = false;
-						for (int r = row; r <= std::min(row + rows - 1, 159) && !f; r++) {
+						for (int r = row; r <= std::min(row + rows - 1, 159); r++) {
 							if (rowT[r] < 0) continue;
+							flkRowsAll++;
 							long long q = anyInt + row0 + line * r;
 							while (q > rowT[r]) q -= frame;
 							while (q <= rowT[r]) q += frame;   // the beam's first time on it after its river
 							const long long dn = cyAt && rowS[r] >= 0 ? rowS[r] : sprDone[k];
-							if (q < dn) { f = true; long long i = anyInt; while (i > rowT[r]) i -= frame; i += frame; if (i < dn) flkInt++; }
+							if (q < dn) { flkRows++; if (f) continue; f = true; long long i = anyInt; while (i > rowT[r]) i -= frame; i += frame; if (i < dn) flkInt++; }
 						}
 						if (f) { flkBad++; any = true; }
 					}
@@ -1661,6 +1662,14 @@ int main(int argc, char **argv) {
 			}
 			if (std::getenv("PNCODBG")) { static const uint16_t cr = symbol(dir, "co_resume"), cs = symbol(dir, "co_start"), cy = symbol(dir, "co_yield"), cd = symbol(dir, "co_done"), crn = symbol(dir, "co_run"); static int rep = 0; const long fa = std::atol(std::getenv("PNCODBG"));
 				if (curFrame >= fa && rep < 200 && (pc == cr || pc == cs || pc == cy || pc == cd || pc == crn)) { rep++; std::printf("  f%d %s HL %04X DE %04X SP %04X co_y %d act %d nx %02X sp0 %04X sp1 %04X sp2 %04X sp3 %04X\n", curFrame, pc == cr ? "resume" : pc == cs ? "start" : pc == cy ? "yield" : pc == cd ? "done" : "RUN", comp->cpu->regHL, comp->cpu->regDE, comp->cpu->regSP, readZ80(comp, symbol(dir, "co_run.y") + 1), readZ80(comp, symbol(dir, "co_act")), readZ80(comp, symbol(dir, "co_nx")), readZ80(comp, 0x64E0) | readZ80(comp, 0x64E1) << 8, readZ80(comp, 0x64E2) | readZ80(comp, 0x64E3) << 8, readZ80(comp, 0x64E4) | readZ80(comp, 0x64E5) << 8, readZ80(comp, 0x64E6) | readZ80(comp, 0x64E7) << 8); } }
+			if (const char *rg = std::getenv("PNRANGES")) {   // ticks a picture (pic_draw's) by PC: "a:b,c:d" symbols' ranges [a, b), the first that holds it; the rest last
+				struct R { uint16_t a, b; std::string n; }; static std::vector<R> rs; static std::vector<long long> t; static long long last = -1; static int cat = -1; static long pics = 0; static bool init = false;
+				if (!init) { init = true; std::string all(rg); size_t i = 0; while (i < all.size()) { size_t j = all.find(',', i); if (j == std::string::npos) j = all.size(); const std::string it = all.substr(i, j - i); const size_t c = it.find(':'); rs.push_back({symbol(dir, it.substr(0, c).c_str()), symbol(dir, it.substr(c + 1).c_str()), it}); i = j + 1; } t.assign(rs.size() + 1, 0);
+					std::atexit([] { if (!pics) return; std::printf("PNRANGES a picture (%ld):", pics); for (size_t k = 0; k < rs.size(); k++) std::printf(" %s %lld", rs[k].n.c_str(), t[k] / pics); std::printf(" rest %lld\n", t[rs.size()] / pics); }); }
+				static const uint16_t pdr = symbol(dir, "pic_draw"); if (pc == pdr) pics++;
+				if (last >= 0 && cat >= 0) t[cat] += comp->tickTotal - last;
+				last = comp->tickTotal; cat = int(rs.size()); for (size_t k = 0; k < rs.size(); k++) if (pc >= rs[k].a && pc < rs[k].b) { cat = int(k); break; }
+			}
 			if (std::getenv("PNPROF")) {   // ticks by code: rv_rows, the co_ routines, co_run, the sprites', lg48's check, the rest
 				static const uint16_t rr0 = symbol(dir, "rv_rows"), rr1 = symbol(dir, "rv_bend"), cr0 = symbol(dir, "co_run"), cr1 = symbol(dir, "lg48"), ch0 = symbol(dir, "co_res"), ch1 = symbol(dir, "rv_rows"), cy0 = symbol(dir, "co_yield"), cy1 = symbol(dir, "ih_sp"), sp0 = symbol(dir, "spr_one"), sp1 = symbol(dir, "spr_draw7_end"), lg0 = symbol(dir, "lg48"), g0 = symbol(dir, "gf48");
 				static long long last = -1, t[8] = {}; static int cat = 0; static bool reg = false; static long long *tp = t;
@@ -2063,7 +2072,7 @@ int main(int argc, char **argv) {
 		for (int q = 0; q < 16; q++) if (hist[q]) std::printf(" %d: %ld", q, hist[q]);
 		std::printf("\n");
 	}
-	if (flkPics) std::printf("the sprites flickering (the beam on a row of theirs between its river and them): %ld of %ld (%.1f%%), in %ld of %ld pictures; %ld with an INT between\n", flkBad, flkSprites, 100. * flkBad / std::max(flkSprites, 1L), flkPicsBad, flkPics, flkInt);
+	if (flkPics) std::printf("the sprites flickering (the beam on a row of theirs between its river and them): %ld of %ld (%.1f%%), in %ld of %ld pictures; %ld with an INT between\n", flkBad, flkSprites, 100. * flkBad / std::max(flkSprites, 1L), flkPicsBad, flkPics, flkInt); if (flkPics) std::printf("  their rows missing for a frame: %ld of %ld (%.2f%%), %.2f a picture\n", flkRows, flkRowsAll, 100. * flkRows / std::max(flkRowsAll, 1L), double(flkRows) / flkPics);
 	if (bmPics) std::printf("the beam (by bands): %ld pictures, %ld torn (the bottom from row %.0f on average, shown a frame later%s), %ld with a row changed as the beam showed it%s;\n  a row %.0f ticks on average, a band's up to %lld a row;\n"
 		"  the picture from %lld-%lld ticks after the INT, %.0f long on average (the sprites' %.0f), up to %lld; %.1f bands a picture\n", bmPics, bmTear, bmTear ? bmTearRowSum / bmTear : 0., bmTear ? ("; the first: frame " + std::to_string(bmTearFrame) + ", row " + std::to_string(bmTearRow)).c_str() : "", bmBad, bmBad ? (" (the first: frame " + std::to_string(bmBadFrame) + ", row " + std::to_string(bmBadRow) + ")").c_str() : "", bmRowSum / std::max(bmRowN, 1L), bmRowMax, bmFromMin, bmFromMax, bmLenSum / bmPics, bmSprSum / bmPics, bmLenMax, double(bmBands) / bmPics);
 	if (youngestTaken <= oldestDrawn && !symbol(dir, "rl_catch")) std::printf("the lines' ring: too small (a line still needed taken over)\n"), errors++;   // (the 48K's: its lines drawn between the pictures by m48, the ages then and at the picture's start not the same; its rows checked as drawn)
