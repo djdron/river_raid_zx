@@ -1717,6 +1717,12 @@ int main(int argc, char **argv) {
 				if (last >= 0 && cur >= 0) t[uint16_t(cur)] += comp->tickTotal - last;
 				last = comp->tickTotal; cur = (pc >= a0 && pc < a1) ? pc : -1;
 			}
+			if (std::getenv("PNRING")) {   // the 48K: the ring's room: each line dropped (its code written over: cl_drop.drop), its age in lines (B - rl_line), against the oldest a picture draws (its row 159's line)
+				static const uint16_t dr = symbol(dir, "cl_drop.drop"), pdr = symbol(dir, "pic_draw"), rl = symbol(dir, "rl_line"), rdt = symbol(dir, "rd_top"); static std::map<int, long> drops; static int need = 0; static long pics = 0; static bool reg = false;
+				if (!reg) { reg = true; std::atexit([] { long n = 0; for (auto &e : drops) n += e.second; std::printf("PNRING: %ld pictures, the oldest line drawn %d lines old at most; %ld lines dropped, the youngest %d old;", pics, need, n, drops.empty() ? -1 : drops.begin()->first); long c = 0; for (auto &e : drops) { c += e.second; if (c * 100 >= n * 1 && c - e.second < n / 100 + 1) std::printf(" 1%%: %d,", e.first); if (c * 2 >= n && (c - e.second) * 2 < n) std::printf(" median %d,", e.first); } std::printf("\n"); }); }
+				if (pc == dr) drops[uint8_t((comp->cpu->regBC >> 8) - readZ80(comp, rl))]++;
+				if (pc == pdr) { pics++; const int a = uint8_t(readZ80(comp, rdt) + 159 - readZ80(comp, rl)); if (a < 200 && a > need) need = a; }
+			}
 			if (std::getenv("PNCHAIN")) {   // the 48K: at each picture, the river rows whose line's code ends (JP (IY)) right where the next row's line's begins; the code's lengths
 				static const uint16_t pdr = symbol(dir, "pic_draw"), lnl = symbol(dir, "ln_lo"), rdt = symbol(dir, "rd_top"), clb = symbol(dir, "cl_black"); static long pics = 0, rows = 0, adj = 0, len = 0, black = 0, same = 0; static bool reg = false;
 				if (!reg) { reg = true; std::atexit([] { if (pics) std::printf("PNCHAIN: %ld pictures, %ld rows: %ld (%.1f%%) the next row's code right after, the code %.1f bytes a row on average (%ld cl_black: not made yet or dropped); %ld (%.1f%%) the same code as the next row's\n", pics, rows, adj, 100. * adj / std::max(rows, 1L), double(len) / std::max(rows, 1L), black, same, 100. * same / std::max(rows, 1L)); }); }
