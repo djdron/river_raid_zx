@@ -19,6 +19,15 @@ AK		equ $B800		; 32 entries of 8: the bank's colour, gap 1's first column and
 					; past its last, gap 2's (none: 0, 0), 1 if the same as block
 					; k + 1's
 
+; ROW_BYTES cells of A from HL (AK_RUN's way in: 2 bytes a cell, back to its caller); one page
+ak_wfill:
+	rept ROW_BYTES
+	ld (hl),a
+	inc l
+	endr
+	ret
+	assert high ak_wfill == high $
+
 ; The newest line (span_top; lq_n its numbers): its block's entry, if its middle line
 ak_make:
 	ld a,(span_top)
@@ -187,17 +196,43 @@ ak_pre:
 	ret z
 	jp ak_batch
 
+; ak_batch's runs: from column C to the entry's next byte's column (AK_SEG; AK_RUN: to A's),
+; none if not past C, of the colour V (a register or a value): into ak_wfill from the end
+	macro AK_RUN V
+	sub c
+	jr c,.n
+	jr z,.n
+	ld b,a
+	add a,c
+	ld c,a
+	ld a,b
+	add a,a
+	neg
+	add a,low (ak_wfill + 2 * ROW_BYTES)
+	ld iyl,a
+	ld a,V
+	call ak_batch.fill
+.n
+	endm
+	macro AK_SEG V
+	inc e
+	ld a,(de)
+	AK_RUN V
+	endm
+
 ; Every row's colours (rows 2-19, ak_go 1: not those the same as the one before; 2: all of
 ; them): A the rows put. Before the picture, so a frame before its dots (in the cells that
 ; differ): the colours by blocks of 8 lines anyway, the river moved by lines
 ak_batch:
 	xor a
 	ld (ak_cnt),a
+	push iy
 	ld a,(ak_e)
 	ld e,a
 	ld d,high AK			; DE: the row's block's entry (before row 2's)
 	ld hl,$5800 + 32 * (RV_TOP / 8) + SCREEN_COL	; HL: the row's attributes
-	ld b,0 + (RIVER_LINES - RV_TOP) / 8
+	ld ixh,0 + (RIVER_LINES - RV_TOP) / 8
+	ld iyh,high ak_wfill
 .row	ld a,e
 	add a,8
 	ld e,a
@@ -210,68 +245,37 @@ ak_batch:
 	dec e
 	res 2,e
 	or a
-	jr nz,.skip
-1:	push bc
-	push de
-	push hl
-	ld a,(ak_cnt)
+	jp nz,.skip
+1:	ld a,(ak_cnt)
 	inc a
 	ld (ak_cnt),a
 	ld a,(de)			; each cell once, left to right, as it will stay (the beam
-	ld (.bk + 1),a			; on the row as it is put: never the bank's colour on the
+	ld ixl,a			; on the row as it is put: never the bank's colour on the
 	ld c,0				; water, a frame's stripe): the bank to gap 1, its water, the
-	call .bk			; bank to gap 2, its water, the bank to the row's end
-	call .wt
-	call .bk
-	call .wt
+	AK_SEG ixl			; bank to gap 2, its water, the bank to the row's end (C the
+	AK_SEG AK_WATER			; column so far; each from C to the entry's next column,
+	AK_SEG ixl			; none if not past it)
+	AK_SEG AK_WATER
 	ld a,ROW_BYTES
-	call .bk2
-	pop hl
-	pop de
-	pop bc
+	AK_RUN ixl
+	ld a,e				; (back to the entry's start; HL to the row's end: the next
+	and $F8				; row 2 on)
+	ld e,a
+	ld a,l
+	add a,32 - ROW_BYTES
+	jr 2F
 .skip	ld a,l
 	add a,32
-	ld l,a
+2:	ld l,a
 	jr nc,3F
 	inc h
-3:	djnz .row
+3:	dec ixh
+	jp nz,.row
+	pop iy
 	ld a,(ak_cnt)
 	ret
-; C the column so far, DE the entry's byte before the next gap's column: from C to it the bank
-; (.bk), the water (.wt); .bk2: to A
-.wt	ld a,AK_WATER
-	jr 1F
-.bk	ld a,0
-1:	ld (.wa + 1),a
-	inc e
-	ld a,(de)
-	jr 2F
-.bk2	ld b,a
-	ld a,(.bk + 1)
-	ld (.wa + 1),a
-	ld a,b
-2:	ld b,a
-	sub c
-	ret z
-	ret c
-	ld c,b
-	add a,a				; (its cells' code: 2 bytes each, from the end)
-	neg
-	add a,low (ak_wfill + 2 * ROW_BYTES)
-	ld (.wc + 1),a
-	ld a,high (ak_wfill + 2 * ROW_BYTES)
-	adc a,0
-	dec a				; (borrow by the neg: NEG's carry set)
-	ld (.wc + 2),a
-.wa	ld a,0
-.wc	jp 0
-; ROW_BYTES cells of A from HL (ak_batch's way in: 2 bytes a cell, back to its caller)
-ak_wfill:
-	rept ROW_BYTES
-	ld (hl),a
-	inc l
-	endr
-	ret
+.fill	jp (iy)				; (AK_RUN's: into ak_wfill)
+
 
 ak_k:		db $FF			; the block rd_top / 8 the attributes are for ($FF: none)
 ak_go:		db 0			; the picture's: 0 none, 1 by the runs, 2 all
