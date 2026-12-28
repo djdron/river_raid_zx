@@ -517,6 +517,18 @@ biały), dźwięk AY jak na 128K.
   ramek tyle, ile INT (582 obrazy w 1 500 ramkach przy moście 20, teraz 594). W krótkich
   przebiegach gra wygląda na wolniejszą (48,3 w 1 500 ramkach): inicjalizacja przy starcie, ~54
   ramki, idzie z wyłączonymi przerwaniami (PNMISS).
+- **Obejrzane, nie wzięte** (most 20, takty na obraz). Ramki gry ~50 000 (według czasu: 49,6 na
+  sekundę niezależnie od obrazów), rozproszone: kolizje ~15 000 (pętla po slotach `collide` ~5
+  800, `dh_lists`, `dh_pf`, `dh_sprites`, `dh_obj`), żadna instrukcja ponad ~250; wskaźnik
+  kształtu (`ds_rowp`) liczony tylko tam, gdzie jest czytany, oszczędził ~150 (i kosztował
+  miejsce w pierścieniu). Kolory (`ak_batch`, przy każdym przesunięciu o blok, wtedy ~15 000): 4
+  800 z kawałkami wprost do `ak_wfill` przez `JP (IY)` (6 100 z wywołaniem i samomodyfikującymi
+  się skokami na kawałek); `PUSH` przyspieszyłyby dwukrotnie tylko 330 taktów komórek z ~900
+  wiersza (reszta to 5 kawałków), kod na blok jak na 128K to 1–2K bajtów. Przełączenie sprite'a
+  (~200 taktów) zachowuje BC, HL, IX, IY: po nim żyją wszystkie cztery, poza IX pocisku. Żadna
+  zrobiona linia nie jest cała lądem (wiersze na `cl_black`: zapełnianie rzeki po rozbiciu i na
+  starcie). Zapas pierścienia (PNRING, 3 000 ramek): najstarsza rysowana linia sprzed 158 linii,
+  najmłodsza nadpisana 176/176/162 od mostów 1/20/50: 4 linie zapasu.
 - **Sprawdzane wobec obrazów 128K** (`check48`): przebieg 128K zapisuje 144 wiersze każdego
   obrazu (kolor każdego punktu, jak go widać: atrament, gdzie punkt świeci, papier, gdzie nie,
   żaden w komórce, której atrament jest jej papierem) i jego klatkę (`PNPICROWS`), przebieg 48K

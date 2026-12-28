@@ -571,6 +571,19 @@ eine Bildschirm des 128K-Builds, in 48K ohne Paging: die Bänke 5, 2 und 0 fest,
   Bilder in 1 500 Frames bei Brücke 20, jetzt 594). In den kurzen Läufen wirkt das Spiel
   langsamer (48,3 in 1 500 Frames): die Initialisierung beim Start, ~54 Frames, läuft mit
   abgeschalteten Interrupts (PNMISS).
+- **Angesehen, nicht übernommen** (Brücke 20, Takte pro Bild). Die Frames des Spiels ~50 000
+  (nach der Zeit: 49,6 pro Sekunde, wie viele Bilder auch immer), breit verteilt: die
+  Kollisionen ~15 000 (die Slot-Schleife von `collide` ~5 800, `dh_lists`, `dh_pf`,
+  `dh_sprites`, `dh_obj`), kein Befehl über ~250; der Zeiger der Form (`ds_rowp`) nur dort
+  gemacht, wo er gelesen wird, sparte ~150 (und kostete einen Platz im Ring). Die Farben
+  (`ak_batch`, bei jedem verschobenen Block, dann ~15 000): 4 800 mit den Stücken direkt in
+  `ak_wfill` per `JP (IY)` (6 100 mit einem Aufruf und selbstmodifizierten Sprüngen pro Stück);
+  `PUSH`s halbierten nur die 330 Takte der Zellen von ~900 einer Reihe (der Rest die 5 Stücke),
+  ein Code pro Block wie auf dem 128K 1–2K Bytes. Ein Sprite-Wechsel (~200 Takte) behält BC, HL,
+  IX, IY: alle vier leben danach, außer IX bei der Kugel. Keine gemachte Zeile ist ganz Land
+  (die Reihen auf `cl_black`: das Auffüllen des Flusses nach einem Absturz und beim Start). Der
+  Spielraum des Rings (PNRING, 3 000 Frames): die älteste gezeichnete Zeile 158 Zeilen alt, die
+  jüngste überschriebene 176/176/162 ab den Brücken 1/20/50: 4 Zeilen Spielraum.
 - **Gegen die Bilder des 128K geprüft** (`check48`): der Lauf des 128K schreibt die 144 Zeilen
   jedes Bildes (die Farbe jedes Punktes, wie sie zu sehen ist: die Tinte, wo ein Punkt an ist, das
   Papier, wo er aus ist, keiner in einer Zelle, deren Tinte ihr Papier ist) und seinen Frame

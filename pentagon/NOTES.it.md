@@ -560,6 +560,19 @@ nero, la carta del fiume bianca), il suono dell'AY come sul 128K.
   massimo un frame avanti ai suoi INT, tanti frame quanti INT (582 immagini in 1 500 frame al
   ponte 20, ora 594). Nelle partite corte il gioco sembra più lento (48,3 in 1 500 frame):
   l'inizializzazione all'avvio, ~54 frame, ha gli interrupt spenti (PNMISS).
+- **Guardato, non preso** (ponte 20, tick per immagine). I frame del gioco ~50 000 (per tempo:
+  49,6 al secondo qualunque siano le immagini), sparsi: le collisioni ~15 000 (il ciclo sugli
+  slot di `collide` ~5 800, `dh_lists`, `dh_pf`, `dh_sprites`, `dh_obj`), nessuna istruzione
+  oltre ~250; il puntatore della forma (`ds_rowp`) fatto solo dove si legge ha risparmiato ~150
+  (e costato un posto dell'anello). I colori (`ak_batch`, a ogni blocco spostato, allora ~15
+  000): 4 800 con i pezzi direttamente in `ak_wfill` con `JP (IY)` (6 100 con una chiamata e
+  salti automodificati per pezzo); i `PUSH` dimezzerebbero solo i 330 tick delle celle su ~900
+  di una riga (il resto i 5 pezzi), un codice per blocco come sul 128K 1-2K byte. Un cambio di
+  sprite (~200 tick) tiene BC, HL, IX, IY: tutti e quattro vivi dopo, tranne IX per il
+  proiettile. Nessuna linea fatta è tutta terra (le righe su `cl_black`: il riempimento del
+  fiume dopo uno schianto e all'avvio). Il margine dell'anello (PNRING, 3 000 frame): la linea
+  più vecchia disegnata di 158 linee fa, la più giovane sovrascritta 176/176/162 dai ponti
+  1/20/50: 4 linee di margine.
 - **Controllata contro le immagini del 128K** (`check48`): il giro del 128K scrive le 144 righe
   di ogni immagine (il colore di ogni punto come si vede: l'inchiostro dove un punto è acceso, la
   carta dove è spento, nessuno in una cella il cui inchiostro è la sua carta) e il suo fotogramma

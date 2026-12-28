@@ -513,6 +513,17 @@ paper white), the AY's sound as on the 128K.
   (`ih_ahead`): the game at most a frame before its INTs, as many frames as INTs (582 pictures
   in 1 500 frames at bridge 20, now 594). In the short runs the game shows slower (48.3 in 1 500
   frames): the start's init, ~54 frames, has the interrupts off (PNMISS).
+- **Looked at, not taken** (bridge 20, ticks a picture). The game's frames ~50 000 (by time:
+  49.6 a second whatever the pictures), spread wide: the collisions ~15 000 (`collide`'s slot
+  loop ~5 800, `dh_lists`, `dh_pf`, `dh_sprites`, `dh_obj`), no instruction past ~250 of them;
+  the shape's pointer (`ds_rowp`) made only where it is read saved ~150 (and cost a ring slot).
+  The colours (`ak_batch`, at each block moved, ~15 000 then): 4 800 with its runs inline into
+  `ak_wfill` by `JP (IY)` (6 100 with a call and self-modified jumps a run); `PUSH`es would
+  halve only the cells' 330 of a row's ~900 (the 5 runs the rest), a code a block as on the 128K
+  1-2K bytes. A sprite's switch (~200 ticks) keeps BC, HL, IX, IY: all four live after it but
+  the bullet's IX. No line made is all land (the rows on `cl_black`: the river's refill after a
+  crash and the start). The ring's room (PNRING, 3 000 frames): the oldest line drawn 158 lines
+  old, the youngest dropped 176/176/162 from bridges 1/20/50: 4 lines to spare.
 - **Checked against the 128K's pictures** (`check48`): the 128K run writes each picture's 144
   rows (each dot's colour as seen: the ink where a dot is on, the paper where it is off, none in a
   cell whose ink is its paper) and its frame (`PNPICROWS`), the 48K run compares the same frames

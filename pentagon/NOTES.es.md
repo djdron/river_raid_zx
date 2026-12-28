@@ -567,6 +567,19 @@ C en blanco y negro, el papel del río blanco), el sonido del AY como en el 128K
   fotogramas como INT (582 imágenes en 1 500 fotogramas en el puente 20, ahora 594). En las
   pasadas cortas el juego parece más lento (48,3 en 1 500 fotogramas): la inicialización del
   arranque, ~54 fotogramas, va con las interrupciones apagadas (PNMISS).
+- **Mirado, no tomado** (puente 20, ciclos por imagen). Los fotogramas del juego ~50 000 (por
+  tiempo: 49,6 por segundo sean cuantas sean las imágenes), repartidos: las colisiones ~15 000
+  (el bucle por slots de `collide` ~5 800, `dh_lists`, `dh_pf`, `dh_sprites`, `dh_obj`), ninguna
+  instrucción por encima de ~250; el puntero de la forma (`ds_rowp`) hecho solo donde se lee
+  ahorró ~150 (y costó un sitio del anillo). Los colores (`ak_batch`, en cada bloque movido,
+  entonces ~15 000): 4 800 con los trozos directos a `ak_wfill` por `JP (IY)` (6 100 con una
+  llamada y saltos automodificados por trozo); los `PUSH` reducirían a la mitad solo los 330
+  ciclos de las celdas de ~900 de una fila (el resto los 5 trozos), un código por bloque como en
+  el 128K 1-2K bytes. Un cambio de sprite (~200 ciclos) guarda BC, HL, IX, IY: los cuatro vivos
+  después, salvo IX en la bala. Ninguna línea hecha es toda tierra (las filas en `cl_black`: el
+  relleno del río tras un choque y al arrancar). El margen del anillo (PNRING, 3 000
+  fotogramas): la línea más vieja dibujada de hace 158 líneas, la más joven sobrescrita
+  176/176/162 desde los puentes 1/20/50: 4 líneas de margen.
 - **Comprobada contra las imágenes del 128K** (`check48`): la pasada del 128K escribe las 144
   filas de cada imagen (el color de cada punto tal como se ve: la tinta donde un punto está
   encendido, el papel donde está apagado, ninguno en una celda cuya tinta es su papel) y su
