@@ -1718,14 +1718,14 @@ int main(int argc, char **argv) {
 				last = comp->tickTotal; cur = (pc >= a0 && pc < a1) ? pc : -1;
 			}
 			if (std::getenv("PNCHAIN")) {   // the 48K: at each picture, the river rows whose line's code ends (JP (IY)) right where the next row's line's begins; the code's lengths
-				static const uint16_t pdr = symbol(dir, "pic_draw"), lnl = symbol(dir, "ln_lo"), rdt = symbol(dir, "rd_top"); static long pics = 0, rows = 0, adj = 0, len = 0, black = 0, same = 0; static bool reg = false;
-				if (!reg) { reg = true; std::atexit([] { if (pics) std::printf("PNCHAIN: %ld pictures, %ld rows: %ld (%.1f%%) the next row's code right after, the code %.1f bytes a row on average (%ld all land); %ld (%.1f%%) the same code as the next row's\n", pics, rows, adj, 100. * adj / std::max(rows, 1L), double(len) / std::max(rows, 1L), black, same, 100. * same / std::max(rows, 1L)); }); }
+				static const uint16_t pdr = symbol(dir, "pic_draw"), lnl = symbol(dir, "ln_lo"), rdt = symbol(dir, "rd_top"), clb = symbol(dir, "cl_black"); static long pics = 0, rows = 0, adj = 0, len = 0, black = 0, same = 0; static bool reg = false;
+				if (!reg) { reg = true; std::atexit([] { if (pics) std::printf("PNCHAIN: %ld pictures, %ld rows: %ld (%.1f%%) the next row's code right after, the code %.1f bytes a row on average (%ld cl_black: not made yet or dropped); %ld (%.1f%%) the same code as the next row's\n", pics, rows, adj, 100. * adj / std::max(rows, 1L), double(len) / std::max(rows, 1L), black, same, 100. * same / std::max(rows, 1L)); }); }
 				if (pc == pdr) {
 					pics++; const uint8_t top = readZ80(comp, rdt);
 					for (int r = 16; r < 160; r++) {
 						const uint8_t L = uint8_t(top + r); const uint16_t a = uint16_t(readZ80(comp, uint16_t(lnl + L)) | readZ80(comp, uint16_t(lnl + 256 + L)) << 8);
 						uint16_t e = a; int n = 0; while (n < 80 && !(readZ80(comp, e) == 0xFD && readZ80(comp, uint16_t(e + 1)) == 0xE9)) { e++; n++; }
-						if (n >= 80) continue; e += 2; rows++; len += e - a; if (e - a == 17) black++;
+						if (n >= 80) continue; e += 2; rows++; len += e - a; if (a == clb) black++;
 						if (r < 159) { const uint8_t L2 = uint8_t(L + 1); const uint16_t a2 = uint16_t(readZ80(comp, uint16_t(lnl + L2)) | readZ80(comp, uint16_t(lnl + 256 + L2)) << 8); if (a2 == e) adj++; bool eq = true; for (int q = 0; q < e - a && eq; q++) eq = readZ80(comp, uint16_t(a + q)) == readZ80(comp, uint16_t(a2 + q)); if (eq) same++; }
 					}
 				}
