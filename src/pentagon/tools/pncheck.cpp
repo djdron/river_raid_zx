@@ -1717,6 +1717,19 @@ int main(int argc, char **argv) {
 				if (last >= 0 && cur >= 0) t[uint16_t(cur)] += comp->tickTotal - last;
 				last = comp->tickTotal; cur = (pc >= a0 && pc < a1) ? pc : -1;
 			}
+			if (std::getenv("PNCHAIN")) {   // the 48K: at each picture, the river rows whose line's code ends (JP (IY)) right where the next row's line's begins; the code's lengths
+				static const uint16_t pdr = symbol(dir, "pic_draw"), lnl = symbol(dir, "ln_lo"), rdt = symbol(dir, "rd_top"); static long pics = 0, rows = 0, adj = 0, len = 0, black = 0; static bool reg = false;
+				if (!reg) { reg = true; std::atexit([] { if (pics) std::printf("PNCHAIN: %ld pictures, %ld rows: %ld (%.1f%%) the next row's code right after, the code %.1f bytes a row on average (%ld black)\n", pics, rows, adj, 100. * adj / std::max(rows, 1L), double(len) / std::max(rows, 1L), black); }); }
+				if (pc == pdr) {
+					pics++; const uint8_t top = readZ80(comp, rdt);
+					for (int r = 16; r < 160; r++) {
+						const uint8_t L = uint8_t(top + r); const uint16_t a = uint16_t(readZ80(comp, uint16_t(lnl + L)) | readZ80(comp, uint16_t(lnl + 256 + L)) << 8);
+						uint16_t e = a; int n = 0; while (n < 80 && !(readZ80(comp, e) == 0xFD && readZ80(comp, uint16_t(e + 1)) == 0xE9)) { e++; n++; }
+						if (n >= 80) continue; e += 2; rows++; len += e - a; if (e - a == 17) black++;
+						if (r < 159) { const uint8_t L2 = uint8_t(L + 1); const uint16_t a2 = uint16_t(readZ80(comp, uint16_t(lnl + L2)) | readZ80(comp, uint16_t(lnl + 256 + L2)) << 8); if (a2 == e) adj++; }
+					}
+				}
+			}
 			if (std::getenv("PNPAGES")) {   // ticks a picture (pic_draw's) by the PC's 256-byte page
 				static long long t[256] = {}, last = -1; static int cat = -1; static long pics = 0; static bool init = false;
 				if (!init) { init = true; std::atexit([] { if (!pics) return; std::printf("PNPAGES a picture (%ld):\n", pics); for (int k = 0; k < 256; k++) if (t[k] / pics >= 200) std::printf("  %02X00 %lld\n", k, t[k] / pics); }); }
